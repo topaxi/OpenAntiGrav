@@ -500,6 +500,48 @@ impl Field {
         crate::plans::save(path, key, &plans).map_err(|e| e.to_string())
     }
 
+    /// The heaviest moment of weapon effects a race really has, for a test run: `since` ticks
+    /// after its start the nearest craft ahead drops a Bomb, then the person and the two
+    /// nearest craft each fire their rockets, half a second apart.
+    pub fn heavy(&mut self, since: u64) {
+        use oag_tables::weapons::Weapon;
+        if !matches!(since, 0 | 30 | 60 | 90) {
+            return;
+        }
+        let player = self.race.core.player_slot();
+        let world = &self.race.core.sim.world;
+        let own = world.ships[player].physics;
+        let ahead = |slot: usize| {
+            (world.ships[slot].physics.body.position - own.body.position).dot(own.body.forward())
+                > 0.0
+        };
+        let mut others: Vec<usize> = (0..usize::from(world.ship_count))
+            .filter(|&slot| slot != player && world.ships[slot].in_world())
+            .collect();
+        others.sort_by(|&a, &b| {
+            let at = |slot: usize| {
+                world.ships[slot]
+                    .physics
+                    .body
+                    .position
+                    .distance(own.body.position)
+            };
+            at(a).total_cmp(&at(b))
+        });
+        let (slot, weapon) = match since {
+            0 => (
+                others.iter().copied().find(|&slot| ahead(slot)),
+                Weapon::Bomb,
+            ),
+            30 => (Some(player), Weapon::Rocket),
+            60 => (others.first().copied(), Weapon::Rocket),
+            _ => (others.get(1).copied(), Weapon::Rocket),
+        };
+        if let Some(slot) = slot {
+            self.race.fire_for(slot, weapon);
+        }
+    }
+
     pub fn tick(&mut self, player: InputSnapshot) {
         let slot = self.race.core.player_slot();
         self.looking_back = player.buttons.is_held(crate::Button::Triangle)

@@ -194,6 +194,17 @@ impl RaceSim {
 }
 
 impl Race {
+    /// Hands `slot` a `weapon` and presses fire for it: a test harness's way to make a craft
+    /// no one flies use one, under the rules a press has.
+    pub fn fire_for(&mut self, slot: usize, weapon: oag_tables::weapons::Weapon) {
+        self.core.sim.world.ships[slot].pickup.weapon = Some(weapon);
+        let mut snapshot = InputSnapshot::new();
+        snapshot
+            .buttons
+            .inject_press(oag_gameplay::input::Button::Square);
+        self.spend_pickup(slot, &snapshot);
+    }
+
     /// Fires or absorbs whatever the craft is holding.
     ///
     /// **The buttons are recovered and the actions are not.**

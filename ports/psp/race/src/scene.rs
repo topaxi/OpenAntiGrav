@@ -15,6 +15,13 @@ pub struct Weight {
     pub draws: u32,
     pub vertices: u32,
     pub triangles: u32,
+    /// The particles: the quads built and submitted in microseconds, how many were submitted,
+    /// how many particles live, and the screens their quads cover summed (a whole one is 1).
+    pub fx_build: u32,
+    pub fx_submit: u32,
+    pub fx_quads: u32,
+    pub fx_live: u32,
+    pub fx_area: f32,
 }
 
 pub struct Scene {

@@ -171,6 +171,7 @@ impl PortWeaponFx {
     }
 
     pub(crate) fn advance_stage(&mut self, dt: f32) {
+        let _span = oag_physics::tick_span::enter(oag_physics::tick_span::Part::Particles);
         self.stage.advance(dt, &mut self.rng);
     }
 }

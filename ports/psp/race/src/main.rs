@@ -24,12 +24,12 @@ use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullScratch;
 use oag_raceplay::flow::{Flow, Step};
+use oag_raceplay::front::options::Options;
 use oag_ui::frontend::Draw;
 use power::Power;
-use report::Report;
-use oag_raceplay::front::options::Options;
-use settings::Settings;
 use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
+use report::Report;
+use settings::Settings;
 
 #[path = "../../../n3ds/app/src/camera.rs"]
 #[allow(dead_code)] // the eye law and the 3DS's screen
@@ -37,8 +37,8 @@ mod camera;
 #[path = "../../circuit/src/compact.rs"]
 #[allow(dead_code)]
 mod compact;
-mod disc;
 mod countdown;
+mod disc;
 mod effects;
 mod flame;
 mod front;
@@ -48,6 +48,7 @@ mod gantry;
 mod gu;
 mod hud;
 mod iso;
+mod launcher;
 #[path = "../../circuit/src/math.rs"]
 #[allow(dead_code, unused_imports)]
 mod math;
@@ -59,17 +60,16 @@ mod pace;
 #[path = "../../circuit/src/pack_file.rs"]
 mod pack_file;
 mod pads;
-mod pause;
-mod painter;
 mod pages;
-mod launcher;
+mod painter;
 mod parts;
-mod remote;
-mod report;
+mod pause;
 mod platform;
 mod play;
 mod power;
 mod records;
+mod remote;
+mod report;
 #[path = "../../physics/src/rows.rs"]
 #[allow(dead_code)]
 mod rows;
@@ -235,13 +235,16 @@ struct Second {
     lap: u32,
     /// A tick, mean: physics, AI, collision, rest.
     tick: [u32; 4],
+    /// The particles: a tick's advance, a picture's build and submit, the most alive, the most
+    /// quads and the most screens covered in a picture, and the mean screens.
+    fx: [f32; 7],
 }
 
 impl Second {
     fn line(&self, at: usize) -> String {
         let ms = |us: u32| f64::from(us) / 1000.0;
         format!(
-            "{at:4} {:2} {:4} {:6} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:4} {:5.2} {:5.2} {:5.2} {:5.2} {:3}",
+            "{at:4} {:2} {:4} {:6} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:4} {:5.2} {:5.2} {:5.2} {:5.2} {:3} {:5.2} {:5.2} {:5.2} {:5.0} {:5.0} {:5.1} {:5.1}",
             self.craft,
             self.draws,
             self.vertices,
@@ -258,13 +261,21 @@ impl Second {
             ms(self.tick[COLLISION]),
             ms(self.tick[REST]),
             self.lap,
+            self.fx[0],
+            self.fx[1],
+            self.fx[2],
+            self.fx[3],
+            self.fx[4],
+            self.fx[5],
+            self.fx[6],
         )
     }
 }
 
 /// The head of the table of [`Second::line`]s.
 const TABLE_HEAD: &str = "ms; frame: start to start; work: ticks+build+wait; last four: one tick\n\
-sec cr drws  verts frame   95% worst  work worst build  wait late  phys    AI  coll  rest  lap";
+sec cr drws  verts frame   95% worst  work worst build  wait late  phys    AI  coll  rest  lap \
+ part bild subm  live quads area amax";
 
 /// A frame longer than this missed a blank of a 59.94 Hz screen.
 const LATE: u32 = 17_500;
@@ -285,6 +296,13 @@ struct Running {
     ticks: u32,
     /// Those of them whose parts were timed.
     timed: u32,
+    particles: u32,
+    fx_build: u32,
+    fx_submit: u32,
+    fx_live: u32,
+    fx_quads: u32,
+    fx_area: f32,
+    fx_most_area: f32,
 }
 
 impl Running {
@@ -310,6 +328,15 @@ impl Running {
             late: self.late,
             lap,
             tick: self.tick.map(|t| t / timed),
+            fx: [
+                (self.particles / timed) as f32 / 1000.0,
+                (self.fx_build / n) as f32 / 1000.0,
+                (self.fx_submit / n) as f32 / 1000.0,
+                self.fx_live as f32,
+                self.fx_quads as f32,
+                self.fx_area / n as f32,
+                self.fx_most_area,
+            ],
         };
         let mut frames = core::mem::take(&mut self.frames);
         frames.clear();
@@ -430,7 +457,8 @@ impl Session {
         if ship.body.position.distance_squared(before) > 100.0 {
             self.camera = chase::Chase::snapped(target, self.views.chase());
         } else {
-            self.camera.advance(target, self.views.chase(), TICK_SECONDS);
+            self.camera
+                .advance(target, self.views.chase(), TICK_SECONDS);
         }
     }
 }
@@ -773,7 +801,9 @@ impl Picture {
         let mut from = now();
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
-        let (view, fov, eye) = session.views.of(ship_state, &session.camera, session.look_back);
+        let (view, fov, eye) = session
+            .views
+            .of(ship_state, &session.camera, session.look_back);
         let tan_y = (fov * 0.5).tan();
         let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, FAR);
         // From the ISO, the desktop's rule over the disc's sets; a converted folder has its
@@ -1111,9 +1141,8 @@ fn race(
 ) -> bool {
     mark_free();
     // Held as the race starts, for a comparison of one race with and without its sound.
-    let silent = has_word("nosound")
-        || remote::over_usb()
-        || pad().buttons.contains(CtrlButtons::LTRIGGER);
+    let silent =
+        has_word("nosound") || remote::over_usb() || pad().buttons.contains(CtrlButtons::LTRIGGER);
     let mut choice = course.choice.clone();
     choice.weapons &= !has_word("noweapons");
     let weapons = choice.weapons;
@@ -1223,12 +1252,11 @@ fn race(
     loop {
         let data = pad();
         let down = data.buttons - before_buttons;
-        if down.contains(CtrlButtons::SELECT)
-            && session.field.race.core.results().is_none()
-        {
+        if down.contains(CtrlButtons::SELECT) && session.field.race.core.results().is_none() {
             session.cycle_view();
         }
-        let mut restart = script.restarts(session.field.race.core.sim.world.tick) && pausing.restart();
+        let mut restart =
+            script.restarts(session.field.race.core.sim.world.tick) && pausing.restart();
         keeper.frame(report, &mut session.field);
         let finished = session.field.race.core.results().is_some();
         let mut stopped = false;
@@ -1237,7 +1265,10 @@ fn race(
             pausing.flow.finished();
         }
         if finished && pausing.finish(&session.field, &mut |line| report.say(line.into())) {
-            report.say(format!("results at tick {}", session.field.race.core.sim.world.tick));
+            report.say(format!(
+                "results at tick {}",
+                session.field.race.core.sim.world.tick
+            ));
             report.save();
         }
         let press = pausing.press(
@@ -1329,8 +1360,12 @@ fn race(
         }
         let before = now();
         let (mut parts, mut parted) = ([0_u32; 4], 0);
+        let mut particles = 0;
         for _ in 0..ticks {
             let timed = world_tick(&session).is_multiple_of(TIMED);
+            if let Some(since) = script.heavy_since(world_tick(&session)) {
+                session.field.heavy(since);
+            }
             oag_physics::tick_span::count(timed);
             if timed {
                 let _ = oag_physics::tick_span::take();
@@ -1338,6 +1373,7 @@ fn race(
                 let pad = script.press(recorded(&data), world_tick(&session));
                 session.tick(pad);
                 parts = split(now().wrapping_sub(from));
+                particles = oag_physics::tick_span::take_particles();
                 parted = 1;
             } else {
                 let pad = script.press(recorded(&data), world_tick(&session));
@@ -1356,6 +1392,7 @@ fn race(
             *sum += part;
         }
         running.timed += parted;
+        running.particles += particles;
         running.ticks += ticks;
 
         let lap = session.field.race.core.sim.world.race[session.slot].lap;
@@ -1379,7 +1416,10 @@ fn race(
         };
         let board = session.field.race.core.results().is_some();
         // The countdown's models are under the display, its words in it.
-        if !board && pausing.text_row().is_none() && let Some(counted) = &mut counted {
+        if !board
+            && pausing.text_row().is_none()
+            && let Some(counted) = &mut counted
+        {
             counted.draw(&mut screen, &session.field.race);
         }
         weight.vertices += painter.draw(&session.field, !board, overlay);
@@ -1437,6 +1477,12 @@ fn race(
         running.craft += craft;
         running.draws += weight.draws;
         running.vertices += weight.vertices;
+        running.fx_build += weight.fx_build;
+        running.fx_submit += weight.fx_submit;
+        running.fx_live = running.fx_live.max(weight.fx_live);
+        running.fx_quads = running.fx_quads.max(weight.fx_quads);
+        running.fx_area += weight.fx_area;
+        running.fx_most_area = running.fx_most_area.max(weight.fx_area);
         running.build += times.build;
         running.wait += times.wait;
         if !pausing.paused() && !session.field.race.core.sim.world.race[session.slot].finished {
@@ -1483,8 +1529,10 @@ fn race(
             unsafe { sys::scePowerTick(sys::PowerTick::All) };
         }
         let waits = pausing.board() && !unattended;
-        if (finished_for >= AFTER_FINISH_TICKS && !waits) || stopped
-            || (seconds.len() == MOST_SECONDS && !waits) {
+        if (finished_for >= AFTER_FINISH_TICKS && !waits)
+            || stopped
+            || (seconds.len() == MOST_SECONDS && !waits)
+        {
             break;
         }
     }
@@ -1523,7 +1571,12 @@ fn race(
     for line in on_screen.lines(pace.lost) {
         report.say(line);
     }
-    say_lap_one(report, &spent, pictures, ticking.map(|sum| sum / u64::from(timed_in.max(1))));
+    say_lap_one(
+        report,
+        &spent,
+        pictures,
+        ticking.map(|sum| sum / u64::from(timed_in.max(1))),
+    );
     for line in by_lap.lines() {
         report.say(line);
     }
@@ -1581,7 +1634,12 @@ fn hulls_of(
         .map(|(team, hull)| {
             let model = disc
                 .archives
-                .read_name(&n3ds_drive::field::hull_entry(disc.title, mode, team, hull.as_deref()))
+                .read_name(&n3ds_drive::field::hull_entry(
+                    disc.title,
+                    mode,
+                    team,
+                    hull.as_deref(),
+                ))
                 .map_err(|e| e.to_string())?;
             disc::Circuit::from_vex(&model, true)
         })

@@ -261,6 +261,7 @@ impl Effects {
         if let Some(shields) = &mut self.shields {
             shields.draw(screen, race, &cone, weight);
         }
+        let from = crate::micros();
         let guard = self.psp_strips.then_some(GuardBand {
             eye: camera.eye,
             right,
@@ -298,6 +299,9 @@ impl Effects {
                 near,
             );
         }
+        weight.fx_build += crate::micros().wrapping_sub(from);
+        weight.fx_live = race.stage().alive_count() as u32;
+        let from = crate::micros();
         let mut room = MOST_QUADS;
         for (list, mix) in [
             (&self.underlay, Mix::Add),
@@ -315,7 +319,42 @@ impl Effects {
                 submit(list, mix, &mut room, weight);
             }
         }
+        weight.fx_submit += crate::micros().wrapping_sub(from);
+        // After the timing: what the quads cover is measured, not part of their cost.
+        let mut room = MOST_QUADS;
+        for list in [&self.underlay, &self.over, &self.additive] {
+            for quad in list.as_chunks::<6>().0 {
+                let needs = quads_of(quad);
+                if needs > room {
+                    break;
+                }
+                room -= needs;
+                weight.fx_quads += needs as u32;
+                weight.fx_area += screens(quad, camera.eye, [right, up, forward], camera.tan);
+            }
+        }
     }
+}
+
+/// The screens `quad` covers, its corners held to the screen: an estimate of the fill it costs.
+fn screens(quad: &[GpuVertex], eye: Vec3, basis: [Vec3; 3], tan: [f32; 2]) -> f32 {
+    let at = |vertex: &GpuVertex| {
+        let from = Vec3::from(vertex.position) - eye;
+        let depth = from.dot(basis[2]).max(0.1);
+        [
+            (from.dot(basis[0]) / (depth * tan[0])).clamp(-1.0, 1.0),
+            (from.dot(basis[1]) / (depth * tan[1])).clamp(-1.0, 1.0),
+        ]
+    };
+    quad.as_chunks::<3>()
+        .0
+        .iter()
+        .map(|corners| {
+            let [a, b, c] = corners.each_ref().map(at);
+            0.5 * ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])).abs()
+        })
+        .sum::<f32>()
+        / 4.0
 }
 
 /// How many quads the GE is handed for one of the race's.

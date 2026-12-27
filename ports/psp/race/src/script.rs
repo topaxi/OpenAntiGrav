@@ -1,6 +1,8 @@
 //! What `quick.txt` presses for a test run, in the words of the 3DS's test files: `fire`
 //! (SQUARE on the even ticks), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
 //! (the pickup slot is filled whenever it is empty) and `again=<times>` (RESTART RACE), as `oag-game --race` takes them.
+//! `heavy@<tick>` raises the heaviest moment of weapon effects around the player's volley at that
+//! tick (`Field::heavy`).
 
 use crate::iso::Game;
 use alloc::format;
@@ -95,6 +97,7 @@ pub struct Script {
     back: bool,
     fire: Option<u64>,
     absorb: Option<u64>,
+    heavy: Option<u64>,
     pub give: Option<Weapon>,
     again: u32,
 }
@@ -118,6 +121,8 @@ impl Script {
                 script.fire = tick.parse().ok();
             } else if let Some(tick) = word.strip_prefix("absorb@") {
                 script.absorb = tick.parse().ok();
+            } else if let Some(tick) = word.strip_prefix("heavy@") {
+                script.heavy = tick.parse().ok();
             } else if let Some(times) = word.strip_prefix("again=") {
                 script.again = times.parse().unwrap_or(0);
             } else if let Some(name) = word.strip_prefix("give=") {
@@ -136,6 +141,12 @@ impl Script {
             || self.fire.is_some()
             || self.absorb.is_some()
             || self.give.is_some()
+            || self.heavy.is_some()
+    }
+
+    /// How far into the `heavy@` moment `tick` is, which starts half a second before it.
+    pub fn heavy_since(&self, tick: u64) -> Option<u64> {
+        (tick + 30).checked_sub(self.heavy?)
     }
 
     /// Whether `again=<times>` restarts the race at `tick`, as RESTART RACE does.
