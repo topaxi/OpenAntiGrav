@@ -38,9 +38,18 @@ struct Family {
     normal: Option<&'static str>,
     exponent: Option<&'static str>,
     tint: Option<&'static str>,
-    /// The sampler on the fourth binding and what the program does with it.
-    fourth: Option<(&'static str, PhongPicture)>,
+    /// The hash of the sampler on the fourth binding and what the program does with it.
+    fourth: Option<(u32, PhongPicture)>,
 }
+
+/// `~crc32("EmissiveMap")`.
+const EMISSIVE_MAP: u32 = 0x19d1_66c1;
+/// `~crc32("EmissiveTexture")`.
+const EMISSIVE_TEXTURE: u32 = 0xb1f2_a176;
+/// `~crc32("Specular")`.
+const SPECULAR: u32 = 0xf476_bff0;
+/// `~crc32("Emissive")`.
+const SCROLLED_GLOW: u32 = 0xfa79_b1cd;
 
 const FAMILIES: &[Family] = &[
     Family {
@@ -57,7 +66,7 @@ const FAMILIES: &[Family] = &[
         normal: Some("NormalMap"),
         exponent: Some("SpecPower"),
         tint: None,
-        fourth: Some(("EmissiveMap", PhongPicture::Glow)),
+        fourth: Some((EMISSIVE_MAP, PhongPicture::Glow)),
     },
     Family {
         file: "fc18_phong_alpha_tintspec_normal_specpow",
@@ -105,7 +114,7 @@ const FAMILIES: &[Family] = &[
         normal: Some("NormalTexture"),
         exponent: Some("SpecularPower"),
         tint: Some("SpecularColour"),
-        fourth: Some(("EmissiveTexture", PhongPicture::Glow)),
+        fourth: Some((EMISSIVE_TEXTURE, PhongPicture::Glow)),
     },
     Family {
         file: "track_surface_no_emissive",
@@ -130,7 +139,7 @@ const FAMILIES: &[Family] = &[
         normal: Some("Texture2"),
         exponent: None,
         tint: None,
-        fourth: Some(("EmissiveTexture", PhongPicture::Glow)),
+        fourth: Some((EMISSIVE_TEXTURE, PhongPicture::Glow)),
     },
     Family {
         file: "track_coloured_specular",
@@ -138,7 +147,7 @@ const FAMILIES: &[Family] = &[
         normal: Some("Normal"),
         exponent: None,
         tint: None,
-        fourth: Some(("Specular", PhongPicture::Specular)),
+        fourth: Some((SPECULAR, PhongPicture::Specular)),
     },
     Family {
         file: "track_coloured_specular_alpha4glow",
@@ -146,7 +155,7 @@ const FAMILIES: &[Family] = &[
         normal: Some("NormalMap"),
         exponent: None,
         tint: None,
-        fourth: Some(("Specular", PhongPicture::SpecularAlphaGlow)),
+        fourth: Some((SPECULAR, PhongPicture::SpecularAlphaGlow)),
     },
 ];
 
@@ -168,7 +177,7 @@ const PLAIN_FAMILIES: &[Family] = &[
         normal: None,
         exponent: Some("SpecPower"),
         tint: Some("SpecMult"),
-        fourth: Some(("Emissive", PhongPicture::Glow)),
+        fourth: Some((SCROLLED_GLOW, PhongPicture::Glow)),
     },
     Family {
         file: "tech_de_ra_emissive",
@@ -223,7 +232,7 @@ fn reading(material: &Material) -> Option<(f32, Surface, Option<&str>)> {
     };
     let fourth = family
         .fourth
-        .and_then(|(sampler, role)| Some((material.sampler(name_hash(sampler))?, role)));
+        .and_then(|(sampler, role)| Some((material.sampler(sampler)?, role)));
     let picture = match family.file {
         "tech_de_ra_emissive" => PhongPicture::SelfGlow,
         "lambert_spec_mult_scroll" => PhongPicture::ScrolledGlow {
