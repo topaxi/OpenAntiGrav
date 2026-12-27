@@ -725,6 +725,28 @@ def check_rerender_report(root):
     assert code == 2 and "worse +" in out and "hd/moa" in out, (code, out)
 
 
+def check_hd_tour_staging(root):
+    """The HD tour takes a pair into its staging folder, never straight into the tours."""
+    spec = importlib.util.spec_from_file_location("rpcs3_hd_tour", HERE / "rpcs3-hd-tour.py")
+    tour = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tour)
+
+    def shot(cmd, *_):
+        out = Path(cmd[cmd.index("--out") + 1])
+        out.mkdir(parents=True)
+        (out / "pair.json").write_text("{}")
+        (out / "ours.png").write_bytes(b"")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    args = argparse.Namespace(tours=root / "tours", staging=root / "staging", work=root, oag_game=Path("g"),
+                              image=Path("i"), place_settle=None)
+    doc = {"title": "hd", "divisions": 6, "circuits": []}
+    circuit = {"id": "c", "name": "C", "ship": "Feisar", "track": "t"}
+    with mock.patch.object(tour, "run", shot):
+        tour.take_pair(args, {}, doc, circuit, "grid", None, None)
+    assert (root / "staging" / "hd" / "c" / "grid" / "pair.json").is_file() and not (root / "tours").exists()
+
+
 def check_ps2_widened(root):
     """A stored PS2 race pair rebuilt from its grab: `theirs.png` at the output size, the note once, and the manifest
     takes the pair's metrics and the sentence without losing its own note."""
@@ -798,6 +820,8 @@ def main():
         check_ps2_widened(Path(t))
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
         check_rerender_report(Path(t))
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
+        check_hd_tour_staging(Path(t))
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
         check_loading_bar(Path(t))
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as t:
