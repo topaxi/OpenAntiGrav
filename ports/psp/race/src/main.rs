@@ -1115,7 +1115,7 @@ fn race(
     report.say(format!("weapons: {}", if weapons { "on" } else { "off" }));
     pausing.flow.loaded();
     let session_ms = now().wrapping_sub(entered) / 1000;
-    let mut painter = match painter::Painter::new(&session.field) {
+    let mut painter = match painter::Painter::new(&mut session.field) {
         Ok(painter) => painter,
         Err(error) => report.stop(&error),
     };

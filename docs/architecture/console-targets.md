@@ -95,6 +95,10 @@ boundary: they would need a file system trait of our own.
 `-Z build-std=std` was not tried on this target. It is expected to need
 `#![feature(restricted_std)]` in every crate, and its pointer width is the host's.
 
+The `any(target_os = "psp", target_os = "horizon")` switches that leave things out of the
+two handheld programs also match the Switch (`horizon` too, on aarch64), so a Switch port
+has to narrow them.
+
 ## The toolchain and the skip
 
 `-Z build-std` needs a nightly with `rust-src`. The recipe uses the one

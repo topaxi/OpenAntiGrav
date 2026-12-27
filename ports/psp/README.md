@@ -43,7 +43,8 @@ Measure with the word `console`: without it PPSSPP reads 5 MB more free than a c
 Figures are the result files' `lowest free in the race`, which includes the load.
 
 `alloc_impl.rs` cuts requests up to 16 KiB out of 256 KiB chunks and gives a larger one a
-kernel block of its own, returned when freed. A chunk holds its memory until `oag_trim_heap`,
+kernel block of its own, returned when freed. Its two entry points are kept out
+of line: inlined at every allocation they were 938 KB of the program. A chunk holds its memory until `oag_trim_heap`,
 which the menu calls between races, finds nothing live in it: without that the second race of a
 sitting fails to load. The limit is 16 KiB because a race asks for buffers of 9 to 14 KB every
 picture, which at 8 KiB made 243 to 447 kernel calls in lap 1 (PPSSPP, eight craft); at 16 KiB

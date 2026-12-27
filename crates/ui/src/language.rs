@@ -26,7 +26,7 @@
 //!
 //! See `docs/architecture/frontend-boot.md`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::screen::{Node, parse};
 
@@ -227,16 +227,75 @@ impl Language {
 /// A language's string table: ids to strings.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StringTable {
-    entries: HashMap<String, String>,
+    /// Every id and its string, end to end.
+    text: Box<str>,
+    /// Where each lies in `text`, ordered by id.
+    entries: Box<[Entry]>,
+}
+
+/// An id at `id..value` of [`StringTable::text`], its string at `value..end`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Entry {
+    id: u32,
+    value: u32,
+    end: u32,
 }
 
 impl StringTable {
     /// Reads an `entries.xml`.
     #[must_use]
     pub fn from_xml(xml: &str) -> Self {
+        Self::packed(&string_entries(&parse(xml)).into_iter().collect())
+    }
+
+    /// The table of `map`, in one buffer: a map of small strings costs several times
+    /// their text.
+    fn packed(map: &BTreeMap<String, String>) -> Self {
+        let size = map.iter().map(|(id, text)| id.len() + text.len()).sum();
+        let mut text = String::with_capacity(size);
+        let at = |text: &String| u32::try_from(text.len()).unwrap_or(u32::MAX);
+        let entries = map
+            .iter()
+            .map(|(id, value)| {
+                let start = at(&text);
+                text.push_str(id);
+                let middle = at(&text);
+                text.push_str(value);
+                Entry {
+                    id: start,
+                    value: middle,
+                    end: at(&text),
+                }
+            })
+            .collect();
         Self {
-            entries: string_entries(&parse(xml)).into_iter().collect(),
+            text: text.into_boxed_str(),
+            entries,
         }
+    }
+
+    fn id_of(&self, entry: Entry) -> &str {
+        &self.text[entry.id as usize..entry.value as usize]
+    }
+
+    fn value_of(&self, entry: Entry) -> &str {
+        &self.text[entry.value as usize..entry.end as usize]
+    }
+
+    fn pairs(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.entries
+            .iter()
+            .map(|&entry| (self.id_of(entry), self.value_of(entry)))
+    }
+
+    /// Repacks the table after `change` has had it as a map.
+    fn edit(&mut self, change: impl FnOnce(&mut BTreeMap<String, String>)) {
+        let mut map = self
+            .pairs()
+            .map(|(id, text)| (id.to_owned(), text.to_owned()))
+            .collect();
+        change(&mut map);
+        *self = Self::packed(&map);
     }
 
     /// What an overlay plugin's `StringTable` says for `language`.
@@ -292,7 +351,11 @@ impl StringTable {
     /// measurable rather than papered over.
     #[must_use]
     pub fn get(&self, id: &str) -> Option<&str> {
-        self.entries.get(id).map(String::as_str)
+        let at = self
+            .entries
+            .binary_search_by(|&entry| self.id_of(entry).cmp(id))
+            .ok()?;
+        Some(self.value_of(self.entries[at]))
     }
 
     /// Overlays `other`, which wins over any id already present.
@@ -301,26 +364,32 @@ impl StringTable {
     /// why "wins" is the right direction: a project file is meant to
     /// override a disc entry, not lose to one.
     pub fn merge(&mut self, other: HashMap<String, String>) {
-        self.entries.extend(other);
+        self.edit(|entries| entries.extend(other));
     }
 
     /// Adds the ids `other` has that this table lacks or holds empty, leaving
     /// every id the table already says something for as it is.
     pub fn fill(&mut self, other: HashMap<String, String>) {
-        for (id, text) in other {
-            let entry = self.entries.entry(id).or_default();
-            if entry.trim().is_empty() {
-                *entry = text;
+        self.edit(|entries| {
+            for (id, text) in other {
+                let entry = entries.entry(id).or_default();
+                if entry.trim().is_empty() {
+                    *entry = text;
+                }
             }
-        }
+        });
     }
 
     /// Adds the ids `other` has that this table lacks. Unlike [`Self::fill`], an id held
     /// empty stays empty.
     pub fn fill_absent(&mut self, other: Self) {
-        for (id, text) in other.entries {
-            self.entries.entry(id).or_insert(text);
-        }
+        self.edit(|entries| {
+            for (id, text) in other.pairs() {
+                entries
+                    .entry(id.to_owned())
+                    .or_insert_with(|| text.to_owned());
+            }
+        });
     }
 
     /// Looks up an id, falling back to the id itself.
@@ -349,23 +418,20 @@ impl StringTable {
     /// that has established it, and it tries [`Self::get`] first so an exact
     /// key always wins.
     ///
-    /// **A tie would resolve arbitrarily** - this walks a `HashMap` - so it is
-    /// worth knowing that none exists to resolve: all five of HD's copies were
-    /// counted key by key with the case folded and none holds two keys that
-    /// differ only in case. Nothing here feeds simulation state; a label is not
-    /// a tick.
+    /// A tie resolves to the first id in byte order. None exists to resolve: all
+    /// five of HD's copies were counted key by key with the case folded and none
+    /// holds two keys that differ only in case.
     #[must_use]
     pub fn find_ignoring_case(&self, id: &str) -> Option<&str> {
-        self.entries
-            .iter()
+        self.pairs()
             .find(|(key, _)| key.eq_ignore_ascii_case(id))
-            .map(|(_, value)| value.as_str())
+            .map(|(_, value)| value)
     }
 
     /// How many entries the table holds.
-    /// Every id the table holds, in no particular order.
+    /// Every id the table holds, in byte order.
     pub fn ids(&self) -> impl Iterator<Item = &str> {
-        self.entries.keys().map(String::as_str)
+        self.entries.iter().map(|&entry| self.id_of(entry))
     }
 
     #[must_use]
@@ -633,6 +699,37 @@ fn collect_entries(node: &Node, out: &mut Vec<(String, String)>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_packed_table_reads_overlays_and_fills_as_a_map_would() {
+        let map = |pairs: &[(&str, &str)]| {
+            pairs
+                .iter()
+                .map(|&(id, text)| (id.to_owned(), text.to_owned()))
+                .collect()
+        };
+        let mut table = super::StringTable::default();
+        table.merge(map(&[("b", "two"), ("a", ""), ("Ab", "three")]));
+        table.merge(map(&[("b", "TWO")]));
+        table.fill(map(&[("a", "one"), ("b", "no"), ("c", "")]));
+        let mut other = super::StringTable::default();
+        other.merge(map(&[("c", "no"), ("d", "four")]));
+        table.fill_absent(other);
+        assert_eq!(table.ids().collect::<Vec<_>>(), ["Ab", "a", "b", "c", "d"]);
+        let read = ["a", "b", "c", "d", "Ab"].map(|id| table.get(id));
+        assert_eq!(
+            read,
+            [
+                Some("one"),
+                Some("TWO"),
+                Some(""),
+                Some("four"),
+                Some("three")
+            ]
+        );
+        assert_eq!(table.get("e"), None);
+        assert_eq!(table.find_ignoring_case("aB"), Some("three"));
+    }
+
     use super::*;
 
     /// Trimmed to shape from `Data\Plugins\PI008\Definition.xml`.
