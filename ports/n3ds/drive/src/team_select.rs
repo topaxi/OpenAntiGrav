@@ -21,7 +21,7 @@ use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui_screens::campaign::footer::{NavigationLegend, Prompts};
 use oag_ui_screens::picker::{Event, Kind, Layout, Picker, draw_list};
-use oag_ui_screens::shell::selection::{read_ship_select, ship_select_layout};
+use oag_ui_screens::shell::selection::{read_selection, selection_layout};
 
 use crate::campaign::Look;
 
@@ -115,7 +115,8 @@ impl TeamSelect {
         let race_box = archives
             .read_name(race_box)
             .map_err(|e| format!("Team Selection: {race_box}: {e}"))?;
-        let screen = ship_select_layout(
+        let screen = selection_layout(
+            Kind::Ship,
             &race_box,
             title,
             strings,
@@ -127,7 +128,7 @@ impl TeamSelect {
             layout.grid,
             &globals,
         )
-        .and_then(|layout| read_ship_select(&mut archives, title, layout, strings, &base, &globals))
+        .and_then(|layout| read_selection(&mut archives, title, layout, strings, &base, &globals))
         .map_err(|e| format!("Team Selection: {e:#}"))?;
         let documents =
             oag_raceplay::catalogue::documents(&mut archives, &[title.plugin_definition]);
