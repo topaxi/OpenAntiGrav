@@ -79,8 +79,25 @@ locate's choice of path is the first place to look.
 point was 62 px off on Metro Park, 31 on Empire Climb, 15 on Altima and Moa Therma and too far off to match on Capital Reach, and is now
 within 1 px on every one. All 22 score better: mean grey, summed, 709 to 497 (Capital Reach 47.3 to 15.8). What is left, a shift of the right wall's pattern alone on four circuits, is not the pose.
 
-Reversed circuits were not read. The original steps them backwards (`-19.8`, slot order flipped) on a mode bit
-(`0x020128f8 -> +0x254`); ours always steps forward.
+## The backwards step
+
+It belongs to a Zone location, not to a reversed circuit (confidence 90, static). `Race_PlaceGrid` reads the current location's
+type word, `[0x020128f8] + 0x254` (`0x012aa219`), and leaves the forward step when bit `0x20` is set or
+`word & 0x1c == 4`. The branch (`0x012ab6d6`) then goes by the mode word (`0x0201280c`):
+
+| Mode | Step along the road | Offset to the side | Slot order |
+| --- | ---: | ---: | --- |
+| 6 (Zone) and 13 (Zone Battle) | `0` | `0` | as elsewhere |
+| any other | `-19.8` (`0x0185f478`) | `10.0` | flipped |
+| any mode, at every other location | `19.8` (`0x0185f474`) | `10.0` (`0x0185f470`) | as elsewhere |
+
+The word is the location's `Type`, parsed at `0x014b1af7` to `0x014b1ba8`: `Race` 1, `Classic` 2, `Zone` 4, `PrimarilyRace` 8,
+`PrimarilyClassic` `0x10`, `PrimarilyZone` `0x20`, stored as `v | v >> 3`. It is Pulse's table
+([attract-demo.md](../psp-pulse-usa/attract-demo.md)), and Pulse's grid has the same two branches
+([grid.md](../psp-pulse-usa/grid.md)). So `Zone` and `PrimarilyZone` pass the test. No name in the table is a
+direction, so a reversed circuit steps forward as ours does; no reversed grid was compared with the original.
+
+Not read: which of Omega's locations author which `Type`. Ours runs neither branch on Omega.
 
 ## The other titles
 
