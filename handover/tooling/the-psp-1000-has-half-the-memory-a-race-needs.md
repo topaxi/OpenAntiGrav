@@ -2,7 +2,7 @@
 status: parked
 titles: [pulse, pure]
 updated: 2026-12-27
-summary: "A race needs about 28 MB and a PSP-1000 gives about 25; about 3 MB and some reserve are missing, no plan chosen"
+summary: "A race needs about 33 MB and a PSP-1000 gives about 25; about 8 MB and some reserve are missing, no plan chosen"
 size: XL (40)
 difficulty: hard (50)
 ---
@@ -19,13 +19,17 @@ simpler. If the model needs a build of its own, it is deferred or dropped from t
 | Memory | MB (1,000,000 B) |
 | --- | ---: |
 | what a game gets on a PSP-1000 (24 MiB, [memory map](../../docs/ghidra/memory-maps/psp-pulse-usa.md)) | 25.2 |
-| what a game gets on the later models (17.9 program + 33.2 free, 2026-12-26) | about 51 |
-| lowest free in a race on 16, 2026-12-27 | 23.5 |
-| so the program and a race together, at the highest point | about 28 |
+| the program in memory (its loadable segments) | 10.2 |
+| a race with eight craft on 07, 03 and 16, menu and sound included, at its highest point | 22.6 to 23.6 |
+| so the program and a race together | 32.8 to 33.7 |
+| missing on a PSP-1000 | 7.6 to 8.6 |
 
-The race figures are from a real PSP-3000, eight craft with sound. On 2026-12-26 the same sum was about
-44. The highest point while a race loads, the larger circuits and Pure's are not measured against this
-limit. The original's data is laid out for the graphics chip on the disc. Ours unpacks the data into
+Measured in PPSSPP on 2026-12-27: what is free at the program's start less the lowest free in the
+race. A real PSP-3000 gives the same sum within 0.4 MB, in runs over USB (no sound there, and larger
+menu pages). `ports/psp/check-memory.py` prints this distance after a test race
+([README](../../ports/psp/README.md), "The memory ratchet"). An earlier figure of 28 MB took the
+wrong total for the later models. Loading a race stays 2.8 to 3.7 MB
+below its highest point. The larger circuits and Pure's are not measured against this limit. The original's data is laid out for the graphics chip on the disc. Ours unpacks the data into
 the shared form and builds the chip's form from it.
 
 **Not all of the program has to be loaded.** The processor has no address translation, so nothing is
