@@ -728,6 +728,10 @@ circuit and draws no cloud, so it cannot measure this.
 
 ## Open
 
+- **The puffs' roll rate on Pulse is unmeasured.** Each draw adds the sprite's rate once, and Pure
+  draws its clouds 30 times a second ([`psp-pure-usa/clouds.md`](../psp-pure-usa/clouds.md), "The
+  roll rate"). Ours assumes 60 for Pulse and HD (`CloudLook::draws_per_tick`); if Pulse also draws
+  30, its puffs turn twice too fast. Read it off two GE dumps of one circuit as on Pure's page.
 - **A matched frame, by shape and colour, not by mask (2026-10-12).** De
   Konstruct Black, craft placed at rest at `(-359, 8, 382)` facing
   `(0.985, -0.1, -0.13)` (track index about 3025 on `05_Track`, section 33;
