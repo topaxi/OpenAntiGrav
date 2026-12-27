@@ -1016,6 +1016,7 @@ fn run(
     link: &mut link::Link,
     mut screen: gpu::Gpu,
     root: &str,
+    started: u64,
 ) -> Result<(), String> {
     // A test build: one that carries its data, unless a `play` file says it is for playing.
     // It opens on the data's first entries, whatever the card kept.
@@ -1227,6 +1228,8 @@ fn run(
         .unwrap_or(Variant::Now);
     let twice = std::fs::metadata("romfs:/twice").is_ok();
     let ticks_a_second = f64::from(ctru_sys::SYSCLOCK_ARM11);
+    // What the next picture ends the wait for, and since when.
+    let mut awaited: Option<(&str, u64)> = Some(("program start", started));
     while apt.main_loop() {
         // SAFETY: reads the slider's position, 0 to 1.
         let slider = unsafe { ctru_sys::osGet3DSliderState() };
@@ -1609,6 +1612,9 @@ fn run(
         }
         let restart = command == Some(Command::Restart);
         let open_menu = command == Some(Command::Leave);
+        if open_menu {
+            awaited = Some(("quit to menu", at));
+        }
         let mut passed = (at - last) as f64 / ticks_a_second;
         last = at;
         if begun {
@@ -1648,6 +1654,9 @@ fn run(
             }
         }
         let started = start.is_some();
+        if started {
+            awaited = Some(("menu to race", at));
+        }
         let fresh = started || restart;
         let mut restart = restart;
         if let Some(pick) = start {
@@ -1875,6 +1884,13 @@ fn run(
         (frame.cpu, frame.gpu) = (processing, drawing);
         (frame.gpu_wait, frame.vblank_wait) = screen.waited();
         frames += 1;
+        if let Some((what, since)) = awaited.take() {
+            link.line(&format!("{what}: {:.0} ms", ms((now() - since) as f64)));
+            for line in machine::memory() {
+                link.line(&line);
+            }
+            link.save();
+        }
         // The second picture: the first has then been shown.
         said = if learning { said + 1 } else { 0 };
         if said == 2 {
@@ -2059,7 +2075,13 @@ fn run(
 
 /// The folder of the card to play, through the launcher where it holds several, then the
 /// program on it.
-fn start(apt: &Apt, hid: &mut Hid, link: &mut link::Link, base: &str) -> Result<(), String> {
+fn start(
+    apt: &Apt,
+    hid: &mut Hid,
+    link: &mut link::Link,
+    base: &str,
+    started: u64,
+) -> Result<(), String> {
     let Some(mut screen) = gpu::Gpu::new(0x20_0000) else {
         return Err("citro3d did not start".to_owned());
     };
@@ -2073,10 +2095,11 @@ fn start(apt: &Apt, hid: &mut Hid, link: &mut link::Link, base: &str) -> Result<
         },
     };
     std::env::set_current_dir(&root).ok();
-    run(apt, hid, link, screen, &root)
+    run(apt, hid, link, screen, &root, started)
 }
 
 fn main() {
+    let started = now();
     let apt = Apt::new().unwrap();
     let mut hid = Hid::new().unwrap();
     let gfx = Gfx::new().unwrap();
@@ -2094,7 +2117,7 @@ fn main() {
         "sdmc:/oag-n3ds/"
     };
     let mut link = link::Link::open();
-    if let Err(why) = start(&apt, &mut hid, &mut link, base) {
+    if let Err(why) = start(&apt, &mut hid, &mut link, base, started) {
         link.line(&why);
         link.close();
         println!("{why}\nPress START to quit.");
