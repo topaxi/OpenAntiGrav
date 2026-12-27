@@ -1393,7 +1393,7 @@ pub(super) fn picker_page(
 /// **A team's as well as a circuit's**, or a capture of Pure's `Team
 /// Selection` would show an empty panel where the live screen shows the
 /// craft. `screens` supplies the `FEGlobals` table the per-entity
-/// `screen.xml` tints its stills through. See `oag_game::preview::slideshow`.
+/// `screen.xml` tints its stills through. See `oag_raceplay::ship_select::show::slideshow`.
 #[allow(
     clippy::too_many_arguments,
     reason = "the same argument picker_page makes: each is a separate thing the still needs \
@@ -1444,7 +1444,7 @@ pub(super) fn picker_stills(
         .map(|(key, value)| (key.as_str(), value.as_str()))
         .collect();
     let mut report = Vec::new();
-    let (stills, mode3d) = match crate::preview::slideshow(
+    let (stills, mode3d) = match oag_raceplay::ship_select::show::slideshow(
         archives,
         &location,
         zone,

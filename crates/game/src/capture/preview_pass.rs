@@ -33,7 +33,7 @@ pub(super) struct PreviewRequest {
     pub kind: oag_ui_screens::picker::Kind,
     /// The selected circuit's own `<Mode3D><Model>` pose, when its
     /// `screen.xml` authors one - see
-    /// [`oag_game::preview::mode3d_view_projection`]. `None` falls back to
+    /// [`oag_raceplay::ship_select::show::mode3d_view_projection`]. `None` falls back to
     /// [`oag_game::preview::orbit_for`], same as the live screen.
     pub mode3d: Option<oag_ui::screen::Model>,
     /// The craft is the race hull of a title with no `ship_FE.vex`, drawn at

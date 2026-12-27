@@ -509,7 +509,7 @@ template in its own executable) and still start it at `Info`, where Pulse's
 Zone chain is a `Zone` state inside `screen_zone.xml`. `screen_m.xml` and
 `screen_tt.xml` (split screen, time trial) exist beside them and are **not
 read**: choosing between them needs a race-mode parameter
-`oag_game::preview::slideshow` does not take, and on the circuit checked all
+`oag_raceplay::ship_select::show::slideshow` does not take, and on the circuit checked all
 three name the same three stills.
 
 #### How the 3D reading went wrong

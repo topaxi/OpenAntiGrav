@@ -900,8 +900,9 @@ pub fn run(
                 // hexagonal window's cards - reused here rather than read
                 // twice, since the two share one `screen.xml`.
                 let request = request.map(|r| PreviewRequest {
-                    mode3d: mode3d_model
-                        .map(|model| crate::preview::placed_mode3d(&model, kind, space)),
+                    mode3d: mode3d_model.map(|model| {
+                        oag_raceplay::ship_select::show::placed_mode3d(&model, kind, space)
+                    }),
                     seconds: options.menu_model_seconds.unwrap_or(r.seconds),
                     adapted_luma: options.fury_adapted_luma,
                     ..r
