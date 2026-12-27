@@ -392,6 +392,7 @@ impl Race {
 
     /// The tick's wall sparks without a view: `slot`'s wall contact this tick.
     #[cfg(not(feature = "view"))]
+    #[inline(never)]
     pub(crate) fn advance_wall_sparks(&mut self, slot: usize, evaluated: &oag_physics::Evaluated) {
         let ship = &self.core.sim.world.ships[slot];
         self.fx.wall.sparks.hold_still();
