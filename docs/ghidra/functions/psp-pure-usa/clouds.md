@@ -42,10 +42,28 @@ The groups that drew here had authored seeds. A group with no `Seed` is re-rolle
 original at construction (Pulse's law), so ours uses a chosen seed and its sprites differ
 from any one boot's.
 
+## The roll rate: 30 draws a second
+
+The draw adds each sprite's rotation rate to its phase with no time step (Pulse's law,
+[`psp-pulse-usa/clouds.md`](../psp-pulse-usa/clouds.md)), so the turn per second is the rate
+times the number of draws a second.
+
+| Claim | Evidence | Confidence |
+| --- | --- | ---: |
+| All 39 sprites roll by their own authored rate | Two GE dumps of Sol 2 a few seconds apart: each sprite's change of corner angle over the rate we build for it is one and the same draw count for all 39 (458 in one pair, 607 in another; negated by the view's handedness) | 92 |
+| The draw runs 30 times a second | The 607-draw pair spans 4.496e9 emulated CPU ticks, 20.25 s at 222 MHz: 30.0 draws a second. At 333 MHz it would be 45, which is no frame rate | 85 |
+
+Ours ticks at 60 Hz, so Pure's `CloudLook::draws_per_tick` is 0.5
+(`pure_s_puffs_roll_thirty_draws_a_second`). Pulse's draw rate on the original was not
+measured; its `draws_per_tick` stays 1.0, which would turn its puffs twice too fast if Pulse
+also draws 30 times a second.
+
 ## What is not measured on Pure
 
 - The vertex colour's scale and the draw's texture function were not decoded; the picture
   matches with Pulse's (a gamma-authored multiply).
+- The atlas path is the string in `BOOT.BIN`; the function that loads it was not traced. The
+  Zone circuits author no cloud nodes, so `draws_in_zone` has nothing to decide.
 - No depth fade: both drawn prims carry full alpha. A sprite near the eye was not watched.
 - Sol 2's four groups with no cube build nothing (the original destroys such a group,
   Pulse's law); not checked against a live group list.

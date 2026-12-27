@@ -88,6 +88,7 @@ pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
     // `PartRender`'s blend 3, alpha `(ZERO, ONE_MINUS_SRC_ALPHA)`.
     erases_glow_mask: true,
     draws_in_zone: false,
+    draws_per_tick: 1.0,
 };
 
 /// Wipeout HD / Fury, as the asset layer needs to know it.

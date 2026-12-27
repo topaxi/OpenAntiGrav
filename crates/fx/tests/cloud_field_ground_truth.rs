@@ -11,7 +11,10 @@
 //! cull, the colour ramp's height range (every record's, culled ones too), the
 //! nested group's second field and the variant draw.
 
+use oag_core::math::{Vec3, vec3};
 use oag_fx::cloud::field::{self, Baked};
+use oag_fx::cloud::{CHOSEN_SEEDS, Layer};
+use oag_vex::pvs::ALL_VISIBLE;
 use oag_vex::{cloud, vex};
 
 /// One group as the original held it: seed, authored and kept counts, the
@@ -268,7 +271,7 @@ fn pure_sol_2_s_drawn_sprites_are_in_our_built_fields() {
 
 /// Which Pure circuits author clouds, how many groups and cubes each collects, and that the
 /// composed cube matrices carry the box size (a unit box places no record).
-const PURE_CLOUDS: [(&str, usize, usize); 12] = [
+const PURE_CLOUDS: [(&str, usize, usize); 16] = [
     (r"Data\Environments\01_Vineta_K\track.vex", 0, 0),
     (r"Data\Environments\03_Modesto_Heights\track.vex", 0, 0),
     (r"Data\Environments\04_Chenghou_Project\track.vex", 0, 0),
@@ -281,6 +284,10 @@ const PURE_CLOUDS: [(&str, usize, usize); 12] = [
     (r"Data\ClassicsNS\02_Sagarmartha\track.vex", 0, 0),
     (r"Data\ClassicsNS\03_Manor_Top\track.vex", 0, 0),
     (r"Data\ClassicsNS\04_Mandrashee\track.vex", 0, 0),
+    (r"Data\Zone\01_Zone\track.vex", 0, 0),
+    (r"Data\Zone\02_Zone\track.vex", 0, 0),
+    (r"Data\Zone\03_Zone\track.vex", 0, 0),
+    (r"Data\Zone\04_Zone\track.vex", 0, 0),
 ];
 
 #[test]
@@ -310,4 +317,53 @@ fn pure_s_cloud_circuits_build_sized_fields() {
         })
         .collect();
     assert_eq!(found, PURE_CLOUDS);
+}
+
+/// The original's puffs on Sol 2 roll by their built rate 30 times a second: between two GE
+/// frames 458 draws apart each of the 39 sprites turned by 458 times its rate, and the
+/// emulated clock put those draws at 30.0 a second. Fails if the title's rate is dropped.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pure_s_puffs_roll_thirty_draws_a_second() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let mut archives = oag_pure::open(&image.display().to_string()).expect("archives");
+    let blob = archives
+        .read_name(r"Data\Environments\12_Sol_2\track.vex")
+        .expect("track.vex");
+    let nodes = vex::nodes(&blob).expect("nodes");
+    let look = oag_pure::CLOUDS;
+    let mut layer = Layer::from_groups(&blob, &nodes, &CHOSEN_SEEDS, &look);
+    let first = cloud::cloud_groups(&blob, &nodes)
+        .into_iter()
+        .find(|g| g.attributes.seed > 0.0)
+        .expect("a seeded group");
+    let rate = field::build(&first, first.attributes.seed as u32, &look.cells)[0].rate;
+    assert!(rate != 0.0);
+    let start = layer
+        .sprites()
+        .iter()
+        .position(|s| {
+            s.position
+                == Vec3::from(
+                    field::build(&first, first.attributes.seed as u32, &look.cells)[0].position,
+                )
+        })
+        .expect("the seeded group's first sprite");
+    let turn = |layer: &Layer| {
+        let sprite = layer.sprites()[start];
+        let corner = sprite.vertices(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), 0.0, 2)[0].position;
+        (corner[1] - sprite.position.y).atan2(corner[0] - sprite.position.x)
+    };
+    let before = turn(&layer);
+    for _ in 0..60 {
+        layer.advance(ALL_VISIBLE);
+    }
+    let turned = (turn(&layer) - before).abs();
+    assert!(
+        (turned - rate.abs() * 30.0).abs() < 1e-4,
+        "one second turned {turned}, the original's 30 draws turn {}",
+        rate.abs() * 30.0
+    );
 }

@@ -49,6 +49,7 @@ pub const CLOUDS: oag_title::clouds::CloudLook = oag_title::clouds::CloudLook {
     // `Gu_PixelMask(0xff000000)`: the draw writes colour only.
     erases_glow_mask: false,
     draws_in_zone: true,
+    draws_per_tick: 1.0,
 };
 
 /// Wipeout Pulse, as the asset layer needs to know it.

@@ -48,8 +48,8 @@ further round the lap, such as 2048's flat water, shows up in play first.
   authors no shadow occluder; in the original's GE list at that place the road under the band is one opaque prim
   (`0x199C00` texture, one vertex colour, `222,244,255`, on all 301 vertices) with no overlay seen, so next is a per-prim replay of the dump,
   or a comparison of that prim's texture with ours). The thin lines in Sol 2's sky are
-  fixed. Its missing clouds are read and match the original (`docs/ghidra/functions/psp-pure-usa/clouds.md`);
-  Pure's `Title` still has `clouds: None`, so none is drawn.
+  fixed. Its missing clouds are fixed too
+  (`docs/ghidra/functions/psp-pure-usa/clouds.md`).
 - About 450 pairs and 2 GB at N = 5 over the circuits that have a grid pair: check the private
   repository's large file quota before the HD and Omega sets are pushed.
 - 2048: Queens Mall at 67 % of the lap has no pair; the original returns a craft held there to the grid about

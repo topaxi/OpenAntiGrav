@@ -722,7 +722,7 @@ circuit and draws no cloud, so it cannot measure this.
 - **2048:** checked, differs. Its `Sol_2` `track.vex` and reversed file (DLC
   pack 1) hold no cloud node.
 - **Pulse PS2:** takes Pulse's look through the same data.
-- **Pure:** checked, applies, not wired (no `CloudLook` on its title). Sol 2 and Citta Nuova V author clouds under its own class ids
+- **Pure:** ported. Sol 2 and Citta Nuova V author clouds under its own class ids
   and `Transform`; the original's drawn sprites match this page's build law
   ([`psp-pure-usa/clouds.md`](../psp-pure-usa/clouds.md)).
 
