@@ -232,8 +232,8 @@ impl Front {
         }
         // The bands hold the pixels now; the layout only reads the glyphs' sizes.
         for atlas in atlases.iter_mut().flatten() {
-            atlas.coverage = Vec::new();
-            atlas.luma = Vec::new();
+            atlas.coverage = Default::default();
+            atlas.luma = Default::default();
         }
         let sheet = sheet_bands(&sheet)?;
         let mut offer = Offer::parse(&n3ds_drive::disc_offer::choices_from(

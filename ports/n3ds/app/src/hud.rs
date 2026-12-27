@@ -14,7 +14,10 @@ const _: () = assert!(size_of::<Vertex>() == pack::PICA_VERTEX);
 
 pub struct Hud {
     sheet: gpu::Texture,
-    fonts: [gpu::Texture; 4],
+    /// The glyph pages, one for each plane a face shares.
+    pages: Vec<gpu::Texture>,
+    /// The page of each of the four faces.
+    fonts: [usize; 4],
     /// One is written while the GPU may still read the other.
     buffers: [gpu::Linear; 2],
     indices: gpu::Linear,
@@ -60,12 +63,14 @@ impl Hud {
                 [atlas.coverage[at], atlas.luma[at], 0, 0]
             })
         };
-        let [big, small, default, skin] = painter::faces(hud);
+        let (distinct, fonts) = painter::distinct(painter::faces(hud));
+        let pages = distinct.into_iter().map(font).collect::<Option<Vec<_>>>()?;
         let empty = vec![0; MOST * pack::PICA_VERTEX];
         let indices: Vec<u8> = (0..MOST as u16).flat_map(u16::to_le_bytes).collect();
         Some(Self {
             sheet,
-            fonts: [font(big)?, font(small)?, font(default)?, font(skin)?],
+            pages,
+            fonts,
             buffers: [gpu::Linear::copy_of(&empty)?, gpu::Linear::copy_of(&empty)?],
             indices: gpu::Linear::copy_of(&indices)?,
             glow: [gpu::Linear::copy_of(&indices)?, gpu::Linear::copy_of(&indices)?],
@@ -116,7 +121,7 @@ impl Hud {
                 Page::Band(_) => continue,
                 Page::Sheet => screen.texture(Some(&mut self.sheet)),
                 Page::Glyphs(face, border) => {
-                    screen.glyphs(&mut self.fonts[face], u32::from_le_bytes(border));
+                    screen.glyphs(&mut self.pages[self.fonts[face]], u32::from_le_bytes(border));
                 }
             }
             let (first, indices) = match run.page {
