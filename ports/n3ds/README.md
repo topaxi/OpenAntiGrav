@@ -52,12 +52,16 @@ on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds DISPLAY (S
 Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA, and on ADVANCED FIELD OF VIEW and BOOST
 FOV KICK),
 AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, on a New
-3DS TRIGGERS, PILOT ASSIST), PLAYER NAME, PLAYER TAG (asked on the first launch a person drives,
+3DS TRIGGERS, PILOT ASSIST, MENU BACK), PLAYER NAME, PLAYER TAG (asked on the first launch a person drives,
 `docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES. There is no MASTER VOLUME row: the console has its own volume control, so the master
 stays at full. SELECT in a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
 ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
 there); this draws it flat.
+
+The menus name the 3DS's own buttons (`n3ds_drive::buttons`): A confirms, B leaves. MENU BACK reads
+B and X, where the desktop's reads circle and triangle; the stored value is the desktop's, and with
+X chosen, X leaves, B opens Help, and the footers and prompts say so.
 
 On a New 3DS, ZL and ZR do what the desktop's L2 and R2 do, by the TRIGGERS row (by default the
 left and right airbrakes). In a test build (the data built in, and no `play` file beside it) they
