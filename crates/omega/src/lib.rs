@@ -472,6 +472,7 @@ pub const TITLE: &Title = &Title {
         art: oag_title::save_icon::SaveArt::Picture("Data/fe/NewImages/ICON_SAVE.gnf"),
         menu: oag_title::save_icon::Spot { top: 8, right: 8 },
         race: oag_title::save_icon::Spot::under(76),
+        pulse: oag_title::save_icon::Pulse::VITA,
     },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Omega,

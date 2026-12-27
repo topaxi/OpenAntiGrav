@@ -35,6 +35,7 @@ mod entry_ref;
 pub mod kept_reads;
 pub mod layers;
 pub mod load_trace;
+mod program_picture;
 pub mod psarc;
 pub mod read_ahead;
 pub mod read_memo;

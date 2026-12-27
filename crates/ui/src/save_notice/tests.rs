@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use oag_title::save_icon::Spot;
+use oag_title::save_icon::{Pulse, Spot};
 
 use super::*;
 use crate::strings::project_table;
@@ -36,7 +36,7 @@ fn a_write_of_over_half_a_second_raises_the_icon_for_at_least_a_second_and_no_sa
         while_writing[RAISE_AFTER as usize - 1],
         Some(Notice::Saving {
             source: Source::Records,
-            alpha: 1.0
+            ticks: 0
         })
     );
     let after = run(&mut notice, 4 * SECOND, Sources::NONE);
@@ -62,16 +62,17 @@ fn a_write_that_outlasts_the_minimum_keeps_the_icon_up_until_it_ends() {
 }
 
 #[test]
-fn the_icon_pulses_as_2048s_does() {
-    assert_eq!(icon_alpha(0), 1.0);
-    assert_eq!(icon_alpha(2), 250.0 / 255.0);
-    assert_eq!(icon_alpha(96), 16.0 / 255.0, "the bottom of the swing");
-    assert_eq!(icon_alpha(192), 1.0, "3.2 s a cycle");
-    assert_eq!(
-        icon_alpha(48),
-        icon_alpha(144),
-        "it comes back the way it went"
-    );
+fn the_icon_pulses_as_2048s_and_the_psps_do() {
+    let vita = |ticks| Pulse::VITA.alpha(ticks);
+    assert_eq!(vita(0), 1.0);
+    assert_eq!(vita(2), 250.0 / 255.0);
+    assert_eq!(vita(96), 16.0 / 255.0, "the bottom of the swing");
+    assert_eq!(vita(192), 1.0, "3.2 s a cycle");
+    assert_eq!(vita(48), vita(144), "it comes back the way it went");
+    let psp = |ticks| Pulse::PSP.alpha(ticks);
+    assert_eq!(psp(2), 235.0 / 255.0);
+    assert_eq!(psp(24), 15.0 / 255.0, "the bottom of the swing");
+    assert_eq!(psp(48), 1.0, "0.8 s a cycle");
 }
 
 #[test]

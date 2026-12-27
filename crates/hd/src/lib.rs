@@ -420,6 +420,7 @@ pub const TITLE: &Title = &Title {
         art: oag_title::save_icon::SaveArt::HD_CELLS,
         menu: oag_title::save_icon::Spot::CORNER,
         race: oag_title::save_icon::Spot::under(100),
+        pulse: oag_title::save_icon::Pulse::VITA,
     },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Hd,

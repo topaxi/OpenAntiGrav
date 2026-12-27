@@ -10,6 +10,64 @@ pub struct SaveIcon {
     pub menu: Spot,
     /// Where it stands over a race.
     pub race: Spot,
+    /// How its opacity moves while it is up.
+    pub pulse: Pulse,
+}
+
+/// An opacity triangle of 255ths: from 255 down and back, one step each two ticks of 60
+/// (`docs/ui/save-notice.md`, "The icon").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pulse {
+    /// What one step takes off.
+    pub step: u8,
+    /// The steps from full to the turn.
+    pub steps: u8,
+    /// The lowest it goes.
+    pub low: u8,
+}
+
+impl Pulse {
+    /// 2048's: down to 16 in steps of 5.
+    pub const VITA: Self = Self {
+        step: 5,
+        steps: 48,
+        low: 16,
+    };
+    /// The PSP's Pure: down to 15 in steps of 20, a cycle of 0.8 s.
+    pub const PSP: Self = Self {
+        step: 20,
+        steps: 12,
+        low: 15,
+    };
+
+    /// The opacity, `0.0..=1.0`, `ticks` after the icon came up.
+    #[must_use]
+    pub fn alpha(self, ticks: u32) -> f32 {
+        let turn = u32::from(self.steps);
+        let at = (ticks / 2) % (2 * turn);
+        let down = at.min(2 * turn - at);
+        let value = 255_u32.saturating_sub(u32::from(self.step) * down);
+        value.max(u32::from(self.low)) as f32 / 255.0
+    }
+}
+
+/// A picture that exists only inside an original's program, read from the player's own disc
+/// (`docs/architecture/adr/0136-pictures-inside-a-program-are-read-from-the-players-disc.md`).
+/// A 16-colour RGBA palette, then 4-bit texels swizzled as the PSP stores them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProgramPicture {
+    /// The program on the disc.
+    pub path: &'static str,
+    /// Where the palette starts in it, one offset for each pressing known.
+    pub offsets: &'static [u64],
+    /// Pixels across.
+    pub width: u32,
+    /// Pixels down.
+    pub height: u32,
+    /// The CRC-32 of the palette and texels together; a read that differs is not used.
+    pub crc32: u32,
+    /// What the original multiplies the texels' colour by.
+    pub tint: [u8; 3],
 }
 
 /// A place in the top right corner, on 2048's 960x544 screen: the box's top edge from the top and
@@ -57,6 +115,8 @@ pub enum SaveArt {
     /// The texture of a HUD model the disc ships, its clear shape drawn white on the engine's
     /// own backing.
     Model(&'static str),
+    /// A picture read from the program on the player's disc.
+    Program(&'static ProgramPicture),
     /// The engine's own drawing.
     Own,
 }

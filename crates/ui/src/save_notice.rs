@@ -2,8 +2,8 @@
 //! says a save failed (`docs/ui/save-notice.md`).
 //!
 //! Plain state over ticks: no thread, clock or file. The caller says which sources are writing
-//! and which failed, once a tick at 60 Hz, draws the title's picture at [`icon_rect`] with the
-//! notice's alpha, and words the failure with [`failed_text`].
+//! and which failed, once a tick at 60 Hz, draws the title's picture at [`icon_rect`] with its
+//! pulse's alpha, and words the failure with [`failed_text`].
 
 use oag_title::save_icon::Spot;
 use oag_title::save_words::SaveWords;
@@ -111,12 +111,12 @@ impl Sources {
 /// What is on screen.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Notice {
-    /// This source is being saved: the icon, at this opacity.
+    /// This source is being saved: the icon.
     Saving {
         /// What is being written.
         source: Source,
-        /// The icon's opacity, `0.0..=1.0`.
-        alpha: f32,
+        /// Ticks since the icon came up, which its title's pulse turns into opacity.
+        ticks: u32,
     },
     /// This source was not saved: the line.
     Failed(Source),
@@ -155,7 +155,7 @@ impl SaveNotice {
             }
             None => self.shown.map(|(source, shown)| Notice::Saving {
                 source,
-                alpha: icon_alpha(shown - 1),
+                ticks: shown - 1,
             }),
         };
         self.notice
@@ -166,15 +166,6 @@ impl SaveNotice {
     pub fn notice(&self) -> Option<Notice> {
         self.notice
     }
-}
-
-/// 2048's pulse, `ticks` after the icon came up: opacity 255 down to 16 and back in steps of 5,
-/// one step each two ticks (`docs/ui/save-notice.md`, "The icon").
-#[must_use]
-pub fn icon_alpha(ticks: u32) -> f32 {
-    let step = (ticks / 2) % 96;
-    let down = step.min(96 - step);
-    (255 - 5 * down).max(16) as f32 / 255.0
 }
 
 /// 2048's screen and the icon's height on it.

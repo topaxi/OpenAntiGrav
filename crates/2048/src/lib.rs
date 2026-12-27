@@ -533,6 +533,7 @@ const NATIVE: &Title = &Title {
         art: oag_title::save_icon::SaveArt::Picture("data/FE/NewImages/ICON_SAVE.gxt"),
         menu: oag_title::save_icon::Spot::CORNER,
         race: oag_title::save_icon::Spot::CORNER,
+        pulse: oag_title::save_icon::Pulse::VITA,
     },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pulse,

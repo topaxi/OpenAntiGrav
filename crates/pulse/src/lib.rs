@@ -300,6 +300,7 @@ pub const TITLE: &Title = &Title {
         art: oag_title::save_icon::SaveArt::Model("Data\\HUD\\memory_stick_anim.vex"),
         menu: oag_title::save_icon::Spot::CORNER,
         race: oag_title::save_icon::Spot::under(72),
+        pulse: oag_title::save_icon::Pulse::VITA,
     },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pulse,

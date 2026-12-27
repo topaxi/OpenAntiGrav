@@ -1,4 +1,5 @@
-//! The save icon's picture: the title's own where its disc ships one, else the engine's drawing
+//! The save icon's picture: the title's own where its disc ships or its program holds one, else
+//! the engine's drawing
 //! (`docs/ui/save-notice.md`, "The icon"). Disc art is decoded at boot into the front end's sheet
 //! and copied into the overlay's, which is what draws it.
 
@@ -31,6 +32,9 @@ pub(crate) fn disc_images(
 ) -> Vec<DecodedImage> {
     let images = match *art {
         SaveArt::Own => Ok(Vec::new()),
+        SaveArt::Program(known) => archives
+            .program_picture(known)
+            .map(|(rgba, width, height)| vec![image(PROFILE, rgba, width, height)]),
         SaveArt::Picture(name) => picture(archives, name, report)
             .map(|(rgba, width, height)| vec![image(PROFILE, rgba, width, height)]),
         SaveArt::Cells {

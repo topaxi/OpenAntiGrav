@@ -73,12 +73,14 @@ fn pulse_ps2_draws_its_memory_stick_on_the_backing() {
 }
 
 #[test]
-#[ignore = "needs a Pure disc image under data/images/"]
-fn pure_ships_no_save_picture() {
-    let Some(icons) = icons(oag_testdata::image("pure-psp-eu.chd")) else {
-        return;
-    };
-    assert_eq!(icons, [None, None]);
+#[ignore = "needs the Pure disc images under data/images/"]
+fn pure_draws_the_memory_stick_of_its_program() {
+    for name in ["pure-psp-eu.chd", "pure-psp-usa.chd"] {
+        let Some(icons) = icons(oag_testdata::image(name)) else {
+            continue;
+        };
+        assert_eq!(icons, [Some((64, 64)), None], "{name}");
+    }
 }
 
 #[test]

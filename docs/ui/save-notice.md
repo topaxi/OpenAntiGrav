@@ -66,14 +66,13 @@ height, pulsing between 16 and 255 of alpha over 96 pulse frames at 30 a second,
 The picture is 2048's 960x544 shape fitted into the window, so a 4:3 window puts it inside the band
 the menus and HUD stand in. In split screen it is drawn once, not per view.
 
-The top edge is 8/544 down and the right edge 96/960 in, except where that covers something. These
+Pure is the exception to the shared place and motion: its own, measured, below. For the others
+the top edge is 8/544 down and the right edge 96/960 in, except where that covers something. These
 moves are chosen, not measured, from stills of the menus and a race of each game:
 
 | Title | Where | Move | Clears |
 | --- | --- | --- | --- |
 | Pulse | Race | top 72/544 | the record time |
-| Pure | Race | top 64/544 | the bronze time |
-| Pure | Menus | right 160/960 | the logo in the corner |
 | HD/Fury | Race | top 100/544 | the record panel |
 | Omega | Menus | right 8/960 | the line under the page title and the tab row |
 | Omega | Race | top 76/544 | the record panel |
@@ -83,11 +82,35 @@ Each title's picture and places are [`SaveIcon`](../../crates/title/src/save_ico
 | Title | Picture |
 | --- | --- |
 | Pulse | The texture of `memory_stick_anim.vex`, its clear shape drawn white on a dark round backing. The inversion is chosen, not measured: how the original draws the model is not read |
-| Pure | Our own drawing (`assets/ui/save/icon.svg`); no icon was found in its HUD models or textures |
+| Pure | The Memory Stick in its program, read from the player's disc (below) |
 | HD/Fury | The disc's `saveIcons` profile cell, the ghost cell for a ghost, the `_fury` sheet under Fury |
 | 2048, Omega | The disc's `ICON_SAVE` |
 
 A picture that does not read leaves our drawing in its place.
+
+### What the PSP originals draw (measured in PPSSPP, confidence 85)
+
+Filmed and GE-dumped on `pure-psp-eu`, `pure-psp-usa`, `pulse-psp-eu` and `pulse-psp-usa`.
+
+- Both games draw the same 64x64 4-bit picture with a 16-entry RGBA palette, white with a grey
+  edge, with no backing of its own.
+- Pure tints it RGB(17, 172, 208). On the boot notice it is a 64x64 quad at (192, 162) of
+  480x272. While the card is busy it is 32x32 at (432, 60): the data save at boot, the system
+  save dialogs, and "AUTOSAVING PROFILE" after a race.
+- Its alpha runs 255 down to 15 and back in steps of 20 at 30 a second, a cycle of 0.8 s (30 s
+  filmed, 16 cycles).
+- Pulse draws it RGB(51, 166, 185) on the boot notice (32x32 at (107, 104)) and in the profile
+  save dialog, and RGB(16, 172, 208) on the after-race autosave screen (sampled from a video, not
+  dumped), with the same pulse. Its own `Data.wad` holds the picture at entry `0x075EFED6` (name
+  not recovered). `memory_stick_anim.vex` was not on the notice or the dialog: ours draws it
+  still, which is wrong for the PSP. PS2 is not measured.
+
+**Pure's picture is in no file of the disc's archives.** Over the EU pressing, decoded texels of
+every entry of `Data.wad`, `FE.wad` and `FEData.wad` (2468 textures, whole pictures and rows) gave
+no match, and the raw bytes of all 82 files match in the two `BOOT.BIN` only. `BOOT.BIN` is a
+plain ELF on both pressings, `EBOOT.BIN` is encrypted. We read its palette and texels at offset
+2638352 (EU) or 2664976 (USA), 2112 bytes, and use them only when their CRC-32 matches
+([ADR-0136](../architecture/adr/0136-pictures-inside-a-program-are-read-from-the-players-disc.md)).
 
 ## Testing a slow or failing save
 

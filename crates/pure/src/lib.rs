@@ -380,11 +380,11 @@ pub const TITLE: &Title = &Title {
     // Pure keys its strings by their English wording, and its disc has no retry question
     // (`docs/ui/save-notice.md`).
     save_words: &oag_title::save_words::SaveWords::NONE,
-    // No save picture is among the disc's textures or models.
     save_icon: &oag_title::save_icon::SaveIcon {
-        art: oag_title::save_icon::SaveArt::Own,
-        menu: oag_title::save_icon::Spot { top: 8, right: 160 },
-        race: oag_title::save_icon::Spot::under(64),
+        art: oag_title::save_icon::SaveArt::Program(&save_icon::PICTURE),
+        menu: save_icon::SPOT,
+        race: save_icon::SPOT,
+        pulse: oag_title::save_icon::Pulse::PSP,
     },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pure,
@@ -628,6 +628,7 @@ pub mod main_menu;
 pub mod pause_menu;
 pub mod prompts;
 pub mod race;
+pub mod save_icon;
 
 /// Name hashes for `Data.wad` entries whose names are not recovered.
 ///
