@@ -16,7 +16,8 @@
 
 use crate::archive_cache;
 
-use oag_mesh::mesh::{self, slots};
+use oag_mesh::mesh::material::Surface;
+use oag_mesh::mesh::{self, TangentFrame, slots};
 
 fn vineta() -> (mesh::Model, mesh::rcs::Report, oag_rcs::rcsmodel::Model) {
     let image = oag_testdata::image("hdfury-ps3-eu-dec.iso").expect("the PS3 image");
@@ -75,6 +76,43 @@ fn the_tunnel_glass_is_one_opaque_draw() {
         .filter(|d| word_of(d) & slots::REFRACTION != 0)
         .count();
     assert!(opaque > 0, "the glass is drawn, in the opaque list");
+}
+
+/// `mt_tunnelrefraction` bends its sample point and its light with the A/G map on its unit 0;
+/// both glasses add the grab whole, the program's `x2` and `/2` cancelling.
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn the_hex_glass_bends_with_its_normal_map() {
+    if oag_testdata::image("hdfury-ps3-eu-dec.iso").is_none() {
+        return;
+    }
+    let (model, _, rcs) = vineta();
+    let mut seen = [0, 0];
+    for (slot, material) in rcs.materials.iter().enumerate() {
+        let hex = material.name.ends_with("/mt_tunnelrefraction.rcsmaterial");
+        if !hex && !material.name.ends_with("/cl_tunnelrefraction.rcsmaterial") {
+            continue;
+        }
+        let entry = slots::material_index(model.material_slots[slot]) as usize;
+        let Surface::Refraction {
+            grab_scale, bent, ..
+        } = model.materials[entry - 1].surface
+        else {
+            panic!("slot {slot} is not glass");
+        };
+        assert!((grab_scale - 1.0).abs() < f32::EPSILON, "{grab_scale}");
+        assert_eq!(bent, hex, "slot {slot}");
+        if hex {
+            let label = model.pad_masks[slot].as_ref().map(|t| t.label.clone());
+            assert!(
+                label.as_ref().is_some_and(|l| l.contains("mt_tunnelhex_n")),
+                "slot {slot}: {label:?}"
+            );
+            assert_ne!(model.material_tangent[slot], TangentFrame::Absent);
+        }
+        seen[usize::from(hex)] += 1;
+    }
+    assert!(seen.iter().all(|&n| n > 0), "{seen:?}");
 }
 
 #[test]

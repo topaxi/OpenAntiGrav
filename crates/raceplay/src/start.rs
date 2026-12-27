@@ -1304,12 +1304,6 @@ impl Race {
             fx: craft_fx::CraftFx::starting(
                 #[cfg(feature = "camera")]
                 camera_setup.airbrakes,
-                #[cfg(not(feature = "camera"))]
-                oag_gameplay::AirbrakeGraphics {
-                    amount: 0.0,
-                    up_speed: 0.0,
-                    down_speed: 0.0,
-                },
             ),
             #[cfg(all(feature = "camera", not(feature = "view")))]
             camera: Box::new(follow_camera),

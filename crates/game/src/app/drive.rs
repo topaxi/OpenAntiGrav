@@ -916,6 +916,10 @@ fn state_of(session: &mut Session) -> State {
         state.hash = Some(format!("{:016x}", stage.race.core.sim.state_hash()));
         state.sim_tick = Some(stage.race.core.sim.world.tick);
         state.race_seed = Some(stage.replay_header.seed.to_string());
+        state.campaign_skill = stage
+            .run
+            .campaign_ai_skill_scale
+            .map(|scale| format!("{scale:.3}"));
         state.race_difficulty = stage
             .run
             .campaign_difficulty

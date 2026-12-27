@@ -7,7 +7,8 @@ original and ours (`docs/tools/compare-page.md`, "HD tours").
 
 One cold boot per layout (a restored save state paints garbage on the glass), walked to Time Trial with the circuit's
 ship; the start grid and each place are then taken from that race with `rpcs3-hd-pair.py`, the places with `--place`.
-Resumable: a place whose pair exists is skipped. A refused place is tried `--attempts` times, never with a looser check,
+Pairs are written under `<work>/staging` and a circuit moves into the tours only once every place of it is a pair
+(with `--places`, only once all the named ones are). Resumable: a place whose pair exists, staged or moved, is skipped. A refused place is tried `--attempts` times, never with a looser check,
 and left for the next run with its log under `data/scratch/<lane>/tour/logs`.
 """
 import argparse
@@ -93,7 +94,7 @@ def places_on_line(args, circuit, shares):
 
 
 def take_pair(args, env, doc, circuit, place, share, pose):
-    out = tour_places.pair_dir(args.tours, doc, circuit, place)
+    out = tour_places.pair_dir(args.staging, doc, circuit, place)
     if out.exists():
         shutil.rmtree(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -121,6 +122,18 @@ def take_pair(args, env, doc, circuit, place, share, pose):
     shutil.rmtree(out / "ours-profile", ignore_errors=True)
 
 
+def move(args, doc, circuit):
+    """Move the circuit's staged pairs into the tours once it is whole, and say what stays behind."""
+    moved = tour_places.commit(args.tours, args.staging, doc, circuit, args.places)
+    if moved:
+        log("%s: moved %s into %s" % (circuit["id"], ", ".join(moved), args.tours))
+        return
+    held = [i for i, _ in tour_places.places(doc, circuit)
+            if tour_places.done(tour_places.pair_dir(args.staging, doc, circuit, i))]
+    if held:
+        log("%s: not whole yet, %d pair(s) held under %s" % (circuit["id"], len(held), args.staging))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--lane", required=True, help="scratch directory name under data/scratch/")
@@ -137,6 +150,7 @@ def main():
     if os.environ.get("OAG_COMPARE_PLATFORM") != "hd-fury":
         sys.exit("source the lane's env.sh with OAG_COMPARE_PLATFORM=hd-fury: the emulator's profile is read at boot")
     args.work = args.work or ce.MAIN / "data" / "scratch" / args.lane / "tour"
+    args.staging = args.work / "staging"
     env = dict(os.environ, OAG_NO_AUDIO="1")
     doc = tour_places.load(TITLE)
     by_id = {c["id"]: c for c in doc["circuits"]}
@@ -144,10 +158,16 @@ def main():
     left = []
     try:
         for circuit in circuits:
-            todo = tour_places.missing(args.tours, doc, circuit)
+            todo = [p for p in tour_places.missing(args.tours, doc, circuit)
+                    if not tour_places.done(tour_places.pair_dir(args.staging, doc, circuit, p[0]))]
             if args.places:
                 todo = [p for p in tour_places.places(doc, circuit) if p[0] in args.places]
+            if args.places:
+                # A pair staged by an earlier run must not pass for this retake's if its boot fails.
+                for place, _ in todo:
+                    shutil.rmtree(tour_places.pair_dir(args.staging, doc, circuit, place), ignore_errors=True)
             if not todo:
+                move(args, doc, circuit)
                 continue
             at = places_on_line(args, circuit, [s for _, s in todo if s is not None])
             booted = False
@@ -169,6 +189,7 @@ def main():
                         booted = False
                 else:
                     left.append("%s/%s" % (circuit["id"], place))
+            move(args, doc, circuit)
     finally:
         drive(args, env, "stop")
     log("done; not taken: %s" % (", ".join(left) or "none"))

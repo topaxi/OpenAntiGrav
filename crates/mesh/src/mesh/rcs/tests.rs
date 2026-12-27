@@ -145,6 +145,8 @@ fn the_report_names_both_kinds_of_absence() {
         chevron_pulse_unread: 0,
         snow_rock_bound: 0,
         snow_rock_unread: 0,
+        ice_tunnel_bound: 0,
+        ice_tunnel_unread: 0,
         rock_blend_bound: 0,
         rock_blend_unread: 0,
         twin_blend_bound: 0,

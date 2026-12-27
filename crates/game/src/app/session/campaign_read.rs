@@ -35,13 +35,14 @@ struct Inputs {
     sprites: std::sync::Arc<oag_hud::sprite::Sheet>,
     globals: Vec<(String, String)>,
     tracks: Vec<oag_raceplay::catalogue::Track>,
-    /// Every circuit's folder, Zone ones included, whose `stats.xml` a cell's launch reads.
-    locations: std::collections::BTreeSet<String>,
+    /// Every circuit's stats file, Zone ones included, that a cell's launch reads.
+    stats_entries: std::collections::BTreeSet<String>,
     custom: Option<crate::campaign::custom::Custom>,
     installed: std::sync::Arc<crate::campaign::custom::Installed>,
 }
 
-/// Each circuit folder's `stats.xml`, for a cell's AI skill scale.
+/// Each circuit's stats file (`stats.xml`, or `stats_reversed.xml` run backwards) by entry name,
+/// for a cell's AI skill scale.
 pub(crate) type TrackTimes =
     std::collections::BTreeMap<String, oag_tables::track_stats::TrackStats>;
 
@@ -168,8 +169,12 @@ impl Inputs {
                     || crate::launcher::survey(&oag_source::source::candidates()),
                     &mut campaign.sprites,
                 );
-                let stats =
-                    read_stats(&mut archives, &self.key.source, self.title, &self.locations);
+                let stats = read_stats(
+                    &mut archives,
+                    &self.key.source,
+                    self.title,
+                    &self.stats_entries,
+                );
                 let home = self
                     .custom
                     .as_ref()
@@ -198,7 +203,24 @@ impl Inputs {
     }
 }
 
-/// Every circuit's `stats.xml`: out of the PSP titles' `FEData.wad`, or, on a title whose
+/// The stats files `tracks` race against, one per circuit and direction.
+fn stats_entries<'a>(
+    tracks: impl Iterator<Item = &'a oag_raceplay::catalogue::Track>,
+) -> std::collections::BTreeSet<String> {
+    tracks
+        .filter_map(|track| oag_raceplay::stats_entry(&track.entry_name()))
+        .collect()
+}
+
+/// The record of `track` in `times`: its own direction's file.
+pub(super) fn times_of<'a>(
+    times: &'a TrackTimes,
+    track: &oag_raceplay::catalogue::Track,
+) -> Option<&'a oag_tables::track_stats::TrackStats> {
+    times.get(&oag_raceplay::stats_entry(&track.entry_name())?)
+}
+
+/// Every circuit's stats file: out of the PSP titles' `FEData.wad`, or, on a title whose
 /// campaign flies the original's own opponent (HD/Fury keeps each circuit's in its own
 /// archives, `/data/environments/<dir>/stats.xml`, read through the same `%s\stats.xml`
 /// format string; its cell branch is Pulse's, `AI_ResolveSkillScale` at `0x000babf8`,
@@ -209,7 +231,7 @@ fn read_stats(
     archives: &mut oag_assets::Archives,
     source: &str,
     title: &'static oag_title::Title,
-    locations: &std::collections::BTreeSet<String>,
+    entries: &std::collections::BTreeSet<String>,
 ) -> Option<TrackTimes> {
     let spec = super::campaign::fedata_spec(source);
     let mut fedata = oag_assets::Archive::open(&spec).ok();
@@ -217,16 +239,15 @@ fn read_stats(
         return None;
     }
     Some(
-        locations
+        entries
             .iter()
-            .filter_map(|location| {
-                let entry = format!(r"{location}\stats.xml");
+            .filter_map(|entry| {
                 let blob = match fedata.as_mut() {
-                    Some(archive) => archive.read_name(&entry).ok(),
-                    None => archives.read_name(&entry).ok(),
+                    Some(archive) => archive.read_name(entry).ok(),
+                    None => archives.read_name(entry).ok(),
                 }?;
                 let stats = oag_tables::track_stats::from_blob(&blob).ok()?;
-                Some((location.clone(), stats))
+                Some((entry.clone(), stats))
             })
             .collect(),
     )
@@ -283,12 +304,13 @@ impl Session {
                 .iter()
                 .map(|(track, _)| track.clone())
                 .collect(),
-            locations: shell
-                .tracks
-                .iter()
-                .chain(&shell.zone_tracks)
-                .map(|(track, _)| track.location.clone())
-                .collect(),
+            stats_entries: stats_entries(
+                shell
+                    .tracks
+                    .iter()
+                    .chain(&shell.zone_tracks)
+                    .map(|(track, _)| track),
+            ),
             custom: key
                 .custom
                 .as_ref()
@@ -394,5 +416,41 @@ impl Session {
             // The next opening, a return from a race or a picker, is ready when it comes.
             let _started = self.campaign_read(key);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{read_stats, stats_entries, times_of};
+
+    #[test]
+    #[ignore = "needs data/images/pulse-psp-usa.chd"]
+    fn a_reversed_circuit_reads_its_own_stats_file() {
+        let Some(path) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+            return;
+        };
+        let source = path.display().to_string();
+        let mut archives = oag_pulse::open(&source).expect("open as Pulse");
+        let title = &oag_pulse::TITLE;
+        let documents =
+            oag_raceplay::catalogue::documents(&mut archives, &[title.plugin_definition]);
+        let tracks = oag_raceplay::catalogue::all_tracks(&documents);
+        let reversed = tracks
+            .iter()
+            .find(|track| track.reversed)
+            .expect("Pulse ships reversed circuits");
+        let forward = tracks
+            .iter()
+            .find(|track| !track.reversed && track.location == reversed.location)
+            .expect("and their forward ones");
+        let times = read_stats(
+            &mut archives,
+            &source,
+            title,
+            &stats_entries([forward, reversed].into_iter()),
+        )
+        .expect("the PSP disc has stats");
+        let curves = |track| times_of(&times, track).expect("a record").skill_scale;
+        assert_ne!(curves(reversed), curves(forward));
     }
 }

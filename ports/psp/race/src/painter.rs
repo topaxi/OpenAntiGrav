@@ -146,23 +146,29 @@ pub(crate) fn picture(
     })
 }
 
-/// `rows` of a glyph page: the body mask as grey, the silhouette as alpha.
+/// `rows` of a glyph page: the body mask as grey, the silhouette as alpha, four bits each.
+///
+/// A byte a texel, grey in the low nibble and alpha in the high one; the palette widens each
+/// by repeating it, as the GE widens a 4444 texel.
 pub(crate) fn glyphs(atlas: &oag_ui::font::Atlas, rows: core::ops::Range<u32>) -> Option<Picture> {
     let first = (rows.start * atlas.width) as usize;
-    picture(
+    let page = picture(
         atlas.width,
         rows.end - rows.start,
-        TexturePixelFormat::Psm4444,
-        2,
+        TexturePixelFormat::PsmT8,
+        1,
         |at| {
             let at = first + at;
-            let grey = u16::from(atlas.luma[at] >> 4);
-            let alpha = u16::from(atlas.coverage[at] >> 4);
-            let value = grey | grey << 4 | grey << 8 | alpha << 12;
-            let [a, b] = value.to_le_bytes();
-            [a, b, 0, 0]
+            [atlas.luma[at] >> 4 | atlas.coverage[at] & 0xf0, 0, 0, 0]
         },
-    )
+    )?;
+    let colours: Vec<[u8; 4]> = (0..=u8::MAX)
+        .map(|byte| {
+            let (grey, alpha) = ((byte & 0xf) * 17, (byte >> 4) * 17);
+            [grey, grey, grey, alpha]
+        })
+        .collect();
+    Some(page.with_palette(&colours))
 }
 
 #[repr(C)]

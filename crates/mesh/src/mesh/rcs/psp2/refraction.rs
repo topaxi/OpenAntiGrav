@@ -258,7 +258,7 @@ pub(super) fn plan(
             [weight[0], weight[1], weight[2]],
             picture,
             diffuse_colour,
-            PICTURE_SCALE,
+            if picture { PICTURE_SCALE } else { 2.0 },
             normal.is_some(),
         );
         let index = table_index(emissive, entry).and_then(|i| u32::try_from(i + 1).ok());

@@ -276,19 +276,19 @@ pub(crate) struct CraftFx {
     /// The weapons' flares.
     pub(crate) weapons: Box<crate::weapon_fx::port::PortWeaponFx>,
     /// Each craft's airbrake flaps, left then right, on `0..=100`.
-    // Read by the race camera's half of a port; the `fx` feature alone has no reader.
-    #[cfg_attr(not(feature = "camera"), expect(dead_code))]
+    #[cfg(feature = "camera")]
     pub(crate) flaps: [[f32; 2]; MAX_SHIPS],
     /// The player's team's `<AirbrakeGraphics>`, which the desktop gives the whole field.
-    // Read by the race camera's half of a port; the `fx` feature alone has no reader.
-    #[cfg_attr(not(feature = "camera"), expect(dead_code))]
+    #[cfg(feature = "camera")]
     pub(crate) airbrakes: oag_gameplay::AirbrakeGraphics,
 }
 
 #[cfg(not(feature = "view"))]
 impl CraftFx {
     /// A race's opening state: every flap out on the grid.
-    pub(crate) fn starting(airbrakes: oag_gameplay::AirbrakeGraphics) -> Box<Self> {
+    pub(crate) fn starting(
+        #[cfg(feature = "camera")] airbrakes: oag_gameplay::AirbrakeGraphics,
+    ) -> Box<Self> {
         Box::new(Self {
             exhaust: Exhausts::new(),
             nozzles: Default::default(),
@@ -297,14 +297,15 @@ impl CraftFx {
             collision_fx: Vec::new(),
             absorb: Default::default(),
             weapons: Default::default(),
+            #[cfg(feature = "camera")]
             flaps: [[crate::GRID_FLAP_LEVEL; 2]; MAX_SHIPS],
+            #[cfg(feature = "camera")]
             airbrakes,
         })
     }
 
     /// One tick of every flap, after the tick's step.
-    // Read by the race camera's half of a port; the `fx` feature alone has no reader.
-    #[cfg_attr(not(feature = "camera"), expect(dead_code))]
+    #[cfg(feature = "camera")]
     pub(crate) fn advance_flaps(&mut self, core: &SimRace) {
         let phase = crate::airbrake_flaps::phase(core, &self.airbrakes, core.sim.world.tick);
         crate::airbrake_flaps::advance(core, &self.airbrakes, phase, &mut self.flaps);

@@ -65,6 +65,7 @@ mod stereo_picker;
 mod stereo_slot;
 mod texture_file;
 mod texture_pack_preview;
+mod tier_skill_2048;
 mod tournament;
 mod tournament_dead_server;
 mod tournament_final;
