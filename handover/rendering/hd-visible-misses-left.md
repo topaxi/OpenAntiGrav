@@ -25,6 +25,10 @@ seen beside them and not followed.
 - **Omega and 2048 draw `d_s_n_r` without its maps** (Omega 169 chunks, generic; 2048's program
   unread), and Omega's `track_coloured_specular_displacement*` (239) and `mr_coloured_specular` (86)
   generic. Read on HD, wiring open.
+- **The capture clock's lag.** `FLAME_CLOCK_LAG_S` (`scripts/compare_env.py`) was fitted on the engine
+  flame and now also shifts the circuit's material curves, where lag 0 scores better at The Amphiseum
+  lap-83 (rmse 0.052 against 0.068). So the lag is probably the flame's own and not the clock's.
+  Settle it by reading, not by a new fit. Captures only; a live race has one clock.
 
 ## Next Steps
 
@@ -32,3 +36,5 @@ seen beside them and not followed.
    to name the chunk, then compare its fog pair with the envsettings' alternate one.
 2. Anulpha: list the blended materials near the tower that the loader report calls undrawn.
 3. Sol 2: read the sprite records of `CloudGroup_Draw` (`0x002e8548`) in the pause of the frame.
+4. The lag: read which write of the frame context's `+0xc4` the flame's `time` and a material curve
+   each take within one frame (`docs/ghidra/functions/ps3-hdfury-eu/gantry-clock.md`).
