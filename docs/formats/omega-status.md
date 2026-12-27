@@ -3667,6 +3667,28 @@ the rim, ours 3/13/12). The program writes `w`, about 9 on the strip, to `mrt1`'
 with a white `Tint`, which is lit and already drawn ([`2048-material-params.md`](2048-material-params.md)). Tests:
 `omegas_queens_mall_lights_the_rims_of_its_track_slots`, `a_glowing_edge_is_weighed_by_the_pictures_alpha`.
 
+## The grass, gravel, rock and mud blend (2026-12-27, read, not wired)
+
+Metro Park's ground is `grassmudrock_blend_diffuse_normal_conditional.rcsmaterial` (`data04.psarc`, `Data/environments2048/park/materials/`).
+Ours draws its grass picture alone, so the lower left of `metro-park-2048` is green where the original is brown. Its unlit program at `@0x2e44`
+under the vertex program at `@0x29c4` (`gcn_dump`, confidence 88), with `V` the `VertexColour1`:
+
+```
+c = grass(uv1)
+c = lerp(c, gravel(uv1),           V.r)
+c = lerp(c, rock(Uv2_Uv3.zw),      V.g)
+c = lerp(c, mud(Uv2_Uv3.xy),       V.b)
+c = lerp(c, grass_transition(uv1), 1 - V.a)
+```
+
+A picture is read only where its weight is 0.01 or more and no later one is 0.99 or more. Light and fog follow. The lit programs (from
+`@0x4284`) blend the normal maps too; those were not read in detail.
+
+- **Census:** material records of this file and its `_spec` sibling: park 8, arena 5, cathedral 6, square 1, no other circuit.
+- **The second coordinate sets are independent.** A least-squares fit of `Uv2_Uv3` against `uv1` and against the position leaves an error of 10
+  or more on the largest submeshes, which also use the rock and the mud together. So a vertex needs both sets, the lightmap's and the four weights.
+- **2048: checked, differs.** No Vita package ships the material.
+
 ## See also
 
 - [`omega-frontend.md`](omega-frontend.md) - the front-end census this page's
