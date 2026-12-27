@@ -52,12 +52,10 @@ pub(super) fn colour_factor(
     !fed.is_empty() && fed.iter().all(|&n| program.input_is_only_a_factor(n))
 }
 
-/// The parameters read as an exponent where they patch the exponent's own `MUL`.
-const EXPONENT_PARAMETERS: [u32; 3] = [
-    rcsmaterial::SPECULAR_POWER,
-    rcsmaterial::SPEC_EXPONENT,
-    rcsmaterial::CARBON_EXPONENT,
-];
+/// Materials whose authored exponent is left at the stand-in: their lobe is also weighed by a
+/// term no binding of ours can carry (`docs/formats/rcsmaterial.md`, "The lobe masks the
+/// authored exponents need").
+const UNMASKED: [&str; 1] = ["mr_diffuse_emissive_alpha_glow_specular"];
 
 /// The exponent this material's specular term is drawn with: its own chain's
 /// literal, [`crate::mesh::NO_SPECULAR`] for a program with no `LG2` reading a dot
@@ -67,36 +65,28 @@ pub(super) fn specular_exponent(
     material: &oag_rcs::rcsmodel::Material,
     report: &mut Report,
 ) -> f32 {
-    // **A resolved `0.0` is the engine's own patch, not a shininess.** `pow(x, 0) = 1` is
-    // not a plausible authored exponent, and the code slot of that chain's `MUL` is one
-    // the engine overwrites at draw time with a parameter of the material instance
-    // (`Program::specular_exponent_parameter` names it): `SpecularPower` on most
-    // materials, `SPEC_EXPONENT` (`0x4232e459`) on a hull's
-    // `diffuse_with_specular_from_alpha_*` (300 on Harimau, 160 on `feisar_c1`'s paint, read
-    // off the live program's patch table on Sebenco Climb and Anulpha Pass), and
-    // `CARBON_EXPONENT` on `carbonfibre`. Asking for `SpecularPower` alone left
-    // every hull on the shared 32 and its highlights a broad white wash. A `0.0` whose
-    // slot nothing patches, or a material with no authored value for it, still falls
-    // back to `DEFAULT_SPECULAR_EXPONENT`; every other resolved value is wired as read.
+    // **A patched `MUL` is the engine's, not the file's.** The code slot of the chain's `MUL`
+    // constant is overwritten at draw time with a parameter of the material instance
+    // (`Program::specular_exponent_parameter` names it, whichever hash that is): `SpecularPower`
+    // on most materials, `SPEC_EXPONENT` on a hull's `diffuse_with_specular_from_alpha_*` (300 on
+    // Harimau, 160 on `feisar_c1`'s paint, read off the live program's patch table on Sebenco
+    // Climb and Anulpha Pass), `CARBON_EXPONENT` on `carbonfibre`, `Constant1` on `lambert_spec*`
+    // and others (`docs/formats/rcsmaterial.md`, "The exponent is whatever patches the `MUL`").
+    // The literal is used where nothing patches it, or the material authors no value for it; a
+    // literal `0.0` is not a shininess and falls back to `DEFAULT_SPECULAR_EXPONENT`.
     let resolved = program.and_then(|program| {
-        if let Some(value) = super::super::spec_mult::exponent(material)
-            && program.has_dot_power()
-        {
-            return Some(value);
+        if UNMASKED.contains(&super::super::emissive::family(material)) {
+            return None;
         }
-        let value = program.specular_exponent()?;
-        if value != 0.0 {
-            return Some(value);
-        }
-        let hash = program
-            .specular_exponent_parameter()
-            .filter(|hash| EXPONENT_PARAMETERS.contains(hash))?;
-        material
-            .parameters
-            .iter()
-            .find(|p| p.hash == hash)
-            .map(|p| p.value[0])
-            .filter(|value| *value != 0.0)
+        let patched = program.specular_exponent_parameter().and_then(|hash| {
+            material
+                .parameters
+                .iter()
+                .find(|p| p.hash == hash)
+                .map(|p| p.value[0])
+                .filter(|value| *value != 0.0)
+        });
+        patched.or_else(|| program.specular_exponent().filter(|value| *value != 0.0))
     });
     if let Some(value) = resolved {
         return value;

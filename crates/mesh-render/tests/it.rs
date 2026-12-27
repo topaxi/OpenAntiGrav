@@ -80,6 +80,7 @@ mod hd_sea_planar_lit_path;
 mod hd_shadowed_track_redraw;
 mod hd_snow_rock_ground_truth;
 mod hd_snow_rock_lit_path;
+mod hd_specular_exponent_ground_truth;
 mod hd_spu_vertex_light;
 mod hd_static_hologram_ground_truth;
 mod hd_static_hologram_lit_path;

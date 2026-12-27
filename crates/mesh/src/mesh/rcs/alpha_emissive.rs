@@ -67,6 +67,32 @@ pub(super) const SPECULAR: u32 = 0x20c3_e476;
 /// `~crc32("D_Specular_A_Reflection")`: the map `d_s_n_r` multiplies its sun lobe by.
 const SPECULAR_REFLECTION: u32 = 0x68a7_41d2;
 
+/// `0x152839b8`: the second sampler of `mt_diffuse_specular` and
+/// `pb_diffusealfa4opacity_specscalar`, their `_s` map.
+const S_MAP: u32 = 0x1528_39b8;
+/// `Texture1`, `art2_basic`'s picture.
+const ART_PICTURE: u32 = 0x3bdc_0403;
+
+/// The sun-lobe mask a material carries: `d_s_n_r`'s `D_Specular_A_Reflection`,
+/// `mt_diffuse_specular`'s and `pb_diffusealfa4opacity_specscalar`'s `_s` map, `art2_basic`'s picture or `cf_diff_spec`'s
+/// `SpecularTexture` (`docs/formats/rcsmaterial.md`,
+/// "The lobe masks the authored exponents need").
+fn lobe_map(material: &rcsmodel::Material) -> Option<&str> {
+    let hash = match super::emissive::family(material) {
+        "mt_diffuse_specular" | "pb_diffusealfa4opacity_specscalar" => S_MAP,
+        // `art2_basic` multiplies the lobe by its own picture's colour.
+        "art2_basic" => ART_PICTURE,
+        // The two names share their programs.
+        "cf_diff_spec" | "base_diffusespecular" => SPECULAR,
+        _ => SPECULAR_REFLECTION,
+    };
+    material
+        .samplers
+        .iter()
+        .find(|(h, _)| *h == hash)
+        .and_then(|(_, path)| path.as_deref())
+}
+
 /// Binds `d_s_n_r`'s map third and weights its specular by the map's colour, on a slot no
 /// other program holds: the same entry as `dn_diffuse_specular_emiss`'s with no glow colour
 /// (`docs/formats/rcsmaterial.md`, "The specular map of `d_s_n_r`"). The albedo's alpha is
@@ -92,12 +118,7 @@ pub(super) fn specular_reflection(
         {
             continue;
         }
-        let Some(path) = material
-            .samplers
-            .iter()
-            .find(|(hash, _)| *hash == SPECULAR_REFLECTION)
-            .and_then(|(_, path)| path.as_deref())
-        else {
+        let Some(path) = lobe_map(material) else {
             continue;
         };
         let Some(word) = packed.get_mut(slot) else {
