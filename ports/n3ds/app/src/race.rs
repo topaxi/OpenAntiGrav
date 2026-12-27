@@ -704,7 +704,9 @@ fn run(
     if let Some(Loaded { session, .. }) = &mut race {
         report.extend(audio.load(session));
         apply_options(&options, session, &mut audio);
-        session.field.flyby = flyby;
+        if flyby {
+                session.field.play_flyby();
+            }
         if let Some(ticks) = mix {
             report.push(audio.mix_test(session, ticks)?);
         }
@@ -1477,7 +1479,9 @@ fn run(
                 dealer.again(&mut again, now());
             }
             *session = Session::of(&offer, &session.pick.clone(), again)?;
-            session.field.flyby = flyby;
+            if flyby {
+                session.field.play_flyby();
+            }
             keeper.chase(&mut session.field);
             for line in audio.load(session) {
                 link.line(&line);
@@ -1497,7 +1501,9 @@ fn run(
             // The finished race's screen is not over the new one's first picture.
             board = None;
             apply_options(&options, session, &mut audio);
-            session.field.flyby = flyby;
+            if flyby {
+                session.field.play_flyby();
+            }
             view_pick = ViewPick::new(options.graphics.camera_view);
             flow.loaded();
             // In a test build, ZL held as a race begins runs it silent.

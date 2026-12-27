@@ -620,6 +620,13 @@ impl Field {
         }
     }
 
+    /// Has the flight over the grid play, and starts it: the race about to go on screen
+    /// draws from the flight's camera from its first picture, not from behind the craft.
+    pub fn play_flyby(&mut self) {
+        self.flyby = true;
+        self.tick(InputSnapshot::EMPTY);
+    }
+
     pub fn tick(&mut self, player: InputSnapshot) {
         let slot = self.race.core.player_slot();
         self.race
