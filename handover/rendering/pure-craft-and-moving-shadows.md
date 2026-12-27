@@ -18,6 +18,10 @@ Pure's circuits and craft throw their own shadows (`docs/rendering/shadows.md`, 
 3. **A craft inside a circuit's shadow** is darkened by the original's quad and not by ours, and its own shadow
    there darkens the road twice.
 4. **Pulse `orcus-white/lap-50`**: the original shows no craft shadow, ours draws one.
+5. **Every craft's shadow is gathered every tick, in view or not** (`docs/rendering/shadows.md`, "What the craft
+   shadow costs"). Leaving out a craft no view can see needs the views' cameras where `scene/frame/hull_cache.rs`
+   gathers once a tick for all of them, and a blend between two ticks that saw different craft. A redesign, not a
+   filter; not measured how many craft it would save.
 
 ## Next Steps
 

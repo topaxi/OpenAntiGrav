@@ -152,11 +152,31 @@ drawn with SHADOWS: ORIGINAL (on Pure that used to be the coverage map; its defa
 
 Against Pure's old default, no craft shadow at all, no place is worse either (rmse +0.0001 at most).
 
-Cost of the new default on Pure, a whole race of 8 craft (6,199 frames), two alternating pairs on a loaded machine:
-CPU 0.49 to 0.82 ms a frame at the median and 1.2 to 1.7 at the 99th percentile, in recording the frame, where the
-hulls are cast; GPU unchanged. Pulse, which cast its hulls before, does not change.
+What it costs is the next section's subject.
 
 **Open:** the original of `orcus-white/lap-50` shows no craft shadow where ours draws one, before and after.
+
+### What the craft shadow costs
+
+All of it is CPU, in the hull gather (`oag_raceplay::hull_gather`), once a tick for all craft and all views; the GPU
+does not move. Pulse pays it too. Laying the points on the road was 80 % of it (timers in a release build): about 740
+casts a tick on Pure and 500 on Pulse, each against 5 to 7 road triangles, so the walk was never wide. The time went
+into looking the points up (twelve lookups a triangle with the standard hasher) and into building a whole hit report
+for each cast. Each point is now placed once, and a hull's few road triangles are kept beside it
+(`craft_shadow::floor::FloorPatch`).
+
+Measured 2026-12-27, before and after that change, on a busy machine (load 35 to 70):
+
+| | Pure | Pulse |
+| --- | --- | --- |
+| The gather alone, µs a tick, best of 5 alternating runs, 3 circuits each | 230-253 to 102-112 | 123-150 to 61-82 |
+| Whole race, 8 craft, CPU a frame, median | 942 to 704 µs (569 without the shadow) | 1,072 to 971 µs |
+| The same, 99th percentile | 1,821 to 1,554 µs (1,295 without) | 1,942 to 2,027 µs, inside the noise |
+
+The race rows take each frame's lowest time over six alternating runs, which the race being deterministic allows: single
+runs of one binary differed by more than the shadow costs. Two binaries that draw Pulse alike still differ by 43 µs
+at the median and 160 at the 99th percentile. The vertices are the same to the bit on all six circuits, and so are 36
+frames drawn at six places of three circuits of each title.
 
 ### The drawn road stands above the collision floor
 

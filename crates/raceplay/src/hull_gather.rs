@@ -31,7 +31,7 @@ pub struct HullGather {
 /// the cache has let go of, refilled as the next one.
 #[derive(Debug, Default)]
 pub struct GatherScratch {
-    hull: oag_mesh::craft_shadow::HullScratch,
+    hull: crate::craft_shadow::CastScratch,
     spare: Option<HullGather>,
 }
 
@@ -119,7 +119,7 @@ impl HullGather {
             Gathered {
                 vertices: &mut vertices,
                 slots: &mut Vec::new(),
-                scratch: &mut oag_mesh::craft_shadow::HullScratch::default(),
+                scratch: &mut crate::craft_shadow::CastScratch::default(),
             },
         );
         vertices
@@ -192,7 +192,7 @@ fn lerp(a: &GpuVertex, b: &GpuVertex, alpha: f32) -> GpuVertex {
 struct Gathered<'a> {
     vertices: &'a mut Vec<GpuVertex>,
     slots: &'a mut Vec<(usize, Range<usize>)>,
-    scratch: &'a mut oag_mesh::craft_shadow::HullScratch,
+    scratch: &'a mut crate::craft_shadow::CastScratch,
 }
 
 /// Projects each placed craft's authored hull onto the surface under it, with the
