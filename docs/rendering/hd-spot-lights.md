@@ -117,8 +117,10 @@ Mean grey of a patch of each frame, at 1920x1080, on 2026-12-27:
 | Chenghou Project Reverse lap-50, road right | 78 | 29 | 77 |
 | Chenghou Project Reverse lap-50, road ahead | 49 | 54 | 50 |
 
+The four road patches beside the craft are a disc test (`crates/game/tests/hd_spot_road_ground_truth.rs`).
+
 Over the 144 HD tour places, six move by more than 0.3 mean-grey error and none ends further
-from the original than it was without the light. Metropia lap-83 goes from 32.0 to 8.9,
+from the original than it was without the light by more than 0.05. Metropia lap-83 goes from 32.0 to 8.9,
 Chenghou Project Reverse lap-50 from 17.3 to 3.8.
 
 ## What is ours
