@@ -74,7 +74,11 @@ fn each_variant_directory_has_a_hull_of_its_own() {
     for variant in ["", "_c1", "_n1"] {
         let location =
             oag_game::preview::variant::variant_location(join, r"Data\Ships\Feisar", variant);
-        let entry = oag_game::preview::ship_entry(title, &location, oag_race::Mode::default());
+        let entry = oag_raceplay::ship_select::hull::ship_entry(
+            title,
+            &location,
+            oag_race::Mode::default(),
+        );
         let (model, loaded) =
             oag_game::preview::variant::model_or_default(&mut archives, &entry, None, None, None)
                 .unwrap_or_else(|e| panic!("{entry}: {e:#}"));
@@ -158,7 +162,11 @@ fn omega_draws_every_teams_ps4_hull_at_the_updates_rest_pose() {
                 &team.location,
                 suffix,
             );
-            let entry = oag_game::preview::ship_entry(title, &location, oag_race::Mode::default());
+            let entry = oag_raceplay::ship_select::hull::ship_entry(
+                title,
+                &location,
+                oag_race::Mode::default(),
+            );
             let mut model = oag_game::preview::psp2_scene::model(&mut archives, &entry)
                 .unwrap_or_else(|e| panic!("{entry}: {e:#}"));
             assert!(
@@ -189,7 +197,11 @@ fn omega_draws_every_teams_ps4_hull_at_the_updates_rest_pose() {
             r"Data\art\published\hdships\Feisar",
             variant,
         );
-        let entry = oag_game::preview::ship_entry(title, &location, oag_race::Mode::default());
+        let entry = oag_raceplay::ship_select::hull::ship_entry(
+            title,
+            &location,
+            oag_race::Mode::default(),
+        );
         let (model, loaded) =
             oag_game::preview::variant::model_or_default(&mut archives, &entry, None, None, None)
                 .unwrap_or_else(|e| panic!("{entry}: {e:#}"));
@@ -638,7 +650,8 @@ fn omega_poses_feisars_concept_hull_where_the_original_draws_it() {
         r"Data\art\published\hdships\Feisar",
         "_c1",
     );
-    let entry = oag_game::preview::ship_entry(title, &location, oag_race::Mode::default());
+    let entry =
+        oag_raceplay::ship_select::hull::ship_entry(title, &location, oag_race::Mode::default());
     let model = oag_game::preview::psp2_scene::model(&mut archives, &entry)
         .unwrap_or_else(|e| panic!("{entry}: {e:#}"));
     let (view_projection, placed) = oag_game::preview::ship_model::matrices(

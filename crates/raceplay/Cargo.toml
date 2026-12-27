@@ -116,7 +116,7 @@ sound = ["fx", "dep:oag-audio", "dep:oag-sound"]
 # `view`'s, and a port's that draws them.
 endrace-pages = ["dep:oag-ui", "dep:oag-ui-screens"]
 # What `Team Selection` offers for each team (`src/ship_select.rs`): `view`'s, and a port's.
-ship-select = ["endrace-pages"]
+ship-select = ["endrace-pages", "dep:oag-mesh"]
 view = [
     "endrace-pages",
     "ship-select",

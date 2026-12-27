@@ -1160,7 +1160,8 @@ pub(super) fn picker_page(
                     let stats =
                         team.variant_stats(join, variants.iter().map(|(id, _)| id.as_str()));
                     // The live screen's rule, `session::picker`.
-                    let own_entry = crate::preview::own_craft_entry(title, &team.id, mode);
+                    let own_entry =
+                        oag_raceplay::ship_select::hull::own_craft_entry(title, &team.id, mode);
                     let models = if own_entry.is_some() {
                         livery_row::own_craft_model_cells()
                     } else {
@@ -1181,7 +1182,7 @@ pub(super) fn picker_page(
                             },
                         },
                         Some(own_entry.unwrap_or_else(|| {
-                            crate::preview::ship_entry(title, &team.location, mode)
+                            oag_raceplay::ship_select::hull::ship_entry(title, &team.location, mode)
                         })),
                     )
                 })
@@ -1256,10 +1257,13 @@ pub(super) fn picker_page(
     // variant ships none.
     let variant_entry = match kind {
         // Not in a mode that fixes the livery: Zone's one hull has no variant directory.
-        Kind::Ship if crate::preview::draws_hull(title, kind) && !picker.fixed_livery() => {
+        Kind::Ship
+            if oag_raceplay::ship_select::hull::draws_hull(title, kind)
+                && !picker.fixed_livery() =>
+        {
             let chosen = picker.variant().map_or("", |(id, _)| id.as_str());
             teams.get(picker.index()).map(|team| {
-                crate::preview::ship_entry(
+                oag_raceplay::ship_select::hull::ship_entry(
                     title,
                     &crate::preview::variant::variant_location(
                         title.race.team_variants_for(&team.id).map(|v| v.join),
@@ -1280,7 +1284,8 @@ pub(super) fn picker_page(
         .and_then(|fit| {
             let box_of = |index: usize, length: Option<f32>| {
                 let own_craft = teams.get(index).and_then(|team| {
-                    crate::preview::own_craft_entry(title, &team.id, mode).map(|_| mode)
+                    oag_raceplay::ship_select::hull::own_craft_entry(title, &team.id, mode)
+                        .map(|_| mode)
                 });
                 crate::preview::ship_model::box_z(&fit, own_craft, length)
             };
@@ -1338,9 +1343,9 @@ pub(super) fn picker_page(
                 Kind::Track => None,
             },
             race_hull: match kind {
-                Kind::Ship => teams
-                    .get(picker.index())
-                    .and_then(|team| crate::preview::race_hull_entry(title, &team.id, mode)),
+                Kind::Ship => teams.get(picker.index()).and_then(|team| {
+                    oag_raceplay::ship_select::hull::race_hull_entry(title, &team.id, mode)
+                }),
                 Kind::Track => None,
             },
             rect: layout.preview,
@@ -1348,7 +1353,7 @@ pub(super) fn picker_page(
             // Filled in by the caller, which already has `picker_stills`'s own
             // slideshow read - see `capture.rs`.
             mode3d: None,
-            hull_only: crate::preview::draws_hull(title, kind),
+            hull_only: oag_raceplay::ship_select::hull::draws_hull(title, kind),
             ship_model: layout.hd.as_ref().and_then(|screen| screen.ship_model),
             // The live screen's rule, `PickerStage::draw_preview`.
             ship_fit,

@@ -3,6 +3,7 @@
 //! (`crates/ui-screens/tests/shell_menu_ground_truth.rs`). The pages stay loaded through a race,
 //! for its pause screen.
 
+mod craft;
 mod team;
 
 use alloc::rc::Rc;
@@ -163,6 +164,8 @@ pub struct Front {
     start_held: bool,
     screen: Screen,
     campaign: Option<Box<CampaignPages>>,
+    /// The ship turning on `Team Selection`.
+    craft: Option<Box<craft::CraftPages>>,
     /// The campaign opens on the next frame, its wait on the page already.
     opening: bool,
     /// A confirmed cell whose `Team Selection` opens on the next frame, its wait on the page.
@@ -313,6 +316,7 @@ impl Front {
             start_held: false,
             screen: Screen::default(),
             campaign: None,
+            craft: None,
             opening: false,
             resume_campaign: None,
             choosing: None,
@@ -786,7 +790,9 @@ impl Front {
                     .map(|(_, placed)| *placed)
             };
             let mut list = match &pages.team {
-                Some(team) => team.list(&look, &placed, rows, self.pens),
+                Some(team) => {
+                    team.list(&look, &placed, rows, self.atlases[TITLE].as_ref(), self.pens)
+                }
                 None => {
                     let footer = pages.campaign.footer();
                     pages.campaign.draw(&look, &placed, (rows, None), &footer)

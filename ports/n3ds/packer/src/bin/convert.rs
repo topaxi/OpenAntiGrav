@@ -338,6 +338,9 @@ fn main() -> Result<()> {
         .iter()
         .map(|language| language.value.clone())
         .collect();
+    // The front-end hulls `Team Selection` turns: each pack's entry and the race hull whose
+    // hinges seat its flaps.
+    let mut crafts = std::collections::BTreeMap::new();
     for language in &languages {
         let worded = n3ds_drive::shell::load(
             image,
@@ -357,18 +360,36 @@ fn main() -> Result<()> {
                 Default::default(),
             )
             .map_err(|e| anyhow!("the disc's campaign in {language}: {e}"))?;
-            // And the Team Selection a cell of it opens.
-            n3ds_drive::team_select::TeamSelect::open(&n3ds_drive::team_select::Opening {
-                source: image,
-                title,
-                layout: &worded.layout,
-                strings: &worded.strings,
-                records: &Default::default(),
-                teams: &lists.teams,
-                mode: oag_race::Mode::SingleRace,
-                selected: &lists.teams[0].id,
-            })
-            .map_err(|e| anyhow!("the disc's Team Selection in {language}: {e}"))?;
+            // And the Team Selection a cell of it opens, with each team's screen and hull.
+            let hulls = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
+            for mode in hulls.into_iter().filter(|mode| lists.modes.contains(mode)) {
+                let (page, _) =
+                    n3ds_drive::team_select::TeamSelect::open(&n3ds_drive::team_select::Opening {
+                        source: image,
+                        title,
+                        layout: &worded.layout,
+                        strings: &worded.strings,
+                        records: &Default::default(),
+                        teams: &lists.teams,
+                        mode,
+                        selected: &lists.teams[0].id,
+                    })
+                    .map_err(|e| anyhow!("the disc's Team Selection in {language}: {e}"))?;
+                let mut archives = oag_assets::Archives::open(image, title)?;
+                for team in &lists.teams {
+                    let craft = page
+                        .craft_of(
+                            &team.id,
+                            &mut archives,
+                            &worded.strings,
+                            oag_display::space::Space::PSP,
+                        )
+                        .map_err(|e| anyhow!("{}'s ship: {e}", team.id))?;
+                    if let Some(craft) = craft {
+                        crafts.insert(craft.pack, (craft.entry, craft.race_entry));
+                    }
+                }
+            }
         }
         // A race of Pure's ends on pages of its own, which the console reads as it starts.
         if let Some(source) = &worded.pure_pages {
@@ -519,6 +540,20 @@ fn main() -> Result<()> {
                 pack(out, image, &entry, to, &["--hull"])?;
             }
         }
+    }
+
+    for (name, (entry, race)) in &crafts {
+        let mut more = vec!["--weapon"];
+        if let Some(race) = race {
+            more.extend(["--seat", race]);
+        }
+        pack(
+            out,
+            image,
+            entry,
+            PathBuf::from(format!("{name}.pack")),
+            &more,
+        )?;
     }
 
     // The start countdown of a circuit with no gantry.

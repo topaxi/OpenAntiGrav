@@ -68,14 +68,14 @@ pub(crate) enum PreviewSource {
         /// has a variant table - the preview follows the selected variant.
         join: Option<oag_title::VariantJoin>,
         /// The craft file this entry previews instead of the title's own, where the race
-        /// flies another hull (`crate::preview::own_hull_file`).
+        /// flies another hull (`oag_raceplay::ship_select::hull::own_hull_file`).
         hull_file: Option<String>,
         /// The whole entry and the mode, for a mode's own craft kept outside the team's
-        /// directory (`crate::preview::own_craft_entry`), which beats the two above.
+        /// directory (`oag_raceplay::ship_select::hull::own_craft_entry`), which beats the two above.
         own_entry: Option<(String, oag_race::Mode)>,
         /// The race hull this front-end hull's flaps are seated from
-        /// (`crate::preview::race_hull_entry`); `None` where the title draws the race hull.
-        race_hull: Option<crate::preview::RaceHull>,
+        /// (`oag_raceplay::ship_select::hull::race_hull_entry`); `None` where the title draws the race hull.
+        race_hull: Option<oag_raceplay::ship_select::hull::RaceHull>,
         /// Each variant id the row offers that paints the hull from another livery folder, with
         /// its folders (`crate::preview::variant::livery_folders`).
         liveries: Vec<(String, crate::preview::variant::Folders)>,
@@ -1039,7 +1039,8 @@ mod tests {
     /// Pulse's Detonator, which flies that hull.
     #[test]
     fn a_zone_race_previews_the_zone_hull() {
-        let zone = crate::preview::own_hull_file(oag_pulse::TITLE, oag_race::Mode::Zone);
+        let zone =
+            oag_raceplay::ship_select::hull::own_hull_file(oag_pulse::TITLE, oag_race::Mode::Zone);
         let source = PreviewSource::Ship {
             location: r"Data\Ships\Feisar".to_string(),
             skins: Vec::new(),
@@ -1055,20 +1056,30 @@ mod tests {
             Some(r"Data\Ships\Feisar\Zone_FE.vex")
         );
         assert_eq!(
-            crate::preview::own_hull_file(oag_pulse::TITLE, oag_race::Mode::Detonator).as_deref(),
+            oag_raceplay::ship_select::hull::own_hull_file(
+                oag_pulse::TITLE,
+                oag_race::Mode::Detonator
+            )
+            .as_deref(),
             Some("Zone_FE.vex")
         );
         assert_eq!(
-            crate::preview::own_hull_file(oag_pulse::TITLE, oag_race::Mode::TimeTrial),
+            oag_raceplay::ship_select::hull::own_hull_file(
+                oag_pulse::TITLE,
+                oag_race::Mode::TimeTrial
+            ),
             None
         );
         assert_eq!(
-            crate::preview::own_hull_file(oag_hd::TITLE, oag_race::Mode::Detonator),
+            oag_raceplay::ship_select::hull::own_hull_file(
+                oag_hd::TITLE,
+                oag_race::Mode::Detonator
+            ),
             None,
             "HD's Detonator hull is outside the team's directory"
         );
         assert_eq!(
-            crate::preview::own_hull_file(oag_hd::TITLE, oag_race::Mode::Zone),
+            oag_raceplay::ship_select::hull::own_hull_file(oag_hd::TITLE, oag_race::Mode::Zone),
             None,
             "HD's Zone craft is a ship of its own, not a file in the team's directory"
         );
@@ -1127,7 +1138,9 @@ mod tests {
     #[test]
     fn a_zone_race_previews_the_shared_hull_where_the_title_keeps_it_outside_the_team() {
         for title in [oag_hd::TITLE, oag_omega::TITLE] {
-            let entry = |team: &str, mode| crate::preview::own_craft_entry(title, team, mode);
+            let entry = |team: &str, mode| {
+                oag_raceplay::ship_select::hull::own_craft_entry(title, team, mode)
+            };
             let zone = entry("Assegai", oag_race::Mode::Zone).expect("a Zone hull entry");
             assert_eq!(
                 entry("Feisar", oag_race::Mode::Zone),
@@ -1159,7 +1172,11 @@ mod tests {
         // Pulse's Zone hull is a file in the team's own directory, and Pure draws no mesh.
         for title in [oag_pulse::TITLE, oag_pure::TITLE] {
             assert_eq!(
-                crate::preview::own_craft_entry(title, "Feisar", oag_race::Mode::Zone),
+                oag_raceplay::ship_select::hull::own_craft_entry(
+                    title,
+                    "Feisar",
+                    oag_race::Mode::Zone
+                ),
                 None,
                 "{}",
                 title.name
