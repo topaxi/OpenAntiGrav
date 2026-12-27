@@ -115,6 +115,9 @@ pub struct Model {
     /// selects engine lights by (`mesh_render::light_select`). A vertex names its box through
     /// [`GpuVertex::quake`]. Empty for every model a loader does not stamp.
     pub light_bounds: Vec<LightBound>,
+    /// Wipeout HD's authored spot lights of the circuit and their cookie, `None` for every
+    /// other model. A vertex names its chunk's two through [`GpuVertex::quake`].
+    pub spot_lights: Option<std::sync::Arc<SpotSet>>,
     /// Per material slot: whether its chunks carry the authored `tangent`
     /// ([`GpuVertex::tangent`]), because the material's program reads a normal
     /// map bound third - see `rcs::hull_normal` - and how its vertex program scales
@@ -384,6 +387,7 @@ impl Model {
             material_flip_v: Vec::new(),
             material_quake: Vec::new(),
             light_bounds: Vec::new(),
+            spot_lights: None,
             material_tangent: Vec::new(),
             material_variants: Vec::new(),
             material_anim: Vec::new(),
@@ -1177,6 +1181,7 @@ fn build_class(
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),
+        spot_lights: None,
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),
@@ -1319,6 +1324,8 @@ pub use track_fog::TrackFog;
 
 mod light_bound;
 pub use light_bound::{LightBound, Overlap, UNLIT_BOUND, pack_quake, unpack_quake};
+mod spot_set;
+pub use spot_set::{COOKIE_SIZE as SPOT_COOKIE_SIZE, MAX_SPOTS, SpotSet, spot_bound};
 
 pub mod texlod_code;
 pub mod texture_offer;

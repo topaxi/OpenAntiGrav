@@ -415,3 +415,6 @@
 0x08b17c18	data	g_app_clock	65	billboards.md
 0x08865ab0	function	Display_FogOff	95	underwater-fog.md
 0x08865acc	function	Display_ApplyWorldFog	85	underwater-fog.md
+0x0881fcfc	function	MpTagHud_Construct	78	hud-multiplayer-tags.md
+0x08820290	function	MpTagHud_BindWidgets	85	hud-multiplayer-tags.md
+0x0881fee0	function	Hud_UpdateMultiplayerTags	82	hud-multiplayer-tags.md

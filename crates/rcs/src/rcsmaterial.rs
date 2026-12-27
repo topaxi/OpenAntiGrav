@@ -464,13 +464,9 @@ pub const SPECULAR_POWER: u32 = 0x81e0_e773;
 /// exponent's own `MUL` (`parameter 0x4232e459` at code slot `0x58` of the live program on
 /// Sebenco Climb and Anulpha Pass): 300 on Harimau, 160 on `feisar_c1`'s paint. An earlier
 /// reading called it `SpecScale`; where it patches the exponent slot it is the exponent.
-/// Eight other hashes patch an exponent slot on the circuits' materials
-/// (`hd_specular_patch_census`); they are not read, because their names say scalar
-/// (`specscalar`) and nothing has pinned their meaning.
+/// Other materials patch the same `MUL` from parameters of their own
+/// (`docs/formats/rcsmaterial.md`, "The exponent is whatever patches the `MUL`").
 pub const SPEC_EXPONENT: u32 = 0x4232_e459;
-/// The parameter `carbonfibre` patches into its exponent's `MUL`: 80 on `feisar_c1`, 70 on
-/// `assegai_c1`, 60 on the circuits' carbon (`hd_specular_patch_census`).
-pub const CARBON_EXPONENT: u32 = 0xebec_ee0f;
 
 impl Declared {
     /// Reads one `SHO` block's declaration tables, or `None` if `at` does not

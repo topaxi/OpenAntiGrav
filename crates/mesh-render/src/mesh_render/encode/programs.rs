@@ -333,6 +333,22 @@ pub(super) const PROGRAM_GRASS_GROUND: f32 = 38.0;
 /// coloured by the entry's tint times the albedo. See `oag_mesh::mesh::rcs::layered_ground`.
 pub(super) const PROGRAM_CLOUD_PLATE: f32 = 52.0;
 
+/// `Emissive::program`'s mode for HD's `tech_de_ra_cloud_effect`: the albedo and the third binding
+/// overlaid on each other and on the entry's tint, scrolled along `u` by the scale and the second
+/// lane and along `v` by the offset; the second binding's decoded mask at the second coordinate
+/// set is the alpha. See `oag_mesh::mesh::rcs::layered_ground`.
+pub(super) const PROGRAM_CLOUD_OVERLAY: f32 = 62.0;
+
+/// `Emissive::program`'s mode for HD's `emissive_alpha_heathaze_*`: the albedo times the entry's
+/// tint, at a coordinate shifted by the third binding's red. See
+/// `oag_mesh::mesh::rcs::layered_ground`.
+pub(super) const PROGRAM_HEAT_HAZE: f32 = 59.0;
+
+/// `Emissive::program`'s mode for HD's `lambert_spec_*mult*`: the specular times the entry's tint,
+/// the sky reflection times its offset, both times the albedo's alpha, and the third binding times
+/// its scale added after the light. See `oag_mesh::mesh::rcs::spec_mult`.
+pub(super) const PROGRAM_SPEC_MULT: f32 = 63.0;
+
 /// `Emissive::program`'s mode for HD's `animating_traffic`: the albedo scrolled by the second
 /// lane along `u` and multiplied by the entry's scale, the specular taken from the fourth
 /// binding at the entry's offset as its exponent, and the third times the entry's tint added

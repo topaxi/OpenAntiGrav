@@ -287,6 +287,7 @@ pub(crate) fn scene_with_billboards_sorted(
             shadows: Default::default(),
             behind_glass: Default::default(),
             disc_lod_bias: 0.0,
+            spot_lamps: false,
             early: Default::default(),
         },
     )
@@ -536,6 +537,7 @@ fn built_race_scene(image: &std::path::Path) -> Option<BuiltRace> {
             shadows: Default::default(),
             behind_glass: Default::default(),
             disc_lod_bias,
+            spot_lamps: loaded.title.looks.spot_lamps.applies_everywhere(),
             early: Default::default(),
         },
     )

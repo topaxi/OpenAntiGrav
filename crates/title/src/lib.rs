@@ -74,6 +74,7 @@ pub mod profile;
 pub mod prompts;
 pub mod race;
 pub mod race_song;
+mod recorded;
 pub mod recovery;
 pub mod rumble;
 pub mod shadow;

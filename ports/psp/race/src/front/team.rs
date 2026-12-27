@@ -11,8 +11,9 @@ use n3ds_drive::campaign::{self, Look};
 use n3ds_drive::field::Choice;
 use n3ds_drive::menu::cell_choice;
 use n3ds_drive::team_select::{CellOutcome, ForCell, Opening, TeamSelect};
-use oag_hud::sprite::Placed;
+
 use oag_core::buttons::Input;
+use oag_hud::sprite::Placed;
 use oag_tables::race_campaign::{Cell, Difficulty};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
@@ -23,14 +24,40 @@ use crate::Power;
 use crate::gu;
 use crate::pages::{Band, sheet_bands};
 
+/// Who the page was opened for: a campaign cell, or the RACE page.
+pub(super) enum Chooser {
+    Cell(ForCell),
+    Race(TeamSelect),
+}
+
+impl Chooser {
+    pub(super) fn page(&self) -> &TeamSelect {
+        match self {
+            Self::Cell(cell) => cell.page(),
+            Self::Race(page) => page,
+        }
+    }
+}
+
 pub(super) struct TeamPages {
     _chip: gu::Waits,
-    pub(super) for_cell: ForCell,
+    pub(super) chooser: Chooser,
     pub(super) sheet: Vec<Band>,
     pub(super) placed: Vec<(alloc::string::String, Placed)>,
 }
 
 impl TeamPages {
+    pub(super) fn new(chooser: Chooser) -> Result<Box<Self>, alloc::string::String> {
+        let sheet = sheet_bands(chooser.page().sheet())?;
+        let placed = chooser.page().sheet().entries().to_vec();
+        Ok(Box::new(Self {
+            _chip: gu::Waits,
+            chooser,
+            sheet,
+            placed,
+        }))
+    }
+
     #[inline(never)]
     pub(super) fn list(
         &self,
@@ -41,7 +68,7 @@ impl TeamPages {
         pens: oag_ui::font::Pens,
     ) -> Vec<Draw> {
         let measure = oag_ui_screens::shell::fonts::text_ink(rows, pens);
-        self.for_cell
+        self.chooser
             .page()
             .draw(look, placed, &measure, (rows, small, pens))
     }
@@ -63,7 +90,11 @@ impl Front {
         let asked = {
             let pages = self.campaign.as_mut()?;
             if let Some(team) = &mut pages.team {
-                match team.for_cell.update(input) {
+                let outcome = match &mut team.chooser {
+                    Chooser::Cell(cell) => cell.update(input),
+                    Chooser::Race(_) => CellOutcome::Stay,
+                };
+                match outcome {
                     CellOutcome::Stay => Asked::Nothing,
                     CellOutcome::Back(browsed) => {
                         pages.team = None;
@@ -80,9 +111,7 @@ impl Front {
                 match pages.campaign.update(input) {
                     campaign::Outcome::Stay => Asked::Nothing,
                     campaign::Outcome::Closed => Asked::Close,
-                    campaign::Outcome::Race { cell, difficulty } => {
-                        Asked::Choose(cell, difficulty)
-                    }
+                    campaign::Outcome::Race { cell, difficulty } => Asked::Choose(cell, difficulty),
                 }
             }
         };
@@ -149,7 +178,13 @@ impl Front {
             .clone();
         let started = crate::now();
         let free = crate::free().1;
+        // A campaign cell races the RACE page's hull too.
+        let hull_of = |team: &str| {
+            let variants = self.variants.as_ref()?;
+            variants.hull_shown(team, &self.pick.variant, &self.records)
+        };
         let (page, lines) = TeamSelect::open(&Opening {
+            hull_of: &hull_of,
             source: &self.source,
             title: self.offer.title(),
             layout: &self.layout,
@@ -160,23 +195,21 @@ impl Front {
             selected: &self.pick.team,
         })?;
         self.lines.extend(lines);
-        let sheet = sheet_bands(page.sheet())?;
-        let placed = page.sheet().entries().to_vec();
+        let team = TeamPages::new(Chooser::Cell(ForCell::new(
+            page,
+            Box::new(cell.clone()),
+            difficulty,
+        )))?;
         self.lines.push(format!(
             "Team Selection read in {} ms; heap grew by {} B",
             crate::now().wrapping_sub(started) / 1000,
             free.saturating_sub(crate::free().1)
         ));
-        Ok(Box::new(TeamPages {
-            _chip: gu::Waits,
-            for_cell: ForCell::new(page, Box::new(cell.clone()), difficulty),
-            sheet,
-            placed,
-        }))
+        Ok(team)
     }
 
     /// Puts `team` on the RACE page's TEAM row, as the desktop's pick does.
-    fn pick_team(&mut self, team: &str) {
+    pub(super) fn pick_team(&mut self, team: &str) {
         self.menu.seed("race.team", &Value::Text(team.into()));
         self.pick.change(
             &mut self.menu,

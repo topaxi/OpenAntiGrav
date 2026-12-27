@@ -160,6 +160,8 @@ pub(super) fn scene(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             shadow_entries[9],
             // The per-draw engine-light masks, binding 19, read by the vertex stage.
             shadow_entries[10],
+            // Wipeout HD's spot lights, binding 20.
+            shadow_entries[11],
         ],
     })
 }

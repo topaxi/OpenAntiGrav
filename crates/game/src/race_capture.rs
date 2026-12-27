@@ -833,6 +833,7 @@ pub fn capture(
             shadows,
             behind_glass,
             disc_lod_bias: title.looks.every_texture_lod_levels(),
+            spot_lamps: title.looks.spot_lamps.applies_everywhere(),
             early: early_pipelines,
         },
     )?;

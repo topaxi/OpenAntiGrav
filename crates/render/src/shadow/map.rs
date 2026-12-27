@@ -36,6 +36,8 @@ use oag_core::math::{Mat4, Vec3, camera};
 use oag_mesh::mesh::GpuVertex;
 use oag_mesh_render::mesh_render::{COVERAGE_FORMAT, CraftShadow, SHADOW_DEPTH_FORMAT};
 
+use super::caster_rig::{CasterRig, SLOPE_BIAS, UNIFORM_STRIDE, begin_depth_pass};
+
 /// The side of each craft's map, in texels, by the craft's rank in distance
 /// from the reference point, nearest first.
 ///
@@ -518,7 +520,7 @@ pub struct Map {
     /// it - built beside the coverage map so one type carries both tiers'
     /// plumbing and a caller switches between them per frame.
     depth: wgpu::Texture,
-    /// Both layers, as the `D2Array` the receiver binds.
+    /// Every layer, as the `D2Array` the receiver binds.
     depth_view: wgpu::TextureView,
     /// Each layer on its own, as a pass's depth attachment.
     depth_layers: [wgpu::TextureView; DEPTH_LAYERS as usize],
@@ -548,10 +550,6 @@ pub struct Map {
 /// this crate depends on no gameplay crate.
 pub const MAX_CASTERS: usize = 8;
 
-/// Bytes per caster uniform: one `mat4x4`, padded to the dynamic-offset
-/// alignment every backend accepts.
-const UNIFORM_STRIDE: u64 = 256;
-
 /// The most casters one depth layer draws: every craft, every weapon body in
 /// flight and every animated node of the circuit whose bound reaches the
 /// layer's box. Past it the rest cast nothing that frame: a circuit moves up to
@@ -571,6 +569,13 @@ impl Map {
     /// Builds the map and its caster pipeline.
     #[must_use]
     pub fn new(device: &wgpu::Device, resolution: Resolution) -> Self {
+        Self::with_lamp_layer(device, resolution, false)
+    }
+
+    /// [`Self::new`], with one more depth layer where `lamps`: the one [`super::lamp::Maps`]
+    /// draws a circuit's spot-light maps into. No pass of this type touches it.
+    #[must_use]
+    pub fn with_lamp_layer(device: &wgpu::Device, resolution: Resolution, lamps: bool) -> Self {
         let (atlas_width, atlas_height) = resolution.atlas();
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("shadow map atlas"),
@@ -595,35 +600,12 @@ impl Map {
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("shadow caster"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/caster.wgsl")).into(),
-            ),
-        });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("shadow caster"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: true,
-                    min_binding_size: std::num::NonZeroU64::new(64),
-                },
-                count: None,
-            }],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("shadow caster"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        let rig = CasterRig::new(device, "shadow caster", true);
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("shadow caster"),
-            layout: Some(&pipeline_layout),
+            layout: Some(&rig.pipeline_layout),
             vertex: wgpu::VertexState {
-                module: &shader,
+                module: &rig.shader,
                 entry_point: Some("vs_main"),
                 buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<GpuVertex>() as u64,
@@ -635,7 +617,7 @@ impl Map {
                 compilation_options: Default::default(),
             },
             fragment: Some(wgpu::FragmentState {
-                module: &shader,
+                module: &rig.shader,
                 entry_point: Some("fs_main"),
                 targets: &[Some(wgpu::ColorTargetState {
                     format: COVERAGE_FORMAT,
@@ -663,35 +645,18 @@ impl Map {
             cache: oag_gpu::driver_cache::handle(device).as_ref(),
         });
 
-        let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("shadow caster uniforms"),
-            // The coverage atlas's slots, then each depth layer's own: every
-            // write lands before any pass runs, so two passes sharing a slot
-            // would both draw whichever matrix was written last.
-            size: UNIFORM_STRIDE * UNIFORM_SLOTS as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        // One bind group over the whole buffer, a dynamic offset picking the slot.
-        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("shadow caster"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &uniforms,
-                    offset: 0,
-                    size: std::num::NonZeroU64::new(64),
-                }),
-            }],
-        });
+        // The coverage atlas's slots, then each depth layer's own: every
+        // write lands before any pass runs, so two passes sharing a slot
+        // would both draw whichever matrix was written last.
+        let uniforms = CasterRig::uniforms(device, "shadow caster uniforms", UNIFORM_SLOTS as u64);
+        let bind = rig.bind(device, "shadow caster", &uniforms, 0);
 
         let depth = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("shadow depth map"),
             size: wgpu::Extent3d {
                 width: resolution.depth_size(),
                 height: resolution.depth_size(),
-                depth_or_array_layers: DEPTH_LAYERS,
+                depth_or_array_layers: DEPTH_LAYERS + u32::from(lamps),
             },
             mip_level_count: 1,
             sample_count: 1,
@@ -716,64 +681,20 @@ impl Map {
                 ..Default::default()
             })
         });
-        let depth_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("shadow caster depth"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<GpuVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3],
-                })],
-                compilation_options: Default::default(),
-            },
-            // **No fragment stage at all**: the depth pass writes depth and
-            // nothing else, so there is no colour target to declare and no
-            // shader to run per pixel.
-            fragment: None,
-            primitive: wgpu::PrimitiveState {
-                // Front faces culled rather than back: shadowing from the far
-                // side of a caster moves the depth comparison a whole object
-                // away from the receiving surface, which is the cheapest way
-                // to keep a flat lit surface from shadowing itself. See
-                // `DEPTH_BIAS` in `mesh_render::ShadowMap`, which is what
-                // handles the rest.
-                // **Nothing culled**, and this is the one that cost the most
-                // to find. Culling front faces is the usual trick against
-                // self-shadowing, and here it removes exactly the surfaces
-                // that should shadow: a craft's *top* is what the light sees,
-                // so with it gone the map holds the road's own underside and
-                // the comparison decides the road is lit. Two-sided plus the
-                // slope-scaled bias below keeps the acne down without throwing
-                // the caster away.
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: SHADOW_DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: Default::default(),
-                // **Slope-scaled, in the rasterizer**, which is where a depth
-                // bias belongs: a surface seen edge-on from the light spans
-                // many depth units per texel, and a constant bias big enough
-                // for it detaches every other shadow from what casts it. The
-                // first cut used a shader-side constant alone and covered a
-                // circuit's lattice towers in acne. Ours - nothing on any disc
-                // authors it - and the shader's own `depth_bias` stays as the
-                // small constant floor beside it.
-                bias: wgpu::DepthBiasState {
-                    constant: 2,
-                    slope_scale: 3.0,
-                    clamp: 0.0,
-                },
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
+        // **Nothing culled.** Culling front faces is the usual trick against
+        // self-shadowing, and here it removes exactly the surfaces that should
+        // shadow: a craft's *top* is what the light sees, so with it gone the
+        // map holds the road's own underside and the comparison decides the road
+        // is lit. Two-sided plus the slope-scaled bias keeps the acne down
+        // without throwing the caster away; the shader's own `depth_bias` stays
+        // as the small constant floor beside it.
+        let depth_pipeline = rig.depth_pipeline(
+            device,
+            "shadow caster depth",
+            None,
+            wgpu::CompareFunction::Less,
+            SLOPE_BIAS,
+        );
 
         Self {
             resolution,
@@ -800,8 +721,8 @@ impl Map {
         }
     }
 
-    /// Both depth layers as one `D2Array` view, for the `mapped` tier's own
-    /// binding: layer 0 the near box, layer 1 the far one.
+    /// Every depth layer as one `D2Array` view: layer 0 the `mapped` tier's near box, layer 1
+    /// its far one, layer 2 the lamp maps where the map has one ([`Self::with_lamp_layer`]).
     #[must_use]
     pub fn depth_view(&self) -> &wgpu::TextureView {
         &self.depth_view
@@ -915,21 +836,12 @@ impl Map {
             queue.write_buffer(&self.uniforms, UNIFORM_STRIDE * first as u64, bytes);
         }
         let stamp = oag_gpu::timing::stamp("shadow map");
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("shadow depth map"),
-            color_attachments: &[],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.depth_layers[layer],
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: stamp.as_ref().map(oag_gpu::timing::Stamp::render_writes),
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut pass = begin_depth_pass(
+            encoder,
+            "shadow depth map",
+            &self.depth_layers[layer],
+            stamp.as_ref(),
+        );
         oag_gpu::perfprobe::marks::mark(&mut pass, "shadow depth map");
         pass.set_pipeline(&self.depth_pipeline);
         for (slot, caster) in casters.iter().enumerate() {

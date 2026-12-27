@@ -101,6 +101,7 @@ pub(in crate::mesh_render) fn triangle_model() -> Model {
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),
+        spot_lights: None,
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),
@@ -384,6 +385,47 @@ fn zoned_compiles_the_recolour_out_only_outside_a_zone_race() {
     let scope = Scope::open();
     scope.zoned(false);
     assert_eq!(super::scope_constants(), vec![("zone_race", 0.0)]);
+}
+
+/// A race no spot lamp can reach compiles the lamps out, one that a lamp can reach keeps the
+/// table deciding, and the mesh shader reads the override.
+#[test]
+fn spot_lamps_compiles_the_lamps_out_only_where_none_can_reach() {
+    let scope = Scope::open();
+    scope.spot_lamps(true);
+    assert_eq!(super::scope_constants(), Vec::new());
+    drop(scope);
+
+    let scope = Scope::open();
+    scope.spot_lamps(false);
+    assert_eq!(super::scope_constants(), vec![("spot_lamps", 0.0)]);
+    assert!(
+        super::OVERRIDE_READS
+            .iter()
+            .flat_map(|table| table.iter())
+            .any(|(_, reads)| reads.contains(&"spot_lamps")),
+        "no entry point reads it"
+    );
+}
+
+/// A craft's build keys its pipelines as any other's where the scope already compiles Zone out,
+/// whatever constants the scope added after that one.
+#[test]
+fn a_craft_shares_the_pipelines_of_a_scope_with_later_constants() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let model = triangle_model();
+
+    let scope = Scope::open();
+    scope.zoned(false);
+    scope.spot_lamps(false);
+    build_once(&device, &queue, &model);
+    let (_, _, distinct) = scope.pipeline_counts();
+    scope.craft(true);
+    build_once(&device, &queue, &model);
+    assert_eq!(scope.pipeline_counts().2, distinct, "a second copy");
 }
 
 /// A PS3 model whose draw carries `culled` gets the culling twin of the opaque,

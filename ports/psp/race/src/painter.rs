@@ -11,8 +11,8 @@ use oag_ui::frontend::Draw;
 use oag_ui::quads::HudStretch;
 use oag_ui::quads::triangles::Texture;
 use psp::sys::{
-    self, BlendFactor, BlendOp, GuPrimitive, GuState, MipmapLevel, TextureColorComponent,
-    TextureEffect, TextureFilter, TexturePixelFormat, VertexType,
+    self, BlendFactor, BlendOp, ClutPixelFormat, GuPrimitive, GuState, MipmapLevel,
+    TextureColorComponent, TextureEffect, TextureFilter, TexturePixelFormat, VertexType,
 };
 
 use crate::gu;
@@ -27,11 +27,13 @@ pub(crate) struct Picture {
     height: i32,
     format: TexturePixelFormat,
     texels: Vec<u128>,
+    /// The RGBA8888 colours a paletted picture's bytes index.
+    palette: Vec<u128>,
 }
 
 impl Picture {
     pub(crate) fn bytes(&self) -> usize {
-        self.texels.len() * 16
+        (self.texels.len() + self.palette.len()) * 16
     }
 
     pub(crate) fn wide(&self) -> usize {
@@ -44,7 +46,25 @@ impl Picture {
             width: self.width,
             height: self.height,
             format: self.format,
+            palette: (!self.palette.is_empty()).then(|| {
+                let blocks = self.palette.len() * 4;
+                (self.palette.as_ptr().cast(), (blocks / 8) as i32)
+            }),
         }
+    }
+
+    /// The colours `indices` stand for, as the GE reads them; at most 256.
+    pub(crate) fn with_palette(mut self, colours: &[[u8; 4]]) -> Self {
+        let mut bytes = [0_u8; 256 * 4];
+        let used = colours.len().min(256).next_multiple_of(8).max(8);
+        for (into, colour) in bytes.chunks_exact_mut(4).zip(colours) {
+            into.copy_from_slice(colour);
+        }
+        self.palette = bytes[..used * 4]
+            .chunks_exact(16)
+            .map(|block| u128::from_le_bytes(block.try_into().unwrap_or_default()))
+            .collect();
+        self
     }
 }
 
@@ -56,6 +76,8 @@ pub(crate) struct Page {
     width: usize,
     height: i32,
     format: TexturePixelFormat,
+    /// A paletted page's colours and how many blocks of eight of them.
+    palette: Option<(*const u8, i32)>,
 }
 
 impl Page {
@@ -72,6 +94,7 @@ impl Page {
             width,
             height: MOST as i32,
             format: TexturePixelFormat::Psm8888,
+            palette: None,
         }
     }
 
@@ -119,6 +142,7 @@ pub(crate) fn picture(
         height: high as i32,
         format,
         texels,
+        palette: Vec::new(),
     })
 }
 
@@ -440,15 +464,19 @@ pub(crate) unsafe fn submit(
     vertices: *const Corner,
     count: usize,
 ) {
-    let size = if matches!(page.format, TexturePixelFormat::Psm8888) {
-        4
-    } else {
-        2
+    let size = match page.format {
+        TexturePixelFormat::Psm8888 => 4,
+        TexturePixelFormat::PsmT8 => 1,
+        _ => 2,
     };
     // SAFETY: the caller's.
     unsafe {
         let set = (page.texels, additive);
         if state.replace(set) != Some(set) {
+            if let Some((colours, blocks)) = page.palette {
+                sys::sceGuClutMode(ClutPixelFormat::Psm8888, 0, 0xff, 0);
+                sys::sceGuClutLoad(blocks, colours.cast());
+            }
             sys::sceGuTexMode(page.format, 0, 0, 1);
             sys::sceGuTexFilter(TextureFilter::Linear, TextureFilter::Linear);
             sys::sceGuBlendFunc(

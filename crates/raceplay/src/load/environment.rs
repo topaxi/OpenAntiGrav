@@ -661,6 +661,47 @@ pub(super) fn water_plane_height(archives: &mut oag_assets::Archives, track: &st
     envsettings_of(archives, track)?.scalar(oag_tables::envsettings::WATER_PLANE_HEIGHT)
 }
 
+/// The circuit's settings of HD's spot lights, onto the model that carries them: their scale, or
+/// no light at all where the circuit switches them off.
+pub(super) fn settle_spots(
+    archives: &mut oag_assets::Archives,
+    track: &str,
+    model: &mut oag_mesh::mesh::Model,
+    report: &mut Vec<String>,
+) {
+    use oag_tables::envsettings as keys;
+    if model.spot_lights.is_none() {
+        return;
+    }
+    let env = envsettings_of(archives, track);
+    if env
+        .as_ref()
+        .and_then(|env| env.flag(keys::ENABLE_DYNAMIC_LIGHTS))
+        == Some(false)
+    {
+        model.spot_lights = None;
+        report.push(format!("{track}: its spot lights are switched off"));
+    }
+    let Some(set) = model.spot_lights.as_mut() else {
+        return;
+    };
+    let set = std::sync::Arc::make_mut(set);
+    set.colour_scale = env
+        .as_ref()
+        .and_then(|env| env.vec3(keys::SPOTLIGHT_COLOUR_SCALE))
+        .unwrap_or(keys::SPOTLIGHT_COLOUR_SCALE_DEFAULT);
+    set.specular_scale = env
+        .as_ref()
+        .and_then(|env| env.scalar(keys::SPOTLIGHT_SPECULAR_SCALE))
+        .unwrap_or(keys::SPOTLIGHT_SPECULAR_SCALE_DEFAULT);
+    report.push(format!(
+        "{track}: {} spot light(s), colour scale {:?}, specular scale {}",
+        set.lights.len(),
+        set.colour_scale,
+        set.specular_scale
+    ));
+}
+
 /// The circuit's planar reflection numbers (`Water.Water plane height` and `Water distortion`),
 /// for a circuit whose sea samples the reflection target. A missing value takes the
 /// executable's own default (-50 and 40, `Environment_RegisterLightingSchema` at `0x003a83d8`),

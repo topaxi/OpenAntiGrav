@@ -238,6 +238,7 @@ fn on_shared_circuit(
     })
 }
 
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
 fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLoad> {
     let mut report = Vec::new();
     let mut seams = Seams::default();

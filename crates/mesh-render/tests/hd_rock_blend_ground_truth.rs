@@ -11,10 +11,11 @@
 //! The programs are on `docs/formats/rcsmaterial.md`, "Tech De Ra's rock is a vertex-weighted
 //! blend": `tech_de_ra_rocks` mixes a sand and a rock picture by `VertexColour1.x`, and
 //! `tech_de_ra_rock_floor` multiplies its picture by `VertexColour1.rgb` and takes its baked
-//! light from the other colour set.
+//! light from the other colour set. The same pass holds the circuit's clouds, heat haze and
+//! `lambert_spec` family (same page, "Tech De Ra's clouds are an overlay" and the two after it).
 
 use crate::archive_cache;
-use oag_mesh_render::mesh_render::encode::{Program, row};
+use oag_mesh_render::mesh_render::encode::{Emissive, Program, row};
 
 use std::collections::BTreeSet;
 
@@ -45,6 +46,124 @@ fn tech_de_ras_rock_is_a_weighted_blend_and_its_floor_is_tinted() {
     check("/data/environments/tech_de_ra/track_reversed.vex", None);
 }
 
+fn label(slots: &mesh::TextureSlots, slot: usize) -> Option<String> {
+    slots
+        .get(slot)
+        .and_then(Option::as_ref)
+        .map(|t| t.label.to_ascii_lowercase())
+}
+
+/// Each `(slot, row, specular exponent)` drawn by `program`.
+fn drawn(model: &mesh::Model, program: Program) -> Vec<(usize, Emissive, f32)> {
+    [
+        &model.draws,
+        &model.alpha_tested_draws,
+        &model.transparent_draws,
+    ]
+    .into_iter()
+    .flatten()
+    .filter_map(|draw| {
+        let v = &model.vertices[*model.indices.get(draw.range.start as usize)? as usize];
+        let index = (slots::material_index(v.slots) as usize).checked_sub(1)?;
+        let row = row(&model.materials[index]);
+        (row.program[0] == program.lane()).then_some((draw.texture?, row, v.specular_exponent))
+    })
+    .collect()
+}
+
+fn close(got: &[f32], want: &[f32]) -> bool {
+    got.len() == want.len() && got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-4)
+}
+
+/// `tech_de_ra_cloud_effect` binds both clouds and its mask with the record's tint and rates, and
+/// the two `emissive_alpha_heathaze_*` materials their noise as a shift, never as a second picture.
+/// Dropping either family from `rcs::layered_ground` fails this.
+fn clouds_and_haze(model: &mesh::Model, report: &mesh::rcs::Report) {
+    assert_eq!(report.layered_ground_unread, 0, "{}", report.describe());
+    let clouds = drawn(model, Program::CloudOverlay);
+    assert!(!clouds.is_empty(), "no cloud overlay");
+    for (slot, row, _) in clouds {
+        assert!(close(&row.tint, &[0.511, 0.366_105, 0.220_241]), "{row:?}");
+        assert!(
+            close(
+                &[row.scale, row.program[1], row.offset],
+                &[0.05, 0.02, 0.06]
+            ),
+            "{row:?}"
+        );
+        for (what, slots) in [
+            ("cloud_01", &model.textures),
+            ("cloud_02", &model.pad_masks),
+            ("cloud_mask_02", &model.lightmaps),
+        ] {
+            let bound = label(slots, slot).unwrap_or_default();
+            assert!(bound.contains(what), "slot {slot}: {bound} for {what}");
+        }
+    }
+    let hazes = drawn(model, Program::HeatHaze);
+    for (what, gain, values) in [
+        ("rocks_01_matte", 1.4, [0.5, 2.0, 0.46]),
+        ("rocks_01_matte", 1.45636, [0.15, 2.5, 0.3]),
+        ("palms_alpha", 1.0, [1.0, 1.1, 0.85]),
+    ] {
+        assert!(
+            hazes.iter().any(|(slot, row, _)| {
+                close(&row.tint, &[gain; 3])
+                    && close(&[row.offset, row.scale, row.program[1]], &values)
+                    && label(&model.textures, *slot).is_some_and(|l| l.contains(what))
+                    && label(&model.pad_masks, *slot).is_some_and(|l| l.contains("fractal_noise"))
+            }),
+            "no {what} haze at gain {gain}"
+        );
+    }
+}
+
+/// `lambert_spec_mult` and its reflecting siblings take the record's specular colour and exponent,
+/// and the rail towers their own picture, not the emissive map listed before it. Dropping
+/// `rcs::spec_mult`, its exponents or its picture fails this.
+fn spec_family(model: &mesh::Model, report: &mesh::rcs::Report) {
+    // The 24 coloured `lambert_spec_mult` slots, the three reflecting and the four glowing ones.
+    assert_eq!(
+        (report.spec_mult_bound, report.spec_mult_unread),
+        (31, 0),
+        "bound, unread"
+    );
+    let family = drawn(model, Program::SpecMult);
+    assert!(
+        family
+            .iter()
+            .any(|(_, row, exponent)| close(&row.tint, &[0.12074; 3]) && *exponent == 100.0),
+        "no pipe at 0.12074 and 100"
+    );
+    let pistons: Vec<_> = family
+        .iter()
+        .filter(|(_, row, _)| row.offset == 0.5)
+        .collect();
+    assert!(!pistons.is_empty(), "no reflecting piston");
+    assert!(
+        pistons
+            .iter()
+            .all(|(.., exponent)| [50.0, 60.0].contains(exponent)),
+        "{pistons:?}"
+    );
+    let towers: Vec<_> = family
+        .iter()
+        .filter(|(_, row, _)| row.scale > 0.0)
+        .collect();
+    assert!(!towers.is_empty(), "no emissive tower");
+    for (slot, row, exponent) in towers {
+        assert!(
+            close(&row.tint, &[1.0; 3]) && close(&[row.offset, row.scale], &[1.0, 1.0]),
+            "{row:?}"
+        );
+        assert_eq!(*exponent, 100.0, "slot {slot}");
+        let picture = label(&model.textures, *slot).unwrap_or_default();
+        let glow = label(&model.pad_masks, *slot).unwrap_or_default();
+        assert!(picture.contains("colour_spec"), "slot {slot}: {picture}");
+        assert!(glow.contains("emissive"), "slot {slot}: {glow}");
+    }
+}
+
 /// The claims over one direction; `vertex_lit_slots` pins the forward circuit's slot numbers.
 fn check(track: &str, vertex_lit_slots: Option<&BTreeSet<usize>>) {
     let Some((model, report)) = build(track) else {
@@ -56,12 +175,8 @@ fn check(track: &str, vertex_lit_slots: Option<&BTreeSet<usize>>) {
         report.rock_blend_bound,
         report.rock_blend_unread
     );
-    let label = |slots: &mesh::TextureSlots, slot: usize| {
-        slots
-            .get(slot)
-            .and_then(Option::as_ref)
-            .map(|t| t.label.to_ascii_lowercase())
-    };
+    clouds_and_haze(&model, &report);
+    spec_family(&model, &report);
     let (mut blend, mut floor) = (BTreeSet::new(), BTreeSet::new());
     let (mut weights, mut floor_tints) = (Vec::new(), BTreeSet::new());
     let (mut floor_light, mut floor_own) = (false, false);

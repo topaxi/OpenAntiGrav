@@ -5926,3 +5926,152 @@ same shape; it has no `tech_de_ra_rocks`. **Omega: checked, applies, not wired.*
 `Tech_De_Ra_Rocks` (PS4, with `RockTexture`, `DirtTexture`, `RockMult`, `DirtMult`) and
 `Tech_De_Ra_Rock_Floor` (and `DC_Rocks`). Both titles load through `mesh::rcs::psp2`, which this
 law does not touch; how they draw these two materials today was not checked.
+
+## Tech De Ra's clouds are an overlay (2026-12-27)
+
+`tech_de_ra_cloud_effect` (slot 444 forward, 448 reverse; the two files are byte-identical). Read
+from the RSX fragment blocks `0x16c0` (lit), `0x1d90` (shadowed), `0x11e0` (no sun) and the vertex
+block `0x1530`. With `t` the parameter `time` (`0x906b67ba`):
+
+```text
+A     = 0xa2d555b9(uv1 + t (0x7611a2d8, 0x2481ef75))
+B     = 0x3bdc0403(uv1 + t (0x87d769dc, 0x2481ef75))
+over(a, b) = a < 0.5 ? 2 a b : 1 - 2 (1 - a)(1 - b)      per channel
+out   = fog(over(0xef18f362, over(A, B)) * light) / 2
+alpha = 0xd5d2652f(uv2).r
+```
+
+The disc's values: tint (0.511, 0.366, 0.220), rates 0.05 and 0.02 along `u`, 0.06 along `v`.
+`0x981fc3f4` is authored and read by no block. Confidence **95**: with ours at the `time` the
+capture recorded (141.86 s) the cloud shapes coincide and the measured box is (219, 226, 176)
+against (218, 226, 177); with `time` off by 8 to 24 s it differs. The generic path drew one
+picture, unscrolled and untinted: the white block under the glass floor.
+
+**2048: checked, applies, not wired.** The Fury pack ships the family with the same inputs
+(`Constant1`, `Constant2`, `U_offest_per_second`, three textures, `time`) and its loader draws it
+by the generic reading (40 submeshes). **Omega: checked, applies, not wired**, the same (18
+submeshes). Neither program was read.
+
+## Tech De Ra's heat haze (2026-12-27)
+
+`emissive_alpha_heathaze_noalpha` (block `0x1420`; slots 341, 342, the far cliffs; forward and
+reverse byte-identical) and `emissive_alpha_heathaze_test` (block `0x1d50`; slots 414, 421, 424,
+425 forward):
+
+```text
+n     = 0xc39746d2(uv (4, 1) 0x5b71c54f + t 0x7eec5275).r
+out   = fog(0xfd669142(uv + 0.01 n 0x737084b2) * EmissiveMult 0x464ac094) / 2
+alpha = 1 (noalpha), the shifted picture's own (test)
+```
+
+No lightmap, no sun, no ambient. Confidence **90**: read, and the box on the reverse lap's cliffs
+goes from (233, 229, 214) to (67, 56, 48) against the original's (67, 55, 48). The generic path
+took the noise for a glow map and added it: the white sky patch.
+
+**2048: checked, applies, not wired.** The Fury pack ships `_test` only, declaring `Noise`,
+`Frequency`, `DistortionAmplitude`, `DistortionSpeed` and `EmissiveMult`; drawn generic (70
+submeshes). **Omega: checked, applies, not wired**: both families, the same inputs, drawn generic
+(110 and 10 submeshes).
+
+## Tech De Ra's `lambert_spec` family (2026-12-27)
+
+Three programs with one shape: `lambert_spec_mult` (lightmapped block `0x2b50`),
+`lambert_spec_reflect_mult` (`0x35a0`) and `lambert_spec_reflect_mult_emissive` (`0x6540`; its
+block `0x7510`, for a chunk without a lightmap, has no specular):
+
+```text
+spec  = pow(N.H, 0x7611a2d8) sat(8 N.L) lightmap.a pic.a SpecMult 0x8ed32c39
+refl  = probeTint(sky(reflect)) pic.a ReflectMult 0xd5814b74          (reflect_mult*)
+glow  = 0xfa79b1cd(uv) EmissiveMult 0x464ac094                        (_emissive)
+out   = fog(light pic ColourMult 0x6d0178af + spec + refl + glow) / 2
+```
+
+`pic` is `0x3bdc0403`. `SpecMult` is 0.12074 with exponent 100 on the pipes' slot 19; the
+reflecting pistons (11, 16, 269) author 0.5 with exponents 60, 60 and 50; the towers are slots 79,
+81, 328 and 329. A slot whose `SpecMult` is 1 and that has neither reflection nor glow keeps the
+earlier readings: the law gives it the same picture. Confidence **90**: read, and the boxes below
+agree. The generic path left `SpecMult` at 1 and the exponent at 32, and
+drew no reflection.
+
+**2048: checked, applies, not wired.** The Fury pack ships `lambert_spec_mult` with the same
+inputs (`ColourMult`, `SpecMult`, `Constant1`), drawn generic (18 submeshes), and neither
+reflecting family. **Omega: checked, applies, not wired**: all three (382, 24 and 24 submeshes),
+drawn generic. Both titles also ship `lambert_spec_mult_scroll` and `_emissive_scroll`, which are
+not these laws.
+
+**Result of the three laws** on the HD comparison tour, a box at each place (sRGB 0 to 255) and
+the place's mean grey difference:
+
+| Place | Surface | Original | Before | After | Whole picture |
+|---|---|---|---|---|---|
+| lap 67 % | clouds under the glass | (218, 226, 177) | (236, 245, 213) | (219, 226, 176) | 13.99 to 12.60 |
+| Reverse 83 % | sky patch | (67, 55, 48) | (233, 229, 214) | (67, 56, 48) | 11.35 to 3.35 |
+| Reverse 83 % | tower's black side | (117, 115, 111) | (19, 17, 14) | (118, 114, 111) | |
+| Reverse 33 % | tower | (140, 134, 120) | (223, 222, 219) | (145, 140, 126) | 9.89 to 9.16 |
+| lap 33 % | behind the pipes | (50, 56, 62) | (205, 197, 164) | (49, 55, 61) | 5.83 to 4.49 |
+
+All three families ship on Tech De Ra only (every HD/Fury archive listed); no picture of another
+circuit moves, and none of the 144 places gets worse. Pinned by `hd_rock_blend_ground_truth` and
+three pixel tests in `hd_shadowed_track_redraw`.
+
+## The exponent is whatever patches the `MUL` (2026-12-27)
+
+A lit program computes `pow(N.H, e)` as `LG2`, `MUL`, `EX2`. The engine overwrites the `MUL`'s
+constant at draw time with a parameter of the material instance, so `e` is that parameter's
+value whatever its name, and the literal in the file (often `0.0`) only counts where nothing
+patches the slot. `oag_rcs::rcsmaterial::fragment::Program::specular_exponent_parameter` names
+it; `mesh::rcs::skin::light_inputs::specular_exponent` reads it. A list of known hashes is not
+needed. Confidence 85 (static read; no program was traced live).
+
+Finding the chain needs four properties of the microcode, each of which cost materials their
+exponent:
+
+- **A half register and a full one are two files.** A write to `H2` leaves `R2` alone
+  (`nitro_body_new`, `dc_windows_a`, `nr_greyscale2colour`).
+- **`LG2` and `EX2` are scalar: they read lane x of the swizzled source**, whatever they write.
+  A `MUL` belongs to the chain only if it reads a lane the `LG2` wrote (`dc_whiteplastic`,
+  `mageffect08`).
+- **`N.H` of an unnormalised `H` is a saturated `DIVSQ`** of the `DP3` by `|H|`
+  (`jd_simplespecular`'s shape; most hull and circuit materials patch it).
+- **A `MOV` of a register onto itself** between the dot and the `LG2` is nothing
+  (`lambert_spec_reflect_mult`).
+
+Census over every HD/Fury model (15,762 material slots, `scene_from` on each `.vex` with a
+sibling `.rcsmodel`): every slot that moved went from the stand-in 32 to an authored value, none
+the other way. The Nitro hulls draw 260; Amphiseum and Modesto Heights' `base_diffusespecular`
+and `cf_diff_spec` draw 0.01 to 100; Moa Therma's `dc_whiteplastic` 80. One row per thread
+family is pinned by `mesh-render/tests/hd_specular_exponent_ground_truth.rs`.
+
+What still draws 32 with a parameter that looks like an exponent: programs whose power reads an
+`ADD_sat` or a `DIV_sat` rather than a half-vector dot (`flame_test`, `holographic_test`,
+`detonator_*`), which are rims and fades, not Blinn terms (not traced live), and
+`mr_diffuse_emissive_alpha_glow_specular` (below).
+
+2048 and Omega read their exponents through `rcs/psp2`, not this chain: checked, differs. Their
+shader censuses and model digests are unchanged by it.
+
+## The lobe masks the authored exponents need (2026-12-27)
+
+A low authored exponent spreads the lobe over the whole surface, so a mask the program applies
+and ours did not now shows. Each was found as a tour place that got worse, and read in the
+program. Confidence 90 (static reads, scores below).
+
+| Family | Lobe is multiplied by | Where it rides |
+|---|---|---|
+| `mt_diffuse_specular`, `pb_diffusealfa4opacity_specscalar` | the `_s` map, sampler `0x152839b8` | third binding, as `d_s_n_r`'s map |
+| `cf_diff_spec`, `base_diffusespecular` (the same programs) | `SpecularTexture` | the same |
+| `art2_basic` | its own picture's colour | the same |
+| `outersurround01` | the picture's alpha times `0x9fc347ff`, zero on the adverts it also dresses | `spec_mult` |
+
+`mr_diffuse_emissive_alpha_glow_specular` multiplies its lobe by the picture's alpha times
+`0xeca14ca6` (about 0.04), and its slot's glow entry leaves no room for that colour, so it stays
+at 32 (`light_inputs::UNMASKED`): at its authored 1 Vineta K Reverse's 83 % place scored 0.15
+grey worse.
+
+Thirteen slots of that pair of names on Modesto Heights (9) and Amphiseum (4) already hold an
+additive picture entry, so their map cannot bind: they draw their authored exponent unmasked, and
+none of those two circuits' places got worse.
+
+On the 144 HD places the exponents and masks take the mean grey difference from 6.290 to 6.151:
+69 places better, 3 worse by 0.012 or less (both Moa Therma, Talon's Junction 17 %). Without the
+masks, 18 places were worse, Anulpha Pass 50 % by 2.9. No Nitro hull is on the tour.

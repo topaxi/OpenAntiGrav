@@ -3,7 +3,7 @@
 //! advert cards are functions of the craft and the race clock, so every later view
 //! reads what the first one left.
 
-use super::scene_build::{bare_scene, test_gpu};
+use super::scene_build::{bare_scene, livery, scene_over, test_gpu, triangle};
 use super::*;
 use oag_display::display::{Fov, Shadows};
 
@@ -254,4 +254,57 @@ fn the_mapped_depth_map_never_records_the_static_track() {
         0,
         "a single view's map recorded the static track"
     );
+}
+
+/// A scene whose circuit has one spot light, straight down over `position`, its cone a right
+/// angle and its reach 30.
+fn lit_scene(gpu: &(wgpu::Device, wgpu::Queue), position: [f32; 3]) -> Scene {
+    let [x, y, z] = position;
+    let mut track = triangle();
+    track.spot_lights = Some(std::sync::Arc::new(oag_mesh::mesh::SpotSet {
+        lights: vec![oag_rcs::rcsmodel::SpotLight {
+            position,
+            proj: [
+                [-0.5, 0.0, 0.0, 0.0],
+                [-0.5, -0.5, -1.0, -1.0],
+                [0.0, -0.5, 0.0, 0.0],
+                [0.5 * (x + y), 0.5 * (y + z), y, y],
+            ],
+            colour: [1.0; 3],
+            outer: 30.0,
+            inverse_range: 0.2,
+            cone_angle: std::f32::consts::FRAC_PI_2,
+            cookie: String::new(),
+            id: 0,
+        }],
+        cookie: vec![255; oag_mesh::mesh::SPOT_COOKIE_SIZE.pow(2)],
+        colour_scale: [1.0; 3],
+        specular_scale: 1.0,
+    }));
+    scene_over(&gpu.0, &gpu.1, track, &[livery()])
+}
+
+/// Every view of a split draws the lamp maps its own eye picks, a lamp no craft is under costs
+/// no pass, a circuit with no lamp has none to draw, and shadows off draws none.
+#[test]
+fn a_later_view_draws_its_own_lamp_maps_and_an_empty_lamp_draws_none() {
+    let Some(gpu) = test_gpu() else {
+        return;
+    };
+    let view = target(&gpu.0);
+    let mut race = race_with_a_grid();
+    assert_eq!(race.set_viewport_count(4), 4, "the grid fields four craft");
+    let over = race.ship_model_matrices()[3].w_axis;
+    let above = [over.x, over.y + 15.0, over.z];
+    let mut draws = |scene: &Scene, shadows| {
+        frame_with(&gpu, scene, &view, &mut race, 1.0, shadows);
+        scene.lamp_shadow_draws()
+    };
+    let lit = lit_scene(&gpu, above);
+    assert!(draws(&lit, Shadows::Original) > Some(0), "the last view");
+    assert_eq!(draws(&lit, Shadows::Off), Some(0), "shadows off");
+    let away = lit_scene(&gpu, [over.x, over.y + 60.0, over.z]);
+    assert_eq!(draws(&away, Shadows::Original), Some(0), "out of reach");
+    let bare = bare_scene(&gpu.0, &gpu.1);
+    assert_eq!(draws(&bare, Shadows::Original), None, "no lamp");
 }

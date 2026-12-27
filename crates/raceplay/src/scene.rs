@@ -99,6 +99,8 @@ pub(crate) struct FrameWork {
 #[derive(Debug)]
 pub struct Scene {
     track: Drawable,
+    /// The circuit's spot lights and their shadow maps, `None` for a circuit with none.
+    spots: Option<frame::lamp_shadow::SpotRig>,
     /// The buffer every drawable the frame writes a scene block into reads it from, a block
     /// per view and per kind - see [`SceneBlocks`] and `scene_blocks.rs`.
     scene_blocks: SceneBlocks,
@@ -676,6 +678,9 @@ pub struct SceneBuild<'a> {
     pub behind_glass: behind_glass::BehindGlassModels,
     /// `oag_title::Looks::every_texture_lod_levels`: 0 leaves each model's own bias.
     pub disc_lod_bias: f32,
+    /// `oag_title::Looks::spot_lamps`: a title with no lamps compiles them out, unless the
+    /// circuit's model carries a table.
+    pub spot_lamps: bool,
     /// The pipelines the load asked for (`Loaded::early_pipelines`), or the default for none.
     pub early: early::EarlyPipelines,
 }
@@ -730,6 +735,7 @@ impl Scene {
             shadows,
             behind_glass,
             disc_lod_bias,
+            spot_lamps,
             early,
         } = args;
         // The shine and caustic passes and the gantry copy the track's vertices before it is a
@@ -754,12 +760,14 @@ impl Scene {
         oag_assets::load_trace::phase("scene: targets and shadow maps");
         // Opened on what the load asked for already (`early`), with the same settings.
         let cache_scope = mesh_render::BuildCacheScope::open_with(early.take());
+        let spot_lamps = spot_lamps || track_model.spot_lights.is_some();
         early::Lighting {
             light: &light,
             scenery_sort,
             disc_lod_bias,
             circuit_lighting,
             zone_grade: zone_grade.as_ref(),
+            spot_lamps,
         }
         .configure(&cache_scope);
         // The far plane comes from the track's own bounding sphere: a track is
@@ -839,7 +847,16 @@ impl Scene {
             occlusion_box,
         } = shadows;
         let shadow_resolution = oag_render::shadow::map::Resolution::scaled(resolution.scale());
-        let shadow_map = oag_render::shadow::map::Map::new(device, shadow_resolution);
+        let shadow_map = oag_render::shadow::map::Map::with_lamp_layer(
+            device,
+            shadow_resolution,
+            track_model.spot_lights.is_some(),
+        );
+        let spots = track_model.spot_lights.as_deref().map(|set| {
+            let lamps = crate::spot_lights::lamps(set);
+            let maps = oag_render::shadow::lamp::Maps::new(device, shadow_map.depth_texture());
+            frame::lamp_shadow::SpotRig::new(lamps, maps)
+        });
         let mut sun_occlusion = oag_render::shadow::occlusion::Maps::new(
             device,
             &mesh_render::material_bind_group_layout(device),
@@ -856,6 +873,7 @@ impl Scene {
             .sh
             .map(|hull| crate::sh_probes::ShAmbient::new(device, hull));
         let light_select = crate::light_select::LightSelect::new(device, &track_model.light_bounds);
+        let spot_lights = crate::spot_lights::words(track_model.spot_lights.as_deref());
         // The circuit's sky as the engine's `paraboloidReflectionTex`, for the materials that read it.
         // A mesh sky (Pulse's, Pure's) has no map of its own: one is cast out of it only where
         // the track's water reads the sky (`mesh::vex_water`).
@@ -893,6 +911,7 @@ impl Scene {
                 .as_ref()
                 .map(crate::light_select::LightSelect::buffer),
             sky_probe: sky_probe.as_ref(),
+            spot_table: spot_lights.as_deref(),
         };
         crate::stages::checkpoint()?;
         // Single-sampled whatever the race draws at: the target is its own attachment.
@@ -1354,6 +1373,7 @@ impl Scene {
             split_logs: std::cell::RefCell::default(),
             split_upload: std::cell::RefCell::default(),
             track,
+            spots,
             visibility,
             ships,
             boost,

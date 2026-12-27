@@ -117,6 +117,12 @@ unsafe extern "C" fn wait_for_home(_: usize, _: *mut c_void) -> i32 {
 
 unsafe extern "C" fn leave(_: i32, _: i32, _: *mut c_void) -> i32 {
     LEAVING.store(true, Ordering::Relaxed);
+    exit_program()
+}
+
+/// Ends the program from any thread: waits a while for a write of the save, puts the clock
+/// back and returns to the system menu.
+pub(crate) fn exit_program() -> ! {
     for _ in 0..PATIENCE {
         if !UNSAVED.load(Ordering::Relaxed) {
             break;
@@ -130,5 +136,8 @@ unsafe extern "C" fn leave(_: i32, _: i32, _: *mut c_void) -> i32 {
     }
     // SAFETY: ends the program.
     unsafe { sys::sceKernelExitGame() };
-    0
+    loop {
+        // SAFETY: the program is on its way out.
+        unsafe { sys::sceKernelSleepThread() };
+    }
 }

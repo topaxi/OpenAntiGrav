@@ -4,10 +4,10 @@
 #[allow(dead_code)]
 mod common;
 
-use common::pause_words;
+use common::{pause_words, pause_words_saying};
 use n3ds_drive::naming::Naming;
 use n3ds_drive::pause::{Asked, Pause, ViewPick};
-use n3ds_drive::shell::pause_menu;
+use n3ds_drive::shell::{PauseTrees, pause_menu};
 use oag_core::buttons::{Button, Input};
 use oag_display::display::CameraView;
 use oag_raceplay::front::options::Options;
@@ -156,5 +156,35 @@ fn a_view_chosen_with_select_is_on_the_row_as_the_pages_open() {
         // Taken once: the row's own change is not written over by the parked race.
         let (_, again) = open_on(support, &mut options, &mut view, CameraView::Internal);
         assert!(!again, "{console}");
+    }
+}
+
+#[test]
+fn a_pause_tree_is_built_once_for_a_race_and_worded_again_in_another_language() {
+    let english = pause_words();
+    let other = pause_words_saying("autre ");
+    for (console, support) in CONSOLES {
+        let mut trees = PauseTrees::default();
+        let mut labels = |strings: &StringTable, mode: &str, language: &str| {
+            let menu = trees
+                .menu(support, strings, oag_pulse::TITLE, mode, language)
+                .expect("the pause page");
+            let entries = &menu.page().entries;
+            entries
+                .iter()
+                .map(|entry| entry.label().to_string())
+                .collect::<Vec<_>>()
+        };
+        let first = labels(&english, "single_race", "English");
+        assert_eq!(first.len(), 4, "{console}: {first:?}");
+        // The same race: the tree held is copied, whatever words it is handed.
+        assert_eq!(labels(&other, "single_race", "English"), first, "{console}");
+        // Another language, and another mode, are built again.
+        let worded = labels(&other, "single_race", "Autre");
+        assert!(
+            worded.iter().all(|row| row.starts_with("autre ")),
+            "{worded:?}"
+        );
+        assert_eq!(labels(&english, "time_trial", "Autre"), first, "{console}");
     }
 }

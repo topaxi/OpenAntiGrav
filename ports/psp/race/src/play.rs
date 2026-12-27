@@ -254,6 +254,7 @@ fn tapped() -> CtrlButtons {
 }
 
 fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
+    front.load_cards(screen);
     front.load_craft(screen);
     screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
     front.draw();
@@ -319,6 +320,7 @@ fn one_race(
         choice.class
     ));
     report_race.save();
+    front.ready_pause(choice.mode.name());
     let mut picture = Picture::from_disc(&mut report_race, source, choice)?;
     front.read_pages(&mut |line| report_race.say(line));
     let camera = camera_of(source, &choice.team)?;

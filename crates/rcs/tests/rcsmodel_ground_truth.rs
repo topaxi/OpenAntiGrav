@@ -374,6 +374,7 @@ fn every_model_on_the_disc_parses_in_one_of_two_chunk_layouts() {
     // 686 MiB: every chunk header's `+0x08` slot is in the file's own
     // relocation table, and how many chunks carry the track bit.
     let (mut chunks, mut relocated, mut track, mut track_files) = (0usize, 0usize, 0usize, 0usize);
+    let mut spots = SpotTally::default();
     for archive in [
         "DATA00", "DATA01", "DATA02", "DATA03", "DATA04", "DATA05", "DATA06",
     ] {
@@ -415,6 +416,7 @@ fn every_model_on_the_disc_parses_in_one_of_two_chunk_layouts() {
                     for mesh in &model.meshes {
                         file_track += usize::from(mesh.is_track());
                     }
+                    spots.walk(&path, &bytes, &model);
                     track += file_track;
                     track_files += usize::from(file_track > 0);
                     // **The check that settles the inline field mapping.** The
@@ -458,6 +460,7 @@ fn every_model_on_the_disc_parses_in_one_of_two_chunk_layouts() {
         "the directory layout is disc-wide, or it is not"
     );
     assert_eq!(parsed, total, "not every model parses any more");
+    spots.check();
     assert_eq!(
         layouts.keys().copied().collect::<Vec<_>>(),
         vec![0x01, 0x05],
@@ -797,4 +800,61 @@ fn nine_of_the_thirteen_confirmed_donors_are_index_identical() {
         (9, 4),
         "the identity split this finding is: 9 index-identical, 4 in two vertex-count tiers"
     );
+}
+
+/// The authored spot lights and the per-chunk lists that name them
+/// (`docs/rendering/hd-spot-lights.md`).
+#[derive(Default)]
+struct SpotTally {
+    lights: usize,
+    lit_chunks: usize,
+    /// Indices that name no record.
+    dangling: usize,
+    /// Metropia's and Chenghou reversed's `(records, lit chunks)`.
+    named: std::collections::BTreeMap<String, (usize, usize)>,
+}
+
+impl SpotTally {
+    fn walk(&mut self, path: &str, bytes: &[u8], model: &rcsmodel::Model) {
+        let lights = rcsmodel::spot_lights(bytes).expect("the spot-light table reads");
+        let lit: Vec<_> = model
+            .meshes
+            .iter()
+            .filter(|mesh| mesh.spot_lights.iter().any(Option::is_some))
+            .collect();
+        self.lights += lights.len();
+        self.lit_chunks += lit.len();
+        self.dangling += lit
+            .iter()
+            .flat_map(|mesh| mesh.spot_lights.iter().flatten())
+            .filter(|&&i| usize::from(i) >= lights.len())
+            .count();
+        for light in &lights {
+            assert!(light.outer > 0.0 && light.inverse_range > 0.0, "{path}");
+            assert!(light.cookie.ends_with(".gtf"), "{path}: {}", light.cookie);
+        }
+        for suffix in [
+            "02_track/track.rcsmodel",
+            "04_chenghou_project/track_reversed.rcsmodel",
+        ] {
+            if path.ends_with(suffix) {
+                self.named
+                    .insert(suffix.to_owned(), (lights.len(), lit.len()));
+            }
+        }
+    }
+
+    fn check(&self) {
+        println!(
+            "{} spot lights listed by {} chunks, {} dangling; {:?}",
+            self.lights, self.lit_chunks, self.dangling, self.named
+        );
+        assert_eq!(self.dangling, 0);
+        assert_eq!(self.named.get("02_track/track.rcsmodel"), Some(&(3, 108)));
+        assert_eq!(
+            self.named
+                .get("04_chenghou_project/track_reversed.rcsmodel"),
+            Some(&(10, 47))
+        );
+    }
 }

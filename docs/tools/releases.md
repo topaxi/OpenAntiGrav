@@ -108,6 +108,37 @@ needs 1.101 yet. They move together once Arch has it.
 - Two mod guests, `checkpoint_circuit.wasm` and `slipstream.wasm`, come out different and
   are committed anew (`just rebuild-guests`).
 
+## What a console build leaves out
+
+The PSP and 3DS programs take their size out of a race's memory, so a build for
+`target_os = "psp"` or `"horizon"` does not link what it can never use. Measured on
+the race programs of 2026-12-27 by searching their `.rodata` for each file's content:
+
+| Left out | Bytes in each program | Switch |
+| --- | ---: | --- |
+| the five titles' recorded render pipelines (`race_pipelines.tsv`, a wgpu list) | 420,000 | `oag_title::recorded_pipelines` |
+| the HD and 2048 disc translations (PortugueseBR, German) | 362,000 | `oag_ui::strings` |
+
+The desktop, web, Android and Vita builds are unchanged.
+
+The 3DS also builds `std` without its `backtrace` feature
+(`-Z build-std-features=panic-unwind`), which drops the symboliser (gimli, addr2line):
+152,000 bytes of code; a panic message keeps its file and line. The PSP's `std` links
+no symboliser, and the same flag made its program 177,000 bytes larger, so it keeps
+the default.
+
+The PSP program aborts on a panic (`panic = "abort"`), as the 3DS one does: no unwind
+tables and no landing pads, 1,948,000 bytes off the `EBOOT.PBP`. An abort on the PSP is a
+CPU trap, so the panic hook writes `panic.txt` beside the program and then leaves to the
+system menu the way HOME does, from whichever thread panicked. Checked in PPSSPP with a
+deliberate panic on the main, sound, music decode, music output, records and report
+threads; without the exit the same build stops on a memory fault.
+
+Functions that run once in a race (`Race::start`, `read_sim`, `load_hud`,
+`load_race_sounds`, the world hash) are marked `optimize(size)` on the two console
+targets only, never anything a race step, a picture or the mixer runs: 212,000 bytes off
+the PSP's `EBOOT.PBP`, 51,000 off `race.3dsx`, load and frame times unchanged in PPSSPP.
+
 ## release.yml
 
 Triggered by a pushed tag `v*` or a manual run. A manual run uploads workflow

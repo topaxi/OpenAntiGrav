@@ -4,6 +4,7 @@
 //! for its pause screen.
 
 mod craft;
+mod racebox;
 mod team;
 
 use alloc::rc::Rc;
@@ -21,10 +22,8 @@ use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::licences;
 use n3ds_drive::locks::{Locks, fitted};
 use n3ds_drive::menu::records_table;
-use n3ds_drive::menu::choice;
 use n3ds_drive::naming::Naming;
 use n3ds_drive::pause::{Asked, Pause, ViewPick};
-use oag_ui_screens::shell::pause::PauseScreens;
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
@@ -35,6 +34,7 @@ use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::tuning::{self, Tuning};
 use oag_raceplay::front::{Offer, Pick};
 use oag_records::Store;
+use oag_tables::race_campaign::{Cell, Difficulty};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw, Placed};
 use oag_ui::language::{Language, StringTable};
@@ -43,11 +43,11 @@ use oag_ui::menu::{
 };
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
-use oag_tables::race_campaign::{Cell, Difficulty};
 use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::licences::Reader;
 use oag_ui_screens::player::entry::Field as Named;
 use oag_ui_screens::prompt::Outcome;
+use oag_ui_screens::shell::pause::PauseScreens;
 use psp::sys::CtrlButtons;
 
 /// A line over the page, until the next press.
@@ -133,6 +133,7 @@ pub struct Front {
     /// Every language of the source, which a change of language is worded from.
     plugins: Vec<Language>,
     support: String,
+    pause_trees: shell::PauseTrees,
     /// Where each picture sits on the sheet, for the widgets that name one.
     placed: Vec<(String, Placed)>,
     /// The end-of-race screens, where the disc's read.
@@ -170,6 +171,10 @@ pub struct Front {
     opening: bool,
     /// A confirmed cell whose `Team Selection` opens on the next frame, its wait on the page.
     choosing: Option<(Box<Cell>, Difficulty)>,
+    /// Track Select or Team Selection, on the way from the RACE page to a race.
+    racebox: Option<racebox::RaceBox>,
+    /// Which of them opens on the next frame, its wait on the page.
+    entering: Option<racebox::Open>,
     /// The campaign cell the race about to run, or just run, was launched from.
     resume_campaign: Option<String>,
     /// What the campaign's loads found, for the report.
@@ -264,6 +269,7 @@ impl Front {
             ..fitted(&kept, &shown)
         };
         n3ds_drive::menu::hide_racebox(&mut definition, title, support, &shown)?;
+        n3ds_drive::menu::drop_picked_rows(&mut definition, title, support)?;
         let menu = front_menu(
             &definition,
             &shown,
@@ -297,6 +303,7 @@ impl Front {
             language,
             plugins,
             support: support.into(),
+            pause_trees: Default::default(),
             placed,
             pause_screens,
             board: end_race,
@@ -320,6 +327,8 @@ impl Front {
             opening: false,
             resume_campaign: None,
             choosing: None,
+            racebox: None,
+            entering: None,
             lines: Vec::new(),
             layout,
         };
@@ -343,6 +352,8 @@ impl Front {
     pub fn home(&mut self) {
         self.note = None;
         self.reading = None;
+        self.racebox = None;
+        self.entering = None;
         // The race just run may have opened something.
         self.records = card_records(&mut self.lines);
         self.shown = self
@@ -418,6 +429,18 @@ impl Front {
         }
     }
 
+    /// Builds the pause pages' tree of a race in `mode` as the race loads, so that no pause
+    /// has to; a failure is told at the pause.
+    pub fn ready_pause(&mut self, mode: &str) {
+        let _ = self.pause_trees.ready(
+            &self.support,
+            &self.strings,
+            self.offer.title(),
+            mode,
+            &self.language,
+        );
+    }
+
     /// The disc's pause pages for a race in `mode`, on the options as kept, the view the race
     /// is on `now` taken over first ([`Pause::open`]).
     pub fn pause_menu(
@@ -426,7 +449,13 @@ impl Front {
         view: &mut ViewPick,
         now: oag_display::display::CameraView,
     ) -> Result<Pause, String> {
-        let menu = shell::pause_menu(&self.support, &self.strings, self.offer.title(), mode)?;
+        let menu = self.pause_trees.menu(
+            &self.support,
+            &self.strings,
+            self.offer.title(),
+            mode,
+            &self.language,
+        )?;
         let screens = self
             .offer
             .title()
@@ -472,7 +501,7 @@ impl Front {
 
     /// Whether the next [`Front::update`] stops to load, drawing nothing meanwhile.
     pub fn opening(&self) -> bool {
-        self.opening || self.choosing.is_some()
+        self.opening || self.choosing.is_some() || self.entering.is_some()
     }
 
     /// A line drawn over the page until the next press.
@@ -512,6 +541,12 @@ impl Front {
         }
         if let Some((cell, difficulty)) = self.choosing.take() {
             return self.open_team(cell, difficulty);
+        }
+        if let Some(open) = self.entering.take() {
+            return self.open_racebox(open);
+        }
+        if self.racebox.is_some() {
+            return self.update_racebox(input);
         }
         if self.campaign.is_some() {
             if input.pressed_mask() != 0 {
@@ -571,9 +606,7 @@ impl Front {
                         .edit(Named::Tag, self.offer.title(), &self.strings);
                 }
                 MenuEvent::Fired(_) | MenuEvent::Launch(_) => {
-                    self.resume_campaign = None;
-                    self.keep();
-                    return Some((choice(&self.pick, &self.offer), self.settings.power()));
+                    return self.start_racebox();
                 }
                 _ => {}
             }
@@ -666,6 +699,7 @@ impl Front {
         };
         let mut definition = words.definition;
         n3ds_drive::menu::hide_racebox(&mut definition, title, &self.support, &shown)?;
+        n3ds_drive::menu::drop_picked_rows(&mut definition, title, &self.support)?;
         self.menu = front_menu(
             &definition,
             &shown,
@@ -772,12 +806,19 @@ impl Front {
             self.paint(&list);
             return;
         }
+        if self.racebox.is_some() {
+            self.draw_racebox();
+            return;
+        }
         let records = self.record_rows();
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
         if let Some(pages) = &self.campaign {
-            let pictures = pages.team.as_ref().map_or(&pages.placed, |team| &team.placed);
+            let pictures = pages
+                .team
+                .as_ref()
+                .map_or(&pages.placed, |team| &team.placed);
             let look = campaign::Look {
                 skin: &self.skin,
                 frame: &self.frame,
@@ -790,9 +831,13 @@ impl Front {
                     .map(|(_, placed)| *placed)
             };
             let mut list = match &pages.team {
-                Some(team) => {
-                    team.list(&look, &placed, rows, self.atlases[TITLE].as_ref(), self.pens)
-                }
+                Some(team) => team.list(
+                    &look,
+                    &placed,
+                    rows,
+                    self.atlases[TITLE].as_ref(),
+                    self.pens,
+                ),
                 None => {
                     let footer = pages.campaign.footer();
                     pages.campaign.draw(&look, &placed, (rows, None), &footer)
@@ -818,6 +863,43 @@ impl Front {
         }
         self.record_lines(&records, &mut list);
         list.extend(self.naming.draw(&self.skin));
+        self.paint(&list);
+    }
+
+    #[inline(never)]
+    fn draw_racebox(&mut self) {
+        let Some(rows) = self.atlases[ROWS].as_ref() else {
+            return;
+        };
+        let look = campaign::Look {
+            skin: &self.skin,
+            frame: &self.frame,
+            strings: &self.strings,
+        };
+        let mut list = match &self.racebox {
+            Some(racebox::RaceBox::Track(track)) => {
+                track.list(&look, rows, self.atlases[TITLE].as_ref(), self.pens)
+            }
+            Some(racebox::RaceBox::Team(team)) => {
+                let placed = |src: &str| {
+                    team.placed
+                        .iter()
+                        .find(|(name, _)| name == src)
+                        .map(|(_, placed)| *placed)
+                };
+                team.list(
+                    &look,
+                    &placed,
+                    rows,
+                    self.atlases[TITLE].as_ref(),
+                    self.pens,
+                )
+            }
+            None => return,
+        };
+        if let Some(note) = &self.note {
+            list.push(note_draw(note));
+        }
         self.paint(&list);
     }
 
@@ -975,12 +1057,16 @@ impl Front {
         };
         self.screen.clear();
         self.screen.set(list, &faces, 0);
-        let sheet = self.campaign.as_ref().map_or(&self.sheet, |campaign| {
-            campaign
-                .team
-                .as_ref()
-                .map_or(&campaign.sheet, |team| &team.sheet)
-        });
+        let sheet = match &self.racebox {
+            Some(racebox::RaceBox::Track(track)) => &track.sheet,
+            Some(racebox::RaceBox::Team(team)) => &team.sheet,
+            None => self.campaign.as_ref().map_or(&self.sheet, |campaign| {
+                campaign
+                    .team
+                    .as_ref()
+                    .map_or(&campaign.sheet, |team| &team.sheet)
+            }),
+        };
         pages::submit(
             &self.screen,
             self.skin.space().size,

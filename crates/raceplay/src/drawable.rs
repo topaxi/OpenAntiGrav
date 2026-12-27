@@ -528,6 +528,27 @@ impl Drawable {
         self.geometry.cursor(pass)
     }
 
+    /// Which of the model's spot lights the view being written holds, a bit per light.
+    pub(super) fn write_spot_visibility(&self, writes: &dyn oag_gpu::writes::Writes, mask: u32) {
+        self.zone_rebind.write_spot_visibility(writes, mask);
+    }
+
+    /// Which two spot lights this hull takes in the view being written, and which have a map.
+    pub(super) fn write_hull_spots(
+        &self,
+        writes: &dyn oag_gpu::writes::Writes,
+        taken: crate::spot_lights::Taken,
+        maps: [u32; 4],
+    ) {
+        let packed = oag_mesh::mesh::spot_bound(taken).map_or(0, |bound| bound as u32 + 1);
+        self.zone_rebind.write_hull_spots(writes, packed, maps);
+    }
+
+    /// Which of the model's spot lights have a shadow map in the view being written.
+    pub(super) fn write_spot_maps(&self, writes: &dyn oag_gpu::writes::Writes, maps: [u32; 4]) {
+        self.zone_rebind.write_spot_maps(writes, maps);
+    }
+
     /// Rebuilds bind group 2 with `stage`'s four textures - see
     /// `oag_mesh_render::mesh_render::zone::rebind`, which this forwards to.
     /// Everything else this drawable draws with (the pipeline, the
@@ -563,8 +584,10 @@ impl Drawable {
             .load(std::sync::atomic::Ordering::Relaxed)
     }
 
-    /// A sphere, in model space, that holds every vertex: the centre of the
-    /// vertices' own box and the distance to the farthest one.
+    /// A sphere, in model space, that holds every vertex an index names: the
+    /// centre of their box and the distance to the farthest one. **A vertex no
+    /// triangle uses does not count**: HD's hulls carry one to ten of them, up to
+    /// 268 units from a craft of twelve.
     ///
     /// **Computed here rather than read from [`Model::radius`]**, which is a
     /// sphere for a model built from `rcs` but only the largest half-extent of its
@@ -575,8 +598,9 @@ impl Drawable {
         *self.bound.get_or_init(|| {
             let positions = || {
                 self.model
-                    .vertices
+                    .indices
                     .iter()
+                    .filter_map(|&index| self.model.vertices.get(index as usize))
                     .map(|v| Vec3::from_array(v.position))
             };
             let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));

@@ -13,6 +13,13 @@
 //! become a determinism hazard. See
 //! `docs/architecture/adr/0003-no-ecs.md`.
 
+// Run-once functions are built for size on the consoles (`docs/tools/releases.md`,
+// "What a console build leaves out").
+#![cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    feature(optimize_attribute)
+)]
+
 pub mod cage;
 pub mod collision;
 pub mod controls;

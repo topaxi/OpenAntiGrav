@@ -29,6 +29,7 @@ impl Race {
     ///
     /// The inertia is the title's box tensor (`crate::launch_hover::craft_inertia`, Pulse's
     /// [`box_inertia`] for `None`); see that function for why a derived tensor is used at all.
+    #[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
     #[must_use]
     #[cfg_attr(not(feature = "view"), allow(unused_variables))]
     pub fn start(setup: SimSetup, view: ViewSetup, modules: crate::extensions::Prepared) -> Self {

@@ -35,6 +35,9 @@
 //!
 //! [ADR-0058]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0058-per-title-behaviour-is-title-data-with-provenance.md
 
+mod rule;
+pub use rule::{Platforms, Rule};
+
 use crate::engine_effects;
 use oag_disc::Platform;
 
@@ -1058,61 +1061,6 @@ impl Effects {
     }
 }
 
-/// On which platforms a title does something, as its own archive's platform
-/// reports them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Platforms {
-    /// Never: unread or not done.
-    Never,
-    /// Whichever platform the disc is.
-    Any,
-    /// Only these.
-    Only(&'static [Platform]),
-}
-
-/// One yes-or-no behaviour of a title, where it applies, and where that came
-/// from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Rule {
-    /// The platforms it applies on.
-    pub on: Platforms,
-    /// Where this entry came from.
-    pub origin: Origin,
-}
-
-impl Rule {
-    /// Not done by this title, because nothing of it has been read there. The
-    /// absence is chosen, and says so.
-    pub const UNREAD: Self = Self {
-        on: Platforms::Never,
-        origin: Origin::Chosen,
-    };
-
-    /// Whether the rule applies on every platform.
-    #[must_use]
-    pub fn applies_everywhere(&self) -> bool {
-        self.on == Platforms::Any
-    }
-
-    /// Whether the rule applies to a disc of `platform`.
-    #[must_use]
-    pub fn applies(&self, platform: Platform) -> bool {
-        self.on.applies(platform)
-    }
-}
-
-impl Platforms {
-    /// Whether a disc of `platform` is one of them.
-    #[must_use]
-    pub fn applies(self, platform: Platform) -> bool {
-        match self {
-            Self::Never => false,
-            Self::Any => true,
-            Self::Only(list) => list.contains(&platform),
-        }
-    }
-}
-
 /// The coarse depth a selection screen's craft is drawn into: its viewport's `ZSCALE` and
 /// `ZCENTER`, screen depth `scale * z_ndc + centre` (`z_ndc` in -1..1) compared as an integer,
 /// so `2 * |scale|` steps span near to far and batches tie.
@@ -1314,6 +1262,11 @@ pub struct Looks {
     /// bright against the unscaled sky. Wipeout HD's (read off its microcode's
     /// scale field, and confirmed against the live scene target).
     pub lit_output_halved: Rule,
+    /// The title's circuits author spot lamps its lit programs sum (Wipeout HD's,
+    /// `docs/rendering/hd-spot-lights.md`). Off, a race's pipelines compile the lamps out
+    /// unless the circuit's model carries a table. Read before the circuit is, so it is a
+    /// title's fact and not a circuit's.
+    pub spot_lamps: Rule,
     /// The raised shield shell draws with its own lit fragment program, and with the draw
     /// state read beside it: `ShieldColour * texture * (constant ambient + sun * sat(N.L))`
     /// off the circuit's light, fogged, on the program's `/2`; back faces culled by the
@@ -1480,6 +1433,7 @@ impl Looks {
             sinking_chase_camera: Rule::UNREAD,
             skips_language_picker: Rule::UNREAD,
             lit_output_halved: Rule::UNREAD,
+            spot_lamps: Rule::UNREAD,
             shield_shell_lit: Rule::UNREAD,
             material_lod_bias: Rule::UNREAD,
             every_texture_lod_bias: Rule::UNREAD,

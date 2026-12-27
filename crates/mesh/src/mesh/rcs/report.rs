@@ -10,6 +10,10 @@
 /// two thirds of itself would look like a working feature.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Report {
+    /// Spot lights the model authors (`docs/rendering/hd-spot-lights.md`).
+    pub spot_lights: usize,
+    /// Its spot lights will not read or their cookie is missing, so none is drawn.
+    pub spots_undrawn: bool,
     /// Mesh nodes of the wanted class in the `.vex`.
     pub nodes: usize,
     /// Of those, the ones whose hash found a chunk in the `.rcsmodel` **and**
@@ -358,6 +362,11 @@ pub struct Report {
     pub layered_ground_bound: usize,
     /// And those whose program or pictures did not read.
     pub layered_ground_unread: usize,
+    /// `lambert_spec_mult` family slots given their own specular colour, sky reflection and
+    /// emissive - see `super::spec_mult`.
+    pub spec_mult_bound: usize,
+    /// And those whose program or pictures did not read.
+    pub spec_mult_unread: usize,
     /// `cf_laserrail_cap` slots left still: the program did not read, the picture did not decode,
     /// or the glow table or third binding was full or taken.
     pub cap_scroll_unread: usize,
@@ -534,6 +543,12 @@ impl Report {
                 self.no_stride,
             )
         };
+        let lead = lead
+            + &match (self.spots_undrawn, self.spot_lights) {
+                (true, _) => ", its spot lights not drawn (warned above)".to_string(),
+                (false, 0) => String::new(),
+                (false, n) => format!(", {n} spot light(s)"),
+            };
         lead + &match self.world_baked {
             0 => String::new(),
             n => format!(", {n} baked in world space despite a node naming them"),
@@ -802,6 +817,9 @@ impl Report {
         } + &match self.layered_ground_unread {
             0 => String::new(),
             n => format!(", {n} cloud or grass slot(s) NOT DRAWN by their own law"),
+        } + &match self.spec_mult_unread {
+            0 => String::new(),
+            n => format!(", {n} specular-colour slot(s) drawn at full gloss"),
         } + &match self.cap_scroll_bound {
             0 => String::new(),
             n => format!(", {n} laser-rail cap material(s) with the glow scroll bound"),
