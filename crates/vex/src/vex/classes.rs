@@ -152,6 +152,11 @@ pub struct Classes {
     /// `lensflare` does, and 12 on Sinucit, 2 on Sebenco Climb are named `weatherPosShape`
     /// under a `weatherPos` transform, as on Pulse.
     pub weather_pos: Option<u32>,
+    /// A `cloudCube` leaf and the `cloudGroup` that draws it ([`crate::cloud`]). Pure's sit
+    /// `0x4e` below Pulse's, as `lensflare` and `weather_pos` do.
+    pub cloud_cube: Option<u32>,
+    /// See [`Self::cloud_cube`].
+    pub cloud_group: Option<u32>,
     /// Pure's open sea: a mesh payload drawn by its own passes ([`crate::sea`]). Pulse ships
     /// no node of it, so its version-6 id (`0x3d6`) is left out.
     pub sea: Option<u32>,
@@ -202,6 +207,8 @@ pub const V6: Classes = Classes {
     // (`docs/rendering/shadows.md`), so listing it changes nothing Pulse decodes.
     lensflare: Some(0x3de),
     weather_pos: Some(crate::weather::CLASS_WEATHER_POS),
+    cloud_cube: Some(crate::cloud::CLASS_CLOUD_CUBE),
+    cloud_group: Some(crate::cloud::CLASS_CLOUD_GROUP),
     sea: None,
     blob: None,
 };
@@ -359,6 +366,10 @@ pub const V4: Classes = Classes {
     lensflare: Some(0x390),
     // `0x3da - 0x4e`, the offset `lensflare` (`0x3de` to `0x390`) and `texture` (`0x3c1` to `0x373`) carry.
     weather_pos: Some(0x38c),
+    // `0x3d8 - 0x4e` and `0x3d9 - 0x4e`: Sol 2 authors 29 and 15 nodes named `cloudCube*Shape`
+    // and `cloudGroup*` under them, the shape Pulse's `05_Track` authors.
+    cloud_cube: Some(0x38a),
+    cloud_group: Some(0x38b),
     sea: Some(0x388),
     blob: Some(0x392),
 };
@@ -401,6 +412,8 @@ pub const V3: Classes = Classes {
     camera: None,
     lensflare: None,
     weather_pos: None,
+    cloud_cube: None,
+    cloud_group: None,
     sea: None,
     blob: None,
 };

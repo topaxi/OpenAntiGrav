@@ -14,8 +14,9 @@
 //! `pulse-psp-eu.chd` (`crates/vex/tests/cloud_ground_truth.rs`): 5 `cloudCube`
 //! leaves and 3 `cloudGroup` nodes per layout.
 //!
-//! Pure's class-ID table is renumbered (`docs/formats/vex.md`), so a `0x3d8`
-//! search there looks for the wrong class; Pure is **not** checked here.
+//! Pure's class-ID table is renumbered (`docs/formats/vex.md`): its cube and group are
+//! `0x38a` and `0x38b` (`classes::V4`), so every reader here takes the ids from the file's
+//! own version.
 //!
 //! # `cloudCube`'s payload: 16 bytes, byte-identical on every shipped instance
 //!
@@ -96,10 +97,10 @@
 //!
 use crate::vex::{self, IDENTITY, Node, byte_order, multiply, node_attributes, transform};
 
-/// Class ID of a `cloudCube` node.
+/// Class ID of a `cloudCube` node in version 6.
 pub const CLASS_CLOUD_CUBE: u32 = 0x3d8;
 
-/// Class ID of a `cloudGroup` node.
+/// Class ID of a `cloudGroup` node in version 6.
 pub const CLASS_CLOUD_GROUP: u32 = 0x3d9;
 
 /// Length of a `cloudCube` payload.
@@ -183,6 +184,12 @@ impl CloudAttributes {
     }
 }
 
+/// The file's own cube and group ids, `None` for a version whose table names neither.
+fn cloud_classes(data: &[u8]) -> Option<(u32, u32)> {
+    let classes = vex::classes_of(data).ok()?;
+    Some((classes.cloud_cube?, classes.cloud_group?))
+}
+
 /// World matrix of every node, treating **both** [`vex::CLASS_TRANSFORM`] and
 /// [`CLASS_CLOUD_GROUP`] as matrix-contributing classes.
 ///
@@ -194,13 +201,16 @@ impl CloudAttributes {
 #[must_use]
 pub fn cloud_world_transforms(data: &[u8], nodes: &[Node]) -> Vec<[f32; 16]> {
     let order = byte_order(data);
+    let group_class = cloud_classes(data).map(|(_, group)| group);
     let mut out: Vec<[f32; 16]> = Vec::with_capacity(nodes.len());
     for node in nodes {
         let parent = node
             .parent
             .and_then(|p| out.get(p).copied())
             .unwrap_or(IDENTITY);
-        let local = if node.class_id == vex::CLASS_TRANSFORM || node.class_id == CLASS_CLOUD_GROUP {
+        let local = if node.class_id == vex::CLASS_TRANSFORM
+            || Some(node.class_id) == group_class
+        {
             data.get(node.payload())
                 .and_then(|payload| transform(payload, order))
                 .unwrap_or(IDENTITY)
@@ -220,11 +230,14 @@ pub fn cloud_world_transforms(data: &[u8], nodes: &[Node]) -> Vec<[f32; 16]> {
 /// one, and drawing it with no parameters would invent them.
 #[must_use]
 pub fn clouds(data: &[u8], nodes: &[Node]) -> Vec<(CloudCube, CloudAttributes)> {
+    let Some((cube_class, group_class)) = cloud_classes(data) else {
+        return Vec::new();
+    };
     let order = byte_order(data);
     let world = cloud_world_transforms(data, nodes);
     let mut out = Vec::new();
     for (index, node) in nodes.iter().enumerate() {
-        if node.class_id != CLASS_CLOUD_CUBE {
+        if node.class_id != cube_class {
             continue;
         }
         let Some(payload) = data.get(node.payload()) else {
@@ -233,7 +246,7 @@ pub fn clouds(data: &[u8], nodes: &[Node]) -> Vec<(CloudCube, CloudAttributes)> 
         let Some((kind, scale)) = cloud_cube(payload, order) else {
             continue;
         };
-        let Some(group_index) = nearest_cloud_group(nodes, node.parent) else {
+        let Some(group_index) = nearest_cloud_group(nodes, node.parent, group_class) else {
             continue;
         };
         let attrs = CloudAttributes::from_node(data, &nodes[group_index]);
@@ -297,11 +310,14 @@ pub struct CloudGroup {
 /// Evidence on `docs/ghidra/functions/psp-pulse-usa/clouds.md`.
 #[must_use]
 pub fn cloud_groups(data: &[u8], nodes: &[Node]) -> Vec<CloudGroup> {
+    let Some((cube_class, group_class)) = cloud_classes(data) else {
+        return Vec::new();
+    };
     let order = byte_order(data);
     let world = cloud_world_transforms(data, nodes);
     let mut out = Vec::new();
     for (index, group) in nodes.iter().enumerate() {
-        if group.class_id != CLASS_CLOUD_GROUP {
+        if group.class_id != group_class {
             continue;
         }
         // `vex::nodes` is preorder: the subtree is every later node with `index`
@@ -311,10 +327,10 @@ pub fn cloud_groups(data: &[u8], nodes: &[Node]) -> Vec<CloudGroup> {
             .enumerate()
             .skip(index + 1)
             .take_while(|(_, node)| is_descendant(nodes, node.parent, index))
-            .filter(|(_, node)| node.class_id == CLASS_CLOUD_CUBE)
+            .filter(|(_, node)| node.class_id == cube_class)
             .filter_map(|(at, node)| {
                 let (kind, scale) = cloud_cube(data.get(node.payload())?, order)?;
-                let nearest = nearest_cloud_group(nodes, node.parent)?;
+                let nearest = nearest_cloud_group(nodes, node.parent, group_class)?;
                 let size = CloudAttributes::from_node(data, &nodes[nearest]);
                 Some(GroupCube {
                     kind,
@@ -350,12 +366,12 @@ fn is_descendant(nodes: &[Node], start: Option<usize>, ancestor: usize) -> bool 
     false
 }
 
-/// Walks `start` and its ancestors for the nearest [`CLASS_CLOUD_GROUP`] node.
-fn nearest_cloud_group(nodes: &[Node], start: Option<usize>) -> Option<usize> {
+/// Walks `start` and its ancestors for the nearest `cloudGroup` node.
+fn nearest_cloud_group(nodes: &[Node], start: Option<usize>, group_class: u32) -> Option<usize> {
     let mut at = start;
     while let Some(index) = at {
         let node = &nodes[index];
-        if node.class_id == CLASS_CLOUD_GROUP {
+        if node.class_id == group_class {
             return Some(index);
         }
         at = node.parent;
