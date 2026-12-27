@@ -117,7 +117,7 @@ fn run(race: &mut Race, ticks: u32) -> Seen {
         }
         seen.blasts += race.wreck_fx_started_for_tests();
         assert!(
-            !race.view.contact.shake.active(),
+            !race.view.rig.shake.active(),
             "a Zone end throws no shake (row Z3), tick {n}"
         );
     }

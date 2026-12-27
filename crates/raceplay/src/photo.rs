@@ -1052,10 +1052,10 @@ impl Race {
             let (shape, rotation, eye) = between_ticks::split_view(view);
             (rotation.inverse(), eye, Some(shape))
         };
-        let authored = if self.view.camera_view == oag_display::display::CameraView::Internal {
-            self.view.internal_params.fov
+        let authored = if self.view.rig.view == oag_display::display::CameraView::Internal {
+            self.view.rig.rigs.internal.fov
         } else {
-            self.view.chase_params.fov
+            self.view.rig.params.fov
         };
         CameraOverride {
             eye,

@@ -246,7 +246,7 @@ fn a_real_beam_shakes_the_target(leach_shakes: bool) -> bool {
     for tick in 0..30 {
         let snapshot = buttons.tick(if tick == 1 { SQUARE } else { 0 });
         race.tick(&PlayerInputs::single(snapshot));
-        shook |= race.view.contact.shake.active();
+        shook |= race.view.rig.shake.active();
     }
     assert!(
         race.core.sim.world.ships[1].physics.shield < 100.0,

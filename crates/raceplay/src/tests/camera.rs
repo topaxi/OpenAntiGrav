@@ -57,7 +57,7 @@ fn the_boost_kick_widens_the_view_and_turning_it_off_changes_nothing() {
     // together.
     let body = &off.core.ship().physics.body;
     let expected_deg =
-        off.view.chase_params.fov + SPEED_FOV_GAIN_DEG * body.forward().dot(body.linear_velocity);
+        off.view.rig.params.fov + SPEED_FOV_GAIN_DEG * body.forward().dot(body.linear_velocity);
     let expected = oag_mesh::camera::projection(
         oag_mesh::camera::fit_vertical_fov(expected_deg.to_radians(), AUTHORED_ASPECT, 16.0 / 9.0),
         16.0 / 9.0,
@@ -110,7 +110,7 @@ fn the_field_widens_with_forward_speed_and_narrows_when_moving_backwards() {
     }
 
     let mut race = race_with_pads(Mode::TimeTrial, enveloping_pad());
-    let authored = race.view.chase_params.fov;
+    let authored = race.view.rig.params.fov;
     assert!(
         (vertical_fov_deg(&race) - authored).abs() < 1.0e-3,
         "at rest the field must be the authored one, got {}",
@@ -519,7 +519,7 @@ fn the_field_of_view_setting_widens_the_projection_and_defaults_to_the_authored_
     // And the untouched setting is the matrix the fit alone produces.
     let unchanged = oag_mesh::camera::projection(
         oag_mesh::camera::fit_vertical_fov(
-            race.view.chase_params.fov.to_radians(),
+            race.view.rig.params.fov.to_radians(),
             AUTHORED_ASPECT,
             aspect,
         ),
@@ -549,7 +549,7 @@ fn an_active_shake_never_moves_the_camera_eye() {
     let before = race.view.camera_position(&race.core);
 
     race.view
-        .contact
+        .rig
         .shake
         .arm(1.0, oag_mesh::camera::shake::Side::Ahead, &mut Rng::new(1));
     let just_armed = race.view.camera_position(&race.core);
@@ -560,7 +560,7 @@ fn an_active_shake_never_moves_the_camera_eye() {
 
     // And through the decay, not only at the moment of arming.
     for _ in 0..20 {
-        race.view.contact.shake.advance(1.0 / 60.0);
+        race.view.rig.shake.advance(1.0 / 60.0);
         let during = race.view.camera_position(&race.core);
         assert!(
             (before - during).length() < 1e-4,
@@ -581,7 +581,7 @@ fn an_active_shake_does_rotate_the_view() {
     );
     let level = race.view.view(&race.core);
 
-    race.view.contact.shake.arm(
+    race.view.rig.shake.arm(
         1.0,
         oag_mesh::camera::shake::Side::Elsewhere,
         &mut Rng::new(1),
@@ -621,7 +621,7 @@ fn the_blur_is_given_the_shakes_own_screen_motion() {
     let ndc = |clip: oag_core::math::Vec4| clip.truncate().truncate() / clip.w;
     let mut previous_shake = race.view_shake_rotation();
     assert_eq!(previous_shake, Mat4::IDENTITY);
-    race.view.contact.shake.arm(
+    race.view.rig.shake.arm(
         1.0,
         oag_mesh::camera::shake::Side::Elsewhere,
         &mut Rng::new(1),
@@ -650,7 +650,7 @@ fn the_blur_is_given_the_shakes_own_screen_motion() {
             );
         }
         previous_shake = race.view_shake_rotation();
-        race.view.contact.shake.advance(1.0 / 60.0);
+        race.view.rig.shake.advance(1.0 / 60.0);
     }
 }
 

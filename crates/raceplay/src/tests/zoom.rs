@@ -197,7 +197,10 @@ fn zoom_peaks_on_a_pad(watched: Watched, ticks: u32) -> (f32, f32) {
             for _ in 0..200 {
                 race.tick(&PlayerInputs::none());
             }
-            assert_eq!(race.view.boost_kick, 0.0, "the first pad's kick has closed");
+            assert_eq!(
+                race.view.rig.boost_kick, 0.0,
+                "the first pad's kick has closed"
+            );
             assert_eq!(race.hd_zoom_frame().expect("a ring").boost, 0.0);
         }
     }
@@ -209,7 +212,7 @@ fn zoom_peaks_on_a_pad(watched: Watched, ticks: u32) -> (f32, f32) {
         }
         race.tick(&PlayerInputs::none());
         ring = ring.max(race.hd_zoom_frame().expect("a ring").boost);
-        kick = kick.max(race.view.boost_kick);
+        kick = kick.max(race.view.rig.boost_kick);
     }
     if watched != Watched::Chase {
         assert!(

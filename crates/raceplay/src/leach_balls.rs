@@ -188,7 +188,7 @@ impl RaceView {
     /// this engine's `-Z`. The rows are the model matrix's, so they carry the craft scale.
     pub(super) fn held_leach_ball_point(&self, core: &super::SimRace, slot: usize) -> Option<Vec3> {
         let model = self.ship_model_matrix_of(core, slot);
-        let inside = slot == 0 && self.camera_view == oag_display::display::CameraView::Internal;
+        let inside = slot == 0 && self.rig.view == oag_display::display::CameraView::Internal;
         let up = if inside { INTERNAL_OFFSET } else { 0.0 };
         let at = self.muzzle_of(core, slot)?;
         Some(at - model.z_axis.truncate() + model.y_axis.truncate() * up)
