@@ -12,6 +12,8 @@ categories: [rendering]
 
 - Chenghou Project's background towers draw as vertical streaks, before and after the window law;
   the original shows floors (`docs/formats/2048-material-params.md`, "The reflective windows").
+- The reordered sky map has half the disc map's vertical resolution
+  (`docs/formats/2048-material-params.md`, "The reflective windows").
 - Vineta K's liner slats come out darker than the original's.
 - `pb_glass_2nduv_reflect_specular1_glow`'s mapped specular and every window's normal map are not drawn.
 - Metropia lap 17 %: walls less gold than the original, and the red sign letters draw cream

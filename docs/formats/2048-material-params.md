@@ -2495,6 +2495,12 @@ sampler. Vineta K and Metropia share one program; Chenghou Project's differs onl
 writes. `glass_2nduvfor_glow` compiles to a Sol 2 window's program under other parameter names
 (`texture1`, `Texture2_alpha`, `Glow_colour_strength1`; Sebenco Climb) and is drawn the same way.
 
+**Only the windows read the reordered map** (measured 2026-12-27): with every window's reflection
+weight forced to zero, the 30 tour places of Metropia, Vineta K, Chenghou Project, Sebenco Climb and
+Sol 2 render pixel-identical with and without the map bound (control, weights left on: 105797 px
+differ on Metropia lap 17 %). 2048's seas take no sky-reading branch. The reorder keeps 128 rows per
+unit of `y` where the disc map has 256.
+
 Not explained: Chenghou Project's background towers draw as vertical streaks, before and after
 this law, where the original shows floors, which points at the coordinate pair they are read at.
 Vineta K's liner slats come out darker than the original's.

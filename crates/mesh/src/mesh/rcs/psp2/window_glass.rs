@@ -32,8 +32,9 @@ use crate::mesh::rcs::window_glass::Mode;
 use crate::mesh::slots;
 use oag_rcs::rcsmaterial::name_hash;
 
-/// `~crc32("texture1_alpha_for_reflect")`: the window picture.
+/// The sky map's sampler name: a program that does not declare it reflects nothing.
 const SKY_SAMPLER: &str = "paraboloidReflectionTex";
+/// `~crc32("texture1_alpha_for_reflect")`: the window picture.
 const PICTURE: u32 = 0xc29b_64e4;
 /// `~crc32("Texture2_alpha_for_glow")`: the lit-pane mask.
 const MASK: u32 = 0x290a_5adb;
