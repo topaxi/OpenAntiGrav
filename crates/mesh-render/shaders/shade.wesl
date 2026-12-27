@@ -1,7 +1,7 @@
 // `lit_texel`, the one fragment shading function every entry point calls.
 
 import package::absorb::{absorb_shading, shield_lit, shield_shading};
-import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, uniforms, weapon_glow_rows};
+import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, spot_table, uniforms, weapon_glow_rows};
 @if(!bindless) import package::bindings::{albedo, albedo_sampler, fifth_map, lightmap, pad_mask, sixth_map, wave_map};
 @if(bindless) import package::bindings::{material, samplers, textures};
 import package::bomb::{RING_DISTORTION, RING_SPEED, bomb_facing, bomb_flash, bomb_shell};
@@ -19,6 +19,7 @@ import oag_shaders::colour::{srgb_decode, srgb_encode};
 import oag_shaders::target::{decode, encode, encoded_out, linear_out, square_decode, target_in};
 import package::shading_modes::{colour_is_light, light_rig, lit_by_rig, nova_prelit, nova_vertices, rig_specular, simplified_lighting, tangents_present, zone_race, zone_stage_light};
 import package::shadow::{receives_shadow, sun_occlusion};
+import package::spot_light::{SpotSum, spot_sum};
 import package::water::{enhanced_water, reflective_sea_weight, water_kind, water_normal, water_specular_colour, water_tap_uv};
 import package::texture_lod::{MATERIAL_ALBEDO, MATERIAL_FIFTH_MAP, MATERIAL_LIGHTMAP, MATERIAL_PAD_MASK, MATERIAL_SIXTH_MAP, MATERIAL_WAVE_MAP, detail_sample, ge_level, grad_scale, material_sample, material_sample_grad, sample_at_slope_level, screen_levels, texlod_slope, uv_gradients};
 import package::types::{Lit, SunTerms, VertexOutput};
@@ -604,6 +605,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
     // The sun's share of `authored`, kept apart so the track's shadowed redraw
     // can take exactly that out - see `sun_removed` below.
     var sun_light = vec3<f32>(0.0);
+    var spots = SpotSum(vec3<f32>(0.0), vec3<f32>(0.0));
     var mask = 0.0;
     var emissive = false;
     if rig_on != 0.0 {
@@ -839,11 +841,22 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                 + scene.light.shadow_light_specular.y
                     * pow(clamp(dot(r, sl), 0.0, 1.0), scene.light.shadow_light_specular.x);
         }
+        // **Wipeout HD's authored spot lights**, in the pre-albedo sum beside the SPU term
+        // (`spot_light.wesl`); the chunk's list is zero on every other title.
+        // **A hull lists no light of its own**: the two its craft takes are the draw's, in the
+        // table's header, and its programs raise the highlight to the material's own exponent
+        // where the road's hold 32 (`docs/rendering/hd-spot-lights.md`, "The craft's hull").
+        let hull = receives_shadow != 2.0;
+        spots = spot_sum(
+            in.world, n_lit, normalize(scene.fog.camera - in.world),
+            select(u32(in.glow.y + 0.5), spot_table.count.z, hull && spot_table.count.z != 0u),
+            select(32.0, in.specular_exponent, hull && in.specular_exponent > 0.0),
+        );
         let lit_sum = select(
             hull_ambient + prelit * shadow_light_factor
                 + vertex_light_term * select(1.0, shadow_light_factor, nova_vertex)
-                + sun_diffuse + spu,
-            in.colour.rgb * (hull_ambient + sun_diffuse + spu),
+                + sun_diffuse + spu + spots.diffuse,
+            in.colour.rgb * (hull_ambient + sun_diffuse + spu + spots.diffuse),
             colour_factor,
         );
         // An emissive factor chunk is the picture times its `VertexColour1` (HD's one-pair sign).
@@ -2093,6 +2106,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>, bent: ptr<functio
                     * highlight;
             }
         }
+
+        // The spot lights' highlight, under the surface's own gloss as the program's final
+        // `spec * albedo.a` is.
+        // The water and Zone programs replace the sum above with their own, so they take no
+        // highlight from it either.
+        specular += spots.specular * specular_tint * select(vec3<f32>(1.0), in.colour.rgb, colour_factor)
+            * (specular_mask * rig_on * in.lit_light.x
+                * select(1.0, 0.0, emissive || no_specular || water > 0.5 || zone_program != 0.0));
 
         // 2048's banners: `liveLighting0specular * sat(R.L)^p * (1 - cells^2)`, `R` the view
         // reflected about the normal.

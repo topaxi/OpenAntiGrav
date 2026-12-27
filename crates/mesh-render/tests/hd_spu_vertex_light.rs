@@ -113,6 +113,7 @@ fn model() -> Model {
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),
+        spot_lights: None,
         material_tangent: Vec::new(),
         material_variants: Vec::new(),
         material_anim: Vec::new(),
@@ -335,6 +336,316 @@ fn a_draw_keeps_the_first_six_of_eight_lights_that_reach_its_bound() {
     }
 }
 
+/// HD's authored spot lights (`docs/rendering/hd-spot-lights.md`): a chunk that lists one is lit
+/// by it, one that lists none is not, and the authored radius does not dim it, since the program
+/// measures the length of the normalised direction.
+#[test]
+fn a_listed_spot_light_lights_the_surface_whatever_its_distance() {
+    use oag_mesh::mesh::{pack_quake, spot_bound};
+    use oag_mesh_render::mesh_render::spot_table::{self, SpotEntry};
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let mut listed = model();
+    for v in &mut listed.vertices {
+        v.quake = pack_quake(false, spot_bound([Some(0), None]));
+    }
+    // 100 units in front, far past the light's own 40, with a cookie the matrix samples at its
+    // middle wherever the point is.
+    let entry = SpotEntry {
+        position: [0.0, 0.0, 100.0],
+        outer: 40.0,
+        inverse_range: 1.0 / 15.0,
+        colour: COLOUR,
+        specular_scale: 0.0,
+        proj: [[0.0; 4], [0.0; 4], [0.0; 4], [0.5, 0.5, 0.0, 1.0]],
+    };
+    let words = spot_table::words(&[entry], &[255; spot_table::COOKIE_SIZE.pow(2)]);
+    let maps = |table| mesh_render::ShadowMaps {
+        spot_table: table,
+        ..mesh_render::ShadowMaps::NONE
+    };
+    let lit = draw_with(
+        &device,
+        &queue,
+        &listed,
+        black_rig(),
+        maps(Some(&words[..])),
+    );
+    assert!(
+        lit[0] > lit[1] && lit[1] > lit[2] && lit[2] > 0,
+        "a listed light should draw its hue: {lit:?}"
+    );
+    let unbound = draw_with(&device, &queue, &listed, black_rig(), maps(None));
+    assert_eq!(
+        (unbound[0], unbound[1], unbound[2]),
+        (0, 0, 0),
+        "no table, no light"
+    );
+    let unlisted = draw_with(
+        &device,
+        &queue,
+        &model(),
+        black_rig(),
+        maps(Some(&words[..])),
+    );
+    assert_eq!(
+        (unlisted[0], unlisted[1], unlisted[2]),
+        (0, 0, 0),
+        "a chunk that lists no light takes none"
+    );
+    let mut hidden = words.clone();
+    hidden[spot_table::VISIBILITY_OFFSET as usize / 4] = 0;
+    let culled = draw_with(
+        &device,
+        &queue,
+        &listed,
+        black_rig(),
+        maps(Some(&hidden[..])),
+    );
+    assert_eq!(
+        (culled[0], culled[1], culled[2]),
+        (0, 0, 0),
+        "a light outside the view lights nothing"
+    );
+    // The original decodes the cookie from sRGB, so a texel of 148 throws 0.2961 of the
+    // colour, not 148/255 of it.
+    let through = |cookie: u8, scale: f32| {
+        let entry = SpotEntry {
+            colour: COLOUR.map(|c| c * scale),
+            ..entry
+        };
+        let words = spot_table::words(&[entry], &[cookie; spot_table::COOKIE_SIZE.pow(2)]);
+        let maps = mesh_render::ShadowMaps {
+            spot_table: Some(&words[..]),
+            ..mesh_render::ShadowMaps::NONE
+        };
+        draw_with(&device, &queue, &listed, black_rig(), maps)
+    };
+    let (grey, decoded) = (through(148, 1.0), through(255, 0.2961));
+    assert!(
+        grey[..3]
+            .iter()
+            .zip(&decoded[..3])
+            .all(|(a, b)| a.abs_diff(*b) <= 1),
+        "a cookie texel of 148 drew {grey:?}, its linear value {decoded:?}"
+    );
+}
+
+/// A three-layer depth array of `size`, everything at the far plane but the square of `rank` on
+/// the lamp layer, which holds `depth`.
+fn lamp_maps(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    size: u32,
+    rank: usize,
+    depth: f32,
+) -> wgpu::TextureView {
+    use oag_mesh_render::mesh_render::SHADOW_DEPTH_FORMAT;
+    use oag_mesh_render::mesh_render::spot_table::{LAMP_LAYER, lamp_square};
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("lamp maps"),
+        size: wgpu::Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: LAMP_LAYER + 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: SHADOW_DEPTH_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("fill"),
+        source: wgpu::ShaderSource::Wgsl(
+            "@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+                let xy = vec2<f32>(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0);
+                return vec4<f32>(xy, 0.0, 1.0);
+            }"
+            .into(),
+        ),
+    });
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("fill"),
+        layout: None,
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vs"),
+            buffers: &[],
+            compilation_options: Default::default(),
+        },
+        fragment: None,
+        primitive: Default::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: SHADOW_DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::Always),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: Default::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    let layer = texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2),
+        base_array_layer: LAMP_LAYER,
+        array_layer_count: Some(1),
+        ..Default::default()
+    });
+    let mut encoder = device.create_command_encoder(&Default::default());
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: None,
+        color_attachments: &[],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: &layer,
+            depth_ops: Some(wgpu::Operations {
+                load: wgpu::LoadOp::Clear(1.0),
+                store: wgpu::StoreOp::Store,
+            }),
+            stencil_ops: None,
+        }),
+        ..Default::default()
+    });
+    let (x, side) = lamp_square(rank, size);
+    pass.set_viewport(x as f32, 0.0, side as f32, side as f32, depth, 1.0);
+    pass.set_scissor_rect(x, 0, side, side);
+    pass.set_pipeline(&pipeline);
+    pass.draw(0..3, 0..1);
+    drop(pass);
+    queue.submit([encoder.finish()]);
+    texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        ..Default::default()
+    })
+}
+
+/// A lamp's own depth map takes its light away where something nearer the lamp is in it, reading
+/// the square of the rank the table names and no other
+/// (`docs/ghidra/functions/ps3-hdfury-eu/spot-shadow-maps.md`, "The compare").
+#[test]
+fn a_spot_lights_map_shadows_what_is_behind_its_texels() {
+    use oag_mesh::mesh::{pack_quake, spot_bound};
+    use oag_mesh_render::mesh_render::spot_table::{self, SpotEntry};
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let mut listed = model();
+    for v in &mut listed.vertices {
+        v.quake = pack_quake(false, spot_bound([None, Some(9)]));
+    }
+    // Every point is 20 units down the lamp's axis: of its 1 to 40, a depth of 0.974.
+    let entry = SpotEntry {
+        position: [0.0, 0.0, 100.0],
+        outer: 40.0,
+        inverse_range: 1.0 / 15.0,
+        colour: COLOUR,
+        specular_scale: 0.0,
+        proj: [[0.0; 4], [0.0; 4], [0.0; 4], [10.0, 10.0, 0.0, 20.0]],
+    };
+    let table = |ranked: &[u8]| {
+        let mut words = spot_table::words(&[entry; 10], &[255; spot_table::COOKIE_SIZE.pow(2)]);
+        let at = spot_table::MAPS_OFFSET as usize / 4;
+        words[at..at + 4].copy_from_slice(&spot_table::pack_maps(ranked));
+        words
+    };
+    let red = |words: &[u32], depth: &wgpu::TextureView| {
+        let maps = mesh_render::ShadowMaps {
+            spot_table: Some(words),
+            depth: Some(depth),
+            ..mesh_render::ShadowMaps::NONE
+        };
+        draw_with(&device, &queue, &listed, black_rig(), maps)[0]
+    };
+    // Light 9, listed second, behind as many other lamps' ranks as each case needs.
+    let nearer = lamp_maps(&device, &queue, 256, 0, 0.96);
+    assert!(red(&table(&[]), &nearer) > 0, "a lamp with no map is lit");
+    for rank in [0, 3, 6] {
+        let mut ranked: Vec<u8> = (0..rank as u8).collect();
+        ranked.push(9);
+        let nearer = lamp_maps(&device, &queue, 256, rank, 0.96);
+        assert_eq!(red(&table(&ranked), &nearer), 0, "rank {rank}: shadowed");
+        let farther = lamp_maps(&device, &queue, 256, rank, 0.98);
+        assert!(red(&table(&ranked), &farther) > 0, "rank {rank}: in front");
+        let other = (rank + 1) % spot_table::LAMP_MAPS;
+        let elsewhere = lamp_maps(&device, &queue, 256, other, 0.96);
+        assert!(
+            red(&table(&ranked), &elsewhere) > 0,
+            "rank {rank}: its own square"
+        );
+    }
+}
+
+/// A craft's hull takes the two lights its table's header names, multiplied by its vertex colour
+/// as its sun is, with the highlight at its material's own exponent; the track ignores that word
+/// and keeps the exponent its programs hold (`docs/rendering/hd-spot-lights.md`, "The craft's
+/// hull").
+#[test]
+fn a_hull_takes_the_spot_lights_its_draw_names() {
+    use mesh_render::ShadowReceiver::{Both, Mapped};
+    use oag_mesh::mesh::{factor_sun_mask, pack_quake, spot_bound};
+    use oag_mesh_render::mesh_render::spot_table::{self, SpotEntry};
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    // Sixty degrees off the normal, so the half vector is thirty off it.
+    let entry = SpotEntry {
+        position: [173.2, 0.0, 100.5],
+        outer: 400.0,
+        inverse_range: 1.0,
+        colour: [0.8; 3],
+        specular_scale: 1.0,
+        proj: [[0.0; 4], [0.0; 4], [0.0; 4], [0.5, 0.5, 0.0, 1.0]],
+    };
+    let mut words = spot_table::words(&[entry], &[255; spot_table::COOKIE_SIZE.pow(2)]);
+    words[spot_table::HULL_OFFSET as usize / 4] = 1;
+    let red = |exponent: f32, colour: f32, listed: bool, receiver| {
+        let mut surface = model();
+        for v in &mut surface.vertices {
+            v.specular_exponent = exponent;
+            v.colour = [colour, colour, colour, 1.0];
+            v.sun_mask = factor_sun_mask(1.0);
+            v.quake = pack_quake(false, listed.then_some(()).and(spot_bound([Some(0), None])));
+        }
+        let maps = mesh_render::ShadowMaps {
+            spot_table: Some(&words[..]),
+            ..mesh_render::ShadowMaps::NONE
+        };
+        draw_as((&device, &queue), &surface, black_rig(), maps, receiver)[0]
+    };
+    let [sharp, wide] = [160.0, 4.0].map(|exponent| red(exponent, 1.0, false, Mapped));
+    assert!(sharp > 0, "the hull is lit");
+    assert!(
+        wide > sharp + 20,
+        "the material's exponent: {wide}, {sharp}"
+    );
+    let tinted = red(4.0, 0.5, false, Mapped);
+    assert!(
+        tinted < wide,
+        "the vertex colour is a factor: {tinted}, {wide}"
+    );
+    assert_eq!(red(4.0, 1.0, false, Both), 0, "the track lists its own");
+    assert_eq!(red(4.0, 1.0, true, Both), red(160.0, 1.0, true, Both));
+}
+
 /// Identity camera and model, so clip space is model space.
 fn uniforms() -> Vec<u8> {
     let identity: [[f32; 4]; 4] = [
@@ -366,17 +677,41 @@ fn draw_selected(
     scene: Scene,
     select: Option<&wgpu::Buffer>,
 ) -> [u8; 4] {
+    let maps = mesh_render::ShadowMaps {
+        light_select: select,
+        ..mesh_render::ShadowMaps::NONE
+    };
+    draw_with(device, queue, model, scene, maps)
+}
+
+/// [`draw`], with the scene group's buffers as given.
+fn draw_with(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    scene: Scene,
+    shadow_maps: mesh_render::ShadowMaps<'_>,
+) -> [u8; 4] {
+    let never = mesh_render::ShadowReceiver::Never;
+    draw_as((device, queue), model, scene, shadow_maps, never)
+}
+
+/// [`draw_with`], as a surface that receives what `receives_shadow` says: `Both` is the track.
+fn draw_as(
+    (device, queue): (&wgpu::Device, &wgpu::Queue),
+    model: &Model,
+    scene: Scene,
+    shadow_maps: mesh_render::ShadowMaps<'_>,
+    receives_shadow: mesh_render::ShadowReceiver,
+) -> [u8; 4] {
     let built = mesh_render::build(
         device,
         queue,
         model,
         mesh_render::BuildOptions {
             anisotropy: Anisotropy::Off,
-            receives_shadow: mesh_render::ShadowReceiver::Never,
-            shadow_maps: mesh_render::ShadowMaps {
-                light_select: select,
-                ..mesh_render::ShadowMaps::NONE
-            },
+            receives_shadow,
+            shadow_maps,
             ..mesh_render::BuildOptions::new(FORMAT)
         },
     )

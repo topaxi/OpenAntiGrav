@@ -144,6 +144,8 @@ Two structural facts to expect, both different from every other binary here:
   mechanism `.COLLISIONS`' severity and ship/wall split runs on, still
   undecoded past the opcode itself), and `0x19`'s alternate-selection
   handler - a random pick that never repeats the previous one.
+- [spot-shadow-maps.md](spot-shadow-maps.md) - `Job RenderSpotShadowMaps`: which lamps have a
+  shadow map, which craft casts into it and is lit by it, the projection and the compare
 - [shadow-model-maps.md](shadow-model-maps.md) - `Job RenderModelShadowMaps`'s
   run function and the per-ship matrix builder behind it: one map per ship,
   looking from 70 units up `Lighting.Sun direction` at the ship, an

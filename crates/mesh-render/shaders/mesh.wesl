@@ -93,7 +93,6 @@ fn vertex(in: VertexInput) -> VertexOutput {
     }
     out.colour = in.colour;
     out.lit_light.x = min(in.lit, 1.0);
-    out.glow = in.glow;
     // **A PSP hull (Pulse, Pure), lit the way the GE lights it**: per vertex, the circuit's
     // own ambient plus each directional light's `N . L`, clamped to `0..1` and
     // carried to the fragment as the vertex colour the texel is modulated by.
@@ -197,6 +196,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     // A node-bound or skinned circuit draw is given no light (`oag_mesh::mesh::UNLIT_BOUND`,
     // one past the index it packs).
     let bound_word = quake_word >> 1u;
+    out.glow = vec2<f32>(in.glow, f32(bound_word));
     out.spu_light = vec3<f32>(0.0);
     if bound_word != 0x400000u {
         out.spu_light = spu_light_sum(out.world, out.normal, light_select_mask(bound_word));

@@ -10,6 +10,10 @@
 /// two thirds of itself would look like a working feature.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Report {
+    /// Spot lights the model authors (`docs/rendering/hd-spot-lights.md`).
+    pub spot_lights: usize,
+    /// Its spot lights will not read or their cookie is missing, so none is drawn.
+    pub spots_undrawn: bool,
     /// Mesh nodes of the wanted class in the `.vex`.
     pub nodes: usize,
     /// Of those, the ones whose hash found a chunk in the `.rcsmodel` **and**
@@ -534,6 +538,12 @@ impl Report {
                 self.no_stride,
             )
         };
+        let lead = lead
+            + &match (self.spots_undrawn, self.spot_lights) {
+                (true, _) => ", its spot lights not drawn (warned above)".to_string(),
+                (false, 0) => String::new(),
+                (false, n) => format!(", {n} spot light(s)"),
+            };
         lead + &match self.world_baked {
             0 => String::new(),
             n => format!(", {n} baked in world space despite a node naming them"),

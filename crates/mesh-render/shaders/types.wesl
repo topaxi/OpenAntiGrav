@@ -429,7 +429,9 @@ struct VertexOutput {
     // `SpuVertexColours` stream is. Zero wherever no list is bound.
     @location(12) spu_light: vec3<f32>,
     // `VertexInput::glow`, flat: a batch stamps one value.
-    @location(13) @interpolate(flat) glow: f32,
+    // `x` the vertex's `glow`; `y` the draw's bound word (`quake >> 1`), which on a Wipeout HD
+    // circuit names the chunk's spot lights (`spot_light.wesl`). One location for both.
+    @location(13) @interpolate(flat) glow: vec2<f32>,
     // The hull's tangent in world space in `xyz` (zero where the material has
     // none) and the binormal's factor in `w` - see `shade.wesl`'s `hull_normal`.
     @location(14) tangent: vec4<f32>,
@@ -482,4 +484,25 @@ struct MrtOutput {
 struct BlendMrtOutput {
     @location(0) colour: vec4<f32>,
     @location(1) velocity: vec4<f32>,
+}
+
+// One light: `position.w` the outer distance, `colour.w` the specular scale,
+// `falloff.x` the inverse of the outer-inner range, `rows` the world-to-cookie
+// matrix, row-vector convention.
+struct SpotEntry {
+    position: vec4<f32>,
+    colour: vec4<f32>,
+    falloff: vec4<f32>,
+    rows: array<vec4<f32>, 4>,
+}
+
+struct SpotTable {
+    // The light count, the lights this view's frustum holds as a bit mask, then the two a craft's
+    // hull takes, packed as a chunk's are (zero on every table but a hull's).
+    count: vec4<u32>,
+    // Which lights have a shadow map: four bits a light, the map's rank plus one.
+    maps: vec4<u32>,
+    lights: array<SpotEntry, 32>,
+    // The circuit's cookie, 64x64 texels of one channel, four to a word.
+    gobo: array<vec4<u32>, 512>,
 }

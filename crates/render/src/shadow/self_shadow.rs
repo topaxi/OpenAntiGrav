@@ -39,9 +39,10 @@
 
 use oag_core::math::Mat4;
 
+use super::caster_rig::{CasterRig, SLOPE_BIAS, UNIFORM_STRIDE, begin_depth_pass};
 use super::layer_uniforms::LayerUniforms;
 use super::map::Caster;
-use oag_mesh::mesh::{DrawCall, GpuVertex};
+use oag_mesh::mesh::DrawCall;
 use oag_mesh_render::mesh_render::{OCCLUSION_LAYERS, SELF_SHADOW_FORMAT};
 
 /// Each layer's resolution, square.
@@ -54,10 +55,6 @@ use oag_mesh_render::mesh_render::{OCCLUSION_LAYERS, SELF_SHADOW_FORMAT};
 /// craft covers a few units of a 24-unit box, and a wing's shadow edge is a
 /// texel of this map where the road's mask is a texel of the other.
 pub const SIZE: u32 = 512;
-
-/// Bytes per layer uniform: one `mat4x4`, padded to the dynamic-offset
-/// alignment every backend accepts.
-const UNIFORM_STRIDE: u64 = 256;
 
 /// The depth maps, their pipeline and the per-layer uniforms.
 #[derive(Debug)]
@@ -129,69 +126,17 @@ impl Maps {
 
         // The coverage caster's own vertex stage: position through one
         // matrix, and nothing else is read. Its fragment stage is not bound.
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("self shadow caster"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/caster.wgsl")).into(),
-            ),
-        });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("self shadow caster"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("self shadow caster"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let caster_pipeline = |label: &str, cull_mode: Option<wgpu::Face>| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<GpuVertex>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![0 => Float32x3],
-                    })],
-                    compilation_options: Default::default(),
-                },
-                // No fragment stage: depth and nothing else, as the original's
-                // colour mask of `(0,0,0,0)` with no colour target bound.
-                fragment: None,
-                primitive: wgpu::PrimitiveState {
-                    cull_mode,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: SELF_SHADOW_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Less),
-                    stencil: Default::default(),
-                    // The slope-scaled bias `super::map::Map::new`'s depth
-                    // pipeline carries, for the reason it gives: a panel seen
-                    // edge-on from the sun spans many depth units per texel.
-                    bias: wgpu::DepthBiasState {
-                        constant: 2,
-                        slope_scale: 3.0,
-                        clamp: 0.0,
-                    },
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: oag_gpu::driver_cache::handle(device).as_ref(),
-            })
+        let rig = CasterRig::new(device, "self shadow caster", false);
+        // The slope-scaled bias is for a panel seen edge-on from the sun, which spans many
+        // depth units per texel.
+        let caster_pipeline = |label: &str, cull_mode| {
+            rig.depth_pipeline(
+                device,
+                label,
+                cull_mode,
+                wgpu::CompareFunction::Less,
+                SLOPE_BIAS,
+            )
         };
         // **Front faces culled, as the original's `SET_CULL_FACE` `0x404` for
         // this pass** - and here, unlike the `mapped` tier's depth map, it is
@@ -212,27 +157,9 @@ impl Maps {
         let circuit_pipeline = caster_pipeline("circuit shade caster", None);
 
         let layer_uniforms = |label: &str| {
-            let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some(label),
-                size: UNIFORM_STRIDE * u64::from(OCCLUSION_LAYERS),
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            let binds = (0..OCCLUSION_LAYERS)
-                .map(|layer| {
-                    device.create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some(label),
-                        layout: &layout,
-                        entries: &[wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                                buffer: &buffer,
-                                offset: UNIFORM_STRIDE * u64::from(layer),
-                                size: std::num::NonZeroU64::new(64),
-                            }),
-                        }],
-                    })
-                })
+            let buffer = CasterRig::uniforms(device, label, u64::from(OCCLUSION_LAYERS));
+            let binds = (0..u64::from(OCCLUSION_LAYERS))
+                .map(|layer| rig.bind(device, label, &buffer, layer))
                 .collect();
             (buffer, binds)
         };
@@ -279,21 +206,7 @@ impl Maps {
         self.staged.stage(layer, matrix * caster.model);
         self.drawn[layer] = caster.ranges.len();
         let stamp = oag_gpu::timing::stamp("self shadow");
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("self shadow map"),
-            color_attachments: &[],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: stamp.as_ref().map(oag_gpu::timing::Stamp::render_writes),
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut pass = begin_depth_pass(encoder, "self shadow map", view, stamp.as_ref());
         oag_gpu::perfprobe::marks::mark(&mut pass, "self shadow");
         if !caster.ranges.is_empty() {
             pass.set_pipeline(&self.pipeline);
@@ -351,21 +264,7 @@ impl Maps {
         self.staged.stage(layer, matrix * caster.model);
         self.circuit_staged.stage(layer, matrix * circuit.model);
         let stamp = oag_gpu::timing::stamp("self shadow");
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("circuit shade map"),
-            color_attachments: &[],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: stamp.as_ref().map(oag_gpu::timing::Stamp::render_writes),
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut pass = begin_depth_pass(encoder, "circuit shade map", view, stamp.as_ref());
         oag_gpu::perfprobe::marks::mark(&mut pass, "self shadow circuit");
         // The pipeline and buffers are set on the first piece within reach, as
         // `super::occlusion::Maps::render` sets them.
@@ -421,21 +320,7 @@ impl Maps {
         };
         self.drawn[layer] = 0;
         let stamp = oag_gpu::timing::stamp("self shadow");
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("self shadow map clear"),
-            color_attachments: &[],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: stamp.as_ref().map(oag_gpu::timing::Stamp::render_writes),
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut pass = begin_depth_pass(encoder, "self shadow map clear", view, stamp.as_ref());
         oag_gpu::perfprobe::marks::mark(&mut pass, "self shadow clear");
         oag_gpu::perfprobe::marks::close(&mut pass);
     }
