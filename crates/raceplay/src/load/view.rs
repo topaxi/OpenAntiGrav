@@ -1071,7 +1071,10 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     let road_ripple = vex_geometry && title.looks.road_ripple.applies(archives.layout.platform);
     let pre_race = intro::rule(title, &archives).filter(|_| !ribbon);
     let hull_lights = vex_geometry && title.looks.hull_lights.applies(archives.layout.platform);
-    let psp_glow_mask = vex_geometry && title.looks.psp_glow_mask.applies(archives.layout.platform);
+    // A track file authors a surface's glow and shine itself, and the hulls and plumes on it stamp
+    // the mask as on a disc circuit.
+    let own_surfaces = vex_geometry || options.foreign_track.is_some();
+    let psp_glow_mask = own_surfaces && title.looks.psp_glow_mask.applies(archives.layout.platform);
     let track_module = modules.has_track_module();
     let sight = super::Sighting::of(&hud);
     // The simulation's lock grid is the title's and never the HUD STYLE's: a skin authored on
@@ -1404,7 +1407,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     let track_shine = {
         let platform = archives.layout.platform;
         let track_shine =
-            vex_geometry && options.track_shine && title.looks.track_shine.applies(platform);
+            own_surfaces && options.track_shine && title.looks.track_shine.applies(platform);
         if !track_shine {
             loaded.track_model.shine_draws.clear();
         } else if !title.looks.track_shine_weighted.applies(platform) {
@@ -1491,7 +1494,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     }
     pulse_ps2::finish(
         &mut loaded,
-        vex_geometry && pulse_ps2::is_pulse_ps2(title, &archives),
+        own_surfaces && pulse_ps2::is_pulse_ps2(title, &archives),
     );
     loaded.early_pipelines = crate::scene::early::finish(craft_pipelines);
     loaded.report = super::seams::weave(sim_report, &sim_seams, loaded.report, &seams);

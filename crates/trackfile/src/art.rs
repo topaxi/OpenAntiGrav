@@ -74,6 +74,9 @@ pub struct ArtMesh {
     /// The render layer it is drawn in: draws go by layer, then by file order.
     /// `0` unless authored; a disc export writes the `.vex` layer.
     pub layer: u32,
+    /// How fast the texture slides over the mesh, `(u, v)` texture widths a
+    /// second against the race's animation clock, wrapping. `oag_scroll`.
+    pub scroll: Option<[f32; 2]>,
     /// The node's rest pose, only on a mesh an animation moves: its vertices
     /// are then in the node's own space. `None` is the identity (a static
     /// mesh's vertices are always in world space).
@@ -127,6 +130,14 @@ pub struct ArtMaterial {
     /// The alpha-test reference in `0..=255` (a texel passes above it), or
     /// none for the renderer's default. Read by the `cutout` pass.
     pub alpha_ref: Option<u8>,
+    /// What the surface stamps into the bloom's glow mask, `0..=255`, on a host
+    /// title whose bloom reads one: how much of the drawn colour bleeds light.
+    /// None is a surface that does not glow. `oag_glow`.
+    pub glow: Option<u8>,
+    /// An index into [`Art::textures`] drawn over the surface a second time as
+    /// an environment map (a reflection), on a host title with that pass.
+    /// `oag_shine`.
+    pub shine: Option<usize>,
 }
 
 /// The blend classes `oag_vex::vex::BlendClass` and the alpha-test pass name.
@@ -575,9 +586,10 @@ impl Art {
             finite(&what, "normals", m.normals.iter().flatten().copied())?;
             finite(&what, "texcoords", m.texcoords.iter().flatten().copied())?;
             finite(&what, "colours", m.colours.iter().flatten().copied())?;
-            if let Some(t) = m.material.texture {
+            for t in m.material.texture.into_iter().chain(m.material.shine) {
                 texture(&what, t)?;
             }
+            finite(&what, "scroll", m.scroll.into_iter().flatten())?;
         }
         if let Some(sun) = &self.sun {
             light("art sun", sun.direction, sun.colour, sun.intensity)?;

@@ -270,7 +270,7 @@ pub(super) fn circuit_art(
     report.push(format!(
         "art exported: {} mesh(es), {} texture reference(s); not carried: {moving} vertices under \
          an Anim Transform (placed at time zero), {scrolling} with a texture animation, {} \
-         extra-pass draw(s), each draw's depth point and glow",
+         extra-pass draw(s), each draw's depth point",
         out.meshes.len(),
         out.textures.len(),
         model.shine_draws.len(),

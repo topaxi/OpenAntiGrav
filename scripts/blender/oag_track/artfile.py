@@ -76,6 +76,12 @@ def validate(art):
             raise ArtError(f"{what}: unknown shadow role {m.shadow!r}")
         if m.alpha_ref is not None and not 0 <= m.alpha_ref <= 255:
             raise ArtError(f"{what}: alpha ref {m.alpha_ref} is not in 0..=255")
+        if m.glow is not None and not 0 <= m.glow <= 255:
+            raise ArtError(f"{what}: glow {m.glow} is not in 0..=255")
+        if m.shine is not None and not 0 <= m.shine < len(art.textures):
+            raise ArtError(f"{what}: shine texture {m.shine}, the file lists {len(art.textures)}")
+        if m.scroll is not None:
+            _finite(what, m.scroll)
         if m.pad is not None and m.pad not in PAD_PLATES:
             raise ArtError(f"{what}: oag_pad {m.pad!r} is not speedup or weapon")
         if not 0 <= m.layer < 2**32:
@@ -140,6 +146,12 @@ def write_nodes(b, art, push):
             extras["oag_texture"] = m.texture
         if m.alpha_ref is not None:
             extras["oag_alpha_ref"] = m.alpha_ref
+        if m.glow is not None:
+            extras["oag_glow"] = m.glow
+        if m.shine is not None:
+            extras["oag_shine"] = m.shine
+        if m.scroll is not None:
+            extras["oag_scroll"] = list(m.scroll)
         if m.layer:
             extras["oag_layer"] = m.layer
         if m.pad is not None:
@@ -298,6 +310,9 @@ def read_node(g, node, float_kind):
         transform=transform,
         pad=_pad_tag(name, e.get("oag_pad")),
         pad_index=_pad_index(name, e),
+        glow=e.get("oag_glow"),
+        shine=e.get("oag_shine"),
+        scroll=None if e.get("oag_scroll") is None else tuple(float(r) for r in e["oag_scroll"]),
     )
 
 

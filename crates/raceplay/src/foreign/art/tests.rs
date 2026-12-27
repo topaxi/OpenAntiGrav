@@ -20,9 +20,12 @@ fn quad(at: f32, texture: Option<usize>, blend: Blend, lit: bool) -> ArtMesh {
             culled: blend == Blend::Cutout,
             lit,
             alpha_ref: None,
+            glow: None,
+            shine: None,
         },
         shadow: ShadowRole::Both,
         layer: 0,
+        scroll: None,
         transform: None,
         pad: None,
         pad_index: None,
@@ -78,6 +81,32 @@ fn each_mesh_is_one_draw_in_the_list_its_blend_names() {
     );
     assert_eq!(m.draws[0].bounds.centre, [0.5, 0.0, 0.5]);
     assert_eq!(m.mesh_count, 4);
+}
+
+/// The glow byte reaches the draw's look, a surface that names none stamps what an opaque
+/// disc batch does, two surfaces with one slide share a texture track, and an export of the
+/// model writes the glow and the shine back.
+#[test]
+fn a_surface_glows_shines_and_slides_as_it_says() {
+    let mut art = art();
+    art.meshes[0].material.glow = Some(200);
+    art.meshes[0].material.shine = Some(0);
+    art.meshes[1].scroll = Some([0.5, 0.0]);
+    art.meshes[2].scroll = Some([0.5, 0.0]);
+    let m = model("t", &art, vec![texel("t.png")], &mut Vec::new());
+    let glow = |draw: &DrawCall| match m.looks[usize::from(draw.look.index) - 1].glow {
+        mesh::material::Glow::Constant(glow) => (glow * 255.0).round() as u8,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(glow(&m.draws[0]), 200);
+    assert_eq!(glow(&m.alpha_tested_draws[0]), mesh::glow::BASE);
+    assert_eq!(m.shine_draws.len(), 1);
+    assert_eq!(m.shine_draws[0].texture, Some(0));
+    assert_eq!(m.anim_tracks.len(), 1);
+    let back = from_model(&m, "e", &[Some("t.png".to_string())]).meshes;
+    assert_eq!(back[0].material.glow, Some(200));
+    assert_eq!(back[0].material.shine, Some(0));
+    assert_eq!(back[1].material.glow, None);
 }
 
 #[test]
@@ -272,7 +301,7 @@ fn an_exported_colour_comes_back_as_its_byte() {
             .iter()
             .map(|&c| GpuVertex {
                 colour: c,
-                ..vertex(&a.meshes[0], 0, 0.0)
+                ..vertex(&a.meshes[0], 0, 0)
             })
             .collect(),
         ..model("t", &art(), vec![texel("t.png")], &mut report)

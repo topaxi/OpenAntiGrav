@@ -177,6 +177,9 @@ class ArtMesh:
     transform: tuple = None
     pad: str = None  # "speedup" or "weapon": a pad plate, drawn with the host's pad models
     pad_index: int = None  # which pad of that kind the plate shows, its position in the list
+    glow: int = None  # 0..=255, what the surface stamps into the bloom's glow mask
+    shine: int = None  # a texture drawn over it a second time as an environment map
+    scroll: tuple = None  # (u, v) texture widths a second the texture slides by
 
 
 PAD_PLATES = ("speedup", "weapon")

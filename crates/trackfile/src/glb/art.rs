@@ -50,6 +50,15 @@ pub(super) fn write(
         if let Some(r) = m.material.alpha_ref {
             extras["oag_alpha_ref"] = json!(r);
         }
+        if let Some(g) = m.material.glow {
+            extras["oag_glow"] = json!(g);
+        }
+        if let Some(t) = m.material.shine {
+            extras["oag_shine"] = json!(t);
+        }
+        if let Some(rate) = m.scroll {
+            extras["oag_scroll"] = json!(rate);
+        }
         if m.layer != 0 {
             extras["oag_layer"] = json!(m.layer);
         }
@@ -163,20 +172,37 @@ pub(super) fn read(index: usize, node: &gltf::Node<'_>, blob: &[u8]) -> Result<A
                 .ok_or_else(|| Error::accessor(&record, "oag_pad_index", "not an index"))
         })
         .transpose()?;
-    let texture = extras
-        .get("oag_texture")
+    let index = |key: &str| {
+        extras
+            .get(key)
+            .map(|v| {
+                v.as_u64()
+                    .and_then(|t| usize::try_from(t).ok())
+                    .ok_or_else(|| Error::accessor(&record, key, "not an index"))
+            })
+            .transpose()
+    };
+    let texture = index("oag_texture")?;
+    let byte = |key: &str| {
+        extras
+            .get(key)
+            .map(|v| {
+                v.as_u64()
+                    .and_then(|r| u8::try_from(r).ok())
+                    .ok_or_else(|| Error::accessor(&record, key, "not in 0..=255"))
+            })
+            .transpose()
+    };
+    let alpha_ref = byte("oag_alpha_ref")?;
+    let glow = byte("oag_glow")?;
+    let shine = index("oag_shine")?;
+    let scroll = extras
+        .get("oag_scroll")
         .map(|v| {
-            v.as_u64()
-                .and_then(|t| usize::try_from(t).ok())
-                .ok_or_else(|| Error::accessor(&record, "oag_texture", "not an index"))
-        })
-        .transpose()?;
-    let alpha_ref = extras
-        .get("oag_alpha_ref")
-        .map(|v| {
-            v.as_u64()
-                .and_then(|r| u8::try_from(r).ok())
-                .ok_or_else(|| Error::accessor(&record, "oag_alpha_ref", "not in 0..=255"))
+            serde_json::from_value::<[f32; 2]>(v.clone())
+                .ok()
+                .filter(|rate| rate.iter().all(|r| r.is_finite()))
+                .ok_or_else(|| Error::accessor(&record, "oag_scroll", "not two finite numbers"))
         })
         .transpose()?;
     let layer = extras
@@ -203,9 +229,12 @@ pub(super) fn read(index: usize, node: &gltf::Node<'_>, blob: &[u8]) -> Result<A
             culled: flag("oag_culled", true),
             lit: flag("oag_lit", false),
             alpha_ref,
+            glow,
+            shine,
         },
         shadow,
         layer,
+        scroll,
         transform,
         pad,
         pad_index,
