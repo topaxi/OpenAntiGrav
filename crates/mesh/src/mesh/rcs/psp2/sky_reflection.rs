@@ -65,7 +65,7 @@ pub(super) fn baked(label: &str, textures: Textures<'_>) -> Option<Arc<Vec<u8>>>
         rows.reverse();
     }
     let mut map = program_rows(&rows);
-    for texel in map.chunks_exact_mut(4) {
+    for texel in map.as_chunks_mut::<4>().0 {
         for channel in &mut texel[..3] {
             *channel = srgb_encode(*channel);
         }

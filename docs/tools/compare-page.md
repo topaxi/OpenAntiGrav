@@ -3969,3 +3969,14 @@ from the original grabs with the state's own mist. Ours draws no mist on that di
 The page's own line for such a place comes from `original.weather.mode` (`compare-page.py`, `weather_note`): `off`
 and `read` each have one; `covered` (a place under cover whose original frame was kept, with only ours re-rendered
 with `--weather-off`, the mode set by hand in its `pair.json`) has none.
+
+## 2048 tour places on banked road sit a few pixels off (2026-12-27)
+
+Moa Therma lap 33 % scores mean grey 33.9 although the two pictures look alike: ours sits about
+17 px off vertically (a translation fitted over the upper frame takes the mean absolute difference
+from 39.2 to 19.4; rotation and scale barely contribute). The craft is banked about 85 degrees
+there. Over the 2048 tour, places whose picture is shifted 4 px or more have a mean bank of 43
+degrees against 11 for the rest, so it is not a pack-circuit matter: Moa Therma laps 17 and 33,
+Metropia lap 50, Empire Climb laps 67 and 83 show it. **Not explained**: whether our chase camera
+at tick 0 behind a posed craft differs from the original's (which had 3 s to settle) in pitch or
+height. A score at such a place measures the camera more than the materials.
