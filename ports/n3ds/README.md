@@ -357,15 +357,21 @@ page or colour that differs. It also lays out the pause list and the result tabl
 
 ## Seen on the console alone
 
-The vertex shader once took the craft shadows' depth pull behind a bool of its own, a second
-`ifu` before the one for craft lights. Azahar drew every picture right. A real New 3DS showed
-only the clear colour, race display included, with the same draws and triangles counted and the
-GPU's time per picture down by more than half. The same lines without the `ifu`, a distance of
-0 standing for "off", draw on the console. Why the console differs is not established.
+Some builds start on a real New 3DS with an empty upper screen: only the clear colour, race
+display included, with the usual draws and triangles counted and the GPU's time per picture down
+by more than half. Azahar draws every picture of the same builds.
 
-So a change to `app/shaders/` is not done until a picture has been taken on a real console, and
-a GPU time that falls by far more than the change explains is an empty picture until one shows
-otherwise.
+The cause is not established. Two builds showed it, one with the craft shadows' depth pull behind
+a shader bool and one from before the pull existed, so the bool is not the cause. The older build
+came up empty in five starts of five, each right after a build that drew, and had drawn earlier
+the same day after another build. That points at something a program leaves in the GPU for the
+next one, which is not proven. The build with the pull outside a bool drew in four starts of four.
+
+So a change to `app/shaders/` or to what the port sends the GPU at its start is not done until
+pictures of several starts have been taken on a real console, after different programs. A GPU
+time that falls by far more than the change explains is an empty picture until one shows
+otherwise. The GPU's registers are not to be read back with `GSPGPU_ReadHWRegs` over their whole
+range: a build that did froze the console.
 
 ## The GPU benchmark
 

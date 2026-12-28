@@ -4,8 +4,6 @@
 ; The depth of a vertex is tested `pull.x` units nearer the eye, never past half its distance,
 ; its place on screen kept: clip z gains `pull.y * p / (w - p)`, `pull.y` being the
 ; projection's constant z term, `pull.z` one half. `pull.x` is 0 for all but the craft shadows.
-; It is not behind a bool: with these lines in an `ifu` of their own a real console drew
-; nothing at all, while the emulator drew the picture (`README.md`, "Seen on the console alone").
 ; With `rig` a craft: its lit vertices take the circuit's lights, `towards` in the craft's
 ; own space, as the desktop's `mesh.wesl` sums them.
 ; `ambient.w` is 1 where the sum is times the vertex's own colour (a weapon), 0 where it
