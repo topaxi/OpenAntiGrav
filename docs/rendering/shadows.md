@@ -147,6 +147,10 @@ the eye ([below](#the-drawn-road-stands-above-the-collision-floor)) is applied p
 shader (one `pulled` switch, both eyes), the PSP on the processor (`craft_shadow::Pull`). The 3DS lays near
 hulls on the road and the PSP leaves all of them on their plane.
 
+So the consoles can show a shadow the desktop does not: on Pure's Vineta K at tick 380 one rival's shadow is
+drawn flat (PSP, 3DS, and the desktop with the laying switched off) and is missing from the desktop's laid
+one. Whether the laying buries those points under the drawn road or drops them is not determined.
+
 Pulse uses the same path, so both titles changed on 2026-12-27. Mean grey difference to the originals, both sides
 drawn with SHADOWS: ORIGINAL (on Pure that used to be the coverage map; its default was `off`):
 
