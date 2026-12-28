@@ -127,6 +127,28 @@ Three things differ from the original:
 
 Pulse authors such hulls on four circuit files. That rule is unread there: checked, applies, not wired.
 
+Both console ports show these, by the same cut:
+
+- **3DS**: the converter darkens the circuit's vertex colours as the loader does (`ports/n3ds/packer/src/shadows.rs`).
+- **PSP**: the race draws the disc's own vertices, so `ports/psp/race/src/bands.rs` cuts at load and keeps only the
+  dark pieces (`track_shadow::pieces`, the triangles of the finest tier that `darken` darkens), and draws them as
+  black blended triangles over the solid road, before the pads and the blended scenery. Positions are 16-bit per
+  batch, within 0.006 units on the worst circuit. The view is pulled towards the eye by a share of the distance
+  (`craft_shadow::pulled_view`). The PSP port draws no fog, on the road or on these. `nobands` in `quick.txt`
+  leaves them out.
+
+| Circuit | dark triangles | bytes on the PSP |
+|---|---|---|
+| Sol 2 | 10,486 | 198,892 |
+| Chenghou Project | 9,798 | 196,394 |
+| Citta Nuova V | 8,321 | 160,974 |
+| Sebenco Climb | 4,621 | 87,440 |
+| Vineta K | 662 | 13,836 |
+| Modesto Heights | 355 | 7,020 |
+
+Drawn a picture over a whole race in PPSSPP, after the section and view culling: Chenghou mean 1,419, worst 3,000;
+Sol 2 mean 1,651, worst 4,091. Not measured on the real PSP or 3DS.
+
 ### Pure's craft
 
 Every Pure craft authors two hulls, near and far (`shadowShape`, `shadow_lodShape`), and the original draws the
