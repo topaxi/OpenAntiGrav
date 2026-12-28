@@ -1,8 +1,8 @@
-//! A split screen on a tile GPU: its later views load what the earlier ones drew,
-//! which a transient MSAA target cannot do.
+//! The multisampled colour pass on a tile GPU: what a split's later views load
+//! must be stored, and no pass stores what it resolves.
 
 use super::frame::{depth_texture, msaa_color_texture};
-use super::motion::{Attachments, velocity_texture};
+use super::motion::{Attachments, msaa_ops, velocity_texture};
 use crate::tests::scene_build::test_gpu;
 
 const SIZE: (u32, u32) = (8, 8);
@@ -21,12 +21,8 @@ fn a_split_over_a_transient_msaa_target_draws_into_a_stored_one() {
         msaa.as_ref(),
     );
 
-    let (_, stored) = attachments.msaa_for(false).expect("multisampled");
-    assert!(!stored);
-
     attachments.keep_msaa(&device);
-    let (kept, stored) = attachments.msaa_for(true).expect("multisampled");
-    assert!(stored);
+    let kept = attachments.msaa_for(true).expect("multisampled");
 
     // A later view's pass: wgpu refuses `Load` on a transient target.
     let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
@@ -52,21 +48,13 @@ fn a_split_over_a_transient_msaa_target_draws_into_a_stored_one() {
     assert!(error.is_none(), "{error:?}");
 }
 
-/// Storing the resolved samples draws a black scene on a Mali-G78
-/// (`docs/rendering/msaa-store.md`), so a single view discards them whether or
-/// not its target is transient.
+/// A pass that both stores and resolves draws a black scene on a Mali-G78
+/// (`docs/rendering/msaa-store.md`), whichever texture it draws into.
 #[test]
-fn a_single_view_discards_the_samples_of_an_ordinary_msaa_target() {
-    let Some((device, _queue)) = test_gpu() else {
-        return;
-    };
-    let msaa = msaa_color_texture(&device, FORMAT, SIZE, SAMPLES, false);
-    let attachments = Attachments::new(
-        &depth_texture(&device, SIZE, SAMPLES),
-        &velocity_texture(&device, SIZE, SAMPLES),
-        msaa.as_ref(),
-    );
-
-    let (_, stored) = attachments.msaa_for(false).expect("multisampled");
-    assert!(!stored);
+fn a_multisampled_pass_resolves_or_stores_never_both() {
+    for resolves in [false, true] {
+        let (resolve, store) = msaa_ops(resolves, ());
+        assert_eq!(resolve.is_some(), resolves);
+        assert_eq!(store == wgpu::StoreOp::Store, !resolves);
+    }
 }

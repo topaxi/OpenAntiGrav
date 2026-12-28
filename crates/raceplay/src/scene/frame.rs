@@ -1181,6 +1181,7 @@ impl Scene {
         let (effects, drawers) = self.effects_drawn();
         let pass = ViewPass {
             layer: self.layer.get(),
+            resolves: self.view_resolves.get(),
             block,
             viewport,
             eye: race.view.camera_position(&race.core),

@@ -346,15 +346,26 @@ impl Attachments {
         });
     }
 
-    /// The multisampled view a scene pass draws into, and whether to store its
-    /// samples: only where a later view of a split loads them.
-    pub(super) fn msaa_for(&self, split: bool) -> Option<(&wgpu::TextureView, bool)> {
+    /// The multisampled view a scene pass draws into: for a split, one whose
+    /// samples a later view can load.
+    pub(super) fn msaa_for(&self, split: bool) -> Option<&wgpu::TextureView> {
         let msaa = self.msaa.as_ref()?;
-        Some(match (split, self.kept.get(), &self.transient) {
-            (true, Some(kept), _) => (kept, true),
-            (true, None, None) => (msaa, true),
-            _ => (msaa, false),
+        Some(match self.kept.get() {
+            Some(kept) if split => kept,
+            _ => msaa,
         })
+    }
+}
+
+/// What a multisampled colour pass does with its samples: it resolves them or it
+/// stores them, never both, because a Mali-G78 draws such a pass black
+/// (`docs/rendering/msaa-store.md`). Every view but the last of a split stores;
+/// the last, and a whole picture, resolves.
+pub(super) fn msaa_ops<T>(resolves: bool, target: T) -> (Option<T>, wgpu::StoreOp) {
+    if resolves {
+        (Some(target), wgpu::StoreOp::Discard)
+    } else {
+        (None, wgpu::StoreOp::Store)
     }
 }
 

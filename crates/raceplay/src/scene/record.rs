@@ -24,6 +24,7 @@
 use oag_mesh::mesh::BlendedView;
 
 use super::draw_ids::Drawables;
+use super::motion;
 use super::view_pass::{BEAMS, Draw, EffectsDrawn, ViewLists, ViewPass};
 use super::viewports::Layer;
 use super::*;
@@ -311,13 +312,13 @@ impl<'a> Recorder<'a> {
         // A split-screen view after the first keeps what the earlier ones drew - see
         // `Scene::render_viewports`.
         let later = pass.layer == Layer::Next;
-        // The multisampled samples are resolved into the target and then dropped:
-        // nothing reads them but a later view of a split. Storing them also draws
-        // a black scene on a Mali-G78 (`docs/rendering/msaa-store.md`).
         let split = matches!(pass.layer, Layer::First | Layer::Next);
-        let (attachment_view, resolve_target, stored) = match self.attachments.msaa_for(split) {
-            Some((msaa_view, stored)) => (msaa_view, Some(handles.target), stored),
-            None => (handles.target, None, true),
+        let (attachment_view, resolve_target, store) = match self.attachments.msaa_for(split) {
+            Some(msaa) => {
+                let (resolve_target, store) = motion::msaa_ops(pass.resolves, handles.target);
+                (msaa, resolve_target, store)
+            }
+            None => (handles.target, None, Default::default()),
         };
         let mut render = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("race"),
@@ -340,18 +341,10 @@ impl<'a> Recorder<'a> {
                         load: if later {
                             wgpu::LoadOp::Load
                         } else {
-                            wgpu::LoadOp::Clear(wgpu::Color {
-                                r: 0.0,
-                                g: 0.0,
-                                b: 0.0,
-                                a: 0.0,
-                            })
+                            // `Color`'s default is all four channels zero.
+                            wgpu::LoadOp::Clear(Default::default())
                         },
-                        store: if stored {
-                            wgpu::StoreOp::Store
-                        } else {
-                            wgpu::StoreOp::Discard
-                        },
+                        store,
                     },
                 }),
                 // The velocity target, cleared to zero - nothing moved where
