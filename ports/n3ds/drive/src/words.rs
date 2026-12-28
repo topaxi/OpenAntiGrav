@@ -35,7 +35,9 @@ impl Words {
     /// out of the program.
     #[inline]
     pub fn iter(&self) -> impl Iterator<Item = &str> {
-        self.0.split_whitespace().take(if ON { usize::MAX } else { 0 })
+        self.0
+            .split_whitespace()
+            .take(if ON { usize::MAX } else { 0 })
     }
 
     #[must_use]

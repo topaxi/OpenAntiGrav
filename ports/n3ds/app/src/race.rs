@@ -26,11 +26,11 @@ use n3ds_drive::naming::Naming;
 use n3ds_drive::pause::{Pause, ViewPick};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::report;
+use n3ds_drive::saving;
 use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::variants::Variants;
 use n3ds_drive::words::{self, ROMFS};
-use n3ds_drive::saving;
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_raceplay::flow::{self, Command, Flow, Press, Step};
@@ -683,8 +683,7 @@ fn run(
         .and_then(|ticks| ticks.trim().parse().ok())
         .unwrap_or(PASS_TICKS);
     // A test file that runs the race skips the menu.
-    let scripted = figures
-        || ["fly", "still"].iter().any(|word| ROMFS.given(word));
+    let scripted = figures || ["fly", "still"].iter().any(|word| ROMFS.given(word));
     let mut disc = menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut report);
     let mut player = if testing {
         Player::default()
@@ -845,12 +844,8 @@ fn run(
         .and_then(|depth| depth.trim().parse().ok());
     // Test files: every picture is this many ticks after the last, whatever it took, and a
     // figures pass writes what each picture took to `trace.tsv`.
-    let step: Option<u32> = ROMFS
-        .read("step")
-        .and_then(|step| step.trim().parse().ok());
-    let mut trace = ROMFS
-        .given("trace")
-        .then(|| meter::TRACE_HEAD.to_owned());
+    let step: Option<u32> = ROMFS.read("step").and_then(|step| step.trim().parse().ok());
+    let mut trace = ROMFS.given("trace").then(|| meter::TRACE_HEAD.to_owned());
     // A test file: one of the benchmark's changes, held.
     let fixed = ROMFS
         .read("variant")
