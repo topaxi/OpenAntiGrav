@@ -163,7 +163,8 @@ A debug desktop build reads three variables; a release build ignores them.
 | `OAG_TEST_SAVE_STUCK=records` | The source reads as being written for good |
 
 A console takes words instead: the PSP from `quick.txt`, the 3DS from a file named `save` in the
-RomFS root.
+RomFS root. Only a build with the cargo feature `test-words` reads either
+(`ports/psp/README.md`, "Test words"); a player's build saves as it always does.
 
 | Word | Effect |
 | --- | --- |

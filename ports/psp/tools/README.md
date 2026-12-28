@@ -19,9 +19,9 @@ After a change that adds, renames or much enlarges functions a picture runs. The
 many of the functions named there it found.
 
 ```sh
-./build-race.sh                               # in ports/psp
+./build-race.sh --features test-words         # in ports/psp
 tools/places.sh target/mipsel-sony-psp/release/psp-race.EBOOT.PBP <folder>
-./build-race.sh                               # places them
+./build-race.sh --features test-words         # places them
 ```
 
 The script drives the first lap of race 2, the one from the disc, takes down which functions run
@@ -35,7 +35,7 @@ again only for a gain worth a new table, and compare whole laps, not the six pic
 target/tools/release/psp-model <EBOOT.PBP> <folder> <out> from=61 leave=2400
 ```
 
-`<folder>/quick.txt` makes the race drive itself: `1 iso` is a race step a picture, race 2 only.
+With a test build (`../README.md`, "Test words"), `<folder>/quick.txt` makes the race drive itself: `1 iso` is a race step a picture, race 2 only.
 
 With `front race=07_Track` in `quick.txt` and a Pulse image in `<folder>/ISO` it runs that race
 from the image, with sound, as a PSP does unattended; `leave=2030` ends it after a lap, in about a
