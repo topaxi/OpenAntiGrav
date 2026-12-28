@@ -961,7 +961,7 @@ impl Race {
                 &controls,
                 &handling,
                 &env,
-                &*self.core.sim.collision,
+                &self.core.sim.collision,
                 self.core.sim.dt,
             );
             self.core.sim.note_zone_battle_step(

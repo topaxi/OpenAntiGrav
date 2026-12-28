@@ -86,7 +86,7 @@ pub(super) fn circuits() -> Vec<(String, String)> {
 /// The immutable half of a [`RaceSim`], cloned the way a snapshot would.
 fn track_half(sim: &RaceSim) -> impl Sized {
     (
-        (*sim.collision).clone(),
+        (**sim.collision.fixed()).clone(),
         (*sim.spline).clone(),
         (*sim.racing_line).clone(),
         sim.ai_order.to_vec(),

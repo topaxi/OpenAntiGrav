@@ -31,7 +31,8 @@ oag-log.workspace = true
 oag-mod.workspace = true
 oag-physics.workspace = true
 oag-race.workspace = true
-oag-raceplay.workspace = true
+# `moving-parts`: the server opens the same track files its players do.
+oag-raceplay = { workspace = true, features = ["moving-parts"] }
 oag-replay.workspace = true
 oag-source.workspace = true
 oag-title.workspace = true

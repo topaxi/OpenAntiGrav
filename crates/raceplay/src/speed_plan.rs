@@ -670,7 +670,7 @@ impl RaceSim {
         let course = oag_ai::plan::Course {
             line,
             samples: &samples,
-            raycaster: &*sim.collision,
+            raycaster: &sim.collision,
             env: Environment {
                 class_gravity_scale: sim.class_gravity_scale,
                 class_gravity_term: sim.class_gravity_term,

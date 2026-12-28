@@ -880,7 +880,7 @@ impl Race {
                     autopilot_ours: false,
                     opponent_autopilot,
                     world,
-                    collision: Arc::new(collision),
+                    collision,
                     spline: Arc::new(spline),
                     course: course.map(Arc::new),
                     // Only the Zone-mask modes read these (Zone and Detonator), so the rest

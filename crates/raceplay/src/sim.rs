@@ -91,7 +91,7 @@ use super::*;
 /// **A shared field holds plain data.** No `Cell`, `Mutex` or lazy cell that is not
 /// derived from the field's own value may enter one: it would be one piece of state
 /// across the race and every snapshot, and the text cannot show that. The only cell
-/// in the half is `CollisionWorld`'s broadphase, built once from the colliders.
+/// in the half is the collision world's broadphase, built once from the colliders.
 #[derive(Debug, Clone)]
 pub struct RaceSim {
     /// The simulation state.
@@ -121,7 +121,7 @@ pub struct RaceSim {
     pub(crate) run_stats: crate::results::RunStats,
     /// The seat [`Self::run_stats`] counts, [`super::Race::set_seat`]'s. `None`: the primary.
     pub(crate) recorder: Option<usize>,
-    pub(super) collision: Arc<CollisionWorld>,
+    pub(super) collision: CollisionWorld,
     pub(super) spline: Arc<Spline>,
     /// The authored racing line, as the opponents' drivers want it.
     ///
@@ -920,7 +920,7 @@ impl RaceSim {
                 _ => false,
             }
         }
-        Arc::ptr_eq(&self.collision, &other.collision)
+        Arc::ptr_eq(self.collision.fixed(), other.collision.fixed())
             && Arc::ptr_eq(&self.spline, &other.spline)
             && Arc::ptr_eq(&self.racing_line, &other.racing_line)
             && Arc::ptr_eq(&self.ai_order, &other.ai_order)

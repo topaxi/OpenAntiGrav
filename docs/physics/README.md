@@ -45,6 +45,8 @@ axes and adds the in-air `weight_distribution` torque, and gates the pitch input
 (all measured and on since 2026-10-20, with this engine's AI changed to fly them).
 
 **Wipeout Pure's craft laws are measured on Pure PSP (2026-10-20).**
+[Collision that moves](moving-collision.md) is the engine's own: no original has any.
+
 [Pure's craft laws](pure-physics.md) diffs Pure's craft update against Pulse's and measures
 each difference live: no engine doubling, half the grounded drag, a bank-to-yaw gain of `50`,
 pitch from code literals (`0.1` air, `0.4` grounded, damping `1.5`, `0.6` on the grid), a

@@ -274,7 +274,7 @@ impl Race {
             &mut self.core.sim.world.projectiles,
             &mut self.core.sim.world.ships[..self.core.sim.world.ship_count as usize],
             self.core.sim.dt,
-            &*self.core.sim.collision,
+            &self.core.sim.collision,
             self.core
                 .sim
                 .spline
