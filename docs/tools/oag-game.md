@@ -293,7 +293,8 @@ opens on is read, else `reading`; `stage=menu` only), `photo` (photo mode's lens
 a different race each run. A test that asserts how a race goes sets `OAG_TEST_RACE_SEED=<n>`
 (debug builds), which leaves the race official; `--seed <n>` makes it unofficial, so it records
 nothing. The environment variable does not reach `--demo --dry-run` or `--wallpaper --screenshot`,
-which take `--seed`, and an online race runs on its server's seed. The state key `race_seed` says
+which take `--seed`, and an online race runs on its lobby's seed
+(`oag-server lobby --seed <n>` fixes it, for a race a player hosts too). The state key `race_seed` says
 which seed a race got (`crates/game/tests/support/front_end_seed.rs` asserts it).
 
 **What the game reports.** One JSON line whenever anything but the tick changed. A menu state:
