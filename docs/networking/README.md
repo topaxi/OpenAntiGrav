@@ -1102,6 +1102,44 @@ are measured in ADR-0071's follow-up and "An analog stick, 2026-10-19" below): t
 Galaxy S24 (deferred), a recorded human analog hand, a client joining
 late, a real network.
 
+## Ready means drawable
+
+**Rule: a client says Ready only once its race has been drawn once** (`RaceStage::warm_up`, which
+submits one frame and waits for the GPU). The host starts when every seat is ready, then retires a
+seat silent for 8 s (`serve::SILENCE`) and gives its craft to the AI, and a client cannot send input
+while its frame thread compiles. A first frame on a cold shader cache takes well over 8 s.
+
+| Route | Who draws the first frame before Ready |
+| --- | --- |
+| Menus (LAN, online lobby, rejoin) | the race-build thread, behind the loading screen (`app::race_build`), before `NetPlay::begin_join` |
+| `--connect`, `--online` | `app::race_build::draw_first_frame` on the frame thread, before `NetPlay::join` |
+| `--screenshot --connect` | nothing: it shows no window |
+
+`NetPlay::join` takes the proof (`FirstFrame`), so a new windowed route cannot leave the frame out.
+The `--connect` window stays unpainted while it warms and then waits for the start.
+
+What the wait before Ready runs into, per server: `oag-server` has no limit of its own; a lobby's race
+gives everyone 60 s to arrive and load (`race_proc::Limits::join_timeout`) before it starts short; a
+LAN host waits 180 s (`lan::LOAD_TIMEOUT`); the client gives up 120 s after its Ready
+(`START_TIMEOUT`), so the warm-up does not count against it. A seat that rejoins mid-race keeps the
+60 s `host::RELOAD_GRACE`.
+
+**Measured (2026-12-28, one machine, `oag-server` plus one windowed client on Xvfb, lavapipe, empty
+shader caches and `OAG_PIPELINE_CACHE=0`, Wipeout 2048, one run each, load average in brackets):**
+
+| `--connect` | Longest gap after Start | Seat |
+| --- | --- | --- |
+| without the warm-up [28] | 17.7 s | dropped, "no input for 8s" |
+| without the warm-up [62] | not timed | dropped, "no input for 8s" |
+| with it (warm-up 6.8 s) [11 to 19] | 0.18 s | kept for all 2,400 ticks |
+| with it (warm-up 6.7 s) [74] | not timed | kept for all 2,400 ticks |
+
+The same first frame on Pulse PSP EU took 3.6 s. The LAN menus (host and joiner, `--drive` made to
+draw every frame) warmed up before Ready (3.6 s Pulse, 7.4 s 2048) and their longest gap after Start
+was 0.69 s. The online lobby and a windowed menu run were not timed. Every title takes the same path.
+To rerun: `oag-server --people 1 --max-ticks 2400`, then `oag-game <source> --connect ... --net-bot
+--no-audio` with fresh `XDG_CACHE_HOME` and `MESA_SHADER_CACHE_DIR`.
+
 ## LAN play (2026-10-14)
 
 **Chosen, not measured**, except where a number is quoted. The lane was approved
