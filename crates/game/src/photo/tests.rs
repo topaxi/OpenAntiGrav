@@ -453,3 +453,23 @@ fn a_tap_on_a_row_takes_the_cursor_and_a_mouse_click_toggles_it() {
     row_click(&mut effects, RowHit { step: -1, ..hit }, true);
     assert_eq!(effects.value(Row::DepthOfField), 0, "an arrow still steps");
 }
+
+#[test]
+fn on_and_off_read_as_the_menus_do() {
+    let mut table = oag_ui::strings::project_table(Some("German"));
+    table.merge(
+        [("FE_ON", "Ein"), ("FE_OFF", "Aus")]
+            .map(|(id, text)| (id.to_string(), text.to_string()))
+            .into_iter()
+            .collect(),
+    );
+    let word = |id| disc_word(id, &oag_title::photo::Strings::NONE, &table);
+    assert_eq!(word(strings::ON).as_deref(), Some("EIN"));
+    assert_eq!(word(strings::OFF).as_deref(), Some("AUS"));
+    let english = oag_ui::strings::project_table(None);
+    assert_eq!(
+        disc_word(strings::ON, &oag_title::photo::Strings::NONE, &english),
+        None,
+        "English keeps the screen's own word"
+    );
+}

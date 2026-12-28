@@ -336,6 +336,7 @@ mod hull_shake;
 mod incoming_warnings;
 #[cfg(feature = "camera")]
 pub mod intro_camera;
+mod landed;
 pub mod lap_messages;
 pub mod launch_hover;
 #[cfg(feature = "view")]

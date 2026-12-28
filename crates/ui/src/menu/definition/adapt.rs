@@ -462,10 +462,18 @@ impl Definition {
         rows
     }
 
-    /// Words every pinned label that names a `disc_string_id` as `strings` has it; the
-    /// project's own words stay where the table has none. Same once-before-read timing as
-    /// [`Self::drop_quit`].
-    pub fn relabel_pins(&mut self, strings: &StringTable) {
+    /// Takes the booted disc's words, which the tree is parsed without: every pinned label that
+    /// names a `disc_string_id` and every value word as `strings` has them
+    /// (`menu::value_words`). The project's own words stay where the table has none. Same
+    /// once-before-read timing as [`Self::drop_quit`].
+    pub fn relabel_from_disc(&mut self, strings: &StringTable) {
+        let words = crate::menu::value_words::translated(strings);
+        for entry in self.pages.iter_mut().flat_map(|page| &mut page.entries) {
+            if let Entry::Choice { values, .. } = entry {
+                crate::menu::value_words::reword(&self.words, &words, values);
+            }
+        }
+        self.words = words;
         let entries = self.pages.iter_mut().flat_map(|page| &mut page.entries);
         for entry in entries {
             let Entry::Choice { pins, .. } = entry else {

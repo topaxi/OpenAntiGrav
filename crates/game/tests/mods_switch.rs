@@ -146,6 +146,29 @@ fn the_built_in_cannot_be_turned_off() {
     );
 }
 
+/// The row is built outside the menu tree, so it has to ask for the disc's word itself.
+#[test]
+fn the_enabled_row_says_on_and_off_as_the_disc_does() {
+    let dir = base("disc-words");
+    let built = build(&load(&dir, &off(&["test.garage"])));
+    let mut strings = oag_ui::strings::project_table(Some("German"));
+    strings.merge(
+        [("FE_ON", "Ein"), ("FE_OFF", "Aus")]
+            .map(|(id, text)| (id.to_string(), text.to_string()))
+            .into_iter()
+            .collect(),
+    );
+    let garage = built
+        .listing
+        .iter()
+        .find(|mod_| mod_.id == "test.garage")
+        .expect("the mod is listed");
+    let (choices, value) = mods::switch_for(garage, &strings);
+    assert_eq!(value, "off");
+    let labels: Vec<&str> = choices.iter().map(|choice| choice.label.as_str()).collect();
+    assert_eq!(labels, ["Ein", "Aus"]);
+}
+
 #[test]
 fn the_switch_turns_a_mod_off_and_on_again_in_the_set() {
     let mut switches = oag_game::settings::Mods::default();

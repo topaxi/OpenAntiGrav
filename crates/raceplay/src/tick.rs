@@ -141,6 +141,7 @@ impl Race {
         let four_corner = self.core.sim.world.mode() == Mode::Zone;
         let mag_before: [f32; oag_gameplay::MAX_SHIPS] =
             std::array::from_fn(|slot| self.core.sim.world.ships[slot].physics.mag_lock_blend);
+        let airborne = self.core.sim.airborne_craft();
         for ship in &mut self.core.sim.world.ships {
             ship.physics.on_grid = on_grid;
             ship.physics.released = released;
@@ -427,6 +428,8 @@ impl Race {
         }
 
         self.core.sim.world.tick += 1;
+
+        self.core.sim.follow_fallen_craft(&airborne);
 
         // Each person-flown slot's own elimination and race rules. The ending
         // below reaches `RaceState::eliminate` for the craft that finished

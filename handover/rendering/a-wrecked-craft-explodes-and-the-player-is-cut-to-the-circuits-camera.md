@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-12-25
+updated: 2026-12-28
 summary: "Wreck: unmeasured deaths by real weapon or wall, the flag and standings, mode-2 spawn spread, other titles"
 categories: [gameplay]
 ---
@@ -28,9 +28,10 @@ Evidence: [ship-wreck-model.md](../../docs/ghidra/functions/psp-pulse-usa/ship-w
   ([particle-system.md](../../docs/ghidra/functions/psp-pulse-usa/particle-system.md)).
 - **Other craft-parented effects** (hull collision sparks and others) ride the same 0.75-row matrices
   and still play at frame scale 1.0: probably the same law, unmeasured (same page).
-- **Camera.** Ours lets go "when the craft is racing again" (chosen). The ten-second hand-over and
-  `Camera_RepickNearSubject_q` are read, not ported. Focus rate `0.4` seen on Venom only (Flash
-  `0.5`, Rapier and Phantom `0.6` read).
+- **Camera.** Ours lets go "when the craft is racing again" (chosen). The ten-second hand-over is
+  read, not ported; the station latch and re-pick have their own thread
+  ([the-wreck-camera-takes-the-crafts-latched-station.md](the-wreck-camera-takes-the-crafts-latched-station.md)).
+  Focus rate `0.4` seen on Venom only (Flash `0.5`, Rapier and Phantom `0.6` read).
 - **Under a wreck** our blob shadow, shield shell and absorb overlays still draw as for a hull. The
   wreck's two authored `Trail` nodes were not looked for in the original's frames. `+0x2c` bit
   `0x1000000` appears on the wreck at state 6, unread.
