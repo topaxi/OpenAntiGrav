@@ -83,7 +83,7 @@ BASELINE: dict[str, int] = {
     "crates/game/src/preview.rs": 1,
     "crates/game/src/settings/render_profile.rs": 5,
     "crates/livery/src/absorb.rs": 1,
-    "crates/livery/src/entry.rs": 2,
+    "crates/livery/src/entry.rs": 1,
     "crates/livery/src/shield.rs": 1,
     "crates/livery/src/ship_skin.rs": 1,
     "crates/livery/src/wreck.rs": 1,

@@ -124,7 +124,7 @@ pub struct Livery {
     /// Per team for the reason [`Self::boost`] is, and more so: the shell is
     /// modelled to the hull it wraps, so one team's around another's would sit
     /// inside the fuselage in places and outside it in others. See
-    /// [`crate::race::shield_entry_names`].
+    /// [`oag_pulse::race::shield_entry_names`].
     pub shield: Option<Model>,
     /// The `ShieldColour` the shell's own material authors: the colour the
     /// raised shield settles to. `None` where the shell is not an `.rcsmodel`
@@ -331,7 +331,7 @@ fn forced_paint<'a>(forced_skins: &'a [(String, String)], team: &str) -> Paint<'
 /// The player's `hull_variant` also reaches **every** slot's shield shell, as
 /// `team_model`: the original's `ShipShield_Construct` reads the `FE_TeamModel`
 /// registry value itself, so a Concept player's field all raises `extrashield`.
-/// See [`crate::race::shield_entry_names`].
+/// See [`oag_pulse::race::shield_entry_names`].
 ///
 /// `skin` is the *other* half of that axis and lands on slot 0 (and a seated
 /// slot) for the same reason: a `PI_ModelSkin`'s own `.dat`, already resolved to an archive entry
@@ -743,7 +743,7 @@ fn one(
             // per-team `shipshield.vex` with its geometry in the `.rcsmodel`
             // beside it, under the same stem Pulse uses, for all eight teams and
             // Zone. `shell` takes the same external-geometry branch this hull
-            // just took. See `crate::race::shield_entry_names`.
+            // just took. See `oag_pulse::race::shield_entry_names`.
             shield_colour: shield.as_ref().and_then(|(_, colour)| *colour),
             shield: shield.map(|(model, _)| model),
             engine_light,
