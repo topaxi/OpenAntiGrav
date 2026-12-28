@@ -223,6 +223,9 @@ in turn, eight craft on the autopilot, everything drawn on every lap, figures in
 `result-menu.txt`, then the menu. `quick.txt` is then renamed to `quick-done.txt`, so the next
 start is a player's, on the launcher.
 
+Pure's boot notice about saving comes before the menu (`docs/ui/save-notice.md`, "Pure's boot
+notice"). A run with a `quick.txt` skips it unless the file holds the word `notice`.
+
 Records and settings are written on a thread of their own, one write at a time, under the
 desktop's save notice (`docs/ui/save-notice.md`, "The consoles"). For a test `quick.txt` takes
 `saveslow=<ms>` (each write waits that long first), `savefail` or

@@ -31,6 +31,7 @@ use n3ds_drive::saving;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
 use n3ds_drive::variants::Variants;
+use n3ds_drive::warning::BootWarning;
 use oag_core::buttons::{Button, Input};
 use oag_raceplay::front::options::{Options, Unwritten};
 use oag_raceplay::front::tuning::{self, Tuning};
@@ -166,6 +167,8 @@ pub struct Front {
     legend: Option<NavigationLegend>,
     /// The name and tag, and the prompt open for one of them.
     naming: Naming,
+    /// The boot notice about saving, up before the first menu until cross.
+    warning: Option<BootWarning>,
     /// Whether START was down on the last frame a prompt was open.
     start_held: bool,
     screen: Screen,
@@ -224,6 +227,7 @@ impl Front {
             prompts: _,
             names,
             pause_screens,
+            warning,
         } = shell::load(
             source,
             support,
@@ -334,6 +338,11 @@ impl Front {
             variants: Variants::read(source, title, std::boxed::Box::new(|_, _| true)).ok(),
             legend,
             naming,
+            // A `quick.txt` run is unattended unless it asks for the notice.
+            warning: BootWarning::new(
+                warning.as_ref(),
+                crate::script::attended() || crate::has_word("notice"),
+            ),
             start_held: false,
             screen: Screen::default(),
             campaign: None,
@@ -538,6 +547,12 @@ impl Front {
         };
         self.naming.set_back(back);
         self.skin.tick_pulse(1.0 / 60.0);
+        if let Some(warning) = &mut self.warning {
+            if warning.update(input) {
+                self.warning = None;
+            }
+            return None;
+        }
         let free = !self.naming.is_open() && self.reading.is_none() && !self.opening();
         let roles = oag_ui::roles::Roles {
             back,
@@ -862,6 +877,10 @@ impl Front {
     /// Draws the page into the frame being built.
     #[inline(never)]
     pub fn draw(&mut self) {
+        if self.warning.is_some() {
+            self.draw_warning();
+            return;
+        }
         if let Some(reader) = &self.reading {
             let list = reader.draw();
             self.paint(&list);
@@ -1102,7 +1121,24 @@ impl Front {
         self.paint(&list);
     }
 
+    /// The boot notice, which SCREEN SIZE leaves alone as on the desktop.
+    #[inline(never)]
+    fn draw_warning(&mut self) {
+        let Some(warning) = &self.warning else {
+            return;
+        };
+        let list = warning.list(&self.strings, self.skin.space().size.0);
+        let ticks = warning.ticks();
+        self.paint_scaled(&list, 1.0);
+        saver::paint_boot_icon(ticks);
+    }
+
     fn paint(&mut self, list: &[Draw]) {
+        let scale = self.settings.options.screen_scale(self.offer.title());
+        self.paint_scaled(list, scale);
+    }
+
+    fn paint_scaled(&mut self, list: &[Draw], scale: f32) {
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
@@ -1114,7 +1150,6 @@ impl Front {
             Substitution::none()
         };
         let space = self.skin.space();
-        let scale = self.settings.options.screen_scale(self.offer.title());
         let mut list = list.to_vec();
         list.extend(saver::question(&self.skin));
         self.footer = saving::footer_of(&list);

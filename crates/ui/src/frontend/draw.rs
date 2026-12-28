@@ -615,17 +615,12 @@ impl Frontend {
     /// black this build clears to. Which screen - if any - is the title's own
     /// table's answer, not a probe.
     fn insert_backdrop_parent_fills(&self, out: &mut Vec<Draw>) {
-        let Some(parent) = self
-            .backdrop_parent
-            .and_then(|name| self.screens.by_name(name))
-        else {
-            return;
-        };
-        for fill in &parent.fills {
-            out.push(Draw::Fill {
-                rect: self.fill_rect(fill),
-                color: argb_to_rgba(fill.color),
-            });
+        if let Some(name) = self.backdrop_parent {
+            out.extend(crate::storage_warning::screen_fills(
+                &self.screens,
+                name,
+                self.space.size,
+            ));
         }
     }
 
@@ -634,12 +629,7 @@ impl Frontend {
     /// every colour-only `Image` measured without one actually wants. See
     /// [`crate::screen::Fill::width`].
     fn fill_rect(&self, fill: &crate::screen::Fill) -> [f32; 4] {
-        [
-            fill.x,
-            fill.y,
-            fill.width.unwrap_or(self.space.size.0),
-            fill.height.unwrap_or(self.space.size.1),
-        ]
+        fill.rect(self.space.size)
     }
 
     /// The frame counter `--overlay` puts over a movie leg.
