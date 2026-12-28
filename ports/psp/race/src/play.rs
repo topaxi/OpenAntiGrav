@@ -83,13 +83,14 @@ pub(crate) fn menu(report: &mut Report) {
         }
     };
     let after = free();
-    report.say(format!(
+    let loaded = format!(
         "menu loaded in {} ms; pages {} B; free: largest {} total {} B",
         now().wrapping_sub(began) / 1000,
         front.bytes(),
         after.0,
         after.1
-    ));
+    );
+    report.say(loaded.clone());
     report.save();
     saver::begin(&source, front.title());
     match music::open(&source) {
@@ -138,8 +139,9 @@ pub(crate) fn menu(report: &mut Report) {
             dealer.start(&mut choice, clock());
             (choice, power)
         };
-        let picked =
-            next.or_else(|| show(report, &mut front, &mut idle, (&source, &mut film)).map(dealt));
+        let picked = next.or_else(|| {
+            show(report, &mut front, &mut idle, (&source, &loaded, &mut film)).map(dealt)
+        });
         let Some((mut choice, power)) = picked else {
             music::stop();
             return;
@@ -178,7 +180,7 @@ fn show(
     report: &mut Report,
     front: &mut front::Front,
     idle: &mut u32,
-    (source, kept): (&str, &mut Option<Player>),
+    (source, loaded, kept): (&str, &str, &mut Option<Player>),
 ) -> Option<(Choice, Power)> {
     let mut screen = gu::Gpu::new();
     screen.vsync = true;
@@ -246,8 +248,10 @@ fn show(
         present(&mut screen, front, &mut film, report);
         if frame == MEASURED {
             let rate = say_rate(report, now().wrapping_sub(began));
-            if let Some(film) = &film {
-                film_report(&[rate, film.figures(), music::figures()]);
+            // One visit's figures, read off the card after a start from it.
+            if front.film_at().is_some() {
+                let figures = film.as_ref().map(film::Film::figures).unwrap_or_default();
+                film_report(&[loaded.into(), rate, figures, music::figures()]);
             }
         }
         if front.opening() {
@@ -325,7 +329,6 @@ fn present(
     let playing = film.as_mut().map(film::Film::tick);
     if let Some(Err(why)) = &playing {
         no_film(report, why);
-        *film = None;
     }
     front.set_film(matches!(playing, Some(Ok(true))));
     screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);

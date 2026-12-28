@@ -171,18 +171,28 @@ second. The port plays it through the firmware's decoder (`sceMpeg`, modules `Av
   or by the one queued. A decode that falls behind shows fewer pictures; no page waits for it.
 - The still stays until the first picture is out. The draw list's `Draw::Video` is drawn by
   the port as 32-texel strips; the quads that lie under it are left out.
-- A race gets back what the film took: the thread is joined (with an end to the wait), the
-  memory freed and `AvMpegBase` unloaded. `AvCodec` stays for the music.
+- Every call into the video firmware is the film thread's, from the modules' load to their
+  unload, so no page waits in one. A thread silent for 3 s of menu pages, or without a first
+  picture after 10 s, is given up: the still comes back and one line says why, with the step
+  it was in. Such a thread keeps its memory and module, and no other film starts.
+- A race gets back what the film took: the thread unloads `AvMpegBase` and is joined (2 s at
+  most), and the memory is freed. `AvCodec` stays for the music.
 - **The one difference from the desktop:** back from a race the film resumes at the key
   picture at or before the place kept, visibly, rather than at the place itself. The
   film has five key pictures and no entry map (`docs/formats/pmf.md`, "Starting a film part
   way"), and reaching the exact picture would decode up to 63 pictures unseen at menu start.
-- Over PSPLINK, or where anything fails, the still stays and `result.txt` says why. HOME
+- Over PSPLINK, or where anything fails, the still stays and `result-menu.txt` says why. HOME
   leaves the thread running, as it does the music's.
 
-On leaving a menu visit `result.txt` gets `film: first picture after N ms, from picture P;
-decoded D, shown S, skipped K; decode mean M us, worst W us` and the free memory before, with
-and after the film.
+It plays in the emulator and is not yet timed on a real PSP. After 600 pictures of a menu
+visit, and again on leaving it, `result-menu.txt` gets the menu load time, the menu's pictures
+a second, `film: read, key pictures, first picture, decoded, shown, skipped, decode mean,
+worst` and the music's underruns.
+
+A separate thread does not cover a firmware call that hangs holding a kernel, module manager,
+card or Media Engine lock, which could still stall the music or the card, nor a crash inside
+the decoder. The test words `filmhangload`, `filmhangdecode` and `filmslow` inject a load that
+never returns, a decode that never returns and 200 ms a picture.
 
 ### `psp` in `std`'s own lists, from a clean toolchain
 

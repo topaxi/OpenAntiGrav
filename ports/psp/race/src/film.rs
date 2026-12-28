@@ -2,7 +2,9 @@
 //! on a thread of its own (`ports/psp/README.md`, "The menu film").
 //!
 //! The main thread allocates everything, takes the pictures and draws them; the film thread
-//! allocates nothing. A picture's buffer is written only while neither the newest one, the one
+//! allocates nothing and makes every call into the video firmware, from the module's load to
+//! its unload, so that none of them can hold a page. A thread that stops beating is left
+//! behind with what it holds, and the menu keeps the still. A picture's buffer is written only while neither the newest one, the one
 //! the list being built samples, nor the one the queued list samples.
 
 use alloc::alloc::{Layout, alloc, dealloc};
@@ -37,6 +39,13 @@ const RATE: (u64, u64) = (30_000, 1001);
 const MOST_KEYS: usize = 16;
 /// What the thread is given to end in, microseconds.
 const JOIN: u32 = 2_000_000;
+/// Seconds of menu pages without a beat before the thread is given up, and without a first
+/// picture before the still is kept.
+const SILENT: f64 = 3.0;
+const NO_PICTURE: f64 = 10.0;
+/// What a ring of [`PACKETS`] and the decoder ask for; the thread checks them.
+const RING_BYTES: usize = PACKETS * (PACKET + 104);
+const MPEG_BYTES: usize = 0x1_0000;
 
 static STOP: AtomicBool = AtomicBool::new(false);
 /// The buffer of the newest picture, the one the list being built samples and the one the queued
@@ -61,8 +70,18 @@ static DECODE_WORST: AtomicU32 = AtomicU32::new(0);
 /// Microseconds the film's one read from the card took, and the search for its key pictures.
 static READ_TOOK: AtomicU32 = AtomicU32::new(0);
 static SCAN_TOOK: AtomicU32 = AtomicU32::new(0);
+/// Counted up by the thread between calls, and the step it is in.
+static BEAT: AtomicU32 = AtomicU32::new(0);
+static STAGE: AtomicUsize = AtomicUsize::new(0);
+/// A thread was left behind: its memory and state stay its own, so no other film starts.
+static ABANDONED: AtomicBool = AtomicBool::new(false);
+/// The fault a test word asks for.
+static FAULT: AtomicUsize = AtomicUsize::new(0);
+const HANG_AT_LOAD: usize = 1;
+const HANG_DECODING: usize = 2;
+const SLOW: usize = 3;
 
-const STEPS: [&str; 11] = [
+const STEPS: [&str; 13] = [
     "",
     "open",
     "read",
@@ -74,6 +93,8 @@ const STEPS: [&str; 11] = [
     "es buffer",
     "no data",
     "decode",
+    "module",
+    "sizes",
 ];
 
 struct Memory {
@@ -137,11 +158,18 @@ pub(crate) struct Film {
     last: i32,
     spawned: u32,
     first_after_ms: u32,
+    /// The beat last seen, the seconds since it moved, and the seconds without a picture.
+    beat: u32,
+    silent: f64,
+    waiting: f64,
+    /// Gave up: the still is kept, and a `stuck` thread is not waited for.
+    gone: bool,
+    stuck: bool,
 }
 
 impl Film {
-    /// Loads the decoder and starts the film thread on the film at `at` (offset and length in
-    /// the image at `source`), at the key picture at or before the `kept` player's frame.
+    /// Starts the film thread on the film at `at` (offset and length in the image at `source`),
+    /// at the key picture at or before the `kept` player's frame.
     pub(crate) fn start(
         source: &str,
         at: (u64, u32),
@@ -154,30 +182,16 @@ impl Film {
         if source.len() >= 256 {
             return Err("no room for the path".into());
         }
-        load_modules()?;
-        let mut film = match Self::spawn(source, at, kept) {
-            Ok(film) => film,
-            Err(why) => {
-                unload_modules();
-                return Err(why);
-            }
-        };
+        if ABANDONED.load(Ordering::Relaxed) {
+            return Err("the last film's thread never ended".into());
+        }
+        let mut film = Self::spawn(source, at, kept)?;
         film.spawned = crate::now();
         film.ticked = film.spawned;
         Ok(film)
     }
 
     fn spawn(source: &str, at: (u64, u32), kept: Option<Player>) -> Result<Self, String> {
-        // SAFETY: reads figures of the loaded library.
-        let (ring_bytes, mpeg_bytes) = unsafe {
-            (
-                sys::sceMpegRingbufferQueryMemSize(PACKETS as i32),
-                sys::sceMpegQueryMemSize(0),
-            )
-        };
-        if ring_bytes <= 0 || mpeg_bytes <= 0 {
-            return Err(format!("sizes {ring_bytes:#x}, {mpeg_bytes:#x}"));
-        }
         let pictures = Memory::new(PICTURE * BUFFERS)?;
         // SAFETY: the pictures are never read or written by the processor afterwards, so no
         // dirty line may be left to overwrite what the decoder stores.
@@ -201,8 +215,8 @@ impl Film {
             film,
             from_frame: kept.as_ref().map_or(0, Player::frame),
             ring,
-            ring_memory: Memory::new(ring_bytes as usize)?,
-            mpeg_memory: Memory::new(mpeg_bytes as usize)?,
+            ring_memory: Memory::new(RING_BYTES)?,
+            mpeg_memory: Memory::new(MPEG_BYTES)?,
             handle: core::ptr::null_mut(),
             au,
             source: Source {
@@ -226,9 +240,18 @@ impl Film {
             &DECODE_WORST,
             &READ_TOOK,
             &SCAN_TOOK,
+            &BEAT,
         ] {
             count.store(0, Ordering::Relaxed);
         }
+        STAGE.store(0, Ordering::Relaxed);
+        let fault = [
+            ("filmhangload", HANG_AT_LOAD),
+            ("filmhangdecode", HANG_DECODING),
+            ("filmslow", SLOW),
+        ];
+        let asked = fault.into_iter().find(|(word, _)| crate::has_word(word));
+        FAULT.store(asked.map_or(0, |(_, fault)| fault), Ordering::Relaxed);
         WANTED.store(1, Ordering::Relaxed);
         FAILED.store(0, Ordering::Relaxed);
         let work = Box::into_raw(work);
@@ -269,24 +292,50 @@ impl Film {
             last: NONE,
             spawned: 0,
             first_after_ms: 0,
+            beat: 0,
+            silent: 0.0,
+            waiting: 0.0,
+            gone: false,
+            stuck: false,
         })
     }
 
     /// Advances the film's clock and picks the picture for the list about to be built. `Ok(true)`
-    /// once there is one; `Err` once the thread has given up.
+    /// once there is one; `Err` once, when the film is given up.
     pub(crate) fn tick(&mut self) -> Result<bool, String> {
-        let step = FAILED.load(Ordering::Acquire);
-        if step != 0 {
-            return Err(format!(
-                "{} {:#x}",
-                STEPS[step.min(STEPS.len() - 1)],
-                CODE.load(Ordering::Relaxed)
-            ));
+        if self.gone {
+            return Ok(false);
         }
         let now = crate::now();
         // A load between two pictures of the menu is not time the film played.
         let seconds = f64::from(now.wrapping_sub(self.ticked).min(100_000)) / 1e6;
         self.ticked = now;
+        let beat = BEAT.load(Ordering::Acquire);
+        self.silent = if beat == self.beat {
+            self.silent + seconds
+        } else {
+            0.0
+        };
+        self.beat = beat;
+        if self.began.is_none() {
+            self.waiting += seconds;
+        }
+        self.stuck = self.silent > SILENT;
+        let step = FAILED.load(Ordering::Acquire);
+        if step != 0 {
+            return Err(self.give_up(format!(
+                "{} {:#x}",
+                STEPS[step.min(STEPS.len() - 1)],
+                CODE.load(Ordering::Relaxed)
+            )));
+        }
+        if self.stuck {
+            let stage = STAGE.load(Ordering::Relaxed);
+            return Err(self.give_up(format!("no answer in {}", STEPS[stage])));
+        }
+        if self.waiting > NO_PICTURE {
+            return Err(self.give_up("no picture".into()));
+        }
         let latest = LATEST.load(Ordering::Acquire);
         CHOSEN.store(latest, Ordering::Release);
         if latest == NONE {
@@ -317,6 +366,13 @@ impl Film {
             }
         }
         Ok(true)
+    }
+
+    fn give_up(&mut self, why: String) -> String {
+        self.gone = true;
+        SHOWING.store(0, Ordering::Relaxed);
+        STOP.store(true, Ordering::Release);
+        why
     }
 
     /// The list built since [`Self::tick`] has been handed to the GE, and the one before it is
@@ -357,12 +413,13 @@ impl Film {
         gu::idle();
         SHOWING.store(0, Ordering::Relaxed);
         STOP.store(true, Ordering::Release);
-        if crate::platform::join_within(self.thread, JOIN) {
+        if !self.stuck && crate::platform::join_within(self.thread, JOIN) {
             // SAFETY: the thread has ended, so the pointer is the only one.
             drop(unsafe { Box::from_raw(self.work) });
-            unload_modules();
+        } else {
+            // A thread that did not end keeps its memory and its module.
+            ABANDONED.store(true, Ordering::Relaxed);
         }
-        // A thread that did not end keeps its memory and its module.
         self.work = core::ptr::null_mut();
     }
 }
@@ -373,16 +430,32 @@ impl Drop for Film {
     }
 }
 
-fn load_modules() -> Result<(), String> {
+fn load_modules() -> bool {
     for module in [sys::Module::AvCodec, sys::Module::AvMpegBase] {
+        stage(11);
         // SAFETY: loads a module of the firmware.
         let code = unsafe { sys::sceUtilityLoadModule(module) };
         // 0x80111102: loaded before.
         if code < 0 && code as u32 != 0x8011_1102 {
-            return Err(format!("decoder module {code:#x}"));
+            fail(11, code);
+            return false;
         }
     }
-    Ok(())
+    true
+}
+
+/// The thread is alive and enters `step`.
+fn stage(step: usize) {
+    STAGE.store(step, Ordering::Relaxed);
+    BEAT.fetch_add(1, Ordering::Release);
+}
+
+/// The injected fault: a call that never returns.
+fn hang() {
+    loop {
+        // SAFETY: sleeps the calling thread.
+        unsafe { sys::sceKernelDelayThread(100_000) };
+    }
 }
 
 /// The music's decoder keeps `AvCodec`.
@@ -511,10 +584,17 @@ unsafe extern "C" fn film_thread(_: usize, argument: *mut c_void) -> i32 {
     let work = unsafe { &mut *(argument.cast::<usize>().read() as *mut Work) };
     // Its own thread's register, as the main thread's.
     crate::mask_float_traps();
-    let began = crate::now();
-    if read(work) {
-        READ_TOOK.store(crate::now().wrapping_sub(began), Ordering::Relaxed);
-        decode(work);
+    stage(11);
+    if FAULT.load(Ordering::Relaxed) == HANG_AT_LOAD {
+        hang();
+    }
+    if load_modules() {
+        let began = crate::now();
+        if read(work) {
+            READ_TOOK.store(crate::now().wrapping_sub(began), Ordering::Relaxed);
+            decode(work);
+        }
+        unload_modules();
     }
     0
 }
@@ -522,6 +602,7 @@ unsafe extern "C" fn film_thread(_: usize, argument: *mut c_void) -> i32 {
 fn read(work: &mut Work) -> bool {
     // SAFETY: a nul ends the path; the film's buffer is as long as what is read into it.
     unsafe {
+        stage(1);
         let file = sys::sceIoOpen(work.path.as_ptr(), sys::IoOpenFlags::RD_ONLY, 0);
         if file.0 < 0 {
             fail(1, file.0);
@@ -530,6 +611,7 @@ fn read(work: &mut Work) -> bool {
         sys::sceIoLseek(file, work.offset as i64, sys::IoWhence::Set);
         let mut got = 0;
         while got < work.film.len() && !STOP.load(Ordering::Acquire) {
+            stage(2);
             let wanted = (work.film.len() - got).min(CHUNK);
             let read = sys::sceIoRead(file, work.film.as_mut_ptr().add(got).cast(), wanted as u32);
             if read <= 0 {
@@ -574,6 +656,7 @@ fn start_at(work: &mut Work) -> Option<(usize, usize)> {
 }
 
 fn decode(work: &mut Work) {
+    stage(3);
     let began = crate::now();
     let Some((frame, _)) = start_at(work) else {
         fail(3, 0);
@@ -584,6 +667,14 @@ fn decode(work: &mut Work) {
     // SAFETY: the sizes of the memory are what the library asked for; the handle is the word
     // `Work` holds, which the crate's type names by its address.
     unsafe {
+        stage(12);
+        let ring = sys::sceMpegRingbufferQueryMemSize(PACKETS as i32);
+        let mpeg = sys::sceMpegQueryMemSize(0);
+        if !(1..=RING_BYTES as i32).contains(&ring) || !(1..=MPEG_BYTES as i32).contains(&mpeg) {
+            fail(12, ring.max(mpeg));
+            return;
+        }
+        stage(4);
         let code = sys::sceMpegInit();
         if code != 0 {
             fail(4, code);
@@ -597,6 +688,7 @@ fn decode(work: &mut Work) {
 unsafe fn decode_with(work: &mut Work) {
     // SAFETY: as `decode`.
     unsafe {
+        stage(5);
         let code = sys::sceMpegRingbufferConstruct(
             &mut work.ring,
             PACKETS as i32,
@@ -609,6 +701,7 @@ unsafe fn decode_with(work: &mut Work) {
             fail(5, code);
             return;
         }
+        stage(6);
         let handle: sys::SceMpeg = core::mem::transmute(&raw mut work.handle);
         let code = sys::sceMpegCreate(
             handle,
@@ -632,11 +725,13 @@ unsafe fn decode_with(work: &mut Work) {
 unsafe fn play(work: &mut Work, handle: sys::SceMpeg) {
     // SAFETY: as `decode`; the decoder is one thread's.
     unsafe {
+        stage(7);
         let stream = sys::sceMpegRegistStream(handle, 0, 0);
         if core::mem::transmute::<sys::SceMpegStream, usize>(stream) == 0 {
             fail(7, 0);
             return;
         }
+        stage(8);
         let es = sys::sceMpegMallocAvcEsBuf(handle);
         if es.is_null() {
             fail(8, 0);
@@ -666,6 +761,7 @@ unsafe fn pictures(work: &mut Work, handle: sys::SceMpeg, stream: sys::SceMpegSt
     // SAFETY: as `decode`.
     unsafe {
         while !STOP.load(Ordering::Acquire) {
+            stage(10);
             if LATEST.load(Ordering::Relaxed) != NONE
                 && DECODED.load(Ordering::Relaxed) >= WANTED.load(Ordering::Acquire)
             {
@@ -700,6 +796,13 @@ unsafe fn pictures(work: &mut Work, handle: sys::SceMpeg, stream: sys::SceMpegSt
             let mut picture = work.pictures.at.add(into as usize * PICTURE);
             let mut got = 0;
             let began = sys::sceKernelGetSystemTimeLow();
+            match FAULT.load(Ordering::Relaxed) {
+                HANG_DECODING if DECODED.load(Ordering::Relaxed) >= 30 => hang(),
+                SLOW => {
+                    sys::sceKernelDelayThread(200_000);
+                }
+                _ => {}
+            }
             let code = sys::sceMpegAvcDecode(
                 handle,
                 &mut work.au,
