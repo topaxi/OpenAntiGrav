@@ -1456,17 +1456,20 @@ HD's team files author no `headtilt`, and HD, Omega and 2048 do not need one: ea
 `side * (lean * 0.5)` off the up with the `0.5` a literal. Wired as
 `oag_title::CraftLaws::cockpit_lean_tilt`, for both CHASE CAMERA settings.
 
-- **HD/Fury** (`0x000d6340`, confidence **92**): the side vector is `ship+0x62a4` (the hull's
+- **HD/Fury** (`0x000d6340`, confidence **85**): the side vector is `ship+0x62a4` (the hull's
   left), the lean `ship+0x6a44`, the `0.5` from TOC `-0x49d4` (`0x000d6700`), the subtraction
   at `0x000d67ac`..`0x000d67bc`. A running RPCS3 (Talon's Junction, Time Trial start, the
   profile's `CameraP1` compare pointed at `OPT_FAR` so the cockpit rig runs) rolls the view
   about 45 degrees at a full stick held at a standstill (lean +-2.09), in the direction
-  ours does, both ways (2026-12-28). Read from screenshots, not the camera's up vector.
+  ours does, both ways (2026-12-28). Direction and rough size only: judged by eye from screenshots, not the camera's up vector,
+  with ours on another craft and position.
 - **2048** (`Ship_UpdateInternalCamera` `0x811be2b0`, `0x811be92c`..`0x811be948`, 80): ported,
   the same form on lean `ship+0x6084` and side `*(ship+0x58f4)` row three. The original skips
   it while a per-player setting word `[0x818a5008 + player*0x144 + 0x8c]` is `2`; what that
   word means is not read, and ours does not reproduce it.
 - **Omega** (`FUN_01322fd0`, 80): ported, the same literal. Its skip condition was not checked.
+
+The lean's sign on 2048 and Omega is from static reading only; neither was checked running.
 
 The tripod rows at `entity+0xa0` are stored mirrored in `z` against the body's rows
 (the tripod's yaw is minus the body's, to 0.1 degree at rest), which is why a naive
