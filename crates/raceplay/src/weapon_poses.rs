@@ -148,6 +148,13 @@ impl Race {
         self.projectile_model_matrices(oag_tables::weapons::Weapon::Rocket)
     }
 
+    /// Where each live Cannon round is and how it is turned, for the model draw of a title
+    /// whose round is its `WeaponModels::cannon` model for its whole flight.
+    #[must_use]
+    pub fn cannon_round_model_matrices(&self) -> Vec<Mat4> {
+        self.projectile_model_matrices(oag_tables::weapons::Weapon::Cannon)
+    }
+
     /// Where each live mine is and how it is turned, for the model draw: a laid mine carries no
     /// velocity, so [`Self::projectile_model_matrices`] poses it by [`laid`].
     #[must_use]

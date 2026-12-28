@@ -190,6 +190,8 @@ mod bomb_blast;
 mod breadcrumbs;
 mod camera;
 pub mod campaign;
+#[cfg(feature = "fx")]
+pub mod cannon_quads;
 pub mod catalogue;
 #[cfg(feature = "view")]
 pub mod catch_up;

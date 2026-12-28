@@ -191,12 +191,17 @@ packer: take all of them from one build of it.
 The races hand out weapons, as the desktop's do: SQUARE fires, CIRCLE absorbs, TRIANGLE looks
 back, CROSS accelerates. Rockets in flight and laid Mines and Bombs are drawn as models where the
 race says they stand (`race/src/weapons.rs`, `oag_raceplay`'s `weapon_poses`), from the packs in
-the first race and from the disc in the second. Not drawn: their flares, smoke and blasts, Cannon
-rounds, beams and the shield's shell. Both races draw the circuit's speed pads and weapon pads in
+the first race and from the disc in the second. A Cannon round is its own model, its bolt streak
+and its muzzle flash (`oag_raceplay::cannon_quads`), and its wall sparks are a particle effect.
+Flares, smoke, blasts, the LeachBeam's beam and the shield's shell are drawn too, for Pulse only
+(see above). Not drawn: the hull's absorb and LeachBeam overlay, the hull's shine pass, the boost
+plume, the missile lock reticle and the Quake's road ripple. Both races draw the circuit's speed pads and weapon pads in
 the race's colours (`race/src/pads.rs`).
 
 For a test run `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
-`give=<weapon>`, `again=<times>` (restarts a race a few seconds in), `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks), `back` (the rear view), and
+`give=<weapon>`, `again=<times>` (restarts a race a few seconds in), `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks; a Cannon never fires on it), `fire-held` (SQUARE held),
+`hold` (CROSS held and no autopilot, since the autopilot ignores the triggers),
+`arm=<slot>:<weapon>` (that craft is given the weapon again and again), `back` (the rear view), and
 `noweapons` for a race without them, to measure what they cost (both result files say which
 it was), and `console` to hold 5 MB from the start: a real PSP has that much less free than
 PPSSPP gives, so a whole sitting in PPSSPP is run with it.

@@ -1,6 +1,6 @@
-//! The Rockets in flight and the Mines and Bombs laid, as models of their own where the race
-//! says they stand (`oag_raceplay`'s `weapon_poses`), moving on the race's clock. The first
-//! race takes them from the converter's packs, the second from the disc.
+//! The Rockets and Cannon rounds in flight and the Mines and Bombs laid, as models of their
+//! own where the race says they stand (`oag_raceplay`'s `weapon_poses`), moving on the race's
+//! clock. The first race takes them from the converter's packs, the second from the disc.
 
 use alloc::vec::Vec;
 
@@ -12,7 +12,7 @@ use crate::scene::Weight;
 use crate::{camera, disc, gu, moving, scene};
 
 /// In the order of the models [`seen`] asks the race for.
-const NAMES: [&str; 3] = ["rocket", "mine", "bomb"];
+const NAMES: [&str; 4] = ["rocket", "mine", "bomb", "cannon"];
 
 /// One weapon model in view.
 pub struct Standing {
@@ -62,14 +62,14 @@ impl Models {
         }))
     }
 
-    /// The three models of `title` out of `source`.
+    /// The models of `title` out of `source`.
     pub fn disc(
         source: &str,
         title: &oag_title::Title,
         mut say: impl FnMut(std::string::String),
     ) -> Self {
         let table = title.weapon_models;
-        let entries = [table.rocket, table.mine, table.bomb];
+        let entries = [table.rocket, table.mine, table.bomb, table.cannon];
         let mut kinds: [Option<disc::Circuit>; NAMES.len()] = Default::default();
         for (at, entry) in entries.into_iter().enumerate() {
             let Some(entry) = entry else { continue };
@@ -117,6 +117,7 @@ impl Models {
             race.rocket_model_matrices(),
             race.mine_model_matrices(),
             race.bomb_model_matrices(),
+            race.cannon_round_model_matrices(),
         ];
         let mut seen = Vec::new();
         for (kind, models) in placed.into_iter().enumerate() {

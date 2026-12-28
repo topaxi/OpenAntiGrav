@@ -9,7 +9,7 @@ use oag_console_pack as pack;
 use oag_fx::exhaust::{FlareTexture, TrailHead, TrailLaw, TrailVertex};
 use oag_fx::psys;
 use oag_mesh::mesh::GpuVertex;
-use oag_raceplay::Race;
+use oag_raceplay::{Race, cannon_quads};
 use oag_raceplay::weapon_fx::placed::{self, Camera, Quads};
 
 use crate::gpu;
@@ -38,6 +38,8 @@ enum Which {
     Ribbon,
     Sheet,
     Beam,
+    Bolt,
+    Flash,
     /// A colour over the whole screen.
     Wash,
 }
@@ -60,6 +62,9 @@ pub struct Flame {
     ribbon: Option<gpu::Texture>,
     particles: Option<Particles>,
     beam: Option<gpu::Texture>,
+    /// The Cannon's bolt and muzzle flash textures, and the quads of this picture's rounds.
+    cannon: [Option<gpu::Texture>; 2],
+    rounds: [Vec<GpuVertex>; 2],
     spark: Option<Arc<psys::Effect>>,
     psp_strips: bool,
     ps2: bool,
@@ -76,6 +81,13 @@ pub struct Flame {
 
 /// An RGBA8 picture of power-of-two sides, sampled with wrapping coordinates.
 pub(crate) fn texture(width: u32, height: u32, rgba: &[u8]) -> Option<gpu::Texture> {
+    let mut texture = clamped_texture(width, height, rgba)?;
+    texture.repeat();
+    Some(texture)
+}
+
+/// [`texture`] whose coordinates stop at its edges.
+fn clamped_texture(width: u32, height: u32, rgba: &[u8]) -> Option<gpu::Texture> {
     if !width.is_power_of_two() || !height.is_power_of_two() || width < 8 || height < 8 {
         return None;
     }
@@ -91,9 +103,7 @@ pub(crate) fn texture(width: u32, height: u32, rgba: &[u8]) -> Option<gpu::Textu
             tiled[at * 4..][..4].copy_from_slice(&[p[3], p[2], p[1], p[0]]);
         }
     }
-    let mut texture = gpu::Texture::flat(width as u16, height as u16, gpu::Texels::Rgba8, &tiled)?;
-    texture.repeat();
-    Some(texture)
+    gpu::Texture::flat(width as u16, height as u16, gpu::Texels::Rgba8, &tiled)
 }
 
 /// The sheet tiled, or `None` where the GPU has no room for it.
@@ -127,6 +137,11 @@ impl Flame {
             ribbon: picture(&effects.ribbon),
             particles: effects.sheet.as_ref().and_then(particles),
             beam: picture(&effects.beam),
+            cannon: effects.cannon.each_ref().map(|t| {
+                t.as_ref()
+                    .and_then(|t| clamped_texture(t.width, t.height, &t.rgba))
+            }),
+            rounds: [Vec::new(), Vec::new()],
             spark: effects.spark.clone(),
             psp_strips: effects.psp_strips,
             ps2: effects.ps2_trail,
@@ -214,6 +229,26 @@ impl Flame {
         self.run(Which::Beam, Mix::Add, points);
     }
 
+    /// Each Cannon round's bolt streak, then the muzzle flashes, added to what is drawn.
+    fn lay_cannon(&mut self, race: &Race, camera: &Camera) {
+        let mut rounds = std::mem::take(&mut self.rounds);
+        let [bolt, flash] = &mut rounds;
+        bolt.clear();
+        flash.clear();
+        let sees = cannon_quads::in_view(camera.cone());
+        race.port_cannon_quads(camera.right(), camera.up(), sees, bolt, flash);
+        for (at, (which, list)) in [(Which::Bolt, bolt), (Which::Flash, flash)]
+            .into_iter()
+            .enumerate()
+        {
+            if self.cannon[at].is_some() {
+                let points = list.iter().map(|v| (v.position, v.texcoord, v.colour));
+                self.run(which, Mix::Add, points);
+            }
+        }
+        self.rounds = rounds;
+    }
+
     /// The screen wash of this picture, two triangles over the whole of it.
     fn lay_wash(&mut self, race: &Race) {
         let Some(colour) = race.screen_flash_colour() else {
@@ -249,6 +284,7 @@ impl Flame {
         let (right, up) = (camera.right(), camera.up());
         self.lay_particles(race, camera);
         self.lay_beam(race, camera);
+        self.lay_cannon(race, camera);
         for &slot in seen {
             let Some(nozzle) = race.nozzle_of(slot) else {
                 continue;
@@ -325,6 +361,8 @@ impl Flame {
                 Which::Ribbon => self.ribbon.as_mut(),
                 Which::Sheet => self.particles.as_mut().map(|p| &mut p.texture),
                 Which::Beam => self.beam.as_mut(),
+                Which::Bolt => self.cannon[0].as_mut(),
+                Which::Flash => self.cannon[1].as_mut(),
                 Which::Wash => None,
             };
             let material = pack::Material {
