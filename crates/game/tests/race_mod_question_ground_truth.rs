@@ -47,8 +47,8 @@ fn back_out_of_the_mods_question_declines_it_and_the_host_can_be_chosen_again() 
          select multiplayer_lan; press cross; until page=lan; \
          select lan_join; press cross; until screen=join; until rows=seat(0) within 60; ",
     );
-    // Keyboard Escape, the system Back, and the pad's back button.
-    for back in ["escape", "back", "press circle"] {
+    // Keyboard Escape, the system Back, the pad's back button and a right click.
+    for back in ["escape", "back", "press circle", "draw; click right"] {
         script.push_str(&format!(
             "{ask}; {back}; ticks 30; expect screen=join; expect rows=seat(0); "
         ));
