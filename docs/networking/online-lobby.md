@@ -752,9 +752,10 @@ From here the round trip is about 10 ms.
   lane, plus its certificate keyboard and room stills on this build), with the owner's room settings
   and size. Kick landed in part 11; open there: the other
   sub-pages Omega has beyond the list (part 9 lists which of them are settings and are done).
-- **EU and USA pressings of one platform's title are not told apart before the race** (the
-  same rule as LAN); the tick-0 hash catches them: that seat is refused, and at the join timeout the
-  race starts without it, or fails when nobody else loaded.
+- **Two pressings of one platform's title are not told apart before the race** (the same rule as
+  LAN). A seat whose circuit differs follows the host ("Two pressings of a disc race together");
+  one whose tick-0 rules differ is still refused, and at the join timeout the race starts without
+  it, or fails when nobody else loaded.
 - **A seat whose link goes while the others load** holds them for 10 s (`LEFT_WHILE_LOADING`),
   counted from when it is all that holds the start; a returning game takes the seat back in that
   time. A seat nobody came to, or still loading, keeps the join timeout. A killed game's link is
@@ -1875,18 +1876,86 @@ On the race port:
   everyone in it. The owner can remove them beforehand.
 
 
-### Two pressings of a disc race together (measured 2026-12-17)
+### Two pressings of a disc race together
 
 A lobby compares title, platform and build, not the pressing, so a player with the USA disc
-joins a lobby serving the EU one. They race alike: on Pulse PSP and Pure PSP both pressings
-offer the same circuits, ships and classes, and every race of every offered circuit in every
-class (eight people on the autopilot, weapons on, 1,800 ticks: 96 races on Pulse, 60 on Pure)
-gave the same state hash at every tick from either disc. Nothing is wired, and `Edition` needs
-nothing. Re-run with `OAG_SWEEP=1` on
+joins a lobby serving the EU one. **The measured EU and USA discs race alike**: on Pulse PSP and
+Pure PSP both offer the same circuits, ships and classes, and every race of every offered circuit
+in every class (eight people on the autopilot, weapons on, 1,800 ticks: 96 races on Pulse, 60 on
+Pure) gave the same state hash at every tick from either disc. Re-run with `OAG_SWEEP=1` on
 `extract_ground_truth::pulse_psp_eu_and_usa_race_alike_on_the_first_circuit` and
 `pure_psp_eu_and_usa_race_alike_with_a_full_grid_of_people` (`just test-data` runs three races
 of Pulse's and one of Pure's). Not measured: a pressing this project has one of (Pulse PS2, HD,
 2048, Omega).
+
+#### A disc whose circuit differs follows the host (2026-12-28)
+
+Pure's USA 1.04 disc does not race like the 2.00 one everywhere. Of the loaded data the
+simulation reads, 2.00 differs from 1.04 on four of the twelve circuits and from the EU disc on
+none:
+
+| Circuit | What differs from 1.04 |
+| --- | --- |
+| Modesto Heights | racing line, speed pads (two swap places) |
+| Blue Ridge | racing line |
+| Sinucit | speed pads, weapon pads (the last float bit) |
+| Sebenco Climb | collision (vertices up to about 3 units) |
+
+The four Zone circuits read alike, so a Zone race never follows. Before this, a 1.04 client on
+Sebenco ended about 1,000 units from the server's race with another finishing board.
+
+The server's welcome carries `circuit` (`RaceSim::circuit_hash` of its own loaded copy) and
+`rules`. A seat whose own `circuit` differs says `follows` when it is ready, is checked against
+`rules` at tick 0 instead of the state hash, and is sent the server's state each tick, which it
+adopts as a seat of a room of two titles does (ADR-0137, ADR-0130). Seats with equal data get no
+extra traffic. A follower costs about 1,300 to 1,540 bytes a tick. It is refused, with the
+"another pressing" sentence, when the room races mods, because the sent state carries no module
+state. `circuit_hash` is computed once at load and not during a race: in a release build 19 ms on
+Pure's largest circuit, 26 ms on Pulse PSP's, 34 ms on HD's, 52 ms on 2048's and 53 ms on
+Omega's.
+
+Measured over loopback, one 2.00 and one 1.04 client on a 2.00 server, one-way latency half of
+the figure (`pressings_ground_truth`): Modesto, Blue Ridge and Sebenco finish with the confirmed
+craft positions and the finish board equal to the server's. A one-off sweep of the same day ran
+all four differing circuits in Single Race and Eliminator (four classes, two seeds) and in Time
+Trial and Speed Lap (VENOM, two seeds) without a refused state or a confirmed difference. What a
+follower sees jump, a frame,
+against a 2.00 client in the same run:
+
+| Latency | Own craft, largest (frames over 1 unit) | Others, largest (frames over 1 unit) |
+| --- | --- | --- |
+| 60 ms, same copy | 1.95 (1 of 9,723) | 1.21 (2 of 68,061) |
+| 60 ms, follower | 0.74 (0) | 4.20 (121) |
+| 150 ms, same copy | 0.60 (0) | 4.16 (4) |
+| 150 ms, follower | 0.62 (0) | 7.78 (89) |
+
+The own craft does not hop. Other craft jump more often than on an equal copy: 1.1 frames a
+minute an opponent move more than 2 units at 60 ms and 1.4 at 150 ms, against 0 and 0.05. The
+correction glide covers only people's craft (`Race::reconcile`), and a follower's opponents are
+corrected too.
+
+**Who follows.** A LAN host and a race on the project's own server are followed whenever the
+circuit differs. A race an online lobby gave to a player host is followed only when the host's
+value is in the title's table of copies that releases have (`oag_title::Title::pressing_circuits`:
+Pure's four circuits above, both values; `pressings_ground_truth` recomputes it from the discs).
+Any other value takes the ordinary path: the mismatch is counted and reported. A game that came
+back to its race from its record keeps no host key and follows as for a server.
+
+A follower adopts whatever the host sends, and never counts a mismatch. Its recording carries the
+states (ADR-0131), so it plays back on the machine that made it.
+
+With the original AI driver (offline only; network races never fly it) Blue Ridge does drift
+between the two discs: the hash parts after 1,100 to 1,500 ticks, craft end up 600 to 700 units
+apart and the finishing boards differ.
+
+#### What the referee cannot police
+
+A re-simulation on another copy of the circuit is another race, so a report whose proof names a
+value of the table that the lobby's own copy does not have is not checkable: no strike, and that
+verdict costs a host nothing. Any other value is judged as before.
+
+The limit that stays: on those four circuits a player host can claim the other release's value.
+A seat then follows what it sends and reports nothing, and a report made otherwise is not judged.
 
 **Plain HD and HD Fury race alike too** (measured 2026-12-17): the PSN install `NPEA00057` without
 Fury against the Fury disc. Every circuit (16 of the disc's 28), team (12) and speed class the

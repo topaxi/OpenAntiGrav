@@ -104,6 +104,8 @@ pub struct Seat {
     link: Box<dyn Link>,
     name: String,
     ready: bool,
+    /// Its copy of the circuit differs from this one's: it takes the race's state.
+    follows: bool,
     /// Inputs that arrived for ticks not yet run, by tick.
     inputs: BTreeMap<u32, Held>,
     /// The signed datagram (encoded) each of [`Self::inputs`] came in, in a player-hosted race.
@@ -178,6 +180,10 @@ pub struct Host {
     race: Box<Race>,
     params: RaceParams,
     fingerprint: u64,
+    /// `RaceSim::circuit_hash` and `RaceSim::rules_hash`, for a client whose copy of the
+    /// circuit differs.
+    circuit: u64,
+    rules: u64,
     seats: Vec<Option<Seat>>,
     joining: Vec<(Box<dyn Link>, Instant)>,
     hello_timeout: Duration,
@@ -266,12 +272,16 @@ impl Host {
         // process that says nothing for `QUIET_TIMEOUT` is stopped as hung. Here it is still
         // loading, which has its own, long limit.
         race.core.ensure_speed_plans();
+        let circuit = race.core.sim.circuit_hash();
+        let rules = race.core.sim.rules_hash();
         let vacant = params.series.as_ref().map_or(0, |series| series.absent);
         let people = usize::from(params.people).clamp(1, MAX_PLAYERS);
         Self {
             race,
             params,
             fingerprint,
+            circuit,
+            rules,
             seats: (0..people).map(|_| None).collect(),
             joining: Vec::new(),
             hello_timeout: HELLO_TIMEOUT,
@@ -307,7 +317,7 @@ impl Host {
         self.fair = Some(Fair {
             key,
             params,
-            chain: crate::fair::Chain::new(&params, self.fingerprint),
+            chain: crate::fair::Chain::new(&params, self.fingerprint, self.circuit),
             seat_keys,
             ledger,
         });
@@ -510,7 +520,8 @@ impl Host {
     pub fn poll(&mut self) {
         self.poll_joining();
         let next = self.tick_number();
-        let fingerprint = self.fingerprint;
+        let (fingerprint, rules) = (self.fingerprint, self.rules);
+        let mixed = crate::race::mixed(&self.params);
         let racing = self.phase == Phase::Racing;
         let over = self.phase == Phase::Over;
         for (slot, seat) in self.seats.iter_mut().enumerate() {
@@ -527,12 +538,21 @@ impl Host {
                 match message {
                     Ok(Control::Ready {
                         fingerprint: theirs,
-                    }) if theirs == fingerprint => {
+                        follows,
+                    }) if theirs == if follows { rules } else { fingerprint } => {
                         // Once: a client may say it again as often as it likes.
                         if !seat.ready {
                             log::info!("net: seat {slot} ({}) is ready", seat.name);
                         }
                         seat.ready = true;
+                        if follows && !seat.follows {
+                            log::info!(
+                                "net: seat {slot} ({}) has another copy of the circuit: it takes \
+                                 the race's state",
+                                seat.name
+                            );
+                        }
+                        seat.follows = follows;
                         if racing {
                             self.stirred_at = next;
                             seat.catching_up = true;
@@ -545,7 +565,9 @@ impl Host {
                     }
                     Ok(Control::Ready {
                         fingerprint: theirs,
+                        follows,
                     }) => {
+                        let fingerprint = if follows { rules } else { fingerprint };
                         let reason = sentences::start_state_differs(
                             format!("{theirs:#018x}"),
                             format!("{fingerprint:#018x}"),
@@ -561,7 +583,7 @@ impl Host {
                     Ok(Control::Resend { from }) => {
                         seat.resent = Some(Instant::now());
                         send_from(seat.link.as_mut(), &self.history, from as usize);
-                        if let Some(state) = &self.state {
+                        if let Some(state) = self.state.as_ref().filter(|_| mixed || seat.follows) {
                             seat.link.send_control(&Control::State(state.clone()));
                         }
                     }
@@ -753,6 +775,8 @@ impl Host {
                     seat: u8::try_from(slot).unwrap_or(0),
                     params: self.params.clone(),
                     fingerprint: self.fingerprint,
+                    circuit: self.circuit,
+                    rules: self.rules,
                 });
                 self.seats[slot] = Some(Seat {
                     link,
@@ -768,6 +792,7 @@ impl Host {
                     left_at: None,
                     heard: Instant::now(),
                     catching_up: false,
+                    follows: false,
                     resent: None,
                     heard_end: false,
                     log: LogLimit::default(),
@@ -825,6 +850,8 @@ impl Host {
             seat: u8::try_from(slot).unwrap_or(0),
             params: self.params.clone(),
             fingerprint: self.fingerprint,
+            circuit: self.circuit,
+            rules: self.rules,
         });
         seat.link = link;
         seat.left = None;
@@ -914,14 +941,14 @@ impl Host {
             inputs: applied,
             retired,
         });
-        if crate::race::mixed(&self.params) {
-            self.state = Some(State {
-                tick: self.tick_number(),
-                part: 0,
-                parts: 1,
-                bytes: self.race.core.sim.server_state(),
-            });
-        }
+        let wanted = crate::race::mixed(&self.params)
+            || self.seats.iter().flatten().any(|seat| seat.follows);
+        self.state = wanted.then(|| State {
+            tick: self.tick_number(),
+            part: 0,
+            parts: 1,
+            bytes: self.race.core.sim.server_state(),
+        });
         self.broadcast();
         #[cfg(not(target_arch = "wasm32"))]
         self.checkpoint(false);
@@ -972,6 +999,7 @@ impl Host {
     }
 
     fn broadcast(&mut self) {
+        let mixed = crate::race::mixed(&self.params);
         let people = self.seats.len();
         let next = self.tick_number();
         for seat in self.seats.iter_mut().flatten() {
@@ -992,7 +1020,7 @@ impl Host {
                     ticks: self.history[first..].to_vec(),
                 },
             });
-            if let Some(state) = &self.state {
+            if let Some(state) = self.state.as_ref().filter(|_| mixed || seat.follows) {
                 let room = room.saturating_sub(State::HEADER).max(1);
                 let parts = state.bytes.len().div_ceil(room);
                 for (part, bytes) in state.bytes.chunks(room).enumerate() {
@@ -1113,12 +1141,13 @@ impl Host {
             .fair
             .as_ref()
             .map(|fair| crate::fair::Checkpoint::sign(&fair.key, &fair.params, &fair.chain));
+        let mixed = crate::race::mixed(&self.params);
         for seat in self.seats.iter_mut().flatten() {
             let confirmed = seat
                 .newest
                 .map_or(0, |newest| newest.saturating_sub(CONFIRMED_BEHIND_INPUT));
             send_from(seat.link.as_mut(), &self.history, confirmed as usize);
-            if let Some(state) = &self.state {
+            if let Some(state) = self.state.as_ref().filter(|_| mixed || seat.follows) {
                 seat.link.send_control(&Control::State(state.clone()));
             }
             #[cfg(not(target_arch = "wasm32"))]
