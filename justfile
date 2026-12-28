@@ -273,9 +273,11 @@ check-ghidra-names-scripts:
 
 # `scripts/gate-run.sh` against a stand-in `just` and a private lock: the prebuild
 # starts only when the lock is busy and is stopped when the lock comes first, and
-# every run leaves a row in the times file. Offline, no build, about twenty seconds.
+# every run leaves a row in the times file; a red check ends a run beside its tests.
+# Then `scripts/gate-queue.sh` over a stand-in gate. Offline, no build, under a minute.
 check-gate-run:
     bash scripts/check-gate-run.sh
+    bash scripts/check-gate-queue.sh
 
 # The disc tests that match the branch best, about 3 minutes; `--run` runs them
 test-data-picks *args:
