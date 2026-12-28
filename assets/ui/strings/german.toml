@@ -235,7 +235,7 @@ OAG_RACE_SOL_CLASS = { text = "SOL BRAUCHT DIE KLASSE A", human = false }
 OAG_LOCK_POINTS = { text = "HOLE %d PUNKTE IN %s", human = false }
 OAG_LOCK_GOLDS = { text = "GEWINNE %d GOLDMEDAILLEN", human = false }
 OAG_LOCK_TOURNAMENT = { text = "HOLE EINE MEDAILLE IM %s-TURNIER IN %s", human = false }
-OAG_LOCK_BRONZE = { text = "HOLE BRONZE AUF %s", human = false }
+OAG_LOCK_BRONZE = { text = "HOLE EINE MEDAILLE AUF %s", human = false }
 OAG_LOCK_SILVER = { text = "HOLE SILBER AUF %s", human = false }
 OAG_LOCK_GOLD = { text = "HOLE GOLD AUF %s", human = false }
 OAG_CUSTOM_TRACKS = { text = "EIGENE", human = false }

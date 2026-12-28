@@ -128,7 +128,7 @@ fn pure_circuits_say_their_own_rows() {
             ("Sinucit", "WIN A MEDAL IN THE ALPHA TOURNAMENT AT VENOM"),
             ("Karbonis", "WIN 10 GOLD MEDALS"),
             ("Mandrashee", "WIN 60 GOLD MEDALS"),
-            ("Zone 2", "WIN BRONZE ON PRO TOZO"),
+            ("Zone 2", "WIN A MEDAL ON PRO TOZO"),
             ("Zone 3", "WIN SILVER ON MALLAVOL"),
             ("Zone 4", "WIN GOLD ON CORIDON 12"),
         ] {
