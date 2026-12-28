@@ -696,11 +696,12 @@ impl Scene {
             .zip(rects)
             .enumerate()
             .map(|(index, (&slot, &rect))| {
-                self.enter_view(race, index, slot);
+                self.enter_view(race, index, slot, slots.len());
                 self.frame_facts(race, rect, settings, oag_display::display::MotionBlur::Off)
             })
             .collect();
         self.layer.set(layer);
+        self.view_resolves.set(true);
         self.history.set(history);
         match drawing {
             Some(slot) => race.view.set_viewpoint(&race.core, slot),

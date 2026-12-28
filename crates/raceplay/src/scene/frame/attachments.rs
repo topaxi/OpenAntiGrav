@@ -37,12 +37,21 @@ pub(crate) fn depth_texture(
 ///
 /// `None` at `sample_count` 1: a single-sample scene draws straight into the
 /// caller's view and there is nothing here to resolve.
+///
+/// `transient` asks for memory the GPU may never back, and forbids every
+/// `LoadOp::Load` and `StoreOp::Store` on the texture, so a split screen draws
+/// into a second one (`Attachments::keep_msaa`).
 pub(crate) fn msaa_color_texture(
     device: &wgpu::Device,
     format: wgpu::TextureFormat,
     size: (u32, u32),
     sample_count: u32,
+    transient: bool,
 ) -> Option<wgpu::Texture> {
+    let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+    if transient {
+        usage |= wgpu::TextureUsages::TRANSIENT_ATTACHMENT;
+    }
     (sample_count > 1).then(|| {
         texture_2d(
             device,
@@ -50,7 +59,13 @@ pub(crate) fn msaa_color_texture(
             (size.0.max(1), size.1.max(1)),
             sample_count,
             format,
-            wgpu::TextureUsages::RENDER_ATTACHMENT,
+            usage,
         )
     })
+}
+
+/// Whether a transient attachment saves memory on this device (tile GPUs).
+/// The browser answers `None`, and an unknown usage bit is refused there.
+pub(crate) fn transient_saves_memory(device: &wgpu::Device) -> bool {
+    device.adapter_info().transient_saves_memory == Some(true)
 }

@@ -129,6 +129,9 @@ pub(super) const BEAMS: usize = 9;
 /// own GPU objects.
 pub(super) struct ViewPass {
     pub(super) layer: Layer,
+    /// Whether this view's pass resolves the multisampled target
+    /// (`motion::msaa_ops`): every one but the earlier views of a split.
+    pub(super) resolves: bool,
     pub(super) block: ViewBlock,
     pub(super) viewport: (f32, f32, f32, f32),
     /// Where the camera is: the depth prepass's order is sorted from it.
