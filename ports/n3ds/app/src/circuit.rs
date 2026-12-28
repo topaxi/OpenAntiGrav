@@ -5,6 +5,7 @@
 //! everything without the view test, X without the visibility sets, START quits. Figures go to the lower screen and to
 //! `sdmc:/oag-n3ds/circuit.txt`.
 
+use n3ds_sys as _;
 use ctru::prelude::*;
 use oag_console_pack as pack;
 

@@ -3,6 +3,7 @@
 //! to the screen, `sdmc:/oag-n3ds/soundtest.txt` and the PC, and `DONE` is the last line. The
 //! master volume is zero throughout, so nothing is heard.
 
+use n3ds_sys as _;
 use std::sync::Arc;
 
 use ctru::prelude::*;

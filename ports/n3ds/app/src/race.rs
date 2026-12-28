@@ -13,6 +13,7 @@
 //! `sdmc:/oag-n3ds/races.txt` ([`figures`]). The RACE page's picks are kept in
 //! `sdmc:/oag-n3ds/settings.toml` ([`picks`]). Nothing else is written.
 
+use n3ds_sys as _;
 use campaign::Asked;
 use ctru::prelude::*;
 use finished::Finished;

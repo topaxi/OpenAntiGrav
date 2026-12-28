@@ -1,6 +1,7 @@
 //! Stage 1: one line on the screen, and the same line on the card.
 
 use ctru::prelude::*;
+use n3ds_sys as _;
 
 fn main() {
     let apt = Apt::new().unwrap();
