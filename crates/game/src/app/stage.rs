@@ -298,6 +298,8 @@ impl Stage {
         // The mode icon's clip, where the title maps one for this mode: the
         // renderer's planes are sized from its header, and the clip itself is
         // opened on a thread of its own (`crate::clip::Player`).
+        // A campaign event's mode is not the launch options' (`from_event`).
+        let mode = mode.filter(|_| !from_event);
         let clip = loading::icon::clip(assets, mode);
         // The track's own picture goes under the title's sheet when it supplies one.
         let own_sheet = track.and_then(|track| track.sheet(assets));
@@ -332,6 +334,9 @@ impl Stage {
             title_font.map(|_| "Title"),
         );
         screen.cover_race_load();
+        if from_event {
+            screen.unname_mode();
+        }
         screen.set_safe_area(safe_area);
         screen.set_backdrop(backdrop, assets, sheet, draw);
         if let Some(track) = track {

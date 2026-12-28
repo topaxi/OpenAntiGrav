@@ -32,6 +32,8 @@ it (the corner is an L, so a flipped sheet fails).
   `.gnf`, and a feature whose picture does not decode leaves `features` with its illustration.
 - A mode id with no still draws none (`ModeStills::entry`); Zone Battle and Detonator draw nothing rather than a
   wrongly tinted glyph.
+- The load of a 2048 campaign event launched from Omega's map draws no mode picture: the event's own data names
+  its mode, and the load reads it. The RACE page's mode is not the race's.
 - **Chosen, not measured:** the deck is every feature for every mode (`deck: None`; the feature type is an argument
   of the constructor and its caller is unread); the bar fills with the time estimate (`progression: None`); the
   bar's, the label text's and the paragraph's numbers are HD's and were not compared with Omega's draw;
