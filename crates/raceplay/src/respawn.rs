@@ -386,8 +386,9 @@ impl Race {
         self.respawn_at(slot, &sample, sample.racing_line);
     }
 
-    /// Puts the craft at rest at `sample`, `lateral` across the road from its middle.
-    fn respawn_at(&mut self, slot: usize, sample: &Sample, lateral: f32) {
+    /// Puts the craft at rest at `sample`, `lateral` across the road from its middle, or further
+    /// back where something moves there. Whether it is at `sample`.
+    fn respawn_at(&mut self, slot: usize, sample: &Sample, lateral: f32) -> bool {
         let ship = &self.core.sim.world.ships[slot];
         let height = rig_spawn_height(&ship.handling, None, &ship.physics.hover_rig);
         let pose = Pose::from_sample(sample, lateral, height);
@@ -397,9 +398,10 @@ impl Race {
             let clear = self.core.sim.relocate_clear(crumb, 0.0);
             let pose = clear.map_or(pose, |clear| clear.pose);
             self.put_back(slot, pose, Vec3::ZERO);
-            return;
+            return false;
         }
         self.put_back(slot, pose, Vec3::ZERO);
+        true
     }
 
     /// [`Self::respawn`] for an opponent, at `index` of the line its driver is on. A craft on a
@@ -419,8 +421,8 @@ impl Race {
             .clear_of_the_band(slot, index, &sample)
             .unwrap_or(sample.racing_line);
         let branching = sim.world.ships[slot].driver.branching;
-        self.respawn_at(slot, &sample, lateral);
-        if branching.route != 0 {
+        // Further back it can be on another road: the driver keeps what the placing found there.
+        if self.respawn_at(slot, &sample, lateral) && branching.route != 0 {
             let driver = &mut self.core.sim.world.ships[slot].driver;
             driver.branching = branching;
             driver.index = u32::try_from(index).unwrap_or(0);

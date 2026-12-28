@@ -626,3 +626,35 @@ fn a_preferred_way_that_opens_at_the_nose_is_left_alone() {
     }
     assert!(opened_near, "the gate never opened with the split near");
 }
+
+/// A craft rescued on a fork's arm where the gate stands is put down further back, and its driver
+/// goes on from there.
+#[test]
+fn a_craft_rescued_out_of_a_gates_way_knows_where_it_is() {
+    let mut track = super::put_back_road::forked_oval();
+    gate(
+        &mut track,
+        3,
+        8,
+        &[(0.0, 1.0), (4.0, 0.0), (8.0, 1.0)],
+        Repeat::Loop,
+    );
+    let mut race = start(track, 1);
+    run(&mut race, 60);
+    let sim = &mut race.core.sim;
+    let line = &sim.routes[0].line;
+    let at = (sim.routes[0].kept..line.len())
+        .find(|&at| sim.in_the_way(line.point(at)))
+        .expect("the gate is on the arm");
+    let driver = &mut sim.world.ships[0].driver;
+    driver.index = at as u32;
+    driver.branching.route = 1;
+    driver.branching.entered = true;
+    race.respawn_on_its_line(0, at);
+    let sim = &race.core.sim;
+    let ship = &sim.world.ships[0];
+    let position = ship.physics.body.position;
+    assert!(!sim.in_the_way(position));
+    let away = (sim.line_of(0).point(ship.driver.index as usize)).distance(position);
+    assert!(away < 40.0, "its driver is {away} units off");
+}
