@@ -388,6 +388,28 @@ rank 3), the **bronze recorded** in the store, and the chain read again with Bet
 Beta still unlisted; and the same walk to a Vineta K Venom time trial (111.78 s against the 111 s bronze
 limit: judged, no medal).
 
+### The cup on the results page
+
+Watched on the original on 2026-12-28 (PPSSPP, software renderer, `pure-psp-eu.chd`, a Venom
+single race on Vineta K, the finish forced at places 1, 2, 3 and 6 by writing the craft's
+progress).
+
+| What | Evidence | Confidence |
+| --- | --- | --- |
+| 1st shows the gold cup, 2nd the silver, 3rd the bronze, each inside the blue corner brackets; 6th shows neither cup nor brackets | four captures | 90 |
+| The cup appears about 1.4 s after the page opens: `TrophyPanel`'s `Delay="1.4"` | frames against the authored value | 85 |
+| It draws itself in a strand at a time: each of its three meshes scrolls its picture from `v` 0 to 3.0 over frames 10 to 100 of its own animation, and holds. The sampler has to clamp: with a repeating one the last frame equals the first and the logo stays half drawn | the `.vex` keys; ours with a clamped sampler matches the original's frames from empty to the whole logo | 80 |
+| It turns about its vertical axis, one turn in about 2.1 s (edge on every 1.05 s) | 110 frames of the original | 75 |
+
+The page's `MedalBrackets` is one `<Image>` with seven colour-only child images, which go with
+the cup. Which way it turns is matched by eye. Time Trial and Zone cups were not watched: they
+follow the medal law above.
+
+A RACEBOX race shows the cup too, by the same targets the events use
+(`oag_tables::pure_campaign::unrecorded_cell`, `oag_raceplay::pure_pages::shown_medal`):
+places 1, 2 and 3 in a Single Race or Head2Head, the circuit's own times and `ZoneMedals`
+otherwise. It is for the page only: nothing is recorded, unlocked or counted toward loyalty.
+
 ## Chosen, not measured
 
 The medal word, its inks and the context line; what the screens omit (help line, art,
