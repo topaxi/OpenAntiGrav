@@ -320,7 +320,7 @@ pub(super) fn body(
 const DIM_ALPHA: f32 = 0x1f as f32 / 255.0;
 
 /// How bright the name of an entry that cannot be confirmed stays. Chosen.
-const UNAVAILABLE_ALPHA: f32 = 0.4;
+pub(super) const UNAVAILABLE_ALPHA: f32 = 0.4;
 
 /// The loyalty bar's drawn width in pixels, `FEScreen_SetStatBar`'s own
 /// `(scale * min(value, max)) / max` in integer arithmetic with `scale` 150

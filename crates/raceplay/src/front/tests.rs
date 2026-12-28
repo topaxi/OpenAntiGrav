@@ -167,7 +167,7 @@ fn zone_lists_its_own_circuits_and_the_pick_follows_the_mode() {
         assert!(pick.change(
             &mut menu,
             offer.title(),
-            &offer.circuits,
+            (&offer.circuits, &StringTable::default()),
             "race.mode",
             mode.into(),
         ));

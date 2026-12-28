@@ -352,6 +352,8 @@ mod leach_pulses;
 pub mod leach_strip;
 #[cfg(feature = "view")]
 pub mod light_select;
+#[cfg(feature = "camera")]
+mod live_choices;
 mod load;
 pub mod loader_log;
 mod lock;
@@ -536,6 +538,8 @@ pub use hit_shake::HitShakeRules;
 pub use hit_sparks::ContactSeed;
 #[cfg(feature = "view")]
 pub use hud::{hud_layout, hud_model_texture, splice_assist_indicator};
+#[cfg(feature = "camera")]
+pub use live_choices::LiveChoices;
 #[cfg(feature = "view")]
 pub use load::load_view;
 #[cfg(feature = "view")]
