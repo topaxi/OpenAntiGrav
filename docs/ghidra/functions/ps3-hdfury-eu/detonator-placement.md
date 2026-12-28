@@ -294,8 +294,8 @@ before the change. `a_forked_circuit_lays_mines_on_its_branch` fails without `Su
 (storing), the unstored first step on each route, the sibling lookup (`0x013819b0`), the
 neighbour list inlined (`+0x28` count, `+0x68` list, `0x012a27a1`-`0x012a27db`) and the clearance
 compare (`vucomiss` at `0x012a293a`, `jbe` skip). Ours runs the same builder on Omega's circuits:
-`an_omega_forked_circuit_lays_mines_on_its_branch` (`05_ubermall`, `15_anulpha_pass`; Omega's
-`zone_3` decodes to no triangles). **2048: ported.** `FUN_8117cf22` calls its step (`0x81214f6a`,
+`an_omega_forked_circuit_lays_mines_on_its_branch` (`05_ubermall`, `15_anulpha_pass`,
+`zone_3`). **2048: ported.** `FUN_8117cf22` calls its step (`0x81214f6a`,
 12 calls) with selector `2` at `0x8117d058`, `3` at `0x8117d6fa` and `1` at `0x8117d366` and
 `0x8117d9c8`; the filter between them was not read line by line. Ours runs the same builder on
 2048's Detonator races: `a_2048_forked_circuit_lays_mines_on_its_branch` (HD's `zone_3` as the
