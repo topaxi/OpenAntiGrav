@@ -159,6 +159,20 @@ fn a_signed_offer_whose_port_answers_is_listed_with_the_mark_and_the_hosts_name(
     assert!(lab.people[bob].rooms.iter().all(|room| room.joinable));
 }
 
+/// A test's lobby fixes the seed of a player-hosted race as it does a server race's.
+#[test]
+fn a_hosted_race_runs_on_the_lobbys_fixed_seed() {
+    let seed = || {
+        let mut lab = Lab::new(thread_runner(60));
+        let (ann, bob) = (lab.join("ann"), lab.join("bob"));
+        let mut host = player_host(60);
+        let key = PlayerKey::generate().expect("a key");
+        let (_, job) = hosted_room_launches(&mut lab, ann, bob, &mut host, &key);
+        job.params.seed
+    };
+    assert_eq!(seed(), seed());
+}
+
 #[test]
 fn a_guest_joins_through_the_handoff_and_races_the_host_to_the_end_with_no_bad_hash() {
     let mut lab = Lab::new(thread_runner(60));

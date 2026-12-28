@@ -1794,7 +1794,8 @@ measured**. Tests: `online::rooms::tests::strangers`, `online::moderation::tests
   only their shape is checked: printable ASCII, 96 bytes for a circuit, 32 for a class or
   ship. A change of the room's title clears every pick.
 - **A race's seed** is drawn from the system's randomness at each launch, server and hosted
-  alike. `lobby --seed N` fixes server races for tests and says so at start.
+  alike. `lobby --seed N` fixes both for tests and says so at start. A LAN host's race takes its
+  seed as any race started from the menus does (`oag_game::race_seed`).
 - **A failed race** tells its players `the server could not run this race`, or the race
   child's own line about who did not arrive. Paths, exit statuses and loader errors go to the
   server's log only.

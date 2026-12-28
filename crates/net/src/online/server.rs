@@ -160,7 +160,7 @@ pub struct Server {
     /// Every offered port reads as closed, so a test on one machine hosts through the router.
     #[cfg(feature = "test-cheats")]
     ports_closed: bool,
-    /// Each server race's seed is drawn at its launch ([`RoomsConfig::seed`] is `None`).
+    /// Each race's seed is drawn at its launch, a player-hosted one's too ([`RoomsConfig::seed`] is `None`).
     draws_seeds: bool,
     /// One warning a second about refused connections.
     refusals: LogLimit,

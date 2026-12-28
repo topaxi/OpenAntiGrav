@@ -113,8 +113,8 @@ pub struct Args {
     /// or without an image (`docs/architecture/adr/0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md`).
     #[arg(long)]
     offer_titles_with_official_servers: bool,
-    /// For tests only: fixes the base of every server race's seed, so anyone who knows it can
-    /// tell a race's seed. Without it each race draws its own from the system's randomness.
+    /// For tests only: fixes the base of every race's seed, player-hosted ones too, so anyone who
+    /// knows it can tell a race's seed. Without it each race draws its own from the system's randomness.
     #[arg(long)]
     seed: Option<u64>,
     #[command(flatten)]
