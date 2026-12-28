@@ -61,9 +61,7 @@ fn save_icon() -> String {
     let svg = include_str!("../../assets/ui/save/icon.svg");
     let tree = raster::tree(svg.as_bytes()).expect("our own icon parses");
     let rgba = raster::raster(&tree, SIDE, SIDE).expect("a size");
-    format!(
-        "const OWN_SIDE: u32 = {SIDE};\nstatic OWN_RGBA: &[u8] = &{rgba:?};\n"
-    )
+    format!("const OWN_SIDE: u32 = {SIDE};\nstatic OWN_RGBA: &[u8] = &{rgba:?};\n")
 }
 
 /// `coverage` as pairs of a length and the value it repeats: nearly all of it is solid or clear.
