@@ -89,10 +89,14 @@ pub fn sources_with<'a>(
                 .rules
                 .iter()
                 .map(|rules| source(&rules.module, Scope::Rules));
-            let track = extension
-                .track
-                .iter()
-                .map(|t| source(&t.module, Scope::Track(m.local_path(&t.track))));
+            let track = extension.track.iter().map(|t| {
+                let scope = if extension.simulation {
+                    Scope::Track
+                } else {
+                    Scope::Picture
+                };
+                source(&t.module, scope(m.local_path(&t.track)))
+            });
             rules.chain(track).collect()
         })
         .collect();
