@@ -7,6 +7,7 @@
 //! vertex-shader lights takes [`HullRig::craft_light`].
 
 use oag_core::math::Vec3;
+use oag_gameplay::MAX_SHIPS;
 use oag_mesh::hull_lights::{HULL_LIGHTS, HullLights, ge_byte};
 use oag_mesh::hull_points::HullPointLights;
 use oag_vex::vex;
@@ -133,6 +134,17 @@ pub fn light_scale(
         },
     };
     course.light_scale_at(index, at)
+}
+
+/// Where each craft stands on the course before the first tick has said, for
+/// [`light_scale`]'s `before`: a search of the whole course, too dear for every picture.
+#[must_use]
+pub fn located(core: &SimRace) -> [Option<usize>; MAX_SHIPS] {
+    core::array::from_fn(|slot| {
+        let ship = &core.sim.world.ships[slot].physics;
+        let course = core.sim.course.as_deref()?;
+        Some(course.locate(ship.body.position, None)?.index)
+    })
 }
 
 #[cfg(test)]

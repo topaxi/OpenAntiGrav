@@ -12,11 +12,12 @@ use oag_mesh::mesh::{
     AnimNode, LodGroups, REFERENCE_FOV_DEGREES, collect_anim_nodes, compose_anim_nodes_where,
 };
 use oag_mesh::pvs::TrackSets;
+use oag_raceplay::craft_light::{CraftLight, HullRig};
 use oag_vex::vex;
 use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
 
 use crate::scene::Weight;
-use crate::{camera, gu};
+use crate::{camera, gu, lighting};
 
 #[repr(C, align(16))]
 #[derive(Clone, Copy)]
@@ -105,6 +106,8 @@ struct Piece {
     count: usize,
     strip: bool,
     kind: u32,
+    /// Normals and no colour of its own: what a craft's lights light.
+    normals: bool,
     model: Mat4,
     /// The animated node it hangs on; `model` and the bounds are then in that node's space.
     node: Option<usize>,
@@ -217,6 +220,9 @@ pub struct Circuit {
     /// The pieces that are part of a weapon pad, apart from the others: a walk of
     /// [`Circuit::pieces`] costs more than the pads' colours.
     pad_pieces: Vec<usize>,
+    /// The circuit's lights as a craft reads them; `None` for a craft model, and where it
+    /// authors none.
+    pub rig: Option<HullRig>,
     /// Whether the race hands weapons out, which is when its weapon pads are drawn.
     pads_shown: bool,
     /// Each texture transform now: scale, then offset.
@@ -260,6 +266,7 @@ impl Circuit {
             sky: Vec::new(),
             vertices: 0,
             far: None,
+            rig: None,
             hinges: [Mat4::IDENTITY; 2],
             nodes: Vec::new(),
             scrolls: Vec::new(),
@@ -598,6 +605,9 @@ impl Circuit {
                     }
                     let into = if is_sky { &mut sky } else { &mut pieces };
                     into.push(Piece {
+                        normals: !is_sky
+                            && vex::VertexLayout::from_vertex_type(batch.vertex_type)
+                                .is_ok_and(|l| l.normal.is_some() && l.colour.is_none()),
                         pad: pad.map(|pad| {
                             let layout =
                                 vex::VertexLayout::from_vertex_type(batch.vertex_type).ok();
@@ -653,6 +663,7 @@ impl Circuit {
             .filter_map(|(i, p)| p.pad.is_some().then_some(i))
             .collect();
         let mut circuit = Self {
+            rig: None,
             file: Aligned::new(data),
             textures,
             card: None,
@@ -772,19 +783,39 @@ impl Circuit {
         }
     }
 
-    /// One tier of a craft that `place` puts in the world.
+    /// One tier of a craft that `place` puts in the world, its pieces with normals and no
+    /// colour lit by `light` on the GE's four lights where the circuit authors any.
     pub fn draw_at(
         &self,
         screen: &mut gu::Gpu,
         place: Mat4,
         swing: &[Mat4; 2],
         far: bool,
+        light: Option<&CraftLight>,
         weight: &mut Weight,
     ) {
         let mut bound = None;
+        // What the material held before the first lit piece, to put back.
+        let mut before = None;
+        if let Some(light) = light {
+            // SAFETY: inside a frame.
+            unsafe { lighting::set(light) };
+        }
         for (at, piece) in
             (self.pieces.iter().enumerate()).filter(|(_, p)| p.tier.is_none_or(|t| t == far))
         {
+            if piece.normals {
+                let on = light.is_some();
+                before = before.or(on.then_some(piece.bare));
+                // SAFETY: state calls inside a frame.
+                unsafe {
+                    lighting::lit(on);
+                    sys::sceGuColor(if on { lighting::MATERIAL } else { piece.bare });
+                }
+            } else if before.is_some() {
+                // SAFETY: a state call inside a frame.
+                unsafe { lighting::lit(false) };
+            }
             let model = match piece.flap {
                 Some(side) => place * swing[usize::from(side)] * piece.model,
                 None => place * piece.model,
@@ -800,6 +831,13 @@ impl Circuit {
             unsafe {
                 sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(model));
                 screen.call(self.lists.as_ptr().add(list as usize));
+            }
+        }
+        if let Some(bare) = before {
+            // SAFETY: state calls inside a frame.
+            unsafe {
+                lighting::lit(false);
+                sys::sceGuColor(bare);
             }
         }
     }
@@ -940,7 +978,14 @@ impl Circuit {
                     if !moves {
                         sys::sceGuSetMatrix(sys::MatrixMode::Model, &gu::matrix(piece.model));
                     }
-                    self.vertices(piece);
+                    // A hull's lit pieces take their colour from `draw_at`, which knows
+                    // whether the chip is lighting them.
+                    if placed && piece.normals {
+                        // SAFETY: the vertices are inside the file's copy.
+                        self.array(piece, None, self.file.at(piece.at));
+                    } else {
+                        self.vertices(piece);
+                    }
                 })
             };
             assert!(words <= ROOM * 4, "a piece's list ran over");
@@ -1057,7 +1102,7 @@ impl Circuit {
                         tint(block.add(vertex * layout.stride + colour), format, scale);
                     }
                 }
-                self.array(piece, bare, block);
+                self.array(piece, Some(bare), block);
             }
         }
     }
@@ -1065,17 +1110,19 @@ impl Circuit {
     /// Draws a piece's vertices with what is set.
     fn vertices(&self, piece: &Piece) {
         // SAFETY: the vertices are inside the file's copy, which was written back.
-        unsafe { self.array(piece, piece.bare, self.file.at(piece.at)) };
+        unsafe { self.array(piece, Some(piece.bare), self.file.at(piece.at)) };
     }
 
     /// # Safety
     ///
     /// Inside a frame; `at` holds the piece's vertices and outlives the list.
-    unsafe fn array(&self, piece: &Piece, bare: u32, at: *const u8) {
+    unsafe fn array(&self, piece: &Piece, bare: Option<u32>, at: *const u8) {
         // SAFETY: the caller's, and the flags are the ones the file declares for them.
         unsafe {
             // Batches without a colour of their own take this one.
-            sys::sceGuColor(bare);
+            if let Some(bare) = bare {
+                sys::sceGuColor(bare);
+            }
             sys::sceGuDrawArray(
                 if piece.strip {
                     GuPrimitive::TriangleStrip
