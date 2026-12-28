@@ -202,7 +202,7 @@ edge (**chosen, not measured**).
 **The PS2 disc authors no picture here.** Its screen has no `display warning icon` picture of its
 own: entry `0x075EFED6` is not in its archives and no `AutoSaveBootWarning` layout was found. The
 engine draws the picture our PS2 saves flash (the disc's memory-card model,
-[the table above](#where-it-stands)) at the PSP layout's place, so the text's "while the icon is
+[what the engine does](#what-the-engine-does)) at the PSP layout's place, so the text's "while the icon is
 flashing" points at something. The layout is the PSP's, with the text centred in the panel by eye
 (**chosen**).
 
