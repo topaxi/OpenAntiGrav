@@ -435,7 +435,13 @@ pub fn draw_list(
             .and_then(|name| cell(model, page, name))
             .or_else(|| text.string.clone());
         if let Some(words) = words {
-            out.push(text_draw(text, &words, layout));
+            let mut draw = text_draw(text, &words, layout);
+            if page == Page::AllPlayers
+                && let Draw::Text { x, .. } = &mut draw
+            {
+                *x = column_x(text.x, layout);
+            }
+            out.push(draw);
         }
     }
     if page == Page::EndTournament {
@@ -459,6 +465,20 @@ pub fn draw_list(
         out.extend(menu_draw(flow, layout, strings));
     }
     out
+}
+
+/// Where `All Player Results` draws its team names, on the authored grid.
+const NAME_COLUMN: f32 = 20.0;
+
+/// What every other column of that page moves right by. The menu face that stands in for
+/// `LTe50325.fnt` is wide enough that `AG SYSTEMS` reaches the time column at 90. Chosen, not
+/// measured.
+const COLUMN_SHIFT: f32 = 8.0;
+
+/// Where a text of `All Player Results` stands, in layout space.
+fn column_x(x: f32, layout: &Layout) -> f32 {
+    let shift = if x > NAME_COLUMN { COLUMN_SHIFT } else { 0.0 };
+    (x + shift) * layout.scale[0]
 }
 
 /// `End Tournament`'s `Congratulations` and `Medal` lines, whose three widgets all carry the same

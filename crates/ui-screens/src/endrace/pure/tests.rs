@@ -269,3 +269,48 @@ fn the_cup_arrives_after_the_authored_delay_and_turns_once_in_its_period() {
         "no silver placement, no silver cup"
     );
 }
+
+#[test]
+fn the_all_players_columns_stand_clear_of_the_names() {
+    let text = |x: f32| oag_ui::screen::Text {
+        string: Some("AG SYSTEMS".to_string()),
+        x,
+        scale: 1.0,
+        ..oag_ui::screen::Text::default()
+    };
+    let columns = {
+        let mut layout = trophy_layout();
+        layout.screen.texts = vec![text(20.0), text(90.0)];
+        layout.scale = [1.0, 1.0];
+        let mut flow = Flow::new(&SINGLE);
+        flow.press(Press::Confirm);
+        assert_eq!(flow.page(), Page::AllPlayers);
+        let model = Model {
+            plan: SINGLE,
+            outcome: None,
+            laps: Vec::new(),
+            total: None,
+            zone: Vec::new(),
+            field: Vec::new(),
+            race_standing: Vec::new(),
+            tournament_standing: Vec::new(),
+            medal: None,
+            progress: None,
+        };
+        let empty = Layout {
+            screen: oag_ui::screen::Screen::default(),
+            scale: [1.0, 1.0],
+            faces: crate::picker::FaceScales::default(),
+            labels: Vec::new(),
+        };
+        let at: Vec<f32> = draw_list(&model, &flow, &empty, &layout, &StringTable::default())
+            .iter()
+            .filter_map(|draw| match draw {
+                Draw::Text { x, .. } => Some(*x),
+                _ => None,
+            })
+            .collect();
+        at
+    };
+    assert_eq!(columns, [20.0, 98.0]);
+}
