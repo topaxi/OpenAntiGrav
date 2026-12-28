@@ -18,7 +18,7 @@ from bpy.props import (
 from bpy.types import AddonPreferences, Operator, Panel
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from . import artfile, derive, effectfile, images, model, scene, scene_art, scene_pads, trackfile
+from . import artfile, derive, effectfile, images, model, scene, scene_art, scene_motion, scene_pads, trackfile
 
 ERRORS = (trackfile.TrackFileError, derive.AuthoringError, artfile.ArtError)
 
@@ -371,6 +371,7 @@ class OAG_PT_track(Panel):
         box.prop(sc, "oag_track_titles")
         box.prop(sc, "oag_track_previews")
         box.prop(sc, "oag_track_air_seconds")
+        box.prop(sc, "oag_track_trapped")
         box.prop(sc, "oag_track_channels")
         box.prop(sc, "oag_track_notes")
         row = layout.row(align=True)
@@ -423,6 +424,18 @@ class OAG_PT_track(Panel):
             layout.prop(obj, "oag_max")
             layout.prop(obj, "oag_emit")
             layout.label(text="mod_* custom properties go to simulation mods")
+        elif kind in model.COLLISION_KINDS:
+            if kind == "floor" and any(scene_motion._actions(obj)):
+                layout.prop(obj, "oag_carries")
+            if obj.animation_data is not None:
+                layout.prop(obj, "oag_loop")
+                layout.prop(obj, "oag_on")
+                layout.prop(obj, "oag_on_value")
+        elif obj.type == "EMPTY" and obj.animation_data is not None:
+            layout.label(text="Moves what hangs on it:")
+            layout.prop(obj, "oag_loop")
+            layout.prop(obj, "oag_on")
+            layout.prop(obj, "oag_on_value")
         elif scene_art.is_art(obj):
             layout.label(text="Art mesh (untagged):")
             layout.prop(obj, "oag_shadow")
@@ -546,6 +559,15 @@ def _props():
         min=0.0,
         max=model.AIR_SECONDS[1],
     )
+    sc.oag_track_trapped = EnumProperty(
+        name="Caught by a moving part",
+        description="What happens to a craft that a moving wall or lift leaves no room",
+        items=[
+            ("put_back", "Put back", "The craft is put back on the road, as after a fall"),
+            ("destroyed", "Destroyed", "The craft is destroyed"),
+        ],
+        default="put_back",
+    )
     sc.oag_track_channels = StringProperty(
         name="Channels published",
         description="Comma-separated event channels the track sends (`<mod id>/<name>`); a trigger's Emit names one",
@@ -591,6 +613,12 @@ def _props():
         "sharing an oag_anim name share one animation",
         items=[("loop", "loop", ""), ("clamp", "clamp", "")],
         default="loop",
+    )
+    ob.oag_carries = BoolProperty(
+        name="Takes craft along",
+        description="A craft over this moving floor goes with it, like a tram. Off: the floor slides away "
+        "under the craft. A floor that rises lifts the craft either way",
+        default=True,
     )
     ob.oag_emit = StringProperty(
         name="Emit",
@@ -662,6 +690,7 @@ def _unprops():
         "oag_track_titles",
         "oag_track_previews",
         "oag_track_air_seconds",
+        "oag_track_trapped",
         "oag_track_channels",
         "oag_track_notes",
         "oag_sun",
@@ -691,6 +720,7 @@ def _unprops():
         "oag_layer",
         "oag_lit",
         "oag_loop",
+        "oag_carries",
         "oag_emit",
         "oag_on",
         "oag_on_value",

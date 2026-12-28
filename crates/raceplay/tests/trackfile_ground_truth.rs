@@ -614,6 +614,22 @@ fn a_lone_craft_gets_round_a_loop_whose_art_moves() {
     );
 }
 
+/// The example with collision that moves, standing still where it starts: the floor that slides
+/// bridges the gap in the road, and the gate is open.
+#[test]
+#[ignore = "needs a Pulse image"]
+fn a_lone_craft_gets_round_the_example_with_moving_parts() {
+    lone_craft_gets_round(
+        "blender_moving.track.toml",
+        "moving-parts",
+        "Moving Parts",
+        &[
+            "moving collision: 4 object(s) stand still where they start",
+            "art motion: 3 animation(s), 3 mesh(es) on 3 node(s)",
+        ],
+    );
+}
+
 #[test]
 #[ignore = "needs a Pulse image"]
 fn a_lone_craft_gets_round_the_oval_re_exported_from_blender() {

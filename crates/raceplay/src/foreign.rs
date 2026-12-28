@@ -41,7 +41,7 @@ pub fn read_any(path: &Path) -> anyhow::Result<(Track, Vec<String>)> {
         #[cfg(not(feature = "ballisticng"))]
         return Err(no_workshop_support(path));
     }
-    let loaded =
+    let mut loaded =
         oag_trackfile::read(path).map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
     let mut report = vec![format!(
         "track file {:?} ({}), schema v{}",
@@ -56,6 +56,13 @@ pub fn read_any(path: &Path) -> anyhow::Result<(Track, Vec<String>)> {
         oag_trackfile::ABSENT.join(", ")
     ));
     report.extend(loaded.unread.iter().map(|u| format!("not read: {u}")));
+    let moving = loaded.track.stand_still();
+    if moving > 0 {
+        report.push(format!(
+            "moving collision: {moving} object(s) stand still where they start; a race does not \
+             move them yet"
+        ));
+    }
     Ok((loaded.track, report))
 }
 

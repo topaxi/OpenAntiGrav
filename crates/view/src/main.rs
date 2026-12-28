@@ -448,7 +448,8 @@ fn main() -> Result<()> {
     }
 
     if let Some(manifest) = &cli.collision_file {
-        let loaded = oag_trackfile::read(manifest)?;
+        let mut loaded = oag_trackfile::read(manifest)?;
+        loaded.track.stand_still();
         let style = if cli.solid {
             collision::Style::Solid
         } else {

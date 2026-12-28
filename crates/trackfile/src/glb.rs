@@ -37,6 +37,7 @@ const TRIANGLES: u32 = 4;
 
 mod anim;
 mod art;
+mod moving;
 
 const START: &str = "oag/start";
 const SPEEDUP: &str = "oag/pads/speedup";
@@ -344,6 +345,7 @@ pub(crate) fn write(track: &Track) -> Result<Vec<u8>, Error> {
         );
     }
 
+    let mut driven = anim::Driven::default();
     for (n, node) in track.nodes.iter().enumerate() {
         let name = format!("oag/collision/{n}");
         let mut prims = Vec::new();
@@ -394,24 +396,26 @@ pub(crate) fn write(track: &Track) -> Result<Vec<u8>, Error> {
         if let Some(label) = &node.name {
             extras["oag_name"] = json!(label);
         }
-        push(&name, prims, Some(extras));
+        driven.collision.push(push(&name, prims, Some(extras)));
     }
 
-    let mut animations = Vec::new();
     if let Some(art) = &track.art {
         art.check_pad_indices(track.speedup_pads.len(), track.weapon_pads.len())?;
-        let art_nodes = art::write(&mut bin, art, &mut push)?;
-        let sun_node = art.sun_rotation.map(|_| push(anim::SUN, Vec::new(), None));
-        for (m, &at) in art.meshes.iter().zip(&art_nodes) {
+        driven.meshes = art::write(&mut bin, art, &mut push)?;
+        driven.sun = art.sun_rotation.map(|_| push(anim::SUN, Vec::new(), None));
+        for (m, &at) in art.meshes.iter().zip(&driven.meshes) {
             if let Some(trs) = &m.transform {
                 anim::set_trs(&mut nodes[at], trs);
             }
         }
-        if let (Some(at), Some(q)) = (sun_node, art.sun_rotation) {
+        if let (Some(at), Some(q)) = (driven.sun, art.sun_rotation) {
             nodes[at]["rotation"] = json!(q);
         }
-        animations = anim::write(&mut bin, art, &art_nodes, sun_node);
     }
+    for part in track.movers.iter().flat_map(|mover| &mover.parts) {
+        moving::set_rest(&mut nodes[driven.collision[part.node]], part);
+    }
+    let animations = anim::write(&mut bin, track.art.as_ref(), &track.movers, &driven);
 
     while !bin.data.len().is_multiple_of(4) {
         bin.data.push(0);
@@ -551,7 +555,16 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
     let (mut speedup, mut weapon) = (Vec::new(), Vec::new());
     let (mut speedup_props, mut weapon_props) = (Vec::new(), Vec::new());
     let mut triggers = Vec::new();
-    let mut nodes = Vec::new();
+    let mut nodes: Vec<CollisionNode> = Vec::new();
+    let mut colliders = Vec::new();
+    let animated: Vec<usize> = g
+        .document
+        .animations()
+        .flat_map(|animation| {
+            let targets = animation.channels().map(|ch| ch.target().node().index());
+            targets.collect::<Vec<_>>()
+        })
+        .collect();
     let mut art_meshes: Vec<(usize, crate::art::ArtMesh)> = Vec::new();
     let mut art_nodes: Vec<(usize, usize)> = Vec::new();
     let mut sun: Option<(usize, [f32; 4])> = None;
@@ -570,13 +583,22 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
                     node: nodes.len(),
                     tag: tag.to_string(),
                 })?;
-            nodes.push(read_collision(
-                node,
-                kind,
-                extras.as_ref(),
-                blob,
-                nodes.len(),
-            )?);
+            let index = nodes.len();
+            let moves = animated.contains(&node.index());
+            if !moves && node.mesh().is_some() && !identity(node) {
+                return Err(Error::Transformed {
+                    record: format!("collision node {index}"),
+                });
+            }
+            let read = read_collision(node, kind, extras.as_ref(), blob, index)?;
+            let label = read.name.as_deref();
+            let carries = moving::carries(extras.as_ref(), moves, index, label)?;
+            if moves {
+                let mut target = moving::target(node, index, label)?;
+                target.part.carries = carries;
+                colliders.push(target);
+            }
+            nodes.push(read);
         } else if name == START {
             start = Some(read_start(node, blob)?);
         } else if let Some(i) = name.strip_prefix(SPLINE) {
@@ -661,7 +683,7 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
     if art_meshes.iter().enumerate().any(|(n, (i, _))| n != *i) {
         return Err(Error::Glb("the art meshes are not numbered 0..n".into()));
     }
-    let animations = anim::read(&g.document, blob, |at| {
+    let target_of = |at: usize| {
         if sun.is_some_and(|(n, _)| n == at) {
             return Some(crate::art::motion::Target::Sun);
         }
@@ -669,7 +691,8 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
             .iter()
             .find(|(n, _)| *n == at)
             .map(|&(_, i)| crate::art::motion::Target::Mesh(i))
-    })?;
+    };
+    let (animations, movers) = anim::read(&g.document, blob, target_of, &colliders, &nodes)?;
     for (i, mesh) in &art_meshes {
         let moved = animations
             .iter()
@@ -704,6 +727,7 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
         host: m.host,
         titles: m.titles,
         air_seconds: m.air_seconds,
+        trapped: m.trapped,
         ai: AiTrack {
             version: m.point_version,
             paths,
@@ -711,6 +735,7 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
         },
         start,
         nodes,
+        movers,
         speedup_pads: speedup,
         weapon_pads: weapon,
         pads: m.pads,
@@ -730,6 +755,7 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
         notes,
     };
     crate::props::check(&track)?;
+    crate::moving::check(&track)?;
     Ok(Loaded { track, unread })
 }
 
@@ -1036,9 +1062,6 @@ fn read_collision(
     let record = format!("collision node {index}");
     let mut meshes = Vec::new();
     if let Some(mesh) = node.mesh() {
-        if !identity(node) {
-            return Err(Error::Transformed { record });
-        }
         for (m, prim) in mesh.primitives().enumerate() {
             let what = format!("{record} mesh {m}");
             if prim.mode() != gltf::mesh::Mode::Triangles {

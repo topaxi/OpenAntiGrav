@@ -55,6 +55,13 @@ optional = true
 oneof = ["types.whole-air-seconds", "types.air-seconds"]
 optional = true
 
+# What happens to a craft a moving part of the collision leaves no room; absent
+# is put_back.
+[types.track.trapped]
+type = "string"
+allowedvalues = ["put_back", "destroyed"]
+optional = true
+
 [types.track.glb]
 type = "string"
 

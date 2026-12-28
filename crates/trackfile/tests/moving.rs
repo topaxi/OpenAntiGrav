@@ -1,0 +1,409 @@
+//! Collision that moves (`docs/formats/track-file.md`, "Moving collision"): it reads back bit for
+//! bit and byte-stable beside the art its animation moves, a file without it is what it was, and
+//! every way it is refused names the object and says what to change.
+
+use oag_trackfile::art::motion::{Animation, Channel, Interpolation, Keys, Repeat, Target, Trs};
+use oag_trackfile::moving::{FASTEST, MOST_PARTS, Mover, Part};
+use oag_trackfile::{Track, Trapped, from_parts, to_parts};
+use oag_vex::collision::{CollisionGeometry, CollisionMesh, CollisionNode, SurfaceKind};
+
+use crate::art::{art, with_art};
+use crate::motion::rejson;
+
+const NONE: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
+
+/// A slab 20 long, 40 wide and 1 thick round its own origin.
+fn slab(kind: SurfaceKind, name: &str, index: usize) -> CollisionNode {
+    let mut vertices = Vec::new();
+    for corner in 0..8 {
+        let end = |bit: usize, half: f32| if corner & bit == 0 { -half } else { half };
+        vertices.push([end(1, 10.0), end(2, 0.5), end(4, 20.0)]);
+    }
+    let triangles = [
+        [0, 1, 3],
+        [0, 3, 2],
+        [4, 6, 7],
+        [4, 7, 5],
+        [0, 4, 5],
+        [0, 5, 1],
+        [2, 3, 7],
+        [2, 7, 6],
+        [0, 2, 6],
+        [0, 6, 4],
+        [1, 5, 7],
+        [1, 7, 3],
+    ];
+    CollisionNode {
+        kind,
+        node_index: index,
+        name: Some(name.into()),
+        geometry: CollisionGeometry {
+            version: 1,
+            meshes: vec![CollisionMesh {
+                vertex_scalars: vec![1.0; 8],
+                vertices,
+                triangles: triangles.to_vec(),
+                chunks: Vec::new(),
+            }],
+        },
+    }
+}
+
+fn part(node: usize, moves: Vec<(f32, [f32; 3])>) -> Part {
+    Part {
+        node,
+        translation: moves.first().map_or([0.0; 3], |key| key.1),
+        rotation: NONE,
+        moves,
+        turns: Vec::new(),
+        carries: true,
+    }
+}
+
+fn mover(name: &str, parts: Vec<Part>) -> Mover {
+    Mover {
+        name: name.into(),
+        repeat: Repeat::Loop,
+        on: None,
+        on_value: None,
+        parts,
+    }
+}
+
+/// A lift whose picture moves with it, a gate that turns open on a channel, and a floor that
+/// slides away under a craft. The lift is node 2, the gate 3, the floor 4.
+fn moving() -> Track {
+    let mut a = art();
+    let lift = vec![
+        (0.0, [1.0, 0.1, 0.0]),
+        (2.0, [1.0, 30.0, 0.0]),
+        (4.0, [1.0, 0.1, 0.0]),
+    ];
+    a.meshes[1].transform = Some(Trs {
+        translation: lift[0].1,
+        ..Trs::IDENTITY
+    });
+    a.animations = vec![Animation {
+        name: "lift".into(),
+        repeat: Repeat::Loop,
+        on: None,
+        on_value: None,
+        channels: vec![Channel {
+            target: Target::Mesh(1),
+            interpolation: Interpolation::Linear,
+            times: lift.iter().map(|key| key.0).collect(),
+            keys: Keys::Translation(lift.iter().map(|key| key.1).collect()),
+        }],
+    }];
+    let mut t = with_art(a);
+    assert_eq!(t.nodes.len(), 2);
+    t.nodes.push(slab(SurfaceKind::Floor, "lift", 2));
+    t.nodes.push(slab(SurfaceKind::Wall, "gate", 3));
+    t.nodes.push(slab(SurfaceKind::Floor, "slide", 4));
+    let h = std::f32::consts::FRAC_1_SQRT_2;
+    let gate = Mover {
+        repeat: Repeat::Clamp,
+        on: Some("test.gate/open".into()),
+        on_value: Some(2.0),
+        ..mover(
+            "gate",
+            vec![Part {
+                translation: [50.0, 5.0, 0.0],
+                turns: vec![(0.0, NONE), (1.0, [0.0, h, 0.0, h]), (3.0, NONE)],
+                ..part(3, Vec::new())
+            }],
+        )
+    };
+    let slide = Part {
+        carries: false,
+        ..part(
+            4,
+            vec![
+                (0.0, [0.0; 3]),
+                (1.0 / 3.0, [0.0, 0.0, 9.0]),
+                (3.0, [0.0; 3]),
+            ],
+        )
+    };
+    t.movers = vec![
+        mover("lift", vec![part(2, lift)]),
+        gate,
+        mover("slide", vec![slide]),
+    ];
+    t.trapped = Trapped::Destroyed;
+    t
+}
+
+fn bits(track: &Track) -> Vec<u32> {
+    let parts = track.movers.iter().flat_map(|mover| &mover.parts);
+    parts
+        .flat_map(|part| {
+            let moves = part.moves.iter().flat_map(|(t, k)| [*t, k[0], k[1], k[2]]);
+            let turns = part
+                .turns
+                .iter()
+                .flat_map(|(t, k)| [*t, k[0], k[1], k[2], k[3]]);
+            let rest = part.translation.into_iter().chain(part.rotation);
+            moves.chain(turns).chain(rest).map(f32::to_bits)
+        })
+        .collect()
+}
+
+#[test]
+fn moving_collision_reads_back_bit_for_bit_and_stays_byte_stable() {
+    let track = moving();
+    let p = to_parts(&track, "t.glb").expect("writable");
+    assert!(
+        p.manifest.contains("trapped = \"destroyed\""),
+        "{}",
+        p.manifest
+    );
+    let loaded = from_parts(&p.manifest, &p.glb).expect("reads");
+    assert!(loaded.unread.is_empty(), "{:?}", loaded.unread);
+    assert_eq!(loaded.track, track);
+    assert_eq!(bits(&loaded.track), bits(&track));
+    assert_eq!(to_parts(&loaded.track, "t.glb").unwrap(), p);
+}
+
+/// One glTF animation for the lift and its picture, so any glTF viewer plays them together.
+#[test]
+fn a_collider_and_its_picture_share_one_animation() {
+    let p = to_parts(&moving(), "t.glb").unwrap();
+    rejson(&p.glb, |doc| {
+        let animations = doc["animations"].as_array().unwrap();
+        let names: Vec<_> = animations.iter().map(|a| a["name"].as_str()).collect();
+        assert_eq!(names, [Some("lift"), Some("gate"), Some("slide")]);
+        let nodes: Vec<_> = animations[0]["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|ch| {
+                let at = ch["target"]["node"].as_u64().unwrap() as usize;
+                doc["nodes"][at]["name"].as_str().unwrap()
+            })
+            .collect();
+        assert_eq!(nodes, ["oag/art/1", "oag/collision/2"]);
+    });
+}
+
+/// The picture's keys count for how long the animation is, or the two would drift apart.
+#[test]
+fn an_animation_is_as_long_as_the_longest_thing_it_moves() {
+    let mut t = moving();
+    assert_eq!(t.mover_seconds(&t.movers[0]), 4.0);
+    let channel = &mut t.art.as_mut().unwrap().animations[0].channels[0];
+    channel.times[2] = 6.0;
+    assert_eq!(t.mover_seconds(&t.movers[0]), 6.0);
+}
+
+#[test]
+fn a_file_without_it_says_nothing_of_it() {
+    let p = to_parts(&with_art(art()), "t.glb").unwrap();
+    assert!(!p.manifest.contains("trapped"), "{}", p.manifest);
+    let json = String::from_utf8_lossy(&p.glb);
+    assert!(!json.contains("oag_carries"), "{json}");
+    // Where a floor takes a craft along, which is what a file that is silent means.
+    let mut t = moving();
+    t.movers.pop();
+    let p = to_parts(&t, "t.glb").unwrap();
+    assert!(!String::from_utf8_lossy(&p.glb).contains("oag_carries"));
+}
+
+/// Standing still, a turned and moved collider's vertices are where its first keys put them, and
+/// the ones that never moved are untouched.
+#[test]
+fn what_moves_can_be_left_standing_where_it_starts() {
+    let mut t = moving();
+    let h = std::f32::consts::FRAC_1_SQRT_2;
+    // A quarter turn about Y takes +X to -Z.
+    t.movers[1].parts[0].turns[0].1 = [0.0, h, 0.0, h];
+    let before = t.nodes.clone();
+    assert_eq!(t.stand_still(), 3);
+    assert!(t.movers.is_empty());
+    assert_eq!(t.nodes[..2], before[..2]);
+    let corner = |node: usize| t.nodes[node].geometry.meshes[0].vertices[7];
+    assert_eq!(corner(2), [11.0, 0.6, 20.0]);
+    let near = |a: [f32; 3], b: [f32; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-4);
+    assert!(near(corner(3), [70.0, 5.5, -10.0]), "{:?}", corner(3));
+    to_parts(&t, "t.glb").expect("a still track");
+}
+
+#[test]
+fn a_start_plays_again_only_what_ends_where_it_began() {
+    let mut t = moving();
+    assert!(t.movers[1].plays_again(&t.nodes));
+    assert!(!t.movers[0].plays_again(&t.nodes), "a loop never ends");
+    t.movers[1].parts[0].turns.pop();
+    assert!(!t.movers[1].plays_again(&t.nodes));
+    to_parts(&t, "t.glb").expect("a gate that stays open");
+}
+
+fn refused(change: impl FnOnce(&mut Track), says: &[&str]) {
+    let mut t = moving();
+    change(&mut t);
+    let err = to_parts(&t, "t.glb").unwrap_err().to_string();
+    for says in says {
+        assert!(err.contains(says), "{says:?} is not in: {err}");
+    }
+}
+
+#[test]
+fn what_may_not_move_is_refused_by_its_name_with_what_to_change() {
+    for (kind, says) in [
+        (SurfaceKind::MagFloor, "an ordinary floor"),
+        (SurfaceKind::Reset, "let it stand under the whole way"),
+        (SurfaceKind::Cage, "tag it floor or wall"),
+    ] {
+        refused(
+            |t| t.nodes[2].kind = kind,
+            &["\"lift\" (oag/collision/2)", "cannot move", says],
+        );
+    }
+    refused(
+        |t| t.movers[1].parts[0].carries = false,
+        &["\"gate\"", "oag_carries is for a floor that moves"],
+    );
+    refused(
+        |t| t.movers[2].parts[0].node = 2,
+        &["\"lift\"", "two animations move it"],
+    );
+    refused(|t| t.movers[2].name = "lift".into(), &["give each its own"]);
+    refused(
+        |t| t.movers[0].repeat = Repeat::Clamp,
+        &["\"lift\"", "disagree on oag_loop"],
+    );
+    refused(
+        |t| {
+            for index in 0..MOST_PARTS as u16 {
+                let node = t.nodes.len();
+                t.nodes.push(slab(SurfaceKind::Floor, "many", node));
+                let still = part(node, vec![(0.0, [f32::from(index), 0.0, 0.0])]);
+                t.movers[0].parts.push(still);
+            }
+        },
+        &["67 collision objects move, 64 may"],
+    );
+}
+
+#[test]
+fn a_loop_that_would_jump_is_refused() {
+    refused(
+        |t| t.movers[2].parts[0].moves[2].1 = [0.0, 0.0, 3.0],
+        &["\"slide\"", "3.0 units from where it began", "clamp"],
+    );
+}
+
+/// The limit is on the point that goes fastest: along a straight line, at the end of a gate that
+/// turns, and where a turn and a move add up or cancel.
+#[test]
+fn nothing_goes_faster_than_the_limit() {
+    let slide = |speed: f32| {
+        move |t: &mut Track| {
+            let there = [0.0, 0.0, speed];
+            t.movers[2].parts[0].moves = vec![(0.0, [0.0; 3]), (1.0, there), (2.0, [0.0; 3])];
+        }
+    };
+    let mut t = moving();
+    slide(FASTEST)(&mut t);
+    to_parts(&t, "t.glb").expect("at the limit");
+    refused(
+        slide(130.0),
+        &[
+            "\"slide\"",
+            "130 units a second",
+            "0.00 s and 1.00 s",
+            "120 is the most",
+        ],
+    );
+
+    // A quarter turn a second, in sixty keys: its far corner, 22.4 from the axis, goes 35.
+    let turning = |seconds: f32, off: f32| {
+        move |t: &mut Track| {
+            let key = |i: usize| {
+                let half = std::f32::consts::FRAC_PI_4 * i as f32 / 60.0;
+                let (sin, cos) = half.sin_cos();
+                (seconds * i as f32 / 60.0, [0.0, sin, 0.0, cos])
+            };
+            let part = &mut t.movers[1].parts[0];
+            part.turns = (0..=60).map(key).collect();
+            // Moved so that the point `off` along the gate's X stands still.
+            part.moves = (0..=60)
+                .map(|i| {
+                    let (sin, cos) = (std::f32::consts::FRAC_PI_2 * i as f32 / 60.0).sin_cos();
+                    (key(i).0, [50.0 - off * cos, 5.0, off * sin])
+                })
+                .collect();
+        }
+    };
+    for (seconds, off, speed) in [(0.25, 0.0, "140 units"), (0.25, 10.0, "178 units")] {
+        refused(turning(seconds, off), &["\"gate\"", speed]);
+    }
+    for (seconds, off) in [(0.3, 0.0), (0.4, 10.0)] {
+        let mut t = moving();
+        turning(seconds, off)(&mut t);
+        to_parts(&t, "t.glb").unwrap_or_else(|e| panic!("{seconds} s about {off}: {e}"));
+    }
+    // One key pair for the whole quarter turn is fastest halfway: 1.05 times the even turn.
+    refused(
+        |t| {
+            t.movers[1].parts[0].turns[1].0 = 0.29;
+        },
+        &["\"gate\"", "128 units"],
+    );
+}
+
+/// What a file this crate did not write may hold.
+#[test]
+fn foreign_moving_collision_is_refused_by_name_on_read() {
+    let p = to_parts(&moving(), "t.glb").unwrap();
+    let at = |doc: &serde_json::Value, name: &str| {
+        let nodes = doc["nodes"].as_array().unwrap();
+        nodes.iter().position(|node| node["name"] == name).unwrap()
+    };
+    let read = |edit: &dyn Fn(&mut serde_json::Value), says: &[&str]| {
+        let glb = rejson(&p.glb, edit);
+        let err = from_parts(&p.manifest, &glb).unwrap_err().to_string();
+        for says in says {
+            assert!(err.contains(says), "{says:?} is not in: {err}");
+        }
+    };
+    read(
+        &|d| d["animations"][2]["samplers"][0]["interpolation"] = "STEP".into(),
+        &["\"slide\"", "LINEAR"],
+    );
+    read(
+        &|d| d["animations"][2]["channels"][0]["target"]["path"] = "scale".into(),
+        &["\"slide\"", "keeps its size"],
+    );
+    read(
+        &|d| {
+            let node = at(d, "oag/collision/4");
+            d["nodes"][node]["scale"] = vec![2.0, 1.0, 1.0].into();
+        },
+        &["\"slide\"", "apply the scale"],
+    );
+    read(
+        &|d| {
+            let node = at(d, "oag/collision/4");
+            d["nodes"][node]["extras"]["oag_carries"] = "no".into();
+        },
+        &["\"slide\"", "write true or false"],
+    );
+    read(
+        &|d| {
+            let node = at(d, "oag/collision/0");
+            d["nodes"][node]["extras"]["oag_carries"] = true.into();
+        },
+        &["oag/collision/0", "a floor that moves"],
+    );
+    read(
+        &|d| {
+            let node = at(d, "oag/collision/4");
+            d["nodes"][node]["extras"]["oag_kind"] = "reset".into();
+        },
+        &["\"slide\"", "a reset surface cannot move"],
+    );
+    let manifest = p.manifest.replace("\"destroyed\"", "\"eaten\"");
+    let err = from_parts(&manifest, &p.glb).unwrap_err().to_string();
+    assert!(err.contains("\"put_back\" or \"destroyed\""), "{err}");
+}

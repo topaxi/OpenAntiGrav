@@ -2,7 +2,9 @@
 
 No original moves a collider (below), so this is the engine's own. A world can hold parts that
 move: a lift, a gate, a sliding wall. The queries answer for them, and `oag_physics::step` carries,
-pushes and catches a craft with them. No circuit has one yet, because a track file cannot say so.
+pushes and catches a craft with them. A track file can say what moves
+([track-file.md](../formats/track-file.md#moving-collision)), but no race moves it yet: its parts
+stand where they start.
 
 ## What the originals ship
 
@@ -134,10 +136,16 @@ inlined into their callers differently, so `collide` alone cannot be compared. T
 profile cannot answer this at all: its many codegen units move inlining about with every edit, by
 several per cent.
 
-On a PSP, with the feature off, on Pulse's `16_Track` with eight craft (2026-12-28, one pair of
-runs of the split): the program grows by 3.1 KB, the race hash at tick 1800 is the same, and both
-draw 52.8 pictures a second, at 16.68 ms a picture without the split and 16.70 ms with it, inside
-the noise.
+On a PSP-3000, with the feature off, on Pulse's `16_Track` with eight craft (2026-12-28), the split
+adds 3.1 KB to the program. Four whole races, without it and with it by turns:
+
+| | Work per picture | Pictures a second |
+| --- | --- | --- |
+| Without | 16.68 and 16.65 ms | 52.8 and 52.9 |
+| With | 16.70 and 16.71 ms | 52.8 and 52.8 |
+
+All four have the state hash `e17c746e821c5389` at tick 1800 and end at tick 7583. Less than about
+0.3 ms cannot be told apart this way, so the split has no cost that shows.
 
 The race's state hash at every 300th of 5,400 ticks is the same before the split, with the feature
 off and with it on, on ten races over Pulse (PSP and PS2), Pure, HD, 2048 and Omega.

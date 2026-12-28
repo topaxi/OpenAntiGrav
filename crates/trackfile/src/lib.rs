@@ -28,6 +28,7 @@ mod glb;
 )]
 mod manifest;
 mod model;
+pub mod moving;
 mod pads;
 pub mod props;
 
@@ -42,6 +43,7 @@ pub const FORMAT_MAJOR: u32 = 1;
 
 pub use error::Error;
 pub use model::{ABSENT, AIR_SECONDS, Loaded, Loading, Track};
+pub use moving::Trapped;
 pub use pads::{MAX_WEAPON_SETS, PadRule, PadRules};
 
 /// A manifest and its glb as bytes: what [`write`] puts on disk.
@@ -64,6 +66,7 @@ pub struct Parts {
 /// non-finite number, a count past what the format indexes.
 pub fn to_parts(track: &Track, glb_name: &str) -> Result<Parts, Error> {
     props::check(track)?;
+    moving::check(track)?;
     let glb = glb::write(track)?;
     let manifest = manifest::write(track, glb_name)?;
     Ok(Parts { manifest, glb })

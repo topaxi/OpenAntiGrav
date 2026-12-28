@@ -2,15 +2,18 @@
 //! rest pose as its glTF `translation`, `rotation` and `scale`, the sun as an
 //! `oag/sun` node carrying only a rest rotation, and glTF `animations` whose
 //! samplers are float accessors, read and written bit for bit. `oag_loop`
-//! (`loop`, `clamp`) is an extra on the animation. Nothing is sampled here.
+//! (`loop`, `clamp`) is an extra on the animation. Nothing is sampled here. An animation moves
+//! collision nodes too ([`super::moving`]).
 
 use gltf::accessor::{DataType, Dimensions, Item, Iter};
 use gltf::animation::{Interpolation as GltfInterpolation, Property};
 use serde_json::{Value, json};
 
+use super::moving;
 use super::{ARRAY_BUFFER, Bin, Error, FLOAT};
 use crate::art::Art;
 use crate::art::motion::{Animation, Channel, Interpolation, Keys, Repeat, Target, Trs};
+use crate::moving::Mover;
 
 /// The sun's node: no mesh, a rest rotation.
 pub(super) const SUN: &str = "oag/sun";
@@ -45,42 +48,67 @@ pub(super) fn trs_of(node: &gltf::Node<'_>) -> Option<Trs> {
     }
 }
 
-/// The glTF `animations` array for `art`, with `mesh_nodes[i]` the glb node of
-/// art mesh `i` and `sun_node` the sun's. Empty when nothing moves, so a file
-/// with no motion is byte for byte what it was before motion existed.
+/// The glb nodes an animation's channels drive.
+#[derive(Default)]
+pub(super) struct Driven {
+    /// `meshes[i]` is art mesh `i`'s.
+    pub meshes: Vec<usize>,
+    pub sun: Option<usize>,
+    /// `collision[i]` is collision node `i`'s.
+    pub collision: Vec<usize>,
+}
+
+/// The glTF `animations` array: the art's in their order, each with what it moves of the
+/// collision, then the movers with no art. Empty when nothing moves, so a file with no motion
+/// is byte for byte what it was before motion existed.
 pub(super) fn write(
     bin: &mut Bin,
-    art: &Art,
-    mesh_nodes: &[usize],
-    sun_node: Option<usize>,
+    art: Option<&Art>,
+    movers: &[Mover],
+    driven: &Driven,
 ) -> Vec<Value> {
+    let drawn = art.map_or(&[][..], |art| &art.animations);
+    let alone: Vec<Animation> = movers
+        .iter()
+        .filter(|mover| drawn.iter().all(|animation| animation.name != mover.name))
+        .map(|mover| moving::animation(mover, Vec::new()))
+        .collect();
     let mut out = Vec::new();
-    for anim in &art.animations {
+    for anim in drawn.iter().chain(&alone) {
         let mut samplers = Vec::new();
         let mut channels = Vec::new();
+        let mut channel =
+            |node: usize, interpolation: Interpolation, times: &[f32], keys: &Keys| {
+                let lo = f64::from(times[0]);
+                let hi = f64::from(*times.last().expect("validated: keys"));
+                let bytes: Vec<u8> = times.iter().flat_map(|t| t.to_le_bytes()).collect();
+                let input = bin.add(&bytes, FLOAT, "SCALAR", times.len(), ARRAY_BUFFER, None);
+                bin.accessors[input]["min"] = json!([lo]);
+                bin.accessors[input]["max"] = json!([hi]);
+                let output = match keys {
+                    Keys::Translation(k) | Keys::Scale(k) => bin.floats(k, "VEC3"),
+                    Keys::Rotation(k) => bin.floats(k, "VEC4"),
+                };
+                samplers.push(json!({
+                    "input": input, "output": output,
+                    "interpolation": interpolation.tag(),
+                }));
+                channels.push(json!({
+                    "sampler": samplers.len() - 1,
+                    "target": { "node": node, "path": keys.path() },
+                }));
+            };
         for ch in &anim.channels {
             let node = match ch.target {
-                Target::Mesh(m) => mesh_nodes[m],
-                Target::Sun => sun_node.expect("validated: a turned sun has a node"),
+                Target::Mesh(m) => driven.meshes[m],
+                Target::Sun => driven.sun.expect("validated: a turned sun has a node"),
             };
-            let lo = f64::from(ch.times[0]);
-            let hi = f64::from(*ch.times.last().expect("validated: keys"));
-            let bytes: Vec<u8> = ch.times.iter().flat_map(|t| t.to_le_bytes()).collect();
-            let input = bin.add(&bytes, FLOAT, "SCALAR", ch.times.len(), ARRAY_BUFFER, None);
-            bin.accessors[input]["min"] = json!([lo]);
-            bin.accessors[input]["max"] = json!([hi]);
-            let output = match &ch.keys {
-                Keys::Translation(k) | Keys::Scale(k) => bin.floats(k, "VEC3"),
-                Keys::Rotation(k) => bin.floats(k, "VEC4"),
-            };
-            samplers.push(json!({
-                "input": input, "output": output,
-                "interpolation": ch.interpolation.tag(),
-            }));
-            channels.push(json!({
-                "sampler": samplers.len() - 1,
-                "target": { "node": node, "path": ch.keys.path() },
-            }));
+            channel(node, ch.interpolation, &ch.times, &ch.keys);
+        }
+        for mover in movers.iter().filter(|mover| mover.name == anim.name) {
+            for (node, times, keys) in moving::channels(mover, &driven.collision) {
+                channel(node, Interpolation::Linear, &times, &keys);
+            }
         }
         out.push(json!({
             "name": anim.name,
@@ -110,15 +138,31 @@ fn floats<T: Item>(
         .ok_or_else(|| Error::accessor(what, "sampler", "unreadable accessor"))
 }
 
-/// Every animation of the document, its targets resolved through
-/// `target_of` (a glb node index to an art mesh or the sun; `None` for any
-/// other node, which is refused: only art and the sun move in 1.x).
+/// Why the node called `name` never moves, with what to do about it.
+fn never_moves(name: &str) -> &'static str {
+    if name == super::SPEEDUP || name == super::WEAPON {
+        "a pad cannot move: take the animation off it, and put the pad on road that stands still"
+    } else if name == super::TRIGGERS {
+        "a trigger cannot move: take the animation off it"
+    } else if name == super::START || name.starts_with(super::SPLINE) {
+        "the line the race follows cannot move: take the animation off it"
+    } else {
+        "only art, the sun, and collision tagged floor or wall move: take the animation off it"
+    }
+}
+
+/// Every animation of the document: what each moves of the art and the sun, and what each moves
+/// of the collision. `target_of` finds the art mesh or the sun at a glb node index; `colliders`
+/// are the collision nodes an animation targets, of `nodes`. Any other node is refused by name.
 pub(super) fn read(
     doc: &gltf::Document,
     blob: &[u8],
     target_of: impl Fn(usize) -> Option<Target>,
-) -> Result<Vec<Animation>, Error> {
+    colliders: &[moving::Target],
+    nodes: &[oag_vex::collision::CollisionNode],
+) -> Result<(Vec<Animation>, Vec<Mover>), Error> {
     let mut out = Vec::new();
+    let mut movers = Vec::new();
     for (a, anim) in doc.animations().enumerate() {
         let name = anim.name().unwrap_or("").to_string();
         let what = format!("animation {a} ({name})");
@@ -137,17 +181,19 @@ pub(super) fn read(
             })?,
         };
         let mut channels = Vec::new();
+        let mut parts: Vec<crate::moving::Part> = Vec::new();
         for (c, ch) in anim.channels().enumerate() {
             let what = format!("{what} channel {c}");
             let node = ch.target().node();
-            let target = target_of(node.index()).ok_or_else(|| Error::Range {
-                what: what.clone(),
-                why: format!(
-                    "it moves node {:?}; only art meshes and the sun move (collision, pads and \
-                     the spline never do)",
-                    node.name().unwrap_or("")
-                ),
-            })?;
+            let target = target_of(node.index());
+            let collider = colliders.iter().find(|c| c.at == node.index());
+            if target.is_none() && collider.is_none() {
+                let name = node.name().unwrap_or("");
+                return Err(Error::Range {
+                    what,
+                    why: format!("it moves node {name:?}: {}", never_moves(name)),
+                });
+            }
             let sampler = ch.sampler();
             let interpolation = match sampler.interpolation() {
                 GltfInterpolation::Linear => Interpolation::Linear,
@@ -174,12 +220,22 @@ pub(super) fn read(
                     return Err(Error::accessor(&what, "path", "morph weights are not read"));
                 }
             };
-            channels.push(Channel {
-                target,
-                interpolation,
-                times,
-                keys,
-            });
+            if let Some(target) = target {
+                channels.push(Channel {
+                    target,
+                    interpolation,
+                    times,
+                    keys,
+                });
+            } else if let Some(collider) = collider {
+                let of = collider.part.node;
+                let at = parts.iter().position(|part| part.node == of);
+                let at = at.unwrap_or_else(|| {
+                    parts.push(collider.part.clone());
+                    parts.len() - 1
+                });
+                moving::add_keys(&mut parts[at], &nodes[of], interpolation, times, keys)?;
+            }
         }
         let on = match extras.as_ref().and_then(|e| e.get("oag_on")) {
             None => None,
@@ -199,15 +255,22 @@ pub(super) fn read(
                 })?)
             }
         };
-        out.push(Animation {
+        let animation = Animation {
             name,
             repeat,
             channels,
             on,
             on_value,
-        });
+        };
+        if !parts.is_empty() {
+            movers.push(moving::mover(&animation, parts));
+            if animation.channels.is_empty() {
+                continue;
+            }
+        }
+        out.push(animation);
     }
-    Ok(out)
+    Ok((out, movers))
 }
 
 /// An animation's extras: `oag_loop`, and `oag_on` when a channel starts it.

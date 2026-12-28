@@ -145,6 +145,7 @@ out to be wrong.
 | [0134](0134-the-mods-list-is-in-load-order.md) | The MODS list is in load order | **Accepted** (2026-12-25); supersedes ADR-0098 decision 3 |
 | [0135](0135-a-texture-file-names-pictures-as-the-disc-does.md) | A texture file of our own names pictures as the disc does | Accepted |
 | [0136](0136-pictures-inside-a-program-are-read-from-the-players-disc.md) | A picture inside an original's program is read from the player's disc | Accepted |
+| [0139](0139-a-track-file-may-move-its-collision.md) | A track file may move its collision | Accepted, supersedes a clause of 0076 decision 10 |
 
 ## Format
 

@@ -67,7 +67,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let manifest = args
         .first()
         .ok_or("usage: track_gaps <manifest.track.toml>")?;
-    let track = oag_trackfile::read(std::path::Path::new(manifest))?.track;
+    let mut track = oag_trackfile::read(std::path::Path::new(manifest))?.track;
+    track.stand_still();
     let floor: Vec<[V; 3]> = track
         .nodes
         .iter()
