@@ -24,6 +24,8 @@
 //! is renamed over the old file, so a crash mid-write leaves the old ghost
 //! rather than half of a new one.
 
+use crate::save_report::{self, Retry};
+use oag_ui::save_notice::Source;
 use std::path::{Path, PathBuf};
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::Mutex;
@@ -222,14 +224,25 @@ pub fn save_in_background(key: &Key, replay: Replay) {
 }
 
 /// [`save_in_background`] to `path`.
-fn save_in_background_to(path: PathBuf, key: Key, replay: Replay) {
-    let write = move || match save_to(&path, &key, &replay) {
-        Ok(true) => info!(
-            "saved a new ghost: a lap of {} ticks",
-            replay.ghost.as_ref().map_or(0, |lap| lap.lap_ticks)
-        ),
-        Ok(false) => {}
-        Err(e) => error!("could not save the ghost: {e:#}"),
+pub(crate) fn save_in_background_to(path: PathBuf, key: Key, replay: Replay) {
+    let write = move || {
+        let saved =
+            save_report::testing::check(Source::Ghost).and_then(|()| save_to(&path, &key, &replay));
+        match saved {
+            Ok(true) => info!(
+                "saved a new ghost: a lap of {} ticks",
+                replay.ghost.as_ref().map_or(0, |lap| lap.lap_ticks)
+            ),
+            Ok(false) => {}
+            Err(e) => {
+                error!("could not save the ghost: {e:#}");
+                save_report::failed(Retry::Ghost {
+                    path,
+                    key,
+                    replay: Box::new(replay),
+                });
+            }
+        }
     };
     // The browser keeps the file in `localStorage`, which a Web Worker cannot reach.
     #[cfg(target_arch = "wasm32")]
@@ -240,7 +253,9 @@ fn save_in_background_to(path: PathBuf, key: Key, replay: Replay) {
             return;
         };
         let before = writer.take();
+        let pending = save_report::pending(Source::Ghost);
         *writer = Some(oag_thread::Task::spawn("ghost-save", move || {
+            let _pending = pending;
             if let Some(mut before) = before {
                 let _joined = before.join();
             }

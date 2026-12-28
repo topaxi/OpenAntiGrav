@@ -55,12 +55,22 @@
 # `overlay` after reading the disc's own `entries.xml`.
 
 [strings]
+# The save notice (`docs/ui/save-notice.md`).
+OAG_SAVE_FAILED = { text = "ÉCHEC DE LA SAUVEGARDE. RÉESSAYER ?", human = false }
+OAG_SAVE_FAILED_LINE = { text = "ÉCHEC DE LA SAUVEGARDE", human = false }
+OAG_SAVE_RETRY = { text = "RÉESSAYER", human = false }
+OAG_SAVE_DISMISS = { text = "CONTINUER", human = false }
+OAG_STORAGE_AUTOSAVE = { text = "CE JEU SAUVEGARDE AUTOMATIQUEMENT.", human = false }
+OAG_STORAGE_WHEN = { text = "LA PROGRESSION EST ENREGISTRÉE À LA FIN D'UNE COURSE ET À CHAQUE CHANGEMENT DE RÉGLAGE.", human = false }
+OAG_STORAGE_SWITCH_OFF = { text = "N'ÉTEIGNEZ PAS TANT QUE L'ICÔNE CLIGNOTE.", human = false }
 
 # The MAIN menu. `RACEBOX` renamed from `RACE` 2026-09-15 - see
 # `docs/architecture/menus.md#a-per-row-subtitle` - and its translation
 # carries over since the row is the same page under a new label. The row
 # subtitles are new text with no translation pass yet; see [untranslated].
 OAG_MENU_MAIN_TITLE = { text = "OPENANTIGRAV", human = false }
+OAG_MENU_RACE_CAMPAIGN = { text = "CAMPAGNE DE COURSE", human = false }
+OAG_MENU_RACE_CAMPAIGN_SUBTITLE = { text = "Le mode histoire : gravissez la grille des tournois", human = false }
 OAG_MENU_RACEBOX = { text = "COURSE", human = false }
 OAG_MENU_MULTIPLAYER = { text = "MULTIJOUEUR", human = false }
 OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Écran partagé, LAN et en ligne", human = false }
@@ -312,7 +322,7 @@ OAG_GRAPHICS_WATER = { text = "EAU", human = false }
 OAG_GRAPHICS_ANISOTROPIC_FILTERING = { text = "FILTRAGE ANISOTROPE", human = false }
 OAG_GRAPHICS_CAMERA_VIEW = { text = "VUE DE LA CAMÉRA", human = false }
 OAG_GRAPHICS_CHASE_CAMERA = { text = "CAMÉRA DE POURSUITE", human = false }
-OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE = { text = "ORIGINAL plonge derrière le vaisseau dans les loopings et les virages très inclinés. Vue éloignée uniquement.", human = false }
+OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE = { text = "ORIGINAL plonge derrière le vaisseau dans les loopings et les virages très inclinés.", human = false }
 OAG_GRAPHICS_FIELD_OF_VIEW = { text = "CHAMP DE VISION", human = false }
 OAG_GRAPHICS_ADVANCED = { text = "AVANCÉ", human = false }
 
@@ -701,6 +711,73 @@ OAG_TIP_MODS_BODY = { text = "Profitez encore plus du jeu avec les mods créés 
 OAG_MODS_ORDER = { text = "ORDRE", human = false }
 OAG_MODS_ORDER_HINT = { text = "Si deux mods changent la même chose, le plus haut l'emporte", human = false }
 OAG_MODS_ORDER_OF = { text = "%s SUR %s", human = false }
+OAG_VALUE_OFF = { text = "NON", human = false }
+OAG_VALUE_ON = { text = "OUI", human = false }
+OAG_VALUE_LOW = { text = "BAS", human = false }
+OAG_VALUE_MEDIUM = { text = "MOYEN", human = false }
+OAG_VALUE_HIGH = { text = "HAUT", human = false }
+OAG_VALUE_AUTO = { text = "AUTO", human = false }
+OAG_VALUE_DEFAULT = { text = "PAR DÉFAUT", human = false }
+OAG_VALUE_RANDOM = { text = "ALÉATOIRE", human = false }
+OAG_VALUE_NORMAL = { text = "NORMAL", human = false }
+OAG_VALUE_INTERNAL = { text = "INTERNE", human = false }
+OAG_VALUE_CLOSE = { text = "PROCHE", human = false }
+OAG_VALUE_FAR = { text = "LOIN", human = false }
+OAG_VALUE_SEQUENTIAL = { text = "SÉQUENTIEL", human = false }
+OAG_VALUE_NOVICE = { text = "NOVICE", human = false }
+OAG_VALUE_VETERAN = { text = "VÉTÉRAN", human = false }
+OAG_VALUE_EASY = { text = "FACILE", human = false }
+OAG_VALUE_EXTREME = { text = "EXTRÊME", human = false }
+OAG_VALUE_SKILLED = { text = "CONFIRMÉ", human = false }
+OAG_VALUE_ELITE = { text = "ÉLITE", human = false }
+OAG_VALUE_ACE = { text = "AS", human = false }
+OAG_VALUE_SMOOTH = { text = "FLUIDE", human = false }
+OAG_VALUE_UNLIMITED = { text = "ILLIMITÉ", human = false }
+OAG_VALUE_WINDOWED = { text = "FENÊTRÉ", human = false }
+OAG_VALUE_BORDERLESS = { text = "SANS BORDURE", human = false }
+OAG_VALUE_NATIVE = { text = "NATIVE", human = false }
+OAG_VALUE_FIT = { text = "AJUSTÉ", human = false }
+OAG_VALUE_WIDE = { text = "LARGE", human = false }
+OAG_VALUE_FREE = { text = "LIBRE", human = false }
+OAG_VALUE_CONCAVE = { text = "CONCAVE", human = false }
+OAG_VALUE_FLAT = { text = "PLAT", human = false }
+OAG_VALUE_ORIGINAL = { text = "ORIGINAL", human = false }
+OAG_VALUE_SIDE_BY_SIDE = { text = "CÔTE À CÔTE", human = false }
+OAG_VALUE_TOP_BOTTOM = { text = "HAUT/BAS", human = false }
+OAG_VALUE_FRAME_PACKED = { text = "FRAME PACKING", human = false }
+OAG_VALUE_ANAGLYPH = { text = "ANAGLYPHE", human = false }
+OAG_VALUE_SWAPPED = { text = "INVERSÉ", human = false }
+OAG_VALUE_FULL = { text = "COMPLÈTE", human = false }
+OAG_VALUE_HALF = { text = "MOITIÉ", human = false }
+OAG_VALUE_QUARTER = { text = "QUART", human = false }
+OAG_VALUE_BLOB = { text = "TACHE", human = false }
+OAG_VALUE_MAPPED = { text = "PROJETÉES", human = false }
+OAG_VALUE_FLOAT = { text = "FLOTTANT", human = false }
+OAG_VALUE_SIMPLIFIED = { text = "SIMPLIFIÉ", human = false }
+OAG_VALUE_ENHANCED = { text = "AMÉLIORÉ", human = false }
+OAG_VALUE_REDUCED = { text = "RÉDUIT", human = false }
+OAG_VALUE_CENTRED = { text = "CENTRÉ", human = false }
+OAG_VALUE_MAXIMUM = { text = "MAXIMUM", human = false }
+OAG_VALUE_HALF_RATE = { text = "DEMI-CADENCE", human = false }
+OAG_VALUE_HALF_RES = { text = "DEMI-RÉS.", human = false }
+OAG_VALUE_OVER_FLOORS = { text = "SUR LE SOL", human = false }
+OAG_VALUE_DEPTH = { text = "PROFONDEUR", human = false }
+OAG_VALUE_PACING = { text = "CADENCE", human = false }
+OAG_VALUE_REAR_CUE = { text = "SIGNAL ARRIÈRE", human = false }
+OAG_VALUE_HEADPHONES = { text = "CASQUE", human = false }
+OAG_VALUE_AIRBRAKES = { text = "AÉROFREINS", human = false }
+OAG_VALUE_THRUST_BRAKE = { text = "POUSSÉE/FREIN", human = false }
+OAG_VALUE_NONE = { text = "AUCUN", human = false }
+OAG_VALUE_CIRCLE = { text = "ROND", human = false }
+OAG_VALUE_TRIANGLE = { text = "TRIANGLE", human = false }
+OAG_VALUE_STANDARD = { text = "STANDARD", human = false }
+OAG_VALUE_PERFORMANCE = { text = "PERFORMANCES", human = false }
+OAG_VALUE_BATTERY = { text = "BATTERIE", human = false }
+OAG_MODS_ALWAYS_ON = { text = "TOUJOURS", human = false }
+OAG_GRAPHICS_TARGET_FPS_DEFAULT = { text = "PAR DÉFAUT (%s)", human = false }
+OAG_DISPLAY_FRAME_LIMIT_REFRESH_RATE = { text = "FRÉQ. ÉCRAN (%s)", human = false }
+OAG_PHOTO_ON = { text = "OUI", human = false }
+OAG_PHOTO_OFF = { text = "NON", human = false }
 
 [untranslated]
 ids = [
@@ -792,7 +869,6 @@ ids = [
     "OAG_MODS_ON",
     "OAG_MODS_OFF",
     "OAG_MODS_TURNED_OFF",
-    "OAG_MODS_ALWAYS_ON",
     "OAG_MODS_NOT_LOADED",
     "OAG_MODS_NO_EXTENSIONS",
     "OAG_MODS_LEFT_OUT",
@@ -811,11 +887,8 @@ ids = [
     # reached by it - see `docs/architecture/menus.md`'s RECORDS section.
     "OAG_MENU_RECORDS",
     "OAG_RECORDS_PAGE_TITLE",
-    # RACE CAMPAIGN is new for the same reason - see `docs/ui/campaign-screens.md`.
-    "OAG_MENU_RACE_CAMPAIGN",
     # The six MAIN menu row subtitles, new 2026-09-15 - see this file's own
     # header on `OAG_MENU_RACEBOX`.
-    "OAG_MENU_RACE_CAMPAIGN_SUBTITLE",
     "OAG_MENU_RACEBOX_SUBTITLE",
     "OAG_MENU_RECORDS_SUBTITLE",
     "OAG_MENU_OPTIONS_SUBTITLE",
@@ -840,9 +913,7 @@ ids = [
     "OAG_GRAPHICS_RENDERER",
     "OAG_GRAPHICS_RENDER_SCALE",
     "OAG_GRAPHICS_TARGET_FPS",
-    "OAG_GRAPHICS_TARGET_FPS_DEFAULT",
     "OAG_GRAPHICS_TARGET_FPS_ORIGINAL",
-    "OAG_DISPLAY_FRAME_LIMIT_REFRESH_RATE",
     "OAG_GRAPHICS_RECONSTRUCTION",
     "OAG_GRAPHICS_UPSCALER_SHARPNESS",
     "OAG_GRAPHICS_MSAA",
@@ -898,8 +969,6 @@ ids = [
     "OAG_PHOTO_CLOSE",
     "OAG_PHOTO_TRACK",
     "OAG_PHOTO_HUD",
-    "OAG_PHOTO_ON",
-    "OAG_PHOTO_OFF",
     "OAG_PHOTO_TAKE",
     "OAG_PHOTO_BACK",
     "OAG_PHOTO_STICK",

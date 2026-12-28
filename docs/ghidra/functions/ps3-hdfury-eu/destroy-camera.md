@@ -55,7 +55,7 @@ dispatches on `cam+0x40` (table at `0x000b0234`: modes 8, 9 and 10 all go to `0x
 | D5 | **Look-at target** | `craft = target body+0x200` (`cam+0x1f0`, the craft under the camera), plus a wobble `w = 0.015 x |station_eye - craft| x (n1, n2, n3)`. The `n` are three independent fractal 1-D noise channels (`Noise_SampleFractal1D` on `cam+0x1f8`, `+0x208`, `+0x218`; each `(seed = rand % 0x4000, 2 octaves, 0.5, 1.0)` after the constructor's second write). The noise is read (["The wobble's noise"](#the-wobbles-noise-2026-12-14)); its clock's unit is inferred. The target freezes once the craft is in **state 6**: `cam+0x260` is written only while `Ship_GetState != 6`. | `0x000b04c0`-`0x000b05a0`, `0x000ac13c`-`0x000ac15c`, `0x0027e908` | 75 |
 | D6 | **Easing** | `n = trunc(dt x 6000)` substeps (`TOC-0x564c`), each `focus += (target - focus) x rate / (dt x 6000)` and the same for the field, so a frame moves `1 - (1 - rate/n)^n` of the way. At 60 Hz that is `n = 100`: a `0.4` rate moves `0.330` per frame, `0.06` moves `0.0582`. Pulse moves exactly `rate` per frame. | `0x000ac160`-`0x000ac228` | 85 |
 | D7 | **Basis** | `z = station_eye - focus`, `z.y *= max(1 - fov x 0.008, 0.4)` (`TOC-0x5648`, `TOC-0x5668`), normalised; the basis from `0x006776d8`; eye = the station's eye. The view's field is `cam+0x22c` (x 1.5 when the two flags `TOC-0x56c0` and `TOC-0x563c` are set). This is Pulse's rule to the constant. | `0x000ac22c`-`0x000ac40c` | 85 |
-| D8 | **Re-pick** | Each frame in modes 8 to 10, if the current station's aim is **60 or more units** (`d^2 >= 3600.0`) from the craft, pick at random among the other stations whose aim is within 60 units. The new pick keeps the ease rates unrandomised. A wreck that lies still never fires it; a sliding or tumbling one can. On a move, the field is `framing(+0x288, which is 35 by then) + rand(-10, 20)` at least 3, the focus and `+0x260` snap to the craft, and the rates are copied from `+0x280`/`+0x284` with no random factor. Pulse's `Camera_RepickNearSubject_q`. | `0x000ac468`, `0x000b0a40` | 75 |
+| D8 | **Re-pick** | Each frame in modes 8 to 10, if the current station's aim is **60 or more units** (`d^2 >= 3600.0`) from the craft, pick at random among the other stations whose aim is within 60 units. The new pick keeps the ease rates unrandomised. A wreck that lies still never fires it; a sliding or tumbling one can. On a move, the field is `framing(+0x288, which is 35 by then) + rand(-10, 20)` at least 3, the focus and `+0x260` snap to the craft, and the rates are copied from `+0x280`/`+0x284` with no random factor. Pulse's `Camera_RepickNearSubject`. | `0x000ac468`, `0x000b0a40` | 75 |
 | D9 | **Hidden subject** | `cam+0x34 \|= 6` and `Camera_UpdateView` keeps the visible bit of every racing craft's model set, outside Zone and Detonator. The flare gate in [engine-trail.md](engine-trail.md) skips the subject's flare in mode 8 (ship-destroy.md row 5). | `0x000b00fc`-`0x000b0204` | 70 |
 
 ### The station census (D2)
@@ -152,6 +152,31 @@ picture from a far station (6 units at 400 away, a sixth of the frame).
 (W5); Omega's noise calls are seen and its factor is not, so it takes HD's, and neither twin's
 noise function or tables were read. 2048's own circuits author no `Camera` node, so there the
 station view, its wobble and its re-pick do not happen; they happen on Omega's HD circuits.
+
+## The craft's latched station (2026-12-28)
+
+Pulse's latch ([camera.md](../psp-pulse-usa/camera.md), "The craft's latched station") is on every
+title with this camera: a craft keeps the first station, in list order, whose aim it came
+**strictly within 60 units** of (`d^2 < 3600.0`), and the subject setter takes it over the nearest
+aim. A station of the craft's own also skips the random factors on the ease rates (D4). Static
+reads; no live read on any of these.
+
+| Title | Finder (radius, order) | Writes the craft's field | Read by | Conf. |
+| --- | --- | --- | --- | ---: |
+| HD (`EBOOT-ps3-hdfury-eu`) | `0x000aa9b0`: aim `station+0x120`, `3600.0` (vector at `0x007800a0`), first that passes | `ship+0x7984`: `Ship_UpdateEntity` `0x000ecb30` (local craft, `+0x628c == 0`) and `0x000cfe9c`; zero in `Ship_Construct` (`0x000df500`, `0x000e153c`) | `Camera_SetSubject` `0x000acab0`: rates copied from `cam+0x280`/`+0x284` | 84 |
+| 2048 v1.04 | `0x8121a0f2`: aim `+0x118`, `< 3600.0`, first that passes | `ship+0x6fa4`: `0x811c0b2e` (from `Craft_Update_q`, `0x812cc0fe`) and `0x811c0fe0`; zero at `0x811b9f74`, `0x811c920c` | `Camera_SetSubject` `0x8121a156` (W3) | 80 |
+| Omega 1.07 | inlined in `0x01304ab0` (`0x013058a0`): aim `+0x130`, `< 3600.0`, first that passes | `ship+0x8698`: `0x013058e9`; zero at `0x0133402d`, `0x013392e5` | the subject setter `0x013b9fd0`: rates copied from `+0x460` | 78 |
+
+**Ported** for HD, 2048 and Omega (`DestroyCamera::latches_within`, unit test
+`hd_and_its_heirs_cut_to_a_latched_station_with_exact_rates`). HD's second writer
+(the function at `0x000cfe58`) stores the same finder's answer; its caller is unread.
+
+**Seen on our own frames** (headless time trial, `--autopilot --seed 1`, `--force-wreck T:0`, 90
+ticks on; the race state hash is the same before and after): HD Talon's Junction at `T = 1700`,
+2048's DLC Talon's Junction at `T = 2300` (nearest aim shows only the inside of a pipe), Omega Tech
+De Ra at `T = 800` and `1100` (nearest aim shows only scenery). 2048's own circuits author no
+`Camera` node, so there the change shows on the DLC's HD circuits only. Not compared with any of
+the three originals.
 
 ## Wired
 
@@ -254,7 +279,7 @@ one input still unread. Labelled "chosen, not measured" until it is read, it can
 | `0x000b0060` | `Camera_UpdateView` | 78 | builds the look-at target (mode 8 to 10 wobble), keeps the craft models visible, and dispatches on `cam+0x40` through the twelve-way table at `0x000b0234`. 2048's `0x8121888a` has the same shape |
 | `0x000ac048` | `Camera_UpdateSpectatorView` | 85 | dispatch entries 8, 9 and 10; Pulse's `Camera_UpdateSpectatorView` mode 5 law (framing, focus freeze in state 6, `0.008`/`0.4`), with substeps |
 | `0x000ac7a0` | `Camera_PickStation` | 82 | the nearest-aim loop over `cam+0x50`; mode 10 or 7; starting field and randomised rates; Pulse's `Camera_PickStation` |
-| `0x000ac468` | `Camera_RepickNearSubject` | 75 | the `3600.0` (60 squared) test, then a random station among those within 60 units; Pulse's `Camera_RepickNearSubject_q` |
+| `0x000ac468` | `Camera_RepickNearSubject` | 75 | the `3600.0` (60 squared) test, then a random station among those within 60 units; Pulse's `Camera_RepickNearSubject` |
 | `0x000a9f20` | `Camera_PickRandomSubject` | 72 | subject = `RaceManager+0x13e8`, then a random entry of `0x00055c90`'s list (`0x00055b30` online), never the current target; one entry is taken as is, an empty list leaves `+0x13e8` |
 | `0x000aaa50` | `Camera_Construct` | 72 | stores the vtable `0x00862ff0`; field `60.0`, rates `0.06` and the class focus rate, the three noise channels, `+0x28c = 1` |
 | `0x000ae6c0` | `Camera_UpdateOrbitView` | 62 | dispatch entry 2; the block at `0x008c1520`; yaw, pitch, distance and field as in Z2b to Z2e |

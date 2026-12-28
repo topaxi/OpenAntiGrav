@@ -10,7 +10,7 @@ const MODE: &str = "race.mode";
 /// The shipped RACE page with every mode and Pulse's ladder offered, PHANTOM stored.
 fn race_page(strings: &StringTable) -> Menu {
     let mut definition = Definition::built_in(strings).expect("the built-in menu parses");
-    definition.relabel_pins(strings);
+    definition.relabel_from_disc(strings);
     let mut menu = Menu::new(definition);
     assert!(menu.open("race"));
     menu.supply(

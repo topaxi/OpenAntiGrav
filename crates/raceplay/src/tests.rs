@@ -25,6 +25,8 @@ pub(crate) mod bindless;
 mod blast_push;
 mod bloom_switch;
 mod camera;
+#[cfg(feature = "view")]
+mod camera_pull_in;
 mod campaign_event;
 mod cannon_draw;
 mod catch_up;
@@ -40,6 +42,7 @@ mod cue_endings;
 mod cues;
 mod damage_fx;
 mod destroy_camera;
+mod destroy_camera_latch;
 mod destroy_camera_titles;
 mod destroyed_fire;
 mod detonator;
@@ -122,6 +125,7 @@ mod held_fire;
 mod hit_sparks;
 mod incoming_warnings;
 mod laid_from_rear;
+mod landed;
 mod leach_ball_draw;
 mod leach_beam;
 mod lineage_bars;
@@ -613,6 +617,8 @@ pub(crate) fn fixture_view() -> ViewSetup {
             height: 1.0,
             length: 5.0,
             pitch: 0.0,
+            up_through_transpose: false,
+            aim_bob: false,
         },
         // The look-back view: three units behind the origin, no pitch.
         backward: oag_mesh::camera::backward::BackwardParams {

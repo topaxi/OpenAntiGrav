@@ -190,13 +190,22 @@ pub fn row_of(id: &str) -> Option<oag_title::photo::Row> {
 
 /// The disc's own text for the project string `id` on `title`, upper case as the screen is
 /// drawn, when the title's disc has a word for that row and its string table carries it. A row
-/// the disc marks `Not Used` (Pulse PS2's photo buttons) is no word of its own.
+/// the disc marks `Not Used` (Pulse PS2's photo buttons) is no word of its own. ON and OFF are
+/// the menus' value words (`oag_ui::menu::value_words`), the same on every title.
 #[must_use]
 pub fn disc_word(
     id: &str,
     words: &oag_title::photo::Strings,
     table: &oag_ui::language::StringTable,
 ) -> Option<String> {
+    let value = match id {
+        strings::ON => Some("on"),
+        strings::OFF => Some("off"),
+        _ => None,
+    };
+    if let Some(value) = value {
+        return oag_ui::menu::value_words::word(table, value).map(|word| word.to_uppercase());
+    }
     let disc = words.disc_id(row_of(id)?)?;
     let text = table.get(disc)?.trim();
     (!text.is_empty() && !text.eq_ignore_ascii_case("Not Used")).then(|| text.to_uppercase())

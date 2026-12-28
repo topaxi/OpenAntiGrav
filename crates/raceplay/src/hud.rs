@@ -997,6 +997,47 @@ fn load_atlases(
 
 /// A HUD `<Mode3D>` model as a [`oag_mesh::mesh::Model`], with its picture.
 ///
+/// A HUD model read off the disc and built.
+fn read_model(
+    archives: &mut oag_assets::Archives,
+    src: &str,
+) -> anyhow::Result<oag_mesh::mesh::Model> {
+    use anyhow::Context as _;
+    let blob = archives.read_name(src).context("unavailable")?;
+    build_model(archives, src, &blob).context("did not build")
+}
+
+/// The first texture a HUD model of the disc draws with, as the model's reader hands it over.
+///
+/// # Errors
+///
+/// Fails when the model does not read or build, or embeds no decoded texture.
+#[cfg(feature = "view")]
+pub fn hud_model_texture(
+    archives: &mut oag_assets::Archives,
+    src: &str,
+) -> anyhow::Result<oag_hud::sprite::DecodedImage> {
+    let model = read_model(archives, src)?;
+    let texture = model
+        .textures
+        .iter()
+        .flatten()
+        .next()
+        .ok_or_else(|| anyhow::anyhow!("{src} embeds no texture"))?;
+    let rgba = texture
+        .rgba()
+        .ok_or_else(|| anyhow::anyhow!("{src}'s texture is block-compressed"))?;
+    Ok(oag_hud::sprite::DecodedImage {
+        src: src.to_string(),
+        width: texture.width,
+        height: texture.height,
+        rgba: rgba.to_vec(),
+        quad_extent: None,
+        quad_centre: None,
+        blend: None,
+    })
+}
+
 /// A PS2 model embeds an empty texture block by design; its picture is the
 /// texture set in the entry before it. Only tried when every slot is empty, so
 /// a PSP model never reaches the directory-position rule.
@@ -1112,17 +1153,10 @@ fn vex_model_art(
 
     let mut out = Vec::new();
     for src in wanted {
-        let blob = match archives.read_name(src) {
-            Ok(blob) => blob,
-            Err(why) => {
-                report.push(format!("HUD model {src} unavailable ({why})"));
-                continue;
-            }
-        };
-        let model = match build_model(archives, src, &blob) {
+        let model = match read_model(archives, src) {
             Ok(model) => model,
             Err(why) => {
-                report.push(format!("HUD model {src} did not build ({why})"));
+                report.push(format!("HUD model {src}: {why:#}"));
                 continue;
             }
         };

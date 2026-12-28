@@ -225,10 +225,15 @@ picture is what the base build's data and code author. Confidence 75: static rea
 `mov dword` immediates (`objdump -b binary -mi386:x86-64`), the constructor recognised by the
 three values, not run on a PS4 or shadPS4.
 
-**What races.** All ten `Environments2048` circuits and fifteen of the sixteen
-`Environments` folders tried load and run a 30-tick headless race. `Zone_3` decodes to no
-triangles, with the patch too. `--team VanUber` finds no `handlingstats.xml`, with the patch
-too.
+**What races.** All ten `Environments2048` circuits and all sixteen
+`Environments` folders load and start a race. `--team VanUber` finds no `handlingstats.xml`, with the
+patch too.
+
+`Zone_3` is the odd one: its `track.vex` holds no mesh node (87 nodes, 22 of them speed pads), so
+the test for geometry kept in the `.rcsmodel` beside the file cannot ask the first mesh. It asks
+the first speed pad, whose payload is a mesh's and declares vertex type `0`, as an external mesh
+does (95, a node census of the US copy's file; `oag_vex::vex::geometry_is_external`). 2048 ships
+the arena in its DLC1 pack, and that copy already raced: checked, differs.
 
 **2048: checked, differs.** 2048's base package is a whole game and already opened alone; its
 1.04 patch is optional ([installing](../overview/installing.md)).
@@ -1373,7 +1378,7 @@ Two changes, one commit:
 
 Forcing an 8,192 device (a sink on `DeviceDescriptor::default()`) over every
 circuit that loads - 15 `environments/*` forwards, 12 reversed (`zone_*` ship no
-reversed entry, `zone_3` loads to no triangles on `main` too: 27 loads, the same
+reversed entry, `zone_3` did not load at the time: 27 loads, the same
 27 as the census below) and the 10 `environments2048/*` forwards: Talon's Junction
 and Modesto Heights, forwards and reversed, are the only ones that trim, one
 texture each, from level 1; no texture is left undrawn anywhere. Checked on a
@@ -1397,7 +1402,7 @@ carries one clause, `; N .gnf texture(s) kept as BC7 blocks, M decoded to RGBA8
 with a synthesised chain (S single-level, O off the block grid, R refused as
 blocks)`, from `ModelTexture::from_gnf_form`. Over the 27 `environments/*` loads
 that succeed (15 circuits, forwards and reversed where one ships; `zone_3`
-loads to no triangles) and the 10 `environments2048/*` forwards, the textures the
+did not load at the time) and the 10 `environments2048/*` forwards, the textures the
 track model names are all BC7 chains: **0 single-level and 0 off the block grid
 on every circuit**, and 1 refused as blocks that still decodes on `amphiseum`
 and on `modesto_heights`, forward and reversed (the report counts it but does not

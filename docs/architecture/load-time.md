@@ -3179,8 +3179,6 @@ load 42 to 99 had long frames in both arms, no more of them with the compiles ru
 **Memory**: [memory.md](memory.md), "Shaders compiled in the menus". The recordings add 0.60 MB to a
 binary (42 KB compressed).
 
-Not covered: Omega's `Zone_3` does not race yet and is not recorded.
-
 ### A first race on a Steam Deck, with the menus compiling ahead (2026-12-27)
 
 **Question.** A player's first race ever on a Deck took 27 s on 2026-12-02. With the menu-time compile

@@ -462,6 +462,7 @@ impl Session {
             self.tick_cover();
             // The boot notice answers before the loading screen it holds.
             self.tick_boot_notice(pointer, rect);
+            self.tick_saves();
             // `--replay-png` opens its screenshot as soon as the main menu is up, ahead of an
             // attract demo that would start on the same tick.
             if self.tick_shot_cli() {
@@ -1234,6 +1235,8 @@ impl Session {
                                 let early = self.race_ended_early(&why);
                                 if let Err(e) = self.open_menus() {
                                     log::error!("cannot reopen the menus: {e:#}");
+                                    // The window stays: count past the trigger, to say it once.
+                                    self.net_over_ticks = NET_OVER_TICKS;
                                 }
                                 self.say_race_ended(early);
                                 break;

@@ -137,6 +137,7 @@ impl Race {
         let four_corner = self.core.sim.world.mode() == Mode::Zone;
         let mag_before: [f32; oag_gameplay::MAX_SHIPS] =
             std::array::from_fn(|slot| self.core.sim.world.ships[slot].physics.mag_lock_blend);
+        let airborne = self.core.sim.airborne_craft();
         for ship in &mut self.core.sim.world.ships {
             ship.physics.on_grid = on_grid;
             ship.physics.released = released;
@@ -545,6 +546,14 @@ impl Race {
         // left mid-explosion for the lap counter to read. See
         // `crate::eliminator`.
         self.tick_destroyed_craft();
+        // Before the camera cuts, and on a quiet tick too: a replayed tick drives past
+        // stations as well.
+        #[cfg(feature = "view")]
+        {
+            let player = self.core.player_slot();
+            let aims = self.view.destroy_camera.aims();
+            self.core.sim.latch_camera_stations(player, aims);
+        }
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.advance_craft_flashes(&self.core);
@@ -552,6 +561,8 @@ impl Race {
         }
 
         self.core.sim.world.tick += 1;
+
+        self.core.sim.follow_fallen_craft(&airborne);
 
         // Each person-flown slot's own elimination and race rules. The ending
         // below reaches `RaceState::eliminate` for the craft that finished

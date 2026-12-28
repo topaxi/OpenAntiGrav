@@ -150,6 +150,14 @@ fn french_translates_a_confident_id_and_defers_an_unconfident_one() {
     let mut report = Vec::new();
     overlay(&mut table, "French", &mut report);
     assert_eq!(table.get("OAG_MENU_RACEBOX"), Some("COURSE"));
+    assert_eq!(
+        table.get("OAG_MENU_RACE_CAMPAIGN"),
+        Some("CAMPAGNE DE COURSE")
+    );
+    assert_eq!(
+        table.get("OAG_MENU_RACE_CAMPAIGN_SUBTITLE"),
+        Some("Le mode histoire : gravissez la grille des tournois")
+    );
     assert_eq!(table.get("OAG_CONTROLS_SIDESHIFT"), None);
 }
 
@@ -235,4 +243,29 @@ fn a_hashed_key_lands_on_the_id_it_hashes_and_a_plain_id_is_left_alone() {
         2,
         "an unmatched hash is dropped: {resolved:?}"
     );
+}
+
+/// The CHASE CAMERA help line is one sentence in every language: `ORIGINAL` moves the close view
+/// too, so no language may call it the far view's alone.
+#[test]
+fn the_chase_camera_help_does_not_say_far_view_only() {
+    let shipped = [
+        include_str!("../../../../assets/ui/strings/english.toml"),
+        include_str!("../../../../assets/ui/strings/french.toml"),
+        include_str!("../../../../assets/ui/strings/german.toml"),
+        include_str!("../../../../assets/ui/strings/portuguesebr.toml"),
+    ];
+    let lines = shipped.map(|file| {
+        file.lines()
+            .find(|line| line.starts_with("OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE "))
+            .expect("every language has the line")
+    });
+    assert!(
+        lines[0].contains(r#""ORIGINAL sinks behind the ship in loops and on steep banks.""#),
+        "{}",
+        lines[0]
+    );
+    for line in lines {
+        assert_eq!(line.matches('.').count(), 1, "{line}");
+    }
 }

@@ -189,6 +189,7 @@ mod blast_models;
 mod bomb_blast;
 mod breadcrumbs;
 mod camera;
+mod camera_latch;
 pub mod campaign;
 pub mod catalogue;
 #[cfg(feature = "view")]
@@ -324,6 +325,7 @@ mod hull_shake;
 mod incoming_warnings;
 #[cfg(feature = "view")]
 pub mod intro_camera;
+mod landed;
 pub mod lap_messages;
 pub mod launch_hover;
 #[cfg(feature = "view")]
@@ -520,7 +522,7 @@ pub use hit_shake::HitShakeRules;
 #[cfg(feature = "view")]
 pub use hit_sparks::{ContactSeed, HIT_SPARK_SEVERITY};
 #[cfg(feature = "view")]
-pub use hud::{hud_layout, splice_assist_indicator};
+pub use hud::{hud_layout, hud_model_texture, splice_assist_indicator};
 #[cfg(feature = "view")]
 pub use load::load_view;
 #[cfg(feature = "view")]
