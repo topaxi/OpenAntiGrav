@@ -88,3 +88,22 @@ fn a_notice_without_an_icon_centres_its_text_in_the_box() {
     assert_eq!(text_x(true), 155.0);
     assert_eq!(text_x(false), 127.5);
 }
+
+#[test]
+fn a_flowed_notice_has_no_line_break_of_its_own() {
+    let mut out = Vec::new();
+    draw(
+        &HashMap::new(),
+        &StringTable::default(),
+        (480.0, 272.0),
+        &LAYOUT,
+        0,
+        true,
+        &mut out,
+    );
+    assert!(out.iter().any(|draw| matches!(
+        draw,
+        Draw::Text { text, .. }
+            if text.contains("ENDS AND WHEN") && !text.contains(LINE_BREAK)
+    )));
+}

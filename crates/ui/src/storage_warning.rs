@@ -268,13 +268,12 @@ pub fn draw(
             color: heading,
         });
     }
-    let paragraph = SENTENCES
-        .map(|(id, english)| strings.get(id).unwrap_or(english))
-        .join(&if layout.flowed {
-            " ".to_string()
-        } else {
-            LINE_BREAK.to_string()
-        });
+    let sentences = SENTENCES.map(|(id, english)| strings.get(id).unwrap_or(english));
+    let paragraph = if layout.flowed {
+        sentences.join(" ").replace(LINE_BREAK, " ")
+    } else {
+        sentences.join(&LINE_BREAK.to_string())
+    };
     let body_x = match layout.panel {
         Some([panel_x, _, panel_width, _]) if !icon => {
             panel_x + (panel_width - layout.body_width) * 0.5

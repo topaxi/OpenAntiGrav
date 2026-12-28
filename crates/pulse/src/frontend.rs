@@ -84,7 +84,7 @@ const SAVE_NOTICE: oag_title::SaveNotice = oag_title::SaveNotice {
         panel: Some([90.0, 59.0, 300.0, 121.0]),
         rules: None,
         icon: [107.0, 104.0, 32.0, 32.0],
-        body: [155.0, 66.0],
+        body: [155.0, 82.0],
         body_width: 225.0,
         text_global: None,
         flowed: true,
