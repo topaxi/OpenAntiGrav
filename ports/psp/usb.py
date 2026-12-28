@@ -13,6 +13,8 @@ PSPSH is the path of `pspsh`, PSPHOST the folder `usbhostfs_pc` serves. FILE is 
 import fcntl, os, pathlib, shutil, struct, subprocess, sys, time
 
 PROGRAM, MIXER, ENGINE = "oag_race", "sceSAScore", "SceMediaEngineRpcWait"
+# In a build with `--features test-words` alone (race/src/main.rs).
+TEST_MARK = b"test words: taken"
 BUTTONS = dict(select=1, start=8, up=0x10, right=0x20, down=0x40, left=0x80, l=0x100, r=0x200,
                triangle=0x1000, circle=0x2000, cross=0x4000, square=0x8000)
 
