@@ -116,84 +116,39 @@ impl Groups {
         frame: Frame<'_>,
         frame_index: u64,
     ) -> Self {
-        let clear_group = oag_gpu::perfprobe::bind_group(
+        let clear_group = crate::pass::counted_group(
             device,
-            &wgpu::BindGroupDescriptor {
-                label: Some("fsr3 clear"),
-                layout: &fsr3.clear_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: targets
-                        .reconstructed_previous_nearest_depth
-                        .as_entire_binding(),
-                }],
-            },
+            "fsr3 clear",
+            &fsr3.clear_layout,
+            &[targets
+                .reconstructed_previous_nearest_depth
+                .as_entire_binding()],
         );
-        let prepare_inputs_group = oag_gpu::perfprobe::bind_group(
+        let prepare_inputs_group = crate::pass::counted_group(
             device,
-            &wgpu::BindGroupDescriptor {
-                label: Some("fsr3 prepare inputs"),
-                layout: &fsr3.prepare_inputs_layout[usize::from(frame.dispatch.sample_count > 1)],
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(frame.velocity),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(frame.depth),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(frame.colour),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.dilated_motion_vectors.view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: wgpu::BindingResource::TextureView(&targets.dilated_depth.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: targets
-                            .reconstructed_previous_nearest_depth
-                            .as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 6,
-                        resource: wgpu::BindingResource::TextureView(&targets.farthest_depth.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 7,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.luma.current(frame_index).view,
-                        ),
-                    },
-                ],
-            },
+            "fsr3 prepare inputs",
+            &fsr3.prepare_inputs_layout[usize::from(frame.dispatch.sample_count > 1)],
+            &[
+                wgpu::BindingResource::TextureView(frame.velocity),
+                wgpu::BindingResource::TextureView(frame.depth),
+                wgpu::BindingResource::TextureView(frame.colour),
+                wgpu::BindingResource::TextureView(&targets.dilated_motion_vectors.view),
+                wgpu::BindingResource::TextureView(&targets.dilated_depth.view),
+                targets
+                    .reconstructed_previous_nearest_depth
+                    .as_entire_binding(),
+                wgpu::BindingResource::TextureView(&targets.farthest_depth.view),
+                wgpu::BindingResource::TextureView(&targets.luma.current(frame_index).view),
+            ],
         );
-        let luma_pyramid_group = oag_gpu::perfprobe::bind_group(
+        let luma_pyramid_group = crate::pass::counted_group(
             device,
-            &wgpu::BindGroupDescriptor {
-                label: Some("fsr3 luma pyramid"),
-                layout: &fsr3.luma_pyramid_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&targets.farthest_depth.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.farthest_depth_mip1.view,
-                        ),
-                    },
-                ],
-            },
+            "fsr3 luma pyramid",
+            &fsr3.luma_pyramid_layout,
+            &[
+                wgpu::BindingResource::TextureView(&targets.farthest_depth.view),
+                wgpu::BindingResource::TextureView(&targets.farthest_depth_mip1.view),
+            ],
         );
 
         // The pyramid's chain: one group per level, each reading the level below
@@ -215,46 +170,20 @@ impl Groups {
                     0 => &targets.luma.current(frame_index).view,
                     _ => &targets.spd_mips.mips[level - 1],
                 };
-                oag_gpu::perfprobe::bind_group(
+                crate::pass::counted_group(
                     device,
-                    &wgpu::BindGroupDescriptor {
-                        label: Some("fsr3 shading change pyramid"),
-                        layout: &fsr3.shading_change_pyramid_layout,
-                        entries: &[
-                            wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: wgpu::BindingResource::TextureView(
-                                    &targets.luma.current(frame_index).view,
-                                ),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 1,
-                                resource: wgpu::BindingResource::TextureView(
-                                    &targets.luma.previous(frame_index).view,
-                                ),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 2,
-                                resource: wgpu::BindingResource::TextureView(
-                                    &targets.dilated_motion_vectors.view,
-                                ),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 3,
-                                resource: wgpu::BindingResource::TextureView(source),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 4,
-                                resource: wgpu::BindingResource::TextureView(
-                                    &targets.spd_mips.mips[level],
-                                ),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 5,
-                                resource: fsr3.levels[level].as_entire_binding(),
-                            },
-                        ],
-                    },
+                    "fsr3 shading change pyramid",
+                    &fsr3.shading_change_pyramid_layout,
+                    &[
+                        wgpu::BindingResource::TextureView(&targets.luma.current(frame_index).view),
+                        wgpu::BindingResource::TextureView(
+                            &targets.luma.previous(frame_index).view,
+                        ),
+                        wgpu::BindingResource::TextureView(&targets.dilated_motion_vectors.view),
+                        wgpu::BindingResource::TextureView(source),
+                        wgpu::BindingResource::TextureView(&targets.spd_mips.mips[level]),
+                        fsr3.levels[level].as_entire_binding(),
+                    ],
                 )
             })
             .collect();
@@ -262,206 +191,84 @@ impl Groups {
         // The whole pyramid, through a filtering sampler at three explicit mip
         // levels - so this binds the texture's own view rather than one of the
         // per-level ones the chain above writes through.
-        let shading_change_group = oag_gpu::perfprobe::bind_group(
+        let shading_change_group = crate::pass::counted_group(
             device,
-            &wgpu::BindGroupDescriptor {
-                label: Some("fsr3 shading change"),
-                layout: &fsr3.shading_change_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&targets.spd_mips.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&targets.shading_change.view),
-                    },
-                ],
-            },
+            "fsr3 shading change",
+            &fsr3.shading_change_layout,
+            &[
+                wgpu::BindingResource::TextureView(&targets.spd_mips.view),
+                wgpu::BindingResource::TextureView(&targets.shading_change.view),
+            ],
         );
 
-        let prepare_reactivity_group = oag_gpu::perfprobe::bind_group(
+        let prepare_reactivity_group = crate::pass::counted_group(
             device,
-            &wgpu::BindGroupDescriptor {
-                label: Some("fsr3 prepare reactivity"),
-                layout: &fsr3.prepare_reactivity_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.dilated_motion_vectors.view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&targets.dilated_depth.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: targets
-                            .reconstructed_previous_nearest_depth
-                            .as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.luma.current(frame_index).view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: wgpu::BindingResource::TextureView(&targets.shading_change.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.accumulation.previous(frame_index).view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 6,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.dilated_reactive_masks.view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 7,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.accumulation.current(frame_index).view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 8,
-                        resource: wgpu::BindingResource::TextureView(&targets.new_locks.view),
-                    },
-                ],
-            },
+            "fsr3 prepare reactivity",
+            &fsr3.prepare_reactivity_layout,
+            &[
+                wgpu::BindingResource::TextureView(&targets.dilated_motion_vectors.view),
+                wgpu::BindingResource::TextureView(&targets.dilated_depth.view),
+                targets
+                    .reconstructed_previous_nearest_depth
+                    .as_entire_binding(),
+                wgpu::BindingResource::TextureView(&targets.luma.current(frame_index).view),
+                wgpu::BindingResource::TextureView(&targets.shading_change.view),
+                wgpu::BindingResource::TextureView(
+                    &targets.accumulation.previous(frame_index).view,
+                ),
+                wgpu::BindingResource::TextureView(&targets.dilated_reactive_masks.view),
+                wgpu::BindingResource::TextureView(&targets.accumulation.current(frame_index).view),
+                wgpu::BindingResource::TextureView(&targets.new_locks.view),
+            ],
         );
 
-        let luma_instability_group = oag_gpu::perfprobe::bind_group(
+        let luma_instability_group = crate::pass::counted_group(
             device,
-            &wgpu::BindGroupDescriptor {
-                label: Some("fsr3 luma instability"),
-                layout: &fsr3.luma_instability_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.dilated_motion_vectors.view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.dilated_reactive_masks.view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.luma.current(frame_index).view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.luma_history.previous(frame_index).view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.farthest_depth_mip1.view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.luma_history.current(frame_index).view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 6,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.luma_instability.view,
-                        ),
-                    },
-                ],
-            },
+            "fsr3 luma instability",
+            &fsr3.luma_instability_layout,
+            &[
+                wgpu::BindingResource::TextureView(&targets.dilated_motion_vectors.view),
+                wgpu::BindingResource::TextureView(&targets.dilated_reactive_masks.view),
+                wgpu::BindingResource::TextureView(&targets.luma.current(frame_index).view),
+                wgpu::BindingResource::TextureView(
+                    &targets.luma_history.previous(frame_index).view,
+                ),
+                wgpu::BindingResource::TextureView(&targets.farthest_depth_mip1.view),
+                wgpu::BindingResource::TextureView(&targets.luma_history.current(frame_index).view),
+                wgpu::BindingResource::TextureView(&targets.luma_instability.view),
+            ],
         );
 
-        let accumulate_group = oag_gpu::perfprobe::bind_group(
+        let accumulate_group = crate::pass::counted_group(
             device,
-            &wgpu::BindGroupDescriptor {
-                label: Some("fsr3 accumulate"),
-                layout: &fsr3.accumulate_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(frame.colour),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.dilated_motion_vectors.view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.dilated_reactive_masks.view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.luma_instability.view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.farthest_depth_mip1.view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.internal_upscaled.previous(frame_index).view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 6,
-                        resource: wgpu::BindingResource::TextureView(&targets.new_locks.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 7,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.internal_upscaled.current(frame_index).view,
-                        ),
-                    },
-                ],
-            },
+            "fsr3 accumulate",
+            &fsr3.accumulate_layout,
+            &[
+                wgpu::BindingResource::TextureView(frame.colour),
+                wgpu::BindingResource::TextureView(&targets.dilated_motion_vectors.view),
+                wgpu::BindingResource::TextureView(&targets.dilated_reactive_masks.view),
+                wgpu::BindingResource::TextureView(&targets.luma_instability.view),
+                wgpu::BindingResource::TextureView(&targets.farthest_depth_mip1.view),
+                wgpu::BindingResource::TextureView(
+                    &targets.internal_upscaled.previous(frame_index).view,
+                ),
+                wgpu::BindingResource::TextureView(&targets.new_locks.view),
+                wgpu::BindingResource::TextureView(
+                    &targets.internal_upscaled.current(frame_index).view,
+                ),
+            ],
         );
 
-        let rcas_group = oag_gpu::perfprobe::bind_group(
+        let rcas_group = crate::pass::counted_group(
             device,
-            &wgpu::BindGroupDescriptor {
-                label: Some("fsr3 rcas"),
-                layout: &fsr3.rcas_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(
-                            &targets.internal_upscaled.current(frame_index).view,
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&targets.upscaled_output.view),
-                    },
-                ],
-            },
+            "fsr3 rcas",
+            &fsr3.rcas_layout,
+            &[
+                wgpu::BindingResource::TextureView(
+                    &targets.internal_upscaled.current(frame_index).view,
+                ),
+                wgpu::BindingResource::TextureView(&targets.upscaled_output.view),
+            ],
         );
 
         Self {

@@ -74,6 +74,8 @@ mod sky_map;
 mod start_boost_report;
 mod surfaces;
 mod track_art;
+#[cfg(feature = "view")]
+mod track_file;
 mod track_inputs;
 #[cfg(feature = "view")]
 mod track_shadow;

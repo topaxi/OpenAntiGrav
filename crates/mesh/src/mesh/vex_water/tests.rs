@@ -41,7 +41,7 @@ fn the_colour_is_the_texture_s_mean() {
 /// the opposite way, 1.15 times the scale, and both scales are per world unit.
 #[test]
 fn the_taps_are_the_sea_s_two_in_world_units() {
-    let [first, second] = taps([0.0, 0.0]);
+    let [first, second] = taps([0.0, 0.0], WAVE_SIZE);
     let k = 1.0 / WAVE_SIZE;
     assert_eq!(first.scale, [k, k]);
     assert_eq!(first.scroll, [0.05, 0.0]);
@@ -291,4 +291,30 @@ fn a_blended_batch_of_a_listed_texture_is_water_too() {
     blended(&mut other);
     assert_eq!(enhanced(&mut other, &["foam"]).draws, 0);
     assert_eq!((other.draws.len(), other.transparent_draws.len()), (0, 1));
+}
+
+/// The mirror takes what stands above the water, and with a reach only what stands near it.
+#[test]
+fn a_mirror_with_a_reach_leaves_out_what_stands_farther_away() {
+    let mut model = sheet(|x, z| [x, z], None);
+    enhanced(&mut model, &["sea"]);
+    for (x, y) in [(300.0, 10.0), (900.0, 10.0), (300.0, -10.0)] {
+        let first = model.vertices.len() as u32;
+        let start = model.indices.len() as u32;
+        for (dx, dz) in [(0.0, 0.0), (10.0, 0.0), (0.0, 10.0)] {
+            let mut v = model.vertices[0];
+            v.slots = slots::DEFAULT;
+            v.position = [x + dx, y, dz];
+            model.vertices.push(v);
+        }
+        model.indices.extend(first..first + 3);
+        let mut draw = model.draws[0].clone();
+        draw.range = start..start + 3;
+        draw.texture = None;
+        model.draws.push(draw);
+    }
+    assert_eq!(reflected(&model, 0.0, None).draws.len(), 2);
+    let near = reflected(&model, 0.0, Some(400.0));
+    assert_eq!(near.draws.len(), 1);
+    assert_eq!(near.draws[0].range, model.draws[1].range);
 }

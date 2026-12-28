@@ -34,6 +34,8 @@ import oag_shaders::target::{linear_out, gamma_to_target, target_out};
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 @group(0) @binding(1) var sheet: texture_2d<f32>;
 @group(0) @binding(2) var sheet_sampler: sampler;
+// The scene's depth, for `fs_soft` alone.
+@group(0) @binding(3) var depth_tex: texture_2d<f32>;
 
 // The title's sampler LOD bias on its sprites, in levels (`Pipeline::with_lod_bias`); `0`
 // reads the base, the only level such a title uploads.
@@ -46,6 +48,18 @@ struct VertexOutput {
     @location(2) cap: f32,
     @location(3) sampled: f32,
     @location(4) cell_v: vec2<f32>,
+};
+
+// `VertexOutput` for `fs_soft`. `soft` is how far in front of a surface the particle still
+// draws, and what turns a difference of the depth buffer into one of inverse distances.
+struct SoftOutput {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) colour: vec4<f32>,
+    @location(1) texcoord: vec2<f32>,
+    @location(2) cap: f32,
+    @location(3) sampled: f32,
+    @location(4) cell_v: vec2<f32>,
+    @location(5) @interpolate(flat) soft: vec2<f32>,
 };
 
 // `scene_vertex::VertexInput` plus the particle's tick move, in two slots a
@@ -69,8 +83,7 @@ fn between_ticks(position: vec3<f32>, shift_xy: vec2<f32>, shift_z: f32) -> vec3
     return position + vec3<f32>(shift_xy, shift_z) * uniforms.model[0].w;
 }
 
-@vertex
-fn vs_main(in: ParticleInput) -> VertexOutput {
+fn placed(in: ParticleInput) -> VertexOutput {
     var out: VertexOutput;
     let position = between_ticks(in.position, in.shift_xy, in.shift_z);
     out.clip = uniforms.view_projection * vec4<f32>(position, 1.0);
@@ -82,8 +95,52 @@ fn vs_main(in: ParticleInput) -> VertexOutput {
     return out;
 }
 
+@vertex
+fn vs_main(in: ParticleInput) -> VertexOutput {
+    return placed(in);
+}
+
+@vertex
+fn vs_soft(in: ParticleInput, @location(7) reach: f32) -> SoftOutput {
+    let plain = placed(in);
+    var out: SoftOutput;
+    out.clip = plain.clip;
+    out.colour = plain.colour;
+    out.texcoord = plain.texcoord;
+    out.cap = plain.cap;
+    out.sampled = plain.sampled;
+    out.cell_v = plain.cell_v;
+    // The projection's depth offset rides in the unused model matrix's second column, `w`.
+    out.soft = vec2<f32>(reach, uniforms.model[1].w);
+    return out;
+}
+
+// A particle that no surface cuts in a hard line: drawn after the scene against its depth,
+// whole where it stands in front, and fading out over its reach behind what the depth holds.
+@fragment
+fn fs_soft(in: SoftOutput) -> @location(0) vec4<f32> {
+    // The fragment stage's `clip.w` is the reciprocal of the view depth.
+    let own = 1.0 / in.clip.w;
+    var shown = 0.0;
+    for (var i = 0; i < SAMPLES; i++) {
+        let behind = textureLoad(depth_tex, vec2<i32>(in.clip.xy), i).r;
+        // How far the surface lies behind the particle, where it is not past the far plane's.
+        let inverse = max(in.clip.w + (behind - in.clip.z) / in.soft.y, 1e-6);
+        shown += smoothstep(-in.soft.x, 0.0, 1.0 / inverse - own);
+    }
+    let lit = shaded(VertexOutput(in.clip, in.colour, in.texcoord, in.cap, in.sampled, in.cell_v));
+    return vec4<f32>(lit.rgb, lit.a * shown / f32(SAMPLES));
+}
+
+// The samples of the depth `fs_soft` reads.
+const SAMPLES: i32 = 1;
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    return shaded(in);
+}
+
+fn shaded(in: VertexOutput) -> vec4<f32> {
     // `u` runs along the streak, `v` across it. Inside the two caps (the
     // first and last `cap` of the u range) the along-axis term ramps 0 -> 1
     // toward the tip; over the body it is 0, so only the cross-axis

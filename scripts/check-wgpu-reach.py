@@ -56,12 +56,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # What each crate ships; its tests are not in here.
 BASELINE: dict[str, int] = {
-    "oag-post": 1648,
+    "oag-post": 1636,
     "oag-game": 1208,
     "oag-mesh-render": 797,
-    "oag-fx-render": 672,
+    "oag-fx-render": 668,
     "oag-render": 547,
-    "oag-raceplay": 506,
+    "oag-raceplay": 504,
     "oag-gpu": 320,
     "oag-view": 135,
     "oag-present": 129,

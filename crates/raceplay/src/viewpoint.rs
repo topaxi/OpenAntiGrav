@@ -71,6 +71,9 @@ pub(super) struct Viewpoints {
     /// The camera through a portal pair while the secondary view draws, over every other
     /// camera. Set through `&Race`, so a [`Cell`].
     portal: Cell<Option<Mat4>>,
+    /// That view's own vertical field of view in radians, `None` for the camera's it stands
+    /// in for.
+    portal_fov: Cell<Option<f32>>,
     /// The stereo eye being drawn, applied over whichever camera is live; `None` draws mono.
     /// Set through `&Race`, so a [`Cell`].
     eye: Cell<Option<oag_mesh::stereo::Eye>>,
@@ -100,9 +103,15 @@ pub struct WindowViews {
 }
 
 impl Viewpoints {
-    /// See [`Race::set_portal_camera`](crate::Race::set_portal_camera).
-    pub(super) fn set_portal(&self, view: Option<Mat4>) {
+    /// See [`Race::set_second_camera`](crate::Race::set_second_camera).
+    pub(super) fn set_portal(&self, view: Option<Mat4>, fov: Option<f32>) {
         self.portal.set(view);
+        self.portal_fov.set(fov);
+    }
+
+    /// The secondary view's own vertical field of view, while it is being drawn and has one.
+    pub(super) fn second_fov(&self) -> Option<f32> {
+        self.portal_fov.get()
     }
 
     /// `view` as the stereo eye being drawn sees it, `view` itself in mono.

@@ -70,11 +70,12 @@ impl Session {
         let in_menus = self.stack.menus().is_some();
         let racing = !in_menus || self.stack.paused_race().is_some();
         self.custom_tracks.hold(racing);
-        let race_page = self
+        // The replay list names an own circuit by its file's title.
+        let naming_page = self
             .stack
             .menus()
-            .is_some_and(|stage| stage.menu.page().id == "race");
-        if (on_screen.is_some() || race_page) && !racing {
+            .is_some_and(|stage| matches!(stage.menu.page().id.as_str(), "race" | "replays"));
+        if (on_screen.is_some() || naming_page) && !racing {
             self.custom_tracks.begin();
         }
         if self.custom_tracks.poll() {
@@ -82,6 +83,7 @@ impl Session {
                 self.resupply_queries(Some(&setting));
             }
             self.append_own_circuits();
+            self.supply_replays();
         }
     }
 }

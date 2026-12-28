@@ -121,14 +121,12 @@ impl Pipeline {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("cloud uniforms"),
-            layout: &uniform_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
-        });
+        let bind_group = crate::pipeline::bind_group(
+            device,
+            "cloud uniforms",
+            &uniform_layout,
+            &[uniforms.as_entire_binding()],
+        );
 
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("cloud vertices"),
@@ -234,18 +232,13 @@ fn bind_texture(
     // `quad` - so clamping rather than repeating matches how the flare's
     // own single-texture sampler is built.
     let sampler = oag_gpu::texture::clamp_linear_sampler(device, "cloud texture");
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("cloud texture"),
+    crate::pipeline::bind_group(
+        device,
+        "cloud texture",
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(&sampler),
-            },
+        &[
+            wgpu::BindingResource::TextureView(&view),
+            wgpu::BindingResource::Sampler(&sampler),
         ],
-    })
+    )
 }
