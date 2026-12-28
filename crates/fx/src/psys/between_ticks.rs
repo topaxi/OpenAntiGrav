@@ -82,9 +82,10 @@ impl System {
     /// started from; the race runs it on every pool at the start of every tick
     /// path, so a pool that tick path does not advance has no stale move.
     ///
-    /// Live particles only: a spawn sets its own `before`.
+    /// Live particles only: a spawn sets its own `before`. A pool held still since it last
+    /// moved is left alone.
     pub fn hold_still(&mut self) {
-        if self.live == 0 {
+        if !std::mem::take(&mut self.moved) || self.live == 0 {
             return;
         }
         let mut walk = self.live_walk();

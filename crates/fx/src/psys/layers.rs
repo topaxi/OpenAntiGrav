@@ -134,7 +134,7 @@ impl System {
         cull: Cull<'_>,
     ) {
         let mut remaining = self.live;
-        if remaining == 0 {
+        if remaining == 0 || !self.in_sight(cull.seen) {
             return;
         }
         let full = |list: &Vec<GpuVertex>| cull.most.is_some_and(|most| list.len() >= most * 6);
@@ -266,7 +266,8 @@ impl Stage {
         up: Vec3,
         cull: Cull<'_>,
     ) {
-        for instance in self.shown(cull.hidden) {
+        let shown = self.shown(cull.hidden);
+        for instance in shown.filter(|instance| instance.underlay) {
             let Some(effect) = instance.effect.as_deref() else {
                 continue;
             };

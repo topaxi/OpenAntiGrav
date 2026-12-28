@@ -121,7 +121,7 @@ impl ViewCone {
 
 /// The furthest a quad's corner stands from its particle, in half sizes: a capped bar's cap of
 /// the largest authored aspect, and its width.
-const MOST_REACH: f32 = 4.0;
+pub(super) const MOST_REACH: f32 = 4.0;
 
 impl NearEye {
     pub(super) fn depth(&self, particle: &Particle) -> f32 {
