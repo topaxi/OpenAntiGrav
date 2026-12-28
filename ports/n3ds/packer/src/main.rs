@@ -371,8 +371,15 @@ fn main() -> Result<()> {
                     Some(vex::BlendClass::AlphaOver) => pack::Blend::Alpha,
                     _ => pack::Blend::Opaque,
                 },
-                // The alpha test of a `.vex` cutout batch; **chosen** as half.
-                alpha_ref: if list == pack::List::Cutout { 0.5 } else { 0.0 },
+                // A cutout's own authored test reference, half a step above it because
+                // both consoles truncate to a byte and keep what is greater
+                // (`docs/formats/vex.md`, "A batch's own attributes decide its pipeline");
+                // half where the file names none.
+                alpha_ref: match (list, call.alpha_test_ref) {
+                    (pack::List::Cutout, Some(r)) => r + 0.5 / 255.0,
+                    (pack::List::Cutout, None) => 0.5,
+                    _ => 0.0,
+                },
                 glow,
             };
             let material = materials

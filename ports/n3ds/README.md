@@ -278,6 +278,12 @@ The desktop draws them as models of their own; the packer puts them behind the c
 race's ready or cooling colour in place of its vertex colour (`oag_mesh::weapon_pad`), and is
 not drawn with weapons off. At the start of 16_Track that is 18 draws and 262 triangles more.
 
+A cutout keeps its file's own alpha test reference. Pure's speed pad texture peaks near a
+quarter of full alpha and asks for 0; under a fixed half the 3DS drew no speed pad on any Pure
+circuit (`packer/tests/cutout_ground_truth.rs`). Its pale blue on the desktop is the bloom
+pass, which neither console has: both show the pad's own grey-blue sheet with white dots, as
+the desktop does with BLOOM off (12_Sol_2, tick 1800).
+
 ## Weapons
 
 Rockets in flight and laid Mines and Bombs are drawn as models where the race says they stand
