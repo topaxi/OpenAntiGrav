@@ -6,7 +6,15 @@ use oag_display::display::{CameraView, ChaseCamera, Fov};
 use oag_gameplay::ControlScheme;
 use oag_physics::pilot_assist::Level;
 
-use crate::Race;
+use crate::{Race, RaceSim};
+
+impl RaceSim {
+    /// Which scheme this race is being driven with.
+    #[must_use]
+    pub fn control_scheme(&self) -> ControlScheme {
+        self.scheme
+    }
+}
 
 /// What the player's rows hold now.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -34,6 +42,8 @@ impl Race {
         self.set_camera_view(choices.camera_view);
         let offered = title.looks.sinking_chase_camera.applies_everywhere();
         self.set_chase_camera(choices.chase_camera.flown(offered));
+        // Only the desktop's build draws lock-on sights.
+        #[cfg(feature = "view")]
         self.set_sight_fov(choices.fov);
         if choices.in_room {
             return;

@@ -503,17 +503,31 @@ impl Field {
         Some(frame)
     }
 
-    /// Takes the camera rows that apply to this race while it runs.
-    pub fn follow_camera(&mut self, graphics: &oag_raceplay::front::options::Graphics) {
-        self.fov = graphics.fov;
-        let sinks = self.title.looks.sinking_chase_camera.applies_everywhere();
-        self.race
-            .set_chase_camera(graphics.chase_camera.flown(sinks));
+    /// Puts the running race on the OPTIONS rows as the pause page leaves them
+    /// (`Race::take_live_choices`, the desktop's), and the picture on their field of view.
+    pub fn take_live_choices(&mut self, options: &oag_raceplay::front::options::Options) {
+        self.fov = options.graphics.fov;
+        let choices = oag_raceplay::LiveChoices {
+            scheme: oag_gameplay::ControlScheme::from_name(&options.controls.scheme)
+                .unwrap_or_default(),
+            pilot_assist: oag_physics::pilot_assist::Level::from_name(
+                &options.controls.pilot_assist,
+            )
+            .unwrap_or_default(),
+            camera_view: options.graphics.camera_view,
+            chase_camera: options.graphics.chase_camera,
+            fov: options.graphics.fov,
+            in_room: false,
+        };
+        self.race.take_live_choices(&choices, self.title);
     }
 
     /// Takes the camera rows a race reads once, as it loads.
     pub fn load_camera(&mut self, graphics: &oag_raceplay::front::options::Graphics) {
-        self.follow_camera(graphics);
+        self.fov = graphics.fov;
+        let sinks = self.title.looks.sinking_chase_camera.applies_everywhere();
+        self.race
+            .set_chase_camera(graphics.chase_camera.flown(sinks));
         self.race.set_boost_fov_kick(graphics.boost_fov_kick);
     }
 

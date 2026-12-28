@@ -155,14 +155,6 @@ impl SimRace {
     }
 }
 
-impl RaceSim {
-    /// Which scheme this race is being driven with.
-    #[must_use]
-    pub fn control_scheme(&self) -> ControlScheme {
-        self.scheme
-    }
-}
-
 impl Race {
     #[cfg(feature = "view")]
     /// Sets how strong the boost's field-of-view kick is. `[graphics]

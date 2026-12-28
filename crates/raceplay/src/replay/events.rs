@@ -63,7 +63,7 @@ fn stored_index(weapon: Weapon) -> u32 {
 }
 
 impl Race {
-    #[cfg(feature = "view")]
+    #[cfg(feature = "camera")]
     /// Switches Pilot Assist to `level` for every seat, as the pause menu does, and records it
     /// for each person-flown seat so the recording reproduces: the level changes the player's
     /// physics, so a recording that did not hear of the change would desync at the next hash.
@@ -75,7 +75,7 @@ impl Race {
         }
     }
 
-    #[cfg(feature = "view")]
+    #[cfg(feature = "camera")]
     /// Switches the control scheme, as the pause menu does, and records it for each
     /// person-flown seat so the recording reproduces: the scheme decides what the inputs mean.
     pub fn change_control_scheme(&mut self, scheme: ControlScheme) {
@@ -291,17 +291,20 @@ impl RaceSim {
 }
 
 impl Race {
-    #[cfg(feature = "view")]
+    /// Puts an event in the recording, where this build records; one that draws nothing of the
+    /// desktop's (a console) has no recording to put it in.
+    #[cfg(feature = "camera")]
     fn record_event(&mut self, seat: usize, kind: Kind, value: u32) {
-        let (Some(recording), Ok(seat)) = (self.replay.recording.as_mut(), u8::try_from(seat))
-        else {
-            return;
-        };
-        recording.recorder.event(seat, kind, value);
+        #[cfg(feature = "view")]
+        if let (Some(recording), Ok(seat)) = (self.replay.recording.as_mut(), u8::try_from(seat)) {
+            recording.recorder.event(seat, kind, value);
+        }
+        #[cfg(not(feature = "view"))]
+        let _ = (seat, kind, value);
     }
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 /// A value's index in the list the file stores it by.
 fn ordinal<T: PartialEq>(all: &[T], value: T) -> u32 {
     all.iter()
