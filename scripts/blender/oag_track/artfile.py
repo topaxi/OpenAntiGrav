@@ -18,9 +18,11 @@ from .model import (
     SHADOW_ROLES,
     Art,
     ArtMesh,
+    Camera,
     DirectionalLight,
     PAD_PLATES,
     LensFlare,
+    PlacedEffect,
     Section,
     Skybox,
     Sun,
@@ -30,6 +32,9 @@ from .model import (
 PREFIX = "oag/art/"
 UINT = 5125
 UNIT_TOLERANCE = 1e-3
+# The most bursts that may begin within any one second, all effects of a file together
+# (`oag_trackfile::art::effect::MAX_STARTS_PER_SECOND`): faster flashes can hurt a player.
+MAX_STARTS_PER_SECOND = 1
 
 
 class ArtError(Exception):
@@ -125,6 +130,7 @@ def validate(art):
             raise ArtError(f"art section {s.id}: its box is inside out")
         if not set(s.sees) <= set(ids):
             raise ArtError(f"art section {s.id}: sees a number that is no section")
+    _validate_scenery(art)
     f = art.lens_flare
     if f is not None:
         if f.direction is not None:
@@ -133,6 +139,60 @@ def validate(art):
             raise ArtError(f"art lensflare: texture {f.atlas}, the file lists {len(art.textures)}")
         if (f.colour is None or f.direction is None) and art.sun is None:
             raise ArtError("art lensflare: a flare lies along the sun's direction and the file has no sun")
+
+
+def _validate_scenery(art):
+    """The cameras, the screen and the effects, as `oag_trackfile` checks them."""
+    for i, c in enumerate(art.cameras):
+        _finite(f"art camera {i}", (*c.eye, *c.aim))
+    if art.screen is not None:
+        named = [m for m in art.meshes if m.name == art.screen]
+        what = f"art screen: mesh {art.screen!r}"
+        if len(named) != 1:
+            raise ArtError(f"{what} " + ("names more than one art mesh" if named else "is no art mesh"))
+        if named[0].texture is None:
+            raise ArtError(f"{what} has no texture")
+        if named[0].transform is not None:
+            raise ArtError(f"{what} moves")
+    for i, e in enumerate(art.effects):
+        what = f"art effect {i}"
+        _finite(what, (*e.position, *e.up))
+        _unit(what, e.up)
+        if not e.name:
+            raise ArtError(f"{what}: has no name")
+        if e.light is not None:
+            colour, inner, outer = e.light
+            _finite(what, (*colour, inner, outer))
+            if inner < 0 or outer <= inner:
+                raise ArtError(f"{what}: its light reaches no further than it is full")
+        if e.every is None:
+            continue
+        _finite(what, (e.every, *(v for b in e.at for v in b)))
+        free = 0.0
+        for start, length in e.at:
+            if start < free or length <= 0 or start + length > e.every:
+                raise ArtError(f"{what}: the burst at {start} of {length} s overlaps another or leaves the round of {e.every} s")
+            free = start + length
+        if not e.at:
+            raise ArtError(f"{what}: has a round without a burst")
+    rounds = [e for e in art.effects if e.every is not None]
+    if not rounds:
+        return
+    every = rounds[0].every
+    for e in rounds:
+        if e.every != every:
+            raise ArtError(
+                f"art effects: rounds of {every} s and {e.every} s: effects with bursts share one `every`, "
+                "or their bursts would meet at some moment of the race"
+            )
+    starts = sorted(b[0] for e in rounds for b in e.at)
+    for i, start in enumerate(starts):
+        later = i + MAX_STARTS_PER_SECOND
+        if starts[later % len(starts)] + every * (later // len(starts)) - start < 1.0:
+            raise ArtError(
+                f"art effects: more than {MAX_STARTS_PER_SECOND} burst begins within a second from {start} s, "
+                "all effects of the file counted together"
+            )
 
 
 def write_nodes(b, art, push):
@@ -243,6 +303,18 @@ def manifest_lines(art):
             out.append(f"image = {_q(t.image)}")
         else:
             out.append(f"host = {{ entry = {_q(t.host[0])}, name = {_q(t.host[1])} }}")
+    for c in art.cameras:
+        out += ["", "[[art.camera]]", f"eye = {_vec(c.eye)}", f"aim = {_vec(c.aim)}"]
+    if art.screen is not None:
+        out += ["", "[art.screen]", f"mesh = {_q(art.screen)}"]
+    for e in art.effects:
+        out += ["", "[[art.effect]]", f"name = {_q(e.name)}", f"position = {_vec(e.position)}", f"up = {_vec(e.up)}"]
+        if e.every is not None:
+            at = ", ".join(_vec(b) for b in e.at)
+            out.append(f"bursts = {{ every = {f32.text(e.every)}, at = [{at}] }}")
+        if e.light is not None:
+            colour, inner, outer = e.light
+            out.append(f"light = {{ colour = {_vec(colour)}, inner = {f32.text(inner)}, outer = {f32.text(outer)} }}")
     for s in art.sections:
         out += ["", "[[art.section]]", f"id = {s.id}", f"min = {_vec(s.min)}", f"max = {_vec(s.max)}", f"sees = {list(s.sees)}"]
     return out + [""]
@@ -250,6 +322,20 @@ def manifest_lines(art):
 
 def _floats3(v):
     return tuple(f32.r(float(c)) for c in v)
+
+
+def _effect(row):
+    bursts, light = row.get("bursts"), row.get("light")
+    return PlacedEffect(
+        row["name"],
+        _floats3(row["position"]),
+        _floats3(row["up"]),
+        None if bursts is None else f32.r(float(bursts["every"])),
+        [] if bursts is None else [tuple(f32.r(float(v)) for v in b) for b in bursts["at"]],
+        None
+        if light is None
+        else (_floats3(light["colour"]), f32.r(float(light["inner"])), f32.r(float(light["outer"]))),
+    )
 
 
 def from_manifest(table, meshes):
@@ -274,6 +360,9 @@ def from_manifest(table, meshes):
     return Art(
         meshes=meshes,
         sections=sections,
+        cameras=[Camera(_floats3(c["eye"]), _floats3(c["aim"])) for c in table.get("camera", [])],
+        screen=table["screen"]["mesh"] if "screen" in table else None,
+        effects=[_effect(e) for e in table.get("effect", [])],
         textures=textures,
         sky=table.get("sky"),
         draw_collision=bool(table.get("draw_collision", False)),

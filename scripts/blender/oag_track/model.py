@@ -267,6 +267,26 @@ class Section:
 
 
 @dataclass
+class Camera:
+    """A place a trackside camera stands and the point of the road it covers."""
+
+    eye: tuple
+    aim: tuple
+
+
+@dataclass
+class PlacedEffect:
+    """One of the host title's particle effects in the scenery, by name."""
+
+    name: str
+    position: tuple
+    up: tuple  # unit
+    every: float = None  # with `at`: a round's length in seconds; None plays all race long
+    at: list = field(default_factory=list)  # (start, length) of each burst in the round
+    light: tuple = None  # (colour, inner, outer)
+
+
+@dataclass
 class Art:
     meshes: list = field(default_factory=list)
     textures: list = field(default_factory=list)
@@ -277,6 +297,9 @@ class Art:
     lights: list = field(default_factory=list)
     lens_flare: LensFlare = None
     sections: list = field(default_factory=list)  # the visibility table; empty draws everything
+    cameras: list = field(default_factory=list)
+    screen: str = None  # the name of the art mesh that shows the running race
+    effects: list = field(default_factory=list)
     animations: list = field(default_factory=list)
     sun_rotation: tuple = None  # the oag/sun node's rest rotation, exactly when the sun turns
     draw_collision: bool = False  # [art] draw_collision: the flat-shaded collision under the art

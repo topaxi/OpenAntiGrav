@@ -36,7 +36,7 @@ import shutil
 import bpy
 from mathutils import Matrix, Vector
 
-from . import f32, images, scene_motion, scene_pads
+from . import f32, images, scene_motion, scene_pads, scene_scenery
 from .artfile import ArtError
 from .model import Art, ArtMesh, DirectionalLight, LensFlare, Skybox, Sun, Texture
 
@@ -329,6 +329,7 @@ def collect(context, depsgraph, plate_index):
             pose = moving.get(o)
             first = len(meshes)
             meshes += art_meshes(o, depsgraph, textures, local=pose is not None)
+            scene_scenery.tag_meshes(o, meshes[first:], textures)
             index = plate_index(o)
             for mesh in meshes[first:]:
                 mesh.pad_index = index
@@ -386,6 +387,9 @@ def collect(context, depsgraph, plate_index):
             _r3(tuple(scene.oag_sky_zenith)) if gradient else None,
             _r3(tuple(scene.oag_sky_horizon)) if gradient else None,
         )
+    cameras, screen, effects, sections = scene_scenery.collect(
+        scene, objs, lambda o: _natural(o.name), to_format, _lamp_direction
+    )
     lights = []
     for o in sun_lamps(scene):
         if o is sun_obj:
@@ -404,6 +408,10 @@ def collect(context, depsgraph, plate_index):
         animations=animations,
         sun_rotation=sun_rotation,
         draw_collision=bool(scene.oag_draw_collision),
+        cameras=cameras,
+        screen=screen,
+        effects=effects,
+        sections=sections,
     )
 
 
@@ -515,6 +523,7 @@ def populate(context, art, manifest_dir, pad_objects):
         obj.oag_lit = a.lit
         obj.oag_pad = a.pad or "none"
         obj.oag_shader = a.shader or ""
+        scene_scenery.tag_object(obj, a, images)
         _link(scene, obj)
         if a.pad_index is not None:
             scene_pads.link_plate(obj, pad_objects[a.pad][a.pad_index])
@@ -572,6 +581,7 @@ def populate(context, art, manifest_dir, pad_objects):
         for key, v in (("colour", art.lens_flare.colour), ("direction", art.lens_flare.direction)):
             if v is not None:
                 scene[f"oag_lensflare_{key}"] = list(v)
+    scene_scenery.populate(context, art, objs, _link, to_blender)
     scene_motion.apply(context, art, objs, sun_obj)
 
 

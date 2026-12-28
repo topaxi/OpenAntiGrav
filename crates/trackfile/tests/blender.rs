@@ -302,6 +302,73 @@ fn the_loop_imported_into_blender_and_exported_again_is_the_same_track() {
     assert_eq!(a.track, b.track);
 }
 
+/// What a scene places for the picture beside its meshes (`roundtrip.py scenery`), read by the
+/// real reader: each part as authored, Blender's Z up turned into the format's Y up.
+#[test]
+fn cameras_screen_effects_and_sections_authored_in_blender_read_back() {
+    let l = load("blender_scenery.track.toml");
+    assert!(l.unread.is_empty(), "{:?}", l.unread);
+    let art = l.track.art.as_ref().expect("art");
+    let cameras: Vec<_> = art.cameras.iter().map(|c| (c.eye, c.aim)).collect();
+    assert_eq!(
+        cameras,
+        [
+            ([-300.0, 30.0, 450.0], [-300.0, 0.0, 500.0]),
+            ([900.5, 40.0, 0.0], [900.0, 0.0, -50.0]),
+        ]
+    );
+    assert_eq!(art.screen.as_ref().expect("a screen").mesh, "screen");
+    let [sparks, steam] = art.effects.as_slice() else {
+        panic!("{:?}", art.effects);
+    };
+    assert_eq!(
+        (sparks.name.as_str(), sparks.position),
+        ("WO_SPARKS", [0.0, 60.0, 500.0])
+    );
+    assert!(sparks.up[1] < -0.999_999, "{:?}", sparks.up);
+    let bursts = sparks.bursts.as_ref().expect("bursts");
+    assert_eq!(
+        (bursts.every, bursts.at.as_slice()),
+        (5.0, &[[0.5, 0.2], [2.25, 0.1]][..])
+    );
+    let light = sparks.light.as_ref().expect("a light");
+    assert_eq!(
+        (light.colour, light.inner, light.outer),
+        ([0.5, 0.75, 1.0], 4.0, 40.0)
+    );
+    assert_eq!(
+        (steam.name.as_str(), steam.up),
+        ("WO_STEAM", [0.0, 1.0, 0.0])
+    );
+    assert!(steam.bursts.is_none() && steam.light.is_none());
+    let sees: Vec<_> = art
+        .sections
+        .iter()
+        .map(|s| (s.id, s.sees.as_slice()))
+        .collect();
+    assert_eq!(sees, [(0, &[1][..]), (1, &[0][..])]);
+    let mesh = |name: &str| art.meshes.iter().find(|m| m.name == name).expect("a mesh");
+    let (wall, pool) = (mesh("screen"), mesh("pool"));
+    assert_eq!((wall.material.glow, wall.section), (Some(96), Some(0)));
+    assert_eq!(
+        (pool.material.shine, pool.section),
+        (pool.material.texture, Some(1))
+    );
+    assert_eq!(pool.scroll, Some([0.1, -0.25]));
+    assert!(wall.material.water.is_none() && pool.material.water.is_some());
+}
+
+/// An import keeps every one of those parts for the next export.
+#[test]
+fn the_scenery_imported_into_blender_and_exported_again_is_the_same_track() {
+    let (a, b) = (
+        load("blender_scenery.track.toml"),
+        load("blender_scenery.reexport.track.toml"),
+    );
+    assert!(b.unread.is_empty(), "{:?}", b.unread);
+    assert_eq!(a.track, b.track);
+}
+
 /// Keyframed motion authored in Blender (`roundtrip.py motion`, ADR-0076 decision
 /// 10), read by the real reader: the airship object's two material slots are two
 /// art meshes in their own space with the pose at `frame_start` as rest, sharing

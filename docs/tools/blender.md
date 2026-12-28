@@ -434,6 +434,28 @@ the warnings and refusals; `crates/trackfile/tests/blender.rs` reads it and its 
   `effect` step of `just blender-fixtures` failed an `assert` on the effect TOML's duration; on 5.3.1 it
   passes.)
 
+## Cameras, a screen, effects and sections
+
+What the format carries for the picture beside its meshes
+([track-file.md](../formats/track-file.md#trackside-cameras-and-a-screen)) is plain Blender objects
+and custom properties (Object properties, *Custom Properties*). An import makes them and an export
+writes them, so both keep every part (`scene_scenery.py`).
+
+| In the scene | In the file |
+| --- | --- |
+| A mesh's `oag_glow` (0 to 255), `oag_water` (true, or units per wave tile), `oag_scroll` (two numbers), `oag_section` (a section's `id`) | the same key on its art nodes |
+| A mesh's `oag_shine`: an image, not a number | `oag_shine`, the image's texture row |
+| A mesh's `oag_screen`: true, on one mesh only | `[art.screen]` |
+| A Camera object with a *Track To* constraint on an Empty | an `[[art.camera]]` row: the camera is the `eye`, the Empty the `aim`. A camera without one is not written |
+| An Empty with `oag_effect` (the effect's name); its place, and its local +Z | an `[[art.effect]]` row: `position` and `up` |
+| That Empty's `oag_bursts`, `{"every": 5, "at": [[0.5, 0.2]]}`, and `oag_light`, `{"colour": [1, 1, 1], "inner": 4, "outer": 40}`, as JSON text | its `bursts` and `light` |
+| The scene's `oag_sections`: JSON text, a list of `{"id", "min", "max", "sees"}` in the format's axes | the `[[art.section]]` rows |
+
+An export refuses what the reader refuses, the limit on bursts included. An object switched off for
+rendering is not written. The visibility table is carried, not worked out: move a wall and it is the
+author's job to make it again. `roundtrip.py scenery` (in `just blender-fixtures`) authors the
+`blender_scenery` fixture and asserts the refusals.
+
 ## Import, and baked records
 
 **Import OAG Track** reads a `.track.toml` + `.glb` into tagged objects. A spline arrives as a
@@ -543,12 +565,9 @@ differently; regenerate with `--update` and review the diff.
 
 ## Open
 
-- `oag_glow`, `oag_shine`, `oag_water`, `oag_scroll` and `oag_section` have no control in the
-  add-on, and the manifest's `[[art.camera]]`, `[art.screen]`, `[[art.effect]]` and `[[art.section]]`
-  tables ([track-file.md](../formats/track-file.md#trackside-cameras-and-a-screen)) are written by hand
-  or by a script. **An import followed by an export drops them**: keep the tables beside the scene and
-  add them after an export.
-
+- `oag_glow`, `oag_shine`, `oag_water`, `oag_scroll`, `oag_section`, the cameras, the screen, the
+  effects and the visibility table have no control in the add-on's panel: they are custom properties
+  ([above](#cameras-a-screen-effects-and-sections)).
 - The racing line's gain is small (see Proof) and the box is a chosen cliff-avoider: a driver-aware
   line (one that weighs the original driver's lane model, or the speed plan's own lap time) could use
   more of the corridor. A tight track (0.2 scale of `blender_loop`) came out 1 % slower than the centre.
