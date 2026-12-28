@@ -49,7 +49,8 @@ queue "$lane" wait 2>/dev/null; [ $? -eq 2 ] || fail "waiting for nothing was no
 # Asked for by a shell that is gone at once.
 OAG_CHECK_MARK=brought nice -n 3 bash -c "cd '$tmp/$lane' && scripts/gate-queue.sh submit gate-affected --flag" >/dev/null \
     || fail "submit failed"
-log_has "$lane" "recipe gate-affected --flag mark brought nice $(($(nice) + 3))"
+want=$(($(nice) + 3)); [ "$want" -le 19 ] || want=19
+log_has "$lane" "recipe gate-affected --flag mark brought nice $want"
 queue "$lane" submit gate-affected 2>/dev/null && fail "a lane got a second run beside its first"
 queue "$lane" status "$lane" | grep running >/dev/null || fail "a running lane is not shown as running"
 echo 7 >"$tmp/$lane.go"
