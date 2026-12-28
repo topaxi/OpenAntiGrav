@@ -44,7 +44,7 @@ fn a_person_who_has_not_dismissed_it_is_shown_the_notice() {
 
 #[test]
 fn the_notice_is_the_parent_screens_fill_and_then_the_words() {
-    let list = up(oag_pure::frontend::BOOT_PROFILE).list(&StringTable::default(), SIZE);
+    let list = up(oag_pure::frontend::BOOT_PROFILE).list(&StringTable::default(), SIZE, oag_pure::TITLE);
     assert!(matches!(
         list[0],
         Draw::Fill {
@@ -92,4 +92,22 @@ fn a_dismissal_is_read_back_and_the_rest_of_the_file_is_kept() {
     assert!(dismissed_in(&written, &key));
     assert!(written.contains("name = \"Ace\""));
     assert!(!dismissed_in(&written, "save-notice:Wipeout Pure"));
+}
+
+#[test]
+fn pulses_words_are_in_its_body_face_and_pures_in_the_plain_one() {
+    let words = |title: &oag_title::Title, boot| {
+        let list = up(boot).list(&StringTable::default(), SIZE, title);
+        let faced = list
+            .iter()
+            .filter(|draw| matches!(draw, Draw::FacedText { .. }))
+            .count();
+        let plain = list
+            .iter()
+            .filter(|draw| matches!(draw, Draw::Text { .. }))
+            .count();
+        (faced, plain)
+    };
+    assert_eq!(words(oag_pulse::TITLE, oag_pulse::frontend::BOOT_PROFILE), (3, 0));
+    assert_eq!(words(oag_pure::TITLE, oag_pure::frontend::BOOT_PROFILE), (0, 3));
 }

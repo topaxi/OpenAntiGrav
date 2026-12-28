@@ -22,6 +22,33 @@ pub fn with_dismissed(text: &str, key: String) -> Option<String> {
     oag_raceplay::front::merged(text, &section)
 }
 
+/// `draw` set in the face the language plugin calls `role`, where it is text.
+fn in_face(draw: Draw, role: &'static str) -> Draw {
+    match draw {
+        Draw::Text {
+            x,
+            y,
+            scale,
+            color,
+            border,
+            align,
+            text,
+            wrap_width,
+        } => Draw::FacedText {
+            role,
+            x,
+            y,
+            scale,
+            color,
+            border,
+            align,
+            text,
+            wrap_width,
+        },
+        other => other,
+    }
+}
+
 /// The notice while it is up.
 #[derive(Debug)]
 pub struct BootWarning {
@@ -61,9 +88,25 @@ impl BootWarning {
     }
 
     /// The whole screen but the icon, on a grid `size` units big.
+    ///
+    /// The words are in the body face the desktop sets them in, which a port's plain text is
+    /// not on a `title` whose menu rows have a face of their own.
     #[must_use]
-    pub fn list(&self, strings: &StringTable, size: (f32, f32)) -> Vec<Draw> {
-        self.page.list(strings, size, self.choice.selected())
+    pub fn list(
+        &self,
+        strings: &StringTable,
+        size: (f32, f32),
+        title: &oag_title::Title,
+    ) -> Vec<Draw> {
+        let list = self.page.list(strings, size, self.choice.selected());
+        match title
+            .front_end
+            .and_then(|front| front.menu)
+            .and_then(|menu| menu.body_font)
+        {
+            Some(role) => list.into_iter().map(|draw| in_face(draw, role)).collect(),
+            None => list,
+        }
     }
 }
 

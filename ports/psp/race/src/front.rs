@@ -1163,7 +1163,7 @@ impl Front {
         let Some(warning) = &self.warning else {
             return;
         };
-        let list = warning.list(&self.strings, self.skin.space().size);
+        let list = warning.list(&self.strings, self.skin.space().size, self.offer.title());
         let (icon, ticks) = (warning.icon(), warning.ticks());
         self.paint_scaled(&list, 1.0);
         saver::paint_boot_icon(icon, ticks);

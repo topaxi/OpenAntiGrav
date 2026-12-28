@@ -563,7 +563,7 @@ fn naming(player: &Player, rows: Option<Rows>, buttons: MenuButtons) -> Naming {
 }
 
 fn warning_page(warning: Option<&BootWarning>, shell: &Shell) -> Option<Vec<Draw>> {
-    warning.map(|up| up.list(&shell.strings, shell.skin.space().size))
+    warning.map(|up| up.list(&shell.strings, shell.skin.space().size, shell.title))
 }
 
 /// The boot notice's icon while it is up, else the save notice.

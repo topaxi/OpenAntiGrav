@@ -169,7 +169,10 @@ scaled to the screen; [`oag_ui::storage_warning`](../../crates/ui/src/storage_wa
 it, under our own wording (`OAG_STORAGE_*`, one string per sentence). SCREEN SIZE does not move
 it.
 
-Both consoles paint the icon at each notice's own place (`NoticeLayout::icon`).
+Both consoles paint the icon at each notice's own place (`NoticeLayout::icon`), and set Pulse's
+words in its body face as the desktop does (their plain text is the larger menu face, which
+overflows the box). Seen in PPSSPP and Azahar; on both, the thin apostrophe of Pulse's face in
+DON'T does not show (**open**, cause not established; the desktop draws it).
 
 ### Where each disc puts it
 
