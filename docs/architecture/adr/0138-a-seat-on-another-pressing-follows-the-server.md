@@ -1,4 +1,4 @@
-# ADR-0137: A seat whose circuit data differs follows the server
+# ADR-0138: A seat whose circuit data differs follows the server
 
 ## Status
 

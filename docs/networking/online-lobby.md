@@ -1907,7 +1907,7 @@ Sebenco ended about 1,000 units from the server's race with another finishing bo
 The server's welcome carries `circuit` (`RaceSim::circuit_hash` of its own loaded copy) and
 `rules`. A seat whose own `circuit` differs says `follows` when it is ready, is checked against
 `rules` at tick 0 instead of the state hash, and is sent the server's state each tick, which it
-adopts as a seat of a room of two titles does (ADR-0137, ADR-0130). Seats with equal data get no
+adopts as a seat of a room of two titles does (ADR-0138, ADR-0130). Seats with equal data get no
 extra traffic. A follower costs about 1,300 to 1,540 bytes a tick. It is refused, with the
 "another pressing" sentence, when the room races mods, because the sent state carries no module
 state. `circuit_hash` is computed once at load and not during a race: in a release build 19 ms on

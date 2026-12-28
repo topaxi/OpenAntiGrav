@@ -145,7 +145,7 @@ out to be wrong.
 | [0134](0134-the-mods-list-is-in-load-order.md) | The MODS list is in load order | **Accepted** (2026-12-25); supersedes ADR-0098 decision 3 |
 | [0135](0135-a-texture-file-names-pictures-as-the-disc-does.md) | A texture file of our own names pictures as the disc does | Accepted |
 | [0136](0136-pictures-inside-a-program-are-read-from-the-players-disc.md) | A picture inside an original's program is read from the player's disc | Accepted |
-| [0137](0137-a-seat-on-another-pressing-follows-the-server.md) | A seat whose circuit data differs follows the server | Accepted |
+| [0138](0138-a-seat-on-another-pressing-follows-the-server.md) | A seat whose circuit data differs follows the server | Accepted |
 
 ## Format
 
