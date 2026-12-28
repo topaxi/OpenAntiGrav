@@ -526,7 +526,7 @@ the mode. Each entry takes exactly one of:
   Time Trial);
 - `label`, text the list does not hold, with an optional `string_id` (our words, per
   language) and `disc_string_id` (the booted title's own word, preferred where its
-  table has one, applied by `Definition::relabel_pins`).
+  table has one, applied by `Definition::relabel_from_disc`).
 
 ```toml
 pinned = [

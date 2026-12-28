@@ -96,6 +96,22 @@ fn the_discs_own_word_is_used_before_ours() {
 }
 
 #[test]
+fn the_disc_strings_reword_a_tree_parsed_without_them() {
+    let mut strings = project_table(Some("German"));
+    strings.merge([("FE_ON".to_string(), "Ein".to_string())].into());
+    let mut definition = built("German");
+    definition.relabel_from_disc(&strings);
+    assert_eq!(
+        rows(&definition)["display.pause_on_focus_loss"].1,
+        ["Ein", "AUS"]
+    );
+    assert_eq!(
+        definition.words["on"], "Ein",
+        "lists supplied later take it too"
+    );
+}
+
+#[test]
 fn a_supplied_list_of_our_words_is_worded_and_a_list_of_names_is_not() {
     let off = [Choice::plain("off")];
     let mut menu = Menu::new(built("German"));

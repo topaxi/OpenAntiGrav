@@ -130,6 +130,21 @@ pub(super) fn worded(words: &BTreeMap<String, String>, values: &[Choice]) -> Vec
         .collect()
 }
 
+/// Moves `values` already showing a word of `from` (or their stored spelling) to `to`'s.
+pub(super) fn reword(
+    from: &BTreeMap<String, String>,
+    to: &BTreeMap<String, String>,
+    values: &mut [Choice],
+) {
+    for choice in values {
+        let shows_word = choice.label.eq_ignore_ascii_case(&choice.value)
+            || from.get(&choice.value) == Some(&choice.label);
+        if shows_word && let Some(word) = to.get(&choice.value) {
+            choice.label.clone_from(word);
+        }
+    }
+}
+
 /// [`worded`] for the list `source` supplies, which names are left out of.
 pub(super) fn supplied(
     words: &BTreeMap<String, String>,

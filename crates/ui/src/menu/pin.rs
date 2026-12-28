@@ -34,7 +34,7 @@ pub enum Shows {
         /// What is drawn.
         text: String,
         /// The id under which the booted title's own table words it, preferred over `text`
-        /// where it has one ([`super::Definition::relabel_pins`]).
+        /// where it has one ([`super::Definition::relabel_from_disc`]).
         disc_id: Option<String>,
     },
 }
