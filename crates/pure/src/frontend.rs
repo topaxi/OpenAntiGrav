@@ -436,6 +436,23 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
     off_row_percent: (68, 85),
 };
 
+/// The notice on `MemoryStickWarning`: its rules, text origin and icon are the screen's own
+/// widgets, and the answers stand on the line of the disc's prompt
+/// (`docs/ui/save-notice.md`, "Boot notice").
+const SAVE_NOTICE: oag_title::SaveNotice = oag_title::SaveNotice {
+    screen: states::MEMORY_STICK_WARNING,
+    layout: oag_title::NoticeLayout {
+        panel: None,
+        rules: Some([10.0, 240.0]),
+        icon: [192.0, 162.0, 64.0, 64.0],
+        body: [15.0, 30.0],
+        body_width: 450.0,
+        text_global: Some("MSWarningColour2"),
+        flowed: false,
+        answers: [[15.0, 243.0, 70.0, 20.0], [95.0, 243.0, 370.0, 20.0]],
+    },
+};
+
 /// Pure's boot sequence, cold-boot measured on both pressings.
 ///
 /// The chain is what the disc's own `Skin.xml` declares, redirect for redirect,
@@ -477,7 +494,7 @@ pub const BOOT_PROFILE: &oag_title::BootProfile = &oag_title::BootProfile {
     menu_backdrop: None,
     menu_scene: false,
     picker_backdrop_parent: Some(states::INTRO_SCREEN),
-    storage_warning: Some(states::MEMORY_STICK_WARNING),
+    storage_warning: Some(SAVE_NOTICE),
     picker_from_loaded_faces: false,
     fallback_globals: FALLBACK_GLOBALS,
     colour_template: None,
@@ -490,7 +507,7 @@ mod tests {
 
     #[test]
     fn the_storage_warning_is_a_screen_of_the_boot_chain() {
-        let state = BOOT_PROFILE.storage_warning.expect("Pure warns");
+        let state = BOOT_PROFILE.storage_warning.expect("Pure warns").screen;
         assert!(BOOT_PROFILE.step(state).is_some());
     }
 

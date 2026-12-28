@@ -1,22 +1,24 @@
-//! Pure's storage warning, drawn with this build's own wording, for every build that shows it
-//! (`docs/ui/save-notice.md`, "Pure's boot notice").
+//! The boot notice about saving, drawn with this build's own wording, for every build that
+//! shows it (`docs/ui/save-notice.md`, "Boot notice").
 //!
-//! **The wording is deliberately not the disc's.** Its six `MSInfo`/`MSWarning` strings are about
-//! a Memory Stick Duo being physically removed mid-write; this is a reimplementation on hardware
-//! where storage is assumed present, so the screen keeps its structure, its colours, its rules
-//! and its cross gate, and says what is true here instead. A product decision, recorded in
-//! `MEMORY_STICK_WARNING` so it is not "fixed" back to the disc's strings by someone reading the
-//! XML.
+//! **The wording is deliberately not the disc's.** The originals' strings speak of a Memory
+//! Stick being removed mid-write; this build runs on machines where storage is assumed present,
+//! so the screen keeps its structure and colours and says what is true here instead. A product
+//! decision, recorded in `MEMORY_STICK_WARNING` so it is not "fixed" back to the disc's strings
+//! by someone reading the XML.
 //!
-//! Everything geometric *is* the disc's: the two rules at y=10 and y=240, the body at x=15 from
-//! y=30, the prompt at y=245, and the `MSWarningColour1`/`MSWarningColour2`/`MSWarningScale`
-//! globals the screen's own widgets reference.
+//! Where each part stands is the title's [`oag_title::NoticeLayout`]. The two answers, OK and
+//! OK, DON'T SHOW AGAIN, are ours.
 
 use std::collections::HashMap;
+
+use oag_core::buttons::{Button, Input};
+use oag_title::{NoticeLayout, SaveNotice};
 
 use crate::font::LINE_BREAK;
 use crate::frontend::{Align, Draw};
 use crate::language::StringTable;
+use crate::pointer::{self, Pointer};
 use crate::screen::{Screens, argb_to_rgba, parse_argb};
 
 /// The body, one string id per sentence with the English used where a language has none.
@@ -32,10 +34,20 @@ const SENTENCES: [(&str, &str); 3] = [
     ),
 ];
 
-/// The disc's own prompt, which names the cross button by its glyph.
-const CONTINUE: &str = "Press X2 to Continue";
+/// The answers' string ids, in the order they stand.
+const ANSWERS: [(&str, &str); 2] = [
+    ("OAG_NOTICE_OK", "OK"),
+    ("OAG_NOTICE_OK_DONT_SHOW_AGAIN", "OK, DON'T SHOW AGAIN"),
+];
 
-/// The save icon's box on the 480x272 screen.
+/// The grid a [`NoticeLayout`] is written on.
+const AUTHORED: (f32, f32) = (480.0, 272.0);
+
+/// The dialog box's fill and its two edges. **Ours.**
+const PANEL_FILL: [f32; 4] = [0.09, 0.1, 0.11, 0.92];
+const PANEL_EDGE: [f32; 4] = [0.85, 0.9, 0.95, 0.8];
+
+/// The save icon's box on Pure's notice, which the icon's sheet is cut for.
 pub const ICON: [f32; 4] = [192.0, 162.0, 64.0, 64.0];
 
 /// The icon's opacity `ticks` after the screen came up.
@@ -44,10 +56,101 @@ pub fn icon_alpha(ticks: u32) -> f32 {
     oag_title::save_icon::Pulse::PSP.alpha(ticks)
 }
 
-/// Whether the title whose boot is `boot` shows this screen.
+/// The notice the title whose boot is `boot` shows, if it shows one.
 #[must_use]
-pub fn shown_by(boot: &oag_title::BootProfile) -> bool {
-    boot.storage_warning.is_some()
+pub fn of(boot: &oag_title::BootProfile) -> Option<SaveNotice> {
+    boot.storage_warning
+}
+
+/// What "don't show again" is remembered under for `title`.
+#[must_use]
+pub fn dismiss_key(title: &str) -> String {
+    format!("save-notice:{title}")
+}
+
+/// How the player answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Answer {
+    /// Shown again next start.
+    Ok,
+    /// Remembered, and never shown again.
+    DontShowAgain,
+}
+
+/// Which answer is selected. A screen starts on OK.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Choice {
+    selected: usize,
+}
+
+impl Choice {
+    /// The selected answer's place, 0 for OK.
+    #[must_use]
+    pub fn selected(&self) -> usize {
+        self.selected
+    }
+
+    fn answer(index: usize) -> Answer {
+        if index == 0 {
+            Answer::Ok
+        } else {
+            Answer::DontShowAgain
+        }
+    }
+
+    /// One tick of the pad or keyboard: the arrows move, cross takes the selected answer and
+    /// circle means OK. The presses taken are consumed.
+    pub fn update(&mut self, input: &mut Input) -> Option<Answer> {
+        for (button, index) in [
+            (Button::Left, 0),
+            (Button::Up, 0),
+            (Button::Right, 1),
+            (Button::Down, 1),
+        ] {
+            if input.is_pressed(button) {
+                input.consume_press(button);
+                self.selected = index;
+            }
+        }
+        if input.is_pressed(Button::Cross) {
+            input.consume_press(Button::Cross);
+            return Some(Self::answer(self.selected));
+        }
+        if input.is_pressed(Button::Circle) {
+            input.consume_press(Button::Circle);
+            return Some(Answer::Ok);
+        }
+        None
+    }
+
+    /// One tick of a mouse or finger, in a `size` grid: moving onto an answer selects it, a
+    /// click or tap on one takes it, and the secondary button means OK.
+    pub fn pointer(
+        &mut self,
+        pointer: &Pointer,
+        layout: &NoticeLayout,
+        size: (f32, f32),
+    ) -> Option<Answer> {
+        if pointer.back {
+            return Some(Answer::Ok);
+        }
+        let at = pointer.at?;
+        let hit = layout
+            .answers
+            .iter()
+            .position(|rect| pointer::contains(scaled(*rect, size), at))?;
+        if pointer.moved || pointer.clicked {
+            self.selected = hit;
+        }
+        pointer.clicked.then(|| Self::answer(hit))
+    }
+}
+
+/// `rect` on the authored grid, on a grid `size` units big.
+#[must_use]
+pub fn scaled(rect: [f32; 4], size: (f32, f32)) -> [f32; 4] {
+    let (x, y) = (size.0 / AUTHORED.0, size.1 / AUTHORED.1);
+    [rect[0] * x, rect[1] * y, rect[2] * x, rect[3] * y]
 }
 
 /// What a build that does not run the front end's screens keeps of this one.
@@ -56,6 +159,7 @@ pub struct Page {
     /// The fills of the screen the warning sits on.
     fills: Vec<Draw>,
     globals: HashMap<String, String>,
+    layout: NoticeLayout,
 }
 
 impl Page {
@@ -66,19 +170,34 @@ impl Page {
         boot: &oag_title::BootProfile,
         size: (f32, f32),
     ) -> Option<Self> {
-        shown_by(boot).then(|| Self {
+        of(boot).map(|notice| Self {
             fills: boot
                 .picker_backdrop_parent
                 .map_or_else(Vec::new, |name| screen_fills(screens, name, size)),
             globals: screens.globals.clone(),
+            layout: notice.layout,
         })
     }
 
-    /// The whole screen but the icon, across a screen `width` wide.
+    /// Where its parts stand.
     #[must_use]
-    pub fn list(&self, strings: &StringTable, width: f32) -> Vec<Draw> {
+    pub fn layout(&self) -> &NoticeLayout {
+        &self.layout
+    }
+
+    /// The whole screen but the icon, on a grid `size` units big, with `selected` lit.
+    #[must_use]
+    pub fn list(&self, strings: &StringTable, size: (f32, f32), selected: usize) -> Vec<Draw> {
         let mut list = self.fills.clone();
-        draw(&self.globals, strings, width, &mut list);
+        draw(
+            &self.globals,
+            strings,
+            size,
+            &self.layout,
+            selected,
+            true,
+            &mut list,
+        );
         list
     }
 }
@@ -99,11 +218,15 @@ pub fn screen_fills(screens: &Screens, name: &str, size: (f32, f32)) -> Vec<Draw
     })
 }
 
-/// The two rules, the three sentences and the prompt, across a screen `width` wide.
+/// The rules or the dialog box, the three sentences and the two answers, on a grid `size` units
+/// big.
 pub fn draw(
     globals: &HashMap<String, String>,
     strings: &StringTable,
-    width: f32,
+    size: (f32, f32),
+    layout: &NoticeLayout,
+    selected: usize,
+    icon: bool,
     out: &mut Vec<Draw>,
 ) {
     let global = |name: &str| {
@@ -113,36 +236,77 @@ pub fn draw(
             .map_or_else(|| argb_to_rgba(0xFF00_AEEF), argb_to_rgba)
     };
     let heading = global("MSWarningColour1");
-    let body = global("MSWarningColour2");
+    let body = layout.text_global.map_or([1.0; 4], global);
     let scale = globals
         .get("MSWarningScale")
         .and_then(|value| value.parse::<f32>().ok())
         .unwrap_or(1.0);
+    let across = |y: f32| y * size.1 / AUTHORED.1;
 
-    for y in [10.0, 240.0] {
+    if let Some(panel) = layout.panel {
+        let [x, y, width, height] = scaled(panel, size);
         out.push(Draw::Fill {
-            rect: [0.0, y, width, 1.0],
+            rect: [x, y, width, height],
+            color: PANEL_FILL,
+        });
+        for edge in [y, y + height - 1.0] {
+            out.push(Draw::Fill {
+                rect: [x, edge, width, 1.0],
+                color: PANEL_EDGE,
+            });
+        }
+    }
+    for y in layout.rules.into_iter().flatten() {
+        out.push(Draw::Fill {
+            rect: [0.0, across(y), size.0, 1.0],
             color: heading,
         });
     }
     let paragraph = SENTENCES
         .map(|(id, english)| strings.get(id).unwrap_or(english))
-        .join(&LINE_BREAK.to_string());
-    let prompt = strings.get(CONTINUE).unwrap_or("PRESS X TO CONTINUE");
-    // The body keeps the disc's margin of 15 on both sides.
-    for (y, color, text, wrap_width) in [
-        (30.0, body, paragraph, Some(width - 30.0)),
-        (245.0, heading, prompt.to_string(), None),
-    ] {
+        .join(&if layout.flowed {
+            " ".to_string()
+        } else {
+            LINE_BREAK.to_string()
+        });
+    let body_x = match layout.panel {
+        Some([panel_x, _, panel_width, _]) if !icon => {
+            panel_x + (panel_width - layout.body_width) * 0.5
+        }
+        _ => layout.body[0],
+    };
+    let [x, y, width, _] = scaled([body_x, layout.body[1], layout.body_width, 0.0], size);
+    out.push(Draw::Text {
+        x,
+        y,
+        scale,
+        color: body,
+        border: None,
+        align: Align::Left,
+        text: paragraph,
+        wrap_width: Some(width),
+    });
+    for (index, ((id, english), rect)) in ANSWERS.iter().zip(layout.answers).enumerate() {
+        let [x, y, width, height] = scaled(rect, size);
+        let lit = index == selected;
+        if lit {
+            out.push(Draw::Fill {
+                rect: [x, y, width, height],
+                color: heading,
+            });
+        }
         out.push(Draw::Text {
-            x: 15.0,
-            y,
+            x: x + width * 0.5,
+            y: y + 2.0,
             scale,
-            color,
+            color: if lit { [1.0; 4] } else { heading },
             border: None,
-            align: Align::Left,
-            text,
-            wrap_width,
+            align: Align::Centre,
+            text: strings.get(id).unwrap_or(english).to_string(),
+            wrap_width: None,
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

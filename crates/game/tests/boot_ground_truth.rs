@@ -299,10 +299,15 @@ fn the_sequence_runs_from_boot_to_launch_game() {
     frontend.update(dt, &mut input, None);
     assert_eq!(frontend.chosen(), Some("English"));
 
-    // The picker's exit is `Show Logo`, not the menus: the disc's own boot puts
-    // the Pulse logo and PRESS START between the front end and everything after
-    // it, and this build keeps that screen even though it skips the four Memory
-    // Stick screens the disc has on either side of it.
+    // The picker's exit is the save notice, which OK leaves for `Show Logo`
+    // (`docs/ui/save-notice.md`, "Boot notice"): the disc's own boot puts the Pulse logo and
+    // PRESS START between the front end and everything after it, and this build skips the
+    // other Memory Stick screens the disc has on either side of it.
+    assert!(frontend.on_save_notice());
+    input.begin_frame(0);
+    frontend.update(dt, &mut input, None);
+    input.begin_frame(Button::Cross.bit());
+    frontend.update(dt, &mut input, None);
     assert!(
         frontend.machine().is(states::SHOW_LOGO),
         "got as far as {:?}",
@@ -336,6 +341,7 @@ fn the_sequence_runs_from_boot_to_launch_game() {
             states::LOGO_FMV,
             states::LOGO_FMV_REDIRECT,
             states::LANGUAGE_SELECTION,
+            states::REMOVE_MEMORY_STICK_WARNING,
             states::SHOW_LOGO,
             states::LAUNCH_GAME,
         ]

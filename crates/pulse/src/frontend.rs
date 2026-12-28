@@ -56,6 +56,10 @@ pub mod states {
     /// with a name that genuinely needs its parents is not established, so
     /// nothing here concludes that the original's states are flat.
     pub const SHOW_LOGO: &str = "Show Logo";
+
+    /// The boot screen whose task is `display warning icon`, which raises the save notice
+    /// (`docs/ui/save-notice.md`, "Boot notice").
+    pub const REMOVE_MEMORY_STICK_WARNING: &str = "RemoveMemoryStickWarning";
     /// The language picker.
     pub const LANGUAGE_SELECTION: &str = "Language Selection";
     /// Where picking a language goes, and where a race starts.
@@ -70,6 +74,23 @@ pub mod states {
     /// [`super::FRONT_END`]'s own `menu_frame`.
     pub const FE_SCREEN: &str = "FE Screen";
 }
+
+/// Pulse's save notice. The icon's box is the original's (`display warning icon` draws it at
+/// (107, 104), 32x32); the dialog's box and the text's place are measured off the PSP's notice
+/// (`docs/ui/save-notice.md`, "Boot notice").
+const SAVE_NOTICE: oag_title::SaveNotice = oag_title::SaveNotice {
+    screen: states::REMOVE_MEMORY_STICK_WARNING,
+    layout: oag_title::NoticeLayout {
+        panel: Some([90.0, 59.0, 300.0, 121.0]),
+        rules: None,
+        icon: [107.0, 104.0, 32.0, 32.0],
+        body: [155.0, 66.0],
+        body_width: 225.0,
+        text_global: None,
+        flowed: true,
+        answers: [[100.0, 186.0, 60.0, 18.0], [170.0, 186.0, 210.0, 18.0]],
+    },
+};
 
 /// Pulse's boot sequence, cold-boot measured.
 ///
@@ -101,6 +122,7 @@ pub const BOOT_PROFILE: &oag_title::BootProfile = &oag_title::BootProfile {
     chain: &[
         oag_title::BootStep::playing(states::LOGO_FMV, crate::names::INTRO_MOVIE),
         oag_title::BootStep::screen(states::LANGUAGE_SELECTION),
+        oag_title::BootStep::screen(states::REMOVE_MEMORY_STICK_WARNING),
         oag_title::BootStep::screen(states::SHOW_LOGO),
     ],
     // `Intro Screen->IntroMovie1` is real, evidenced code at `0x088d7e1c` with
@@ -114,7 +136,7 @@ pub const BOOT_PROFILE: &oag_title::BootProfile = &oag_title::BootProfile {
     menu_scene: false,
     // The picker carries its own background on this title.
     picker_backdrop_parent: None,
-    storage_warning: None,
+    storage_warning: Some(SAVE_NOTICE),
     picker_from_loaded_faces: false,
     // Pulse's own `Skin.xml` declares every global its screens name.
     fallback_globals: &[],
@@ -409,11 +431,15 @@ mod tests {
         // The regression guard for "Show Logo is static". It is Pulse's own
         // counterpart to Pure's `FMV Intro`, and the difference between the two
         // titles here is exactly what the profile exists to carry.
-        let after = BOOT_PROFILE
+        let notice = BOOT_PROFILE
             .next_after(states::LANGUAGE_SELECTION, |_| true)
             .expect("the picker is not the last screen");
+        assert_eq!(notice.state, states::REMOVE_MEMORY_STICK_WARNING);
+        let after = BOOT_PROFILE
+            .next_after(notice.state, |_| true)
+            .expect("the notice is not the last screen");
         assert_eq!(after.state, states::SHOW_LOGO);
-        assert!(after.movie.is_none());
+        assert!(notice.movie.is_none() && after.movie.is_none());
     }
 
     #[test]

@@ -1,36 +1,35 @@
-//! Pure's boot notice about saving, held up before the first menu until it is accepted
-//! (`docs/ui/save-notice.md`, "Pure's boot notice").
+//! The boot notice about saving, held up before the first menu until it is answered
+//! (`docs/ui/save-notice.md`, "Boot notice").
 
-use oag_core::buttons::{Button, Input};
+use oag_core::buttons::Input;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
-use oag_ui::storage_warning::Page;
+use oag_ui::storage_warning::{Answer, Choice, Page};
 
 /// The notice while it is up.
 #[derive(Debug)]
 pub struct BootWarning {
     page: Page,
+    choice: Choice,
     ticks: u32,
 }
 
 impl BootWarning {
-    /// The notice for a disc that has one, on a run a person attends.
+    /// The notice for a disc that has one, on a run a person attends who has not asked not to
+    /// see it again.
     #[must_use]
-    pub fn new(page: Option<&Page>, attended: bool) -> Option<Self> {
-        page.filter(|_| attended).map(|page| Self {
+    pub fn new(page: Option<&Page>, attended: bool, dismissed: bool) -> Option<Self> {
+        page.filter(|_| attended && !dismissed).map(|page| Self {
             page: page.clone(),
+            choice: Choice::default(),
             ticks: 0,
         })
     }
 
-    /// One frame's presses; true once cross has accepted it, the press taken.
-    pub fn update(&mut self, input: &mut Input) -> bool {
+    /// One frame's presses; the answer once one is given, the press taken.
+    pub fn update(&mut self, input: &mut Input) -> Option<Answer> {
         self.ticks = self.ticks.saturating_add(1);
-        let accepted = input.is_pressed(Button::Cross);
-        if accepted {
-            input.consume_press(Button::Cross);
-        }
-        accepted
+        self.choice.update(input)
     }
 
     /// The pictures since it came up, for the icon's pulse.
@@ -39,10 +38,10 @@ impl BootWarning {
         self.ticks
     }
 
-    /// The whole screen but the icon, `width` wide.
+    /// The whole screen but the icon, on a grid `size` units big.
     #[must_use]
-    pub fn list(&self, strings: &StringTable, width: f32) -> Vec<Draw> {
-        self.page.list(strings, width)
+    pub fn list(&self, strings: &StringTable, size: (f32, f32)) -> Vec<Draw> {
+        self.page.list(strings, size, self.choice.selected())
     }
 }
 

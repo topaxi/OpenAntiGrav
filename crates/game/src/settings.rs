@@ -70,7 +70,6 @@ pub mod background;
 mod controls;
 pub mod launcher;
 mod music_profile;
-pub mod notices;
 mod online;
 pub mod platform;
 mod quake_fx;
@@ -151,8 +150,11 @@ pub struct Settings {
     #[serde(default)]
     pub launcher: launcher::Launcher,
     /// The boot messages the player asked not to see again.
-    #[serde(default, skip_serializing_if = "notices::Notices::is_empty")]
-    pub notices: notices::Notices,
+    #[serde(
+        default,
+        skip_serializing_if = "oag_raceplay::settings::notices::Notices::is_empty"
+    )]
+    pub notices: oag_raceplay::settings::notices::Notices,
     /// The online lobby last connected to (`session::online`).
     #[serde(default)]
     pub online: Online,

@@ -160,10 +160,6 @@ fn start_or_cross_on_pures_title_screen_launches_the_game() {
 fn the_storage_warning_is_worded_for_a_machine_with_storage() {
     let mut frontend = pure(60);
     let mut input = Input::new();
-    reach_the_second_movie(&mut frontend, &mut input);
-    // Back up: walk a fresh one only as far as the warning.
-    let mut frontend = pure(60);
-    let mut input = Input::new();
     input.begin_frame(Button::Cross.bit());
     frontend.update(FRAME, &mut input, None);
     run_until(&mut frontend, &mut input, 1200, |f| {
@@ -180,8 +176,8 @@ fn the_storage_warning_is_worded_for_a_machine_with_storage() {
         .collect::<Vec<_>>()
         .join(" ");
     assert!(
-        text.contains("AUTOMATICALLY") && text.contains("PRESS X TO CONTINUE"),
-        "the screen keeps its gate and states the autosave behaviour; got {text:?}"
+        text.contains("AUTOMATICALLY") && text.contains("OK, DON'T SHOW AGAIN"),
+        "the screen states the autosave behaviour and offers both answers; got {text:?}"
     );
     assert!(
         !text.to_uppercase().contains("MEMORY STICK"),
@@ -189,7 +185,7 @@ fn the_storage_warning_is_worded_for_a_machine_with_storage() {
     );
 }
 
-/// Every sentence of the warning, and the disc's prompt, follow the chosen language.
+/// Every sentence of the warning, and both answers, follow the chosen language.
 #[test]
 fn the_storage_warning_follows_the_chosen_language() {
     let mut frontend = pure(60);
@@ -200,9 +196,6 @@ fn the_storage_warning_follows_the_chosen_language() {
         f.machine().is(pure_states::MEMORY_STICK_WARNING)
     });
     frontend.strings = crate::strings::project_table(Some("German"));
-    frontend
-        .strings
-        .merge([("Press X2 to Continue".to_string(), "Weiter".to_string())].into());
 
     let text: String = frontend
         .draw_list()
@@ -213,7 +206,7 @@ fn the_storage_warning_follows_the_chosen_language() {
         })
         .collect::<Vec<_>>()
         .join(" ");
-    for word in ["SPEICHERT", "FORTSCHRITT", "BLINKT", "Weiter"] {
+    for word in ["SPEICHERT", "FORTSCHRITT", "BLINKT", "NICHT MEHR ANZEIGEN"] {
         assert!(text.contains(word), "{word} is missing from {text:?}");
     }
 }

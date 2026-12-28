@@ -3,10 +3,10 @@
 //! **Ours, with no counterpart on any disc** - see [`crate::pointer`]. Split
 //! out of `frontend.rs` under the file-size rule, the way `updates.rs` is.
 //!
-//! Only one screen in the chain has anything to point *at*: the language
-//! picker, whose rows are the `Menu` widget's. Every other screen the
-//! sequence stops on - the movies, `Show Logo`, Pure's storage warning and
-//! title screen - waits for a button and nothing else, so a click there is
+//! Two screens in the chain have something to point *at*: the language
+//! picker, whose rows are the `Menu` widget's, and the save notice, whose
+//! two answers have boxes. Every other screen the sequence stops on - the
+//! movies, `Show Logo` and Pure's title screen - waits for a button and nothing else, so a click there is
 //! the button, and that is the composition root's to synthesise: this
 //! module reports the click as unhandled and `oag_game` presses start and
 //! cross for it, which is what every one of those screens reads.
@@ -41,6 +41,10 @@ impl Frontend {
     pub fn pointer(&mut self, pointer: &Pointer) -> bool {
         // 2048's icon grids are the other screens with something to point
         // at - see `frontend::touch`.
+        if self.on_save_notice() {
+            self.pointer_save_notice(pointer);
+            return true;
+        }
         let focus = pointer.moved.then(|| self.focus_mark());
         if self.touch_pointer(pointer) {
             self.hear_focus(focus);

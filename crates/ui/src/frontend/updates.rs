@@ -308,22 +308,6 @@ impl Frontend {
         }
     }
 
-    /// `MemoryStickWarning`: the storage disclaimer, waiting on cross.
-    ///
-    /// **Cross and only cross, and no timeout.** `MemoryStickRedirect` carries
-    /// `StartEnabled="true"` and the screen reads "PRESS X TO CONTINUE"; a cold
-    /// boot sat on it indefinitely until cross was sent, which is how the two
-    /// screens before it were found at all.
-    ///
-    /// Its own text is deliberately not the disc's - see
-    /// [`pure_states::MEMORY_STICK_WARNING`] and [`Self::draw_storage_warning`].
-    pub(super) fn update_memory_stick_warning(&mut self, input: &mut Input) {
-        if input.is_pressed(Button::Cross) {
-            input.consume_press(Button::Cross);
-            self.advance("the storage warning was acknowledged");
-        }
-    }
-
     /// `Show Logo`: the Pulse logo, PRESS START, and nothing that moves.
     ///
     /// **START and only START, and no timeout at all.** The screen's own XML is

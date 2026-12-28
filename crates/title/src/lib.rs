@@ -101,7 +101,7 @@ pub mod zone_battle;
 pub mod zone_handling;
 pub mod zoom;
 
-pub use boot::{BootProfile, BootStep, Provenance};
+pub use boot::{BootProfile, BootStep, NoticeLayout, Provenance, SaveNotice};
 pub use campaign::{
     Campaign, CampaignDialect, CardPose, ClassGate, CraftUnlocks, FlowFiles, KindCard, MainRow,
     UnlockCard, UnlockPresentation, Wording,

@@ -41,6 +41,7 @@ use oag_raceplay::front::{Offer, Pick};
 use oag_title::prompts::{MenuButtons, Prompt};
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
+use oag_ui::storage_warning;
 use oag_ui_screens::player::Player;
 use oag_ui_screens::tag_entry::Rows;
 
@@ -561,7 +562,7 @@ fn naming(player: &Player, rows: Option<Rows>, buttons: MenuButtons) -> Naming {
 }
 
 fn warning_page(warning: Option<&BootWarning>, shell: &Shell) -> Option<Vec<Draw>> {
-    warning.map(|up| up.list(&shell.strings, shell.skin.space().size.0))
+    warning.map(|up| up.list(&shell.strings, shell.skin.space().size))
 }
 
 /// The boot notice's icon while it is up, else the save notice.
@@ -839,6 +840,8 @@ fn run(
     let mut warning = BootWarning::new(
         disc.as_ref().and_then(|shell| shell.warning.as_ref()),
         (!testing && !marked) || ROMFS.given("notice"),
+        disc.as_ref()
+            .is_some_and(|shell| picks::dismissed(&storage_warning::dismiss_key(shell.title.name))),
     );
     // Where the player is: the steps are shared with the other port.
     let mut flow = match menu {
@@ -961,8 +964,13 @@ fn run(
         let warned = warning.is_some();
         if let Some(up) = &mut warning {
             menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
-            if up.update(&mut menu_input) {
+            if let Some(answer) = up.update(&mut menu_input) {
                 warning = None;
+                if answer == storage_warning::Answer::DontShowAgain
+                    && let Some(shell) = &disc
+                {
+                    picks::dismiss(storage_warning::dismiss_key(shell.title.name));
+                }
             }
         }
         // A failed save is asked about in the menus only: a race shows the line.

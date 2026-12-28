@@ -46,6 +46,7 @@ mod family;
 mod foliage;
 mod frame;
 pub(crate) mod frame_timing;
+mod front_choices;
 mod hints;
 mod hosted_map;
 mod join;
