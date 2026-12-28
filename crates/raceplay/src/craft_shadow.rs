@@ -38,7 +38,8 @@ const FLOOR_SPAN: f32 = 2.0;
 /// What [`RaceSim::cast_hull`] works in, kept from hull to hull and tick to tick.
 #[derive(Debug, Default)]
 pub struct CastScratch {
-    hull: HullScratch,
+    /// The projected hull's part, for a caller that leaves the shadow on its plane.
+    pub hull: HullScratch,
     floor: floor::FloorPatch,
 }
 

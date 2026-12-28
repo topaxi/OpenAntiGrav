@@ -8,6 +8,7 @@ use oag_mesh::craft_shadow::{
     Cast, FADE_REACH, HullScratch, Placement, hull_corners, hull_triangles_with,
 };
 use oag_mesh::mesh::GpuVertex;
+use oag_raceplay::craft_shadow::CastScratch;
 use oag_raceplay::tournament::Progress;
 use oag_raceplay::{Options, Race, ViewSetup};
 use oag_vex::shadow_occluder::Occluder;
@@ -809,7 +810,7 @@ impl Field {
         fitted: impl Fn(usize) -> bool,
         model: impl Fn(usize) -> Mat4,
         out: &mut Vec<GpuVertex>,
-        scratch: &mut HullScratch,
+        scratch: &mut CastScratch,
     ) {
         let sim = &self.race.core.sim;
         for placement in self.shadow_placements(drawn) {
@@ -820,7 +821,7 @@ impl Field {
             if fitted(slot) {
                 sim.cast_hull(cast.hull, cast.model, cast.axis, &placement, out, scratch);
             } else {
-                hull_triangles_with(&cast, out, scratch);
+                hull_triangles_with(&cast, out, &mut scratch.hull);
             }
         }
     }
