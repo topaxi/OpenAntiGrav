@@ -934,6 +934,10 @@ impl Field {
     }
 
     /// The world hash: every craft's state and everything that moves it.
+    ///
+    /// Out of line: it is some 15,000 instructions on the PSP, and inlined into the race's
+    /// function it puts a branch there out of MIPS range.
+    #[inline(never)]
     pub fn hash(&self) -> u64 {
         self.race.core.sim.state_hash()
     }

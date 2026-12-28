@@ -60,6 +60,27 @@ Pulse's `16_Track` with its own: Pure's particle library and sheet kept about 4.
 against Pulse's 2.4 MB (PPSSPP at a console's memory; why is not read). Pure's races show the
 wall sparks.
 
+### Test words
+
+`./build-race.sh` makes a player's build: `quick.txt`, the RomFS test files of the 3DS and
+everything behind them are not compiled in (`ports/n3ds/drive/src/words.rs`). Everything in this
+page that names a word, the recorded races and `field.bin`, and the link to a PC over USB need a
+test build:
+
+```sh
+./build-race.sh --features test-words
+```
+
+A test build's `result.txt` says `test words: taken`; `usb.py start` and `tools/places.sh` refuse
+a program without that line. A player's build also drops L held at the start of a race, which in
+a test build races it silent.
+
+Besides `records.toml` and `settings.toml`, a player's build writes `result.txt` (rewritten at
+each start), `result-menu.txt` (a block added for each race raced from the menu, never emptied:
+a long sitting reaches some 80 KB), `result-music.txt` (a line added each time the menu's music
+stops), and `panic.txt` or `oom.txt` when the program fails. The cost is a card write on a thread
+of its own as a race runs and ends, and files that grow until deleted.
+
 ### The memory ratchet
 
 `check-memory.py` holds the figures of `memory-limits.tsv`: a figure may get better freely and
@@ -73,7 +94,7 @@ Its logic is tested by `python3 -I test_check_memory.py`.
 | `race <circuit>` | `lowest free in the race` | larger |
 | `load <circuit>` | `lowest free loading the race`: the ISO's race data and pictures, before the race's own mark | larger |
 
-`build-race.sh` checks `program` at its end and fails on it; no emulator or game data is needed.
+`build-race.sh` checks `program` at its end and fails on it, in whichever form it built; no emulator or game data is needed. A test build is some 200 KB larger than a player's, so the row is the test build's.
 The race rows are checked by hand, against the figures of one start of PPSSPP with `quick.txt`
 
 ```
@@ -210,7 +231,7 @@ picture, build 5.26 to 5.64 ms, 28 KB less memory free), Pure's Modesto Heights 
 (work 14.27 to 15.02 ms, build 3.34 to 3.84 ms, 55 KB less). The state hash at tick 1800 was
 the same with and without.
 
-For a test run `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
+For a test run (a test build, "Test words") `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
 `give=<weapon>`, `again=<times>` (restarts a race a few seconds in), `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks; a Cannon never fires on it), `fire-held` (SQUARE held),
 `hold` (CROSS held and no autopilot, since the autopilot ignores the triggers),
 `arm=<slot>:<weapon>` (that craft is given the weapon again and again), `back` (the rear view), and
@@ -245,7 +266,7 @@ game, from slots left in size classes the race needs fewer of.
 
 A race from the ISO plays the race's effect cues on the PSP's `sceSas`, keyed with the banks' own
 PS-ADPCM (`race/src/sound.rs`, `docs/formats/psp-audio.md`, "The PSP's sound chip"). The announcer
-speaks as on the desktop; no music. Holding L as a race starts, or `nosound` in `quick.txt`, races
+speaks as on the desktop; no music. In a test build, holding L as a race starts, or `nosound` in `quick.txt`, races
 it silent; `keylog` writes every cue, voice start, stop and hold into `result-menu.txt`, which
 `ports/n3ds/check/src/bin/keys.rs` prints for the same race on a PC. `savetest` has a race that
 leaves no record write and remove a file as large as a full `records.toml` at its end, and says
@@ -297,7 +318,7 @@ locked falls back to the first open one. A disc whose campaign does not read loc
 says so in the result file. VARIANT lists what the desktop lists for a Pulse team, Normal and
 Concept once that team's loyalty has earned it, both read off the disc.
 
-For a test run, the word `unlockall` in `quick.txt` turns every lock off, as the desktop's
+For a test run (a test build), the word `unlockall` in `quick.txt` turns every lock off, as the desktop's
 `--unlock-all` does (`front unlockall` for the menu). A race named there (`race=`, `mode=`)
 never passes through the page, so it flies any circuit without it.
 
@@ -399,7 +420,7 @@ rustc --edition 2024 -O --cap-lints allow --cfg 'feature="arch"' --test \
 ### Tests over USB
 
 `PSPLINK` (a homebrew of the PSPSDK, in its own folder on the memory stick) starts the program
-from a PC and hands it the PC's folder as `host0:`. `usb.py` drives it, and refuses what is known
+from a PC and hands it the PC's folder as `host0:`. It needs a test build ("Test words"). `usb.py` drives it, and refuses what is known
 to hang the PSP:
 
 ```sh

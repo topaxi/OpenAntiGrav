@@ -14,6 +14,7 @@ use core::sync::atomic::{AtomicU32, Ordering};
 use n3ds_drive::Button;
 use n3ds_drive::forced::Forced;
 use n3ds_drive::replay::Pad;
+use n3ds_drive::words;
 use oag_tables::weapons::Weapon;
 use psp::sys;
 
@@ -21,7 +22,7 @@ use crate::report::{self, Report};
 
 /// Whether a person drives this run: no `quick.txt` presses for it.
 pub fn attended() -> bool {
-    std::fs::metadata("quick.txt").is_err()
+    !words::there(words::QUICK)
 }
 
 /// Whether `quick.txt` drives this run's races, which then all draw the same seed.
@@ -34,20 +35,17 @@ pub fn fixed_luck() -> bool {
 /// Each is an eight-craft Single Race (or `mode=`'s) on the autopilot that draws everything on every lap and
 /// ends by itself.
 pub fn races() -> Vec<String> {
-    let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
-    text.split_whitespace()
+    words::quick()
+        .iter()
         .filter_map(|word| word.strip_prefix("race=").map(Into::into))
         .collect()
 }
 
 /// `mode=<name>` in `quick.txt`: the mode of its `race=` races, a Single Race without it.
 pub fn mode() -> oag_race::Mode {
-    let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
-    text.split_whitespace()
-        .find_map(|word| {
-            word.strip_prefix("mode=")
-                .and_then(oag_race::Mode::from_name)
-        })
+    words::quick()
+        .value("mode=")
+        .and_then(oag_race::Mode::from_name)
         .unwrap_or(oag_race::Mode::SingleRace)
 }
 
@@ -56,7 +54,7 @@ pub fn mode() -> oag_race::Mode {
 pub fn done(report: &mut Report) {
     let folder = report::folder().unwrap_or_default();
     let (from, to) = (
-        format!("{folder}quick.txt\0"),
+        format!("{folder}{}\0", words::QUICK),
         format!("{folder}quick-done.txt\0"),
     );
     // SAFETY: both paths end in a nul. A name that is taken is an error, so the last one goes.
@@ -74,9 +72,7 @@ pub fn done(report: &mut Report) {
 
 /// `image=` in `quick.txt`: a part of the file name of the image a run takes.
 pub fn image() -> Option<String> {
-    let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
-    text.split_whitespace()
-        .find_map(|word| word.strip_prefix("image=").map(Into::into))
+    words::quick().value("image=").map(Into::into)
 }
 
 /// The first of `games` whose file name holds the `image=` part; the card's file system may
@@ -119,9 +115,9 @@ const RESTART_AT: u64 = 400;
 
 impl Script {
     pub fn read() -> Self {
-        let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
+        let words = words::quick();
         let mut script = Self::default();
-        for word in text.split_whitespace() {
+        for word in words.iter() {
             if word == "fire" {
                 script.every_other = true;
             } else if word == "fire-held" {

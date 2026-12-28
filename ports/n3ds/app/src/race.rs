@@ -31,6 +31,7 @@ use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::variants::Variants;
 use n3ds_drive::warning::BootWarning;
+use n3ds_drive::words::{self, ROMFS};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_raceplay::flow::{self, Command, Flow, Press, Step};
@@ -638,11 +639,11 @@ fn run(
     root: &str,
     started: u64,
 ) -> Result<(), String> {
-    // A test build: one that carries its data, unless a `play` file says it is for playing.
-    // It opens on the data's first entries, whatever the card kept.
-    let testing = root.starts_with("romfs:") && std::fs::metadata("romfs:/play").is_err();
-    // ZR takes a picture, in a build for playing too when it carries a `shots` file.
-    let pictures = testing || std::fs::metadata("romfs:/shots").is_ok();
+    // A test build that carries its data: it opens on the data's first entries, whatever the
+    // card kept.
+    let testing = ROMFS.testing(root);
+    // ZR takes a picture, in a test build made for playing too when it carries a `shots` file.
+    let pictures = testing || ROMFS.given("shots");
     let mut options = if testing {
         Options::default()
     } else {
@@ -651,11 +652,12 @@ fn run(
     let mut offer = offer(root, options.language.as_deref())?;
     println!("loading...");
     // The desktop's race is flown again only when asked: it costs a second load.
-    let compare = std::fs::metadata("romfs:/compare").is_ok();
+    let compare = ROMFS.given("compare");
     let mut report = match compare {
         true => {
+            // The words are root's; the desktop's race beside them is data.
             let recording =
-                std::fs::read("romfs:/field.bin").map_err(|e| format!("field.bin: {e}"))?;
+                std::fs::read(format!("{root}field.bin")).map_err(|e| format!("field.bin: {e}"))?;
             check(apt, &offer, &recording)?
         }
         false => Vec::new(),
@@ -663,7 +665,7 @@ fn run(
     let opening = if testing {
         let mut pick = offer.first();
         // A test file: the MODE row's word for the race a test build opens on.
-        if let Ok(mode) = std::fs::read_to_string("romfs:/mode") {
+        if let Some(mode) = ROMFS.read("mode") {
             pick.mode = mode.trim().to_owned();
         }
         pick
@@ -671,12 +673,12 @@ fn run(
         picks::opening(&offer)
     };
     // A test file: the autopilot's races are filed, in a file of their own.
-    let test_records = std::fs::metadata("romfs:/testrecords").is_ok();
+    let test_records = ROMFS.given("testrecords");
     let (mut keeper, kept_lines) = records::Keeper::open(testing, test_records);
     report.extend(kept_lines);
     saver::begin(offer.title());
     // A test build made with an `unlockall` file locks nothing, as `--unlock-all` does.
-    oag_raceplay::campaign::unlock::set_unlock_all(std::fs::metadata("romfs:/unlockall").is_ok());
+    oag_raceplay::campaign::unlock::set_unlock_all(ROMFS.given("unlockall"));
     let (locks, unread) = Locks::read("disc", offer.title());
     report.extend(unread);
     let shown = locks.offer(&offer, &keeper.store(), &opening.class);
@@ -692,31 +694,28 @@ fn run(
     // A marker file's run, and the desktop's race flown again, keep the test seed.
     let marked = ["autopilot", "fly", "still", "figures", "mix", "compare"]
         .iter()
-        .any(|file| std::fs::metadata(format!("romfs:/{file}")).is_ok());
+        .any(|word| ROMFS.given(word));
     let dealer = Dealer {
         fixed: testing || marked,
     };
     // A marker file's run starts on the grid; a `flyby` file asks for the flight before it.
-    let flyby = !marked || std::fs::metadata("romfs:/flyby").is_ok();
+    let flyby = !marked || ROMFS.given("flyby");
     // A test file: a number of ticks whose sound is written to a file instead of played.
-    let mix: Option<u32> = std::fs::read_to_string("romfs:/mix")
-        .ok()
+    let mix: Option<u32> = ROMFS
+        .read("mix")
         .and_then(|ticks| ticks.trim().parse().ok());
-    let mut reloads: u32 = std::fs::read_to_string("romfs:/reload")
-        .ok()
+    let mut reloads: u32 = ROMFS
+        .read("reload")
         .and_then(|n| n.trim().parse().ok())
         .unwrap_or(0);
     // A test file starts the figures by itself; a number in it shortens the passes.
-    let asked = std::fs::read_to_string("romfs:/figures").ok();
+    let asked = ROMFS.read("figures");
     let figures = asked.is_some();
     let pass_ticks = asked
         .and_then(|ticks| ticks.trim().parse().ok())
         .unwrap_or(PASS_TICKS);
     // A test file that runs the race skips the menu.
-    let scripted = figures
-        || ["romfs:/fly", "romfs:/still"]
-            .iter()
-            .any(|file| std::fs::metadata(file).is_ok());
+    let scripted = figures || ["fly", "still"].iter().any(|word| ROMFS.given(word));
     let mut disc = menu_gpu::disc_front(offer.title(), options.language.as_deref(), &mut report);
     let mut player = if testing {
         Player::default()
@@ -775,6 +774,10 @@ fn run(
     let sound = audio.line().to_owned();
     println!("{sound}");
     println!("\n{}", menu_help(testing));
+    if words::ON {
+        println!("{}", words::MARK);
+        link.line(words::MARK);
+    }
     println!(
         "version {VERSION}, PC {}",
         if link.connected() {
@@ -789,7 +792,7 @@ fn run(
         link.line(line);
     }
     link.save();
-    if std::fs::metadata("romfs:/serial").is_err() && !screen.overlapped() {
+    if !ROMFS.given("serial") && !screen.overlapped() {
         return Err("no memory for a second command buffer".to_owned());
     }
     let mut last = now();
@@ -817,7 +820,7 @@ fn run(
     // Pictures of the learning message given to the screen so far.
     let mut said = 0_u32;
     // A test file: every race started flies itself, to reach its result.
-    let autopilot = std::fs::metadata("romfs:/autopilot").is_ok();
+    let autopilot = ROMFS.given("autopilot");
     let mut menu = if scripted {
         None
     } else {
@@ -835,7 +838,7 @@ fn run(
     // A test build shows the boot notice only when it carries a `notice` file.
     let mut warning = BootWarning::new(
         disc.as_ref().and_then(|shell| shell.warning.as_ref()),
-        (!testing && !marked) || std::fs::metadata("romfs:/notice").is_ok(),
+        (!testing && !marked) || ROMFS.given("notice"),
     );
     // Where the player is: the steps are shared with the other port.
     let mut flow = match menu {
@@ -865,32 +868,28 @@ fn run(
     let mut pause_trees = shell::PauseTrees::default();
     let mut touched = now();
     // A test file runs ticks before the first frame: `fly_test`.
-    if let Ok(asked) = std::fs::read_to_string("romfs:/fly")
+    if let Some(asked) = ROMFS.read("fly")
         && let Some(race) = &mut race
     {
         fly_test(&mut race.session, &asked);
         last = now();
     }
     // Test files: the race stands still after `fly`, and the 3D slider is forced.
-    let still = std::fs::metadata("romfs:/still").is_ok();
-    let depth: Option<f32> = std::fs::read_to_string("romfs:/depth")
-        .ok()
+    let still = ROMFS.given("still");
+    let depth: Option<f32> = ROMFS
+        .read("depth")
         .and_then(|depth| depth.trim().parse().ok());
     // Test files: every picture is this many ticks after the last, whatever it took, and a
     // figures pass writes what each picture took to `trace.tsv`.
-    let step: Option<u32> = std::fs::read_to_string("romfs:/step")
-        .ok()
-        .and_then(|step| step.trim().parse().ok());
-    let mut trace = std::fs::metadata("romfs:/trace")
-        .is_ok()
-        .then(|| meter::TRACE_HEAD.to_owned());
+    let step: Option<u32> = ROMFS.read("step").and_then(|step| step.trim().parse().ok());
+    let mut trace = ROMFS.given("trace").then(|| meter::TRACE_HEAD.to_owned());
     // A test file: one of the benchmark's changes, held.
-    let fixed = std::fs::read_to_string("romfs:/variant")
-        .ok()
+    let fixed = ROMFS
+        .read("variant")
         .and_then(|name| Variant::named(&name))
         .filter(|&v| v != Variant::Low16 || screen.make_low())
         .unwrap_or(Variant::Now);
-    let twice = std::fs::metadata("romfs:/twice").is_ok();
+    let twice = ROMFS.given("twice");
     let ticks_a_second = f64::from(ctru_sys::SYSCLOCK_ARM11);
     // What the next picture ends the wait for, and since when.
     let mut awaited: Option<(&str, u64)> = Some(("program start", started));

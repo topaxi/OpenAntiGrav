@@ -40,7 +40,7 @@ impl Link {
         // SAFETY: duplicates a descriptor the C library opened.
         let stderr = unsafe { libc::dup(libc::STDERR_FILENO) };
         // A test file names a listener where no `3dslink` sent the program.
-        if let Ok(address) = std::fs::read_to_string("romfs:/host")
+        if let Some(address) = n3ds_drive::words::ROMFS.read("host")
             && let Ok(address) = address.trim().parse::<std::net::Ipv4Addr>()
         {
             // SAFETY: written before `libctru` reads it, on the only thread.

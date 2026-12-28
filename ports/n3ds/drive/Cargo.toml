@@ -33,6 +33,8 @@ oag-audio = { path = "../../../crates/audio", default-features = false, optional
 oag-sound = { path = "../../../crates/sound", default-features = false, optional = true }
 
 [features]
+# The test words of `src/words.rs`: off, a build nobody configured is a player's.
+test-words = []
 # The race's effect sounds (`src/sound.rs`): the 3DS renders the engine's fixed-point mixer,
 # the PSP hands its voices to the console's sound chip (`src/voices.rs`).
 sound = ["oag-raceplay/sound", "dep:oag-audio", "dep:oag-formats", "dep:oag-sound", "oag-audio/integer-playhead"]
