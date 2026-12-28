@@ -254,7 +254,7 @@ the original's loop for a count below three (the 1 and 2 fans are chosen, not me
 
 - **Screen flash (sweep item 6).** One owner: `oag_fx::flash::ScreenFlash`, read by
   `Race::screen_wash` (`crates/raceplay/src/effects.rs:1002`). Starters: `craft_flash.rs:157`,
-  `weapons/visuals/quake.rs:163`, `weapons/visuals/flash.rs`. Nothing to merge.
+  `weapons/visuals/quake.rs:163`, `weapon_fx/flash.rs`. Nothing to merge.
 - **Overlay pass (sweep item 6).** `crates/game/src/render.rs:617` `overlay` is one
   second pass with `LoadOp::Load`, already shared. `touch_controls.rs:97` `fill` is a
   rectangle helper, not a screen fill.

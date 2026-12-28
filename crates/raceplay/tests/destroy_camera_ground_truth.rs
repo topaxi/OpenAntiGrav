@@ -411,3 +411,79 @@ fn a_2048_destroyed_seat_holds_on_a_circuit_with_no_camera_node() {
         "the hold view's field, got {fov}"
     );
 }
+
+/// The three places the original was wrecked at on Talon's Junction (`camera.md`, "The craft's
+/// latched station"): the camera takes the station the craft last drove past, stations 9, 0 and 3,
+/// where the nearest aim is 0, 1 and 4.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd"]
+fn a_wrecked_player_is_seen_from_the_station_it_last_drove_past() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    let mut archives =
+        oag_assets::Archives::open(&image.to_string_lossy(), oag_pulse::TITLE).expect("archives");
+    let blob = archives.read_name(TRACK).expect("the circuit");
+    let stations: Vec<destroy::Station> = oag_vex::camera::cameras(&blob)
+        .iter()
+        .map(|camera| destroy::Station {
+            eye: oag_core::math::Vec3::from_array(camera.position()),
+            aim: oag_core::math::Vec3::from_array(camera.aim),
+        })
+        .collect();
+    for (place, original, nearest) in [
+        ([24.0, -51.0, 129.0], 9, 0),
+        ([-390.0, -34.0, 56.0], 0, 1),
+        ([-465.0, -44.0, -614.0], 3, 4),
+    ] {
+        let place = oag_core::math::Vec3::from_array(place);
+        assert_eq!(
+            destroy::nearest_station(&stations, place),
+            Some(nearest),
+            "the two rules part here"
+        );
+        let loaded = race::load(&race::Options {
+            source: image.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: oag_race::Mode::TimeTrial,
+            track: Some(TRACK.to_string()),
+            no_effects: true,
+            ..race::Options::default()
+        })
+        .expect("loading the race");
+        let course = loaded.setup.course.clone().expect("Talon's closes");
+        let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+        // Past the countdown, which holds the grid where it is.
+        for _ in 0..600 {
+            race.tick(&PlayerInputs::none());
+        }
+        // Drive the circuit from the line up to the place, the craft put on each step of it.
+        let mut index = course.start_index();
+        let mut walked = 0.0;
+        while course
+            .position(index)
+            .is_some_and(|at| at.distance(place) > 20.0)
+        {
+            index = course.advance(index, 5.0);
+            walked += 5.0;
+            assert!(
+                walked < 1.5 * course.length(),
+                "{place:?} is off the circuit"
+            );
+            let at = course.position(index).expect("on the course");
+            race.core.sim.world.ships[0].physics.body.position = at;
+            race.core.sim.world.ships[0].physics.body.linear_velocity = oag_core::math::Vec3::ZERO;
+            race.tick(&PlayerInputs::none());
+        }
+        race.core.sim.world.ships[0].physics.body.position = place;
+        race.core.sim.force_destroy(0);
+        race.tick(&PlayerInputs::none());
+        race.tick(&PlayerInputs::none());
+        let eye = race.view_state().camera_position(&race.core);
+        assert!(
+            (eye - stations[original].eye).length() < 1e-2,
+            "at {place:?}: eye {eye:?} is not station {original}'s {:?}",
+            stations[original].eye
+        );
+    }
+}

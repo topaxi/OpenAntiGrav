@@ -321,6 +321,15 @@ fn main() -> Result<()> {
     // Each pack draw of a weapon pad, and which pad.
     let mut pad_draws: Vec<(u16, u16)> = Vec::new();
 
+    // `--shine`: the extra pass's draws, behind the model's own blended ones. They read the
+    // vertices they share through the hull's normals.
+    let shine_from = model.transparent_draws.len();
+    if std::env::args().any(|a| a == "--shine") {
+        anyhow::ensure!(hull, "--shine needs the normals a hull or a weapon keeps");
+        let shine = std::mem::take(&mut model.shine_draws);
+        model.transparent_draws.extend(shine);
+    }
+
     let lists = [
         (
             pack::List::Opaque,
@@ -364,19 +373,29 @@ fn main() -> Result<()> {
                 mesh::material::Glow::Constant(value) => value,
                 _ => 0.0,
             });
+            let shine = list == pack::List::Transparent && at >= shine_from;
             let material = pack::Material {
                 surface: match surface.as_str() {
+                    _ if shine => pack::Surface::Environment,
                     "Lit" => pack::Surface::Lit,
                     "Water" => pack::Surface::Water,
                     _ => pack::Surface::Other,
                 },
                 blend: match call.blend {
+                    _ if shine => pack::Blend::Additive,
                     Some(vex::BlendClass::Additive) => pack::Blend::Additive,
                     Some(vex::BlendClass::AlphaOver) => pack::Blend::Alpha,
                     _ => pack::Blend::Opaque,
                 },
-                // The alpha test of a `.vex` cutout batch; **chosen** as half.
-                alpha_ref: if list == pack::List::Cutout { 0.5 } else { 0.0 },
+                // A cutout's own authored test reference, half a step above it because
+                // both consoles truncate to a byte and keep what is greater
+                // (`docs/formats/vex.md`, "A batch's own attributes decide its pipeline");
+                // half where the file names none.
+                alpha_ref: match (list, call.alpha_test_ref) {
+                    (pack::List::Cutout, Some(r)) => r + 0.5 / 255.0,
+                    (pack::List::Cutout, None) => 0.5,
+                    _ => 0.0,
+                },
                 glow,
             };
             let material = materials

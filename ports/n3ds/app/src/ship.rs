@@ -64,6 +64,10 @@ impl Ship {
     ) -> Result<Self, String> {
         let mut ship = Self::read(pack_name, view_projection, place, grid)?;
         ship.scene.clamp_textures();
+        // The normals its environment pass reads its texture by.
+        let name = format!("{pack_name}.craft");
+        let craft = std::fs::read(&name).map_err(|e| format!("{name}: {e}"))?;
+        ship.scene.set_craft(&craft)?;
         ship.over = true;
         Ok(ship)
     }
@@ -94,6 +98,7 @@ impl Ship {
                 w.to_array(),
             ]
         };
+        self.scene.environment = self.place;
         screen.unlit();
         screen.matrix(rows(Mat4::IDENTITY));
         for blended in [false, true] {

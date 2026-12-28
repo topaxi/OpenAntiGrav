@@ -73,6 +73,9 @@ pub enum Surface {
     Lit,
     Water,
     Other,
+    /// The extra pass of a batch: its texture is read under environment mapping, the
+    /// coordinates made from the vertex normals, and added over what was drawn.
+    Environment,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -83,6 +86,16 @@ pub struct Material {
     pub alpha_ref: f32,
     /// What the desktop's bloom takes as glow.
     pub glow: f32,
+}
+
+impl Material {
+    /// The reference the PSP's alpha test takes, with the test off where [`Self::alpha_ref`]
+    /// is 0. At least 1: a test for "greater than 0" was seen to keep fully clear texels
+    /// (`ports/psp/README.md`, "Alpha tests").
+    #[must_use]
+    pub fn ge_alpha_ref(&self) -> i32 {
+        ((self.alpha_ref * 255.0) as i32).max(1)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -262,6 +275,7 @@ pub fn read(data: &[u8]) -> Result<Pack<'_>, Error> {
         let surface = match r.u8()? {
             0 => Surface::Lit,
             1 => Surface::Water,
+            3 => Surface::Environment,
             _ => Surface::Other,
         };
         let blend = match r.u8()? {
@@ -561,4 +575,21 @@ pub fn write(pack: &Pack<'_>) -> Vec<u8> {
         out.extend_from_slice(bytes);
     }
     out
+}
+
+#[cfg(test)]
+mod material_tests {
+    use super::*;
+
+    #[test]
+    fn a_test_for_any_alpha_at_all_still_drops_a_clear_texel_on_the_ge() {
+        let material = |alpha_ref| Material {
+            surface: Surface::Other,
+            blend: Blend::Opaque,
+            alpha_ref,
+            glow: 0.0,
+        };
+        assert_eq!(material(0.5 / 255.0).ge_alpha_ref(), 1);
+        assert_eq!(material(127.5 / 255.0).ge_alpha_ref(), 127);
+    }
 }

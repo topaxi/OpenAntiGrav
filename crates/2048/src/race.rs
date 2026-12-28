@@ -1104,6 +1104,7 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // `FUN_811c082a` runs HD's two lean filters on the four `<Tilt>` gains: the hull's at 10,
     // the cockpit's at 6 with the sideshift's `0.5` (`docs/formats/2048-xfx.md`, "The steer lean").
     tilt_steer_lean: Some(oag_title::pre_race::Sourced::measured(10.0)),
+    cockpit_lean_tilt: Some(oag_title::pre_race::Sourced::measured(0.5)),
     tilt_camera_lean: Some(oag_title::pre_race::Sourced::measured(
         oag_title::craft_laws::TiltCameraLean {
             smooth_rate: 6.0,

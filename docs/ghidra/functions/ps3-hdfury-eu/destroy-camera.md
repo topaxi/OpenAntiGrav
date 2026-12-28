@@ -153,6 +153,31 @@ picture from a far station (6 units at 400 away, a sixth of the frame).
 noise function or tables were read. 2048's own circuits author no `Camera` node, so there the
 station view, its wobble and its re-pick do not happen; they happen on Omega's HD circuits.
 
+## The craft's latched station (2026-12-28)
+
+Pulse's latch ([camera.md](../psp-pulse-usa/camera.md), "The craft's latched station") is on every
+title with this camera: a craft keeps the first station, in list order, whose aim it came
+**strictly within 60 units** of (`d^2 < 3600.0`), and the subject setter takes it over the nearest
+aim. A station of the craft's own also skips the random factors on the ease rates (D4). Static
+reads; no live read on any of these.
+
+| Title | Finder (radius, order) | Writes the craft's field | Read by | Conf. |
+| --- | --- | --- | --- | ---: |
+| HD (`EBOOT-ps3-hdfury-eu`) | `0x000aa9b0`: aim `station+0x120`, `3600.0` (vector at `0x007800a0`), first that passes | `ship+0x7984`: `Ship_UpdateEntity` `0x000ecb30` (local craft, `+0x628c == 0`) and `0x000cfe9c`; zero in `Ship_Construct` (`0x000df500`, `0x000e153c`) | `Camera_SetSubject` `0x000acab0`: rates copied from `cam+0x280`/`+0x284` | 84 |
+| 2048 v1.04 | `0x8121a0f2`: aim `+0x118`, `< 3600.0`, first that passes | `ship+0x6fa4`: `0x811c0b2e` (from `Craft_Update_q`, `0x812cc0fe`) and `0x811c0fe0`; zero at `0x811b9f74`, `0x811c920c` | `Camera_SetSubject` `0x8121a156` (W3) | 80 |
+| Omega 1.07 | inlined in `0x01304ab0` (`0x013058a0`): aim `+0x130`, `< 3600.0`, first that passes | `ship+0x8698`: `0x013058e9`; zero at `0x0133402d`, `0x013392e5` | the subject setter `0x013b9fd0`: rates copied from `+0x460` | 78 |
+
+**Ported** for HD, 2048 and Omega (`DestroyCamera::latches_within`, unit test
+`hd_and_its_heirs_cut_to_a_latched_station_with_exact_rates`). HD's second writer
+(the function at `0x000cfe58`) stores the same finder's answer; its caller is unread.
+
+**Seen on our own frames** (headless time trial, `--autopilot --seed 1`, `--force-wreck T:0`, 90
+ticks on; the race state hash is the same before and after): HD Talon's Junction at `T = 1700`,
+2048's DLC Talon's Junction at `T = 2300` (nearest aim shows only the inside of a pipe), Omega Tech
+De Ra at `T = 800` and `1100` (nearest aim shows only scenery). 2048's own circuits author no
+`Camera` node, so there the change shows on the DLC's HD circuits only. Not compared with any of
+the three originals.
+
 ## Wired
 
 **2026-11-23 (`destroy-cameras-wire`).** `oag_title::destroyed::DestroyCamera` carries each title's law as data (`HD`, `VITA`, `OMEGA`, Pulse's `PULSE`); `oag_mesh::camera::destroy` has the station view's substeps, the hold view and `orbit`; `oag_raceplay::destroy_camera` runs the camera clock, the latch and the cut. Zone's orbit is `ZoneEnd::orbit_camera`.

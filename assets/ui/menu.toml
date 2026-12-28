@@ -1550,7 +1550,7 @@ label = "CHASE CAMERA"
 string_id = "OAG_GRAPHICS_CHASE_CAMERA"
 setting = "graphics.chase_camera"
 values = ["openantigrav", "original"]
-subtitle = "ORIGINAL sinks behind the ship in loops and on steep banks. Far view only."
+subtitle = "ORIGINAL sinks behind the ship in loops and on steep banks."
 subtitle_string_id = "OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE"
 
 # Everything on this page that is not the original's picture or a performance

@@ -26,10 +26,11 @@ use n3ds_drive::naming::Naming;
 use n3ds_drive::pause::{Pause, ViewPick};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::report;
+use n3ds_drive::saving;
 use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::variants::Variants;
-use n3ds_drive::saving;
+use n3ds_drive::warning::BootWarning;
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_raceplay::flow::{self, Command, Flow, Press, Step};
@@ -37,6 +38,8 @@ use oag_raceplay::front::options::Options;
 use oag_raceplay::front::tuning::{self, Tuning};
 use oag_raceplay::front::{Offer, Pick};
 use oag_title::prompts::{MenuButtons, Prompt};
+use oag_ui::frontend::Draw;
+use oag_ui::language::StringTable;
 use oag_ui_screens::player::Player;
 use oag_ui_screens::tag_entry::Rows;
 
@@ -556,6 +559,35 @@ fn naming(player: &Player, rows: Option<Rows>, buttons: MenuButtons) -> Naming {
     Naming::new(player.clone(), rows).with_button_names(buttons::button_names(buttons))
 }
 
+fn warning_page(warning: Option<&BootWarning>, shell: &Shell) -> Option<Vec<Draw>> {
+    warning.map(|up| up.list(&shell.strings, shell.skin.space().size.0))
+}
+
+/// The boot notice's icon while it is up, else the save notice.
+fn lay_notice(
+    warning: Option<&BootWarning>,
+    racing: bool,
+    footer: &[[f32; 4]],
+    strings: &StringTable,
+) {
+    match warning {
+        Some(up) => saver::lay_boot_icon(up.ticks()),
+        None => saver::lay(racing, footer, strings),
+    }
+}
+
+/// SCREEN SIZE for the page up; the boot notice is left alone by it, as on the desktop.
+fn page_scale(
+    warning: Option<&BootWarning>,
+    options: &Options,
+    title: &'static oag_title::Title,
+) -> f32 {
+    match warning {
+        Some(_) => 1.0,
+        None => options.screen_scale(title),
+    }
+}
+
 /// The menu's presses: A takes and B goes back, where in a race B thrusts. X and Y are the
 /// top and left buttons, the original's Triangle and Square. `triangle_leaves` exchanges B and
 /// X, for MENU BACK.
@@ -800,6 +832,11 @@ fn run(
             (&player, ask),
         )?)
     };
+    // A test build shows the boot notice only when it carries a `notice` file.
+    let mut warning = BootWarning::new(
+        disc.as_ref().and_then(|shell| shell.warning.as_ref()),
+        (!testing && !marked) || std::fs::metadata("romfs:/notice").is_ok(),
+    );
     // Where the player is: the steps are shared with the other port.
     let mut flow = match menu {
         Some(_) => Flow::default(),
@@ -922,9 +959,16 @@ fn run(
         let mut begun = false;
         let mut relanguaged = None;
         let mut cell_race = None;
+        let warned = warning.is_some();
+        if let Some(up) = &mut warning {
+            menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
+            if up.update(&mut menu_input) {
+                warning = None;
+            }
+        }
         // A failed save is asked about in the menus only: a race shows the line.
         let asking = match (&menu, &disc) {
-            (Some(shown_menu), Some(shell)) => {
+            (Some(shown_menu), Some(shell)) if !warned => {
                 let (back, help) = if leaves {
                     (Button::Triangle, Button::Circle)
                 } else {
@@ -940,7 +984,7 @@ fn run(
             }
             _ => false,
         };
-        if asking {
+        if warned || asking {
         } else if let Some(screens) = &mut campaign {
             if down.contains(KeyPad::START) {
                 if let Some(screens) = campaign.take() {
@@ -1625,6 +1669,7 @@ fn run(
         let Some(Loaded { session, world }) = &mut race else {
             let before = now();
             let mut listed = match (&campaign, &mut menu, &mut disc) {
+                (_, _, Some(shell)) if warning.is_some() => warning_page(warning.as_ref(), shell),
                 (Some(screens), _, Some(shell)) => screens.list(shell),
                 (None, Some(shown_menu), Some(shell)) => match &racebox {
                     Some(pages_up) => pages_up.list(shell),
@@ -1637,10 +1682,14 @@ fn run(
             }
             if let Some(shell) = &disc {
                 let footer = listed.as_deref().map(saving::footer_of).unwrap_or_default();
-                saver::lay(false, &footer, &shell.strings);
+                lay_notice(warning.as_ref(), false, &footer, &shell.strings);
             }
             if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
-                pages.lay(shell, list, options.screen_scale(offer.title()));
+                pages.lay(
+                    shell,
+                    list,
+                    page_scale(warning.as_ref(), &options, offer.title()),
+                );
             }
             frame = meter::Frame {
                 whole: frame.whole,
@@ -1737,7 +1786,9 @@ fn run(
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;
         let mut listed = None;
-        if learning {
+        if let (Some(up), Some(shell)) = (&warning, &disc) {
+            listed = warning_page(Some(up), shell);
+        } else if learning {
             listed = disc.as_ref().and_then(menu_gpu::learning_page);
         } else if let (Some(screens), Some(shell)) = (&campaign, &mut disc) {
             listed = screens.list(shell);
@@ -1786,7 +1837,11 @@ fn run(
         }
         world.page_up = listed.is_some();
         if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
-            pages.lay(shell, list, options.screen_scale(offer.title()));
+            pages.lay(
+                shell,
+                list,
+                page_scale(warning.as_ref(), &options, offer.title()),
+            );
         }
         let racing = menu.is_none() && campaign.is_none() && racebox.is_none();
         let footer = match &listed {
@@ -1797,7 +1852,7 @@ fn run(
             Some(shell) if !racing => &shell.strings,
             _ => strings,
         };
-        saver::lay(racing, &footer, words);
+        lay_notice(warning.as_ref(), racing, &footer, words);
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);

@@ -595,6 +595,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let camera_setup = {
         let (far, close, internal, backward) = super::cameras::resolve(
             craft_title,
+            craft_of(&mut craft, &mut archives).layout.platform,
             &stats,
             &stats_name,
             options,

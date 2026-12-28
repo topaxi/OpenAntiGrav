@@ -152,6 +152,18 @@ held back for 6 to 20 s showed the title's stick, flashing, over the results pag
 the PSP it cost the race no step, and in Pulse a write made to fail after the race asked its question
 on the menu.
 
+## Pure's boot notice
+
+Pure warns about saving on the screen `MemoryStickWarning` before its menu; the engine draws its
+own wording there (`oag_ui::storage_warning`, at the disc's geometry, with the parent screen's
+white). Both ports show it for a disc whose boot holds that screen, ahead of the name prompt,
+with the icon pulsing, and cross (A on the 3DS) accepts it. SCREEN SIZE does not move it, as on the
+desktop.
+
+A run nobody attends goes straight to the menu: a PSP run with a `quick.txt` (unless it holds the
+word `notice`), and a 3DS test build or a run with a test file (unless a RomFS `notice` file is
+there). Seen on PPSSPP and Azahar, the notice and the accept; not on a real console.
+
 ## Testing a slow or failing save
 
 A debug desktop build reads three variables; a release build ignores them.

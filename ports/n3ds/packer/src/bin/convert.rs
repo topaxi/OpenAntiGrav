@@ -631,6 +631,10 @@ fn main() -> Result<()> {
         if let Some(race) = race {
             more.extend(["--seat", race]);
         }
+        // Pure's medal cups flash through their extra pass.
+        if name.starts_with("cup-") {
+            more.push("--shine");
+        }
         pack(
             out,
             image,

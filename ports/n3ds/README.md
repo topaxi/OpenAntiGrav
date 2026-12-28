@@ -244,6 +244,10 @@ race finishes or is left, with a second copy `records.toml.new`; delete both to 
 (`docs/architecture/persistence.md`, "A port's records file"). The testing build, the autopilot's
 own lap and the figures pass write none.
 
+Pure's boot notice about saving comes before the menu (`docs/ui/save-notice.md`, "Pure's boot
+notice"). A test build, or a run with a test file, skips it unless a file named `notice` is in the
+RomFS root.
+
 A slow save shows the game's save icon and a failed one says `SAVE FAILED`, by the desktop's
 rules (`docs/ui/save-notice.md`, "The consoles"). For a test, a file named `save` in the RomFS
 root takes `saveslow=<ms>`, `savefail` or `savefail=records|settings`, and `savecut=main:<bytes>`
@@ -278,6 +282,12 @@ The desktop draws them as models of their own; the packer puts them behind the c
 (`packer/src/pads.rs`), tested against the view by their own bounds alone. A weapon pad takes the
 race's ready or cooling colour in place of its vertex colour (`oag_mesh::weapon_pad`), and is
 not drawn with weapons off. At the start of 16_Track that is 18 draws and 262 triangles more.
+
+A cutout keeps its file's own alpha test reference. Pure's speed pad texture peaks near a
+quarter of full alpha and asks for 0; under a fixed half the 3DS drew no speed pad on any Pure
+circuit (`packer/tests/cutout_ground_truth.rs`). Its pale blue on the desktop is the bloom
+pass, which neither console has: both show the pad's own grey-blue sheet with white dots, as
+the desktop does with BLOOM off (12_Sol_2, tick 1800).
 
 ## Weapons
 

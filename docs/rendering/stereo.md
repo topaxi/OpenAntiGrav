@@ -1077,6 +1077,14 @@ give the right eye its own allocation of one shared target at a time (velocity, 
 scene, wake copy, glass, 2048's quarter targets) and count 40 interleaved runs of each
 against the unchanged code.
 
+**FSR 3 carries the block on** (2026-12-28): its history takes the wrong pixels into the
+frames after, so one block shows as a patch of up to about 10 x 15 shown pixels in up to 39 of
+40 pictures, by at most 37 of 255 and fading to 1 or 2. Counted on 2048 with FSR 3, dynamic
+resolution and 3D depth 0, 30 runs each, interleaved: 4 of 60 runs with compression on (two
+builds, 1 and 3 of 30), 0 of 30 with `RADV_DEBUG=nodcc`. `stereo_drs` therefore runs its races
+with `RADV_DEBUG=nodcc`: it asks whether both eyes are drawn at one extent, which compression
+does not touch.
+
 `stereo_mono` and `stereo_drs` allow for it narrowly (`drive_ground_truth::stereo_block`): on
 RADV, a run whose only difference is one such block in one picture is made once more, and the
 second answer stands. The end of the test run shows a line starting with `REPEATED` with the

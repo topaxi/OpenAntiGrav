@@ -201,7 +201,11 @@ impl Pages {
         let ticks = u32::try_from(tick.saturating_sub(self.turned)).unwrap_or(u32::MAX);
         let pose = pure::trophy_pose(page, medal, ticks, self.loaded.screens.layout(page))?;
         let (view_projection, place) =
-            oag_raceplay::ship_select::show::mode3d_view_projection(&pose.model, Space::PSP)?;
+            oag_raceplay::ship_select::show::mode3d_view_projection_fov(
+                &pose.model,
+                Space::PSP,
+                pose.fov_y,
+            )?;
         Some(Cup {
             entry: pose.model.src,
             view_projection,

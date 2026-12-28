@@ -1,38 +1,32 @@
 ---
-status: ready-to-wire
-titles: [pulse]
+status: measure
+titles: [pulse, pure]
 updated: 2026-12-28
-summary: "Wire the destroy camera's latched station and re-pick: ours hides the wreck at 31.6 % of Pulse places against the original rule's 5.1 %."
-size: S (60)
-difficulty: easy (60)
+summary: "Unread: whether the finish director's start takes the latched station; Pure and PS2 Pulse have no destroy camera stations in ours."
+size: S (50)
+difficulty: medium (50)
 ---
 
-# The wreck camera takes the craft's latched station
+# The wreck camera's latched station: what is left
 
-Ours picks the destroy camera's node by nearest aim. The original picks the station the
-player's craft last came within 60 units of, and re-picks as the wreck slides. Law, runs and
-per-circuit census:
-[camera.md](../../docs/ghidra/functions/psp-pulse-usa/camera.md) ("The craft's latched station").
+The latch, the cut and the re-pick are wired on Pulse (PSP), HD, 2048 and Omega:
+[camera.md](../../docs/ghidra/functions/psp-pulse-usa/camera.md) ("The craft's latched station"),
+[destroy-camera.md](../../docs/ghidra/functions/ps3-hdfury-eu/destroy-camera.md) (the same section).
 
 ## Open
 
-- **Latch.** Every tick, before the craft's state is handled, for the local player only: the
-  first station (in list order) whose aim is strictly within 60 units of the craft becomes its
-  station; none in range leaves the old one. It is craft state from the start of the race, so it
-  must run every tick while racing, not only at the wreck (`race::destroy_camera`,
-  `oag_mesh::camera::destroy`). It is view state: keep it out of the simulation hash.
-- **Cut.** Use the latch if there is one, else the nearest aim.
-- **Re-pick.** When the current station's aim is 60 or more from the wreck and another is
-  within 60, move there (the HD code path `repicks_beyond` already does this; Pulse's title data
-  has it off). The module docs in `destroy_camera.rs` say a wreck does not move and so nothing
-  fires: the Pulse wreck slides for seconds, so correct that with the wiring.
-- **Other users of `Camera_SetSubject`** (13 callers: the finish and spectator directors among
-  them) take the same latch for the player's craft. Not checked against ours.
-- **Not checked:** HD, 2048, Omega, Pure and PS2 Pulse for a latch of their own. PS2 takes
-  the PSP law once its station aims are wired (they are not: the port is PSP-disc only).
+- **The finish director's start** (`finish_camera`) takes the node nearest the player. Whether the
+  original's start goes through `Camera_SetSubject`, which would prefer the latch, is unread.
+  `race-finish.md` has the d-pad's left and right calling it, for other craft (which never latch).
+- **A wreck does not slide in a headless time-trial capture** (the race ends on it), so the
+  re-pick has not been seen on a picture of ours; the original re-picks at frame 169 at the first
+  Talon's place.
+- **Pure** latches (`ship-destroy.md`, `0x08925f00`) but ours reads no `Camera` nodes off its
+  circuits (`circuit_effects` is unread for Pure), so a Pure wreck keeps the chase camera.
+- **PS2 Pulse**: station aims not wired (the port is PSP-disc only), so no camera there either.
 
 ## Next Steps
 
-1. Wire latch, cut and re-pick in `crates/raceplay/src/destroy_camera.rs`, with a test that
-   fails on nearest-aim at Talon's `(24, -51, 129)` (station 9, not 0).
-2. Re-run the census places in the table and look at frames at the two worst per circuit.
+1. Wreck-free capture on PPSSPP: finish a race with the player's latch on a station other than the
+   nearest (pick the line position from the census), read the director's node on `F+61`.
+2. Census Pure's `track.vex` for `Camera` nodes with aims, then wire its `circuit_effects`.
