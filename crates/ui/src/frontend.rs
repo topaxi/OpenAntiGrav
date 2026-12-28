@@ -59,9 +59,10 @@
 //! `Show Logo` after both the movie and the picker, and immediately before the
 //! menus - which is as close as the picker/movie swap above allows. What the
 //! disc has between `Show Logo` and its main menu is `RemoveMemoryStickWarning`,
-//! `NameSetup2FromBoot`, `TagSetup2FromBoot` and `CreateFromBoot`, four screens
-//! that exist to serve Memory Stick mechanics this build deliberately does not
-//! have; they are skipped rather than unimplemented. See `HANDOVER.md`.
+//! the save notice, which this build shows ([`notice`]), then `NameSetup2FromBoot`,
+//! `TagSetup2FromBoot` and `CreateFromBoot`, three screens that exist to serve
+//! Memory Stick mechanics this build deliberately does not have; they are
+//! skipped rather than unimplemented. See `HANDOVER.md`.
 //!
 //! **Pure diverges in the same shape and at the same point.** Its chain ends on
 //! [`pure_states::TITLE_SCREEN`] - the WipEout Pure logo and PRESS START - and

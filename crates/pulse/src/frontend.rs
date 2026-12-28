@@ -118,6 +118,10 @@ const SAVE_NOTICE: oag_title::SaveNotice = oag_title::SaveNotice {
 /// and what it does with an unset language is not established. Recorded in the
 /// chain as this build's order, flagged here as unfinished rather than evidenced.
 ///
+/// The save notice follows `Show Logo` as the disc's `Redirect` has it; the PlayStation 2
+/// raises it first, through [`SAVE_NOTICE`]'s `ps2` (`docs/ui/save-notice.md`, "Where each disc
+/// puts it").
+///
 /// [ADR-0023]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0023-boot-sequence-as-title-data.md
 pub const BOOT_PROFILE: &oag_title::BootProfile = &oag_title::BootProfile {
     // Cold-booted under PPSSPP, and **this title is why the field exists**: the

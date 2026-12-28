@@ -153,8 +153,8 @@ on the menu.
 
 ## Boot notice
 
-A first start of Pulse or Pure shows the title's own save notice before anything that waits for
-the player, with two answers: **OK**, which the screen starts on, and **OK, DON'T SHOW AGAIN**.
+A first start of Pulse or Pure shows the title's own save notice, each disc at its own place
+(below), with two answers: **OK**, which the screen starts on, and **OK, DON'T SHOW AGAIN**.
 Back (Circle, Escape, the secondary mouse button) is OK. The second is kept per title as
 `save-notice:<title>` under `[notices] dismissed` in `settings.toml` (the desktop's and both
 consoles'), written off the frame thread, and the screen then leaves the chain. Pad, keyboard,
@@ -169,7 +169,22 @@ scaled to the screen; [`oag_ui::storage_warning`](../../crates/ui/src/storage_wa
 it, under our own wording (`OAG_STORAGE_*`, one string per sentence). SCREEN SIZE does not move
 it.
 
-The consoles paint the boot notice's icon at Pure's place only, so their Pulse notice shows none.
+Both consoles paint the icon at each notice's own place (`NoticeLayout::icon`).
+
+### Where each disc puts it
+
+The place in the boot chain is `Title` data: the chain's own order, and for the PlayStation 2
+`Ps2Notice::ahead_of` ([`oag_title::boot`](../../crates/title/src/boot.rs)).
+
+| Pressing | Place here | Evidence | Confidence |
+| --- | --- | --- | --- |
+| Pulse, PSP | after START: `Show Logo`, then the notice, then the menus | `Show Logo`'s only redirect is START to `RemoveMemoryStickWarning` ([`frontend-boot.md`](../architecture/frontend-boot.md)) | 95 |
+| Pulse, PS2 | before the logo film and the title | A PCSX2 walk: autosave warning, then the 60 Hz question, then the title ([`pcsx2-debugger.md`](../reverse-engineering/pcsx2-debugger.md), "The walk into a race") | 80 |
+| Pure | before its menu, where its chain has `MemoryStickWarning` | The disc's chain | 90 |
+
+With OK, DON'T SHOW AGAIN remembered the screen is out of the chain, so START on Pulse's title
+goes straight to the menus. **The consoles have no title page**, so there both notices come before
+the menu.
 
 ### Where Pulse authors it
 
@@ -181,11 +196,15 @@ The consoles paint the boot notice's icon at Pure's place only, so their Pulse n
 | PS2: the same XML is in `WADS2.WAD`, but the language tables' `BOOT_AUTOSAVE` reads `Not Used`; the text is `MC_AUTOSAVE_BOOT`, and `SCES_547.48` names a screen state `AutoSaveBootWarning` whose layout was not found in the archives | The XML, the string tables, the program's strings | 70 |
 | PS2: the autosave warning is the first screen, before the title | [`pcsx2-debugger.md`](../reverse-engineering/pcsx2-debugger.md) | 80 |
 
-**Ours differs from the PSP on the order.** The original shows its notice after START on the
-title; here it stands before the title, on both pressings, so a first start reads it before the
-first press. The dialog's honeycomb art is not drawn: the panel is a flat fill with a light top
-and bottom edge (**chosen, not measured**). The PS2's notice takes the PSP's layout, without the
-icon and with its text centred in the panel, since its own was not found (**chosen**).
+The dialog's honeycomb art is not drawn: the panel is a flat fill with a light top and bottom
+edge (**chosen, not measured**).
+
+**The PS2 disc authors no picture here.** Its screen has no `display warning icon` picture of its
+own: entry `0x075EFED6` is not in its archives and no `AutoSaveBootWarning` layout was found. The
+engine draws the picture our PS2 saves flash (the disc's memory-card model,
+[the table above](#where-it-stands)) at the PSP layout's place, so the text's "while the icon is
+flashing" points at something. The layout is the PSP's, with the text centred in the panel by eye
+(**chosen**).
 
 ### Pure
 
