@@ -308,6 +308,18 @@ pub fn stick(
     }
 }
 
+/// The boxes of a page's footer text, which the failure line keeps off: every row of `list`
+/// low enough to be one, as wide as the screen.
+#[must_use]
+pub fn footer_of(list: &[Draw]) -> Vec<[f32; 4]> {
+    list.iter()
+        .filter_map(|draw| match draw {
+            Draw::Text { y, .. } if *y >= GRID.1 * 0.85 => Some([0.0, *y, GRID.0, GRID.1 - *y]),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The notice and the question over a console's screen.
 pub struct Saving {
     model: SaveNotice,
@@ -344,6 +356,11 @@ impl Saving {
     #[must_use]
     pub fn pictures(&self) -> &Sheet {
         &self.sheet
+    }
+
+    /// Lets the pictures' pixels go once a port has copied them to its own memory.
+    pub fn release_pixels(&mut self) {
+        self.sheet.rgba = Vec::new();
     }
 
     /// The notice's clock, moved on by `us` of real time.

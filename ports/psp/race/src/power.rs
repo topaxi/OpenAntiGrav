@@ -70,6 +70,9 @@ static UNSAVED: AtomicBool = AtomicBool::new(false);
 /// How long HOME waits for that, in 10 ms steps: then the program ends anyway.
 const PATIENCE: u32 = 200;
 
+/// A write to the card is running or waiting.
+static WRITING: AtomicBool = AtomicBool::new(false);
+
 /// Whether HOME asked the program to end: the race files what it has.
 pub fn leaving() -> bool {
     LEAVING.load(Ordering::Relaxed)
@@ -78,6 +81,11 @@ pub fn leaving() -> bool {
 /// Whether there is something HOME should wait for.
 pub fn unsaved(is: bool) {
     UNSAVED.store(is, Ordering::Relaxed);
+}
+
+/// Whether the writing thread has work, which HOME waits for too.
+pub fn writing(is: bool) {
+    WRITING.store(is, Ordering::Relaxed);
 }
 
 /// Lets HOME end the program, which first puts back the clock found now. Call before the
@@ -124,7 +132,7 @@ unsafe extern "C" fn leave(_: i32, _: i32, _: *mut c_void) -> i32 {
 /// back and returns to the system menu.
 pub(crate) fn exit_program() -> ! {
     for _ in 0..PATIENCE {
-        if !UNSAVED.load(Ordering::Relaxed) {
+        if !UNSAVED.load(Ordering::Relaxed) && !WRITING.load(Ordering::Relaxed) {
             break;
         }
         // SAFETY: a plain duration.

@@ -16,6 +16,7 @@ use crate::gu;
 use crate::pages::{self, Band, glyph_bands, sheet_bands};
 use crate::power::{self, Power};
 use crate::records::Keeper;
+use crate::saver;
 use crate::settings::Settings;
 use n3ds_drive::campaign::{self, Campaign};
 use n3ds_drive::field::{Choice, Field};
@@ -26,6 +27,7 @@ use n3ds_drive::naming::Naming;
 use n3ds_drive::pause::{Asked, Pause, ViewPick};
 use n3ds_drive::pure_results;
 use n3ds_drive::results;
+use n3ds_drive::saving;
 use n3ds_drive::shell::{self, BODY, ROWS, Shell, TITLE};
 use n3ds_drive::ui::Screen;
 use n3ds_drive::variants::Variants;
@@ -114,6 +116,8 @@ struct CampaignPages {
 /// The faces in the order their pages are kept: rows, body, title.
 
 pub struct Front {
+    /// The footer of the page drawn last, which the save line keeps off.
+    footer: Vec<[f32; 4]>,
     _chip: gu::Waits,
     sheet: Vec<Band>,
     atlases: [Option<Atlas>; 3],
@@ -293,6 +297,7 @@ impl Front {
             legend.set_tag(naming.player().footer_tag(&title.profile));
         }
         let mut front = Self {
+            footer: Vec::new(),
             _chip: gu::Waits,
             sheet,
             atlases,
@@ -432,8 +437,7 @@ impl Front {
     fn keep_campaign(&mut self) {
         if let Some(pages) = &mut self.campaign {
             let campaign = &mut pages.campaign;
-            let lines = pages.card.change(|store| campaign.keep(store));
-            self.lines.extend(lines);
+            pages.card.change(|store| campaign.keep(store));
         }
     }
 
@@ -469,7 +473,13 @@ impl Front {
             .title()
             .pause_menu
             .and_then(|table| self.pause_screens.for_mode(table, mode));
-        let (pause, taken) = Pause::open(menu, &mut self.settings.options, view, now, self.offer.title());
+        let (pause, taken) = Pause::open(
+            menu,
+            &mut self.settings.options,
+            view,
+            now,
+            self.offer.title(),
+        );
         if taken {
             self.keep_view_row();
         }
@@ -526,6 +536,18 @@ impl Front {
         };
         self.naming.set_back(back);
         self.skin.tick_pulse(1.0 / 60.0);
+        let free = !self.naming.is_open() && self.reading.is_none() && !self.opening();
+        let roles = oag_ui::roles::Roles {
+            back,
+            help: if back == Button::Circle {
+                Button::Triangle
+            } else {
+                Button::Circle
+            },
+        };
+        if saver::ask(free, roles, &self.strings, input) {
+            return None;
+        }
         if let Some(reader) = &mut self.reading {
             if reader.update(input) == Outcome::Cancelled {
                 self.reading = None;
@@ -795,6 +817,8 @@ impl Front {
         if self.unwritten.take() {
             self.keep();
         }
+        saver::flush();
+        power::unsaved(false);
     }
 
     #[inline(never)]
@@ -813,6 +837,15 @@ impl Front {
         self.settings.keep();
         self.unwritten.take();
         power::unsaved(false);
+    }
+
+    /// The save notice over the page just drawn.
+    pub fn paint_notice(&self) {
+        saver::paint(false, &self.footer, &self.strings);
+    }
+
+    pub fn title(&self) -> &'static oag_title::Title {
+        self.offer.title()
     }
 
     /// The pages' bytes on the GE's side.
@@ -1080,7 +1113,10 @@ impl Front {
         };
         let space = self.skin.space();
         let scale = self.settings.options.screen_scale(self.offer.title());
-        let list = oag_hud::safe_area::inset_list(list, scale, space);
+        let mut list = list.to_vec();
+        list.extend(saver::question(&self.skin));
+        self.footer = saving::footer_of(&list);
+        let list = oag_hud::safe_area::inset_list(&list, scale, space);
         let faces = Faces {
             atlas: rows,
             face_atlas: self.atlases[BODY].as_ref(),

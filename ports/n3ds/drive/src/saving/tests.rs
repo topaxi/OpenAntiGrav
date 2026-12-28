@@ -148,3 +148,60 @@ fn a_console_without_the_stick_draws_our_own_and_says_why() {
         "{report:?}"
     );
 }
+
+/// A page's low rows keep the line above them; a title or a list does not.
+#[test]
+fn the_footer_is_the_pages_low_text() {
+    let text = |y| Draw::Text {
+        x: 240.0,
+        y,
+        scale: 0.75,
+        color: [1.0; 4],
+        border: None,
+        align: oag_ui::frontend::Align::Centre,
+        text: "CONFIRM".into(),
+        wrap_width: None,
+    };
+    assert_eq!(
+        footer_of(&[text(20.0), text(250.0)]),
+        vec![[0.0, 250.0, GRID.0, GRID.1 - 250.0]]
+    );
+}
+
+/// A read while a write has not ended gives what the card is about to hold.
+#[test]
+fn records_held_for_the_writing_thread_are_read_before_the_cards() {
+    use crate::records::Records;
+
+    let mut store = oag_records::Store::default();
+    store.set_campaign_difficulty("held", oag_records::Difficulty::Easy);
+    let held = store.to_text().expect("text");
+    let (records, _) = Records::open_or(Some(held), &mut Empty);
+    assert!(records.store().campaign_difficulty("held").is_some());
+    let (records, _) = Records::open_or(None, &mut Empty);
+    assert!(records.store().campaign_difficulty("held").is_none());
+}
+
+struct Empty;
+
+impl Card for Empty {
+    fn read(&mut self, _: Slot) -> Result<Option<Vec<u8>>, String> {
+        Ok(None)
+    }
+
+    fn write(&mut self, _: Slot, _: &[u8]) -> bool {
+        true
+    }
+
+    fn set_aside(&mut self) -> bool {
+        true
+    }
+
+    fn name(&self) -> &'static str {
+        "records.toml"
+    }
+
+    fn reads(&self, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
