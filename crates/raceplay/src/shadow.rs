@@ -238,25 +238,14 @@ pub fn assets(
     }
 }
 
-/// Points and darkens `shadows`' craft hulls as the circuit in `track_blob` says: its `shadow`
-/// locator, which four of Pure's circuits carry and none of Pulse's. A circuit without one leaves the
-/// direction and the darkness every hull starts with (`docs/rendering/shadows.md`, "Pure's
-/// craft").
+/// Points and darkens `shadows`' craft hulls as the circuit in `track_blob` says
+/// ([`crate::craft_shadow::take_locator`]).
 pub fn take_circuit_light(shadows: &mut Assets, track_blob: &[u8], report: &mut Vec<String>) {
-    if shadows.hulls.iter().all(Option::is_none) {
-        return;
+    if let Some(direction) =
+        crate::craft_shadow::take_locator(&mut shadows.hulls, track_blob, report)
+    {
+        shadows.ship_axis = Some(direction.map(|axis| -axis));
     }
-    let Some(light) = oag_vex::track_shadow::ShadowLight::of_model(track_blob) else {
-        return;
-    };
-    shadows.ship_axis = Some(light.direction.map(|axis| -axis));
-    for hull in shadows.hulls.iter_mut().flatten() {
-        hull.darkness = light.darkness;
-    }
-    report.push(format!(
-        "craft shadows: {:.2} dark along {:?}, the circuit's own",
-        light.darkness, light.direction
-    ));
 }
 
 /// What a race's shadows are built from: what [`assets`] read off the craft, how many

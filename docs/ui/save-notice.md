@@ -171,3 +171,9 @@ A debug desktop build reads three variables; a release build ignores them.
   reached no screen while its shader cache compiled. To settle it, copy the shader cache of an
   earlier HD run into a fresh profile, change an option, leave the page and grab the frames; about
   20 minutes on an idle machine.
+
+## Pure's boot notice
+
+Pure warns about saving on the screen `MemoryStickWarning` before its menu; the engine draws its
+own wording there (`oag_ui::storage_warning`, at the disc's geometry, with the parent screen's
+white). SCREEN SIZE does not move it.

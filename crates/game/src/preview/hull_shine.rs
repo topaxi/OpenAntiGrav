@@ -1,6 +1,7 @@
-//! The craft's extra pass on a menu: the `0x2000` batches of a Pulse `ship_FE.vex` drawn a
-//! second time under environment mapping, which is what makes the canopy glass and the spine
-//! read as glass and gloss.
+//! A menu model's extra pass: the `0x2000` batches drawn a second time under environment
+//! mapping. On a Pulse `ship_FE.vex` it is what makes the canopy glass and the spine read as
+//! glass and gloss; on Pure's medal cups it is the flash face on
+//! (`docs/formats/pure-campaign.md`, "The cup's camera and size").
 //!
 //! The original's `Team Selection` runs the same pass a race does: a recorded GE list of the
 //! screen carries six `TEXMAPMODE` 2 PRIMs, lighting off, `BLENDMODE` `0xaa`, over the 64x64

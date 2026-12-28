@@ -144,7 +144,8 @@ impl RaceView {
         !self.in_intro()
             && self.destroy_camera_now().is_none()
             && !self
-                .finish_camera
+                .rig
+                .director
                 .as_ref()
                 .is_some_and(|director| self.spectates_from_start || director.is_imposed())
     }

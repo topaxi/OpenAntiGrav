@@ -744,7 +744,7 @@ impl Race {
         }
 
         #[cfg(feature = "view")]
-        let follow_camera = super::race_camera::RaceCamera::new(
+        let mut follow_camera = super::race_camera::RaceCamera::new(
             super::race_camera::Rigs {
                 far: chase,
                 close: chase_close,
@@ -753,10 +753,41 @@ impl Race {
             },
             target_of(&world.ships[0]),
         );
+        #[cfg(feature = "view")]
+        {
+            follow_camera.intro =
+                intro_camera
+                    .filter(|_| camera_override.is_none())
+                    .map(|(grid, rule)| {
+                        super::intro_camera::IntroCamera::new(grid, rule).with_voice(intro_voice)
+                    });
+            follow_camera.hud_waits_for_go = hud_waits_for_go;
+            follow_camera.look_back_hides_hud = look_back_hides_hud;
+            follow_camera.destroy = super::destroy_camera::DestroyCamera::new(
+                destroy_stations.clone(),
+                destroy_focus_rate,
+            );
+            follow_camera.director = super::finish_camera::FinishCamera::for_title(
+                &destroy_stations,
+                destroy_focus_rate,
+                &destroyed.camera,
+            );
+            follow_camera.cockpit_hit =
+                cockpit_hit_noise.map(|noise| Box::new(super::cockpit_hit::CockpitHit::new(noise)));
+        }
 
         #[cfg(all(feature = "camera", not(feature = "view")))]
-        let follow_camera =
-            super::race_camera::RaceCamera::new(camera_setup.rigs, target_of(&world.ships[0]));
+        let follow_camera = {
+            let mut camera =
+                super::race_camera::RaceCamera::new(camera_setup.rigs, target_of(&world.ships[0]));
+            camera.intro = camera_setup.intro.map(|(grid, rule)| {
+                super::intro_camera::IntroCamera::new(grid, rule)
+                    .with_voice(camera_setup.intro_voice)
+            });
+            camera.hud_waits_for_go = camera_setup.hud_waits_for_go;
+            camera.look_back_hides_hud = camera_setup.look_back_hides_hud;
+            camera
+        };
 
         let weapon_pad_line = super::field::pad_seek_positions(&line, &weapon_pads);
         let speed_pad_line = super::field::pad_seek_positions(&line, &speedup_pads);
@@ -1075,16 +1106,9 @@ impl Race {
                 pair_contacts: [None; oag_gameplay::MAX_SHIPS],
                 field_sparks: Default::default(),
                 floor_sparks: Default::default(),
-                intro: intro_camera
-                    .filter(|_| camera_override.is_none())
-                    .map(|(grid, rule)| {
-                        super::intro_camera::IntroCamera::new(grid, rule).with_voice(intro_voice)
-                    }),
                 camera_override,
                 fov_override,
                 capture_hud,
-                hud_waits_for_go,
-                look_back_hides_hud,
                 now_playing,
                 world_clock_offset,
                 gantry_seconds,
@@ -1094,17 +1118,6 @@ impl Race {
                 picture: None,
                 spectates_from_start: false,
                 demo_follow: None,
-                // The end-of-race spectator is Pulse's (`finish_camera`): a title whose destroy
-                // camera reads its stations without `circuit_effects` has no such director.
-                finish_camera: (!destroy_stations.is_empty()
-                    && !destroyed.camera.stations_without_circuit_effects)
-                    .then(|| {
-                        super::finish_camera::FinishCamera::new(
-                            destroy_stations.clone(),
-                            destroy_focus_rate,
-                            super::finish_camera::SPECTATOR_SEED,
-                        )
-                    }),
                 // Cold, then snapped on the first tick. A race starts from a standing
                 // start with no thrust, so there is nothing to snap *to* here.
                 //
@@ -1259,15 +1272,9 @@ impl Race {
                 wreck_fx: super::wreck_fx::WreckFx::new(wreck_anchors)
                     .with_shockwave(wreck_shockwave)
                     .with_blast_carry(wreck_blast_carry),
-                destroy_camera: super::destroy_camera::DestroyCamera::new(
-                    destroy_stations,
-                    destroy_focus_rate,
-                ),
                 absorb: crate::weapon_fx::absorb::AbsorbBursts::new(absorb_burst, absorb_anchors),
                 hit_sparks: super::hit_sparks::HitSparks::new(hit_spark_anchors)
                     .with_weapon_anchors(weapon_spark_anchors),
-                cockpit_hit: cockpit_hit_noise
-                    .map(|noise| Box::new(super::cockpit_hit::CockpitHit::new(noise))),
                 damage_fx: Default::default(),
                 absorb_overlay: Default::default(),
                 absorb_shell: Default::default(),
@@ -1311,6 +1318,8 @@ impl Race {
             #[cfg(feature = "view")]
             replay: replay::ReplayState::requested(request, active_mods, race_mods),
             quiet: false,
+            #[cfg(all(feature = "camera", feature = "hud"))]
+            rear_markers_on: false,
             edges: Default::default(),
             #[cfg(feature = "fx")]
             leach_chains: Default::default(),

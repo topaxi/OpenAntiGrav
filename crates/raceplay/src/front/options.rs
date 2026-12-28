@@ -33,11 +33,27 @@ pub struct Options {
 }
 
 /// The DISPLAY page's rows that are kept under `[display]`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Display {
     /// The HUD STYLE row, the title's skin name or `OFF`; `None` until the row is changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hud_style: Option<String>,
+    /// The REAR MARKERS row, on until it is changed.
+    #[serde(default = "on")]
+    pub rear_markers: bool,
+}
+
+impl Default for Display {
+    fn default() -> Self {
+        Self {
+            hud_style: None,
+            rear_markers: on(),
+        }
+    }
+}
+
+fn on() -> bool {
+    true
 }
 
 /// The graphics rows a console has a choice on.
@@ -173,6 +189,15 @@ impl Options {
                     .safe_area_percent(self.graphics.hud_safe_area)
                     .to_string(),
             ),
+            (
+                "display.rear_markers",
+                if self.display.rear_markers {
+                    "on"
+                } else {
+                    "off"
+                }
+                .into(),
+            ),
         ] {
             menu.seed(setting, &Value::Text(value));
         }
@@ -197,6 +222,11 @@ impl Options {
             "controls.menu_back" => self.controls.menu_back = value.into(),
             "language" => self.language = Some(value.into()),
             "display.hud_style" => self.display.hud_style = Some(value.into()),
+            "display.rear_markers" => match value {
+                "on" => self.display.rear_markers = true,
+                "off" => self.display.rear_markers = false,
+                _ => {}
+            },
             "graphics.hud_safe_area" => {
                 if let Ok(percent) = value.parse() {
                     self.graphics.hud_safe_area = Some(percent);
@@ -325,6 +355,8 @@ mod tests {
         assert!(options.change("graphics.fov", "125"));
         assert!(options.change("graphics.boost_fov_kick", "0"));
         assert!(options.change("display.hud_style", "OFF"));
+        assert!(options.display.rear_markers, "on until changed");
+        assert!(options.change("display.rear_markers", "off"));
         let text = toml::to_string(&options).expect("toml");
         let read: Options = toml::from_str(&text).expect("read");
         assert_eq!(read, options);
@@ -340,6 +372,12 @@ mod tests {
         assert_eq!(read.graphics.fov.to_string(), "125");
         assert_eq!(read.graphics.boost_fov_kick, BoostFovKick::OFF);
         assert_eq!(read.display.hud_style.as_deref(), Some("OFF"));
+        assert!(!read.display.rear_markers);
+        let none: Options = toml::from_str("[display]\nhud_style = \"OFF\"\n").expect("read");
+        assert!(
+            none.display.rear_markers,
+            "a file without the row keeps it on"
+        );
     }
 
     #[test]

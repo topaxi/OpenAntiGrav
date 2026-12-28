@@ -93,6 +93,20 @@ impl TrackSets {
         VisibleSet::around(&self.pvs, &self.padding, &self.swaps, craft, camera)
     }
 
+    /// What may be drawn with the camera placed by `section` alone: that section's own row,
+    /// with no padding and no second viewpoint, as the original masks a camera that stands on
+    /// an authored station or flies the grid.
+    #[must_use]
+    pub fn exact(&self, section: u8) -> VisibleSet {
+        VisibleSet::around(
+            &self.pvs,
+            &SectionPadding::default(),
+            &self.swaps,
+            section,
+            section,
+        )
+    }
+
     /// The mask of the spline point nearest `at`, with the camera there too: what a
     /// converter stores along its path.
     #[must_use]

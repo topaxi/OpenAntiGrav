@@ -52,15 +52,6 @@ use crate::craft_edges::CraftEdges;
 use crate::craft_edges::Edges;
 use oag_core::math::{Mat4, Vec3};
 use oag_gameplay::MAX_SHIPS;
-use oag_mesh::camera::shake::Side;
-
-/// `FUN_0883e064`'s `Camera_ArmShake(0.3, 0.4, camera, 3)` at state 5:
-/// (magnitude, duration in seconds, side).
-const STATE_5_SHAKE: (f32, f32, Side) = (0.3, 0.4, Side::Ahead);
-
-/// `FUN_088407b0`'s `Camera_ArmShake(0.8, 0.6, camera, 1)` at state 6.
-const STATE_6_SHAKE: (f32, f32, Side) = (0.8, 0.6, Side::Elsewhere);
-
 /// What the desktop keeps beside [`CraftEdges`] for [`crate::RaceView::advance_craft_flashes`].
 #[derive(Debug, Clone, Default)]
 pub(super) struct CraftFlashes {
@@ -80,23 +71,25 @@ impl RaceView {
         let player = core.player_slot();
         for slot in 0..core.sim.world.ship_count as usize {
             let position = self.drawn_position(core, slot);
+            let edges = self.craft_flashes.edges.step(&core.sim, slot);
             let Edges {
                 wrecked,
                 out_of_race,
                 blew_up,
-            } = self.craft_flashes.edges.step(&core.sim, slot);
+            } = edges;
+            // Every mode, the edge that ends a Single Race or a Zone run included: the
+            // finished race steps its cosmetics ([`Race::tick_cosmetics`]), so the shake
+            // decays under the results as the original's does.
+            if (wrecked || out_of_race || blew_up)
+                && let Some((shake, rng)) = self.seat_shake_mut(core, slot)
+            {
+                crate::race_camera::shake_for_edges(shake, rng, edges);
+            }
             let blast_at = core.sim.destroyed.blast_at;
-            if wrecked {
-                if let Some((shake, _)) = self.seat_shake_mut(core, slot) {
-                    // `Ship_SetState` case 4, the local player's half: it zeroes
-                    // the camera's shake duration, cancelling a running one.
-                    shake.cancel();
-                }
-                if blast_at == oag_title::destroyed::BlastAt::Explosion {
-                    // `Ship_PlayDestroyExplosion`, on the entry to state 4.
-                    let model = self.drawn_model(core, slot);
-                    self.throw_wreck_explosion(core, slot, model);
-                }
+            if wrecked && blast_at == oag_title::destroyed::BlastAt::Explosion {
+                // `Ship_PlayDestroyExplosion`, on the entry to state 4.
+                let model = self.drawn_model(core, slot);
+                self.throw_wreck_explosion(core, slot, model);
             }
             if out_of_race {
                 self.throw_gaseous_flash(core, position);
@@ -112,11 +105,6 @@ impl RaceView {
                 self.throw_wreck_fx(core, slot);
                 self.throw_death_plume(core, slot);
                 self.throw_ship_debris(core, slot);
-                // Every mode, the edge that ends a Single Race or a Zone run
-                // included: the finished race steps its cosmetics
-                // ([`Race::tick_cosmetics`]), so the shake decays under the
-                // results as the original's does.
-                self.arm_player_blast_shake(core, slot, STATE_5_SHAKE);
             }
             if blew_up && let Some((at, model)) = self.craft_flashes.wrecked_at[slot].take() {
                 self.start_flash(crate::weapon_fx::flash::blown_kind(slot, player), at);
@@ -125,21 +113,7 @@ impl RaceView {
                 if slot == player {
                     self.hold_destroy_camera();
                 }
-                self.arm_player_blast_shake(core, slot, STATE_6_SHAKE);
             }
-        }
-    }
-
-    /// `Camera_ArmShake(magnitude, duration, camera, mode)` as the craft's two
-    /// explosions call it, for a person's own craft: the player's and every other local seat's.
-    fn arm_player_blast_shake(
-        &mut self,
-        core: &SimRace,
-        slot: usize,
-        (magnitude, duration, side): (f32, f32, Side),
-    ) {
-        if let Some((shake, rng)) = self.seat_shake_mut(core, slot) {
-            shake.arm_with(magnitude, duration, side, rng);
         }
     }
 

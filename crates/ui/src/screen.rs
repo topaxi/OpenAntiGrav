@@ -377,6 +377,19 @@ pub struct Fill {
     pub transition: f32,
 }
 
+impl Fill {
+    /// The box over a screen `size` units big: an omitted width or height takes the screen's.
+    #[must_use]
+    pub fn rect(&self, size: (f32, f32)) -> [f32; 4] {
+        [
+            self.x,
+            self.y,
+            self.width.unwrap_or(size.0),
+            self.height.unwrap_or(size.1),
+        ]
+    }
+}
+
 /// A `Menu` widget: a named, selectable list, and where/how its rows draw.
 ///
 /// The picker's `Menu` has no per-row positions of its own - `DisplayLanguages`

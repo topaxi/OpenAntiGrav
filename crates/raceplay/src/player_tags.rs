@@ -34,14 +34,6 @@ impl Race {
         self.set_rear_markers(tags.rear_markers);
     }
 
-    /// Whether the player wants look-back markers (`REAR MARKERS`). Read only on a title
-    /// whose look back takes the HUD off; the others always draw their own.
-    pub fn set_rear_markers(&mut self, on: bool) {
-        for hud in &mut self.view.huds {
-            hud.rear_markers_on = on;
-        }
-    }
-
     /// Whether multiplayer tags are drawn (Pulse's `Multiplayer Tags`). Off, every view's
     /// readout carries none. Display state, so the frame loop may set it every frame.
     pub fn set_player_tags(&mut self, on: bool) {
@@ -68,11 +60,6 @@ impl RaceSim {
 }
 
 impl SimRace {
-    /// Whether this is one person's race against the computer, here and not over a network.
-    pub(crate) fn single_player(&self) -> bool {
-        self.sim.people <= 1 && self.outcome.seat.is_none()
-    }
-
     /// The name over `slot`'s craft: the one [`Self::set_person_names`] gave it (the lobby's in a
     /// network race, the stored player name for seat 1 in a local one), else `Player N` (a stop
     /// gap; the original's own fallback string is one shared `PLAYER`).

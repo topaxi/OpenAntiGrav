@@ -82,7 +82,7 @@ impl Race {
                 self.view.camera_target(&self.core),
                 &self.view.rig.params,
             );
-            self.view.destroy_camera.restart();
+            self.view.rig.destroy.restart();
             // The cannon gauge holds its value below the speed gate; a seek must not carry a
             // later moment's gauge onto a slower craft (`crate::ammo_gauge`).
             *crate::drawable::lock(&self.view.ammo_gauge_shown) = None;

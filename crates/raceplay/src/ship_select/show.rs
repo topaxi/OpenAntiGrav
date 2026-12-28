@@ -52,11 +52,24 @@ use oag_ui_screens::picker::slideshow::Slideshow;
 /// hard to see on this circuit alone.
 #[must_use]
 pub fn mode3d_view_projection(model: &oag_ui::screen::Model, space: Space) -> Option<(Mat4, Mat4)> {
+    mode3d_view_projection_fov(model, space, FOV_Y)
+}
+
+/// The vertical field of view, radians, of [`mode3d_view_projection`].
+pub const FOV_Y: f32 = 1.0;
+
+/// [`mode3d_view_projection`] under another vertical field of view, for a widget measured to
+/// draw with one.
+#[must_use]
+pub fn mode3d_view_projection_fov(
+    model: &oag_ui::screen::Model,
+    space: Space,
+    fov_y: f32,
+) -> Option<(Mat4, Mat4)> {
     let [near, far] = model.depth;
     if !(near > 0.0 && far > near) {
         return None;
     }
-    let fov_y = 1.0; // radians, fixed - see this function's own doc.
     // The aspect is the grid's own, not the glass's: the PS2 draws 640x448 stretched to 16:9.
     let projection = camera::perspective(fov_y, space.size.0 / space.size.1, near, far);
     // The PS2 pressing's own OriginX/OriginY read negated relative to the

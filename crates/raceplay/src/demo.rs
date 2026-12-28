@@ -51,7 +51,7 @@ impl Race {
         }
         #[cfg(feature = "view")]
         if demo.camera.value == oag_title::demo::Camera::Spectator
-            && let Some(director) = &mut self.view.finish_camera
+            && let Some(director) = &mut self.view.rig.director
         {
             director.reseed(self.core.sim.race_seed);
             self.view.spectates_from_start = true;
@@ -60,7 +60,8 @@ impl Race {
         if demo.camera.value == oag_title::demo::Camera::Spectator
             && !self
                 .view
-                .finish_camera
+                .rig
+                .director
                 .as_ref()
                 .is_some_and(|d| d.has_nodes())
         {
@@ -152,11 +153,11 @@ mod tests {
             crate::ViewSetup::headless(),
             crate::extensions::Prepared::default(),
         );
-        race.view.finish_camera = Some(FinishCamera::new(
+        race.view.rig.director = Some(Box::new(FinishCamera::new(
             vec![station(400.0), station(1400.0)],
             0.5,
             SPECTATOR_SEED,
-        ));
+        )));
         race.tick(&oag_gameplay::PlayerInputs::default());
         assert_eq!(race.spectator_mode(), None, "a race has no director yet");
         race.fly_as_demo(&oag_title::demo::Demo::PULSE);
@@ -173,7 +174,7 @@ mod tests {
         );
         let mut director = FinishCamera::new(vec![station(400.0)], 0.5, SPECTATOR_SEED);
         director.reseed(1);
-        chase.view.finish_camera = Some(director);
+        chase.view.rig.director = Some(Box::new(director));
         let mut other = oag_title::demo::Demo::PULSE;
         other.camera = oag_title::pre_race::Sourced::chosen(oag_title::demo::Camera::Chase);
         chase.fly_as_demo(&other);
