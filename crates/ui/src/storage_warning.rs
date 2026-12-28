@@ -266,8 +266,10 @@ pub fn draw(
     } else {
         sentences.join(&LINE_BREAK.to_string())
     };
-    let [x, y, width, _] =
-        scaled([layout.body[0], layout.body[1], layout.body_width, 0.0], size);
+    let [x, y, width, _] = scaled(
+        [layout.body[0], layout.body[1], layout.body_width, 0.0],
+        size,
+    );
     out.push(Draw::Text {
         x,
         y,
