@@ -101,6 +101,7 @@ gen-licences:
 # in assets/ui/strings/english.toml, unless it predates the rule (a ratchet,
 # see scripts/check-strings.py's own module doc for the baseline it freezes).
 check-strings:
+    python3 scripts/check-strings.py --self-check
     python3 scripts/check-strings.py
 
 # Fixture for check-just-args.py, never called directly: proves a `*ARGS`

@@ -375,6 +375,11 @@ impl Screen {
         scale * self.font_scale
     }
 
+    /// The mode icon's panel draws no picture: for a load whose mode is not known.
+    pub fn unname_mode(&mut self) {
+        self.mode_still = None;
+    }
+
     /// Picks the tip a race load shows, as `race` allows it, and returns the sheet its picture
     /// is in, which the renderer is then built with. `None` leaves the sheet the caller had:
     /// no tip card, or a tip whose picture does not decode.

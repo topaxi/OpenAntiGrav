@@ -51,6 +51,7 @@ mod race_field_ground_truth;
 mod race_grid_ground_truth;
 mod race_ground_truth;
 mod race_mod_join_ground_truth;
+mod race_mod_question_ground_truth;
 mod race_module_join_ground_truth;
 mod race_two_title_ground_truth;
 mod race_weapons_ground_truth;
