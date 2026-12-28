@@ -304,9 +304,24 @@ fn inked(profile: &std::path::Path, name: &str, area: [f32; 4]) -> usize {
         .count()
 }
 
-/// Pure's Ship Select while a player's look is being painted: every frame has its stat bars and a
-/// picture, after a step through the looks, after coming back to a team by the list, and under
-/// quick presses of both.
+/// The pixels of `area` of the drive's `name` screenshot.
+fn region(profile: &std::path::Path, name: &str, area: [f32; 4]) -> Vec<u8> {
+    let bytes = std::fs::read(profile.join(name)).expect("the screenshot");
+    let image = oag_texture::replacer::decode_png(&bytes).expect("a PNG");
+    let at = |share: f32, of: u32| (share * of as f32) as u32;
+    let [left, top, right, bottom] = area;
+    (at(top, image.height)..at(bottom, image.height))
+        .flat_map(|y| {
+            let row = (y * image.width) as usize * 4;
+            let (from, to) = (at(left, image.width), at(right, image.width));
+            image.rgba[row + from as usize * 4..row + to as usize * 4].to_vec()
+        })
+        .collect()
+}
+
+/// Pure's Ship Select while a player's look is being painted: a look step and a settled team have
+/// their stat bars and a picture, another team never shows the last one's, and quick presses end
+/// on the team they stop on.
 fn drive_without_a_blank(image: &str, tag: &str) {
     const BARS: [f32; 4] = [0.52, 0.66, 0.96, 0.76];
     const PICTURE: [f32; 4] = [0.52, 0.22, 0.98, 0.52];
@@ -320,7 +335,10 @@ fn drive_without_a_blank(image: &str, tag: &str) {
     let shot = |name: &str| scratch.join(name).display().to_string();
     let quick_looks = "press right; ticks 2; press left; ticks 2; press right; ticks 30";
     let quick_teams = "press down; ticks 2; press up; ticks 2; press down; ticks 2; press up; \
-                       ticks 30";
+                       wait 500";
+    // `ticks` run unpaced, so no read lands inside 30 of them.
+    let three_on = "press down; ticks 2; press down; ticks 2; press down; wait 500; \
+                    until screen.preview=AG_Systems within 100000; ticks 120";
     // A screenshot without a wait for `screen.preview` is taken while the paint is under way.
     let script = format!(
         "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
@@ -328,14 +346,20 @@ fn drive_without_a_blank(image: &str, tag: &str) {
          until screen.id=ship-select within 600; until screen.preview=Feisar within 100000; \
          ticks 120; screenshot {disc}; press right; ticks 30; expect screen.preview=none; \
          screenshot {look}; until screen.preview=Feisar within 100000; press down; ticks 30; \
-         until screen.preview=Auricom within 100000; press up; ticks 30; screenshot {team}; \
+         screenshot {next}; until screen.preview=Auricom within 100000; press up; wait 500; \
+         screenshot {team}; \
          until screen.preview=Feisar within 100000; {quick_looks}; screenshot {looks}; \
-         {quick_teams}; screenshot {teams}; until screen.preview=Feisar within 100000",
+         {quick_teams}; screenshot {teams}; until screen.preview=Feisar within 100000; \
+         {three_on}; screenshot {quick}; press up; wait 500; press down; wait 500; \
+         until screen.preview=AG_Systems within 100000; ticks 120; screenshot {direct}",
         disc = shot("disc.png"),
         look = shot("look.png"),
         team = shot("team.png"),
         looks = shot("looks.png"),
         teams = shot("teams.png"),
+        next = shot("next.png"),
+        quick = shot("quick.png"),
+        direct = shot("direct.png"),
     );
     let run = super::drive_in(
         scratch,
@@ -361,6 +385,24 @@ fn drive_without_a_blank(image: &str, tag: &str) {
             "{name}: stat bars {now_bars} of {bars}, picture {now_picture} of {picture}"
         );
     }
+    // Feisar's painted hull is the magenta on screen when the cursor moves on.
+    let pink = |name: &str| {
+        pixels_of(&run.profile, name, |p| {
+            p[0] > 180 && p[2] > 120 && p[1] < 80
+        })
+    };
+    // The page's own pink text is in both; the disc's look has no more than that.
+    let (page, next) = (pink("disc.png"), pink("next.png"));
+    assert!(
+        next < page + 5000,
+        "the next team is named over Feisar's picture: {next} pink pixels, {page} on the page"
+    );
+    // The four stat rows alone: the rules under them change colour as they stand.
+    let bars_of = |name: &str| region(&run.profile, name, [0.52, 0.62, 0.96, 0.75]);
+    assert!(
+        bars_of("quick.png") == bars_of("direct.png"),
+        "three quick steps did not end on the team's own stat bars"
+    );
 }
 
 #[test]

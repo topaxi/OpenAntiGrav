@@ -762,10 +762,18 @@ impl Session {
                     return;
                 }
             }
-            // The question holds the input while it is up (`Screen::yields_to_prompt`), so
-            // nothing steps here until it is answered.
+            // The question holds the input while it is up (`Screen::yields_to_prompt`), so this
+            // steps only once it is gone. Escape and the system Back take a prompt down
+            // without answering it, and that is a no.
             step @ Step::Asking { .. } => {
                 self.lan = Some(Lan { step });
+                if self
+                    .stack
+                    .menus()
+                    .is_none_or(|stage| stage.prompt.is_none())
+                {
+                    self.lan_mods_answered(false);
+                }
                 return;
             }
             Step::Receiving {

@@ -147,9 +147,10 @@ settings and records files are the two sources. Both keep two sealed copies
 ([persistence.md](../architecture/persistence.md), "A port's records file"), so a full card or a
 cut write leaves a whole file to load.
 
-Checked on PPSSPP and Azahar, and on a PSP-3000 (2026-12-28): a write held back for 6 s cost the
-race no step, and a write made to fail after the race asked its question on the menu. The icon
-itself was not caught in a picture there, and the real 3DS is untried.
+Checked on PPSSPP and Azahar, and on a PSP-3000 and a New 3DS (2026-12-28), Pure on both: a write
+held back for 6 to 20 s showed the title's stick, flashing, over the results page and the menu. On
+the PSP it cost the race no step, and in Pulse a write made to fail after the race asked its question
+on the menu.
 
 ## Testing a slow or failing save
 

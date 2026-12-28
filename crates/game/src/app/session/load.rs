@@ -813,7 +813,8 @@ impl Session {
             (run.pending_card.take(), run.pending_event.take())
         });
         let backdrop = crate::loading::LoadBackdrop::of(options.demo, card);
-        let campaign = event.is_some()
+        let from_event = event.is_some();
+        let campaign = from_event
             || self
                 .run
                 .as_ref()
@@ -895,6 +896,7 @@ impl Session {
                 track: track_loading.as_ref(),
                 backdrop,
                 tip: Some(tip),
+                from_event,
             },
         )?;
         let run = self.run.as_ref().map(|run| run.id);
