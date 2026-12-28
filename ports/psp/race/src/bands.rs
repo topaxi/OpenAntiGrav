@@ -51,7 +51,9 @@ impl Bands {
         };
         let (mut triangles, mut worst) = (0_usize, 0.0_f32);
         let walked = track_shadow::pieces(data, &shadow, |piece| {
-            if piece.triangles.is_empty() {
+            // A black triangle has no texture to leave a fence's holes open, so a cutout
+            // batch stays unshaded.
+            if piece.cutout || piece.triangles.is_empty() {
                 return;
             }
             let (mut low, mut high) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));

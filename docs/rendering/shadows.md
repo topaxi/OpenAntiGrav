@@ -135,19 +135,25 @@ Both console ports show these, by the same cut:
   black blended triangles over the solid road, before the pads and the blended scenery. Positions are 16-bit per
   batch, within 0.006 units on the worst circuit. The view is pulled towards the eye by a share of the distance
   (`craft_shadow::pulled_view`). The PSP port draws no fog, on the road or on these. `nobands` in `quick.txt`
-  leaves them out.
+  leaves them out. A black triangle has no texture to keep a fence's holes open, so cutout batches stay unshaded on
+  the PSP: 49 of Chenghou's 9,798 dark triangles, none on the other five circuits.
 
 | Circuit | dark triangles | bytes on the PSP |
 |---|---|---|
 | Sol 2 | 10,486 | 198,892 |
-| Chenghou Project | 9,798 | 196,394 |
+| Chenghou Project | 9,749 | 195,194 |
 | Citta Nuova V | 8,321 | 160,974 |
 | Sebenco Climb | 4,621 | 87,440 |
 | Vineta K | 662 | 13,836 |
 | Modesto Heights | 355 | 7,020 |
 
 Drawn a picture over a whole race in PPSSPP, after the section and view culling: Chenghou mean 1,419, worst 3,000;
-Sol 2 mean 1,651, worst 4,091. Not measured on the real PSP or 3DS.
+Sol 2 mean 1,651, worst 4,091 (Chenghou's taken with its 49 cutout triangles still in). Not measured on the real PSP
+or 3DS.
+
+On the 3DS the cut adds triangles to the converted circuit: Chenghou 11,994 (pack +340,552 bytes), Sol 2 8,814
+(+219,708), Citta Nuova V 7,950 (+198,952), Sebenco Climb 6,035 (+155,876), Vineta K 1,053 (+30,196), Modesto
+Heights 478 (+12,036).
 
 ### Pure's craft
 

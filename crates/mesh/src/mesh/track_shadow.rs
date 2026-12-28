@@ -146,6 +146,8 @@ pub struct Piece {
     pub node: usize,
     /// Whether the batch is drawn one side only.
     pub culled: bool,
+    /// Whether the batch's texture has holes, which an untextured layer over it would fill.
+    pub cutout: bool,
     /// Triangles of the batch with a part in shadow.
     pub shadowed: usize,
     /// The dark parts, in the world.
@@ -201,6 +203,7 @@ pub fn pieces(
                     emit(Piece {
                         node: index,
                         culled: batch.is_culled(),
+                        cutout: batch.is_alpha_tested(),
                         shadowed,
                         triangles,
                     });

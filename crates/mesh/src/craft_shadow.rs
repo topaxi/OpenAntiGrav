@@ -547,8 +547,8 @@ fn ear_clip(points: &[[f32; 2]], out: &mut Vec<[usize; 3]>, remaining: &mut Vec<
 mod tests {
     use super::*;
 
-    /// Red if a pulled point leaves its place on screen, or is pulled by other than
-    /// `shadow.wesl`'s amount.
+    /// Red if the pulled view moves a point on screen, or brings it nearer by another share
+    /// of its distance.
     #[test]
     fn a_pulled_view_keeps_a_point_on_its_ray_and_brings_it_nearer() {
         let view = Mat4::from_translation(Vec3::new(3.0, -2.0, -40.0));
@@ -560,6 +560,8 @@ mod tests {
         assert!(((plain.length() - pulled.length()) / plain.length() - VIEW_SHARE).abs() < 1e-5);
     }
 
+    /// Red if a pulled point leaves its place on screen, or is pulled by other than
+    /// `shadow.wesl`'s amount.
     #[test]
     fn a_pull_moves_a_point_along_its_own_ray_and_never_past_half_way() {
         let view = Mat4::from_rotation_x(-0.4)
