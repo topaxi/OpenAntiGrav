@@ -5,7 +5,7 @@ use n3ds_drive::Input;
 use n3ds_drive::campaign::{Campaign, Look, Outcome};
 use n3ds_drive::menu::cell_choice;
 use n3ds_drive::shell::{self, Shell};
-use n3ds_drive::team_select::{CellOutcome, ForCell, Opening, TeamSelect};
+use n3ds_drive::team_select::{CellOutcome, Chosen, ForCell, Opening, TeamSelect};
 use oag_raceplay::front::{Offer, Pick};
 use oag_tables::race_campaign::{Cell, Difficulty};
 use oag_ui::frontend::{Draw, Placed};
@@ -54,13 +54,13 @@ pub enum Asked {
     Stay,
     /// Back off `Grid Selection`: the menu again.
     Closed,
-    /// Back off a cell's `Team Selection`, with the team the cursor was on.
-    Browsed(String),
+    /// Back off a cell's `Team Selection`, with what the cursor was on.
+    Browsed(Chosen),
     Race {
         cell: Box<Cell>,
         difficulty: Difficulty,
         /// What `Team Selection` picked; `None` where it did not open.
-        team: Option<String>,
+        chosen: Option<Chosen>,
     },
 }
 
@@ -70,8 +70,8 @@ pub struct Host<'a> {
     pub offer: &'a Offer,
     pub pick: &'a Pick,
     pub keeper: &'a Keeper,
-    /// The hull a team flies on the RACE page's VARIANT, which `Team Selection` shows.
-    pub hull_of: &'a dyn Fn(&str) -> Option<String>,
+    /// The alternate hulls a team may fly, as `Team Selection` offers them.
+    pub hulls_of: &'a dyn Fn(&str) -> Vec<String>,
 }
 
 impl Screens {
@@ -139,13 +139,13 @@ impl Screens {
                     CellOutcome::Race {
                         cell,
                         difficulty,
-                        team,
+                        chosen,
                     } => {
                         self.leave_team(pages);
                         Asked::Race {
                             cell,
                             difficulty,
-                            team: Some(team),
+                            chosen: Some(chosen),
                         }
                     }
                 },
@@ -163,7 +163,7 @@ impl Screens {
                         Asked::Race {
                             cell,
                             difficulty,
-                            team: None,
+                            chosen: None,
                         },
                         vec![error],
                     ),
@@ -183,7 +183,8 @@ impl Screens {
         let mode = cell_choice(host.pick, host.offer, cell, difficulty)?.mode;
         let records = host.keeper.store();
         let (page, lines) = TeamSelect::open(&Opening {
-            hull_of: host.hull_of,
+            hull: &host.pick.variant,
+            hulls_of: host.hulls_of,
             source: "disc",
             title: shell.title,
             layout: &shell.layout,
@@ -217,7 +218,8 @@ impl Screens {
             return Vec::new();
         };
         let space = host.shell.skin.space();
-        self.turning.show(selected, screen, || {
+        let key = format!("{selected}/{}", page.hull().unwrap_or_default());
+        self.turning.show(&key, screen, || {
             page.craft(archives, &host.shell.strings, space)?
                 .map(|craft| Ship::load(&craft, space.size))
                 .transpose()

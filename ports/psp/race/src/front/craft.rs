@@ -43,9 +43,12 @@ impl Front {
             }
             return track.page.cards().outline.as_ref().map(|o| o.pack.clone());
         }
-        self.team_page()
-            .and_then(|team| team.chooser.page().selected())
-            .map(String::from)
+        let page = self.team_page()?.chooser.page();
+        let selected = page.selected()?;
+        Some(alloc::format!(
+            "{selected}/{}",
+            page.hull().unwrap_or_default()
+        ))
     }
 
     fn team_page(&self) -> Option<&TeamPages> {

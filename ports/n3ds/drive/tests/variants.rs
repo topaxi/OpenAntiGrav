@@ -4,6 +4,7 @@
 use n3ds_drive::disc_offer;
 use n3ds_drive::field::{Field, hull_entry};
 use n3ds_drive::menu::{Front, choice};
+use n3ds_drive::team_select::Chosen;
 use n3ds_drive::variants::Variants;
 use oag_raceplay::front::{Offer, Pick};
 use oag_raceplay::settings::{Ai, Race};
@@ -40,25 +41,11 @@ fn a_concept_pick_is_offered_when_earned_and_raced() {
     loyal.record_loyalty(title, &team, 1_000_000);
 
     let variants = Variants::read(&image, title, Box::new(|_, _| true)).expect("the row");
-    let offered = |records: &Store| {
-        variants
-            .offered(&team, records)
-            .into_iter()
-            .map(|choice| choice.value)
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(offered(&fresh), ["Ship"]);
-    assert_eq!(offered(&loyal), ["Ship", "extra"]);
-    // A folder converted without the second hull offers the first alone.
+    assert!(variants.hulls(&team, &fresh).is_empty());
+    assert_eq!(variants.hulls(&team, &loyal), ["extra", "zone01"]);
+    // A folder converted without the other hulls offers the ordinary one alone.
     let old = Variants::read(&image, title, Box::new(|_, _| false)).expect("the row");
-    assert_eq!(old.offered(&team, &loyal).len(), 1);
-    // Team Selection turns the hull the race flies: the pick where the team opens it.
-    assert_eq!(variants.hull_shown(&team, "extra", &fresh), None);
-    assert_eq!(variants.hull_shown(&team, "Ship", &loyal), None);
-    assert_eq!(
-        variants.hull_shown(&team, "extra", &loyal),
-        Some("extra".into())
-    );
+    assert!(old.hulls(&team, &loyal).is_empty());
 
     let mut wanted = offer.first();
     wanted.mode = oag_race::Mode::SingleRace.name().into();
@@ -82,6 +69,24 @@ fn a_concept_pick_is_offered_when_earned_and_raced() {
         field.slot_hulls[0].as_deref(),
     );
     assert_eq!(entry, format!(r"Data\Ships\{team}\extra.vex"));
+
+    // What `Team Selection` hands back reaches the race; a row with no pick leaves the hull.
+    let variants = Variants::read(&image, title, Box::new(|_, _| true)).expect("the row");
+    let mut front = Front::new(&offer, &offer.first(), &StringTable::default(), 16.0)
+        .expect("the menu")
+        .with_records(loyal.clone())
+        .with_variants(Some(variants));
+    for (hull, raced) in [
+        (Some("zone01"), "zone01"),
+        (None, "zone01"),
+        (Some(""), "Ship"),
+    ] {
+        front.pick_team(&Chosen {
+            team: team.clone(),
+            hull: hull.map(String::from),
+        });
+        assert_eq!(front.pick().hull, raced, "{hull:?}");
+    }
 
     // The pick is this run's: a settings file neither keeps it nor gives one back.
     let (mut race, mut ai) = (Race::default(), Ai::default());

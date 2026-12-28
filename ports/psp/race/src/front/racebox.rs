@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 use n3ds_drive::campaign::Look;
 use n3ds_drive::field::Choice;
 use n3ds_drive::menu::choice;
-use n3ds_drive::team_select::{self, TeamSelect};
+use n3ds_drive::team_select::{self, Chosen, TeamSelect};
 use n3ds_drive::track_select::{self, TrackSelect};
 use oag_core::buttons::Input;
 use oag_ui::frontend::Draw;
@@ -50,8 +50,8 @@ enum Asked {
     CloseTrack,
     CircuitPicked(String),
     /// Back off `Team Selection`, with the team the cursor was on.
-    TeamLeft(String),
-    TeamPicked(String),
+    TeamLeft(Option<Chosen>),
+    TeamPicked(Chosen),
 }
 
 impl TrackPages {
@@ -152,12 +152,10 @@ impl Front {
         let started = crate::now();
         let free = crate::free().1;
         let mode = choice(&self.pick, &self.offer).mode;
-        let hull_of = |team: &str| {
-            let variants = self.variants.as_ref()?;
-            variants.hull_shown(team, &self.pick.variant, &self.records)
-        };
+        let hulls_of = |team: &str| self.hulls(team);
         let (page, lines) = TeamSelect::open(&team_select::Opening {
-            hull_of: &hull_of,
+            hull: &self.pick.variant,
+            hulls_of: &hulls_of,
             source: &self.source,
             title: self.offer.title(),
             layout: &self.layout,
@@ -194,10 +192,8 @@ impl Front {
             RaceBox::Team(team) => match &mut team.chooser {
                 Chooser::Race(page) => match page.update(input) {
                     team_select::Outcome::Stay => Asked::Nothing,
-                    team_select::Outcome::Back => {
-                        Asked::TeamLeft(page.selected().unwrap_or_default().into())
-                    }
-                    team_select::Outcome::Picked(team) => Asked::TeamPicked(team),
+                    team_select::Outcome::Back => Asked::TeamLeft(page.chosen()),
+                    team_select::Outcome::Picked(chosen) => Asked::TeamPicked(chosen),
                 },
                 Chooser::Cell(_) => Asked::Nothing,
             },
@@ -219,14 +215,16 @@ impl Front {
                 self.entering = Some(Open::Team);
                 None
             }
-            Asked::TeamLeft(team) => {
-                self.pick_team(&team);
+            Asked::TeamLeft(chosen) => {
+                if let Some(chosen) = &chosen {
+                    self.pick_team(chosen);
+                }
                 self.say_loading();
                 self.entering = Some(Open::Track);
                 None
             }
-            Asked::TeamPicked(team) => {
-                self.pick_team(&team);
+            Asked::TeamPicked(chosen) => {
+                self.pick_team(&chosen);
                 self.race_picked()
             }
         }

@@ -116,8 +116,16 @@ fn with_open_circuits(image: &str, disc: &Offer, picked: &Circuits) -> Circuits 
             .collect()
     };
     Circuits {
-        race: merged(&disc.circuits.race, &picked.race, &open(&disc.circuits.race)),
-        zone: merged(&disc.circuits.zone, &picked.zone, &open(&disc.circuits.zone)),
+        race: merged(
+            &disc.circuits.race,
+            &picked.race,
+            &open(&disc.circuits.race),
+        ),
+        zone: merged(
+            &disc.circuits.zone,
+            &picked.zone,
+            &open(&disc.circuits.zone),
+        ),
         ..Circuits::default()
     }
 }
@@ -406,10 +414,10 @@ fn main() -> Result<()> {
             let mut archives = oag_assets::Archives::open(image, title)?;
             for mode in hulls.into_iter().filter(|mode| lists.modes.contains(mode)) {
                 for &stem in &stems {
-                    let hull_of = |_: &str| stem.map(String::from);
                     let (page, _) = n3ds_drive::team_select::TeamSelect::open(
                         &n3ds_drive::team_select::Opening {
-                            hull_of: &hull_of,
+                            hull: "",
+                            hulls_of: &|_| Vec::new(),
                             source: image,
                             title,
                             layout: &worded.layout,
@@ -425,6 +433,7 @@ fn main() -> Result<()> {
                         let craft = page
                             .craft_of(
                                 &team.id,
+                                stem,
                                 &mut archives,
                                 &worded.strings,
                                 oag_display::space::Space::PSP,
@@ -686,7 +695,13 @@ fn main() -> Result<()> {
     }
     // A Cannon round's model, for a title whose round flies as one.
     if let Some(entry) = models.cannon {
-        pack(out, image, entry, PathBuf::from("weapon-cannon.pack"), &["--weapon"])?;
+        pack(
+            out,
+            image,
+            entry,
+            PathBuf::from("weapon-cannon.pack"),
+            &["--weapon"],
+        )?;
     }
 
     // The blasts' and the shields' models, each left out where the disc has none.

@@ -89,8 +89,8 @@ on the medal and loyalty pages and `RETURN TO GRID`. A cell whose circuit the fo
 converted with shows its lock, and a Tournament needs every one of its legs' circuits; convert
 every circuit to play the whole campaign. A Tournament runs leg by leg with `Next Race`;
 quitting or switching off between legs loses it, as on the desktop. A folder converted before the
-campaign or before the RACE page's VARIANT row has to be converted again: it plays no campaign,
-and without the second hulls (about 1.5 MB for all eight teams) its VARIANT row is not shown.
+campaign or before the alternate hulls has to be converted again: it plays no campaign,
+and without the Concept and Zone hulls its `Team Selection` row holds Classic alone.
 One converted before the wrecks (about 0.35 MB) keeps a destroyed craft's hull.
 Test builds file the autopilot's races to `testrecords.toml` with a `testrecords`
 file in the RomFS.
@@ -100,9 +100,7 @@ message.
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
 circuit the records have not opened is listed with the line on what opens it and is not started,
 a speed class or team is absent, and a pick that has become locked falls back to the first open
-one. VARIANT lists what the desktop lists for a Pulse team,
-Normal and Concept once that team's loyalty has earned it; a saved Concept pick that is locked
-races Normal and stays saved. The name and tag prompts name A, B and Y. `convert` always packs the open circuits beside the
+one. The name and tag prompts name A, B and Y. `convert` always packs the open circuits beside the
 ones it is asked for; a folder that still holds none leaves RACEBOX out of the menu and says so
 in the log. A folder whose campaign does not read locks nothing and says so there too.
 
@@ -111,9 +109,10 @@ desktop's `--unlock-all` does, and `convert` then packs only what it is asked fo
 by the RomFS `mode`, `fly` or `still` files never passes through the page.
 
 `Track Creation` lists what the desktop lists (a locked circuit dimmed, with its line) and reads the selected
-circuit's stills and outline once the cursor rests; `Team Selection` turns the hull the race will
-fly. One difference from the desktop: with VARIANT on Concept the console's `Team Selection` turns
-the Concept hull, the desktop's keeps the ordinary hull (its cycler is paint skins). A folder
+circuit's stills and outline once the cursor rests. Left and right on `Team Selection` walk the
+desktop's livery row without its paint skins: Classic, then the Concept and Zone hulls the team's
+loyalty has opened (and the folder holds), turning the one picked, which the race then flies. A
+team step goes back to Classic, and the pick holds for this run only. A folder
 converted before these pages keeps the RACE page's TRACK and TEAM rows and says so once in the
 log; convert it again.
 

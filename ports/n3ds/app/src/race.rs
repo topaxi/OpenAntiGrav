@@ -997,13 +997,13 @@ fn run(
             }
             let outcome = match (&menu, &disc) {
                 (Some(shown_menu), Some(shell)) => {
-                    let hull_of = |team: &str| shown_menu.hull_shown(team);
+                    let hulls_of = |team: &str| shown_menu.hulls(team);
                     let host = campaign::Host {
                         shell,
                         offer: &offer,
                         pick: shown_menu.pick(),
                         keeper: &keeper,
-                        hull_of: &hull_of,
+                        hulls_of: &hulls_of,
                     };
                     let (asked, mut lines) =
                         screens.update(&mut menu_input, &host, &mut menu_pages);
@@ -1017,10 +1017,10 @@ fn run(
                 }
                 _ => Asked::Closed,
             };
-            if let Asked::Browsed(team) = &outcome
+            if let Asked::Browsed(chosen) = &outcome
                 && let Some(shown_menu) = &mut menu
             {
-                shown_menu.pick_team(team);
+                shown_menu.pick_team(chosen);
             }
             if !matches!(outcome, Asked::Stay | Asked::Browsed(_))
                 && let Some(screens) = campaign.take()
@@ -1032,11 +1032,11 @@ fn run(
             if let Asked::Race {
                 cell,
                 difficulty,
-                team,
+                chosen,
             } = outcome
             {
-                if let (Some(team), Some(shown_menu)) = (team, &mut menu) {
-                    shown_menu.pick_team(&team);
+                if let (Some(chosen), Some(shown_menu)) = (chosen, &mut menu) {
+                    shown_menu.pick_team(&chosen);
                 }
                 let pick = menu.as_ref().map_or(&last_pick, Front::pick);
                 match cell_choice(pick, &offer, &cell, difficulty) {
