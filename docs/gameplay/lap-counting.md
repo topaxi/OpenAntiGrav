@@ -184,9 +184,19 @@ read any other:
 
 - to an earlier stretch, progress falls back and that part of the lap is driven again;
 - to a later one by more than half a lap, it is a step backwards over the line: `reversed` goes
-  up, and the next crossing only pays it back;
+  up, the craft is a lap down in the order at once, and the next crossing only pays it back. The
+  craft drives the rest of the lap and one more for it. On our own circuit, 7,841 round, a fall
+  from 8 to 4454 makes that lap 11,228 long instead of 7,833. The lap clock runs on, so no short
+  time comes of it;
 - to a later one by less than half a lap, progress jumps ahead, and the lap can count at the next
   crossing with that ground not driven, with its time. This is open.
+
+A rule for the short skip leaves the long one a question of its own. If a lap with a skip did
+not count, both would cost about the same. If it counted without setting a best time, the long
+one could be treated alike, since both lap counters can already be moved forward by less than a
+lap (`Standing::jumped`, `RaceState::jumped`), but position alone does not tell a fall far ahead
+from one a little back over the line, which would then earn nearly a whole lap: it would need a
+top limit.
 
 Tests: `crates/raceplay/src/tests/landed.rs`.
 
