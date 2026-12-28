@@ -318,7 +318,9 @@ impl<'a> Faces<'a> {
                 y,
                 scale,
             );
-            if snapped {
+            if snapped && self.hud.unsnapped_quads {
+                rect[0] = pen.ceil();
+            } else if snapped {
                 // A PSP sprite: whole pixels from the pen, the texture started half a texel early.
                 let quad = font::snapped_quad(&cell, scale * texel, pen);
                 (rect[0], rect[2], rect[3]) = (quad.left, quad.width, quad.height);

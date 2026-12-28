@@ -5,12 +5,20 @@ use n3ds_drive::shell;
 use n3ds_drive::ui::Screen;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
-use oag_ui::quads::HudStretch;
+use oag_ui::quads::{HudStretch, Quad};
 
 const SUPPORT: &str = include_str!("../menu-support.txt");
 
+fn lefts(quads: &[Quad]) -> Vec<f32> {
+    quads.iter().map(|quad| quad.rect[0]).collect()
+}
+
 /// The left edge of each glyph quad of one menu line, set by `rules`.
 fn pens(rows: &Atlas, rules: HudStretch) -> Vec<f32> {
+    lefts(&quads(rows, rules))
+}
+
+fn quads(rows: &Atlas, rules: HudStretch) -> Vec<Quad> {
     let line = Draw::Text {
         x: 50.3,
         y: 40.0,
@@ -23,7 +31,7 @@ fn pens(rows: &Atlas, rules: HudStretch) -> Vec<f32> {
     };
     let mut screen = Screen::default();
     screen.list(&[line], rows, 0, rules);
-    screen.quads().iter().map(|quad| quad.rect[0]).collect()
+    screen.quads().to_vec()
 }
 
 #[test]
@@ -51,6 +59,35 @@ fn a_menu_line_has_the_desktops_pens() {
         assert_eq!(pens(rows, shell.rules), desktop, "{}", title.name);
         assert_eq!(shell.rules.pens(), shell.pens, "measured as drawn");
     }
+}
+
+/// The 3DS draws the 480x272 layout at 400x240. There every glyph keeps its fractional size,
+/// Pure's two-texel "I" included, on the desktop's pen positions.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn the_3ds_keeps_every_stem_of_pures_snapped_text() {
+    let image = oag_testdata::image("pure-psp-eu.chd").expect("the image");
+    let mut report = Vec::new();
+    let shell = shell::load(
+        &image.to_string_lossy(),
+        SUPPORT,
+        oag_pure::TITLE,
+        None,
+        &mut report,
+    )
+    .expect("the front end loads");
+    let rows = shell.atlases[shell::ROWS].as_ref().expect("the rows' face");
+    let scale = 400.0 / 480.0;
+    let rules = shell::rules_at(shell.rules, scale);
+    let quads = quads(rows, rules);
+    let widths = |quads: &[Quad]| quads.iter().map(|quad| quad.rect[2]).collect::<Vec<_>>();
+    assert_eq!(
+        widths(&quads),
+        widths(&self::quads(rows, HudStretch::default())),
+        "a glyph drawn narrower than its own size"
+    );
+    assert_eq!(lefts(&quads), pens(rows, shell.rules), "the pens moved");
+    assert!(!shell::rules_at(shell.rules, 1.0).unsnapped_quads);
 }
 
 /// The ports' page code is built for the console alone, so its use of the rules is read here.
