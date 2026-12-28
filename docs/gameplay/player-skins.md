@@ -179,7 +179,7 @@ over both.
 The stat bars and texts belong to the team's slideshow, so a step through one
 team's looks keeps the last picture until the painted one is ready (hundreds of
 milliseconds). Another team's drawings and bars are never shown under the new
-name past 3 ticks: a team change shows the disc's drawings as soon as they are
+name past 12 ticks (0.2 s): a team change shows the disc's drawings as soon as they are
 read and the painted ones when ready, and draws neither until then. A paint for a
 team the cursor has left does not delay the next one.
 

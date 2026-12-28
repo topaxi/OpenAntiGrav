@@ -41,6 +41,21 @@ const OPENING_WAIT: Duration = Duration::from_millis(8);
 /// read, so a read of a few milliseconds swaps without a blink. Chosen.
 const STALE_TICKS: u32 = 3;
 
+/// [`STALE_TICKS`] on a screen that draws stills and stat bars ([`read::paints_stills`]), where
+/// hiding the last picture blanks the bars too: 0.2 s, so a phone or a slow disc does not blink
+/// them at every team step.
+const STILLS_STALE_TICKS: u32 = 12;
+
+/// Whether a picture `stale` ticks behind the cursor has had its time on screen.
+fn past_hold(stale: u32, stills: bool) -> bool {
+    stale
+        > if stills {
+            STILLS_STALE_TICKS
+        } else {
+            STALE_TICKS
+        }
+}
+
 /// Where an entry's preview mesh is on the disc.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PreviewSource {
@@ -439,11 +454,14 @@ impl PickerStage {
         };
     }
 
-    /// Whether what is built is another selection's picture that has had its [`STALE_TICKS`]:
-    /// it is not drawn under this one's name.
+    /// Whether what is built is another selection's picture that has had its time
+    /// ([`past_hold`]): it is not drawn under this one's name.
     fn outdated(&self) -> bool {
         self.built_for != self.requested
-            && self.stale > STALE_TICKS
+            && past_hold(
+                self.stale,
+                read::paints_stills(&self.previews, self.model.kind()),
+            )
             && self.selection_hides_the_last()
             && !self.holds_last_picture()
     }
@@ -1100,7 +1118,15 @@ fn same_entry(
 
 #[cfg(test)]
 mod tests {
-    use super::{PreviewSource, livery_of, same_entry};
+    use super::{PreviewSource, livery_of, past_hold, same_entry};
+
+    #[test]
+    fn another_teams_stills_stand_for_twelve_ticks_and_a_hull_for_three() {
+        assert!(!past_hold(12, true));
+        assert!(past_hold(13, true));
+        assert!(!past_hold(3, false));
+        assert!(past_hold(4, false));
+    }
 
     #[test]
     fn a_look_of_the_same_team_is_held_and_another_team_is_not() {
