@@ -429,14 +429,12 @@ impl Pipeline {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("beam uniforms"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
-        });
+        let bind_group = crate::pipeline::bind_group(
+            device,
+            "beam uniforms",
+            &layout,
+            &[uniforms.as_entire_binding()],
+        );
 
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("beam vertices"),
@@ -589,24 +587,16 @@ fn bind_texture(
         mipmap_filter: wgpu::MipmapFilterMode::Linear,
         ..Default::default()
     });
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("beam texture"),
+    crate::pipeline::bind_group(
+        device,
+        "beam texture",
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(&sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(&noise_view),
-            },
+        &[
+            wgpu::BindingResource::TextureView(&view),
+            wgpu::BindingResource::Sampler(&sampler),
+            wgpu::BindingResource::TextureView(&noise_view),
         ],
-    })
+    )
 }
 
 /// One RGBA8 texture uploaded, as a view.

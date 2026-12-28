@@ -46,6 +46,27 @@ pub(crate) fn bind_group_layout(
     })
 }
 
+/// A group over `layout` whose `resources` are bound from 0 up.
+pub fn bind_group(
+    device: &wgpu::Device,
+    label: &str,
+    layout: &wgpu::BindGroupLayout,
+    resources: &[wgpu::BindingResource<'_>],
+) -> wgpu::BindGroup {
+    let entries: Vec<_> = (0..)
+        .zip(resources)
+        .map(|(binding, resource)| wgpu::BindGroupEntry {
+            binding,
+            resource: resource.clone(),
+        })
+        .collect();
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &entries,
+    })
+}
+
 /// The pipeline layout over `groups`, in group order.
 pub(crate) fn pipeline_layout(
     device: &wgpu::Device,

@@ -8,7 +8,6 @@
 use crate::pipeline::{self, PassShape, desc::*};
 use oag_fx::psys::{BLEND, BLEND_ALPHA_OVER};
 use oag_mesh::mesh::GpuVertex;
-use wgpu::util::DeviceExt;
 
 /// Vertices of a particle's quad.
 const QUAD: usize = 6;
@@ -191,11 +190,7 @@ impl Pipeline {
         block[4][3] = placement.draw_alpha - 1.0;
         block[5][3] = placement.depth_offset;
         let buffer = |contents: &[u8], usage| {
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("psys soft"),
-                contents,
-                usage,
-            })
+            oag_gpu::init_buffer::init(device, "psys soft", usage, contents)
         };
         let uniforms = buffer(bytemuck::cast_slice(&block), wgpu::BufferUsages::UNIFORM);
         let vertices = [&placement.alpha_over[..], &placement.additive[..]].concat();
@@ -206,28 +201,17 @@ impl Pipeline {
         let split = placement.alpha_over.len() as u32;
         let end = vertices.len() as u32;
         let vertices = buffer(bytemuck::cast_slice(&vertices), wgpu::BufferUsages::VERTEX);
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("psys soft"),
-            layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: uniforms.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&self.sheet),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(depth),
-                },
+        let group = crate::pipeline::bind_group(
+            device,
+            "psys soft",
+            &self.layout,
+            &[
+                uniforms.as_entire_binding(),
+                wgpu::BindingResource::TextureView(&self.sheet),
+                wgpu::BindingResource::Sampler(&self.sampler),
+                wgpu::BindingResource::TextureView(depth),
             ],
-        });
+        );
         let stamp = oag_gpu::timing::stamp("psys soft");
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("psys soft"),

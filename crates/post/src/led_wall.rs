@@ -116,39 +116,42 @@ impl LedWall {
         &self.view
     }
 
-    /// Puts the mesh's own picture on the wall: encoded bytes, the way up the mesh reads them.
+    /// Puts the mesh's own picture on the wall, in a submission of its own: encoded bytes, the way up the mesh reads them.
     pub fn show_advert(
         &self,
         device: &wgpu::Device,
-        encoder: &mut wgpu::CommandEncoder,
+        queue: &wgpu::Queue,
         advert: &wgpu::TextureView,
     ) {
-        self.fill(device, encoder, advert, &self.advert);
+        self.fill(device, queue, advert, &self.advert);
     }
 
-    /// Puts the camera's picture on the wall, stretched over it.
+    /// Puts the camera's picture on the wall, stretched over it, in a submission of its own.
     pub fn show_camera(
         &self,
         device: &wgpu::Device,
-        encoder: &mut wgpu::CommandEncoder,
+        queue: &wgpu::Queue,
         picture: &wgpu::TextureView,
     ) {
-        self.fill(device, encoder, picture, &self.camera);
+        self.fill(device, queue, picture, &self.camera);
     }
 
     fn fill(
         &self,
         device: &wgpu::Device,
-        encoder: &mut wgpu::CommandEncoder,
+        queue: &wgpu::Queue,
         source: &wgpu::TextureView,
         wall: &wgpu::RenderPipeline,
     ) {
         let group = read_group(device, &self.layout, source, &self.sampler);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("led wall"),
+        });
         let steps = std::iter::once((wall, &group))
             .chain(self.halvings.iter().map(|group| (&self.halve, group)));
         for (level, (target, (pipeline, group))) in self.levels.iter().zip(steps).enumerate() {
             crate::pass::draw(
-                encoder,
+                &mut encoder,
                 "led wall",
                 pipeline,
                 &[group],
@@ -157,6 +160,7 @@ impl LedWall {
                 ((self.size.0 >> level).max(1), (self.size.1 >> level).max(1)),
             );
         }
+        queue.submit(Some(encoder.finish()));
     }
 }
 

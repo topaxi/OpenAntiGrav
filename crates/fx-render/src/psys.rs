@@ -238,24 +238,16 @@ impl Pipeline {
         // sheet's padding and the half-texel inset in `Atlas::cell` are what
         // keep a cell from reading its neighbour.
         let sampler = crate::texture::clamped_sampler(device, "psys sprite sheet");
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("psys uniforms"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: uniforms.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
+        let bind_group = crate::pipeline::bind_group(
+            device,
+            "psys uniforms",
+            &layout,
+            &[
+                uniforms.as_entire_binding(),
+                wgpu::BindingResource::TextureView(&view),
+                wgpu::BindingResource::Sampler(&sampler),
             ],
-        });
+        );
 
         let buffer = |label: &str| {
             device.create_buffer(&wgpu::BufferDescriptor {

@@ -40,11 +40,7 @@ impl Scene {
                 v_up: setup.v_up,
             };
             let wall = LedWall::new(device, SIZE, camera);
-            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("big screen"),
-            });
-            wall.show_advert(device, &mut encoder, &advert);
-            queue.submit(Some(encoder.finish()));
+            wall.show_advert(device, queue, &advert);
             let rest = crate::drawable::Rest::Kept;
             self.track
                 .set_albedo(device, queue, setup.slot, wall.view(), rest);
@@ -101,13 +97,7 @@ impl Scene {
         let Some(target) = portal.as_ref() else {
             return;
         };
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("big screen"),
-        });
-        screen
-            .wall
-            .show_camera(device, &mut encoder, target.colour());
-        queue.submit(Some(encoder.finish()));
+        screen.wall.show_camera(device, queue, target.colour());
     }
 
     /// Whether the viewed seat stands before the screen, near enough, with it in its view.
