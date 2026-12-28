@@ -65,6 +65,8 @@ use std::path::{Path, PathBuf};
 use oag_core::math::Vec3;
 use oag_display::display::ChaseCamera;
 use oag_mesh::camera::chase::Chase;
+use oag_mesh::camera::pull_in::Sweep;
+use oag_physics::cage::Containment as _;
 use oag_race::chase_rig::Target;
 use oag_raceplay as race;
 
@@ -316,11 +318,22 @@ fn the_captures_first_tick_agrees_with_the_discs_own_close_block() {
     assert!(offset.length() > 1.0, "a degenerate offset: {offset:?}");
 }
 
-/// Ticks of the loop capture where the craft strikes the wall and the original pulls its eye
-/// in (`Camera_UpdatePlayerView`'s collision), which is not the rig's lift
-/// (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The far block's lift follows the world
-/// height of the craft's up axis").
-const PULLED_IN: std::ops::RangeInclusive<u64> = 1640..=1643;
+/// The tick of the loop capture where the collision cage throws the craft back.
+///
+/// The capture has the craft after the cage moved it; the rig was posed on it before
+/// (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The pull-in"). Where that was is the
+/// tick before carried on at its own velocity.
+const CAGE_HIT: u64 = 1640;
+
+/// The cage of the capture's circuit, off the disc.
+fn loop_cage() -> Option<oag_gameplay::cage::CageTrack> {
+    let image = oag_testdata::image("data/images/pulse-psp-usa.chd")?;
+    let mut archives = oag_pulse::open(&image.display().to_string()).ok()?;
+    let track = archives
+        .read_name(r"Data\Environments\16_Track\track.vex")
+        .ok()?;
+    oag_trace::replay::cage_of(&track)
+}
 
 /// `ORIGINAL` flies the original's FAR eye and view direction through a whole loop on Talon's
 /// Junction White, and the default does not: the capture is the original's craft and camera,
@@ -336,6 +349,9 @@ fn the_original_chase_camera_follows_the_originals_far_eye_through_a_loop() {
     let params = race::chase_params(stats.external_camera_far);
     let trace = oag_trace::Trace::parse(&text).expect("the loop capture is a trace");
     let first = trace.frames.first().expect("a non-empty capture");
+    let Some(cage) = loop_cage() else {
+        return;
+    };
     let target_of = |frame: &oag_trace::Frame| Target {
         position: frame.position,
         forward: frame.forward,
@@ -348,20 +364,30 @@ fn the_original_chase_camera_follows_the_originals_far_eye_through_a_loop() {
             - start.up * (start.up.y * params.pos_height),
     );
 
+    let mut unpushed = camera;
     let (mut worst_eye, mut worst_view, mut worst_tick, mut worst_default) =
         (0.0f32, 0.0f32, 0, 0.0f32);
+    let mut worst_unpushed = 0.0f32;
     let mut inverted = 0;
+    let mut last = first;
     for frame in &trace.frames {
         let target = target_of(frame);
-        camera.advance(target, &params, frame.dt);
+        let pushed = if frame.tick == CAGE_HIT {
+            frame.position - (last.position + last.velocity * last.dt)
+        } else {
+            Vec3::ZERO
+        };
+        last = frame;
+        let met = |sweep: &Sweep| cage.outside(sweep.to);
+        camera.advance_original(target, pushed, &params, frame.dt, met);
+        unpushed.advance_original(target, Vec3::ZERO, &params, frame.dt, met);
         inverted += usize::from(target.up.y < -0.3);
-        if PULLED_IN.contains(&frame.tick) {
-            continue;
-        }
         let original = eye_of(frame);
         worst_default = worst_default.max((camera.eye(target, &params) - original).length());
         let ours = camera.eye_with(target, &params, ChaseCamera::Original);
         let error = (ours - original).length();
+        let ignoring = unpushed.eye_with(target, &params, ChaseCamera::Original);
+        worst_unpushed = worst_unpushed.max((ignoring - original).length());
         if error > worst_eye {
             (worst_eye, worst_tick) = (error, frame.tick);
         }
@@ -381,15 +407,20 @@ fn the_original_chase_camera_follows_the_originals_far_eye_through_a_loop() {
     }
     println!(
         "{} tick(s), {inverted} inverted: ORIGINAL eye worst {worst_eye:.4} (tick {worst_tick}), \
-         view worst {worst_view:.3} deg; default eye worst {worst_default:.3}",
+         view worst {worst_view:.3} deg; with the push left out {worst_unpushed:.3}; default eye \
+         worst {worst_default:.3}",
         trace.frames.len()
     );
     assert!(inverted > 100, "the capture must ride a loop inverted");
     assert!(
-        worst_eye < 0.1,
+        worst_eye < 0.01,
         "{worst_eye:.4} units off at tick {worst_tick}"
     );
-    assert!(worst_view < 1.0, "view {worst_view:.3} degrees off");
+    assert!(worst_view < 0.05, "view {worst_view:.3} degrees off");
+    assert!(
+        worst_unpushed > 0.1,
+        "the capture must tell the push apart from none: {worst_unpushed:.3}"
+    );
     assert!(
         worst_default > 3.0,
         "the default must differ, or this capture tells the two apart from nothing: {worst_default:.3}"

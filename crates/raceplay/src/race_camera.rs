@@ -12,12 +12,13 @@ use oag_mesh::camera::internal::{self, InternalParams};
 use oag_mesh::camera::shake::Shake;
 #[cfg(feature = "view")]
 use oag_mesh::camera::shake::Side;
+use oag_physics::cage::Containment as _;
 use oag_race::chase_rig::{ChaseParams, Target};
 
-use crate::Race;
 #[cfg(feature = "view")]
 use crate::wall_sparks::Struck;
 use crate::{FOV_GUARD_DEG, SHAKE_SEED};
+use crate::{Race, SimRace};
 
 /// The three rigs a title's `handlingstats.xml` authors and the look-back rig beside them.
 #[derive(Debug, Clone, Copy)]
@@ -103,6 +104,16 @@ pub struct Followed {
     pub camera_lean: f32,
 }
 
+/// How far the collision cage moved a craft in one tick, for the camera posed before it.
+#[derive(Debug, Clone, Copy, Default)]
+struct CagePush {
+    by: Vec3,
+    /// The tick it belongs to: no other tick's camera uses it.
+    tick: u64,
+    /// The craft's placements when it was pushed: one put back on the track since has not been.
+    placements: u32,
+}
+
 /// The state of the camera that follows the player, stepped on the fixed tick.
 ///
 /// Render-only: no field of it enters [`crate::Race::state_hash`].
@@ -131,6 +142,8 @@ pub struct RaceCamera {
     pub(crate) boost_kick: f32,
     /// How strong the kick is, `[graphics] boost_fov_kick`.
     pub(crate) boost_fov_kick: BoostFovKick,
+    /// This tick's cage pushes, by slot.
+    pushes: [CagePush; oag_gameplay::MAX_SHIPS],
 }
 
 impl RaceCamera {
@@ -152,6 +165,7 @@ impl RaceCamera {
             shake_rng: Rng::new(SHAKE_SEED),
             boost_kick: 0.0,
             boost_fov_kick: BoostFovKick::default(),
+            pushes: [CagePush::default(); oag_gameplay::MAX_SHIPS],
         }
     }
 
@@ -191,14 +205,34 @@ impl RaceCamera {
         self.chase = Chase::snapped(target, &self.params);
     }
 
-    /// One tick of the spring; `jumps` is the followed craft's count of moves along the circuit,
-    /// whose change seats the camera where the craft came out.
-    pub fn advance(&mut self, target: Target, jumps: u32, dt: f32) {
+    /// One tick of the spring behind `slot`'s craft at `target`. A change of the craft's count of
+    /// moves along the circuit seats the camera where the craft came out.
+    pub(crate) fn advance(&mut self, core: &SimRace, slot: usize, target: Target, dt: f32) {
+        let pushed = self.take_push(core, slot);
+        let jumps = core.sim.jumps[slot];
         if std::mem::replace(&mut self.jumps, jumps) == jumps {
-            self.chase.advance(target, &self.params, dt);
+            let camera = self.chase_camera.for_view(self.view);
+            step_chase(
+                &mut self.chase,
+                target,
+                pushed,
+                &self.params,
+                camera,
+                core,
+                dt,
+            );
         } else {
             self.snap(target);
         }
+    }
+
+    /// What the cage moved `slot`'s craft by this tick; zero once read, and for a craft put
+    /// back on the track since.
+    pub(crate) fn take_push(&mut self, core: &SimRace, slot: usize) -> Vec3 {
+        let push = std::mem::take(&mut self.pushes[slot]);
+        let current =
+            push.tick == core.sim.world.tick && push.placements == core.sim.placements_of(slot);
+        if current { push.by } else { Vec3::ZERO }
     }
 
     /// Holds or releases `slot`'s look back.
@@ -319,6 +353,25 @@ impl RaceCamera {
     }
 }
 
+/// One tick of a chase eye under `camera`: ours, or the original's with its pull-in off the
+/// track's cage.
+pub(crate) fn step_chase(
+    chase: &mut Chase,
+    target: Target,
+    pushed: Vec3,
+    params: &ChaseParams,
+    camera: ChaseCamera,
+    core: &SimRace,
+    dt: f32,
+) {
+    match camera {
+        ChaseCamera::OpenAntiGrav => chase.advance(target, params, dt),
+        ChaseCamera::Original => chase.advance_original(target, pushed, params, dt, |sweep| {
+            core.sim.spline.cage()?.outside(sweep.to)
+        }),
+    }
+}
+
 /// The external block the chase spring flies under `view`. The cockpit reads none, but leaving
 /// the far block in place under it is what the other two views hand back to.
 fn block_for(view: CameraView, rigs: Rigs) -> ChaseParams {
@@ -409,6 +462,21 @@ pub struct Picture {
 
 /// What every build asks of the race's own camera.
 impl Race {
+    /// Keeps how far the collision cage moved `slot`'s craft in the tick being stepped.
+    pub(crate) fn note_cage_push(&mut self, slot: usize, by: Vec3) {
+        let push = CagePush {
+            by,
+            // The camera reads it once the tick is counted.
+            tick: self.core.sim.world.tick + 1,
+            placements: self.core.sim.placements_of(slot),
+        };
+        #[cfg(feature = "view")]
+        let camera = &mut self.view.rig;
+        #[cfg(not(feature = "view"))]
+        let camera = &mut self.camera;
+        camera.pushes[slot] = push;
+    }
+
     fn rig(&self) -> &RaceCamera {
         #[cfg(feature = "view")]
         {
@@ -513,7 +581,7 @@ mod port {
             let slot = self.core.player_slot();
             let target = crate::camera::target_of(self.core.ship());
             self.camera
-                .advance(target, self.core.sim.jumps[slot], self.core.sim.dt);
+                .advance(&self.core, slot, target, self.core.sim.dt);
             let boosting = self.core.ship().physics.pad_timer > 0.0;
             self.camera.step_boost_kick(boosting, self.core.sim.dt);
             self.fx.advance_flaps(&self.core);

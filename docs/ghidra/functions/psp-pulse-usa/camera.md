@@ -311,8 +311,8 @@ exactly - so it happens somewhere between the tripod and the eye.
 Three explanations were on the table and two are now dead. The first stationary
 run could not tell a **collision pull-in** (`Camera_UpdatePlayerView` renormalises
 the ship-to-eye vector and rewrites the eye at a recomputed distance along the
-same ray, shortening it when the trace `FUN_0883198c` finds geometry between the
-two - and the ship was parked against the start gantry) from a **speed-dependent
+same ray, shortening it when its sweep finds something between the two, see
+[The pull-in](#the-pull-in) - and the ship was parked against the start gantry) from a **speed-dependent
 chase distance**, which is what the series' camera is generally believed to do.
 A first attempt to separate them was invalid and is worth recording as a trap:
 it held thrust for 8 s, moved the ship 6.6 world units and reported `0 kmh` -
@@ -497,8 +497,7 @@ and `4.0` - neither is the player's, which is why an earlier attempt to read
 the player fov by breakpointing `VexCamera_BuildProjection` found nothing that
 matched the picture.
 
-Deliberately **not** renamed: `FUN_0883198c` (the trace the pull-in hypothesis
-rests on, confidence 40), `FUN_08885e84` (selects a rig by name; what it does
+Deliberately **not** renamed: `FUN_08885e84` (selects a rig by name; what it does
 with it is not read), `FUN_088807c8` and `FUN_08880838` (the spectator mode
 cycle - the *direction* each one moves is a guess, and a name that got it
 backwards would be worse than no name), and `FUN_08814014`, whose photo-mode
@@ -992,9 +991,8 @@ The view direction agrees to 0.04 degrees inside the loop with the factor and
 differs by up to 11.7 degrees without it. The close block agrees without it, to
 0.037 units. The one `0.57` in the top band is four ticks at an impact, where the
 speed falls from 107 to 88: the original's craft-to-eye distance drops from
-`14.50` to `14.10` and eases back, the collision pull-in of
-`Camera_UpdatePlayerView`, which is not part of the rig: a lead for the wall
-pull-in, not wired with this law. Confidence **92**: an
+`14.50` to `14.10` and eases back, which is not part of the rig: see
+[The pull-in](#the-pull-in). Confidence **92**: an
 instruction-level read and agreement to hundredths of a unit through an inversion.
 
 ### What each title does with the lift
@@ -1044,10 +1042,73 @@ photo mode too, and no hash or replay moves.
 
 `crates/raceplay/tests/chase_camera_ground_truth.rs` flies the loop capture
 `data/traces/talons-junction-loop-chase-far.csv` (Talon's Junction White, FAR,
-Assegai): ORIGINAL is within 0.099 units and 0.15 degrees of the original's eye and
-view over 1,720 ticks (151 inverted), the default is 6.0 units off. Ticks 1640-1643
-are excluded: a wall strike there pulls the original's eye in, which is its camera
-collision and not this law.
+Assegai): ORIGINAL, with the pull-in below, is within 0.003 units and 0.03 degrees of
+the original's eye and view over all 1,720 ticks (151 inverted), the default is 6.0
+units off.
+
+### The pull-in
+
+`Camera_UpdatePlayerView` (`0x0883c0cc`) has the last word on an external view's
+eye, after the rigs have run. Read as instructions, `0x0883c2f0`..`0x0883c688`, and
+only while the view (`controller+0x3c`) is `1` or `2`:
+
+1. `L = |eye - craft|`, `n` its direction. The sweep ends `past = min(L - 1, 3)`
+   beyond the eye.
+2. `Collision_SweepSegment` (`0x0883198c`) from the craft to that end. Where it meets
+   something (its code is not `0x7f`), `d = |hit - craft| - past * (1 - |normal . n|)`,
+   and the distance allowed is `min(d, L)`; else `L`.
+3. `g += (allowed - g) * 0.5`, once per call, with **no** `dt`. `g` is the global
+   `0x08ab0de4`, `5.0` in the image. The paused call (`a1 = 0`, from `0x0883b338`
+   while `0x08ab0628` is set) stores `allowed` outright.
+4. `eye = craft + n * g`, and below `g = 7.5` the eye's world `y` rises by
+   `(7.5 - g) * 0.5`. Only the node's translation is written: the view keeps the rig's
+   direction.
+
+The internal view stores `g = 2.5` (`0x0883c690`) and moves nothing, so an external view
+after it opens close and eases out.
+
+**What the sweep can meet is the cage alone.** `Collision_SweepSegment` raycasts with no
+collider left out and keeps a hit only on a mesh, and the segment starts at the centre of
+the craft's own box, whose face is therefore met first. What is left is
+`Cage_TestSweepEnd` on the segment's end. Checked on the loop capture: with the meshes let
+through, 24 ticks would hit and the fit worsens; with the craft's own box in front, none.
+
+**The dip at a wall hit is not the sweep.** `FUN_088418e0` poses the rigs (calls at
+`0x08841b6c` and `0x08841b78`) *before* `Cage_UpdateCraft` (`0x0883191c`, call at
+`0x08842384`) throws the craft back into the track, and `Camera_UpdatePlayerView` then
+measures `L` from where the craft ended up. So on the tick of the hit the eye hangs off the
+place the craft was, `L` jumps by the push, and the half step eases it back. On the loop
+capture's tick 1640 the craft was moved about `(-0.51, 0.34, 1.10)`:
+
+| Model | Worst eye error, all 1,720 ticks |
+| --- | ---: |
+| the rig alone (four ticks were excluded for it) | 0.57 |
+| the half step, rig posed on the craft after the push | 0.56 |
+| the half step, everything measured from before the push | 0.31 |
+| **rig posed before the push, distance measured after it** | **0.003** |
+
+The capture holds the craft after the push only; where it was before is the tick before
+carried on at its own velocity. The capture runs at 60 Hz (`dt` 0.0167 on every tick), so
+the half was measured at the rate our tick has; a frame that took longer eased as much per
+frame and less per second on the original, which ours does not reproduce.
+
+Confidence **93** for the law, the order and the half step (read, and 1,720 ticks to
+0.003 units). **85** for what the capture never reaches: the cage meeting the sweep, the
+rise below 7.5, and the cockpit's 2.5.
+
+Wired for `chase_camera = original` on the far view: `oag_mesh::camera::pull_in` and
+`Chase::advance_original`; `RaceCamera::note_cage_push` carries the tick's push, per seat,
+outside the simulation. Our own camera has none of it. **Not wired**: the original eases
+the close view the same way, and opens an external view from 2.5 after the cockpit; ours
+opens settled.
+
+| Title | Status |
+| --- | --- |
+| Pulse PS2 (`0x0014f208`, SCES_547.48) | ported: the same law in the decompile, its distance per player at `0x0027e8b0`, 85. Which call runs its cage was not located, so the order is the PSP's |
+| Pure (`0x0892255c`, USA) | ported: the same steps and constants (decompile), its distance at `0x08ab3c90`, 85. No Pure track runs a cage, so the eye only eases. Whether its own sweep (`0x08824a9c`, another argument list) meets a mesh is not read |
+| 2048 (`0x811b1418`) | checked, applies, not wired: `min(L - 1, 3)`, the half step into `+0x1ac` of its player object, the rise below `7.5` (decompile), 80. CHASE CAMERA is not offered there |
+| Omega (`0x012ffd90`) | checked, applies, not wired: the same half step (`+0x250`) and rise (decompile), 80 |
+| HD/Fury | not located: its two "external far tripod" strings (`0x00781a58`, `0x00782458`) are reached through the table of contents, and no function reading them was found. The next place to look is the reader of the entry at `0x008a8964` |
 
 ## The internal rig, at instruction level: `pitch` is a rise over a run of 10
 

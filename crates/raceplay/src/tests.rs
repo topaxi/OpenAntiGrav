@@ -25,6 +25,8 @@ pub(crate) mod bindless;
 mod blast_push;
 mod bloom_switch;
 mod camera;
+#[cfg(feature = "view")]
+mod camera_pull_in;
 mod campaign_event;
 mod cannon_draw;
 mod catch_up;
