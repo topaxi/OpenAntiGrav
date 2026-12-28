@@ -21,6 +21,8 @@ pub struct Weight {
     pub fx_submit: u32,
     pub fx_quads: u32,
     pub fx_live: u32,
+    /// The triangles of the circuit's shadows drawn.
+    pub dark: u32,
 }
 
 pub struct Scene {

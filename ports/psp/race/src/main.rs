@@ -35,6 +35,7 @@ use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
 use report::Report;
 use settings::Settings;
 
+mod bands;
 #[path = "../../../n3ds/app/src/camera.rs"]
 #[allow(dead_code)] // the eye law and the 3DS's screen
 mod camera;
@@ -1097,6 +1098,32 @@ fn exhaust(
     );
 }
 
+/// The triangles of the circuit's shadows each picture drew, over all the race's pictures.
+#[derive(Default)]
+struct Shaded {
+    sum: u64,
+    most: u32,
+    pictures: u64,
+}
+
+impl Shaded {
+    fn picture(&mut self, dark: u32) {
+        self.sum += u64::from(dark);
+        self.most = self.most.max(dark);
+        self.pictures += 1;
+    }
+
+    fn say(&self, report: &mut Report) {
+        if self.most > 0 {
+            report.say(format!(
+                "circuit shadow triangles a picture: mean {} worst {}",
+                self.sum / self.pictures.max(1),
+                self.most
+            ));
+        }
+    }
+}
+
 /// What a picture and a tick of lap 1 cost.
 #[inline(never)]
 fn say_lap_one(report: &mut Report, spent: &Spent, pictures: u32, tick: [u64; 4]) {
@@ -1263,6 +1290,7 @@ fn race(
     let mut by_lap = parts::Laps::new();
     // Lap 1 alone, which draws everything: what its pictures and ticks cost, summed.
     let (mut spent, mut pictures) = (Spent::default(), 0_u32);
+    let mut shaded = Shaded::default();
     let (mut ticking, mut timed_in) = ([0_u64; 4], 0_u32);
     // Ticks with the stick off centre, and with each airbrake, by hand.
     let mut felt = [0_u32; 3];
@@ -1507,6 +1535,7 @@ fn race(
         running.most_work = running.most_work.max(work);
         running.late += u32::from(whole > late);
         running.craft += craft;
+        shaded.picture(weight.dark);
         running.draws += weight.draws;
         running.vertices += weight.vertices;
         running.fx_build += weight.fx_build;
@@ -1607,6 +1636,7 @@ fn race(
         pictures,
         ticking.map(|sum| sum / u64::from(timed_in.max(1))),
     );
+    shaded.say(report);
     for line in by_lap.lines() {
         report.say(line);
     }

@@ -48,6 +48,11 @@ pub fn circuit(
         .read_name(track)
         .map_err(|e| e.to_string())?;
     let mut circuit = disc::Circuit::from_vex(&data, false)?;
+    let casts = &disc_source.title.looks.circuit_shadow_hulls;
+    if casts.applies(disc_source.archives.layout.platform) && !crate::has_word("nobands") {
+        let said = circuit.lay_bands(&data)?;
+        say(said);
+    }
     say(match &circuit.sets {
         Some(sets) => alloc::format!(
             "visibility sets: {} sections, {} swap pairs, {} ms",

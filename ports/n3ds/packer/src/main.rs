@@ -32,8 +32,9 @@ mod math {
 mod gantry;
 mod light;
 mod moving;
-mod psp;
 mod pads;
+mod psp;
+mod shadows;
 
 /// How far from the eye a sky's furthest vertex is put: inside the far plane, and far
 /// enough that neither eye's offset shows against it. **Chosen**: the authored box is tens
@@ -201,6 +202,9 @@ fn main() -> Result<()> {
         let stripped = oag_mesh::gantry::strip_unserved_slot_placeholders(&mut model, &served);
         let flipped = oag_mesh::gantry::flip_served_placeholder_v(&mut model, &served);
         println!("{stripped} advert draw(s) left out, {flipped} card vertices flipped");
+        if !hull {
+            shadows::apply(&mut model, &spec, &blob)?;
+        }
         model
     };
     // `--seat <race hull>`: a front-end hull's flaps, carried through the race hull's hinges.
