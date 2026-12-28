@@ -215,7 +215,7 @@ pub struct HullScratch {
     projected: Vec<Vec3>,
     flat: Vec<[f32; 2]>,
     ears: Vec<[usize; 3]>,
-    remaining: Vec<usize>,
+    remaining: Vec<(usize, [f32; 2])>,
     coarse: Vec<GpuVertex>,
     /// Which of [`Self::placed`] each distinct corner of the hull is.
     corners: HashMap<[u32; 3], usize, BuildHasherDefault<BitsHasher>>,
@@ -477,7 +477,11 @@ pub fn conform_to_floor_with(
 /// is a shadow with a bite out of it.
 ///
 /// The triples go to `out` and the walk is done in `remaining`, both cleared first.
-fn ear_clip(points: &[[f32; 2]], out: &mut Vec<[usize; 3]>, remaining: &mut Vec<usize>) {
+fn ear_clip(
+    points: &[[f32; 2]],
+    out: &mut Vec<[usize; 3]>,
+    remaining: &mut Vec<(usize, [f32; 2])>,
+) {
     out.clear();
     remaining.clear();
     if points.len() < 3 {
@@ -486,9 +490,6 @@ fn ear_clip(points: &[[f32; 2]], out: &mut Vec<[usize; 3]>, remaining: &mut Vec<
     let cross = |o: [f32; 2], a: [f32; 2], b: [f32; 2]| {
         (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
     };
-    // The ring's own winding: an ear is a corner that turns the same way the
-    // polygon does, and the two windings do occur - a silhouette comes out
-    // wound by the faces that produced it.
     let area: f32 = (0..points.len())
         .map(|i| {
             let a = points[i];
@@ -496,89 +497,54 @@ fn ear_clip(points: &[[f32; 2]], out: &mut Vec<[usize; 3]>, remaining: &mut Vec<
             a[0] * b[1] - b[0] * a[1]
         })
         .sum();
-    let sign = if area < 0.0 { -1.0 } else { 1.0 };
-
-    remaining.extend(0..points.len());
+    // The ring's own winding: an ear is a corner that turns the same way the
+    // polygon does, and the two windings do occur - a silhouette comes out
+    // wound by the faces that produced it. Swapping the axes turns one into
+    // the other: it negates every cross product and rounds none differently.
+    let backward = area < 0.0;
+    remaining.extend(
+        points
+            .iter()
+            .map(|&[x, y]| if backward { [y, x] } else { [x, y] })
+            .enumerate(),
+    );
     while remaining.len() > 3 {
-        let before = remaining.len();
-        let mut at = 0;
-        while at < remaining.len() {
-            let previous = remaining[(at + remaining.len() - 1) % remaining.len()];
-            let current = remaining[at];
-            let next = remaining[(at + 1) % remaining.len()];
-            let (a, b, c) = (points[previous], points[current], points[next]);
+        let last = remaining.len() - 1;
+        let mut ear = None;
+        for at in 0..=last {
+            let (previous, a) = remaining[if at == 0 { last } else { at - 1 }];
+            let (current, b) = remaining[at];
+            let (next, c) = remaining[if at == last { 0 } else { at + 1 }];
             // Convex in the polygon's own winding, and empty: no other vertex
             // of the ring inside the candidate ear.
-            if cross(a, b, c) * sign <= 0.0 {
-                at += 1;
+            if cross(a, b, c) <= 0.0 {
                 continue;
             }
-            let inside = remaining.iter().any(|other| {
-                if *other == previous || *other == current || *other == next {
-                    return false;
-                }
-                let p = points[*other];
-                let (u, v, w) = (
-                    cross(a, b, p) * sign,
-                    cross(b, c, p) * sign,
-                    cross(c, a, p) * sign,
-                );
-                u >= 0.0 && v >= 0.0 && w >= 0.0
+            // Its long side first: most of the ring lies beyond that.
+            let inside = remaining.iter().any(|&(other, p)| {
+                cross(c, a, p) >= 0.0
+                    && cross(a, b, p) >= 0.0
+                    && cross(b, c, p) >= 0.0
+                    && other != previous
+                    && other != current
+                    && other != next
             });
-            if inside {
-                at += 1;
-                continue;
+            if !inside {
+                ear = Some((at, [previous, current, next]));
+                break;
             }
-            out.push([previous, current, next]);
-            remaining.remove(at);
-            break;
         }
-        if remaining.len() == before {
+        let Some((at, ear)) = ear else {
             // No ear anywhere: fan what is left rather than leaving a hole.
             break;
-        }
+        };
+        out.push(ear);
+        remaining.remove(at);
     }
     for at in 1..remaining.len().saturating_sub(1) {
-        out.push([remaining[0], remaining[at], remaining[at + 1]]);
+        out.push([remaining[0].0, remaining[at].0, remaining[at + 1].0]);
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Red if the pulled view moves a point on screen, or brings it nearer by another share
-    /// of its distance.
-    #[test]
-    fn a_pulled_view_keeps_a_point_on_its_ray_and_brings_it_nearer() {
-        let view = Mat4::from_translation(Vec3::new(3.0, -2.0, -40.0));
-        let point = Vec3::new(1.0, 5.0, -24.0);
-        let plain = view.transform_point3(point);
-        let pulled = pulled_view(view).transform_point3(point);
-        assert!(pulled.cross(plain).length() < 1e-3, "{pulled:?} {plain:?}");
-        assert!(pulled.length() < plain.length());
-        assert!(((plain.length() - pulled.length()) / plain.length() - VIEW_SHARE).abs() < 1e-5);
-    }
-
-    /// Red if a pulled point leaves its place on screen, or is pulled by other than
-    /// `shadow.wesl`'s amount.
-    #[test]
-    fn a_pull_moves_a_point_along_its_own_ray_and_never_past_half_way() {
-        let view = Mat4::from_rotation_x(-0.4)
-            * Mat4::from_rotation_y(0.7)
-            * Mat4::from_translation(Vec3::new(-3.0, -5.0, -2.0));
-        let pull = Pull::of_view(view);
-        for (depth, pulled) in [(20.0, DEPTH_PULL), (2.0, 1.0)] {
-            let at = view
-                .inverse()
-                .transform_point3(Vec3::new(0.3, -0.4, -1.0) * depth);
-            let seen = view.transform_point3(pull.at(at));
-            assert!(
-                (-seen.z - (depth - pulled)).abs() < 1.0e-4,
-                "{seen} at {depth}"
-            );
-            let ray = seen / -seen.z;
-            assert!(ray.distance(Vec3::new(0.3, -0.4, -1.0)) < 1.0e-4, "{ray}");
-        }
-    }
-}
+mod tests;
