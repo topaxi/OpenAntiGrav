@@ -144,16 +144,16 @@ fn hd_looks_near_the_wreck_not_at_it_and_pulse_looks_at_it() {
 }
 
 /// Row D8: a wreck that leaves the station's aim behind by 60 units is picked up by a station
-/// whose aim is near it, as a cut; Pulse keeps the station it cut to.
+/// whose aim is near it, as a cut. Pulse's `Camera_RepickNearSubject` does the same.
 #[test]
-fn hd_moves_to_a_station_near_a_wreck_that_left_its_aim_and_pulse_stays() {
+fn every_title_moves_to_a_station_near_a_wreck_that_left_its_aim() {
     let far = Vec3::new(-245.0, 0.0, 250.0);
-    for (destroyed, moves) in [
-        (DestroyedCraft::HD, true),
-        (DestroyedCraft::HD_VITA, true),
-        (DestroyedCraft::HD_BLOWUP, true),
-        (DestroyedCraft::PULSE, false),
-        (DestroyedCraft::PURE, false),
+    for destroyed in [
+        DestroyedCraft::HD,
+        DestroyedCraft::HD_VITA,
+        DestroyedCraft::HD_BLOWUP,
+        DestroyedCraft::PULSE,
+        DestroyedCraft::PURE,
     ] {
         let mut race = race_of(destroyed);
         set_player(&mut race, CraftState::Destroyed);
@@ -162,16 +162,11 @@ fn hd_moves_to_a_station_near_a_wreck_that_left_its_aim_and_pulse_stays() {
         race.core.sim.world.ships[0].physics.body.position = far;
         set_player(&mut race, CraftState::Destroyed);
         let now = race.view.destroy_camera_now().expect("cut");
-        if moves {
-            assert!((now.eye - far_station().eye).length() < 1e-3, "{now:?}");
-            assert_eq!(race.view.camera_cuts(&race.core), cuts.wrapping_add(1));
-            // The random factors are not applied on a move (row D8).
-            assert_eq!(now.fov_rate, 0.06);
-            assert_eq!(now.focus_rate, 0.4);
-        } else {
-            assert!((now.eye - near_station().eye).length() < 1e-3);
-            assert_eq!(race.view.camera_cuts(&race.core), cuts);
-        }
+        assert!((now.eye - far_station().eye).length() < 1e-3, "{now:?}");
+        assert_eq!(race.view.camera_cuts(&race.core), cuts.wrapping_add(1));
+        // The random factors are not applied on a move (row D8).
+        assert_eq!(now.fov_rate, 0.06);
+        assert_eq!(now.focus_rate, 0.4);
     }
 }
 

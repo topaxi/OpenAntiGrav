@@ -442,7 +442,7 @@ blur is stateless and smears the cut frame and the largest shake frames as it do
 (`+0x3c`), and when the craft's state-6 timer runs out; what ends the destroy camera in
 a mode that respawns the player is read only as "the craft is racing again"
 (**chosen, not measured**). The re-pick (`Camera_RepickNearSubject`) and the craft's latched
-station are read and measured below and **not ported**. The starting field's `rand(-10, 20)`
+station are read and measured below and ported. The starting field's `rand(-10, 20)`
 is unseeded in the original and drawn here from a stream of its own. Case 4 also hides the
 HUD by degrees, which this port does not.
 
@@ -533,6 +533,30 @@ measured place.
 | 08_Track_reversed | 80 | 70 | 6 | 0.295, 0.435 |
 | 11_Track_reversed | 78 | 73 | 6 | 0.080, 0.415 |
 | 12_Track_reversed | 83 | 74 | 10 | 0.435, 0.280 |
+
+#### Wired (2026-12-28)
+
+`oag_raceplay::camera_latch` latches on every tick (a replayed or quiet one too) for each
+person-flown craft, one byte a seat in `RaceSim` outside `state_hash` so that a rewind, a replay
+seek and a network correction carry it; the cut takes it over nearest aim, and
+`DestroyCamera::PULSE` has the re-pick (`repicks_beyond`). A circuit's Pure stations are not read
+(`circuit_effects`), and the PS2's are not wired, so only a PSP Pulse race has them.
+
+The census above, run again on the game itself (a craft walked round each circuit by ticks, then
+wrecked at each of 200 places and the node the camera stands on read off its eye), gives the
+original rule's figure: **328 of 6400 places blocked (5.1 %)** against 2021 (31.6 %) for nearest
+aim, with the same 2531 places where the two part. The three measured places are pinned in
+`destroy_camera_ground_truth::a_wrecked_player_is_seen_from_the_station_it_last_drove_past`, and
+frames at them match the original's station and framing (40 frames after the wreck at all three,
+and to 115 at the first).
+
+**Not compared:** the frames after the re-pick. In a headless capture of a time trial the race ends
+on the wreck and the craft stops being stepped, so ours does not slide far enough to re-pick; the
+re-pick itself is pinned by unit tests.
+
+**Not compared:** the other callers of `Camera_SetSubject`. The finish director's start takes the
+node nearest the player (four captures, `finish_camera`'s table), which is what ours does; whether the
+original's start goes through the latch there is unread.
 
 ## Applied renames
 
