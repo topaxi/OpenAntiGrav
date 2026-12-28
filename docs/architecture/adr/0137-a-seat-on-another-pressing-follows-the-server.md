@@ -34,7 +34,8 @@ compared per circuit. Sending every seat the state: costs every room the traffic
 ## Consequences
 
 - A follower costs about 1,300 to 1,540 bytes a tick.
-- Other craft on a follower's screen jump more often than between equal copies.
+- A follower's correction glide covers the AI's craft as well as people's, in drawing only;
+  without it they jump far more often than between equal copies.
 - A follower never counts a mismatch. On the four circuits of the table a player host can claim
   the other release's value and dictate the state unreported
   ([`online-lobby.md`](../../networking/online-lobby.md), "What the referee cannot police").

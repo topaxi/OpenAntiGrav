@@ -1922,17 +1922,20 @@ Trial and Speed Lap (VENOM, two seeds) without a refused state or a confirmed di
 follower sees jump, a frame,
 against a 2.00 client in the same run:
 
-| Latency | Own craft, largest (frames over 1 unit) | Others, largest (frames over 1 unit) |
-| --- | --- | --- |
-| 60 ms, same copy | 1.95 (1 of 9,723) | 1.21 (2 of 68,061) |
-| 60 ms, follower | 0.74 (0) | 4.20 (121) |
-| 150 ms, same copy | 0.60 (0) | 4.16 (4) |
-| 150 ms, follower | 0.62 (0) | 7.78 (89) |
+| Latency | Own craft, largest jump | Others, largest jump | Others: frames over 2 units, a craft and minute |
+| --- | --- | --- | --- |
+| 60 ms, same copy | 1.95 | 1.21 | 0.00 |
+| 60 ms, follower, glide on people's craft only | 0.74 | 4.20 | 1.11 |
+| 60 ms, follower | 0.74 | 1.12 | 0.00 |
+| 150 ms, same copy | 0.60 | 4.16 | 0.05 |
+| 150 ms, follower, glide on people's craft only | 0.62 | 7.78 | 1.41 |
+| 150 ms, follower | 0.62 | 0.96 | 0.00 |
 
-The own craft does not hop. Other craft jump more often than on an equal copy: 1.1 frames a
-minute an opponent move more than 2 units at 60 ms and 1.4 at 150 ms, against 0 and 0.05. The
-correction glide covers only people's craft (`Race::reconcile`), and a follower's opponents are
-corrected too.
+A copy that simulates the AI as the server does never needs to glide its craft, so the correction
+glide covered only people's (`Race::reconcile`). A follower's AI craft are moved by the state it
+takes, so there the glide covers them too, drawing only, with the same cut-off
+(`correction::SNAP_DISTANCE`) for a put-back or a wreck. Seats of a room of two titles are not
+changed.
 
 **Who follows.** A LAN host and a race on the project's own server are followed whenever the
 circuit differs. A race an online lobby gave to a player host is followed only when the host's

@@ -65,7 +65,7 @@ sort_fields! {
         wreck_fx, light_flashes, shockwaves, absorb_bursts, absorb_started, absorb_overlay, absorb_shell, quake_fx,
     ],
     live: [
-        rig, transit_seats, poses, correction, correction_smoothing,
+        rig, transit_seats, poses, correction, correction_smoothing, correction_every_craft,
         hull_shake, hull_shake_law, hull_draw_factor, hull_shake_on, camera_shake_on,
         lap_voices_on, end_session_asked,
         score_popup_style, player_tags_on, track_sections, camera_override, fov_override, capture_hud,

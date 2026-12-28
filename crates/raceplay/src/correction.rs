@@ -96,8 +96,10 @@ impl Race {
             // glides with the camera: `camera_target` carries the same offset, so the
             // hull stays where its own chase camera frames it (offsetting the hull
             // alone drew it off the camera's centre for the length of the glide).
+            // A copy that takes the server's state has the AI's craft moved by it too.
             let remote = self.core.sim.world.controllers[slot] == oag_gameplay::Controller::Remote
-                || self.core.outcome.seat == Some(slot);
+                || self.core.outcome.seat == Some(slot)
+                || self.view.correction_every_craft;
             // **A hit the client had not predicted is drawn where it lands**: the own
             // craft's input is known exactly, so what moves it in a correction is an
             // interaction, and a hit that first shows here (shield lost) must not be
@@ -127,6 +129,12 @@ impl Race {
         if !on {
             self.view.correction = [Vec3::ZERO; MAX_SHIPS];
         }
+    }
+
+    /// Whether the glide covers the AI's craft as well as people's. Off where this copy
+    /// simulates them as the server does.
+    pub fn set_correction_every_craft(&mut self, on: bool) {
+        self.view.correction_every_craft = on;
     }
 
     /// How far `slot`'s craft is drawn from where the simulation has it, in world

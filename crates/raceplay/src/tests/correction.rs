@@ -388,3 +388,35 @@ fn a_hit_seen_in_a_correction_shakes_once() {
         "the same loss is not a new hit"
     );
 }
+
+/// The AI's craft glide on a copy that takes the server's state, and nowhere else; a put-back
+/// is drawn where it lands there too, and the simulation is the same either way.
+#[test]
+fn an_ai_craft_glides_only_where_the_state_is_taken_and_never_over_a_put_back() {
+    let run = |every_craft: bool, put_back: f32| {
+        let Scene {
+            sc,
+            mut client,
+            mut authoritative,
+        } = scene();
+        authoritative.world.controllers[1] = oag_gameplay::Controller::Ai;
+        client.set_correction_every_craft(every_craft);
+        client.core.sim.world.ships[1].physics.body.position.x += put_back;
+        let truth = (START..START + WINDOW).map(|t| sc.truth(t));
+        let reconciled = client.reconcile(&authoritative, truth);
+        (
+            reconciled.pops[1],
+            client.correction_offset_of(1),
+            client.core.sim.state_hash(),
+        )
+    };
+    let (pop, offset, hash) = run(true, 3.0);
+    assert!(pop > 0.5 && pop < crate::correction::SNAP_DISTANCE, "{pop}");
+    assert!((offset.length() - pop).abs() < 1.0e-3, "{offset:?}");
+    let (same_pop, none, same_hash) = run(false, 3.0);
+    assert_eq!((same_pop, none), (pop, Vec3::ZERO));
+    assert_eq!(same_hash, hash, "drawing only");
+    let (far, snapped, _) = run(true, 3.0 * crate::correction::SNAP_DISTANCE);
+    assert!(far > crate::correction::SNAP_DISTANCE, "{far}");
+    assert_eq!(snapped, Vec3::ZERO);
+}

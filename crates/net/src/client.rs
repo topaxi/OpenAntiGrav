@@ -605,6 +605,7 @@ impl Client {
         race.core.ensure_speed_plans();
         let people = usize::from(welcome.params.people);
         race.set_seat(Some(welcome.seat));
+        race.set_correction_every_craft(self.other_circuit);
         self.confirmed = Some(race.snapshot_sim());
         self.confirmed_tick = u32::try_from(race.core.sim.world.tick).unwrap_or(0);
         self.confirmed_edges = vec![Input::new(); people];

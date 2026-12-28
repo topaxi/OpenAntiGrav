@@ -412,10 +412,8 @@ fn race_both(params: &RaceParams, one_way_ms: u64, cap: u32) -> Option<Ran> {
 
 /// Both players finish `track` together: the 1.04 one takes the server's state, the 2.00 one
 /// is sent none of it.
-fn the_other_pressing_finishes(track: &str) {
-    let Some(ran) = race_both(&params(track), 30, 36_000) else {
-        return;
-    };
+fn the_other_pressing_finishes(track: &str) -> Option<Ran> {
+    let ran = race_both(&params(track), 30, 36_000)?;
     assert!(ran.finished, "nobody finished in {} ticks", ran.ticks);
     assert_eq!(ran.follows, [false, true]);
     assert_eq!(ran.states_sent[0], 0, "an equal copy is sent no state");
@@ -425,6 +423,7 @@ fn the_other_pressing_finishes(track: &str) {
         [0, 0],
         "no mismatch counted, so nothing to report a host for"
     );
+    Some(ran)
 }
 
 #[test]
@@ -442,7 +441,17 @@ fn both_pressings_finish_blue_ridge_together() {
 #[test]
 #[ignore = "needs data/images"]
 fn both_pressings_finish_sebenco_climb_together() {
-    the_other_pressing_finishes(SEBENCO);
+    let Some(ran) = the_other_pressing_finishes(SEBENCO) else {
+        return;
+    };
+    // The road differs most here, so the follower's opponents are corrected all race: they
+    // glide, none of them jumps.
+    let jumped = ran.jumps[1]
+        .others
+        .iter()
+        .filter(|&&jump| jump > 2.0)
+        .count();
+    assert_eq!(jumped, 0, "an opponent jumped on the follower's screen");
 }
 
 /// Zone flies the disc's own Zone circuits whatever the track asked for, and the two pressings
