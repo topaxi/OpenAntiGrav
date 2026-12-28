@@ -99,3 +99,6 @@ pub fn is_current(menu: &Menu, pool: &Pool) -> bool {
     };
     menu.expanded_settings(TEMPLATE) == wanted
 }
+
+#[cfg(test)]
+mod tests;

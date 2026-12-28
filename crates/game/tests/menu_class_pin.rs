@@ -88,3 +88,16 @@ fn the_boot_trim_words_on_and_off_as_the_disc_does() {
     );
     assert_eq!(pause_values(&disc), ["Ein", "Aus"]);
 }
+
+/// HUD STYLE's list is supplied from the title, outside the tree.
+#[test]
+fn the_hud_style_off_is_the_discs_word() {
+    let mut strings = oag_ui::strings::project_table(Some("German"));
+    strings.merge(
+        [("FE_OFF".to_string(), "Aus".to_string())]
+            .into_iter()
+            .collect(),
+    );
+    let choices = oag_ui::menu::hud_style_choices(oag_hd::TITLE, &strings, |_| true);
+    assert_eq!(choices.last().map(|c| c.label.as_str()), Some("Aus"));
+}
