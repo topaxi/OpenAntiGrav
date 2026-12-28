@@ -144,6 +144,7 @@ fn pures_three_cups_decode_and_hold_their_draw_in() {
         );
     }
     cup_is_as_large_as_the_originals(&cups[0].mesh, results, shell.space);
+    cups_draw_their_flash(cups);
 }
 
 /// The gold cup's width and height, in units of the page, at four turn angles of the original,
@@ -186,5 +187,27 @@ fn cup_is_as_large_as_the_originals(
             (ours_wide - width).abs() < 2.0 && (ours_tall - height).abs() < 2.0,
             "at {yaw} degrees ours is {ours_wide:.1}x{ours_tall:.1}, the original {width}x{height}"
         );
+    }
+}
+
+/// The preview the results page draws each cup with carries the environment pass.
+fn cups_draw_their_flash(cups: Vec<oag_game::endrace::Trophy>) {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        return;
+    };
+    let descriptor = oag_mesh_render::mesh_render::device_descriptor("pure cup", &adapter);
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&descriptor)).expect("a device for the cup");
+    for cup in cups {
+        let preview = oag_game::endrace::pure_cup_preview(
+            &device,
+            &queue,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+            oag_mesh_render::mesh_render::Anisotropy::default(),
+            cup.mesh,
+        )
+        .expect("the cup's preview builds");
+        assert!(preview.draws_shine(), "{:?} flashes", cup.medal);
     }
 }

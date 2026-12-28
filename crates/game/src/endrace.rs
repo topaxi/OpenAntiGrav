@@ -162,6 +162,24 @@ pub fn load_pure_trophies(archives: &mut oag_assets::Archives, results: &Layout)
     trophies
 }
 
+/// The preview of one of Pure's cups: its own pass and the environment map added over it, which
+/// is its flash when it faces the player (`docs/formats/pure-campaign.md`, "The cup's camera and
+/// size").
+///
+/// # Errors
+///
+/// Propagates the pipeline-build errors of either pass.
+pub fn pure_cup_preview(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    format: wgpu::TextureFormat,
+    anisotropy: oag_mesh_render::mesh_render::Anisotropy,
+    mesh: oag_mesh::mesh::Model,
+) -> Result<crate::preview::Preview> {
+    crate::preview::Preview::new(device, queue, format, anisotropy, mesh)?
+        .with_hull_shine(device, queue, format, anisotropy, None)
+}
+
 /// The dialect `title`'s race-ending file is written in, off its own
 /// [`oag_title::FrontEnd::endrace_style`] - what [`load`] and its callers
 /// dispatch on instead of asking which title this is.
