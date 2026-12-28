@@ -64,6 +64,12 @@ impl HullRig {
         })
     }
 
+    /// [`Self::from_track`] of a `track.vex` file, `None` too where it will not parse.
+    #[must_use]
+    pub fn from_vex(data: &[u8]) -> Option<Self> {
+        Self::from_track(data, &vex::nodes(data).ok()?)
+    }
+
     /// How many of the circuit's directional lights are on.
     #[must_use]
     pub fn directionals(&self) -> usize {

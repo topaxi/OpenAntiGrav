@@ -12,7 +12,6 @@ use n3ds_drive::gantry::card_model;
 use oag_assets::Archives;
 use oag_mesh::gantry;
 use oag_raceplay::Race;
-use oag_raceplay::craft_light::HullRig;
 use oag_raceplay::gantry::{
     BoardTracker, Clock, PULSE_LAP_WINDOWS, PanelCull, panel_cull, race_clock,
 };
@@ -49,17 +48,6 @@ pub fn circuit(
         .read_name(track)
         .map_err(|e| e.to_string())?;
     let mut circuit = disc::Circuit::from_vex(&data, false)?;
-    circuit.rig = oag_vex::vex::nodes(&data)
-        .ok()
-        .and_then(|nodes| HullRig::from_track(&data, &nodes));
-    say(match &circuit.rig {
-        Some(rig) => alloc::format!(
-            "craft lights: {} directional(s), {} point and spot lights",
-            rig.directionals(),
-            rig.points.len()
-        ),
-        None => "craft lights: none authored, craft stay the bare grey".into(),
-    });
     say(match &circuit.sets {
         Some(sets) => alloc::format!(
             "visibility sets: {} sections, {} swap pairs, {} ms",

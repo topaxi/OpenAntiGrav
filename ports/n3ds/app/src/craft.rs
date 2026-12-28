@@ -1,19 +1,19 @@
 //! One craft as a frame shows it: under the circuit's lights (`light`), its airbrake flaps
 //! swung by the desktop's own law (`oag_raceplay::airbrake_flaps`).
 
-use oag_console_pack::moving::Rig;
 use oag_core::math::Mat4;
 use oag_raceplay::Race;
+use oag_raceplay::craft_light::HullRig;
 
 use crate::gpu;
 use crate::light;
 use crate::scene::Scene;
 
 pub struct Craft<'a> {
-    pub rig: Option<&'a Rig>,
+    pub rig: Option<&'a HullRig>,
     pub race: &'a Race,
     pub slot: usize,
-    /// [`light::located`]'s answer for this slot.
+    /// [`oag_raceplay::craft_light::located`]'s answer for this slot.
     pub before: Option<usize>,
     pub model: Mat4,
     /// The flaps' levels (`0..=100`, left then right) and the angle of a full one.

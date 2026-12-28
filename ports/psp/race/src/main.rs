@@ -919,7 +919,7 @@ impl Picture {
                     false => [0.0; 2],
                 };
                 let swing = hull.swing(levels, race.flap_amount());
-                let light = self.disc.rig.as_ref().map(|rig| {
+                let light = session.field.lights.as_ref().map(|rig| {
                     let at = place.w_axis.truncate();
                     let core = &session.field.race.core;
                     let before = session.located[slot];

@@ -8,6 +8,7 @@ use oag_mesh::craft_shadow::{
     Cast, FADE_REACH, HullScratch, Placement, hull_corners, hull_triangles_with,
 };
 use oag_mesh::mesh::GpuVertex;
+use oag_raceplay::craft_light::HullRig;
 use oag_raceplay::tournament::Progress;
 use oag_raceplay::{Options, Race, ViewSetup};
 use oag_vex::shadow_occluder::Occluder;
@@ -219,6 +220,8 @@ pub struct Field {
     pub teams: Vec<String>,
     /// Each grid slot's authored shadow hull, where its ship model carries one.
     hulls: Vec<Option<Occluder>>,
+    /// The circuit's lights as a craft reads them; `None` where it authors none.
+    pub lights: Option<HullRig>,
     /// The disc's HUD for this race.
     pub hud: oag_hud::Assets,
     /// The track panel over the flight; `None` once it has faded, and where the title and
@@ -336,6 +339,15 @@ impl Field {
         race.set_hull_locators(disc.title, locators);
         let filing = crate::records::Filing::new(disc.title, choice, &circuit);
         let mut report = loaded.report;
+        let lights = HullRig::from_vex(&loaded.track_blob);
+        report.push(match &lights {
+            Some(rig) => format!(
+                "craft lights: {} directional(s), {} point and spot lights",
+                rig.directionals(),
+                rig.points.len()
+            ),
+            None => "craft lights: the circuit authors none".into(),
+        });
         let hud = oag_raceplay::race_hud(&mut disc.archives, disc.title, &options, &mut report);
         race.set_destroy_camera(
             disc.title,
@@ -372,6 +384,7 @@ impl Field {
             fov: Default::default(),
             hulls,
             slot_hulls,
+            lights,
             race,
             teams,
             report,

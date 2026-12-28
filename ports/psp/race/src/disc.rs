@@ -12,7 +12,7 @@ use oag_mesh::mesh::{
     AnimNode, LodGroups, REFERENCE_FOV_DEGREES, collect_anim_nodes, compose_anim_nodes_where,
 };
 use oag_mesh::pvs::TrackSets;
-use oag_raceplay::craft_light::{CraftLight, HullRig};
+use oag_raceplay::craft_light::CraftLight;
 use oag_vex::vex;
 use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
 
@@ -220,9 +220,6 @@ pub struct Circuit {
     /// The pieces that are part of a weapon pad, apart from the others: a walk of
     /// [`Circuit::pieces`] costs more than the pads' colours.
     pad_pieces: Vec<usize>,
-    /// The circuit's lights as a craft reads them; `None` for a craft model, and where it
-    /// authors none.
-    pub rig: Option<HullRig>,
     /// Whether the race hands weapons out, which is when its weapon pads are drawn.
     pads_shown: bool,
     /// Each texture transform now: scale, then offset.
@@ -266,7 +263,6 @@ impl Circuit {
             sky: Vec::new(),
             vertices: 0,
             far: None,
-            rig: None,
             hinges: [Mat4::IDENTITY; 2],
             nodes: Vec::new(),
             scrolls: Vec::new(),
@@ -663,7 +659,6 @@ impl Circuit {
             .filter_map(|(i, p)| p.pad.is_some().then_some(i))
             .collect();
         let mut circuit = Self {
-            rig: None,
             file: Aligned::new(data),
             textures,
             card: None,

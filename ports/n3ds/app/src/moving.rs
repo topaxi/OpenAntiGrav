@@ -17,7 +17,6 @@ pub struct Moving {
     queue: Vec<plain::Queue>,
     pads: Vec<(u16, u16)>,
     pub card: plain::Card,
-    pub rig: Option<plain::Rig>,
     /// Where each node stands now.
     pub worlds: Vec<Mat4>,
     /// Each track's texture coordinates now: scale, then offset, in the pack's flipped `t`.
@@ -96,7 +95,6 @@ impl Moving {
             queue: from.queue,
             card: from.card,
             pads: from.pads,
-            rig: from.rig,
         })
     }
 
