@@ -222,6 +222,24 @@ fn the_end_pages_exit_returns_to_the_map_on_the_raced_event() {
     assert!(ended.contains("Touch(Confirm)"), "{log}");
 }
 
+/// The map's first event is a race, whatever the RACE page's mode is (a fresh profile's is
+/// Time Trial): the state log names the mode the race runs.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_state_log_names_the_mode_of_the_event_raced() {
+    let Some(source) = vita() else { return };
+    Profile::new("campaign-mode-named").drive_logged(
+        &source,
+        false,
+        &format!(
+            "{TO_MAP}
+             press cross; until event_card=0 within 600; press cross
+             until stage=race within 6000
+             expect race.mode=single_race"
+        ),
+    );
+}
+
 /// An event that carries the profile over rank 1 (30,000 XP) opens a craft, so the exit lands
 /// on its unlock card, and the card's tick on the map. Fails if the profile is not kept from
 /// before the race or the cards are not shown.
