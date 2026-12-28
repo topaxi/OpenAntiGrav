@@ -3,6 +3,7 @@
 //! LAN host's lobby, raced over a lossy 100 ms link to the finish, every craft where the server
 //! has it, then each client's replay of it played back. And the joins that stay refused.
 
+use crate::pressings_ground_truth::Jumps;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -125,7 +126,18 @@ fn apart(a: &Places, b: &Places) -> f32 {
 
 /// `from` hosts, and both titles race it over 100 ms with one datagram in fifty lost.
 fn both_race_to_the_finish(from: usize, mode: &str) {
-    let Some(sources) = sources() else { return };
+    let conditions = Conditions {
+        one_way: web_time::Duration::from_millis(50),
+        loss: 0.02,
+        ..Conditions::default()
+    };
+    both_race(from, mode, conditions);
+}
+
+/// [`both_race_to_the_finish`] over `conditions`: what each client drew jumping, the host's
+/// title first.
+fn both_race(from: usize, mode: &str, conditions: Conditions) -> Option<[Jumps; 2]> {
+    let sources = sources()?;
     let mut config = hosting(&sources[from], "sebenco_climb/track.vex");
     config.params.mode = mode.into();
     if mode == "zone_battle" {
@@ -142,11 +154,6 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
             let title = sources[at].0;
             let (joiner, host) = Loopback::pair();
             lobby.join(Box::new(host));
-            let conditions = Conditions {
-                one_way: web_time::Duration::from_millis(50),
-                loss: 0.02,
-                ..Conditions::default()
-            };
             let link: Box<dyn Link> = Box::new(Shim::with_clock(joiner, conditions, clock.clone()));
             let pick = Pick {
                 team: if at == 0 { "Assegai" } else { "Triakis_c1" },
@@ -198,6 +205,7 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
     }
     host.start(0);
     let mut totals = [Stats::default(); 2];
+    let mut jumps: [Jumps; 2] = Default::default();
     let mut bytes = 0;
     let mut states = BTreeMap::new();
     while !host.finished() {
@@ -217,9 +225,12 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
         let state = sim.server_state();
         bytes += state.len();
         states.insert(sim.world.tick, state);
-        for ((client, race, pilot), total) in clients.iter_mut().zip(&mut totals) {
+        for (seat, ((client, race, pilot), total)) in
+            clients.iter_mut().zip(&mut totals).enumerate()
+        {
             let own = pilot(client, race);
             client.step(race, &own);
+            jumps[seat].frame(race, seat);
             let stats = client.take_stats();
             total.states_adopted += stats.states_adopted;
             total.hash_mismatches += stats.hash_mismatches;
@@ -319,6 +330,54 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
             states: &states,
             hosts_title: n == 0,
         });
+    }
+    Some(jumps)
+}
+
+/// Every client of a room of two titles takes the server's state, so its opponents are
+/// corrected all race: they glide, and none of them jumps far.
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn a_room_of_two_titles_glides_the_opponents() {
+    let conditions = Conditions {
+        one_way: web_time::Duration::from_millis(75),
+        ..Conditions::default()
+    };
+    let Some(jumps) = both_race(0, "single_race", conditions) else {
+        return;
+    };
+    for (name, jumps) in ["HD/Fury", "2048"].iter().zip(jumps) {
+        let largest = jumps.others.iter().copied().fold(0.0, f32::max);
+        assert!(
+            largest < 4.0,
+            "an opponent jumped {largest} units on the {name} screen"
+        );
+    }
+}
+
+/// Prints what each client of a room of two titles draws jumping, a craft a frame.
+/// `OAG_SWEEP=1`.
+#[test]
+#[ignore = "a measurement; OAG_SWEEP=1"]
+fn measure_what_a_room_of_two_titles_sees_jump() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
+    for round_trip in [60, 150] {
+        let conditions = Conditions {
+            one_way: web_time::Duration::from_millis(round_trip / 2),
+            ..Conditions::default()
+        };
+        let Some(jumps) = both_race(0, "single_race", conditions) else {
+            return;
+        };
+        for (name, jumps) in ["HD/Fury (hosts)", "2048"].iter().zip(jumps) {
+            println!(
+                "{round_trip} ms, {name}:\n   own craft {}\n   others    {}",
+                Jumps::told(jumps.own),
+                Jumps::told(jumps.others),
+            );
+        }
     }
 }
 

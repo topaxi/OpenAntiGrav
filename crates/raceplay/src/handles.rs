@@ -110,6 +110,11 @@ impl EffectHandles {
         &self.shaders
     }
 
+    #[cfg(feature = "view")]
+    pub(crate) fn shaders_mut(&mut self) -> &mut crate::extension_shaders::ModShaders {
+        &mut self.shaders
+    }
+
     /// Plays `effect` on `trigger` in place of what the title's own table names (a mod's
     /// takeover). `None` leaves the trigger as it was.
     #[must_use]

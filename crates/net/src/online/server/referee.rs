@@ -523,7 +523,7 @@ impl Server {
                 // loads races in the lobby's process, so the misses are its own.
                 let _ = oag_assets::record::take_misses();
                 let verdict = match load(&params) {
-                    Ok(mut race) => crate::fair::judge(&mut race, &proof, deadline),
+                    Ok(mut race) => crate::fair::judge(&mut race, &params, &proof, deadline),
                     Err(e) => {
                         Verdict::NotCheckable(format!("the lobby cannot load the race: {e:#}"))
                     }

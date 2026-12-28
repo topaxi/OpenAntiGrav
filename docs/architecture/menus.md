@@ -89,6 +89,19 @@ room ends at its row's left step arrow; on a row that draws none (disabled, or a
 ends half a row short of the value, or at the value column's edge with no value. Only the rows'
 own text is clipped: the focused row's help line, drawn between rows, keeps its width.
 
+**The cut edge fades out** (2026-12-28), over about one and a half glyphs of the line
+(chosen), so a player sees that the text goes on: the cut end of a row standing still, and
+each edge with text hidden beyond it while it scrolls. Text that fits has no fade. The renderer
+does it on the CPU for the clips a marquee sets (`Renderer::set_clips`, rows and the Ship
+Select credit line), by cutting the glyphs in the fade into strips of their own alpha
+(`oag_ui::quads::fade`); no pass or shader is added, and the footer ticker and the track
+panel's wipe stay hard. A too-long value on an unselected bare-text row is clipped and shows
+its end, where the scroll finishes, so it fades the same way.
+
+On Pulse's GRAPHICS page ANISOTROPIC FILTERING is one letter wider than its room in English,
+so it holds, slides to the final letter and holds. The German and French labels fit there, as
+the English one does on Pure, HD/Fury, 2048 and Omega.
+
 The live menus and `--menu-page` both go through `oag_ui_screens::marquee::apply_page`, so a
 still shows the clips a player sees. `--menu-picker-seconds` is how long the focused row has
 been held (none: at rest).

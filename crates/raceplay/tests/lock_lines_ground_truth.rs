@@ -25,6 +25,10 @@ impl Disc {
     }
 
     fn at(path: std::path::PathBuf, title: &'static Title) -> Option<Self> {
+        Self::speaking(path, title, "English")
+    }
+
+    fn speaking(path: std::path::PathBuf, title: &'static Title, language: &str) -> Option<Self> {
         let source = path.to_str().expect("a path");
         let mut archives = oag_assets::Archives::open(source, title).expect("the disc");
         let mut names = vec![title.plugin_definition];
@@ -54,7 +58,7 @@ impl Disc {
         let strings = oag_ui::language::load::load_strings(
             &mut archives,
             &languages,
-            Some("English"),
+            Some(language),
             &mut report,
         );
         Some(Self {
@@ -124,7 +128,7 @@ fn pure_circuits_say_their_own_rows() {
             ("Sinucit", "WIN A MEDAL IN THE ALPHA TOURNAMENT AT VENOM"),
             ("Karbonis", "WIN 10 GOLD MEDALS"),
             ("Mandrashee", "WIN 60 GOLD MEDALS"),
-            ("Zone 2", "WIN BRONZE ON PRO TOZO"),
+            ("Zone 2", "WIN A MEDAL ON PRO TOZO"),
             ("Zone 3", "WIN SILVER ON MALLAVOL"),
             ("Zone 4", "WIN GOLD ON CORIDON 12"),
         ] {
@@ -154,5 +158,59 @@ fn hd_2048_and_omega_lock_no_circuit() {
             continue;
         };
         assert_eq!(disc.fresh(), Vec::new(), "{}", title.name);
+    }
+}
+
+/// Our sentences around the disc's own grid and cup names, in the languages it ships: the longest
+/// line of each game, which is also the one a layout has to hold.
+#[test]
+#[ignore = "needs the Pulse and Pure EU disc images"]
+fn the_longest_lines_read_right_in_german_and_french() {
+    for (image, title, language, id, line) in [
+        (
+            "pulse-psp-eu.chd",
+            oag_pulse::TITLE,
+            "German",
+            "23_Track",
+            "HOLE 28 PUNKTE IN SERIE 11",
+        ),
+        (
+            "pulse-psp-eu.chd",
+            oag_pulse::TITLE,
+            "French",
+            "23_Track",
+            "28 POINTS DANS LA GRILLE 11",
+        ),
+        (
+            "pure-psp-eu.chd",
+            oag_pure::TITLE,
+            "German",
+            "Sinucit",
+            "HOLE EINE MEDAILLE IM ALPHA-TURNIER IN VENOM",
+        ),
+        (
+            "pure-psp-eu.chd",
+            oag_pure::TITLE,
+            "French",
+            "Sinucit",
+            "UNE MÉDAILLE AU TOURNOI ALPHA EN VENOM",
+        ),
+    ] {
+        let Some(disc) =
+            oag_testdata::image(image).and_then(|path| Disc::speaking(path, title, language))
+        else {
+            continue;
+        };
+        assert_eq!(
+            disc.line_of(id).as_deref(),
+            Some(line),
+            "{image} {language}"
+        );
+        let longest = disc
+            .fresh()
+            .iter()
+            .map(|(_, line)| line.chars().count())
+            .max();
+        assert_eq!(longest, Some(line.chars().count()), "{image} {language}");
     }
 }

@@ -1340,13 +1340,20 @@ fn sweep_what_judging_a_five_minute_hosted_race_costs_the_lobby() {
     drop(race);
     let key = oag_net::online::hostkey::PlayerKey::generate().expect("a key");
     let hash = params_hash(&params);
-    let mut chain = Chain::new(&hash, fingerprint);
+    let circuit = oag_net::race::load(&params, &source)
+        .expect("loads")
+        .0
+        .core
+        .sim
+        .circuit_hash();
+    let mut chain = Chain::new(&hash, fingerprint, circuit);
     for record in &records {
         chain.push(record);
     }
     let proof = Proof {
         claim: Claim::Desync,
         fingerprint,
+        circuit,
         checkpoint: Checkpoint::sign(&key, &hash, &chain),
         records,
     };
@@ -1363,6 +1370,7 @@ fn sweep_what_judging_a_five_minute_hosted_race_costs_the_lobby() {
     let started = std::time::Instant::now();
     let verdict = judge(
         &mut race,
+        &params,
         &decoded,
         std::time::Instant::now() + std::time::Duration::from_secs(600),
     );

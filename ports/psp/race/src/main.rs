@@ -1350,7 +1350,9 @@ fn race(
         }
         if let Some(graphics) = &press.graphics {
             session.field.set_screen_size(graphics.hud_safe_area);
-            session.field.follow_camera(graphics);
+        }
+        if let Some(options) = &press.closed {
+            session.field.take_live_choices(options);
         }
         if let Some(volumes) = press.mix.clone() {
             mix = volumes;

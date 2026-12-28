@@ -270,7 +270,7 @@ OAG_RACE_SOL_CLASS = { text = "SOL EXIGE LA CLASSE A", human = false }
 OAG_LOCK_POINTS = { text = "%d POINTS DANS LA %s", human = false }
 OAG_LOCK_GOLDS = { text = "REMPORTEZ %d MÉDAILLES D'OR", human = false }
 OAG_LOCK_TOURNAMENT = { text = "UNE MÉDAILLE AU TOURNOI %s EN %s", human = false }
-OAG_LOCK_BRONZE = { text = "DÉCROCHEZ LE BRONZE SUR %s", human = false }
+OAG_LOCK_BRONZE = { text = "DÉCROCHEZ UNE MÉDAILLE SUR %s", human = false }
 OAG_LOCK_SILVER = { text = "DÉCROCHEZ L'ARGENT SUR %s", human = false }
 OAG_LOCK_GOLD = { text = "DÉCROCHEZ L'OR SUR %s", human = false }
 OAG_CUSTOM_TRACKS = { text = "PERSONNALISÉ", human = false }
@@ -314,6 +314,7 @@ OAG_DISPLAY_REAR_MARKERS = { text = "REPÈRES ARRIÈRE", human = false }
 # `MSAA`, `BOOST_FOV_KICK`, `PERFORMANCE_OVERLAY`) is under [untranslated].
 OAG_GRAPHICS_QUAKE_FX = { text = "SÉISME SOULÈVE LES VAISSEAUX", human = false }
 OAG_GRAPHICS_MINIMUM_RESOLUTION = { text = "RÉSOLUTION MINIMALE", human = false }
+OAG_GRAPHICS_MOD_SHADERS = { text = "SHADERS DES MODS", human = false }
 OAG_GRAPHICS_MOTION_BLUR = { text = "FLOU DE MOUVEMENT", human = false }
 OAG_GRAPHICS_SHADOWS = { text = "OMBRES", human = false }
 OAG_GRAPHICS_SHADOW_RESOLUTION = { text = "RÉSOLUTION DES OMBRES", human = false }

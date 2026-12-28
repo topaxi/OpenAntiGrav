@@ -15,7 +15,13 @@ fn frame(list: &[Draw]) -> Option<Vec<u8>> {
 
 /// [`frame`] over a sprite sheet of the caller's.
 fn frame_with(list: &[Draw], sheet: &oag_hud::sprite::Sheet) -> Option<Vec<u8>> {
-    frame_pass(list, sheet, None, GlowOffset::Original)
+    frame_pass(list, sheet, None, GlowOffset::Original, Vec::new())
+}
+
+/// [`frame`] with the clips a marquee hands the renderer.
+pub(super) fn frame_clipped(list: &[Draw], clips: Vec<(usize, f32, f32)>) -> Option<Vec<u8>> {
+    let sheet = oag_hud::sprite::Sheet::default();
+    frame_pass(list, &sheet, None, GlowOffset::Original, clips)
 }
 
 /// [`frame_with`], drawn as a `LoadOp::Load` pass over the target when `over_scene` is
@@ -25,6 +31,7 @@ fn frame_pass(
     sheet: &oag_hud::sprite::Sheet,
     over_scene: Option<bool>,
     offset: GlowOffset,
+    clips: Vec<(usize, f32, f32)>,
 ) -> Option<Vec<u8>> {
     let instance = wgpu::Instance::default();
     let adapter = oag_gpu::test_adapter::request(&instance)?;
@@ -33,6 +40,7 @@ fn frame_pass(
     let mut renderer = Renderer::new(&device, &queue, format, None, Atlas::build(), sheet)
         .expect("the ui pipeline");
     renderer.set_glow_offset(offset);
+    renderer.set_clips(clips);
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("glow test"),
         size: wgpu::Extent3d {
@@ -157,8 +165,8 @@ fn a_load_pass_blooms_its_stamps_only_when_the_renderer_is_told_to() {
     let sheet = oag_hud::sprite::Sheet::default();
     let list = white_square(Some(200));
     let (Some(on), Some(off)) = (
-        frame_pass(&list, &sheet, Some(true), GlowOffset::Original),
-        frame_pass(&list, &sheet, Some(false), GlowOffset::Original),
+        frame_pass(&list, &sheet, Some(true), GlowOffset::Original, Vec::new()),
+        frame_pass(&list, &sheet, Some(false), GlowOffset::Original, Vec::new()),
     ) else {
         eprintln!("no GPU adapter: skipping");
         return;
@@ -423,8 +431,8 @@ fn the_glow_offset_moves_the_ps2_front_ends_glow() {
     let sheet = half_transparent_sheet();
     let list = half_sprite_list(Draw::GlowTexel);
     let (Some(original), Some(centred)) = (
-        frame_pass(&list, &sheet, None, GlowOffset::Original),
-        frame_pass(&list, &sheet, None, GlowOffset::Centred),
+        frame_pass(&list, &sheet, None, GlowOffset::Original, Vec::new()),
+        frame_pass(&list, &sheet, None, GlowOffset::Centred, Vec::new()),
     ) else {
         eprintln!("no GPU adapter: skipping");
         return;

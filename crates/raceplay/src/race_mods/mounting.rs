@@ -539,4 +539,27 @@ mod tests {
         assert!(module.has_texture_file());
         assert!(!changes_a_sim(&module) && !changes_a_race(&module));
     }
+
+    /// A shader is drawn only: it makes no mod one a room lists for it, and it is no part of the
+    /// content a network race or a replay compares (`[mod]` identity of a track mod is its
+    /// `tracks/`, as without a shader).
+    #[test]
+    fn a_shader_changes_no_race_and_no_content_hash() {
+        let dir = oag_testdata::scratch::dir("mounting-shader");
+        std::fs::create_dir_all(dir.join("fx")).unwrap();
+        std::fs::write(
+            dir.join("oag-mod.toml"),
+            "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n\
+             [mod]\nid = \"test.shaded\"\nname = \"Shaded\"\nversion = \"1.0.0\"\nauthors = [\"test\"]\nlicense = \"MIT\"\ndescription = \"shaded\"\n\
+             [shaders]\nwindow = \"fx/window.wgsl\"\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("fx/window.wgsl"), "// one").unwrap();
+        let before = oag_mod::Mod::open(&dir).expect("a mod");
+        assert!(!changes_a_sim(&before) && !changes_a_race(&before));
+        let hash = content_hash(&before);
+        std::fs::write(dir.join("fx/window.wgsl"), "// two, longer").unwrap();
+        let after = oag_mod::Mod::open(&dir).expect("a mod");
+        assert_eq!(content_hash(&after), hash);
+    }
 }

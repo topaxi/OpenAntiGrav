@@ -1,8 +1,8 @@
-//! Omega's glowing weapon bodies: which of the eight unlit glow programs a `.rcsmaterial` holds.
+//! Omega's glowing weapon bodies: which of the unlit glow programs a `.rcsmaterial` holds.
 //!
 //! The Plasma bolt's head, the LeachBeam's and the Missile's ball, the Bomb's fireball, shockwaves,
-//! bloom disc and halo, and the Plasma explosion's ring and halo each have a pixel program of their
-//! own. A program is recognised by what it computes: the constants it declares besides the fog's,
+//! bloom disc and halo, the Plasma explosion's ring and halo and the Missile explosion's core, rays
+//! and rings each have a pixel program of their own. A program is recognised by what it computes: the constants it declares besides the fog's,
 //! how often it samples its one picture, and the numbers it multiplies by. Each one's arithmetic is
 //! on `docs/rendering/hd-unlit-programs.md`, "The weapon glows on Omega".
 //!
@@ -41,6 +41,13 @@ pub enum WeaponGlow {
     PlasmaRing,
     /// `HD_plasmahalo_GLOW`: the Plasma explosion's halo.
     PlasmaHalo,
+    /// `HD_Missile_Explosion_Core_GLOW`: the Missile explosion's core.
+    MissileCore,
+    /// `HD_Missile_Explosion_Lightrays_GLOW` in `Data/Weapons2048`: its rays and its bloom disc.
+    /// The file of that name in `Data/Weapons` lost its colour to the patch and is refused.
+    MissileRays,
+    /// `HD_Missile_Explosion_Shockwaves_GLOW`: its rings.
+    MissileShock,
 }
 
 /// The fog's constants, which every fogged program declares.
@@ -63,7 +70,7 @@ struct Shape {
 
 const PICTURE: &str = "Texture1Sampler";
 
-const SHAPES: [Shape; 9] = [
+const SHAPES: [Shape; 11] = [
     Shape {
         glow: WeaponGlow::PlasmaHead,
         constants: &["Constant1", "time"],
@@ -129,6 +136,21 @@ const SHAPES: [Shape; 9] = [
         literals: &[0.04, 0.1, 0.1, 0.1, 0.333_33, 0.4],
         sampler: PICTURE,
     },
+    Shape {
+        glow: WeaponGlow::MissileCore,
+        constants: &[],
+        taps: 1,
+        literals: &[],
+        sampler: PICTURE,
+    },
+    // `0.9 rim^5 + 0.1`, the rim law of the ball's program, over one picture.
+    Shape {
+        glow: WeaponGlow::MissileRays,
+        constants: &["UV_offset"],
+        taps: 1,
+        literals: &[0.1, 0.9],
+        sampler: PICTURE,
+    },
 ];
 
 /// A compiler's rounding of one literal: the printed constants above carry four or more digits.
@@ -191,6 +213,9 @@ impl Program {
                 && s.literals.len() == literals.len()
                 && s.literals.iter().zip(&literals).all(|(a, b)| same(*b, *a))
         })?;
+        // The core's alpha is times 4 by an output modifier, which is no literal: any other
+        // picture times the vertex colour has none.
+        let quadruples = || self.instructions.iter().any(|i| i.omod == 2);
         // The Missile explosion's shockwaves multiply by the same three numbers in another sum, with
         // the scroll reversed, and fade by `1 - Shockwave_scalar`; the Bomb's rings subtract nothing.
         let fades = || {
@@ -199,26 +224,29 @@ impl Program {
                 .any(|i| i.name.is_some_and(|n| n.starts_with("v_sub")))
         };
         match shape.glow {
-            WeaponGlow::Ramp(_) if moved_before_tap() => None,
-            WeaponGlow::BombShock if fades() => None,
+            WeaponGlow::Ramp(_) | WeaponGlow::MissileRays if moved_before_tap() => None,
+            WeaponGlow::BombShock if fades() => Some(WeaponGlow::MissileShock),
+            WeaponGlow::MissileCore if !quadruples() => None,
             glow => Some(glow),
         }
     }
 }
 
 /// The weapon glow of a `.rcsmaterial` file: what every fogged pixel program of it computes.
-/// `None` for a file with no such program, or with one that computes anything else.
+/// `None` for a file with no such program, or with one that computes anything else. The core's
+/// scroll is its vertex programs', so its file must hold one that declares `UV_offset`.
 #[must_use]
 pub fn weapon_glow(file: &[u8]) -> Option<WeaponGlow> {
     let mut found = None;
+    let mut vertex_scroll = false;
     for (_, program) in super::scan(file).iter() {
         let Ok(program) = program else { continue };
-        let fogged = program.stage == Stage::Pixel
-            && program
-                .reflection
-                .as_ref()
-                .is_ok_and(|r| r.constants.iter().any(|c| c.name == FOG[0]));
-        if !fogged {
+        let declares = |name: &str| {
+            let reflection = program.reflection.as_ref();
+            reflection.is_ok_and(|r| r.constants.iter().any(|c| c.name == name))
+        };
+        vertex_scroll |= program.stage == Stage::Vertex && declares("UV_offset");
+        if program.stage != Stage::Pixel || !declares(FOG[0]) {
             continue;
         }
         let read = program.weapon_glow()?;
@@ -227,5 +255,5 @@ pub fn weapon_glow(file: &[u8]) -> Option<WeaponGlow> {
         }
         found = Some(read);
     }
-    found
+    found.filter(|glow| *glow != WeaponGlow::MissileCore || vertex_scroll)
 }

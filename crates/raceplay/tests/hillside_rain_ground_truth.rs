@@ -27,6 +27,7 @@ fn hillside_rain() -> Option<(race::extensions::Source, std::path::PathBuf)> {
     let manifest = oag_testdata::exact(&format!("{MOD}/oag-mod.toml"))?;
     let module = oag_mod::Mod::open(manifest.parent().unwrap()).expect("the example mod opens");
     let extension = module.manifest.extension.clone().expect("[extension]");
+    assert!(!extension.simulation, "Hillside only changes the picture");
     let track = extension.track.expect("an [extension.track] module");
     let wasm = module.read(&track.module).unwrap().expect("the module");
     let file = module.local_path(&track.track).expect("a folder mod");
@@ -39,7 +40,7 @@ fn hillside_rain() -> Option<(race::extensions::Source, std::path::PathBuf)> {
         memory_pages: extension.memory_pages,
         state_bytes: extension.state_bytes,
         drives_ai_pickup: false,
-        scope: race::extensions::Scope::Track(Some(file.clone())),
+        scope: race::extensions::Scope::Picture(Some(file.clone())),
         read: Arc::new(move || Ok(wasm.clone())),
         strings: Arc::new(|_| Default::default()),
         icons: Vec::new(),
@@ -81,25 +82,38 @@ fn options(
 }
 
 /// What the weather holds after `ticks`: raining, drops alive in the air and on the
-/// glass, the wet road, drops the enhanced splashes can find, the modded flag.
+/// glass, the wet road, drops the enhanced splashes can find, whether the module loaded
+/// without a fault, the sky it asked for and the race's hash. The race is never MODDED.
 fn weather(
     options: race::Options,
     ticks: u32,
-) -> (bool, usize, usize, f32, usize, bool, race::extensions::Sky) {
+) -> (
+    bool,
+    usize,
+    usize,
+    f32,
+    usize,
+    bool,
+    race::extensions::Sky,
+    u64,
+) {
     let loaded = race::load(&options).expect("loading the race");
     let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
     for _ in 0..ticks {
         race.tick(&PlayerInputs::none());
     }
+    assert!(!race.core.sim.is_modded(), "a picture-only module");
     let weather = race.scenery_fx().weather();
+    let reports = race.core.sim.extension_reports();
     (
         weather.is_driven_active(),
         weather.pool().alive_count(),
         weather.lens().alive_count(),
         weather.wet_road(),
         weather.drop_segments().len(),
-        race.core.sim.is_modded(),
+        !reports.is_empty() && reports.iter().all(|r| r.faulted.is_none()),
         race.core.sim.extension_sky(),
+        race.core.sim.state_hash(),
     )
 }
 
@@ -120,8 +134,11 @@ fn the_final_lap_rains_the_host_titles_own_rain_and_an_earlier_lap_does_not() {
     );
     // One lap: every racing craft is on its final lap from the green flag.
     let late = weather(options(1, Some(&file), vec![source]).unwrap(), 900);
+    let dry = weather(options(1, Some(&file), Vec::new()).unwrap(), 900);
     println!("final lap: {late:?}");
-    let (raining, drops, glass, wet, hits, _, sky) = late;
+    let (raining, drops, glass, wet, hits, loaded, sky, hash) = late;
+    assert!(loaded, "the module ran to the end");
+    assert_eq!(hash, dry.7, "the rain changes nothing of the race");
     assert!(raining, "a craft is on its final lap");
     assert!(drops > 0, "the rain's own drops are alive in the air");
     assert!(glass > 0, "WO_RAIN_LENS's drops are on the glass");

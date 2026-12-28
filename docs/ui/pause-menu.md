@@ -708,6 +708,23 @@ rows, words, icons and boxes per mode off the disc
 the game driving the first event: START, QUIT and RESTART asking, a tap on a tile
 (`pause_menu_ground_truth::y2048_screens`).
 
+## Rows that take effect as the race goes on
+
+SIDESHIFT (`controls.scheme`), PILOT ASSIST, CAMERA VIEW, CHASE CAMERA and the field of view,
+changed on any page under a pause, are in the race from the first tick after CONTINUE, on every
+title. **This is ours**: what the original does with these rows under a pause has not been read.
+
+- One method takes them, `oag_raceplay::Race::take_live_choices`. The desktop calls it as the race
+  resumes (`Session::resume_race_holding`); both console ports call it when the pause page is taken
+  down (`n3ds_drive::field::Field::take_live_choices`).
+- Only what differs from the race changes anything, so a pause that touched nothing leaves the state
+  hash and the recording as they were.
+- SIDESHIFT and PILOT ASSIST change the simulation and are recorded as replay events
+  ([replay file](../formats/replay-file.md#events-evnt)). The camera rows change only the picture.
+- A network room fixes SIDESHIFT and PILOT ASSIST for everyone, so only the camera rows are taken
+  there. Opening the menus over a network race leaves it, so today no route reaches that case.
+- Records keep no note of either row.
+
 ## Other titles
 
 Nothing is unwired. Pure's screens share nothing with 2048's or Omega's (a `<Menu>` of entries on a band, not

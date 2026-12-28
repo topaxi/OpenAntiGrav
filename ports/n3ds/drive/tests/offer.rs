@@ -449,3 +449,33 @@ fn the_camera_rows_reach_the_race_and_a_pad_opens_the_view() {
     field.tick(InputSnapshot::default());
     assert_eq!(angle(&mut field), set);
 }
+
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn the_pause_rows_reach_the_race_that_goes_on() {
+    use oag_display::display::CameraView;
+    use oag_raceplay::front::options::Options;
+    let (image, offer) = offer_of("pulse-psp-eu.chd");
+    let mut field = Field::load(&image, &choice(&offer.first(), &offer)).expect("the race");
+    let mut options = Options::default();
+    options.apply(&mut field.race.core.sim);
+    field.load_camera(&options.graphics);
+    let untouched = field.hash();
+    field.take_live_choices(&options);
+    assert_eq!(field.hash(), untouched);
+    options.controls.scheme = "novice".to_string();
+    options.controls.pilot_assist = "extreme".to_string();
+    options.graphics.camera_view = CameraView::Internal;
+    options.graphics.fov = "125".parse().expect("a percent");
+    field.take_live_choices(&options);
+    assert_eq!(
+        field.race.core.sim.control_scheme(),
+        oag_gameplay::ControlScheme::Novice
+    );
+    assert_eq!(
+        field.race.core.sim.pilot_assist_level(),
+        oag_physics::pilot_assist::Level::Extreme
+    );
+    assert_eq!(field.race.camera_view(), CameraView::Internal);
+    assert_eq!(field.fov, options.graphics.fov);
+}

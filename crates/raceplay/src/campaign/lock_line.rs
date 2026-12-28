@@ -15,7 +15,7 @@ const WORDS: [(&str, &str); 6] = [
         "OAG_LOCK_TOURNAMENT",
         "WIN A MEDAL IN THE %s TOURNAMENT AT %s",
     ),
-    ("OAG_LOCK_BRONZE", "WIN BRONZE ON %s"),
+    ("OAG_LOCK_BRONZE", "WIN A MEDAL ON %s"),
     ("OAG_LOCK_SILVER", "WIN SILVER ON %s"),
     ("OAG_LOCK_GOLD", "WIN GOLD ON %s"),
 ];
@@ -88,7 +88,7 @@ mod tests {
             track: "Zone 1".into(),
             medal: MedalWanted::AtLeast(Medal::Bronze),
         };
-        assert_eq!(say(zone), "WIN BRONZE ON PRO TOZO");
+        assert_eq!(say(zone), "WIN A MEDAL ON PRO TOZO");
         assert_eq!(say(Lock::Other), "LOCKED");
     }
 }

@@ -242,7 +242,7 @@ OAG_RACE_SOL_CLASS = { text = "SOL EXIGE A CLASSE A", human = false }
 OAG_LOCK_POINTS = { text = "FAÇA %d PONTOS EM %s", human = false }
 OAG_LOCK_GOLDS = { text = "GANHE %d MEDALHAS DE OURO", human = false }
 OAG_LOCK_TOURNAMENT = { text = "GANHE UMA MEDALHA NO TORNEIO %s EM %s", human = false }
-OAG_LOCK_BRONZE = { text = "GANHE BRONZE EM %s", human = false }
+OAG_LOCK_BRONZE = { text = "GANHE UMA MEDALHA EM %s", human = false }
 OAG_LOCK_SILVER = { text = "GANHE PRATA EM %s", human = false }
 OAG_LOCK_GOLD = { text = "GANHE OURO EM %s", human = false }
 OAG_CUSTOM_TRACKS = { text = "PERSONALIZADO", human = false }
@@ -295,6 +295,7 @@ OAG_GRAPHICS_MINIMUM_RESOLUTION = { text = "RESOLUÇÃO MÍNIMA", human = false 
 OAG_GRAPHICS_RECONSTRUCTION = { text = "RECONSTRUÇÃO", human = false }
 OAG_GRAPHICS_UPSCALER_SHARPNESS = { text = "NITIDEZ DO UPSCALER", human = false }
 OAG_GRAPHICS_MSAA = { text = "MSAA", human = false }
+OAG_GRAPHICS_MOD_SHADERS = { text = "SHADERS DE MODS", human = false }
 OAG_GRAPHICS_MOTION_BLUR = { text = "DESFOQUE DE MOVIMENTO", human = false }
 OAG_GRAPHICS_MOTION_BLUR_RESOLUTION = { text = "RESOLUÇÃO DO DESFOQUE", human = false }
 OAG_GRAPHICS_SHADOWS = { text = "SOMBRAS", human = false }

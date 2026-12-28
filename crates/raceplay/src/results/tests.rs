@@ -127,6 +127,21 @@ fn the_places_are_a_permutation_of_the_field() {
     assert_eq!(places, (1..=8).collect::<Vec<_>>());
 }
 
+/// One of two people is destroyed and the other finishes: the race ends as a finished one,
+/// with the world running on. Nobody crossing leaves it standing.
+#[test]
+fn a_race_one_person_finished_runs_on_though_the_other_was_destroyed() {
+    let mut race = race_with_a_grid();
+    race.core.sim.world.controllers[1] = oag_gameplay::Controller::Local;
+    race.core.sim.world.race[0].finished = true;
+    race.core.sim.world.race[1].finished = true;
+    assert!(race.core.sim.finished());
+    assert!(!race.core.sim.runs_on_after_the_line());
+
+    finish(&mut race, 0, 1_000);
+    assert!(race.core.sim.runs_on_after_the_line());
+}
+
 /// With two people the race is over when both are, not when the first is: the
 /// first to cross sees the world run on (their craft the driver's) until the
 /// second does, and the board marks both of their rows.

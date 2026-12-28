@@ -113,6 +113,7 @@ lacks setting:graphics.circuit_lighting the effect is not ported yet
 lacks setting:graphics.cpu_governor fixed hardware: no display or graphics settings
 lacks setting:graphics.glow_offset fixed hardware: no display or graphics settings
 lacks setting:graphics.minimum_resolution fixed hardware: no display or graphics settings
+lacks setting:graphics.mod_shaders no mods are loaded
 lacks setting:graphics.model_detail not ported yet
 lacks setting:graphics.motion_blur fixed hardware: no display or graphics settings
 lacks setting:graphics.motion_blur_resolution fixed hardware: no display or graphics settings

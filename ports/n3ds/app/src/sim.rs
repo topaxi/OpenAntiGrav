@@ -1,5 +1,6 @@
 //! Stage 2 for a console: the shared scenario at both clocks, on screen and on the card.
 
+use n3ds_sys as _;
 use std::fs::File;
 use std::io::{BufWriter, Write as _};
 

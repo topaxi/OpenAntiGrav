@@ -282,6 +282,12 @@ pub struct State {
     /// `stage=race`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pilot_assist: Option<String>,
+    /// The control scheme the race runs (`veteran`, `novice`) and the view it is seen from
+    /// (`internal`, `close`, `far`), on `stage=race`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub control_scheme: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camera_view: Option<String>,
     /// Whether the race draws its ghost ship, on `stage=race`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ghost_visible: Option<bool>,

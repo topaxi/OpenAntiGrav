@@ -14,7 +14,7 @@
 
 use anyhow::{Context, Result};
 
-use oag_display::space::{SCREEN, Space};
+use oag_display::space::{SCREEN, Space, letterbox_in};
 use oag_ui::font::Atlas;
 #[cfg(test)]
 use oag_ui::frontend::Align;
@@ -847,10 +847,14 @@ impl Renderer {
                 segments.push((self.quads.len() as u32, rect));
             }
             // By index, not `y` - a label shares its row's `y`.
-            let bounds = clip
-                .filter(|(at, ..)| *at == index)
-                .or_else(|| clips.iter().copied().find(|(at, ..)| *at == index))
+            let single = clip.filter(|(at, ..)| *at == index);
+            // A marquee's clip fades the edges its text runs past; `clip`'s does not.
+            let marquee = single
+                .is_none()
+                .then(|| clips.iter().copied().find(|(at, ..)| *at == index))
+                .flatten()
                 .map(|(_, l, r)| (l, r));
+            let bounds = single.map(|(_, l, r)| (l, r)).or(marquee);
             // What the draw is under a page transition's or a stretch's wrapper.
             let kind = unwrapped(draw);
             let quads_before = self.quads.len();
@@ -896,8 +900,14 @@ impl Renderer {
                     video_rect = *rect;
                 }
                 _ => {
-                    if !faces!(self).push(&mut self.quads, draw, bounds) {
+                    let fade = marquee
+                        .filter(|_| matches!(kind, Draw::Text { .. } | Draw::FacedText { .. }));
+                    let whole = if fade.is_some() { None } else { bounds };
+                    if !faces!(self).push(&mut self.quads, draw, whole) {
                         continue;
+                    }
+                    if let Some(window) = fade {
+                        oag_ui::quads::fade::cut_and_fade(&mut self.quads, quads_before, window);
                     }
                     if let Draw::Sprite { rect, .. } = kind
                         && warp.as_ref().is_some_and(|w| w.columned(*rect))
@@ -1188,22 +1198,6 @@ pub fn letterbox(target: (u32, u32)) -> [f32; 2] {
     letterbox_in(target, SCREEN.0 / SCREEN.1)
 }
 
-/// [`letterbox`], for a screen that is not the PSP's shape.
-///
-/// `screen_aspect` is a **display** aspect, not a grid one - the PS2's 640x448
-/// grid is shown at the PSP's own 480/272, and fitting 640/448 into the window
-/// instead would squeeze the whole front end. See `oag_display::space::Space`.
-#[must_use]
-pub fn letterbox_in(target: (u32, u32), screen_aspect: f32) -> [f32; 2] {
-    let (width, height) = (target.0.max(1) as f32, target.1.max(1) as f32);
-    let target_aspect = width / height;
-    if target_aspect > screen_aspect {
-        [screen_aspect / target_aspect, 1.0]
-    } else {
-        [1.0, target_aspect / screen_aspect]
-    }
-}
-
 /// A window position, in the grid a stage's `Draw`s are authored in.
 ///
 /// [`letterbox_in`] and `ui.wesl`'s `to_clip` run backwards: `viewport` is
@@ -1217,7 +1211,7 @@ pub fn letterbox_in(target: (u32, u32), screen_aspect: f32) -> [f32; 2] {
 /// whole reason this is a function rather than two divisions. A title whose
 /// display aspect is not the viewport's is fitted inside it with bars, and a
 /// click in those bars maps to a grid coordinate outside `space.size` - as it
-/// should, since nothing is drawn there. `MenuStage`'s `overlay_rect` is the
+/// should, since nothing is drawn there. `oag_display`'s `Space::covering` is the
 /// same cancellation in the other direction.
 ///
 /// A point outside the viewport is still mapped rather than refused: a
@@ -1260,6 +1254,8 @@ mod glow_tests;
 mod inset_tests;
 #[cfg(test)]
 mod magnify_tests;
+#[cfg(test)]
+mod marquee_tests;
 #[cfg(test)]
 mod prompt_tests;
 #[cfg(test)]

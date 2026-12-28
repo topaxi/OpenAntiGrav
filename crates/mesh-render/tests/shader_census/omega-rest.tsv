@@ -61,7 +61,7 @@
 710c28da24e18962	matcher:hull_colour
 73006cebabb5eddb	generic
 73d543beeefa8f15	generic
-763cd9169af5c1ea	generic
+763cd9169af5c1ea	matcher:weapon_glow
 7a41ac3b36d7e597	generic
 7e2a41792994b370	generic
 7e71bffbf3b8d426	generic
@@ -76,7 +76,7 @@
 93e20b37e823bf95	matcher:shield_lightning
 9bf7ba3eb096ffaa	generic
 9c76560e4761c90f	generic
-9ded7a234d7b6f28	generic
+9ded7a234d7b6f28	matcher:weapon_glow
 9e222371f549d1f1	matcher:shield_lightning
 9e72b9282c9e85f3	matcher:hull_colour
 a130e2eb2811299b	matcher:weapon_glow
@@ -126,7 +126,7 @@ ecdde7588cd6e6fe	matcher:weapon_glow
 ed5f782b352f67d5	generic
 edba57ba2e6babe5	generic
 ef4f653b3bdfe305	matcher:weapon_glow
-f0836a3b999cea02	generic
+f0836a3b999cea02	matcher:weapon_glow
 f10f9c895606d6e7	matcher:weapon_glow
 f125dd142fd1e458	generic
 f13f0071118dc938	generic

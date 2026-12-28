@@ -8,6 +8,8 @@ use super::{Drops, Report};
 use crate::extension_pickup::pickup;
 use crate::sim::RaceSim;
 
+mod hash;
+
 // A guest's `Craft::speed` undoes the factor the host's own speed readouts use.
 const _: () = assert!(oag_ext_abi::SPEED_TO_KMH == oag_core::math::SPEED_TO_KMH);
 
@@ -55,6 +57,9 @@ impl Slot {
 #[derive(Debug, Clone, Default)]
 pub(super) struct On {
     pub(super) slots: Vec<Slot>,
+    /// How many of [`Self::slots`], from the first, are simulation modules. The rest are
+    /// picture-only: held to picture commands, and no part of the hash.
+    pub(super) sim_modules: usize,
     /// Whether `oag.log` lines are emitted (`log.rs`).
     pub(super) logging: bool,
     /// The lines the last call emitted, in module order; cleared by the next call.
@@ -315,6 +320,12 @@ impl On {
         self
     }
 
+    /// Marks the last `pictures` modules picture-only.
+    pub(super) fn with_pictures(mut self, pictures: usize) -> Self {
+        self.sim_modules = self.slots.len() - pictures;
+        self
+    }
+
     /// Seeds every module's stream from the race's seed.
     pub(super) fn with_seed(mut self, seed: u64) -> Self {
         for slot in &mut self.slots {
@@ -355,6 +366,7 @@ impl On {
             logging: super::mod_log::default_on(),
             emitted: Vec::new(),
             title: 0,
+            sim_modules: modules_len,
             module_kind,
             kind_module,
             odds,
@@ -577,77 +589,6 @@ impl On {
         }
     }
 
-    pub(super) fn hash_into(&self, hasher: &mut oag_core::hash::StateHasher) {
-        if self.slots.is_empty() {
-            return;
-        }
-        hasher.write_u32(self.slots.len() as u32);
-        hasher.write_u32(self.walls);
-        self.life.hash_into(hasher);
-        super::channel::hash_mail(&self.mail, hasher);
-        for (amount, weapon) in self.hit_amount.iter().zip(&self.hit_weapon) {
-            hasher.write_f32(*amount);
-            hasher.write_u8(weapon.map_or(0, |weapon| weapon.index() as u8 + 1));
-        }
-        for boost in self.boost {
-            hasher.write_f32(boost);
-        }
-        for (roll, rolled) in self.roll.iter().zip(&self.rolled) {
-            match roll {
-                None => hasher.write_u8(0),
-                Some((weapon, every)) => {
-                    hasher.write_u8(weapon.index() as u8 + 1);
-                    hasher.write_u8(*every);
-                }
-            }
-            hasher.write_u32(*rolled);
-        }
-        hasher.write_u32(self.from_roll);
-        for kind in 0..self.kind_module.len() {
-            hasher.write_u32(self.fires[kind]);
-            hasher.write_u32(self.absorbs[kind]);
-        }
-        for scale in self.pad_scale.iter().chain(&self.slot_pad_scale) {
-            hasher.write_f32(*scale);
-        }
-        hasher.write(&self.pad_by);
-        for entered in self.speed_entered.iter().chain(&self.weapon_entered) {
-            hasher.write_u32(entered.map_or(0, |pad| u32::from(pad) + 1));
-        }
-        for mask in self.inside.iter().chain(&self.reported) {
-            hasher.write_u64(*mask);
-        }
-        self.prefer.hash_into(hasher);
-        for answer in self.clearance.iter().flatten() {
-            match *answer {
-                None => hasher.write_u8(0),
-                Some((fits, ahead)) => {
-                    hasher.write_u8(1 + u8::from(fits));
-                    hasher.write_f32(ahead);
-                }
-            }
-        }
-        for slot in &self.slots {
-            // Only a `sim` row's pick, and only off index 0: a module with none writes nothing,
-            // and a `view` row never reaches the hash.
-            for (row, pick) in slot.options.identity() {
-                hasher.write_u8(row as u8);
-                hasher.write_u8(pick);
-            }
-            hasher.write(&slot.blob);
-            if slot.module.draws() {
-                super::rng::hash_into(&slot.rng, hasher);
-            }
-            match &slot.faulted {
-                None => hasher.write_u8(0),
-                Some((tick, _)) => {
-                    hasher.write_u8(1);
-                    hasher.write_u64(*tick);
-                }
-            }
-        }
-    }
-
     pub(super) fn sound_loops(&self) -> Vec<oag_gameplay::cue::ModSoundLoop> {
         super::sound::wanted(self)
     }
@@ -845,6 +786,15 @@ fn pickup_command(sim: &mut RaceSim, index: usize, command: Command) {
 /// reply lands nothing (the module's other commands included).
 fn refusal(on: &On, index: usize, commands: &[Command]) -> Option<String> {
     let module = &on.slots[index];
+    // The one gate a picture-only module's commands pass before any is applied.
+    if index >= on.sim_modules
+        && let Some(command) = commands.iter().find(|c| !super::view_pass::is_picture(c))
+    {
+        return Some(format!(
+            "its oag-mod.toml says `simulation = false` and it sent {}, which is not a picture command",
+            command.kind().name()
+        ));
+    }
     let mut emits = 0;
     for command in commands {
         match command {

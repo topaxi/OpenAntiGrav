@@ -43,6 +43,7 @@ pub(super) fn foreign_drawn(
                 archives,
                 report,
             );
+            extras.surfaces = art::surfaces::surfaces(&art, &textures, report);
             let mut model = art::model(label, &art, textures, report);
             if art.draw_collision && !model.indices.is_empty() {
                 model = art::under_collision(&flat, model, report);

@@ -829,6 +829,15 @@ impl Session {
                     return;
                 }
             },
+            // Applied by the next frame the race draws.
+            "graphics.mod_shaders" => match text.as_str() {
+                "on" => self.settings.graphics.mod_shaders = true,
+                "off" => self.settings.graphics.mod_shaders = false,
+                _ => {
+                    warn!("ignoring {setting} = {text:?}: expected on or off");
+                    return;
+                }
+            },
             "display.rear_markers" => match text.as_str() {
                 "on" => self.settings.display.rear_markers = true,
                 "off" => self.settings.display.rear_markers = false,
