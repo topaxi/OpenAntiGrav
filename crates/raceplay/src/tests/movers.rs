@@ -25,6 +25,10 @@ fn example() -> oag_trackfile::Track {
 }
 
 fn start(track: oag_trackfile::Track, craft: u8) -> Race {
+    start_seeded(track, craft, 7)
+}
+
+fn start_seeded(track: oag_trackfile::Track, craft: u8, seed: u64) -> Race {
     let props = TrackProps {
         triggers: track.triggers.clone(),
         ..TrackProps::default()
@@ -38,15 +42,8 @@ fn start(track: oag_trackfile::Track, craft: u8) -> Race {
         routes: &[],
     };
     let modules = prepare(&[], "wipeout-pulse", None, modded, None, &mut Vec::new());
-    start_with(track, modules, craft)
-}
-
-fn start_with(track: oag_trackfile::Track, modules: Prepared, craft: u8) -> Race {
-    race_of(
-        track_race::setup(track, track_race::ship(), 7),
-        modules,
-        craft,
-    )
+    let setup = track_race::setup(track, track_race::ship(), seed);
+    race_of(setup, modules, craft)
 }
 
 fn race_of(setup: SimSetup, modules: Prepared, craft: u8) -> Race {
@@ -72,7 +69,7 @@ fn gate(
     keys: &[(f32, f32)],
     repeat: Repeat,
 ) {
-    let point = track.ai.paths[path].points[at].clone();
+    let point = track.ai.paths[path].points[at];
     let (lateral, tangent) = (Vec3::from(point.lateral), Vec3::from(point.tangent));
     let corner = |x: f32, y: f32, z: f32| (lateral * x + Vec3::Y * y + tangent * z).to_array();
     let vertices: Vec<[f32; 3]> = [-3.0, 3.0]
@@ -521,8 +518,9 @@ fn a_craft_is_stuck_at_a_gate_nobody_opens_after_twenty_seconds() {
 }
 
 /// Which way round the fork each of three craft takes, and how many had set out for the arm first.
-fn ways_taken(track: oag_trackfile::Track) -> ([Option<u16>; 3], usize) {
-    let mut race = start(track, 3);
+/// The coins are `seed`'s.
+fn ways_taken(track: oag_trackfile::Track, seed: u64) -> ([Option<u16>; 3], usize) {
+    let mut race = start_seeded(track, 3, seed);
     let (mut taken, mut for_the_arm) = ([None; 3], [false; 3]);
     for _ in 0..1800 {
         run(&mut race, 1);
@@ -551,11 +549,18 @@ fn ways_taken(track: oag_trackfile::Track) -> ([Option<u16>; 3], usize) {
 #[test]
 fn a_craft_takes_the_open_way_round_a_fork() {
     let shut = [(0.0, 0.0), (80.0, 0.0), (81.0, 1.0), (82.0, 0.0)];
+    // The mouth is 290 units on from where the coin is thrown: the coin's own tick is the last to
+    // choose in.
+    let mouth = 4;
+    let open = |seed| ways_taken(super::put_back_road::forked_oval_at(mouth), seed).0;
+    let seed = (0..20)
+        .find(|&seed| open(seed).contains(&Some(0)) && open(seed).contains(&Some(1)))
+        .expect("a seed that sends some either way");
     for (path, wanted) in [(1usize, 1u16), (3, 0)] {
-        let mut track = super::put_back_road::forked_oval();
+        let mut track = super::put_back_road::forked_oval_at(mouth);
         gate(&mut track, path, 8, &shut, Repeat::Loop);
         assert_eq!(
-            ways_taken(track).0,
+            ways_taken(track, seed).0,
             [Some(wanted); 3],
             "gate on path {path}"
         );
@@ -570,7 +575,7 @@ fn a_craft_changes_its_mind_while_the_fork_is_still_far() {
     let mut track = super::put_back_road::forked_oval();
     gate(&mut track, 3, 8, &shuts, Repeat::Clamp);
     trigger(&mut track, 2);
-    let (taken, for_the_arm) = ways_taken(track);
+    let (taken, for_the_arm) = ways_taken(track, 7);
     assert_eq!(taken, [Some(0); 3]);
     assert!(for_the_arm > 0, "nobody had set out for the arm");
 }

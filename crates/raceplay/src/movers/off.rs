@@ -9,7 +9,7 @@ use crate::routes::RouteLine;
 
 /// What moves on the circuit: nothing.
 #[derive(Debug, Clone, Default)]
-pub struct Movers;
+pub struct Movers(());
 
 impl Movers {
     /// The collision world of `track`, everything on it standing where it starts.
@@ -17,7 +17,7 @@ impl Movers {
     pub fn take(track: &mut oag_trackfile::Track) -> (CollisionWorld, Self) {
         track.stand_still();
         let world = oag_gameplay::collision::collision_world(&track.nodes);
-        (world, Self)
+        (world, Self(()))
     }
 
     pub(crate) fn see_the_gates(&mut self, _: &CollisionWorld, _: &Line, _: &[RouteLine]) {}
@@ -51,8 +51,6 @@ impl Movers {
 
 impl RaceSim {
     pub(crate) fn move_parts(&mut self) {}
-
-    pub(crate) fn settle_parts(&mut self) {}
 
     pub(crate) fn start_movers(&mut self) {}
 

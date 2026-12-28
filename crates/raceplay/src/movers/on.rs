@@ -248,7 +248,7 @@ impl RaceSim {
     }
 
     /// Puts everything where it stands at the race's tick, for a race that was given a state.
-    pub(crate) fn settle_parts(&mut self) {
+    fn settle_parts(&mut self) {
         self.place_parts(self.world.tick);
     }
 
