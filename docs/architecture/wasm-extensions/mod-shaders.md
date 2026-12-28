@@ -150,8 +150,11 @@ module and no `[extension]`: a mod of one track and one `[shaders]` entry is eno
   over it, depth tested with a bias toward the eye and writing no depth. `blend = "alpha"` with
   alpha below 1 lets the material show through; `"add"` lights it.
 - **Every way it can fail leaves the material alone**, with one line in the loader report saying
-  why: no mod holds the track file, the mod is switched off (MODS, ENABLED; this is the player's off
-  switch), `[shaders]` has no such name, the file is refused, or the device refuses the pipeline.
+  why: no mod holds the track file, the mod is switched off, `[shaders]` has no such name, the file
+  is refused, or the device refuses the pipeline.
+- **There is no off switch for the shaders alone.** Switching the mod off (MODS, ENABLED) takes its
+  tracks out of the CUSTOM list with it (`custom_tracks::Scan::set_mod_files`); the plain
+  materials show only for a track raced by path (`--track-file`).
 - **It is picture only.** A shader makes no mod race-changing or MODDED, is no part of a network
   room's mod list or of a track mod's content hash, and the race's state hash is the same with it
   drawn, off or broken (`track_shader_ground_truth`,
@@ -160,13 +163,18 @@ module and no `[extension]`: a mod of one track and one `[shaders]` entry is eno
   colour, the baked light), `input.time`, `surface_texture`, the header's `mod_texture` and
   `[[param]]` defaults. No module sets a track surface's scalars, and no view's `engine_texture`
   is bound for it.
-- **As its neighbours:** the scene's distance fog (with the zone grade and fog volumes) is applied
-  to it, in every split-screen view with that view's eye. It writes colour only, no glow mask, so it
-  does not bloom as a lit material would. A shader returning `surface_texture(input.uv) *
-  input.colour` matched the material within 43 levels of 255, 12 pixels of 522,240 over 32
-  (Pulse PSP EU, hologram circuit, 2026-12-28). Alpha-tested materials are drawn as the blend says,
-  not cut out by it: keep `input.colour.a * surface_texture(..).a` in the alpha where the material
-  has holes.
+- **As its neighbours:** the scene's distance fog (a zone grade or a fog volume; a track file
+  authors none of its own) is applied with each view's eye
+  (`tests::track_shaders::a_track_surface_takes_the_scenes_fog`), and a single-sided material stays
+  single sided. It writes colour only, no glow mask, so it does not bloom as the material would.
+- **A lit mesh (`oag_lit`) does not match**: the shader sees the baked vertex colour, not the scene's
+  lights. Unlit meshes match: with a shader returning `surface_texture(input.uv) * input.colour`,
+  the frame against the plain material differed by more than 32 levels of 255 on 12 pixels of
+  522,240 (max 43) on Pulse PSP EU, and on 3 (max 42), 0 (29) and 21 (52) with an HD, 2048 and
+  Omega craft host, whose scene encodings differ; the circuit is the hologram one, borrowed from
+  Pulse, in all four (2026-12-28).
+- Alpha-tested materials are drawn as the shader's blend says, not cut out by it: keep
+  `input.colour.a * surface_texture(..).a` in the alpha where the material has holes.
 - **Not on:** moving (animated) meshes, pad plates (left out with a report line), a portal's view,
   and a mesh whose texture does not resolve (the mesh is not drawn at all).
 - **Cost.** Pipelines and vertex buffers are built with the stage, beside the mod's other shader
@@ -174,9 +182,8 @@ module and no `[extension]`: a mod of one track and one `[shaders]` entry is eno
   1920x1080 view) took the scene pass from 113.7 to 119.0 us (GPU timestamps, three alternating runs of 600 frames,
   `OAG_RENDER_GPU_BENCH`, a debug build, 2026-12-28).
 
-The stage knows no title: it reads the scene's fog and output scale as every other draw does, so
-the 2048 and Omega check is **checked, applies, not wired** (no track file with `oag_shader` was
-raced on those hosts).
+The stage knows no title; it takes the scene's fog, format and output scale. 2048 and Omega:
+**checked, applies** (the pass-through comparison above).
 
 ## What is refused
 
