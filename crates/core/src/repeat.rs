@@ -23,6 +23,9 @@
 //! A keyboard direction takes no part: the operating system already repeats a
 //! held key.
 
+#[cfg(target_os = "psp")]
+use alloc::vec::Vec;
+
 use crate::buttons::{Button, Input};
 
 /// Seconds a direction is held before it fires again.
