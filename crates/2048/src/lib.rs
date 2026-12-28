@@ -423,9 +423,9 @@ const NATIVE: &Title = &Title {
             oag_title::weapons::MissileEndings::VITA_2048,
         ),
         // Measured: 2048's `WeaponAi_DecideFireOrAbsorb` equals Omega's law
-        // (`vita-2048-eu-v104/weapon-ai-fire.md`).
+        // (`vita-2048-eu-v104/weapon-ai-fire.md`); what holds its Cannon's trigger was not read.
         opponent_fire: oag_title::pre_race::Sourced::measured(
-            oag_title::weapons::OpponentFire::OMEGA,
+            oag_title::weapons::OpponentFire::VITA_2048,
         ),
         // `Ship_ApplyDamage` (`0x811c4414`) reads the pairs outside `GameMode_IsHdLineage`
         // (`vita-2048-eu-v104/camera-shake.md`), and steps over a LeachBeam.
@@ -1378,7 +1378,11 @@ mod tests {
     fn the_2048s_opponent_fire_law_is_measured_not_inherited() {
         let fire = TITLE.weapons.opponent_fire;
         assert_eq!(fire.origin, oag_title::Origin::Measured);
-        assert_eq!(fire.value, oag_title::weapons::OpponentFire::OMEGA);
+        assert_eq!(fire.value, oag_title::weapons::OpponentFire::VITA_2048);
+        assert!(
+            !fire.value.cannon_held_by_decision,
+            "its weapon AI's pass head was not read"
+        );
     }
 
     /// 2048's circuits give every craft its own eight seconds, the packs' HD ones HD's four

@@ -37,6 +37,7 @@ mod omega_eliminator_ground_truth;
 mod omega_grid_ground_truth;
 mod omega_hud_ground_truth;
 mod omega_lightmap_ground_truth;
+mod omega_opponent_cannon_ground_truth;
 mod omega_original_ai_ground_truth;
 mod omega_pair_law_sweep;
 mod omega_pose_walk;
