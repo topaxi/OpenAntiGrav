@@ -111,6 +111,77 @@ recovered rule confirms the line is computed, not authored as a path split.
   the best, checked against the profile's records, flagged perfect if no wall
   was hit that lap, and the twenty fastest laps are kept.
 
+## A craft that lands on another road
+
+A craft's place is looked for near its last place and let go only past four times the widest
+half-width of the ring (`Course::REACQUIRE_HALF_WIDTHS`): 80 to 281 units on the circuits below.
+Where a circuit runs over itself the roads are 15 to 120 apart, so a craft that fell to the road
+below stayed placed on the road above, some of the time for the rest of the race. Its driver,
+which searches 48 samples round its own index, stood still under the road it thought it was on,
+and a reset put it back up there.
+
+**The rule** (2026-12-28, `crates/raceplay/src/landed.rs`), on the tick a craft touches down
+and on no other: when it is
+
+1. more than 12 units over or under the road it is tracked on, along that road's own up, and
+2. within 12 units of the surface of the nearest road of the whole track, and inside its edges,
+
+its place becomes that road, its driver is seated there, and the crumbs a reset takes it back to
+start again from where it landed. Otherwise nothing is touched. No state is added: whether the
+craft was in the air is read at the start of the same tick. The whole track is searched only for
+a craft that passes 1. A craft put back during the tick has not landed.
+
+**This is a choice, not the original's.** `AiTrack_LocatePosition` seeds from the last frame's
+point on the same path and looks again only past 100 units, whatever the craft touches
+([track.md](../formats/track.md), "Locating a ship on the track", confidence 90), though it does
+weigh its nearest three paths. A craft falling between two stretches of one path has not been
+tried on a running original. 12 is chosen too: a craft hovers about
+6 over its road, a grounded one is nearly always within 8 of it, and crossing roads start at 15
+apart.
+
+Craft dropped from the upper road, or thrown 50 units aside and 28 up, that landed on another
+road, Phantom, seed 1. "Right" is a place within 40 units of the true one:
+
+| Circuit | Landed on another road | Right within 1 s, before | On the touchdown tick, after |
+| --- | ---: | ---: | ---: |
+| Our own two-level circuit, 80 throws | 10 | 2 | 10 |
+| 2048 `bridge`, 20 drops | 18 | 2 | 18 |
+| Pulse `06_Track` reversed, 20 drops | 10 | 0 | 10 |
+| Pulse `06_Track`, 20 drops | 4 | 0 | 3 |
+| HD Sol 2, 20 drops | 6 | 4 | 3 |
+
+The three left on Sol 2 are on no road and `Reset` within half a second; the one on `06_Track`
+comes to rest 20 units off any road. The throws on the disc circuits never landed on another
+road: a cage or a `Reset` volume caught them. Our own circuit is a track file that is not in this
+repository. The ten that fell there drive on at speed, and a reset half a second later puts each
+back where it landed.
+
+**No ordinary race changes.** Single races of 9,000 ticks with eight craft, Phantom, on the 98
+circuits of Pulse, HD, 2048 and Pure that load: the rule moved no craft. Its cost is about 640
+instructions a tick on `07_Track`, 0.06 %.
+
+**2048 and Omega: ported.** Every title runs the one rule, and `bridge` is at the same layout in
+both (12,614 units, the same 13 crossings of 40 units or more); each has its own test.
+
+What it does not see:
+
+- a road less than about 18 below, since a craft hovering over it is within 12 of the one above
+  (Pulse `07_Track` has a crossing of 15 to 16);
+- a road beside at the same height, left alone on purpose;
+- a craft that comes down on something else first and slides onto the road, until its next
+  touchdown.
+
+**What it does to a lap.** The lap rules below are not changed by it and read the move as they
+read any other:
+
+- to an earlier stretch, progress falls back and that part of the lap is driven again;
+- to a later one by more than half a lap, it is a step backwards over the line: `reversed` goes
+  up, and the next crossing only pays it back;
+- to a later one by less than half a lap, progress jumps ahead, and the lap can count at the next
+  crossing with that ground not driven, with its time. This is open.
+
+Tests: `crates/raceplay/src/tests/landed.rs`.
+
 ## A lap is a wrap, gated
 
 Progress is the distance along the ring from that zero. A lap is a **wrap** of
