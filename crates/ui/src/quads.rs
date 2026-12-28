@@ -4,6 +4,7 @@
 //! texels, so nothing here knows a target or a graphics API. `oag-game` uploads [`Quad`]s as
 //! instances; a renderer without instancing takes [`triangles::expand`].
 
+pub mod fade;
 mod list;
 mod stretch;
 mod text;

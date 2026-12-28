@@ -197,7 +197,10 @@ pub fn apply(
             // it, so the index still names this same entry there.
             clips.push((index, left, right));
         } else {
-            *text = fit_right(text, measure, room / *scale).to_string();
+            // At rest it shows its end, where the scrolling row finishes.
+            *x = left - overflow;
+            *align = Align::Left;
+            clips.push((index, left, right));
         }
     }
     if skin.blocks().is_none() {
@@ -394,20 +397,6 @@ pub fn apply_settings(
         }
     }
     (list, clips)
-}
-
-/// The longest suffix of `text` whose measured width (at `measure`'s scale of
-/// 1) is no more than `budget`.
-///
-/// Static, not scrolled - a row nobody is reading right now shows its tail
-/// and stops there, exactly where the scrolling row rests at the end of its
-/// own cycle. `O(n^2)` in `measure` calls, which is fine for a menu row: this
-/// runs on at most a handful of characters, once a frame, for rows that are
-/// not the one actually animating.
-fn fit_right<'a>(text: &'a str, measure: &dyn Fn(&str) -> f32, budget: f32) -> &'a str {
-    text.char_indices()
-        .find(|(i, _)| measure(&text[*i..]) <= budget)
-        .map_or("", |(i, _)| &text[i..])
 }
 
 #[cfg(test)]
