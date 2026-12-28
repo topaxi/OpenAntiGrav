@@ -180,3 +180,6 @@ fn read_group(
         ],
     )
 }
+
+#[cfg(test)]
+mod tests;

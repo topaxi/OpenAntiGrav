@@ -375,6 +375,16 @@ fn a_visibility_table_that_does_not_add_up_is_refused() {
     assert!(refused(&|a| a.sections[0].sees = vec![2]).contains("sees 2"));
     assert!(refused(&|a| a.sections[0].min[1] = 9.0).contains("inside out"));
     assert!(refused(&|a| a.meshes[0].section = Some(7)).contains("7 is no section"));
+    let moving = refused(&|a| {
+        a.meshes[0].section = Some(1);
+        a.meshes[0].transform = Some(oag_trackfile::art::motion::Trs::IDENTITY);
+    });
+    assert!(moving.contains("a mesh that moves"), "{moving}");
+}
+
+fn named<'a>(art: &'a mut Art, name: &str) -> &'a mut ArtMesh {
+    let mesh = art.meshes.iter_mut().find(|m| m.name == name);
+    mesh.expect("the art has it")
 }
 
 /// Why a file whose art `change` spoilt is refused.
@@ -454,6 +464,11 @@ fn a_screen_names_one_still_textured_mesh_or_is_refused() {
         a.meshes[1].name = "kerb".into();
     });
     assert!(twice.contains("more than one"), "{twice}");
+    let moving = refusal(&|a| {
+        a.screen = screen("kerb");
+        named(a, "kerb").transform = Some(oag_trackfile::art::motion::Trs::IDENTITY);
+    });
+    assert!(moving.contains("moves"), "{moving}");
 }
 
 #[test]

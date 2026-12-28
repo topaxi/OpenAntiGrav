@@ -10,12 +10,11 @@ use oag_vex::track::{AiTrack, StartPosition};
 /// The art meshes, their textures, the sky, the sun, the ambient and the lens
 /// flare are [`Track::art`] (ADR-0076), present or not per file, and so is
 /// keyframed node motion (`Art::animations`); a texture's own animation is not.
-pub const ABSENT: [&str; 7] = [
+pub const ABSENT: [&str; 6] = [
     "fog",
     "point lights",
     "clouds",
     "texture animation",
-    "track particle emitters",
     "sound emitters",
     "the Zone variant",
 ];
