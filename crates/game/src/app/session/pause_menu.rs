@@ -223,6 +223,25 @@ impl Session {
         parked.race.change_pilot_assist(level);
     }
 
+    /// Hands the race on top the rows as the settings hold them now
+    /// (`Race::take_live_choices`); nothing under a menu, which takes them as it resumes.
+    pub(crate) fn follow_live_choices(&mut self) {
+        let choices = oag_raceplay::LiveChoices {
+            scheme: self.scheme,
+            pilot_assist: self.settings.controls.pilot_assist,
+            camera_view: self.settings.graphics.camera_view,
+            chase_camera: self.settings.graphics.chase_camera,
+            fov: self.settings.graphics.fov,
+            in_room: self.net.is_some(),
+        };
+        let Some(title) = self.title_raced() else {
+            return;
+        };
+        if let Stage::Race(stage) = self.stack.top_mut() {
+            stage.race.take_live_choices(&choices, title);
+        }
+    }
+
     /// RESTART RACE: the parked race again, on the options it ran with, the way the end of a
     /// race restarts it (`MenuOption::RaceAgain`).
     pub(crate) fn restart_parked_race(&mut self) {
