@@ -5,6 +5,11 @@ edition = "2024"
 publish = false
 
 # Built with `build-race.sh`: the real `std`, and the 3DS's race as it is.
+[features]
+# `quick.txt`, the PSP's link to a PC and the recorded races (`n3ds_drive::words`): off, a
+# build is a player's.
+test-words = ["n3ds-drive/test-words"]
+
 [dependencies]
 psp = { version = "=0.3.14", features = ["std"] }
 glam = { version = "0.34", default-features = false, features = ["libm", "scalar-math"] }

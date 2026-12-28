@@ -46,7 +46,7 @@ pub(crate) struct PortWeaponFx {
     orbit: [Option<psys::Playing>; MAX_PROJECTILES],
     faded_mine: [Option<psys::Playing>; MAX_PROJECTILES],
     /// The slots [`Riders::holds`] answered for after the last tick: the three arrays above are
-    /// 4 KB, a quarter of a PSP's data cache, and nearly all of it empty.
+    /// large to walk, and nearly all of it empty.
     riding: Occupied,
     pub(super) own_hull_hidden: bool,
     camera_back: Vec3,
@@ -430,7 +430,7 @@ impl PortWeaponFx {
             if !self.armed {
                 continue;
             }
-            // Only on an edge: a hull's matrix is some 2,600 cycles of a PSP.
+            // Only on an edge: a hull's matrix is not free to build.
             let model = || model_matrix_of(&core.sim.world.ships[slot]);
             if wrecked && core.sim.destroyed.blast_at == BlastAt::Explosion {
                 self.explode(core, slot, model());

@@ -311,8 +311,8 @@ exactly - so it happens somewhere between the tripod and the eye.
 Three explanations were on the table and two are now dead. The first stationary
 run could not tell a **collision pull-in** (`Camera_UpdatePlayerView` renormalises
 the ship-to-eye vector and rewrites the eye at a recomputed distance along the
-same ray, shortening it when the trace `FUN_0883198c` finds geometry between the
-two - and the ship was parked against the start gantry) from a **speed-dependent
+same ray, shortening it when its sweep finds something between the two, see
+[The pull-in](#the-pull-in) - and the ship was parked against the start gantry) from a **speed-dependent
 chase distance**, which is what the series' camera is generally believed to do.
 A first attempt to separate them was invalid and is worth recording as a trap:
 it held thrust for 8 s, moved the ship 6.6 world units and reported `0 kmh` -
@@ -442,7 +442,7 @@ blur is stateless and smears the cut frame and the largest shake frames as it do
 (`+0x3c`), and when the craft's state-6 timer runs out; what ends the destroy camera in
 a mode that respawns the player is read only as "the craft is racing again"
 (**chosen, not measured**). The re-pick (`Camera_RepickNearSubject`) and the craft's latched
-station are read and measured below and **not ported**. The starting field's `rand(-10, 20)`
+station are read and measured below and ported. The starting field's `rand(-10, 20)`
 is unseeded in the original and drawn here from a stream of its own. Case 4 also hides the
 HUD by degrees, which this port does not.
 
@@ -534,6 +534,30 @@ measured place.
 | 11_Track_reversed | 78 | 73 | 6 | 0.080, 0.415 |
 | 12_Track_reversed | 83 | 74 | 10 | 0.435, 0.280 |
 
+#### Wired (2026-12-28)
+
+`oag_raceplay::camera_latch` latches on every tick (a replayed or quiet one too) for each
+person-flown craft, one byte a seat in `RaceSim` outside `state_hash` so that a rewind, a replay
+seek and a network correction carry it; the cut takes it over nearest aim, and
+`DestroyCamera::PULSE` has the re-pick (`repicks_beyond`). A circuit's Pure stations are not read
+(`circuit_effects`), and the PS2's are not wired, so only a PSP Pulse race has them.
+
+The census above, run again on the game itself (a craft walked round each circuit by ticks, then
+wrecked at each of 200 places and the node the camera stands on read off its eye), gives the
+original rule's figure: **328 of 6400 places blocked (5.1 %)** against 2021 (31.6 %) for nearest
+aim, with the same 2531 places where the two part. The three measured places are pinned in
+`destroy_camera_ground_truth::a_wrecked_player_is_seen_from_the_station_it_last_drove_past`, and
+frames at them match the original's station and framing (40 frames after the wreck at all three,
+and to 115 at the first).
+
+**Not compared:** the frames after the re-pick. In a headless capture of a time trial the race ends
+on the wreck and the craft stops being stepped, so ours does not slide far enough to re-pick; the
+re-pick itself is pinned by unit tests.
+
+**Not compared:** the other callers of `Camera_SetSubject`. The finish director's start takes the
+node nearest the player (four captures, `finish_camera`'s table), which is what ours does; whether the
+original's start goes through the latch there is unread.
+
 ## Applied renames
 
 | Address | Name | Conf |
@@ -585,8 +609,7 @@ and `4.0` - neither is the player's, which is why an earlier attempt to read
 the player fov by breakpointing `VexCamera_BuildProjection` found nothing that
 matched the picture.
 
-Deliberately **not** renamed: `FUN_0883198c` (the trace the pull-in hypothesis
-rests on, confidence 40), `FUN_08885e84` (selects a rig by name; what it does
+Deliberately **not** renamed: `FUN_08885e84` (selects a rig by name; what it does
 with it is not read), `FUN_088807c8` and `FUN_08880838` (the spectator mode
 cycle - the *direction* each one moves is a guess, and a name that got it
 backwards would be worse than no name), and `FUN_08814014`, whose photo-mode
@@ -1080,9 +1103,8 @@ The view direction agrees to 0.04 degrees inside the loop with the factor and
 differs by up to 11.7 degrees without it. The close block agrees without it, to
 0.037 units. The one `0.57` in the top band is four ticks at an impact, where the
 speed falls from 107 to 88: the original's craft-to-eye distance drops from
-`14.50` to `14.10` and eases back, the collision pull-in of
-`Camera_UpdatePlayerView`, which is not part of the rig: a lead for the wall
-pull-in, not wired with this law. Confidence **92**: an
+`14.50` to `14.10` and eases back, which is not part of the rig: see
+[The pull-in](#the-pull-in). Confidence **92**: an
 instruction-level read and agreement to hundredths of a unit through an inversion.
 
 ### What each title does with the lift
@@ -1113,11 +1135,22 @@ off the track. Confidence **85** for the three, static reads; none was run.
 
 ### What the lock-on sight sees
 
-The sight projects its target with the frame's view matrix
-([lock-sight.md](lock-sight.md)), so it sees the lifted eye the player sees.
-Confidence **70**: which view-matrix global it takes was not traced. Our lock law
-runs off its own unsprung camera in the simulation (`crates/raceplay/src/lock.rs`), which
-the drawn camera does not feed.
+The sight projects its target with the view matrix at `0x08b32d00` and the
+projection at `0x08b32cc0` ([lock-sight.md](lock-sight.md)): `HudSight_Update` copies
+them at `0x0881ded4` and `0x0881df10` and multiplies at `0x0881df80` and `0x0881dff0`.
+`Camera_SubmitScene` (`0x08878874`) writes both from the scene camera's rows
+`cam+0x40`..`+0x70` (`0x08878afc`, `0x08878d40`), and pushes the same view to the GE's
+stack at `display+0x1410` (`0x08878b94`). So the sight sees the lifted, pulled-in eye the
+player sees, and the shake too, which that function rotates into the same rows just
+before (up to `0x08878ad8`). Confidence **88**: read as instructions, not run.
+
+Two things were not read. `FUN_08887c78` and `FUN_08887d90` store the view of another camera,
+`*(world+0xb40)`, at the same address, and neither has a caller in the database. And
+whether the HUD's update runs before or after the frame's submit, so the sight may be one
+frame behind the picture.
+
+Our lock law runs off its own unsprung camera in the simulation
+(`crates/raceplay/src/lock.rs`), which the drawn camera does not feed.
 
 ### The CHASE CAMERA setting
 
@@ -1125,6 +1158,8 @@ the drawn camera does not feed.
 OPENANTIGRAV (default) keeps the lift on the craft's up, ORIGINAL scales it by
 `up.y` as above (`oag_mesh::camera::chase::Chase::eye_with`). Decided 2026-12-26:
 the far view differs, so it is the player's choice and ours stays the default.
+The setting also picks ORIGINAL's pull-in on both external views and its cockpit roll
+in a barrel roll (both below).
 Offered where this law was read (PSP and PS2 Pulse, Pure:
 `oag_title::Looks::sinking_chase_camera`); HD, 2048 and Omega lift differently and
 have no row. It is draw-side only: every split-screen view follows it, replays and
@@ -1132,10 +1167,75 @@ photo mode too, and no hash or replay moves.
 
 `crates/raceplay/tests/chase_camera_ground_truth.rs` flies the loop capture
 `data/traces/talons-junction-loop-chase-far.csv` (Talon's Junction White, FAR,
-Assegai): ORIGINAL is within 0.099 units and 0.15 degrees of the original's eye and
-view over 1,720 ticks (151 inverted), the default is 6.0 units off. Ticks 1640-1643
-are excluded: a wall strike there pulls the original's eye in, which is its camera
-collision and not this law.
+Assegai): ORIGINAL, with the pull-in below, is within 0.003 units and 0.03 degrees of
+the original's eye and view over all 1,720 ticks (151 inverted), the default is 6.0
+units off.
+
+### The pull-in
+
+`Camera_UpdatePlayerView` (`0x0883c0cc`) has the last word on an external view's
+eye, after the rigs have run. Read as instructions, `0x0883c2f0`..`0x0883c688`, and
+only while the view (`controller+0x3c`) is `1` or `2`:
+
+1. `L = |eye - craft|`, `n` its direction. The sweep ends `past = min(L - 1, 3)`
+   beyond the eye.
+2. `Collision_SweepSegment` (`0x0883198c`) from the craft to that end. Where it meets
+   something (its code is not `0x7f`), `d = |hit - craft| - past * (1 - |normal . n|)`,
+   and the distance allowed is `min(d, L)`; else `L`.
+3. `g += (allowed - g) * 0.5`, once per call, with **no** `dt`. `g` is the global
+   `0x08ab0de4`, `5.0` in the image. The paused call (`a1 = 0`, from `0x0883b338`
+   while `0x08ab0628` is set) stores `allowed` outright.
+4. `eye = craft + n * g`, and below `g = 7.5` the eye's world `y` rises by
+   `(7.5 - g) * 0.5`. Only the node's translation is written: the view keeps the rig's
+   direction.
+
+The internal view stores `g = 2.5` (`0x0883c690`) and moves nothing, so an external view
+after it opens close and eases out.
+
+**What the sweep can meet is the cage alone.** `Collision_SweepSegment` raycasts with no
+collider left out and keeps a hit only on a mesh, and the segment starts at the centre of
+the craft's own box, whose face is therefore met first. What is left is
+`Cage_TestSweepEnd` on the segment's end. Checked on the loop capture: with the meshes let
+through, 24 ticks would hit and the fit worsens; with the craft's own box in front, none.
+
+**The dip at a wall hit is not the sweep.** `FUN_088418e0` poses the rigs (calls at
+`0x08841b6c` and `0x08841b78`) *before* `Cage_UpdateCraft` (`0x0883191c`, call at
+`0x08842384`) throws the craft back into the track, and `Camera_UpdatePlayerView` then
+measures `L` from where the craft ended up. So on the tick of the hit the eye hangs off the
+place the craft was, `L` jumps by the push, and the half step eases it back. On the loop
+capture's tick 1640 the craft was moved about `(-0.51, 0.34, 1.10)`:
+
+| Model | Worst eye error, all 1,720 ticks |
+| --- | ---: |
+| the rig alone (four ticks were excluded for it) | 0.57 |
+| the half step, rig posed on the craft after the push | 0.56 |
+| the half step, everything measured from before the push | 0.31 |
+| **rig posed before the push, distance measured after it** | **0.003** |
+
+The capture holds the craft after the push only; where it was before is the tick before
+carried on at its own velocity. The capture runs at 60 Hz (`dt` 0.0167 on every tick), so
+the half was measured at the rate our tick has; a frame that took longer eased as much per
+frame and less per second on the original, which ours does not reproduce.
+
+Confidence **93** for the law, the order and the half step (read, and 1,720 ticks to
+0.003 units). **85** for what the capture never reaches: the cage meeting the sweep, the
+rise below 7.5, and the cockpit's 2.5.
+
+Wired for `chase_camera = original` on both external views: `oag_mesh::camera::pull_in` and
+`Chase::advance_original`; `RaceCamera::note_cage_push` carries the tick's push, per seat,
+outside the simulation. The close view keeps our own lift (the `up.y` law is the far rig's).
+Leaving the cockpit, ORIGINAL opens the external view from 2.5 and eases out
+(`Chase::open_from_cockpit`, `PullIn::from_cockpit`). Our own camera has none of it. **Not
+ported**: the original keeps one distance `g` across a CLOSE to FAR switch and eases between
+the two; ours opens the new view settled.
+
+| Title | Status |
+| --- | --- |
+| Pulse PS2 (`0x0014f208`, SCES_547.48) | ported: the same law in the decompile, its distance per player at `0x0027e8b0`, 85. Which call runs its cage was not located, so the order is the PSP's |
+| Pure (`0x0892255c`, USA) | ported: the same steps and constants (decompile), its distance at `0x08ab3c90`, 85. No Pure track runs a cage, so the eye only eases. Whether its own sweep (`0x08824a9c`, another argument list) meets a mesh is not read |
+| 2048 (`0x811b1418`) | checked, applies, not wired: `min(L - 1, 3)`, the half step into `+0x1ac` of its player object, the rise below `7.5` (decompile), 80. CHASE CAMERA is not offered there |
+| Omega (`0x012ffd90`) | checked, applies, not wired: the same half step (`+0x250`) and rise (decompile), 80 |
+| HD/Fury | not located: its two "external far tripod" strings (`0x00781a58`, `0x00782458`) are reached through the table of contents, and no function reading them was found. The next place to look is the reader of the entry at `0x008a8964` |
 
 ## The internal rig, at instruction level: `pitch` is a rise over a run of 10
 
@@ -1171,8 +1271,8 @@ So:
 - **No `g_craft_scale`** anywhere in this rig, per the section above.
 - Two further dynamic terms exist and are named here so their absence from a
   reimplementation is not read as an oversight: `craft+0x810`, a per-frame smoothed
-  look-around offset added to the aim point, and `craft+0x880`, a roll about the
-  view axis. Neither moves where the cockpit is.
+  look-around offset added to the aim point ("The tilt is applied twice", below), and
+  `craft+0x880`, a roll about the view axis. Neither moves where the cockpit is.
 
   **`craft+0x880` is identified, 2026-09-06: it is the barrel roll.** It is the
   eased form of the roll phase `craft+0x87c`, written at `0x08841f88` in
@@ -1377,6 +1477,111 @@ here. The sign rests on two firmer things: the instruction-level minus in
 Confidence **70** for the sign and scale
 of the roll, **90** for the lean it multiplies. Ours is
 `oag_mesh::camera::internal::view`'s `tilted_up`, with `HEADTILT_SIDE_SIGN = -1`.
+
+**Superseded by the next section**: the 0.26 rad is the tilt applied a second time and
+the look-around offset, both read.
+
+### The tilt is applied twice, and the look-around offset
+
+Read in `FUN_088455ec`, `0x08845d98`..`0x08845ddc`. With `up'` the tilted up, made
+perpendicular to the view, the barrel roll `R` (`craft[0x880] * 6.28`) is done in a basis
+whose rows are `side` (`*(craft+0x37c)`, untilted), `up'` and the view's back:
+
+```c
+v    = (side . up', 1, 0);                  /* up' in that basis, by the transpose */
+v'   = R v;                                 /* rows (cos, sin, 0), (-sin, cos, 0)  */
+up'' = side * v'.x + up' * v'.y + back * v'.z;
+```
+
+`side` is not perpendicular to `up'` once the head is tilted, so the transpose is not
+the basis's inverse and the way there and back adds `side * (side . up')`: **the tilt a
+second time**, at no roll at all. A true inverse gives `up'` back. It is close to twice
+the authored `headtilt` and not equal to it.
+
+The look-around offset, integrated in the same function, `v` being the craft's velocity:
+
+```c
+s800 += (v - v_prev) * 0.1;
+o810 += up * (dot(s800, fwd) * 0.015);
+o810 += up * (dot(s800, up) * -0.04);
+tgt   = eye + fwd * 10 + up * pitch + o810;
+o810 -= o810 * dt * 5;   s800 -= s800 * 2 * dt;
+```
+
+**Replayed** over an internal-view capture of a loop (PPSSPP, Assegai, Talon's Junction
+White, 1,208 ticks, the first 120 to warm up), against the tripod's own rows:
+
+| model | view, rms / max degrees | up, rms / max degrees |
+| --- | --- | --- |
+| both, as read | 0.000 / 0.000 | 0.000 / 0.000 |
+| the tilt once | 0.000 / 0.000 | 7.383 / - |
+| the tilt once, `headtilt` doubled | 0.000 / 0.000 | 0.044 / 0.264 |
+| as read, without `o810` | 3.559 / 10.576 | - |
+
+Confidence **95** for both.
+
+**Both are wired under either CHASE CAMERA setting** (decided 2026-12-28: every player gets
+the original's cockpit tilt and bob). The second tilt is `oag_title::Looks::cockpit_up_through_transpose`
+(`oag_mesh::camera::internal::up`): on for PSP Pulse and Pure, off for PS2 Pulse and unread
+elsewhere. The offset is `oag_mesh::camera::internal::AimBob`, stepped once a tick, and it
+starts at rest on a craft put back on the track. A network client behind the server never draws
+some ticks, and the bob is stepped over those: put to rest there instead, it jerked the view by up
+to 8.7 degrees in one frame, 31 and 38 times by more than 0.25 in a lap of two copies
+that could not hold 60 frames a second (a software renderer). Two copies holding 60 skipped no tick in a race. It has no rule of its own, because PS2 Pulse
+(`0x00157e80`..`0x00157f28`, 85) and Pure (`0x0892a3a4`..`0x0892a7a8`, 88) carry the same five
+constants. `oag_title::Looks::cockpit_aim_bob` turns it on for Pulse and Pure. `crates/raceplay/tests/chase_camera_ground_truth.rs`
+flies the capture (`data/traces/talons-junction-loop-internal.csv`): 0.03 degrees at worst for
+the view and the up, 10.6 without the offset, 12.6 with one tilt.
+
+**In a barrel roll the original's cockpit turns against the hull. Ours turns with it.** Captured
+2026-12-28 on PPSSPP v1.20.4 (software renderer, `pulse-psp-usa.chd`, Time Trial grid state,
+Talon's Junction White, Assegai, internal view, craft standing): the flight scripted by the
+contact bit and the roll by real d-pad taps, as in
+[input-bindings.md](input-bindings.md#one-roll-per-flight-an-armed-craft-skips-the-pattern-match-2026-10-07-confidence-95).
+Each tick at `0x08846a54` the hull's display matrix and the tripod's rows were read, and each up
+measured about the nose, in degrees from the body's up towards `side`, the ship's left:
+
+| roll | `craft[0x880]` | hull | view | ours, hull and view |
+| --- | --- | --- | --- | --- |
+| right-left-right | `0.212` | `-76.7` | `+64.5` | `-76.2`, `-76.2` |
+| | `0.407` | `-146.7` | `+130.2` | `-146.2`, `-146.2` |
+| left-right-left | `-0.212` | `+76.7` | `-64.5` | `+76.2`, `+76.2` |
+| | `-0.406` | `+146.6` | `-130.0` | |
+
+Over all 270 ticks the hull is `-360 * craft[0x880]` within 0.9 degrees, and the view is
+`+360 *` the tick before's within 1.3, the rest being the head tilt. That is `v' = R v` as read.
+The two screen pictures at `+-0.2` lean opposite ways too. Confidence **97** for Pulse PSP. PS2
+Pulse, Pure and the later titles were not captured.
+
+Ours negates the roll phase for the cockpit under CHASE CAMERA `ORIGINAL` (`RaceCamera`, decided
+2026-12-28) and keeps the hull's direction (`oag_race::roll::rotation`) under `OPENANTIGRAV`.
+
+| title | how the roll's basis is inverted | |
+| --- | --- | --- |
+| Pulse PS2 (`0x00157e58`) | cofactors over the determinant: the tilt **once** | 85 |
+| Pure (`0x0892a230`) | the same instructions as Pulse PSP (`0x0892a6fc`..`0x0892a740`): twice, not replayed | 88 |
+| 2048 (`0x811be2b0`) | reciprocal of the determinant: once | 80 |
+| HD, Fury (`0x000d6784`..`0x000d6a40`) | cross products over the determinant (`fdivs` at `0x000d69b4`): once | 82 |
+| Omega (`0x01322fd0`) | reciprocal of the determinant (`vrcpps` at `0x013236d7`): once | 80 |
+
+HD's team files author no `headtilt`, and HD, Omega and 2048 do not need one: each takes
+`side * (lean * 0.5)` off the up with the `0.5` a literal. Wired as
+`oag_title::CraftLaws::cockpit_lean_tilt`, for both CHASE CAMERA settings.
+
+- **HD/Fury** (`0x000d6340`, confidence **85**): the side vector is `ship+0x62a4` (the hull's
+  left), the lean `ship+0x6a44`, the `0.5` from TOC `-0x49d4` (`0x000d6700`), the subtraction
+  at `0x000d67ac`..`0x000d67bc`. A running RPCS3 (Talon's Junction, Time Trial start, the
+  profile's `CameraP1` compare pointed at `OPT_FAR` so the cockpit rig runs) rolls the view
+  about 45 degrees at a full stick held at a standstill (lean +-2.09), in the direction
+  ours does, both ways (2026-12-28). Direction and rough size only: judged by eye from screenshots, not the camera's up vector,
+  with ours on another craft and position.
+- **2048** (`Ship_UpdateInternalCamera` `0x811be2b0`, `0x811be92c`..`0x811be948`, 80): ported,
+  the same form on lean `ship+0x6084` and side `*(ship+0x58f4)` row three. The original skips
+  it while a per-player setting word `[0x818a5008 + player*0x144 + 0x8c]` is `2`; what that
+  word means is not read, and ours does not reproduce it.
+- **Omega** (`FUN_01322fd0`, 80): ported, the same literal. Its skip condition was not checked.
+
+The lean's sign on 2048 and Omega is from static reading only; neither was checked running.
 
 The tripod rows at `entity+0xa0` are stored mirrored in `z` against the body's rows
 (the tripod's yaw is minus the body's, to 0.1 degree at rest), which is why a naive

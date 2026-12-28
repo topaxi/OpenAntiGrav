@@ -20,6 +20,7 @@ use glam::Mat4;
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::screens::{self, Overlay};
+use n3ds_drive::words;
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullScratch;
@@ -76,7 +77,18 @@ mod platform;
 mod play;
 mod power;
 mod records;
+#[cfg(feature = "test-words")]
 mod remote;
+/// A player's build has no link to a PC: it is never started over USB and nothing adds
+/// buttons.
+#[cfg(not(feature = "test-words"))]
+mod remote {
+    pub fn over_usb() -> bool {
+        false
+    }
+    pub fn start() {}
+    pub fn add_to(_: &mut psp::sys::SceCtrlData) {}
+}
 mod report;
 #[path = "../../physics/src/rows.rs"]
 #[allow(dead_code)]
@@ -958,11 +970,11 @@ fn game_path() -> String {
 /// with no regard to the clock; a second number is the tick the picture stays at, and `disc`
 /// starts with the disc's own circuit.
 fn quick() -> (u32, u64, bool) {
-    let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
-    let mut numbers = text.split_whitespace();
+    let words = words::quick();
+    let mut numbers = words.iter();
     let ticks = numbers.next().and_then(|n| n.parse().ok()).unwrap_or(0);
     let hold = numbers.next().and_then(|n| n.parse().ok());
-    let from_disc = text.split_whitespace().any(|word| word == "disc");
+    let from_disc = words.has("disc");
     (ticks, hold.unwrap_or(u64::MAX), from_disc)
 }
 
@@ -1015,8 +1027,7 @@ fn test_unlock() {
 }
 
 fn has_word(word: &str) -> bool {
-    let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
-    text.split_whitespace().any(|w| w == word)
+    words::quick().has(word)
 }
 
 fn busy(microseconds: u32) {
@@ -1170,9 +1181,11 @@ fn race(
     pausing: &mut pause::Pausing<'_>,
 ) -> bool {
     mark_free();
-    // Held as the race starts, for a comparison of one race with and without its sound.
-    let silent =
-        has_word("nosound") || remote::over_usb() || pad().buttons.contains(CtrlButtons::LTRIGGER);
+    // A test build takes L held as the race starts, for a comparison of one race with and
+    // without its sound.
+    let silent = has_word("nosound")
+        || remote::over_usb()
+        || (words::ON && pad().buttons.contains(CtrlButtons::LTRIGGER));
     let mut choice = course.choice.clone();
     choice.weapons &= !has_word("noweapons");
     let weapons = choice.weapons;
@@ -1922,6 +1935,9 @@ fn run() {
     let mut power = Settings::kept().power();
     report.say(format!("choice: {}", power.name()));
     report.say(format!("clock found at start: {found} MHz"));
+    if words::ON {
+        report.say(words::MARK.into());
+    }
     test_unlock();
     if has_word("console") {
         hold_console_shortfall(&mut report);
@@ -1934,8 +1950,12 @@ fn run() {
     report.say("loading...".into());
     musicprobe::run_if_asked();
     // The measuring words go straight to the recorded races; a player has the menu.
-    if std::fs::metadata("quick.txt").is_err() || has_word("front") {
+    if script::attended() || has_word("front") {
         play::menu(&mut report);
+    }
+    // The recorded races are a test build's: the menu comes back only where it has no game.
+    if !words::ON {
+        report.stop("Nothing to race.");
     }
     let recording = read(&mut report, c"field.bin");
     let began = now();
@@ -1946,7 +1966,7 @@ fn run() {
     ));
     report.save();
     let (mut tried, mut differ) = (0, 0);
-    if std::fs::metadata("quick.txt").is_err() {
+    if script::attended() {
         (tried, differ) = rows::square_roots(f32::MIN_POSITIVE.to_bits()..f32::INFINITY.to_bits());
     }
     report.say(format!(

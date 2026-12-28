@@ -116,6 +116,10 @@ fn halves_of_a_race(
             ("OAG_MODS", mods.to_str().expect("a path")),
             ("OAG_STEREO", "side-by-side"),
             ("OAG_STEREO_POWER", "0"),
+            // RADV's wrong block needs colour compression, and FSR 3's history carries it over
+            // many frames (`docs/rendering/stereo.md`, "Known fault: a wrong block of 2 x 2
+            // pixels on AMD"). Other drivers ignore this.
+            ("RADV_DEBUG", "nodcc"),
             (
                 "RUST_LOG",
                 "info,oag_game=debug,oag_game::app::session::timing=trace",

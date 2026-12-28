@@ -776,6 +776,7 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     // (`docs/ghidra/functions/psp-pure-usa/`); no `<Tilt>`, so Pulse's gains.
     tilt_steer_lean: None,
     tilt_camera_lean: None,
+    cockpit_lean_tilt: None,
 };
 
 #[cfg(test)]

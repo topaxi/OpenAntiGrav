@@ -100,6 +100,7 @@ mod tests {
             code_start_boost: None,
             tilt_steer_lean: None,
             tilt_camera_lean: None,
+            cockpit_lean_tilt: None,
             pitch_gate: Sourced::chosen(true),
             eliminator_wrong_way_kill: Sourced::chosen(true),
             sideshift_grid_gate: Sourced::chosen(true),

@@ -35,8 +35,9 @@ pub(crate) fn menu(report: &mut Report) {
         report.say(why);
         return;
     }
-    // Only a folder with the converted race has something to run when the menu is left.
-    let mut idle = if std::fs::metadata("field.bin").is_ok() {
+    // Only a test build's folder with the converted race has something to run when the menu
+    // is left.
+    let mut idle = if n3ds_drive::words::there("field.bin") {
         WAIT_FRAMES
     } else {
         u32::MAX

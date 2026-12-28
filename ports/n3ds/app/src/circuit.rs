@@ -157,15 +157,15 @@ fn main() {
 
     let mut distance = 0.0_f32;
     // A distance in `hold.txt` puts the camera there and leaves it, for a picture to compare.
-    let start: Option<f32> = std::fs::read_to_string("sdmc:/oag-n3ds/hold.txt")
-        .ok()
+    let start: Option<f32> = n3ds_drive::words::Marks::at("sdmc:/oag-n3ds/")
+        .read("hold.txt")
         .and_then(|text| text.trim().parse().ok());
     if let Some(at) = start {
         distance = at;
     }
     let mut held = start.is_some();
-    let mut bench = std::fs::read_to_string("romfs:/bench")
-        .ok()
+    let mut bench = n3ds_drive::words::ROMFS
+        .read("bench")
         .map(|step| bench::Bench::new(step.trim().parse().unwrap_or(5.0)));
     if bench.is_some() {
         println!("benchmark: four laps, about two minutes");

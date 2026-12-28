@@ -119,6 +119,7 @@ fn cockpit_view_with(race: &Race, lift: f32) -> Mat4 {
         race.core.ship().physics.roll_phase,
         race.core.ship().physics.camera_lean,
         lift,
+        oag_core::math::Vec3::ZERO,
     )
 }
 

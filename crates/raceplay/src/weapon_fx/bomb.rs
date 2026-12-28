@@ -346,8 +346,8 @@ pub(crate) fn billboard_matrix(position: Vec3, camera_position: Vec3) -> Mat4 {
 }
 
 impl crate::Race {
-    /// [`Self::bomb_blast_draws_seen_from`]'s live ones alone. The full list is over 20 KB,
-    /// which a console builds in half a millisecond with no blast in it.
+    /// [`Self::bomb_blast_draws_seen_from`]'s live ones alone. The full list is large
+    /// to build with no blast in it.
     pub fn live_bomb_blasts(&self, eye: Vec3) -> impl Iterator<Item = BombBlastDraw> + '_ {
         #[cfg(feature = "view")]
         let slots = &self.view.bomb_blasts;

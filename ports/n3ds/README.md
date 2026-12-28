@@ -21,12 +21,26 @@ cargo run --release -p n3ds-packer -- <image>:PSP_GAME/USRDIR/Data.wad '<track.v
 DEVKITPRO=... ./build.sh
 ```
 
+**A player's build takes no test file.** Every file this page names that asks for something of a test
+run (`play`, `shots`, `mode`, `fly`, `still`, `figures`, `autopilot`, `unlockall`, `testrecords`,
+`save`, `host`, `mix`, `bench`, `hold.txt` and the rest), the testing build the RomFS data makes of
+itself, and the code behind them are compiled in only with the feature `test-words`:
+
+```sh
+DEVKITPRO=... ./build.sh --features test-words
+```
+
+Such a build says `test words: taken` as it starts. Data in the RomFS or the card is read either
+way: a player's build with data built in is a player's build. It writes `records.toml`,
+`settings.toml`, `race.txt` (rewritten each start), `races.txt` (a block added at each finish),
+`log.txt` (added to all the time, never emptied) and the speed plans in `learned/`.
+
 `sim.3dsx` writes `sdmc:/oag-n3ds/stage2.txt`; lines not starting with `#` must equal the
 desktop's.
 
 `circuit.3dsx` reads `circuit.pack` from its RomFS (`ROMFS=<folder> ./build.sh`) or from
 `sdmc:/oag-n3ds/`. A holds the camera, L draws without the view test, X without the
-visibility sets, START quits. A `bench` file beside the pack (a number: units a frame) makes
+visibility sets, START quits. In a test build, a `bench` file beside the pack (a number: units a frame) makes
 it fly four laps first and show their figures. A `.3dsx` with a pack inside is game content.
 
 `drive/` is what both console ports keep around the engine's own race (load, menu, HUD,

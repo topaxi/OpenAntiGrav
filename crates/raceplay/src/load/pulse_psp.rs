@@ -12,7 +12,6 @@
 //! `docs/rendering/glow-mask.md`.
 
 #[cfg(feature = "view")]
-#[cfg(feature = "view")]
 use super::Loaded;
 
 /// Whether this race is Pulse off a PSP disc.
