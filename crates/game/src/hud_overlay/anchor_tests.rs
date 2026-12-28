@@ -30,7 +30,7 @@ fn tag_at(overlay: &mut super::Overlay) -> [f32; 2] {
             _ => None,
         })
         // The last of its draws: a shadow, where the art has one, comes first.
-        .last()
+        .next_back()
         .expect("the tag is drawn")
 }
 
