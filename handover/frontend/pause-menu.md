@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [pulse, hd, omega, 2048, pure]
-updated: 2026-12-10
+updated: 2026-12-28
 summary: "Pulse, HD, Fury, Omega, Pure and 2048 pause into the disc's own screen per mode"
 ---
 
@@ -76,8 +76,6 @@ pause screen where one applies). Online pause stays the maintainer's decision
 - **Pulse GAME MANUAL, END SESSION (Speed Lap), SKIP (Tournament)**: authored, nothing behind them here.
 - **Pulse Tournament**: the screen is the static reading of the executable (conf 85); not walked live.
 - **ESCAPE** (and the phone Back) resumes: chosen, the original has no such button; CIRCLE on the root does nothing, as on the disc.
-- A Pilot Assist switch from the pause screen stops that run's recording (no replay or ghost lap): if a
-  mid-race switch should be reproducible it has to enter the replay's input stream.
 
 ## Next Steps
 
