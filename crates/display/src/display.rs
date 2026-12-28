@@ -1117,11 +1117,13 @@ impl std::fmt::Display for CameraView {
     }
 }
 
-/// Whose chase camera the FAR view flies. `[graphics] chase_camera`.
+/// Whose camera the FAR and INTERNAL views fly. `[graphics] chase_camera`.
 ///
-/// The two differ only in the far rig's height lift over a loop or a steep bank
+/// The two differ in the far rig's lift over a loop or a steep bank and its pull towards a wall
+/// the craft hits, and in the cockpit's tilt and aim
 /// (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The far block's lift follows the world
-/// height of the craft's up axis"). Render-only, like [`CameraView`]. A title whose original
+/// height of the craft's up axis" and "The tilt is applied twice, and the look-around offset").
+/// Render-only, like [`CameraView`]. A title whose original
 /// does not sink the eye there is flown [`Self::OpenAntiGrav`] whatever is stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
