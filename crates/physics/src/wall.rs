@@ -284,6 +284,11 @@ pub struct WallResponse {
     pub synced_position: Vec3,
     /// The orientation half of [`Self::synced_position`].
     pub synced_orientation: Quat,
+    /// The craft is caught between a part of the track that moves and something that will not
+    /// give way (`docs/physics/moving-collision.md`, "Caught"). The part goes on through it, so
+    /// whoever steps the craft takes it away in the same tick.
+    #[cfg(feature = "moving-parts")]
+    pub caught: bool,
 }
 
 /// The box support function: how far the hull reaches along `direction`.

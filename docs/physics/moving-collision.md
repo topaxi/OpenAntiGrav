@@ -1,8 +1,8 @@
 # Collision that moves
 
 No original moves a collider (below), so this is the engine's own. A world can hold parts that
-move: a lift, a gate, a sliding wall. The queries answer for them; no circuit has one yet, because
-a track file cannot say so.
+move: a lift, a gate, a sliding wall. The queries answer for them, and `oag_physics::step` carries,
+pushes and catches a craft with them. No circuit has one yet, because a track file cannot say so.
 
 ## What the originals ship
 
@@ -91,6 +91,22 @@ class of Pulse, Pure, HD, 2048 and Omega: eight angles of the craft, four slants
 craft standing, fleeing and driving at it at 60 and 250. No box point ends a tick more than 0.6
 units behind the wall. The unit test does the same for each contact law the titles differ by.
 
+## Caught
+
+After the contacts, a hull with a part within two units is pushed out of whatever it is deepest in,
+the part or what stands still, up to 16 times. That finds the corner that has room for it, and it
+takes back what the contact law overshoots: that law pushes once for every box point, which on a
+craft held between a lift and a ceiling adds up to more than the hull's height.
+
+If more than half a unit of the hull still sits in the part, there is no room, and
+`WallResponse::caught` says so in that same tick. The craft is then on the open side of what stands
+still, and the part will go on through it, so the race has to take the craft away at once. Nothing
+counts ticks, so a snapshot carries nothing for it.
+
+A wall that shuts on a wall, a lift under a ceiling, a gate from above and two closing doors are
+each caught at every speed tried from 1 to 120, with the craft still between the two. A gate that
+leaves room, and a wall that pushes a craft along a slanted one, catch nothing.
+
 ## The feature
 
 The moving half and its check are behind `oag-physics`'s `moving-parts`, which `oag-raceplay`
@@ -106,13 +122,22 @@ Instructions of 900 ticks of an eight-craft race, weapons on, counted by `valgri
 | --- | --- | --- |
 | Feature off, `oag_physics::collide` | +0.00 % | +0.00 % |
 | Feature off, whole tick | +0.01 % | -0.02 % |
-| Feature on, `oag_physics` | +0.31 % | -0.28 % |
-| Feature on, whole tick | +0.11 % | -0.18 % |
+| Feature on, the split alone, `oag_physics` | +0.31 % | -0.28 % |
+| Feature on, the split alone, whole tick | +0.11 % | -0.18 % |
+| Feature on, with the contacts, `oag_physics` | +0.60 % | +0.08 % |
+| Feature on, with the contacts, whole tick | +0.36 % | +0.14 % |
 
-On Pulse that `oag_physics` share is 0.58 % of what `collide` alone costs, over the 0.5 % aimed
-for; it was accepted as 0.11 % of a tick. With the feature on the queries are inlined into their callers differently, so `collide` alone
-cannot be compared. The `release` profile cannot answer this at all: its many codegen units move
-inlining about with every edit, by several per cent.
+A step asks once whether any part moves (`Raycaster::moves`), and each wall contact asks for its
+surface's speed. On Pulse the split's extra instructions are 0.58 % of what `collide` alone costs,
+over the 0.5 % aimed for; it was accepted as 0.11 % of a tick. With the feature on the queries are
+inlined into their callers differently, so `collide` alone cannot be compared. The `release`
+profile cannot answer this at all: its many codegen units move inlining about with every edit, by
+several per cent.
+
+On a PSP, with the feature off, on Pulse's `16_Track` with eight craft (2026-12-28, one pair of
+runs of the split): the program grows by 3.1 KB, the race hash at tick 1800 is the same, and both
+draw 52.8 pictures a second, at 16.68 ms a picture without the split and 16.70 ms with it, inside
+the noise.
 
 The race's state hash at every 300th of 5,400 ticks is the same before the split, with the feature
 off and with it on, on ten races over Pulse (PSP and PS2), Pure, HD, 2048 and Omega.

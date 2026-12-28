@@ -272,30 +272,22 @@ impl Moving {
         to: Vec3,
         skip: Option<u32>,
     ) -> Option<RaycastHit> {
-        const FACES: usize = 8;
         let mut nearest: Option<RaycastHit> = None;
         for (part, placed) in self.parts.iter().zip(&self.placed) {
             let soup = &part.soup;
             // Where `from` would be had it been fixed to the part.
             let start = placed.now.to_world(placed.before[0].to_local(from));
-            let way = to - start;
-            let length = way.length();
-            let goes = length > 0.0;
-            if !goes || !super::Fixed::asks(soup, skip, false) {
+            let Some(ray) = toward(start, to) else {
                 continue;
-            }
-            let ray = Ray::new(start, way / length, length);
+            };
             if !segment(&ray).overlaps(&placed.bounds) {
                 continue;
             }
-            let mut hits = [None; FACES];
-            let count = soup.raycast_all(inside(&ray, &placed.now), skip, false, &mut hits);
-            for hit in hits[..count].iter().flatten() {
-                let hit = outside(hit, &ray, &placed.now);
-                let faced = hit.normal.dot(ray.direction) < 0.0;
-                if faced && nearest.is_none_or(|best| hit.distance < best.distance) {
-                    nearest = Some(hit);
-                }
+            let Some(hit) = nearest_faced(soup, inside(&ray, &placed.now), skip) else {
+                continue;
+            };
+            if nearest.is_none_or(|best| hit.distance < best.distance) {
+                nearest = Some(outside(&hit, &ray, &placed.now));
             }
         }
         nearest
@@ -307,6 +299,32 @@ impl Moving {
             part.soup.surface != Surface::Reset && bounds.overlaps(&placed.swept)
         })
     }
+}
+
+/// The ray from `from` to `to`; `None` between one point and itself.
+pub(super) fn toward(from: Vec3, to: Vec3) -> Option<Ray> {
+    let way = to - from;
+    let length = way.length();
+    (length > 0.0).then(|| Ray::new(from, way / length, length))
+}
+
+/// The nearest of the first few faces along `ray` that face where it comes from.
+pub(super) fn nearest_faced<R: Raycaster>(
+    geometry: &R,
+    ray: Ray,
+    skip: Option<u32>,
+) -> Option<RaycastHit> {
+    const FACES: usize = 8;
+    let mut hits = [None; FACES];
+    let count = geometry.raycast_all(ray, skip, false, &mut hits);
+    let mut nearest: Option<RaycastHit> = None;
+    for hit in hits[..count].iter().flatten() {
+        let faced = hit.normal.dot(ray.direction) < 0.0;
+        if faced && nearest.is_none_or(|best| hit.distance < best.distance) {
+            nearest = Some(*hit);
+        }
+    }
+    nearest
 }
 
 fn segment(ray: &Ray) -> Aabb {

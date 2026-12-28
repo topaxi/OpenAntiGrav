@@ -205,6 +205,12 @@ pub trait Raycaster {
         self.raycast_all(ray, skip, include_reset, out)
     }
 
+    /// Whether any part moves. Where none does, [`crate::step`] asks nothing below.
+    #[cfg(feature = "moving-parts")]
+    fn moves(&self) -> bool {
+        false
+    }
+
     /// Whether a part that moves came through `bounds` since the last tick.
     #[cfg(feature = "moving-parts")]
     fn moves_near(&self, _bounds: &Aabb) -> bool {
@@ -222,6 +228,12 @@ pub trait Raycaster {
     /// `to` now, seen from the part, among those that faced it. [`Surface::Reset`] is passed.
     #[cfg(feature = "moving-parts")]
     fn came_through(&self, _from: Vec3, _to: Vec3, _skip: Option<u32>) -> Option<RaycastHit> {
+        None
+    }
+
+    /// The nearest face that stands still between `from` and `to`, among those that face `from`.
+    #[cfg(feature = "moving-parts")]
+    fn stands_between(&self, _from: Vec3, _to: Vec3, _skip: Option<u32>) -> Option<RaycastHit> {
         None
     }
 }
@@ -1360,6 +1372,12 @@ impl Raycaster for CollisionWorld {
     }
 
     #[cfg(feature = "moving-parts")]
+    #[inline]
+    fn moves(&self) -> bool {
+        self.moving.is_some()
+    }
+
+    #[cfg(feature = "moving-parts")]
     fn moves_near(&self, bounds: &Aabb) -> bool {
         self.moving
             .as_ref()
@@ -1374,6 +1392,11 @@ impl Raycaster for CollisionWorld {
     #[cfg(feature = "moving-parts")]
     fn came_through(&self, from: Vec3, to: Vec3, skip: Option<u32>) -> Option<RaycastHit> {
         self.moving.as_ref()?.came_through(from, to, skip)
+    }
+
+    #[cfg(feature = "moving-parts")]
+    fn stands_between(&self, from: Vec3, to: Vec3, skip: Option<u32>) -> Option<RaycastHit> {
+        moving::nearest_faced(&*self.fixed, moving::toward(from, to)?, skip)
     }
 }
 

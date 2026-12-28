@@ -146,7 +146,7 @@ fn no_wall_goes_through(source: &str, class: &str) {
                     let shield = craft.shield;
                     for tick in 1..=90u64 {
                         world.move_parts_to(tick, &[]);
-                        let _ = oag_physics::step(
+                        let stepped = oag_physics::step(
                             &mut craft,
                             &oag_physics::ShipControls::default(),
                             &ship.handling,
@@ -154,6 +154,7 @@ fn no_wall_goes_through(source: &str, class: &str) {
                             &world,
                             1.0 / 60.0,
                         );
+                        assert!(!stepped.wall.caught, "{class}: caught in the open");
                         let wall = start.x + velocity.x * tick as f32 / 60.0;
                         let samples =
                             oag_physics::wall::hull_sample_points(&craft.body, &ship.handling);
