@@ -541,6 +541,38 @@ pub fn tournament_event_name(tournament: &str, class: &str) -> String {
     format!("tournament/{tournament}/{class}")
 }
 
+fn set_time_targets(cell: &mut Cell, class: PureClass, figures: &Stats) {
+    let gold = figures.gold_seconds[PureClass::ALL
+        .iter()
+        .position(|c| *c == class)
+        .unwrap_or_default()];
+    cell.gold = centiseconds(gold);
+    cell.silver = centiseconds(gold + figures.silver_seconds);
+    cell.bronze = centiseconds(gold + figures.bronze_seconds);
+}
+
+/// The targets a race of `mode` in `class` is judged on outside a campaign event, by the same
+/// law the events use (`docs/ghidra/functions/psp-pure-usa/campaign.md`, `Medal_Evaluate`):
+/// places 1 to 3 for a Race or Head2Head, the circuit's `RaceTimes` for a Time Trial, its
+/// `ZoneMedals` for Zone. `None` for any other mode, and where the circuit states no figures
+/// for a mode that needs them.
+#[must_use]
+pub fn unrecorded_cell(mode: &Mode, class: &str, figures: Option<&Stats>) -> Option<Cell> {
+    let mut cell = blank_cell(String::new(), mode.clone(), class);
+    match mode {
+        Mode::Race | Mode::Head2Head => {}
+        Mode::TimeTrial => {
+            let class = PureClass::ALL
+                .into_iter()
+                .find(|c| c.title().eq_ignore_ascii_case(class))?;
+            set_time_targets(&mut cell, class, figures?);
+        }
+        Mode::Zone => [cell.gold, cell.silver, cell.bronze] = figures?.zone,
+        _ => return None,
+    }
+    Some(cell)
+}
+
 fn blank_cell(name: String, mode: Mode, class: &str) -> Cell {
     Cell {
         name,
@@ -630,13 +662,7 @@ pub fn events(
         let name = time_trial_event_name(&track.name, class.title());
         let mut cell = blank_cell(name.clone(), Mode::TimeTrial, class.title());
         cell.track = Some(track.name.clone());
-        let gold = figures.gold_seconds[PureClass::ALL
-            .iter()
-            .position(|c| *c == class)
-            .unwrap_or_default()];
-        cell.gold = centiseconds(gold);
-        cell.silver = centiseconds(gold + figures.silver_seconds);
-        cell.bronze = centiseconds(gold + figures.bronze_seconds);
+        set_time_targets(&mut cell, class, figures);
         out.push(Event {
             kind: EventKind::TimeTrial,
             name,
