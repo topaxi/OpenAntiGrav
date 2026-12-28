@@ -11,6 +11,7 @@ and it is not meant to be merged as it is.
 | `pack/` | the circuit pack's reader and writer: `no_std` + `alloc`, shared sections and one per console |
 | `packer/` | host tool: the user's own disc to a pack |
 | `app/` | the console programs: `hello`, `sim`, `circuit` |
+| `n3ds-sys/` | the system calls in place of devkitARM's `libsysbase`; `check-link.sh` checks each link map |
 
 ```sh
 # desktop
