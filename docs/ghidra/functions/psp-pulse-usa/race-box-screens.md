@@ -602,6 +602,42 @@ no `Redirect` whose `forward` is a face button (the single page's is `forward="c
 HelpSingle`, six `forward="circle"` redirects in the PS2's whole selection file, none on that
 screen), and no code path in the update opens it. 85 that the PS2's shared Ship Select has no Help.
 
+### The hulls on the livery row (read running 2026-12-28)
+
+The `skin` cycler of `Team Selection` holds the team's hulls beside its skins. There is no second
+row: `TeamSelection_BuildLiveryList` (`0x088ea08c`) takes each `PI_TeamModel` of the team that
+passes `Definition_IsUnlocked`, then each of its `PI_ModelSkin`s.
+
+Read on PPSSPP v1.20.4, USA image, software renderer (the EU `Definition.xml` is byte-identical;
+the EU image was not run):
+
+- One list per team, in this order: `Classic`, `Alternative`, `Eliminator`, `Concept`, `Zone`. Left
+  and right walk it and wrap at both ends. A team step goes back to `Classic`.
+- Fresh profile: `Classic` alone, arrows dimmed, no padlock and no text.
+- Unlocked (the dev-unlock byte): `Concept` keeps the team's four ratings, loyalty bar and help
+  text, and the race flies the Concept hull (Time Trial and Single Race).
+- Reopening the screen after a Concept race showed `Classic` (one walk, confidence 60).
+
+Confidence **90** on the list, the wrap and the reset: seen on the running game and matching the
+static read. Handling: Time Trial at rest, Classic against Concept, showed no difference in the
+craft and body blocks beyond float jitter and timers (confidence 60; the tuning blocks behind
+pointers were not compared, and `Definition.xml` gives a model only a `location`).
+
+**PS2** (file census, nothing run): `PI001\Definition.xml` authors `Normal` and `Zone` for its 12
+teams and no `Concept`, though `extra.vex` ships. A hull is offered only where the team authors a
+row for it, since the unlock test passes a stem with no `<Unlock>` rows.
+
+**Implemented** (`oag_raceplay::ship_select::livery_row::offered_hulls`, desktop, PSP and 3DS): the
+row lists `Classic`, the opened skins and the opened hulls (the consoles fly no skin). A hull pick
+is `race.variant`, held with no skin; a team step resets both. A network room's row holds no hull,
+since the room's messages carry none. The hull is not a look alone: a Plasma bolt starts at the
+hull's `Ship Muzzle` locator, which differs between hulls (Qirex `ship` z 4.73, `extra` 6.45,
+`zone01` 7.02). One seeded eight-craft race of 3600 ticks gave the same state hash on all three.
+
+Open: the original draws its boost flame from the picked hull (`ExhaustFlare_Init` `0x08905308`
+formats `%s\%sboost.vex` with `FE_TeamModel`), and this engine draws `shipboost.vex` for every
+hull. `extraboost.vex` and `zone01boost.vex` ship.
+
 ## `LeftLayer`'s own `transition` attribute is a fade duration
 
 Both screens' info panel is wrapped in `Data\Plugins\PI001\GUI\

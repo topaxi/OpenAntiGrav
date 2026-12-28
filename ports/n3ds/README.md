@@ -90,7 +90,8 @@ converted with shows its lock, and a Tournament needs every one of its legs' cir
 every circuit to play the whole campaign. A Tournament runs leg by leg with `Next Race`;
 quitting or switching off between legs loses it, as on the desktop. A folder converted before the
 campaign or before the alternate hulls has to be converted again: it plays no campaign,
-and without the Concept and Zone hulls its `Team Selection` row holds Classic alone.
+and without the Concept and Zone hulls (about 1.8 MB each for all eight teams) its `Team Selection`
+row holds Classic alone.
 One converted before the wrecks (about 0.35 MB) keeps a destroyed craft's hull.
 Test builds file the autopilot's races to `testrecords.toml` with a `testrecords`
 file in the RomFS.
