@@ -1136,7 +1136,9 @@ shader caches and `OAG_PIPELINE_CACHE=0`, Wipeout 2048, one run each, load avera
 
 The same first frame on Pulse PSP EU took 3.6 s. The LAN menus (host and joiner, `--drive` made to
 draw every frame) warmed up before Ready (3.6 s Pulse, 7.4 s 2048) and their longest gap after Start
-was 0.69 s. The online lobby and a windowed menu run were not timed. Every title takes the same path.
+was 0.69 s. A further 2048 menu run that stopped before Ready, at a higher load, warmed up in 14.3 s
+(host) and 15.0 s (joiner), so the warm-up's length varies widely; what matters is that it ends
+before Ready. The online lobby and a windowed menu run were not timed. Every title takes the same path.
 To rerun: `oag-server --people 1 --max-ticks 2400`, then `oag-game <source> --connect ... --net-bot
 --no-audio` with fresh `XDG_CACHE_HOME` and `MESA_SHADER_CACHE_DIR`.
 
