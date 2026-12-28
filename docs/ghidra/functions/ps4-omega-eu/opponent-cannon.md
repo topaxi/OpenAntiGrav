@@ -106,6 +106,17 @@ With the clock zeroed a squeeze fires on its first tick, so a button toggled eve
 ticks (`30` a second at this engine's `60` Hz) against the authored `20` held. A hand does not reach that; an
 auto-fire pad does. The originals' own rate follows their frame rate.
 
+Rounds in `5` s at a table rate of `20`, `oag-raceplay`'s
+`what_tapping_gets_against_holding_per_title` (presses one tick long, then half the period long):
+
+| Release law | held | 10 presses/s | 15 presses/s | every 2 ticks |
+| --- | --- | --- | --- | --- |
+| zeroes (HD/Fury, 2048, Omega) | `101` | `50` / `100` | `75` / `75` | `150` |
+| pauses (Pulse, Pure) | `101` | `17` / `51` | `26` / `51` | `51` |
+
+A press on a tick fires once, and the round that empties the magazine fires once. A press shorter than a tick is
+not sampled by the input on any title.
+
 ## Open
 
 - Whether the flag at `0x020eb4a3` (a forced press every pass, `0x0134afa6`) is ever set in a retail race.
