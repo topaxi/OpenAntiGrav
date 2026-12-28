@@ -86,7 +86,15 @@ impl PurePrep {
         let trophies = trophies
             .into_iter()
             .filter_map(|trophy| {
-                match crate::preview::Preview::new(device, queue, format, anisotropy, trophy.mesh) {
+                // The cup authors the same extra pass as a craft's glass: an environment map
+                // added over it, which is its bright flash face on
+                // (`docs/formats/pure-campaign.md`, "The cup on the results page").
+                let built =
+                    crate::preview::Preview::new(device, queue, format, anisotropy, trophy.mesh)
+                        .and_then(|preview| {
+                            preview.with_hull_shine(device, queue, format, anisotropy, None)
+                        });
+                match built {
                     Ok(preview) => Some((trophy.medal, preview)),
                     Err(error) => {
                         log::warn!("{error:#} - the trophy draws nothing");

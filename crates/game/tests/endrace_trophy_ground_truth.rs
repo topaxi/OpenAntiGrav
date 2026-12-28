@@ -137,6 +137,11 @@ fn pures_three_cups_decode_and_hold_their_draw_in() {
         assert!(!cup.mesh.indices.is_empty());
         assert!(cup.mesh.clamp_textures, "{:?}", cup.medal);
         assert!(!cup.mesh.anim_tracks.is_empty(), "{:?}", cup.medal);
+        assert!(
+            oag_mesh::mesh::shine_pass::build(&cup.mesh).is_some(),
+            "{:?} authors the pass that is its flash",
+            cup.medal
+        );
     }
     cup_is_as_large_as_the_originals(&cups[0].mesh, results, shell.space);
 }

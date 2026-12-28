@@ -427,9 +427,17 @@ A RACEBOX race shows the cup too, by the same targets the events use
 places 1, 2 and 3 in a Single Race or Head2Head, the circuit's own times and `ZoneMedals`
 otherwise. It is for the page only: nothing is recorded, unlocked or counted toward loyalty.
 
-Both console ports draw it too, over the same page, with a cleared depth and a clamped sampler:
-the PSP parses the model off the disc image when the page first shows it, the 3DS reads the
-pack the converter wrote for that medal.
+The original draws each of the cup's three meshes twice. The second pass is an environment map
+(`TEXMAPMODE` 2), additive, with the environment's two light axes set to the camera's X and Y,
+so the cup flashes pale yellow when it faces the player and turns dark gold side on. The model
+authors the extra pass (the `0x2000` batches), and the desktop draws it through the same hull
+shine Team Selection uses. Compared at five angles against the original's frames, colour, flash
+and size match by eye. Confidence 85.
+
+Both console ports draw the cup too, over the same page, with a cleared depth and a clamped
+sampler: the PSP parses the model off the disc image when the page first shows it, the 3DS
+reads the pack the converter wrote for that medal. Neither draws the second pass, so their cup
+does not flash.
 
 ## Chosen, not measured
 
