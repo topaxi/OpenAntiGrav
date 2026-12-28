@@ -22,10 +22,33 @@ use oag_gameplay::ControlScheme;
 use oag_mesh_render::mesh_render::Anisotropy;
 use oag_raceplay as race;
 
-use crate::app::gpu::Handles;
+use crate::app::gpu::{GpuContext, Handles};
 use crate::app::loading_stage::RaceBuildError;
 use crate::app::race_stage::{RaceStage, WarmUp};
 use crate::app::stage::{RaceStageArgs, Stage};
+
+/// Proof that the race has been drawn once, so that telling a server it is ready cannot come
+/// ahead of the race's first compiles (`docs/networking/README.md`, "Ready means drawable").
+pub(crate) struct FirstFrame(());
+
+impl FirstFrame {
+    /// A run that shows no window has no person waiting on its frames.
+    pub(crate) fn not_on_screen() -> Self {
+        Self(())
+    }
+}
+
+/// [`RaceStage::warm_up`] for a leg that says Ready itself, on the frame thread.
+pub(crate) fn draw_first_frame(
+    stage: &mut RaceStage,
+    gpu: &impl GpuContext,
+    frame: WarmUp<'_>,
+) -> FirstFrame {
+    let start = Instant::now();
+    stage.warm_up(gpu, frame);
+    debug!("race scene warmed up in {:?}, before Ready", start.elapsed());
+    FirstFrame(())
+}
 
 /// Everything [`Stage::build_race_stage`] and [`RaceStage::warm_up`] read,
 /// copied off the session on the frame the circuit's load lands.
