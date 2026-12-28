@@ -189,6 +189,7 @@ mod blast_models;
 mod bomb_blast;
 mod breadcrumbs;
 mod camera;
+mod camera_latch;
 pub mod campaign;
 #[cfg(feature = "fx")]
 pub mod cannon_quads;

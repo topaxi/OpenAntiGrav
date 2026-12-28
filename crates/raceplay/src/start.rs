@@ -872,6 +872,7 @@ impl Race {
                 incoming: Vec::new(),
                 sim: RaceSim {
                     hit_shake,
+                    camera_latch: [None; oag_gameplay::MAX_SHIPS],
                     run_stats: Default::default(),
                     recorder: None,
                     extensions: crate::extensions::Extensions::new(modules).seeded(seed),

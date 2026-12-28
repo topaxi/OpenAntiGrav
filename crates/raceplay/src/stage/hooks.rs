@@ -73,7 +73,7 @@ impl RaceView {
         // the spring would sweep the eye across the gap.
         let slot = self.chase_slot(core);
         let step = self.camera_step(core, slot);
-        self.rig.advance(target, core.sim.jumps[slot], step);
+        self.rig.advance(core, slot, target, step);
         // The split-screen views' own cameras, view-side: a no-op with one view.
         self.advance_viewpoints(core);
         // After the chase camera and before the eye is read: behind the end-race panels the

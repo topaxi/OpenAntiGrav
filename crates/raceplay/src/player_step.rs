@@ -366,6 +366,8 @@ impl Race {
             eliminator_route,
         );
         self.core.sim.cage_reset[slot] = cage.reset;
+        #[cfg(feature = "camera")]
+        self.note_cage_push(slot, cage.escape);
         #[cfg(feature = "fx")]
         {
             self.cage_sparks(slot, &cage, self.draws());
