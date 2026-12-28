@@ -11,7 +11,7 @@ use oag_core::Rng;
 use oag_core::math::{Mat4, Quat, Vec3};
 use oag_fx::psys;
 use oag_gameplay::MAX_SHIPS;
-use oag_weapons::projectile::MAX_PROJECTILES;
+use oag_weapons::projectile::{MAX_PROJECTILES, Occupied};
 
 use crate::handles::EffectHandles;
 use crate::{Race, SimRace};
@@ -68,7 +68,7 @@ pub(crate) struct WeaponStage<'a> {
 pub(crate) struct BeforeProjectileStep {
     /// The slots in use. What the rest holds of a free one is `Projectile::default()`'s, as the
     /// slot itself does: whatever ends a projectile resets its slot.
-    pub(crate) flying: oag_weapons::projectile::Occupied,
+    pub(crate) flying: Occupied,
     /// Each slot's bounce count, for the bounce burst and the two bounce cues: a bounce never
     /// stops a projectile, so it never reaches `impacts` and the only way to see one is to
     /// compare this counter before and after.
@@ -107,6 +107,23 @@ pub(crate) struct Riders<'a> {
     pub(crate) faded_mine: &'a mut [Option<psys::Playing>; MAX_PROJECTILES],
 }
 
+impl Riders<'_> {
+    /// Whether `slot` still holds an instance, of a projectile that may be gone.
+    pub(crate) fn holds(&self, slot: usize) -> bool {
+        self.head[slot].is_some() || self.orbit[slot].is_some() || self.faded_mine[slot].is_some()
+    }
+
+    /// The slots [`Self::holds`] answers for.
+    #[cfg(feature = "view")]
+    pub(crate) fn held(&self) -> Occupied {
+        let mut held = Occupied::default();
+        for slot in 0..MAX_PROJECTILES {
+            held.set(slot, self.holds(slot));
+        }
+        held
+    }
+}
+
 /// What a flare's place takes from the picture rather than the simulation.
 pub(crate) struct FlaresFrom {
     /// Each craft's `Ship Muzzle` locator in world space, filled for the owners of a charging
@@ -117,13 +134,15 @@ pub(crate) struct FlaresFrom {
     pub(crate) own_hull_hidden: bool,
 }
 
-/// The owners of a charging bolt, whose muzzle [`FlaresFrom::muzzles`] takes.
-pub(crate) fn charging_owners(core: &SimRace) -> impl Iterator<Item = usize> + '_ {
+/// The owners of a charging bolt in `flying`, whose muzzle [`FlaresFrom::muzzles`] takes.
+pub(crate) fn charging_owners(
+    core: &SimRace,
+    flying: Occupied,
+) -> impl Iterator<Item = usize> + '_ {
     core.sim
         .world
         .projectiles
-        .slots
-        .iter()
+        .among(flying)
         .filter(|p| p.kind == Some(oag_tables::weapons::Weapon::Plasma) && p.charge > 0.0)
         .map(|p| usize::from(p.owner))
 }

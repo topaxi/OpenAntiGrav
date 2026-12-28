@@ -169,6 +169,8 @@ pub(crate) struct PlasmaBlasts {
     /// The title's Pulse-mechanism law, `None` for a title with no such blast.
     pub(crate) law: Option<oag_title::weapons::PlasmaBlastLaw>,
     pub(crate) slots: [Option<PlasmaBlast>; PLASMA_BLAST_SLOTS],
+    /// Whether `slots` holds any: a race seldom has one, and the pool is large.
+    pub(crate) blasting: bool,
 }
 
 impl Default for PlasmaBlasts {
@@ -178,6 +180,7 @@ impl Default for PlasmaBlasts {
             hd: false,
             law: None,
             slots: [None; PLASMA_BLAST_SLOTS],
+            blasting: false,
         }
     }
 }
@@ -237,6 +240,7 @@ impl PlasmaBlasts {
                 frame,
                 ease: [0.0; 3],
             });
+            self.blasting = true;
         }
     }
 
@@ -245,13 +249,17 @@ impl PlasmaBlasts {
     /// [`HD_BLAST_LIFETIME_SECONDS`] on HD. Returns where HD's blasts collapsed this tick
     /// (they crossed [`HD_BLAST_HIDE_AT_SECONDS`], `WeaponExplosions_Collapse`'s own trigger).
     pub(crate) fn advance(&mut self, dt: f32) -> Vec<Vec3> {
+        let mut collapsed_at = Vec::new();
+        if !self.blasting {
+            return collapsed_at;
+        }
         let hd = self.hd;
         let law = self.law;
         let (targets, rates) = match law {
             Some(law) if !hd => (law.ease_targets, law.ease_rates),
             _ => (HD_BLAST_TARGETS, HD_BLAST_RATES),
         };
-        let mut collapsed_at = Vec::new();
+        self.blasting = false;
         for slot in &mut self.slots {
             let Some(blast) = slot else { continue };
             let was_visible = blast.age < HD_BLAST_HIDE_AT_SECONDS;
@@ -270,6 +278,8 @@ impl PlasmaBlasts {
             };
             if blast.age >= lifetime {
                 *slot = None;
+            } else {
+                self.blasting = true;
             }
         }
         collapsed_at
@@ -312,7 +322,8 @@ impl PlasmaBlasts {
 
     /// The live blasts of [`Self::draws`], in slot order.
     fn live(&self, camera: Mat4) -> impl Iterator<Item = PlasmaBlastDraw> + '_ {
-        self.slots
+        let slots = if self.blasting { &self.slots[..] } else { &[] };
+        slots
             .iter()
             .flatten()
             .map(move |blast| self.draw_of(blast, camera))
