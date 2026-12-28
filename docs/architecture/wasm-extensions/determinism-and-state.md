@@ -275,7 +275,7 @@ What else could have reached the race, and why it does not:
 | A simulation module's place, pickup kind or room under the module cap | picture-only modules come after every simulation module and are counted apart |
 | A replay's module list | it is in no header; `restrict_to` keeps it in a rebuild that lists none |
 | Ghosts, records, the MODDED flag | `RaceSim::is_modded` counts simulation modules only |
-| Network races | a network race flies no custom track, so no track module runs in one |
+| Network races | a network race flies no custom track (`net_play.rs`'s race options set `foreign_track: None`), so no track module runs in one |
 
 Its mod may still change a race by other means (its track file, a campaign, `[weapon-stats]`,
 `[ai-aim]`, a `fallback/` entry), and is a race mod for those as before. What a picture-only module
