@@ -181,12 +181,7 @@ impl Asking {
     /// The source to ask about now, if any. `showing` is the source of the save prompt on
     /// screen and `free` whether the menus can take a prompt. A prompt that went away without an
     /// answer leaves its failure, which is asked again once the menus are free.
-    pub fn ask(
-        &mut self,
-        failed: Sources,
-        showing: Option<Source>,
-        free: bool,
-    ) -> Option<Source> {
+    pub fn ask(&mut self, failed: Sources, showing: Option<Source>, free: bool) -> Option<Source> {
         if let Some(asked) = self.asked {
             if showing != Some(asked) {
                 self.asked = None;
@@ -219,7 +214,10 @@ pub fn icon_look(icon: Option<SaveIcon>, racing: bool, ticks: u32) -> (Spot, f32
         Some(icon) => icon.menu,
         None => Spot::CORNER,
     };
-    (spot, icon.map_or(Pulse::VITA, |icon| icon.pulse).alpha(ticks))
+    (
+        spot,
+        icon.map_or(Pulse::VITA, |icon| icon.pulse).alpha(ticks),
+    )
 }
 
 /// Where a failure's line stands: at the top of a race, else in the right-hand corner above any

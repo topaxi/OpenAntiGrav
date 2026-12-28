@@ -84,9 +84,16 @@ impl Session {
                 let racing = matches!(self.stack.top(), Stage::Race(_));
                 let icon = self.save_icon();
                 let (spot, alpha) = save_notice::icon_look(icon, racing, ticks);
-                save_picture::draw(&self.cursor_sheet, source, racing, overlay.size, spot, alpha)
-                    .into_iter()
-                    .collect()
+                save_picture::draw(
+                    &self.cursor_sheet,
+                    source,
+                    racing,
+                    overlay.size,
+                    spot,
+                    alpha,
+                )
+                .into_iter()
+                .collect()
             }
             Notice::Failed(_) => {
                 let (_, strings) = self.save_words();
@@ -150,4 +157,3 @@ impl Session {
         }
     }
 }
-

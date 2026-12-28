@@ -213,9 +213,7 @@ fn settle(card: &mut impl Card, notes: &mut Vec<String>) -> Result<Settled, Stri
         State::Restore(bytes) => restore(card, bytes, notes),
         State::Broken(error) => {
             if !card.set_aside() {
-                let why = format!(
-                    "{name} does not parse ({error}) and could not be moved aside"
-                );
+                let why = format!("{name} does not parse ({error}) and could not be moved aside");
                 return match second_alone(card, second) {
                     Some(bytes) => Ok(Settled::locked(bytes, why)),
                     None => Err(why),
