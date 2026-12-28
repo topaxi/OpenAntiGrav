@@ -1,4 +1,4 @@
-//! The VARIANT row on a console: the title's hull variants the picked team has open
+//! The hulls a console's craft may fly: the title's hull variants the picked team has open
 //! ([`oag_raceplay::front::variants`], the desktop's rule) and the data holds.
 
 use oag_raceplay::campaign::unlock::open_hull;
@@ -6,7 +6,7 @@ use oag_raceplay::catalogue::{self, Team};
 use oag_raceplay::front::Pick;
 use oag_records::Store;
 use oag_title::Title;
-use oag_ui::menu::{Choice, Menu, Value, ValueSource};
+use oag_ui::menu::Choice;
 
 /// Whether the port holds what it draws of the hull `stem` of `team`.
 type Held = Box<dyn Fn(&str, &str) -> bool>;
@@ -90,18 +90,14 @@ impl Variants {
             .find(|value| value == variant && !value.eq_ignore_ascii_case(ordinary))
     }
 
-    /// Puts the row's values and the pick on `menu`, and sets [`Pick::hull`]: the pick where
-    /// the team offers it, else the first it does, as the desktop races a stale or locked one.
-    pub fn supply(&self, menu: &mut Menu, pick: &mut Pick, records: &Store) {
+    /// Sets [`Pick::hull`]: the pick where the team offers it, else the first it does, as the
+    /// desktop races a stale or locked one.
+    pub fn supply(&self, pick: &mut Pick, records: &Store) {
         let choices = self.offered(&pick.team, records);
-        let raced = choices
+        pick.hull = choices
             .iter()
             .find(|choice| choice.value == pick.variant)
             .or_else(|| choices.first())
             .map_or_else(String::new, |choice| choice.value.clone());
-        menu.supply(ValueSource::RaceVariant, &choices);
-        menu.seed("race.variant", &Value::Text(raced.clone()));
-        menu.settle();
-        pick.hull = raced;
     }
 }

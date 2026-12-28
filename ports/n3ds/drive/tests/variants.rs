@@ -1,5 +1,5 @@
-//! The VARIANT row of a Pulse disc: what a profile is offered, what the race then loads, and
-//! what a settings file keeps of the pick.
+//! The hulls of a Pulse disc on a console: what a profile is offered and what the race then
+//! loads.
 
 use n3ds_drive::disc_offer;
 use n3ds_drive::field::{Field, hull_entry};
@@ -31,7 +31,7 @@ fn raced(image: &str, offer: &Offer, records: &Store, pick: &Pick) -> (Pick, Fie
 
 #[test]
 #[ignore = "needs a Wipeout Pulse disc image in data/images/"]
-fn a_concept_pick_is_offered_when_earned_raced_and_kept() {
+fn a_concept_pick_is_offered_when_earned_and_raced() {
     let (image, offer) = pulse();
     let title = offer.title();
     let team = offer.first().team;
@@ -83,12 +83,14 @@ fn a_concept_pick_is_offered_when_earned_raced_and_kept() {
     );
     assert_eq!(entry, format!(r"Data\Ships\{team}\extra.vex"));
 
-    // A restart reads the pick back off what the file keeps.
+    // The pick is this run's: a settings file neither keeps it nor gives one back.
     let (mut race, mut ai) = (Race::default(), Ai::default());
     pick.store(&mut race, &mut ai);
-    assert_eq!(Pick::kept(&offer, &race, &ai).variant, "extra");
+    assert!(race.variant.is_empty());
+    race.variant = "extra".into();
+    assert_eq!(Pick::kept(&offer, &race, &ai).variant, "");
 
-    // Without the loyalty the saved pick races the ordinary hull and stays saved.
+    // Without the loyalty the pick races the ordinary hull.
     let (pick, field) = raced(&image, &offer, &fresh, &wanted);
     assert_eq!(
         (pick.variant.as_str(), pick.hull.as_str()),

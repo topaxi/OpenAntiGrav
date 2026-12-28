@@ -150,7 +150,7 @@ lacks setting:power.mode the 3DS has no such choice to make
 lacks setting:race.eliminator_rules Pulse has one rule set
 lacks setting:race.score_target Pulse's Eliminator ends on kills
 lacks setting:race.tournament_races network play only
-serves setting:race.variant
+lacks setting:race.variant Team Selection picks the hull
 lacks setting:race.zone_target Pulse has no Zone Battle
 lacks setting:replays.selected no replays are recorded
 lacks setting:stereo.mode no 3D settings yet; the slider sets the depth

@@ -347,7 +347,7 @@ pub struct Front {
     naming: Naming,
     /// What the records file holds, for the RECORDS page.
     records: Store,
-    /// The VARIANT row's source; the row is not shown without it.
+    /// The hulls the picked team may fly; none without it.
     variants: Option<Variants>,
     /// The table the name and tag prompts are worded from.
     strings: StringTable,
@@ -504,7 +504,7 @@ impl Front {
         self.menu.settle();
     }
 
-    /// The hull `team` flies on the VARIANT row, as `Team Selection` shows it.
+    /// The hull `team` flies, as `Team Selection` shows it.
     #[must_use]
     pub fn hull_shown(&self, team: &str) -> Option<String> {
         let variants = self.variants.as_ref()?;
@@ -520,7 +520,7 @@ impl Front {
         self
     }
 
-    /// The menu with the VARIANT row's values.
+    /// The menu with the hulls a team may fly.
     #[must_use]
     pub fn with_variants(mut self, variants: Option<Variants>) -> Self {
         self.variants = variants;
@@ -530,7 +530,7 @@ impl Front {
 
     fn offer_variants(&mut self) {
         if let Some(variants) = &self.variants {
-            variants.supply(&mut self.menu, &mut self.pick, &self.records);
+            variants.supply(&mut self.pick, &self.records);
         }
     }
 
@@ -653,7 +653,7 @@ impl Front {
                             &setting,
                             value,
                         );
-                        if matches!(setting.as_str(), "race.team" | "race.variant") {
+                        if setting == "race.team" {
                             self.offer_variants();
                         }
                     }
