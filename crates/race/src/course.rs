@@ -48,8 +48,10 @@ use oag_core::math::Vec3;
 use oag_vex::track::AiTrack;
 
 pub mod branch;
+mod landing;
 pub mod route;
 pub use branch::Branch;
+pub use landing::RoadPoint;
 pub use route::Route;
 
 /// A track walked into a closed ring, with cumulative distance along it.
@@ -130,6 +132,13 @@ impl Fix {
         match self {
             Self::Ring { offset, .. } | Self::Route { offset, .. } => offset,
         }
+    }
+
+    /// `other` when it is nearer, else this one.
+    fn or_nearer(self, other: Option<Self>) -> Self {
+        other
+            .filter(|fix| fix.offset() < self.offset())
+            .unwrap_or(self)
     }
 }
 
@@ -572,25 +581,21 @@ impl Course {
         let Some(hint) = hint.filter(|&hint| hint < self.positions.len()) else {
             return self.nearest_global(position).map(ring);
         };
-        let nearer = |on_ring: Fix, on_route: Option<Fix>| {
-            on_route
-                .filter(|fix| fix.offset() < on_ring.offset())
-                .unwrap_or(on_ring)
-        };
         let on_ring = ring(self.nearest_within(position, hint));
-        let near = nearer(
-            on_ring,
-            self.nearest_on_routes(position, Some(hint), on_ring.offset()),
-        );
+        let near =
+            on_ring.or_nearer(self.nearest_on_routes(position, Some(hint), on_ring.offset()));
         // A craft put back elsewhere is far from both, and is looked for everywhere.
         if near.offset() <= self.max_half_width * Self::REACQUIRE_HALF_WIDTHS {
             return Some(near);
         }
-        let on_ring = ring(self.nearest_global(position)?);
-        Some(nearer(
-            on_ring,
-            self.nearest_on_routes(position, None, on_ring.offset()),
-        ))
+        self.fix_anywhere(position)
+    }
+
+    /// The nearest sample of the whole track, ring and routes, wherever a craft was before.
+    fn fix_anywhere(&self, position: Vec3) -> Option<Fix> {
+        let (index, offset) = self.nearest_global(position)?;
+        let on_ring = Fix::Ring { index, offset };
+        Some(on_ring.or_nearer(self.nearest_on_routes(position, None, offset)))
     }
 
     /// `fix` as a place on the ring: a route's sample reads the ring span its route stands

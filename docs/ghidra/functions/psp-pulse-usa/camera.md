@@ -381,12 +381,12 @@ wreck"; that was a different circuit and a different craft position.)
 
 | Address | Name | What it does | Conf. |
 | --- | --- | --- | ---: |
-| `0x0888058c` | `Camera_SetSubject` | `camera+0x1e0 = craft`; picks the station by `Camera_PickStation` unless the craft carries its own at `+0xc3c` (zero on every craft read), forces mode 7, takes the starting field `fov(60) + rand(-10, 20)` (at least 3) and the starting focus | 85 |
+| `0x0888058c` | `Camera_SetSubject` | `camera+0x1e0 = craft`; picks the station by `Camera_PickStation` unless the craft carries its own at `+0xc3c` (the latch below; zero only until the craft first comes within 60 units of an aim), forces mode 7, takes the starting field `fov(60) + rand(-10, 20)` (at least 3) and the starting focus | 85 |
 | `0x0887fedc` | `Camera_PickStation` | the station whose **aim point** is nearest the subject (`dot(d, d)`, strictly less so the first of equals wins; a y-plane filter that is off with `DAT_08abff10 <= 0`, read here as `0`) | 88 |
 | `0x08880984` | `Camera_FramingFov` | `2 * atan((camera+0x268 * 0.5) / distance)` in degrees, `distance` from the station's eye to the subject; `65.0` with no station | 88 |
 | `0x08880c04` | `Camera_UpdateSpectatorView` | the per-frame look-at, one `switch` on `camera+0x1dc` (cases 0 to 8) | 90 |
 | `0x0887fd3c` | `Camera_UpdateSpectator` | the controller's per-frame update: a ten second timer, the hand-over to another craft, then `Camera_UpdateSpectatorView` | 80 |
-| `0x08880168` | `Camera_RepickNearSubject_q` | picks a random station among those whose aim is within 60 units of the subject, but only when the current one's aim is farther than 60 | 62 |
+| `0x08880168` | `Camera_RepickNearSubject` | picks a random station among those whose aim is within 60 units of the subject, but only when the current one's aim is farther than 60 (**seen firing on a sliding wreck**, below) | 85 |
 
 **A station is an authored `Camera` node, and its aim is in its payload.** The runtime
 object holds the eye at `+0x90` and an aim point at `+0xa0`. Both are in
@@ -400,7 +400,7 @@ use the field.
 **The rule, per frame** (after the craft has moved), as `oag_mesh::camera::destroy`:
 
 ```text
-pick:    argmin |aim - craft|
+pick:    the craft's latched station (below), else argmin |aim - craft|
 fov0:    2*atan(30 / |eye - craft|) degrees + rand(-10, 20), at least 3
 fov_target = 2*atan(17.5 / |eye - craft|) degrees
 focus_target = craft position            (frozen once the craft is in state 6)
@@ -419,7 +419,7 @@ translation `-eye`, which the formula reproduces to `2e-4`
 (`oag_mesh::camera::destroy::tests`). The focus rate `0.4` was read only on Venom;
 Flash `0.5`, Rapier and Phantom `0.6` are read in the constructor (`FUN_0887f9bc`).
 
-**The pick is by aim, not by eye.** The craft placed at `(-450, -40, -100)` was given
+**The nearest-aim pick is by aim, not by eye.** (It is the fallback: see the latch below.) The craft placed at `(-450, -40, -100)` was given
 station 6 (aim 115.5 away) over station 2 (eye 186 away, aim 303 away). On the start
 line the nearest two aims are 343.2 (station 7) and 347.2 (station 0): a near tie, so a
 craft a few units off the line is given the other one, which one capture showed.
@@ -441,12 +441,98 @@ blur is stateless and smears the cut frame and the largest shake frames as it do
 **Not read or not ported.** The camera hands over to another craft after ten seconds
 (`+0x3c`), and when the craft's state-6 timer runs out; what ends the destroy camera in
 a mode that respawns the player is read only as "the craft is racing again"
-(**chosen, not measured**). The re-pick when the craft is more than 60 units from the
-current aim (`Camera_RepickNearSubject_q`) cannot fire on a wreck that lies still and is
-not ported. The starting field's `rand(-10, 20)` is unseeded in the original and drawn
-here from a stream of its own. Whether a player's craft ever carries its own station at
-`+0xc3c` is not known. Case 4 also hides the HUD by degrees, which this port does
-not.
+(**chosen, not measured**). The re-pick (`Camera_RepickNearSubject`) and the craft's latched
+station are read and measured below and **not ported**. The starting field's `rand(-10, 20)`
+is unseeded in the original and drawn here from a stream of its own. Case 4 also hides the
+HUD by degrees, which this port does not.
+
+### The craft's latched station (2026-12-28)
+
+**The destroy camera does not start from the station nearest the wreck.** It starts from a
+station the player's craft has been carrying since it last drove past one.
+
+| Address | Name | What it does | Conf. |
+| --- | --- | --- | ---: |
+| `0x08840724` | `Ship_LatchCameraStation` | called by `Ship_UpdateEntity` (`0x088418e0`) before the state switch, only for `+0x368 == 0` (the local player); with a camera controller (`DAT_08b32c64`), stores the station `Camera_FindStationNear` returns for the craft's node position into `craft+0xc3c`, and leaves it alone when that returns none | 92 |
+| `0x088804b4` | `Camera_FindStationNear` | the **first** station in list order whose aim point is **strictly within 60 units** (`dot(d,d) < 3600.0`), else 0 | 90 |
+
+A scan of `BOOT.BIN` for every load and store at offset `0xc3c` finds two writers, the latch
+(`0x0884075c`) and `Craft_Construct_q` (`0x088417fc`, zero), and `Camera_SetSubject` reading it.
+So the latch is never cleared during a race.
+
+**Measured** (PPSSPP v1.20.4 with the alpha-test fix, software renderer, Pulse PSP USA,
+`time-trial-talons-venom-grid.ppst`, `scripts/psp-wreck-at-place.py`, the original's own
+Autopilot pickup only to carry the craft to the place, then `Ship_SetState(player, 4)`;
+one boot):
+
+- A memory watchpoint on `craft+0xc3c` stops at `0x0884075c` every frame. Along a lap the value
+  steps from 0 through stations 7, 8 and 9.
+- Wrecked at `(24, -51, 129)`, four runs: the camera takes **station 9** (eye 53 units from the
+  wreck) where the nearest aim is station 0's (270 units against 299). Station 9 is what the
+  latch holds.
+- Wrecked at `(-390, -34, 56)` and `(-465, -44, -614)`, one run each: **station 0** and
+  **station 3**, where nearest-aim gives 1 and 4. Both were predicted from the latch before the run.
+- The wreck slides. In the first place it comes within 60 of station 0's aim at frame 169 and
+  the camera moves 9 to 0: a memory watchpoint on `camera+0x1d4` stops at `0x08880398`, inside
+  `Camera_RepickNearSubject`. In the third it moves 3 to 4 by frame 90 the same way (the value
+  was read, not the writer). So the re-pick does fire on a wreck.
+
+The frames: at all three places the original has the wreck in view (the track, then the craft
+small or large in it). After the 9 to 0 re-pick at the first place the original itself looks at
+a pillar and grating and no longer sees the craft.
+
+**Census of this engine's port** (the nearest-aim pick) against the original's rule, computed
+offline from the disc's data for all 32 Pulse layouts, 200 places each: the craft placed on the
+spline at ride height, the latch walked over two laps of the spline (not a driven line), and one
+ray from the station's eye to the craft against the circuit's opaque drawn triangles and its
+collision (reset surfaces left out, the last 6 units by the craft ignored). No visibility-set
+culling and no cutout draws, so the blocked counts are an estimate, not what a frame shows.
+
+- The two rules pick a different node at **2531 of 6400 places (39.5 %)**.
+- Blocked under nearest-aim: **2021 (31.6 %)**. Under the latch rule: **328 (5.1 %)**.
+  Blocked under nearest-aim only: 1739. Under the latch rule only: 46.
+
+Both counts judge **the pick at the moment of the cut only**, with the craft standing still: no
+slide and no re-pick. The original can lose the craft after its re-pick, as it does at the first
+measured place.
+
+"Worst" is the middle of the two longest runs of places where the drawn world hides ours
+(share of the lap from the start line).
+
+| Layout | Differ | Ours blocked | Original rule blocked | Worst places (share) |
+| --- | ---: | ---: | ---: | --- |
+| 16_Track | 76 | 57 | 4 | 0.025, 0.290 |
+| 03_Track | 90 | 76 | 14 | 0.265, 0.495 |
+| 02_Track | 88 | 68 | 5 | 0.595, 0.400 |
+| 10_Track | 76 | 53 | 13 | 0.620, 0.215 |
+| 05_Track | 59 | 36 | 13 | 0.360, 0.025 |
+| 04_Track | 82 | 69 | 10 | 0.380, 0.515 |
+| 09_Track | 98 | 77 | 4 | 0.395, 0.870 |
+| 14_Track | 79 | 61 | 8 | 0.470, 0.165 |
+| 01_Track | 78 | 42 | 7 | 0.795, 0.545 |
+| 13_Track | 77 | 57 | 12 | 0.670, 0.205 |
+| 06_Track | 80 | 66 | 9 | 0.095, 0.730 |
+| 07_Track | 76 | 71 | 11 | 0.265, 0.680 |
+| 12_Track | 77 | 50 | 12 | 0.635, 0.165 |
+| 15_Track | 81 | 72 | 17 | 0.320, 0.500 |
+| 11_Track | 75 | 59 | 8 | 0.770, 0.410 |
+| 08_Track | 80 | 66 | 9 | 0.845, 0.725 |
+| 16_Track_reversed | 73 | 52 | 2 | 0.360, 0.755 |
+| 03_Track_reversed | 66 | 50 | 20 | 0.425, 0.300 |
+| 02_Track_reversed | 79 | 48 | 3 | 0.325, 0.445 |
+| 10_Track_reversed | 81 | 66 | 12 | 0.815, 0.050 |
+| 05_Track_reversed | 75 | 80 | 31 | 0.455, 0.930 |
+| 04_Track_reversed | 85 | 77 | 15 | 0.405, 0.255 |
+| 09_Track_reversed | 72 | 58 | 14 | 0.640, 0.810 |
+| 14_Track_reversed | 80 | 55 | 9 | 0.060, 0.430 |
+| 01_Track_reversed | 81 | 62 | 6 | 0.790, 0.515 |
+| 13_Track_reversed | 79 | 67 | 16 | 0.595, 0.685 |
+| 06_Track_reversed | 90 | 69 | 7 | 0.275, 0.180 |
+| 07_Track_reversed | 80 | 69 | 10 | 0.715, 0.405 |
+| 15_Track_reversed | 77 | 71 | 5 | 0.665, 0.175 |
+| 08_Track_reversed | 80 | 70 | 6 | 0.295, 0.435 |
+| 11_Track_reversed | 78 | 73 | 6 | 0.080, 0.415 |
+| 12_Track_reversed | 83 | 74 | 10 | 0.435, 0.280 |
 
 ## Applied renames
 
@@ -464,7 +550,9 @@ not.
 | `0x08880984` | `Camera_FramingFov` | 88 |
 | `0x08880c04` | `Camera_UpdateSpectatorView` | 90 |
 | `0x0887fd3c` | `Camera_UpdateSpectator` | 80 |
-| `0x08880168` | `Camera_RepickNearSubject_q` | 62 |
+| `0x08880168` | `Camera_RepickNearSubject` | 85 |
+| `0x08840724` | `Ship_LatchCameraStation` | 92 |
+| `0x088804b4` | `Camera_FindStationNear` | 90 |
 | `0x08878874` | `Camera_SubmitScene` | 80 |
 | `0x08885d78` | `Camera_PublishTripod` | 88 |
 | `0x08845ed0` | `Ship_UpdateCameraRigs` | 82 |

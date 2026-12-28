@@ -9606,7 +9606,8 @@ test). The craft is then seated on the route's line as `seat_on_route` seats it.
 else, shared mouths included, is read as before: the ring's nearest sample. The route is taken
 whether or not it has a verified speed plan, since the craft is already on it.
 
-Callers: both put-backs (the `Reset` state and our rescues) and `move_to` (jumps), for our
+Callers: both put-backs (the `Reset` state and our rescues), `move_to` (jumps) and a craft that
+[lands on another road](lap-counting.md#a-craft-that-lands-on-another-road), for our
 driver and the original's alike, since both fly `line_of`. A network correction does not come
 through here: it adopts the server's whole driver state, route included.
 

@@ -27,6 +27,8 @@ use crate::vex;
 /// declaring vertex type `0` declares no vertex format**, which is what an
 /// exporter writes when the vertices are somewhere else. Checked on the first
 /// mesh node the tree carries, because the export decision is per file.
+/// A tree with no mesh node at all answers by its first speed pad, whose payload is a
+/// mesh's: Omega's `zone_3` arena is one, and keeps every mesh in its `.rcsmodel`.
 ///
 /// The byte-order half is kept ahead of it rather than replaced by it: an HD
 /// `.vex` answers `true` on either test, and keeping the cheap one first means
@@ -49,9 +51,9 @@ pub fn geometry_is_external(data: &[u8]) -> bool {
     let Some(mesh) = classes.mesh else {
         return false;
     };
-    nodes
-        .iter()
-        .find(|node| node.class_id == mesh)
+    let first = |class| nodes.iter().find(|node| node.class_id == class);
+    first(mesh)
+        .or_else(|| first(classes.speedup_pad?))
         .and_then(|node| vex::mesh_first_vertex_type(&data[node.payload()]))
         == Some(0)
 }
@@ -96,4 +98,47 @@ pub fn external_mesh_tex_transforms(payload: &[u8]) -> Vec<Option<vex::TexTransf
     (0..material_count)
         .map(|i| vex::mesh_tex_transform_at(payload, MATERIALS_AT, i))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A version 6 file of childless nodes, each a mesh payload of one batch with the vertex type
+    /// given beside its class.
+    fn file(nodes: &[(u32, u16)]) -> Vec<u8> {
+        const HEADER: u16 = 0x20;
+        let mut tree = Vec::new();
+        for &(class, vertex_type) in nodes {
+            let mut payload = vec![0u8; 0x80];
+            payload[4..8].copy_from_slice(&0x40u32.to_le_bytes());
+            payload[0x40..0x42].copy_from_slice(&1u16.to_le_bytes());
+            payload[0x4a..0x4c].copy_from_slice(&vertex_type.to_le_bytes());
+            let mut header = vec![0u8; usize::from(HEADER)];
+            header[0..4].copy_from_slice(&class.to_le_bytes());
+            header[4..6].copy_from_slice(&HEADER.to_le_bytes());
+            header[8..12].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+            tree.extend(header);
+            tree.extend(payload);
+        }
+        let mut out = vec![0u8; 16];
+        out[0] = 6;
+        out[4..8].copy_from_slice(&(tree.len() as u32).to_le_bytes());
+        out[12..16].copy_from_slice(b"VEXX");
+        out.extend(tree);
+        out
+    }
+
+    /// The mesh node decides where there is one, and a speed pad only where there is none.
+    #[test]
+    fn a_tree_without_a_mesh_answers_by_its_speed_pad() {
+        const HERE: u16 = 0x0123;
+        let (mesh, pad) = (vex::CLASS_MESH, vex::CLASS_SPEEDUP_PAD);
+        assert!(geometry_is_external(&file(&[(mesh, 0)])));
+        assert!(!geometry_is_external(&file(&[(mesh, HERE)])));
+        assert!(!geometry_is_external(&file(&[(pad, 0), (mesh, HERE)])));
+        assert!(geometry_is_external(&file(&[(pad, 0)])));
+        assert!(!geometry_is_external(&file(&[(pad, HERE)])));
+        assert!(!geometry_is_external(&file(&[])));
+    }
 }

@@ -526,7 +526,7 @@ the mode. Each entry takes exactly one of:
   Time Trial);
 - `label`, text the list does not hold, with an optional `string_id` (our words, per
   language) and `disc_string_id` (the booted title's own word, preferred where its
-  table has one, applied by `Definition::relabel_pins`).
+  table has one, applied by `Definition::relabel_from_disc`).
 
 ```toml
 pinned = [
@@ -674,6 +674,36 @@ A `choice` option carries a stored `value` and a displayed `label`, and they are
 different strings exactly when the list came off a disc: `16_Track` against
 "Talon's Junction White". That distinction is what lets the menus name a circuit
 without this repository containing its name.
+
+### Value words (2026-12-28)
+
+A value spelled in `menu.toml` is the settings file's spelling and, in English, the row's text.
+In a language that words it, [`value_words::WORDS`](../../crates/ui/src/menu/value_words.rs)
+gives the label: the booted disc's own word where it has one (`FE_ON`, `FE_OFF`, `FE_LOW`,
+`OPT_CLOSE`, `OPT_INT`, ...; Wipeout Pure's `ON`, `OFF`, `Low`; the pt-BR overlay has the same
+ids), else this project's `OAG_VALUE_*`. The stored value never changes, so a settings file
+written in German reads the same in English. English is left as the raw spelling, so a disc's
+differently cased English is not used; a language with no `OAG_VALUE_*` text (Italian, Spanish
+and the others) reads English for the same reason.
+
+The tree is parsed with the project's strings alone; the disc's arrive with the trim
+(`Definition::relabel_from_disc`), which rewords what is already worded. The MODS, MUSIC and HUD
+
+STYLE rows, built outside the tree, ask `value_words::word` so they read as the rows beside them.
+`normal` takes no disc word: Pulse's `Normal` entry reads `Klassisch`. Photo mode's ON and OFF
+go through `photo::disc_word`, which asks the same table.
+
+The words apply to spelled values (mod menus included) and to the supplied lists that are words
+and not names: AI difficulty, monitor, fullscreen resolution, MSAA, music source, renderer,
+screen filter. Shown as spelled everywhere, because they are names or identifiers: the
+anti-aliasing and upscaler names, `astc`, `fps`, `dev`, `ultra`, `psp`, `ps2`, `ps3`, `ps4`,
+`hd`, `2048`, `omega`, `openantigrav`, the AI pilot editor's axis keys, team, circuit, title and
+language names, and numbers. `just check-strings` fails a spelled value that is neither worded
+nor in its `VALUE_NAMES` list.
+
+The disc words on the five titles, German and French: ON/OFF `Ein`/`Aus` and `Oui`/`Non` (Pure
+`AN`/`AUS`, `OUI`/`NON`), LOW `NIEDRIG`/`BAS`, HIGH `HOCH`/`HAUT` (Pure `Niedrig`, `Hoch`,
+`Faible`, `Élev.`; Pulse has no LOW or HIGH, so ours are used).
 
 ## What a port loads
 
