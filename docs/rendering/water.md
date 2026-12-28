@@ -1923,6 +1923,35 @@ esac
 exec "$PWD/target/release/oag-game" "$@" --track "$track" --reflection-resolution original
 ```
 
+### Enhanced: the waterfalls
+
+2026-12-28, lane `enhanced-falls`. **This project's own look, chosen, not measured**: under
+WATER `enhanced` the waterfalls of Pulse's Fort Gale (`14_Track`) and Pure's Blue Ridge
+(`07_Blue_Ridge`) are drawn by their own pass (`mesh::vex_falls`, `fx_render::falls`,
+`falls.wesl`). `original` and `off` are unchanged. The geometry, texture coordinates, vertex
+colour, alpha and scroll rate are the disc's; the listed textures are
+`oag_title::water::Circuit::falls`, so the generic crates name no title.
+
+| Circuit | Textures | What is drawn |
+| --- | --- | --- |
+| Fort Gale | `NWaterfall1`, `NWaterfall2` | the authored columns, shaded as falling water, with foam and mist on the sea |
+| Blue Ridge wall | `Waterfall_Ani`, `Waterfall_Ani_Noalpha` | a fine mesh over the authored sheet that moves, breaks round the rocks, throws drops and mist |
+| Blue Ridge pipes | the same | each ribbon replaced by a round jet along the same line, with drops and a splash |
+
+- **A draw the pass cannot rebuild stays the circuit's.** Non-finite positions, an index out of
+  range, an empty draw or a ribbon with fewer than two rows are refused.
+- **Fort Gale's Zone tracks bind neither texture**, so they are unchanged; its reversed track
+  binds both and is drawn. Every other circuit is unchanged, including those with textures of
+  the same name (Moa Therma's later variants, Staten Park in Pure's Gamma Pack): no list names
+  them, so they are open.
+- **The motion is from the race clock alone**, in the vertex and fragment shaders: nothing
+  enters the simulation, and two views of one tick agree.
+- **Cost** (RX 7800 XT, 1920x1080, race pass median of 300 runs, three alternating runs,
+  against main with WATER `enhanced`): Blue Ridge's wall 181 to 426 us, its pipes 175 to 231 us.
+  `original` is 175 us on both builds.
+- **Other titles:** checked, differs. 2048, Omega and HD draw their falls from their own
+  materials ("Lineage, per finding"), and `Title::water` lists no falls there.
+
 ## Lineage, per finding
 
 | Finding | 2048 | Omega | HD |
