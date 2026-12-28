@@ -144,7 +144,7 @@ fn heights(race: &Race, slot: usize) -> (f32, f32) {
     (at.y, driver.y - LINE_LIFT)
 }
 
-/// Ticks until craft `slot` is on the ground after a flight.
+/// Runs until craft `slot` is on the ground after a flight.
 fn until_down(race: &mut Race, slot: usize) {
     let mut flew = false;
     for _ in 0..240 {
@@ -221,31 +221,67 @@ fn a_craft_that_falls_to_an_earlier_stretch_is_placed_on_it() {
 fn a_put_back_right_after_a_landing_is_to_the_road_landed_on() {
     for slot in 0..2 {
         let mut race = fall(TwoLaps::over([60.0, 0.0]), slot, 0);
-        race.tick(&PlayerInputs::none());
         race.reset(slot, None);
         let at = race.core.sim.world.ships[slot].physics.body.position;
         assert!(at.y < 30.0, "craft {slot} was put back at {at:?}");
     }
 }
 
-/// Whether a craft that touches down at `offset` from the first lap's road moves off it: `offset`
-/// is along the road's side, the world's up and its direction.
+/// A craft on the ground of a [`TwoLaps`], placed on the first lap.
+struct Grounded {
+    race: Race,
+    index: usize,
+}
+
+impl Grounded {
+    fn on(laps: TwoLaps) -> Self {
+        let mut race = laps.race();
+        let index = point_on(&race, 0);
+        race.core.sim.world.ships[0].standing.course_index = Some(index as u32);
+        Self { race, index }
+    }
+
+    /// Stands the craft at `offset` from its place on the first lap: along the road's side, the
+    /// world's up and its direction.
+    fn stand_at(&mut self, offset: Vec3) {
+        let sim = &mut self.race.core.sim;
+        let course = sim.course.clone().expect("a course");
+        let forward = course.tangent(self.index).expect("a ring");
+        let side = forward.cross(Vec3::Y);
+        let place = course.position(self.index).expect("a ring point");
+        sim.world.ships[0].physics.body.position =
+            place + side * offset.x + Vec3::Y * offset.y + forward * offset.z;
+    }
+
+    /// Whether the craft is taken off the first lap where it stands, as it touches down.
+    fn moves_landing(&mut self) -> bool {
+        let sim = &mut self.race.core.sim;
+        // No tick of slot 0's own.
+        sim.world.tick = 1;
+        sim.follow_fallen_craft(&[true; MAX_SHIPS]);
+        self.moved()
+    }
+
+    /// Whether it is within a quarter of a second of standing there.
+    fn moves_standing(&mut self) -> bool {
+        let sim = &mut self.race.core.sim;
+        for _ in 0..15 {
+            sim.world.tick += 1;
+            sim.follow_fallen_craft(&[false; MAX_SHIPS]);
+        }
+        self.moved()
+    }
+
+    fn moved(&self) -> bool {
+        let standing = self.race.core.sim.world.ships[0].standing;
+        standing.course_index != Some(self.index as u32)
+    }
+}
+
 fn lands_off(laps: TwoLaps, offset: Vec3) -> bool {
-    let mut race = laps.race();
-    let index = point_on(&race, 0);
-    let sim = &mut race.core.sim;
-    let course = sim.course.clone().expect("a course");
-    let forward = course.tangent(index).expect("a ring");
-    let side = forward.cross(Vec3::Y);
-    let place = course.position(index).expect("a ring point");
-    sim.world.ships[0].physics.body.position =
-        place + side * offset.x + Vec3::Y * offset.y + forward * offset.z;
-    sim.world.ships[0].standing.course_index = Some(index as u32);
-    sim.world.ships[0].physics.time_airborne = 0.5;
-    let flights = sim.flights();
-    sim.world.ships[0].physics.time_airborne = 0.0;
-    sim.follow_landed_craft(&flights);
-    sim.world.ships[0].standing.course_index != Some(index as u32)
+    let mut craft = Grounded::on(laps);
+    craft.stand_at(offset);
+    craft.moves_landing()
 }
 
 #[test]
@@ -300,22 +336,28 @@ fn a_craft_on_a_wall_or_a_ceiling_keeps_its_place() {
     assert!(lands_off(laps(0, -10.0, 9.0), wall));
 }
 
+/// It touches something past the road's edge first and slides on without leaving the ground.
 #[test]
-fn a_craft_put_back_during_the_tick_has_not_landed() {
-    let mut race = TwoLaps::over([60.0, 0.0]).race();
-    let index = point_on(&race, 0) as u32;
-    let sim = &mut race.core.sim;
-    let ship = &mut sim.world.ships[0];
-    ship.standing.course_index = Some(index);
-    ship.physics.time_airborne = 0.5;
-    let place = sim.course.as_ref().unwrap().position(index as usize);
-    let flights = sim.flights();
-    let ship = &mut sim.world.ships[0];
-    ship.physics.time_airborne = 0.0;
-    ship.physics.body.position = place.unwrap() - Vec3::Y * 54.0;
-    sim.respawns[0] += 1;
-    sim.follow_landed_craft(&flights);
-    assert_eq!(sim.world.ships[0].standing.course_index, Some(index));
+fn a_craft_that_slides_onto_the_road_below_is_placed_on_it() {
+    let mut craft = Grounded::on(TwoLaps::over([60.0, 0.0]));
+    craft.stand_at(Vec3::new(25.0, -50.0, 0.0));
+    assert!(!craft.moves_landing());
+    assert!(!craft.moves_standing());
+    craft.stand_at(Vec3::new(10.0, -54.0, 0.0));
+    assert!(craft.moves_standing());
+}
+
+#[test]
+fn a_craft_in_the_air_or_just_put_back_keeps_its_place() {
+    let mut craft = Grounded::on(TwoLaps::over([60.0, 0.0]));
+    craft.stand_at(Vec3::Y * -54.0);
+    craft.race.core.sim.world.ships[0].physics.time_airborne = 0.5;
+    assert!(!craft.moves_landing() && !craft.moves_standing());
+    craft.race.core.sim.world.ships[0].physics.time_airborne = 0.0;
+    craft.race.core.sim.respawn_cooldown[0] = 1;
+    assert!(!craft.moves_landing() && !craft.moves_standing());
+    craft.race.core.sim.respawn_cooldown[0] = 0;
+    assert!(craft.moves_landing());
 }
 
 /// The course and the spline sample the ring and every route alike, which is what the law reads
@@ -381,7 +423,11 @@ fn falls_at_bridges_crossings(name: &str, source: &str, entry: &str) {
     for (upper, lower) in crossings {
         drive_on_from(&mut race, 0, course.position(upper).unwrap());
         let below = course.position(lower).unwrap();
-        race.core.sim.world.ships[0].physics.body.position = below + Vec3::Y * 15.0;
+        // Straight down: with its speed kept, some are thrown off the road again.
+        let body = &mut race.core.sim.world.ships[0].physics.body;
+        body.position = below + Vec3::Y * 15.0;
+        body.linear_velocity = Vec3::ZERO;
+        body.angular_velocity = Vec3::ZERO;
         until_down(&mut race, 0);
         let ship = &race.core.sim.world.ships[0];
         let place = ship.standing.course_index.unwrap() as usize;

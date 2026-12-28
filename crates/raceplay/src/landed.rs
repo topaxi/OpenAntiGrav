@@ -16,30 +16,35 @@ use super::*;
 /// touches.
 const ON_ROAD: f32 = 12.0;
 
-/// Which craft are off the ground as a tick begins, each with the put-backs it has had: a craft
-/// put back during the tick is on the ground too, and has not landed.
-pub(super) type Flights = [Option<u32>; MAX_SHIPS];
+/// Ticks between two looks at a craft that stays on the ground: one that comes to rest off its
+/// road costs a search of the whole track four times a second and no more. Ours.
+const LOOK_EVERY: u64 = 15;
 
 impl RaceSim {
-    /// The craft off the ground now, for [`Self::follow_landed_craft`] at the tick's end.
-    pub(super) fn flights(&self) -> Flights {
-        std::array::from_fn(|slot| {
-            (self.world.ships[slot].physics.time_airborne > 0.0).then_some(self.respawns[slot])
-        })
+    /// Which craft are off the ground, for [`Self::follow_fallen_craft`] at the tick's end.
+    // Out of line, as below.
+    #[inline(never)]
+    pub(super) fn airborne_craft(&self) -> [bool; MAX_SHIPS] {
+        std::array::from_fn(|slot| self.world.ships[slot].physics.time_airborne > 0.0)
     }
 
-    /// Moves every craft that touched down this tick on another road than its own to that road.
+    /// Moves every craft that is on the ground of another road than its own to that road.
     ///
-    /// The whole track is searched only for a craft that came down off its own road.
+    /// Asked as a craft touches down, while it is still over the road it fell on, and of one on
+    /// the ground every [`LOOK_EVERY`] ticks: it may touch a barrier or a slope first and slide
+    /// onto the road. `airborne` is [`Self::airborne_craft`] as the tick began.
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
     #[inline(never)]
-    pub(super) fn follow_landed_craft(&mut self, flights: &Flights) {
-        for (slot, flight) in flights.iter().enumerate() {
+    pub(super) fn follow_fallen_craft(&mut self, airborne: &[bool; MAX_SHIPS]) {
+        for slot in 0..self.world.ship_count as usize {
             let ship = &self.world.ships[slot];
-            let landed = *flight == Some(self.respawns[slot])
+            let due = (self.world.tick + slot as u64).is_multiple_of(LOOK_EVERY);
+            let looked_at = (airborne[slot] || due)
                 && ship.in_world()
-                && ship.physics.time_airborne == 0.0;
-            if !landed {
+                && ship.physics.time_airborne == 0.0
+                // Just put back: its place is still where it was taken from.
+                && self.respawn_cooldown[slot] == 0;
+            if !looked_at {
                 continue;
             }
             let position = ship.physics.body.position;

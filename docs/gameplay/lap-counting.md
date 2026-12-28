@@ -120,8 +120,8 @@ below stayed placed on the road above, some of the time for the rest of the race
 which searches 48 samples round its own index, stood still under the road it thought it was on,
 and a reset put it back up there.
 
-**The rule** (2026-12-28, `crates/raceplay/src/landed.rs`), on the tick a craft touches down
-and on no other: when it is
+**The rule** (2026-12-28, `crates/raceplay/src/landed.rs`), asked on the tick a craft touches
+down and of a craft on the ground every 15th tick, a different tick for each slot: when it is
 
 1. more than 12 units over or under the road it is tracked on, along that road's own up, and
 2. within 12 units of the surface of the nearest road of the whole track, and inside its edges,
@@ -129,13 +129,19 @@ and on no other: when it is
 its place becomes that road, its driver is seated there, and the crumbs a reset takes it back to
 start again from where it landed. Otherwise nothing is touched. No state is added: whether the
 craft was in the air is read at the start of the same tick. The whole track is searched only for
-a craft that passes 1. A craft put back during the tick has not landed.
+a craft that passes 1. A craft is not asked while its reset cooldown runs: on the tick it is put
+back its place is still where it was taken from.
+
+Both moments are needed. A craft may touch a barrier or a slope first and slide onto the road
+without leaving the ground again, which only the repeated look sees. The repeated look alone
+comes up to a quarter of a second late, and by then some craft have left the road they fell on:
+of the 48 falls below it missed one that the touchdown catches and placed another 8.3 s late.
 
 **This is a choice, not the original's.** `AiTrack_LocatePosition` seeds from the last frame's
 point on the same path and looks again only past 100 units, whatever the craft touches
 ([track.md](../formats/track.md), "Locating a ship on the track", confidence 90), though it does
 weigh its nearest three paths. A craft falling between two stretches of one path has not been
-tried on a running original. 12 is chosen too: a craft hovers about
+tried on a running original. 12 and 15 are chosen too: a craft hovers about
 6 over its road, a grounded one is nearly always within 8 of it, and crossing roads start at 15
 apart.
 
@@ -150,15 +156,18 @@ road, Phantom, seed 1. "Right" is a place within 40 units of the true one:
 | Pulse `06_Track`, 20 drops | 4 | 0 | 3 |
 | HD Sol 2, 20 drops | 6 | 4 | 3 |
 
-The three left on Sol 2 are on no road and `Reset` within half a second; the one on `06_Track`
-comes to rest 20 units off any road. The throws on the disc circuits never landed on another
-road: a cage or a `Reset` volume caught them. Our own circuit is a track file that is not in this
+The rule moved 43 of the 48. Four on Sol 2 are on no road and `Reset` within half a second (one
+of them is "right" above only because its old place is that near); the one left on `06_Track`
+comes to rest 20 units off any road. In none of the 48 did a craft touch something else first
+and then slide onto the road: that case is a test's, not a measured fall. The throws on the disc
+circuits never landed on another road: a cage or a `Reset` volume caught them. Our own circuit is a track file that is not in this
 repository. The ten that fell there drive on at speed, and a reset half a second later puts each
 back where it landed.
 
 **No ordinary race changes.** Single races of 9,000 ticks with eight craft, Phantom, on the 98
-circuits of Pulse, HD, 2048 and Pure that load: the rule moved no craft. Its cost is about 640
-instructions a tick on `07_Track`, 0.06 %.
+circuits of Pulse, HD, 2048 and Pure that load: the rule moved no craft, and searched the whole
+track 766 times in all, 125 in the worst race (`bridge`). Its cost is about 2,200 instructions a
+tick on `07_Track`, 0.2 %, and 6,300 on 2048's `sol`, 0.6 %.
 
 **2048 and Omega: ported.** Every title runs the one rule, and `bridge` is at the same layout in
 both (12,614 units, the same 13 crossings of 40 units or more); each has its own test.
@@ -168,8 +177,7 @@ What it does not see:
 - a road less than about 18 below, since a craft hovering over it is within 12 of the one above
   (Pulse `07_Track` has a crossing of 15 to 16);
 - a road beside at the same height, left alone on purpose;
-- a craft that comes down on something else first and slides onto the road, until its next
-  touchdown.
+- a craft that lies more than 12 off every road, as the one on `06_Track` does.
 
 **What it does to a lap.** The lap rules below are not changed by it and read the move as they
 read any other:
