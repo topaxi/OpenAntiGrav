@@ -156,6 +156,36 @@ def load_menu() -> dict:
         return tomllib.load(handle)
 
 
+def untranslated_problems(name: str, data: dict) -> list[str]:
+    """What sits under `[untranslated]` beside `ids`: TOML gives every line after
+    the header to that table, so a translation added at the end of a file, or a
+    misspelt `ids`, would otherwise be read by nothing and reported by nothing."""
+    return [
+        f"{name}: {key!r} sits under [untranslated], which holds only `ids` - a "
+        "translation belongs under [strings]"
+        for key in data.get("untranslated", {})
+        if key != "ids"
+    ]
+
+
+def self_check() -> int:
+    """The cases `untranslated_problems` must name, and the one it must not."""
+    appended = 'OAG_B = { text = "x", human = false }'
+    cases = [
+        ('[untranslated]\nids = ["OAG_A"]', 0),
+        (f'[strings]\n[untranslated]\nids = ["OAG_A"]\n{appended}', 1),
+        ('[untranslated]\nid = ["OAG_A"]', 1),
+    ]
+    failed = [
+        text
+        for text, expected in cases
+        if len(untranslated_problems("case", tomllib.loads(text))) != expected
+    ]
+    for text in failed:
+        print(f"self-check failed on:\n{text}")
+    return 1 if failed else 0
+
+
 def load_strings(
     path: Path, problems: list[str]
 ) -> tuple[dict[str, str], list[str], int]:
@@ -170,6 +200,7 @@ def load_strings(
     """
     with path.open("rb") as handle:
         data = tomllib.load(handle)
+    problems.extend(untranslated_problems(path.name, data))
     texts: dict[str, str] = {}
     machine = 0
     for id_, entry in data.get("strings", {}).items():
@@ -571,4 +602,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-check"]:
+        sys.exit(self_check())
     sys.exit(main())
