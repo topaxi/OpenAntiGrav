@@ -3,7 +3,7 @@
 //!
 //! **Display only**, like the multiplayer tags: nothing here is read by the simulation.
 
-use oag_hud::reverse_view::{RearMarker, behind};
+use oag_hud::reverse_view::{FADE_DISTANCE, RearMarker, behind};
 
 use crate::Race;
 
@@ -51,9 +51,12 @@ impl Race {
             .filter(|&target| behind(own, world.ships[target].standing.progress, length))
             .filter_map(|target| {
                 let body = self.view.body_between(&self.core, target);
-                let projected = self
-                    .view
-                    .project_for_sight(&self.core, body.position, screen)?;
+                let projected = self.view.project_for_sight(
+                    &self.core,
+                    body.position,
+                    screen,
+                    FADE_DISTANCE,
+                )?;
                 Some(RearMarker {
                     slot: target,
                     screen: projected.screen,

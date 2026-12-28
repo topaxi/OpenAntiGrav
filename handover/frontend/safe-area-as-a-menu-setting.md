@@ -1,7 +1,7 @@
 ---
 status: parked
 titles: [all]
-updated: 2026-11-07
+updated: 2026-12-28
 size: L (50)
 difficulty: medium (60)
 summary: "SCREEN SIZE row landed on all five titles; open: corner markers, phone insets, Pure options XML unlocated"
@@ -53,6 +53,9 @@ What is already known:
 - **HD's own Game Options screen** (`additional_definition.xml`, `DATA06`) is not drawn by this build: the live page is
   our `menu.toml`, so HD shows our label (English words identical to `OPT_SCREEN_SIZE`), not the disc's string.
 - **Split screen** HUDs are not scaled (`draw_views`, unmeasured).
+- **The original's reticle under `Safe Area Setting` is unmeasured** (ours keeps it on the craft,
+  `docs/formats/hd-hud.md`, "A mark drawn on a craft stays on it"): an RPCS3 lock at 90 and at 100 would settle it.
+- **HD sway slides craft marks** by up to about 15 units of the 1920 grid while steering (original whole-HUD law).
 
 ## Next Steps
 

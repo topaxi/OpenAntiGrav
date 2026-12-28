@@ -7,9 +7,10 @@
 //! widgets (the Fury backdrop, the scene backdrop, a movie, a full-screen clear) is not
 //! inset. See `docs/formats/hd-frontend.md`, "The front end is drawn inside the safe area".
 
-use crate::{Frame, Placement, place};
+use crate::{Frame, Placement, Readout, place};
 use oag_display::space::Space;
 use oag_ui::frontend::{Draw, Video};
+use std::borrow::Cow;
 
 /// The placement that draws a `space`-sized grid at `scale` about its centre, or `None` at
 /// full size.
@@ -86,6 +87,57 @@ pub fn inset_point(point: (f32, f32), scale: f32, space: Space) -> (f32, f32) {
         (point.0 - centre.0) * scale + centre.0,
         (point.1 - centre.1) * scale + centre.1,
     )
+}
+
+/// `readout` with what the HUD draws on a craft moved so that the frame's own transforms put it
+/// back on the craft: the reticle, the name tags, the look-back markers and the score popups.
+/// Those are projected from the world into the screen's grid, so the safe area (`scale`,
+/// [`safe_area_frame`]) and the `Dynamic HUD` warp (`bend`, its amplitude; `None` flat) must not
+/// move them. Their size still follows the safe area. Call it on a whole-screen readout ahead of
+/// the list; a split screen's views take no safe area. The reticle is drawn flat over a bent HUD,
+/// so it takes the inset alone. Borrowed back when there is nothing to move.
+#[must_use]
+pub fn anchor_to_craft(
+    readout: &Readout,
+    scale: f32,
+    space: Space,
+    bend: Option<f32>,
+) -> Cow<'_, Readout> {
+    let inset = (scale - 1.0).abs() >= f32::EPSILON;
+    let sighted = inset && readout.sight.is_some_and(|sight| sight.visible());
+    let marked = (inset || bend.is_some())
+        && (!readout.player_tags.is_empty()
+            || !readout.rear_markers.is_empty()
+            || readout.score_popups.iter().any(Option::is_some));
+    if !sighted && !marked {
+        return Cow::Borrowed(readout);
+    }
+    let anchor = |at: [f32; 2]| {
+        let [x, mut y] = at;
+        if let Some(amplitude) = bend {
+            y = crate::concave::unbend_y(x, y, space.size, amplitude);
+        }
+        let (x, y) = uninset((x, y), scale, space);
+        [x, y]
+    };
+    let mut out = readout.clone();
+    if let Some(sight) = out.sight.filter(|_| sighted) {
+        let [cx, cy] = sight.centre();
+        let (x, y) = uninset((cx, cy), scale, space);
+        out.sight = Some(sight.shifted([x - cx, y - cy]));
+    }
+    if marked {
+        for tag in &mut out.player_tags {
+            tag.screen = anchor(tag.screen);
+        }
+        for marker in &mut out.rear_markers {
+            marker.screen = anchor(marker.screen);
+        }
+        for popup in out.score_popups.iter_mut().flatten() {
+            [popup.x, popup.y] = anchor([popup.x, popup.y]);
+        }
+    }
+    Cow::Owned(out)
 }
 
 /// `frame` drawn at `scale` about the centre of a `size` grid: the whole HUD moves in toward the

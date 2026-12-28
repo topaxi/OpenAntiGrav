@@ -69,6 +69,8 @@ OAG_STORAGE_SWITCH_OFF = { text = "N'ÉTEIGNEZ PAS TANT QUE L'ICÔNE CLIGNOTE.",
 # carries over since the row is the same page under a new label. The row
 # subtitles are new text with no translation pass yet; see [untranslated].
 OAG_MENU_MAIN_TITLE = { text = "OPENANTIGRAV", human = false }
+OAG_MENU_RACE_CAMPAIGN = { text = "CAMPAGNE DE COURSE", human = false }
+OAG_MENU_RACE_CAMPAIGN_SUBTITLE = { text = "Le mode histoire : gravissez la grille des tournois", human = false }
 OAG_MENU_RACEBOX = { text = "COURSE", human = false }
 OAG_MENU_MULTIPLAYER = { text = "MULTIJOUEUR", human = false }
 OAG_MENU_MULTIPLAYER_SUBTITLE = { text = "Écran partagé, LAN et en ligne", human = false }
@@ -819,11 +821,8 @@ ids = [
     # reached by it - see `docs/architecture/menus.md`'s RECORDS section.
     "OAG_MENU_RECORDS",
     "OAG_RECORDS_PAGE_TITLE",
-    # RACE CAMPAIGN is new for the same reason - see `docs/ui/campaign-screens.md`.
-    "OAG_MENU_RACE_CAMPAIGN",
     # The six MAIN menu row subtitles, new 2026-09-15 - see this file's own
     # header on `OAG_MENU_RACEBOX`.
-    "OAG_MENU_RACE_CAMPAIGN_SUBTITLE",
     "OAG_MENU_RACEBOX_SUBTITLE",
     "OAG_MENU_RECORDS_SUBTITLE",
     "OAG_MENU_OPTIONS_SUBTITLE",

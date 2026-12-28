@@ -136,7 +136,9 @@ impl Race {
                 let fade = self.view.huds[viewer].tag_fade[target];
                 let body = self.view.body_between(&self.core, target);
                 let anchor = Vec3::from_array(anchor(body.position.to_array(), fade));
-                let projected = self.view.project_for_sight(&self.core, anchor, screen)?;
+                let projected =
+                    self.view
+                        .project_for_sight(&self.core, anchor, screen, law.gone_at)?;
                 let alpha = alpha(law, fade, projected.distance, true);
                 (alpha > 0.0).then(|| PlayerTag {
                     screen: self

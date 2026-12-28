@@ -409,7 +409,7 @@ impl Cards {
                     format,
                     wgpu::TextureUsages::RENDER_ATTACHMENT,
                 )
-                .create_view(&wgpu::TextureViewDescriptor::default())
+                .create_view(&Default::default())
             };
             Scratch {
                 depth: target("advert depth", mesh_render::DEPTH_FORMAT),
@@ -428,7 +428,7 @@ impl Cards {
                 FORMAT,
                 wgpu::TextureUsages::RENDER_ATTACHMENT,
             )
-            .create_view(&wgpu::TextureViewDescriptor::default())
+            .create_view(&Default::default())
         });
         let mut gpu = Vec::with_capacity(cards.len());
         for card in cards {

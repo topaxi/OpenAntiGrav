@@ -6,7 +6,7 @@
 //! the first place. Nothing here decides anything - every widget, string and
 //! colour is already resolved by the time [`Overlay::draw`] runs.
 
-use oag_hud::safe_area::safe_area_frame;
+use oag_hud::safe_area::{anchor_to_craft, safe_area_frame};
 use oag_hud::{Assets, Context, Frame, Layout, Placement, Readout, Span, draw_list};
 
 /// The stretch a title's HUD is drawn with: the player's `[graphics] hud_scale`
@@ -450,6 +450,11 @@ impl Overlay {
         self.safe_area_scale = self.art.safe_area_scale(percent);
     }
 
+    /// How far the `Dynamic HUD` warp moves the middle column, on this title's grid.
+    fn warp_amplitude(&self) -> f32 {
+        oag_hud::concave::amplitude_for(self.art.dynamic_hud.is_some(), self.space.size.1)
+    }
+
     /// The placement [`Self::safe_area`] applies, or `None` at full size.
     fn safe_area_placement(&self) -> Option<Placement> {
         let scale = self.safe_area_scale;
@@ -627,7 +632,7 @@ impl Overlay {
             // The stamp chain reads the HUD's pixels inside a rectangle, so a bent bar's stamp
             // follows it column by column.
             let size = self.space.size;
-            let amplitude = oag_hud::concave::amplitude_for(self.art.dynamic_hud.is_some(), size.1);
+            let amplitude = self.warp_amplitude();
             glow = glow
                 .iter()
                 .flat_map(|stamp| {
@@ -653,6 +658,8 @@ impl Overlay {
         viewport: (f32, f32, f32, f32),
     ) -> (Frame, Vec<oag_ui::frontend::Draw>) {
         let mut flat = Vec::new();
+        let bend = (self.bent && !readout.hud_bare).then(|| self.warp_amplitude());
+        let readout = &*anchor_to_craft(readout, self.safe_area_scale, self.space, bend);
         let mut frame = if self.hud_shown {
             let cx = self.context();
             // The reticle is a model in the original and the warp never reaches it, so a bent
@@ -781,8 +788,7 @@ impl Overlay {
         if frame.is_empty() && bent.as_ref().is_none_or(Vec::is_empty) {
             return;
         }
-        let amplitude =
-            oag_hud::concave::amplitude_for(self.art.dynamic_hud.is_some(), self.space.size.1);
+        let amplitude = self.warp_amplitude();
         let warp = |columns: Vec<[f32; 4]>, until: usize| {
             bent.is_some().then_some(crate::render::Warp {
                 columns,
@@ -872,6 +878,9 @@ mod vita_2048_text_tests;
 
 #[cfg(test)]
 mod retarget_tests;
+
+#[cfg(test)]
+mod anchor_tests;
 
 #[cfg(test)]
 mod dynamic_hud_tests {
