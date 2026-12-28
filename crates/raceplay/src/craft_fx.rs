@@ -35,6 +35,9 @@ pub struct SparkArt {
     pub library: psys::Library,
     /// The title's collision spark, `None` where it did not load.
     pub spark: Option<Arc<psys::Effect>>,
+    /// Whether its strips are built screen-parallel, as a PSP source's are
+    /// ([`psys::Cull::guard`]).
+    pub psp_strips: bool,
 }
 
 /// Loads a single-source race's effects as the race loader does. `vex_geometry` is true for a
@@ -60,16 +63,71 @@ pub fn spark_art(
             track,
             vex_geometry,
             mode,
+            scenery: true,
         },
         &mut library,
         report,
     );
     library.repack_if_unplaced();
+    art_of(archives, title, library)
+}
+
+/// What a console loads of a race's particles: the collision spark, and with `weapons` every
+/// effect the craft can throw, no scenery and no weather. The sprites are placed on a sheet
+/// `side` texels square and then let go.
+pub fn console_art(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    track: &str,
+    (mode, weapons): (Mode, bool),
+    side: u32,
+    report: &mut Vec<String>,
+) -> SparkArt {
+    let mut library = psys::Library::with_sheet_side(side);
+    if weapons {
+        crate::load::effect_library::load(
+            crate::load::effect_library::Sources {
+                archives,
+                craft: &mut None,
+                title,
+                craft_title: title,
+                track,
+                vex_geometry: false,
+                mode,
+                scenery: false,
+            },
+            &mut library,
+            report,
+        );
+    } else {
+        crate::load::effect_library::load_collision_spark(
+            archives,
+            title,
+            track,
+            &mut library,
+            report,
+        );
+    }
+    library.repack_if_unplaced();
+    library.release_sprites();
+    art_of(archives, title, library)
+}
+
+fn art_of(
+    archives: &oag_assets::Archives,
+    title: &'static oag_title::Title,
+    library: psys::Library,
+) -> SparkArt {
     let spark = title
         .effect_on(Trigger::CollisionSpark)
         .and_then(|spec| library.get(spec.effect))
         .cloned();
-    SparkArt { library, spark }
+    let psp_strips = title.looks.measured_draws.applies(archives.layout.platform);
+    SparkArt {
+        library,
+        spark,
+        psp_strips,
+    }
 }
 
 /// [`spark_art`] for a program that draws the collision spark and no other effect: the
@@ -85,11 +143,7 @@ pub fn collision_spark_art(
         library.chain_every_sprite();
     }
     crate::load::effect_library::load_collision_spark(archives, title, track, &mut library, report);
-    let spark = title
-        .effect_on(Trigger::CollisionSpark)
-        .and_then(|spec| library.get(spec.effect))
-        .cloned();
-    SparkArt { library, spark }
+    art_of(archives, title, library)
 }
 
 /// The exhaust flicker seed for one craft.
@@ -215,6 +269,8 @@ pub(crate) struct CraftFx {
     pub(crate) nozzles: [Option<Vec3>; MAX_SHIPS],
     /// The player's wall-contact sparks.
     wall: WallSpark,
+    /// This tick's craft-to-craft contact on each craft, what the desktop's view holds.
+    pub(crate) pair_contacts: [Option<crate::wall_sparks::PairContact>; MAX_SHIPS],
     spark: Option<Arc<psys::Effect>>,
     collision_fx: Vec<SparkAnchor>,
     /// Each craft's window after absorbing a pickup.
@@ -231,7 +287,9 @@ pub(crate) struct CraftFx {
 
 #[cfg(not(feature = "view"))]
 impl CraftFx {
-    /// A race's opening state: every flap out on the grid.
+    /// A race's opening state: every flap out on the grid. Out of line: its caller is close
+    /// to a MIPS branch's reach.
+    #[inline(never)]
     pub(crate) fn starting(
         #[cfg(feature = "camera")] airbrakes: oag_gameplay::AirbrakeGraphics,
     ) -> Box<Self> {
@@ -239,6 +297,7 @@ impl CraftFx {
             exhaust: Exhausts::new(),
             nozzles: Default::default(),
             wall: Default::default(),
+            pair_contacts: [None; MAX_SHIPS],
             spark: None,
             collision_fx: Vec::new(),
             absorb: Default::default(),
@@ -291,6 +350,42 @@ pub fn exhaust_art(
     }
 }
 
+/// The LeachBeam ribbon's texture out of `archives` (Pulse's), with what was read or missing
+/// added to `report`.
+pub fn leach_beam_art(
+    archives: &mut oag_assets::Archives,
+    report: &mut Vec<String>,
+) -> Option<FlareTexture> {
+    crate::assets::leach_beam_texture(archives, false, true, report)
+}
+
+/// The Cannon's bolt streak and muzzle flash textures out of `archives` (Pulse's), with what
+/// was read or missing added to `report`.
+pub fn cannon_art(
+    archives: &mut oag_assets::Archives,
+    report: &mut Vec<String>,
+) -> [Option<FlareTexture>; 2] {
+    [
+        (crate::CANNON_BOLT_TEXTURE_ENTRY, "the cannon bolt streak"),
+        (
+            crate::CANNON_MUZZLE_FLASH_TEXTURE_ENTRY,
+            "the cannon muzzle flash",
+        ),
+    ]
+    .map(
+        |(entry, what)| match crate::assets::exhaust_texture(archives, entry) {
+            Ok((texture, note)) => {
+                report.push(format!("{note} - {what}'s own texture"));
+                Some(texture)
+            }
+            Err(why) => {
+                report.push(format!("{why} - {what} draws nothing"));
+                None
+            }
+        },
+    )
+}
+
 impl Race {
     fn wall(&self) -> &WallSpark {
         #[cfg(feature = "view")]
@@ -324,8 +419,23 @@ impl Race {
         self.fx.collision_fx = locators;
     }
 
+    /// `slot`'s craft-to-craft contact this tick, or with `None` none on any craft. Out of
+    /// line: the pair loop is close to a MIPS branch's reach.
+    #[cfg(not(feature = "view"))]
+    #[inline(never)]
+    pub(crate) fn note_port_pair_contact(&mut self, contact: Option<(usize, Vec3, f32)>) {
+        match contact {
+            None => self.fx.pair_contacts = [None; MAX_SHIPS],
+            Some((slot, point, impulse)) => {
+                self.fx.pair_contacts[slot] =
+                    Some(crate::wall_sparks::PairContact { point, impulse });
+            }
+        }
+    }
+
     /// The tick's wall sparks without a view: `slot`'s wall contact this tick.
     #[cfg(not(feature = "view"))]
+    #[inline(never)]
     pub(crate) fn advance_wall_sparks(&mut self, slot: usize, evaluated: &oag_physics::Evaluated) {
         let ship = &self.core.sim.world.ships[slot];
         self.fx.wall.sparks.hold_still();
@@ -337,7 +447,7 @@ impl Race {
             self.core.sim.dt,
             crate::wall_sparks::Touch {
                 evaluated,
-                pair: None,
+                pair: self.fx.pair_contacts[slot],
             },
         );
     }

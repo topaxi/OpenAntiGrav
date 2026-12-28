@@ -11,6 +11,7 @@ use oag_core::math::{Mat4, Vec3};
 use oag_fx::exhaust;
 
 use crate::Race;
+use crate::weapon_fx::shield::{Shell, worn};
 
 /// Whether one craft's hull-shaped shield shell is drawn this frame.
 ///
@@ -25,7 +26,11 @@ use crate::Race;
 /// player alone, and an opponent's shell is drawn from outside whatever the
 /// player's camera is doing.
 pub(in crate::scene) fn shell_visible(race: &Race, slot: usize) -> bool {
-    race.shield_of(slot).visible() && !race.view.hides_hull_of(&race.core, slot)
+    worn(
+        race.shield_of(slot).visible(),
+        race.view.hides_hull_of(&race.core, slot),
+        false,
+    ) == Some(Shell::Hull)
 }
 
 /// Whether the cockpit sphere is drawn this frame: the player's shield is up
@@ -33,10 +38,11 @@ pub(in crate::scene) fn shell_visible(race: &Race, slot: usize) -> bool {
 pub(in crate::scene) fn cockpit_shield_visible(race: &Race) -> bool {
     // The player's own view alone: an extra seat looking back drops its shell and draws no
     // sphere (chosen, not measured).
-    race.view.viewed_slot(&race.core) == race.core.player_slot()
-        && !race.view.draws_own_ship(&race.core)
-        && race.shield_of(0).visible()
-        && race.core.sim.ship_active(0)
+    worn(
+        race.shield_of(0).visible() && race.core.sim.ship_active(0),
+        !race.view.draws_own_ship(&race.core),
+        race.view.viewed_slot(&race.core) == race.core.player_slot(),
+    ) == Some(Shell::Cockpit)
 }
 
 /// The scale HD's flame groups breathe with, about the origin the group is

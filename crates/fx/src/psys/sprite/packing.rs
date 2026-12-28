@@ -27,6 +27,11 @@ impl Default for Free {
 }
 
 impl Free {
+    /// The empty space of a square sheet `side` texels across.
+    pub(super) fn square(side: u32) -> Self {
+        Self(vec![[0, 0, side + PAD, side + PAD]])
+    }
+
     /// Takes room for a `width` by `height` sprite and returns its top-left
     /// corner, or `None` when no empty rectangle holds it.
     pub(super) fn take(&mut self, width: u32, height: u32) -> Option<(u32, u32)> {

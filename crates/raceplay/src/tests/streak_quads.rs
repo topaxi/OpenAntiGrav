@@ -67,8 +67,10 @@ fn quads(
             let (mut additive, mut over) = (Vec::new(), Vec::new());
             let cull = Cull {
                 hidden: &[],
+                seen: None,
                 guard: band.as_ref(),
                 near: None,
+                most: None,
             };
             system.extend_vertices(&mut additive, &mut over, solo, Vec3::X, Vec3::Y, cull);
             for six in additive.chunks(6).chain(over.chunks(6)) {

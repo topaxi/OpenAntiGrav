@@ -461,7 +461,6 @@ impl Race {
     }
 }
 
-#[cfg(feature = "view")]
 impl RaceSim {
     /// Puts the craft in `slot` into the destroyed sequence, for
     /// `--force-wreck`: state 4 with its explosion timer, which is what
@@ -476,7 +475,9 @@ impl RaceSim {
             state.state_timer = oag_physics::damage::DESTROYED_DURATION;
         }
     }
+}
 
+impl RaceSim {
     /// Throws the craft in `slot` sideways to its right at 600 units a second, for
     /// `--force-wall-slide`, so it meets a wall where the circuit has one on that side: the wall
     /// contact that follows is the simulation's own. A verification aid and nothing

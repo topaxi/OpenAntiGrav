@@ -20,7 +20,9 @@
 use oag_core::math::Vec3;
 use oag_mesh::mesh::GpuVertex;
 
-use super::{Blend, Cull, Effect, Render, Stage, System, billboard, channel_sample, near};
+use super::{
+    Blend, Cull, Effect, Kept, Render, Sink, Stage, System, billboard, channel_sample, near,
+};
 
 impl System {
     /// This frame's [`Blend::Distort`] quads, appended to `out`.
@@ -52,16 +54,9 @@ impl System {
                 continue;
             };
             let k = spec.distort_strength;
-            out.extend_from_slice(&billboard(
-                spec,
-                particle,
-                age,
-                half,
-                right,
-                up,
-                [k, k, k],
-                alpha,
-            ));
+            let mut quad = billboard(spec, particle, age, half, right, up, [k, k, k], alpha);
+            quad.shift = [particle.shift(); 4];
+            out.put(&quad, Kept::Both);
         }
     }
 }

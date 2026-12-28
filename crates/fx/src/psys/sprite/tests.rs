@@ -81,6 +81,7 @@ fn an_atlas_cell_is_its_grid_square_pulled_in_half_a_texel() {
         columns: 4,
         rows: 4,
         random_frame: true,
+        sheet_side: 4096,
     };
     assert_eq!(atlas.frames(), 16);
     let texel = 0.5 / SHEET_SIZE as f32;
@@ -159,4 +160,20 @@ fn a_mix_of_large_and_small_sprites_all_fit_and_none_overlap() {
         }
         taken.push([x, y, w, h]);
     }
+}
+
+#[test]
+fn a_sized_sheet_places_and_insets_in_its_own_texels() {
+    let mut sheet = Sheet::sized(512);
+    let rect = sheet.place(&sprite(64, 32, 7)).expect("fits");
+    assert_eq!(rect, [0.0, 0.0, 64.0 / 512.0, 32.0 / 512.0]);
+    assert_eq!(sheet.rows(), 32);
+    assert!(sheet.place(&sprite(600, 8, 1)).is_none());
+    let atlas = Atlas {
+        sheet_side: 512,
+        ..Atlas::SINGLE
+    };
+    let [u0, v0, u1, _] = atlas.cell(rect, 0);
+    assert_eq!([u0, v0], [0.5 / 512.0; 2]);
+    assert_eq!(u1, rect[2] - 0.5 / 512.0);
 }

@@ -209,7 +209,7 @@ fn a_zone_craft_comes_apart_in_a_ring() {
 fn an_absorb_ring_rides_its_locator() {
     let mut race = ringed(Some(laws()));
     let local = Vec3::new(1.0, 0.5, -2.0);
-    race.view.absorb_anchors = vec![vec![local]];
+    race.view.absorb.anchors = vec![vec![local]];
     let pool = race.view.shockwaves.as_mut().expect("a pool");
     pool.raise_absorb(0, 0, Vec3::ZERO);
     race.core.sim.world.ships[0].physics.body.position = AT;

@@ -354,22 +354,12 @@ impl Race {
                 impact.struck.map(usize::from),
                 before.orientations[slot],
             );
-            // A Pulse Plasma craft hit detonates twice in the same tick: the
-            // bolt's own blast above, and one at the struck craft.
-            #[cfg(feature = "view")]
-            if let Some(at) = self.view.plasma_craft_hit_blast_point(
-                &self.core,
+            #[cfg(feature = "fx")]
+            self.explode_at_struck_craft(
                 impact.kind,
                 impact.struck.map(usize::from),
-            ) {
-                crate::stage::stage!(self).note_blast(
-                    &self.core,
-                    impact.kind,
-                    at,
-                    impact.struck.map(usize::from),
-                    before.orientations[slot],
-                );
-            }
+                before.orientations[slot],
+            );
             // `Plasma_SweepCraftHit` (`0x0886afb8`) plays `PLASMAHITSHIP` on a
             // craft hit and clears the bolt's own emitter before
             // `Plasmas_Update`'s pass-two teardown would otherwise play
@@ -516,7 +506,7 @@ impl Race {
         }
         #[cfg(all(feature = "fx", not(feature = "view")))]
         if !self.quiet {
-            self.fx.weapons.advance_stage(self.core.sim.dt);
+            self.fx.weapons.advance_stage(&self.core);
         }
 
         for (slot, step) in steps.iter().enumerate() {
@@ -637,6 +627,10 @@ impl Race {
         let shields = self.core.sim.shields();
         self.advance_quake();
         self.core.sim.charge_weapon_damage(&shields);
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if self.draws() {
+            self.fx.weapons.advance_quake(&self.core);
+        }
         #[cfg(feature = "view")]
         self.view.advance_quake_fx(&self.core);
         #[cfg(feature = "view")]
@@ -654,7 +648,9 @@ impl Race {
         #[cfg(feature = "fx")]
         let pulses = (!self.quiet).then(|| self.advance_leach_pulses());
         #[cfg(all(feature = "fx", not(feature = "view")))]
-        let _ = pulses;
+        if let Some(pulses) = pulses {
+            self.fx.weapons.advance_leeches(&self.core, &pulses);
+        }
         #[cfg(feature = "view")]
         if let Some(pulses) = pulses {
             self.view.advance_leach_beam_visual(&self.core);
@@ -676,6 +672,10 @@ impl Race {
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.advance_repulser_visual(&self.core);
+        }
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if self.draws() {
+            self.fx.weapons.advance_repulsors(&self.core);
         }
 
         // After the last damage phase of the tick (weapons, contacts, craft pairs, the
@@ -718,6 +718,7 @@ impl Race {
         if !self.quiet {
             self.advance_craft_fx(&launch_grades, &roll_payouts);
             self.fx.weapons.advance_shields(&self.core);
+            self.fx.weapons.advance_screen_flash(self.core.sim.dt);
         }
         // The lock-on, simulation state advanced from the world alone
         // ([`crate::lock`]), also in a sim-only tick: the next tick's shot reads

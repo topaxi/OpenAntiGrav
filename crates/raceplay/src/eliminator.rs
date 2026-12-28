@@ -153,6 +153,15 @@ impl Race {
     /// that respawns this tick is placed where it is *put*, not where the
     /// explosion left it.
     pub(super) fn tick_destroyed_craft(&mut self) {
+        self.destroyed_craft_pass();
+        // After the pass, whichever way it ends: the washes read the states it leaves.
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.advance_destroyed(&self.core);
+        }
+    }
+
+    fn destroyed_craft_pass(&mut self) {
         let down = (0..self.core.sim.world.ship_count as usize).fold(0_u32, |mask, slot| {
             let ship = &self.core.sim.world.ships[slot];
             let down = ship.active && ship.physics.craft_state != oag_physics::CraftState::Racing;
@@ -342,6 +351,10 @@ impl Race {
         ));
         #[cfg(feature = "view")]
         self.view.play_absorb_feedback(slot, false);
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.schedule_absorb(slot);
+        }
     }
 
     /// An absorb in the Eliminator: the held weapon is spent on a Shield, and

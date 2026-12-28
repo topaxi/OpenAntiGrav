@@ -843,7 +843,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     // carrying eight sets nothing reads.
     oag_assets::load_trace::phase("effects library");
     let collision_fx = liveries[0].collision_fx.clone();
-    let absorb_burst = super::absorb::absorb_burst_for(craft_title);
+    let absorb_burst = crate::weapon_fx::absorb::absorb_burst_for(craft_title);
     let absorb_anchors = super::absorb::anchors(absorb_burst, &liveries);
     let mut effects = psys::Library::new();
     // A biased sheet is sampled down every sprite's levels, whoever's sprite it is.
@@ -866,6 +866,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             track: &track,
             vex_geometry,
             mode: options.mode,
+            scenery: true,
         },
         &mut effects,
         &mut report,
@@ -1245,12 +1246,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .first()
             .and_then(|livery| livery.ship_debris.clone()),
         ship_debris_spec: craft_title.destroyed.value.ship_debris,
-        // Pulse's ship shockwave goes with its blast; HD's is thrown on a different edge and its
-        // shockwave is unread.
-        wreck_shockwave: craft_title
-            .effect_on(oag_title::Trigger::WreckExplosion)
-            .is_some()
-            && craft_title.destroyed.value.blast_at == oag_title::destroyed::BlastAt::DwellEnd,
+        wreck_shockwave: super::wreck_fx::shockwave(craft_title),
         wreck_blast_carry: craft_title
             .effects
             .wreck_blast_carry

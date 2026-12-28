@@ -38,7 +38,7 @@ pub const FLARE_TEXTURE: &str = r"Data\Tex\EngineFlare\grabbedEngineFlare128x64x
 /// needs to know which disc it is reading.
 pub const NOISE_TEXTURE: &str = r"Data\Tex\engineFlare\Engine_noise.mip";
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// The LeachBeam ribbon's own texture, a literal in the executable - found
 /// by its spelling, "lee**ch**" on disc rather than "leach", which is why
 /// the earlier `(?i)leach` search over `.rodata` missed it.
@@ -54,7 +54,7 @@ pub const NOISE_TEXTURE: &str = r"Data\Tex\engineFlare\Engine_noise.mip";
 /// earlier search missed it too.
 pub const LEACHBEAM_TEXTURE: &str = r"Data\Weapons\Textures\pulse_leechbeam1_ADD.mip";
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// Decodes [`LEACHBEAM_TEXTURE`] out of the archive set, or reports why it did
 /// not - the same "absence is reported, not fatal" rule every optional asset
 /// in this module follows. No per-title axis the way [`flare_texture`]'s

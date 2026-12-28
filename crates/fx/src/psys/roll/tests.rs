@@ -1,4 +1,7 @@
+use oag_mesh::mesh::GpuVertex;
+
 use super::*;
+use crate::psys::Kept;
 
 fn constant(value: f32) -> Channel {
     Channel {
@@ -67,15 +70,9 @@ fn extent(quad: &[GpuVertex; 6]) -> (f32, f32) {
 fn a_stretch_widens_the_quad_by_one_plus_its_value() {
     let particle = Particle::DEAD;
     for (stretch, width) in [(0.5, 1.5), (0.7, 1.7)] {
-        let quad = rotation(stretch, constant(0.0), 0).quad(
-            &particle,
-            0.0,
-            4.0,
-            Vec3::X,
-            Vec3::Y,
-            [1.0; 3],
-            1.0,
-        );
+        let quad = rotation(stretch, constant(0.0), 0)
+            .quad(&particle, 0.0, 4.0, Vec3::X, Vec3::Y, [1.0; 3], 1.0)
+            .triangles(Kept::Both);
         let (w, h) = extent(&quad);
         assert!((w - 2.0 * 4.0 * width).abs() < 1e-4, "{w}");
         assert!((h - 2.0 * 4.0).abs() < 1e-4, "{h}");
@@ -87,8 +84,9 @@ fn a_stretch_widens_the_quad_by_one_plus_its_value() {
 fn a_quarter_turn_swaps_the_quads_axes() {
     let mut particle = Particle::DEAD;
     particle.roll = std::f32::consts::FRAC_PI_2;
-    let quad =
-        rotation(0.7, constant(0.0), 0).quad(&particle, 0.0, 1.0, Vec3::X, Vec3::Y, [1.0; 3], 1.0);
+    let quad = rotation(0.7, constant(0.0), 0)
+        .quad(&particle, 0.0, 1.0, Vec3::X, Vec3::Y, [1.0; 3], 1.0)
+        .triangles(Kept::Both);
     let (w, h) = extent(&quad);
     assert!(
         (w - 2.0).abs() < 1e-4 && (h - 3.4).abs() < 1e-4,
@@ -100,15 +98,9 @@ fn a_quarter_turn_swaps_the_quads_axes() {
 /// size by `1 - v`, so the quad's area is unchanged in one direction.
 #[test]
 fn a_negative_stretch_grows_the_size_and_narrows_the_aspect() {
-    let quad = rotation(-1.0, constant(0.0), 0).quad(
-        &Particle::DEAD,
-        0.0,
-        1.0,
-        Vec3::X,
-        Vec3::Y,
-        [1.0; 3],
-        1.0,
-    );
+    let quad = rotation(-1.0, constant(0.0), 0)
+        .quad(&Particle::DEAD, 0.0, 1.0, Vec3::X, Vec3::Y, [1.0; 3], 1.0)
+        .triangles(Kept::Both);
     let (w, h) = extent(&quad);
     // size 1 * (1 - -1) = 2 tall, aspect 1/2 wide.
     assert!(
@@ -177,15 +169,9 @@ fn a_template_draws_from_the_generator_only_when_its_flags_ask() {
 /// two emitters and nothing else.
 #[test]
 fn an_emitter_quad_is_as_wide_as_its_aspect_says() {
-    let quad = emitter(4.0, constant(0.0), 0).quad(
-        &Particle::DEAD,
-        0.0,
-        1.5,
-        Vec3::X,
-        Vec3::Y,
-        [1.0; 3],
-        1.0,
-    );
+    let quad = emitter(4.0, constant(0.0), 0)
+        .quad(&Particle::DEAD, 0.0, 1.5, Vec3::X, Vec3::Y, [1.0; 3], 1.0)
+        .triangles(Kept::Both);
     let (w, h) = extent(&quad);
     assert!(
         (w - 12.0).abs() < 1e-4 && (h - 3.0).abs() < 1e-4,
@@ -200,8 +186,9 @@ fn an_emitter_quad_is_as_wide_as_its_aspect_says() {
 fn an_emitter_quad_scales_the_turned_square_not_the_turn() {
     let mut particle = Particle::DEAD;
     particle.roll = 0.5;
-    let quad =
-        emitter(4.0, constant(0.0), 0).quad(&particle, 0.0, 1.0, Vec3::X, Vec3::Y, [1.0; 3], 1.0);
+    let quad = emitter(4.0, constant(0.0), 0)
+        .quad(&particle, 0.0, 1.0, Vec3::X, Vec3::Y, [1.0; 3], 1.0)
+        .triangles(Kept::Both);
     let at = |i: usize| Vec3::from_array(quad[i].position);
     // `[bl, br, tl, br, tr, tl]`: bl = -a - b, br = a - b, tl = b - a.
     let a = (at(1) - at(0)) * 0.5;
@@ -211,8 +198,9 @@ fn an_emitter_quad_scales_the_turned_square_not_the_turn() {
     assert!((b - Vec3::new(4.0 * sin, cos, 0.0)).length() < 1e-5, "{b}");
     assert!(a.dot(b).abs() > 0.5, "not a rectangle");
     // The template's quad, same aspect and roll, is one.
-    let template =
-        rotation(3.0, constant(0.0), 0).quad(&particle, 0.0, 1.0, Vec3::X, Vec3::Y, [1.0; 3], 1.0);
+    let template = rotation(3.0, constant(0.0), 0)
+        .quad(&particle, 0.0, 1.0, Vec3::X, Vec3::Y, [1.0; 3], 1.0)
+        .triangles(Kept::Both);
     let edge = |i: usize, j: usize| {
         Vec3::from_array(template[i].position) - Vec3::from_array(template[j].position)
     };
@@ -224,8 +212,9 @@ fn an_emitter_quad_scales_the_turned_square_not_the_turn() {
 #[test]
 fn a_unit_emitter_at_roll_zero_is_the_plain_billboard() {
     let particle = Particle::DEAD;
-    let rotated =
-        emitter(1.0, constant(0.0), 0).quad(&particle, 0.0, 2.0, Vec3::X, Vec3::Y, [1.0; 3], 1.0);
+    let rotated = emitter(1.0, constant(0.0), 0)
+        .quad(&particle, 0.0, 2.0, Vec3::X, Vec3::Y, [1.0; 3], 1.0)
+        .triangles(Kept::Both);
     let plain = quad(
         particle.position,
         Vec3::X * 2.0,
@@ -233,7 +222,8 @@ fn a_unit_emitter_at_roll_zero_is_the_plain_billboard() {
         0.5,
         [1.0; 3],
         1.0,
-    );
+    )
+    .triangles(Kept::Both);
     for (a, b) in rotated.iter().zip(plain.iter()) {
         assert_eq!(a.position, b.position);
     }
@@ -319,15 +309,10 @@ fn an_emitter_starts_at_a_random_roll_and_draws_a_random_rate_once() {
 fn a_rectangle_keeps_its_aspect_at_any_roll() {
     let mut particle = Particle::DEAD;
     particle.roll = 0.5;
-    let quad = emitter(0.125, constant(0.0), 0).into_rectangle().quad(
-        &particle,
-        0.0,
-        2.0,
-        Vec3::X,
-        Vec3::Y,
-        [1.0; 3],
-        1.0,
-    );
+    let quad = emitter(0.125, constant(0.0), 0)
+        .into_rectangle()
+        .quad(&particle, 0.0, 2.0, Vec3::X, Vec3::Y, [1.0; 3], 1.0)
+        .triangles(Kept::Both);
     let at = |i: usize| Vec3::from_array(quad[i].position);
     let (a, b) = ((at(1) - at(0)) * 0.5, (at(2) - at(0)) * 0.5);
     let (sin, cos) = 0.5_f32.sin_cos();

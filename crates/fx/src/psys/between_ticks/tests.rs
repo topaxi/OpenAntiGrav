@@ -2,7 +2,7 @@
 
 use oag_core::Rng;
 
-use super::super::tests::{DT, effect};
+use super::super::tests::{DT, effect, extend_streak};
 use super::super::*;
 use super::*;
 
@@ -156,7 +156,7 @@ fn a_from_spawn_streaks_tail_stays_put() {
     };
     let shifts = |spec: &EmitterSpec| {
         let mut out = Vec::new();
-        streak::extend(
+        extend_streak(
             &mut out,
             spec,
             &particle,

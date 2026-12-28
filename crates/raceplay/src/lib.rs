@@ -190,6 +190,8 @@ mod bomb_blast;
 mod breadcrumbs;
 mod camera;
 pub mod campaign;
+#[cfg(feature = "fx")]
+pub mod cannon_quads;
 pub mod catalogue;
 #[cfg(feature = "view")]
 pub mod catch_up;
@@ -204,6 +206,8 @@ pub mod front;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
 mod pinned;
+#[cfg(feature = "fx")]
+pub mod port_arming;
 #[cfg(feature = "camera")]
 pub mod race_camera;
 mod repeat_falls;
@@ -396,7 +400,7 @@ mod readout;
 mod rear_markers;
 mod reconcile;
 pub mod replay;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod repulser_field;
 mod respawn;
 mod results;
@@ -477,7 +481,7 @@ mod weapon_light;
 mod weapons;
 #[cfg(feature = "view")]
 pub mod wingtip;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod wreck_fx;
 mod wrong_way_kill;
 pub use wrong_way_kill::WRONG_WAY_DOT;
@@ -502,7 +506,6 @@ mod zone_growing;
 pub mod zone_waves;
 
 #[cfg(feature = "view")]
-pub use absorb::absorb_burst_for;
 #[cfg(feature = "view")]
 pub use blast_models::PlasmaBlastModels;
 #[cfg(feature = "view")]
@@ -520,7 +523,7 @@ pub use handles::EffectHandles;
 pub use held_buttons::HeldButtons;
 pub use hit_shake::HitShakeRules;
 #[cfg(feature = "view")]
-pub use hit_sparks::{ContactSeed, HIT_SPARK_SEVERITY};
+pub use hit_sparks::ContactSeed;
 #[cfg(feature = "view")]
 pub use hud::{hud_layout, hud_model_texture, splice_assist_indicator};
 #[cfg(feature = "view")]
@@ -581,6 +584,8 @@ pub use viewpoint::WindowViews;
 #[cfg(feature = "view")]
 pub use visibility::TrackVisibility;
 #[cfg(feature = "view")]
+pub use weapon_fx::sparks::HIT_SPARK_SEVERITY;
+#[cfg(feature = "view")]
 pub use worker::{LoadProgress, LoadWorker, PlansAhead};
 
 // `pub`, not `pub(crate)`: the selection screens' previews are built by the
@@ -609,8 +614,10 @@ use drawable::{Drawable, SceneBlocks, SceneKind, Staging, UniformBlocks, Uploads
 pub(crate) use held_buttons::key_for_button;
 #[cfg(feature = "view")]
 use hud::load_hud;
+#[cfg(feature = "fx")]
+use hull_pose::model_matrix_of;
 #[cfg(feature = "view")]
-use hull_pose::{model_matrix_of, shaken_model_matrix_of};
+use hull_pose::shaken_model_matrix_of;
 use spawn::{grid_poses, grid_ranks, grid_row, spawn_pose, start_position_of};
 use spline::{ai_order, racing_line};
 #[cfg(feature = "view")]

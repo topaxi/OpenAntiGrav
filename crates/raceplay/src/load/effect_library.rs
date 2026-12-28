@@ -15,6 +15,8 @@ pub(crate) struct Sources<'a> {
     pub track: &'a str,
     pub vex_geometry: bool,
     pub mode: Mode,
+    /// Whether the circuit's own effects load too, not only what the craft can throw.
+    pub scenery: bool,
 }
 
 pub(crate) fn load(sources: Sources<'_>, effects: &mut psys::Library, report: &mut Vec<String>) {
@@ -26,6 +28,7 @@ pub(crate) fn load(sources: Sources<'_>, effects: &mut psys::Library, report: &m
         track,
         vex_geometry,
         mode,
+        scenery,
     } = sources;
     let platform = archives.layout.platform;
     let craft_platform = craft_of(craft, archives).layout.platform;
@@ -42,7 +45,7 @@ pub(crate) fn load(sources: Sources<'_>, effects: &mut psys::Library, report: &m
         .scenery
         .iter()
         .copied()
-        .filter(|name| !thrown.contains(name))
+        .filter(|name| scenery && !thrown.contains(name))
         .collect();
     let circuit_weather = vex_geometry && title.looks.circuit_weather.applies(platform);
     let split = craft.is_some();

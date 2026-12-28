@@ -498,8 +498,7 @@ fn a_trigger_resolves_to_the_effect_its_titles_table_names() {
 
 #[test]
 fn the_absorb_burst_is_each_titles_own() {
-    let burst = |t: &Title| absorb::absorb_burst_for(t);
-    use crate::absorb;
+    let burst = |t: &Title| crate::weapon_fx::absorb::absorb_burst_for(t);
     assert_eq!(
         burst(oag_pulse::TITLE),
         Some(Burst::Sequential {
