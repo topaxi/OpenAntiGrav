@@ -355,6 +355,18 @@ The picture may not change with it: `cargo run --release -p n3ds-check --bin hud
 the plain way, each draw by itself and the glow texel by texel, and stops at the first corner,
 page or colour that differs. It also lays out the pause list and the result table.
 
+## Seen on the console alone
+
+The vertex shader once took the craft shadows' depth pull behind a bool of its own, a second
+`ifu` before the one for craft lights. Azahar drew every picture right. A real New 3DS showed
+only the clear colour, race display included, with the same draws and triangles counted and the
+GPU's time per picture down by more than half. The same lines without the `ifu`, a distance of
+0 standing for "off", draw on the console. Why the console differs is not established.
+
+So a change to `app/shaders/` is not done until a picture has been taken on a real console, and
+a GPU time that falls by far more than the change explains is an empty picture until one shows
+otherwise.
+
 ## The GPU benchmark
 
 A test build whose RomFS has a `figures` file (ticks a pass, default one lap) flies the same race

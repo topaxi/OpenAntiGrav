@@ -315,8 +315,7 @@ pub struct Gpu {
     matrix_at: i32,
     shift_at: i32,
     uvmap_at: i32,
-    /// The `pull` uniform and its `pulled` switch.
-    pull_at: [i32; 2],
+    pull_at: i32,
     /// Our own frames, once `overlapped` has taken the GPU over from citro3d's.
     overlap: Option<Overlap>,
     /// The benchmark's: targets of 16 bits of colour and of depth, made on first use, and
@@ -394,14 +393,11 @@ impl Gpu {
                     name.as_ptr(),
                 ));
             }
-            let mut pull_at = [0; 2];
-            for (at, name) in pull_at.iter_mut().zip(["pull", "pulled"]) {
-                let name = CString::new(name).ok()?;
-                *at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
-                    program.vertexShader,
-                    name.as_ptr(),
-                ));
-            }
+            let name = CString::new("pull").ok()?;
+            let pull_at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
+                program.vertexShader,
+                name.as_ptr(),
+            ));
             let name = CString::new("uvmap").ok()?;
             let uvmap_at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
                 program.vertexShader,
@@ -630,19 +626,18 @@ impl Gpu {
     /// Whether the draws from here on are depth-tested nearer the eye than they stand, as
     /// the craft shadows are.
     pub fn pulled(&mut self, on: bool) {
-        let [values_at, on_at] = self.pull_at;
+        let units = if on { DEPTH_PULL } else { 0.0 };
         let constant = camera::NEAR * camera::FAR / (camera::NEAR - camera::FAR);
-        // SAFETY: uniform writes inside a frame.
+        // SAFETY: a uniform write inside a frame.
         unsafe {
             c3d::C3D_FVUnifSet(
                 ctru_sys::GPU_VERTEX_SHADER,
-                values_at,
-                DEPTH_PULL,
+                self.pull_at,
+                units,
                 constant,
                 0.5,
                 0.0,
             );
-            c3d::C3D_BoolUnifSet(ctru_sys::GPU_VERTEX_SHADER, on_at, on);
         }
     }
 
