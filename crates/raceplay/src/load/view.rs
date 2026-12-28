@@ -100,6 +100,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
                 &setup.speedup_pads,
                 &setup.weapon_pads,
                 &pads_armed,
+                options.water,
                 title,
                 &mut archives,
                 &mut report,
@@ -800,6 +801,15 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         screens.as_mut(),
         &mut report,
     );
+    let visibility = visibility.or_else(|| {
+        let pvs = foreign_art.sections.take()?;
+        Some(TrackVisibility::of_track_file(
+            &track_model,
+            pvs,
+            ai,
+            &mut report,
+        ))
+    });
     // Every stub went to an advert card or the equaliser: nothing to decode the movie for.
     if screens
         .as_ref()
@@ -1068,7 +1078,10 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     let road_ripple = vex_geometry && title.looks.road_ripple.applies(archives.layout.platform);
     let pre_race = intro::rule(title, &archives).filter(|_| !ribbon);
     let hull_lights = vex_geometry && title.looks.hull_lights.applies(archives.layout.platform);
-    let psp_glow_mask = vex_geometry && title.looks.psp_glow_mask.applies(archives.layout.platform);
+    // A track file authors a surface's glow and shine itself, and the hulls and plumes on it stamp
+    // the mask as on a disc circuit.
+    let own_surfaces = vex_geometry || options.foreign_track.is_some();
+    let psp_glow_mask = own_surfaces && title.looks.psp_glow_mask.applies(archives.layout.platform);
     let track_module = modules.has_track_module();
     let sight = super::Sighting::of(&hud);
     // The simulation's lock grid is the title's and never the HUD STYLE's: a skin authored on
@@ -1096,12 +1109,16 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     seams.mark(Seam::Flyby, &report);
     let cockpit_hit_noise =
         crate::cockpit_hit::load_noise(craft_of(&mut craft, &mut archives), title, &mut report);
-    let destroy_stations = super::destroy_camera::stations(
-        circuit_fx,
-        &title.destroyed.value.camera,
-        &track_blob,
-        &mut report,
-    );
+    let destroy_stations = if foreign_art.cameras.is_empty() {
+        super::destroy_camera::stations(
+            circuit_fx,
+            &title.destroyed.value.camera,
+            &track_blob,
+            &mut report,
+        )
+    } else {
+        std::mem::take(&mut foreign_art.cameras)
+    };
     let intro_camera = intro::read(&mut archives, &track, options.mode, pre_race, &mut report);
     let intro_voice = intro::read_voice(&mut archives, title, &track, pre_race, &mut report);
 
@@ -1396,7 +1413,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     let track_shine = {
         let platform = archives.layout.platform;
         let track_shine =
-            vex_geometry && options.track_shine && title.looks.track_shine.applies(platform);
+            own_surfaces && options.track_shine && title.looks.track_shine.applies(platform);
         if !track_shine {
             loaded.track_model.shine_draws.clear();
         } else if !title.looks.track_shine_weighted.applies(platform) {
@@ -1404,16 +1421,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         }
         track_shine
     };
-    if vex_geometry
-        && let Some(mirrored) = water::reflection(
-            &loaded.track_model,
-            options.water,
-            &track,
-            options.reflection_resolution,
-            &mut loaded.report,
-        )
-    {
-        loaded.behind_glass = mirrored;
+    if own_surfaces {
+        water::attach_reflection(&mut loaded, options, &track);
     }
     caustic::attach(
         &mut loaded,
@@ -1450,26 +1459,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     if track_module && loaded.view.scenery_fx.weather.is_none() {
         pulse_psp::place_driven_weather(&mut loaded, title, &mut archives);
     }
-    if foreign_art.lens_flare.is_some() {
-        loaded.view.scenery_fx.lens_flare = foreign_art.lens_flare.map(Box::new);
-    }
-    {
-        loaded.view.scenery_fx.sun = foreign_art.sun_shadow;
-        (
-            loaded.view.scenery_fx.sun_turn,
-            loaded.view.scenery_fx.flare_turns,
-        ) = (foreign_art.sun_turn, foreign_art.flare_turns);
-        if let Some(hull) = foreign_art.hull
-            && title.looks.hull_lights.applies(archives.layout.platform)
-        {
-            // A track file's own light through the host title's hull law
-            // (ADR-0076 decision 12); HD-family hosts are not wired.
-            loaded.light.hull = hull;
-            loaded
-                .report
-                .push("hull lights: the track file's ambient and sun, the host's GE rig".into());
-        }
-    }
+    track_file::finish(
+        &mut loaded,
+        &mut foreign_art,
+        title.looks.hull_lights.applies(archives.layout.platform),
+    );
     lod_bias::finish_effects(&mut loaded, title.looks.every_texture_lod_levels());
     // After `finish_effects`, which sets the LOD bias the sprites take from the texture. They
     // draw in the sun flare's pass (their visibility query reads this frame's depth there), so
@@ -1483,7 +1477,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     }
     pulse_ps2::finish(
         &mut loaded,
-        vex_geometry && pulse_ps2::is_pulse_ps2(title, &archives),
+        own_surfaces && pulse_ps2::is_pulse_ps2(title, &archives),
     );
     loaded.early_pipelines = crate::scene::early::finish(craft_pipelines);
     loaded.report = super::seams::weave(sim_report, &sim_seams, loaded.report, &seams);

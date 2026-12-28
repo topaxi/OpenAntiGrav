@@ -720,8 +720,15 @@ impl Stage {
             view.scenery_fx.lens_flare.as_deref(),
             view.scenery_fx.sun_flare.as_deref(),
         );
+        scene.attach_big_screen(
+            gpu.device(),
+            gpu.queue(),
+            view.scenery_fx.big_screen.as_deref(),
+        );
         let wakes = view.wakes.contains(&true);
         scene.attach_wakes(gpu.device(), gpu.format(), wakes);
+        let bursts = !view.scenery_fx.bursts.effects.is_empty();
+        scene.attach_bursts(gpu.device(), gpu.format(), bursts);
         scene.attach_mod_shaders(
             gpu.device(),
             gpu.queue(),

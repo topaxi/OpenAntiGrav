@@ -297,14 +297,12 @@ impl Drawable {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let uniform_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("race uniforms"),
-            layout: &uniform_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
-        });
+        let uniform_bind = oag_fx_render::pipeline::bind_group(
+            device,
+            "race uniforms",
+            &uniform_layout,
+            &[uniforms.as_entire_binding()],
+        );
 
         // **Both opaque lists**, and the second is not an optimisation: a
         // Pulse hull's batches are largely *alpha-tested* rather than plain
@@ -426,6 +424,11 @@ impl Drawable {
         if let Some(bindless) = &mut self.bindless {
             bindless.set(device, slot, material);
         }
+    }
+
+    /// The albedo of texture slot `texture_slot`, as the model came with it.
+    pub(super) fn albedo_of(&self, texture_slot: usize) -> Option<&wgpu::TextureView> {
+        self.materials.get(texture_slot + 1).map(|m| &m.albedo)
     }
 
     /// Whether this drawable binds group 1 as arrays ([`Self::bindless`]).

@@ -371,3 +371,14 @@ fn a_replay_names_its_class_by_its_circuit() {
         assert_eq!(own.class, "Venom");
     });
 }
+
+/// An own circuit whose file is unread or gone is named by its id, without the key's prefix.
+#[test]
+fn an_own_circuit_without_its_file_is_named_by_its_id() {
+    let refused = BTreeMap::new();
+    with(&refused, |cx| {
+        let mut own = header("single_race");
+        own.track = "foreign:reservoir".to_string();
+        assert_eq!(cx.circuit_name(&own), "reservoir");
+    });
+}

@@ -87,6 +87,7 @@ impl RaceView {
                 &mut self.camera_override,
             );
         }
+        self.advance_big_screen(core);
         // After the camera, so the flash's falloff measures from this tick's eye.
         let eye = self.camera_position(core);
         if let Some(flash) = &mut self.screen_flash {

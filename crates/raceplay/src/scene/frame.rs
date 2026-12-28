@@ -62,7 +62,8 @@ pub struct PortalPass {
     /// That view's projection.
     pub(super) projection: Mat4,
     /// The exit's plane in eye space: nothing behind it is drawn.
-    pub(super) exit_plane: oag_core::math::Vec4,
+    /// `None` for a view through nothing: the big screen's.
+    pub(super) exit_plane: Option<oag_core::math::Vec4>,
 }
 
 impl Scene {
@@ -155,6 +156,7 @@ impl Scene {
             match pass {
                 BeforePass::PortalView => {
                     self.draw_portal_view(device, queue, race, drawn, settings);
+                    self.draw_big_screen(device, queue, race, drawn, settings);
                     note_recorded(PassKind::PortalView);
                 }
             }
@@ -270,9 +272,12 @@ impl Scene {
                 FinishPass::OverScene | FinishPass::BoostZoom if self.effects_after.get() => {}
                 FinishPass::OverScene => {
                     // Asked before they encode, which takes the flare.
-                    finished.encoded |=
-                        self.lens_flare_placed() || self.sun_flare_placed() || self.wakes_placed();
+                    finished.encoded |= self.lens_flare_placed()
+                        || self.sun_flare_placed()
+                        || self.wakes_placed()
+                        || self.bursts_placed();
                     self.encode_wakes(over);
+                    self.encode_bursts(over);
                     self.encode_lens_flare(over);
                     self.encode_sun_flare(over);
                     note_recorded(PassKind::OverScene);
@@ -501,6 +506,9 @@ impl Scene {
         self.history().blur_lens.set(blur_lens);
         self.place_lens_flare(race, projection, viewport);
         self.place_wakes(race, projection, viewport);
+        if portal.is_none() {
+            self.place_bursts(race, projection, viewport);
+        }
         self.place_shockwaves(race, projection);
         let frustum = cull.then(|| Frustum::from_view_projection(view_projection));
         self.write_spots_in_view(uploads, view_projection);
@@ -520,7 +528,7 @@ impl Scene {
         // Swung onto the exit, what stands behind it clipped. The frustum and the section test
         // keep the plain matrix: the swing tilts the far plane.
         let view_projection = portal
-            .and_then(|p| oag_mesh::camera::portal::oblique_near(p.projection, p.exit_plane))
+            .and_then(|p| oag_mesh::camera::portal::oblique_near(p.projection, p.exit_plane?))
             .map_or(view_projection, |oblique| {
                 oblique * race.view.view(&race.core)
             });
@@ -1136,6 +1144,10 @@ impl Scene {
             race.view.draw_alpha(),
         );
         oag_gpu::perfprobe::mark("exhaust-upload");
+        if portal.is_some() {
+            // Such a view has no pass over its scene, so these draw with its other particles.
+            race.extend_burst_vertices(additive, alpha, right, up);
+        }
         self.upload_particles(race, queue, &vp, right, up, additive, alpha);
         self.upload_mist(race, queue, 1.0 / projection.y_axis.y);
         self.upload_cannon_quads(queue, &vp, cannon_bolt, cannon_flash);

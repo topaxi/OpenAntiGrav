@@ -255,14 +255,12 @@ impl Seat {
             mapped_at_creation: false,
         });
         let group = |layout: &wgpu::BindGroupLayout| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("omega tonemap state"),
+            crate::pass::group(
+                device,
+                "omega tonemap state",
                 layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: state.as_entire_binding(),
-                }],
-            })
+                &[state.as_entire_binding()],
+            )
         };
         Self {
             coefficients: group(state_rw),
@@ -527,14 +525,12 @@ impl Chain {
         layout: &wgpu::BindGroupLayout,
         view: &wgpu::TextureView,
     ) -> wgpu::BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("omega tonemap distortion"),
+        crate::pass::group(
+            device,
+            "omega tonemap distortion",
             layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(view),
-            }],
-        })
+            &[wgpu::BindingResource::TextureView(view)],
+        )
     }
 
     fn sized(

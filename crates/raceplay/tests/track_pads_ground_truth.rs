@@ -169,12 +169,17 @@ fn plate(pad: PadPlate, index: u32) -> ArtMesh {
             culled: false,
             lit: false,
             alpha_ref: None,
+            glow: None,
+            shine: None,
+            water: None,
         },
         shadow: ShadowRole::Both,
         layer: 0,
+        scroll: None,
         transform: None,
         pad: Some(pad),
         pad_index: Some(index),
+        section: None,
         shader: None,
     }
 }

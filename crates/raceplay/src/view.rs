@@ -100,6 +100,8 @@ pub struct RaceView {
     pub(super) gantry_seconds: Option<f32>,
     /// See [`crate::Options::flame_seconds`].
     pub(super) flame_seconds: Option<f32>,
+    /// The director of the scenery's big screen. See [`super::big_screen`].
+    pub(super) big_screen: Option<super::big_screen::Director>,
     /// Whether the director runs from the race's first tick, not after the player's finish: an
     /// attract demo's camera ([`super::Race::fly_as_demo`]).
     pub(super) spectates_from_start: bool,
