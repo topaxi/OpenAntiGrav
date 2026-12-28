@@ -442,7 +442,7 @@ OAG_MODS_SETTINGS = { text = "CONFIGURAÇÕES", human = false }
 OAG_MODS_ON = { text = "LIGADO", human = false }
 OAG_MODS_OFF = { text = "DESLIGADO", human = false }
 OAG_MODS_TURNED_OFF = { text = "NADA, DESLIGADO", human = false }
-OAG_MODS_ALWAYS_ON = { text = "SEMPRE LIGADO", human = false }
+OAG_MODS_ALWAYS_ON = { text = "SEMPRE", human = false }
 OAG_MODS_NOT_LOADED = { text = "NÃO CARREGOU: NADA A ALTERNAR", human = false }
 OAG_MODS_NO_EXTENSIONS = { text = "ESTA VERSÃO NÃO RODA CÓDIGO", human = false }
 OAG_MODS_LEFT_OUT = { text = "DEIXADO DE FORA", human = false }
@@ -943,3 +943,65 @@ OAG_ONLINE_NOTE_TIMED_OUT = { text = "DESISTIU APÓS %sS ESPERANDO %s", human = 
 OAG_TIP_SHIP_SKIN_BODY = { text = "Crie suas próprias skins de nave com o Pulse Ship Skin Editor do thp (thp.io/2021/shipedit), ou pinte você mesmo um PNG, e leve-as para o jogo!", human = false }
 OAG_TIP_MODS_TITLE = { text = "MODS", human = false }
 OAG_TIP_MODS_BODY = { text = "Aproveite ainda mais o jogo com mods feitos pela comunidade. Encontre-os em openantigrav.pages.dev/mods!", human = false }
+OAG_VALUE_OFF = { text = "DESLIGADO", human = false }
+OAG_VALUE_ON = { text = "LIGADO", human = false }
+OAG_VALUE_LOW = { text = "BAIXO", human = false }
+OAG_VALUE_MEDIUM = { text = "MÉDIO", human = false }
+OAG_VALUE_HIGH = { text = "ALTO", human = false }
+OAG_VALUE_AUTO = { text = "AUTO", human = false }
+OAG_VALUE_DEFAULT = { text = "PADRÃO", human = false }
+OAG_VALUE_RANDOM = { text = "ALEATÓRIO", human = false }
+OAG_VALUE_NORMAL = { text = "NORMAL", human = false }
+OAG_VALUE_INTERNAL = { text = "INTERNA", human = false }
+OAG_VALUE_CLOSE = { text = "PERTO", human = false }
+OAG_VALUE_FAR = { text = "LONGE", human = false }
+OAG_VALUE_SEQUENTIAL = { text = "EM SEQUÊNCIA", human = false }
+OAG_VALUE_NOVICE = { text = "NOVATO", human = false }
+OAG_VALUE_VETERAN = { text = "VETERANO", human = false }
+OAG_VALUE_EASY = { text = "FÁCIL", human = false }
+OAG_VALUE_EXTREME = { text = "EXTREMO", human = false }
+OAG_VALUE_SKILLED = { text = "HÁBIL", human = false }
+OAG_VALUE_ELITE = { text = "ELITE", human = false }
+OAG_VALUE_ACE = { text = "ÁS", human = false }
+OAG_VALUE_SMOOTH = { text = "SUAVE", human = false }
+OAG_VALUE_UNLIMITED = { text = "ILIMITADO", human = false }
+OAG_VALUE_WINDOWED = { text = "JANELA", human = false }
+OAG_VALUE_BORDERLESS = { text = "SEM BORDAS", human = false }
+OAG_VALUE_NATIVE = { text = "NATIVA", human = false }
+OAG_VALUE_FIT = { text = "AJUSTAR", human = false }
+OAG_VALUE_WIDE = { text = "AMPLA", human = false }
+OAG_VALUE_FREE = { text = "LIVRE", human = false }
+OAG_VALUE_CONCAVE = { text = "CÔNCAVO", human = false }
+OAG_VALUE_FLAT = { text = "PLANO", human = false }
+OAG_VALUE_ORIGINAL = { text = "ORIGINAL", human = false }
+OAG_VALUE_SIDE_BY_SIDE = { text = "LADO A LADO", human = false }
+OAG_VALUE_TOP_BOTTOM = { text = "CIMA/BAIXO", human = false }
+OAG_VALUE_FRAME_PACKED = { text = "FRAME PACKING", human = false }
+OAG_VALUE_ANAGLYPH = { text = "ANAGLIFO", human = false }
+OAG_VALUE_SWAPPED = { text = "INVERTIDA", human = false }
+OAG_VALUE_FULL = { text = "COMPLETA", human = false }
+OAG_VALUE_HALF = { text = "METADE", human = false }
+OAG_VALUE_QUARTER = { text = "QUARTO", human = false }
+OAG_VALUE_BLOB = { text = "MANCHA", human = false }
+OAG_VALUE_MAPPED = { text = "MAPEADAS", human = false }
+OAG_VALUE_FLOAT = { text = "FLUTUANTE", human = false }
+OAG_VALUE_SIMPLIFIED = { text = "SIMPLIFICADA", human = false }
+OAG_VALUE_ENHANCED = { text = "APRIMORADO", human = false }
+OAG_VALUE_REDUCED = { text = "REDUZIDO", human = false }
+OAG_VALUE_CENTRED = { text = "CENTRALIZADO", human = false }
+OAG_VALUE_MAXIMUM = { text = "MÁXIMO", human = false }
+OAG_VALUE_HALF_RATE = { text = "MEIA TAXA", human = false }
+OAG_VALUE_HALF_RES = { text = "MEIA RES.", human = false }
+OAG_VALUE_OVER_FLOORS = { text = "SOBRE O PISO", human = false }
+OAG_VALUE_DEPTH = { text = "PROFUNDIDADE", human = false }
+OAG_VALUE_PACING = { text = "CADÊNCIA", human = false }
+OAG_VALUE_REAR_CUE = { text = "SINAL TRASEIRO", human = false }
+OAG_VALUE_HEADPHONES = { text = "FONES", human = false }
+OAG_VALUE_AIRBRAKES = { text = "FREIOS A AR", human = false }
+OAG_VALUE_THRUST_BRAKE = { text = "ACEL./FREIO", human = false }
+OAG_VALUE_NONE = { text = "NENHUM", human = false }
+OAG_VALUE_CIRCLE = { text = "CÍRCULO", human = false }
+OAG_VALUE_TRIANGLE = { text = "TRIÂNGULO", human = false }
+OAG_VALUE_STANDARD = { text = "PADRÃO", human = false }
+OAG_VALUE_PERFORMANCE = { text = "DESEMPENHO", human = false }
+OAG_VALUE_BATTERY = { text = "BATERIA", human = false }

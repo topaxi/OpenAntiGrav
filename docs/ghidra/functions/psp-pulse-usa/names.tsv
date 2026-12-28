@@ -1200,7 +1200,9 @@
 0x08880984	function	Camera_FramingFov	88	camera.md
 0x08880c04	function	Camera_UpdateSpectatorView	90	camera.md
 0x0887fd3c	function	Camera_UpdateSpectator	80	camera.md
-0x08880168	function	Camera_RepickNearSubject	62	camera.md
+0x08880168	function	Camera_RepickNearSubject	85	camera.md
+0x08840724	function	Ship_LatchCameraStation	92	camera.md
+0x088804b4	function	Camera_FindStationNear	90	camera.md
 0x08848664	function	Craft_SetAutopilotBlend	90	race-finish.md
 0x08880a58	function	Camera_PickSubject	85	race-finish.md
 0x08880b38	function	Camera_PickRandomMode	85	race-finish.md

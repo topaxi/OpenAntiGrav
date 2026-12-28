@@ -699,7 +699,8 @@ pub fn capture(
     }
 
     if let Some(net) = &options.net {
-        net.join(&mut race, title.name)?;
+        let drawn = crate::app::race_build::FirstFrame::not_on_screen();
+        net.join(&mut race, title.name, drawn)?;
     }
     options.ghost.arm(&mut race)?;
     shot_facts.arm(&mut race)?;

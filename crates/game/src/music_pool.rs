@@ -34,8 +34,11 @@ pub fn source_of(setting: &str) -> Option<&str> {
 
 fn choices(row: &SourceRow, strings: &StringTable) -> Vec<Choice> {
     let say = |(id, english): (&str, &str)| strings.get_or_fallback(id, english).to_string();
-    let on = Choice::labelled("on", say(words::ON));
-    let off = Choice::labelled("off", say(words::OFF));
+    let word = |value, words| {
+        oag_ui::menu::value_words::word(strings, value).unwrap_or_else(|| say(words))
+    };
+    let on = Choice::labelled("on", word("on", words::ON));
+    let off = Choice::labelled("off", word("off", words::OFF));
     let reason = match &row.status {
         SourceStatus::Ready(_) => return vec![on, off],
         SourceStatus::Scanning => say(words::SCANNING),
@@ -96,3 +99,6 @@ pub fn is_current(menu: &Menu, pool: &Pool) -> bool {
     };
     menu.expanded_settings(TEMPLATE) == wanted
 }
+
+#[cfg(test)]
+mod tests;

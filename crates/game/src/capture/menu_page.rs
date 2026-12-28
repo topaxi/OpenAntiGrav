@@ -270,7 +270,7 @@ pub(super) fn menu_page(
     definition.rename_campaign_row(title, strings);
     definition.rename_multiplayer_row(title, strings);
     definition.help_from_disc(title, strings);
-    definition.relabel_pins(strings);
+    definition.relabel_from_disc(strings);
     definition.relabel_choice_from(
         "audio.spatial_audio",
         "auto",
