@@ -37,7 +37,8 @@ pub(super) enum Draw {
     /// The blob and hull shadows, [`ViewPass::shadow_runs`].
     Shadow,
     /// The track file's surfaces a mod's shader draws over their material
-    /// ([`oag_fx_render::mod_shader::Drawer::draw_mesh`]): after the circuit and its shadows.
+    /// ([`oag_fx_render::mod_shader::Drawer::draw_mesh`]): after the circuit and before
+    /// the shadows, which fall on them.
     ModSurfaces,
     /// A mod's backdrop fill ([`oag_fx_render::mod_shader::Drawer::draw_backdrop`]): over the world
     /// drawn so far and before the crafts, hiding what is drawn after it where it stands.

@@ -143,7 +143,9 @@ fn frame_of(
 
 fn magenta(pixels: &[u8]) -> usize {
     pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|p| p[0] > 200 && p[1] < 60 && p[2] > 200)
         .count()
 }
@@ -167,7 +169,7 @@ fn a_track_surface_is_drawn_through_its_mods_shader_and_left_alone_without_one()
 
 /// Seen from behind: the winding turned round.
 fn turned(surface: &mut Surface) {
-    for triangle in surface.vertices.chunks_exact_mut(3) {
+    for triangle in surface.vertices.as_chunks_mut::<3>().0 {
         triangle.swap(1, 2);
     }
 }
@@ -203,10 +205,12 @@ fn a_track_surface_takes_the_scenes_fog() {
     fog.enabled = 1.0;
     let clear = frame(&gpu, "surface-clear", Some(MAGENTA));
     let fogged = frame_of(&gpu, "surface-fogged", Some(MAGENTA), |_| {}, Some(fog));
-    let surface: Vec<&[u8]> = clear
-        .chunks_exact(4)
-        .zip(fogged.chunks_exact(4))
-        .filter(|(c, _)| magenta(c) == 1)
+    let surface: Vec<&[u8; 4]> = clear
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(fogged.as_chunks::<4>().0)
+        .filter(|(c, _)| magenta(*c) == 1)
         .map(|(_, f)| f)
         .collect();
     assert!(surface.len() > 500);
