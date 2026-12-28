@@ -154,7 +154,7 @@ impl Pages {
     }
 
     /// Lays `list` out. Call once a frame, before drawing either eye.
-    pub fn lay(&mut self, shell: &Shell, list: &[Draw], screen_scale: f32) {
+    pub fn lay(&mut self, shell: &Shell, list: &[Draw], screen_scale: f32, rules: HudStretch) {
         let Some(rows) = shell.atlases[ROWS].as_ref() else {
             return;
         };
@@ -166,7 +166,7 @@ impl Pages {
             buttons_atlas: shell.atlases[TITLE].as_ref(),
             buttons_role: shell.title_role,
             substitution: &buttons,
-            hud: HudStretch::default(),
+            hud: rules,
         };
         self.next = 1 - self.next;
         let space = shell.skin.space();

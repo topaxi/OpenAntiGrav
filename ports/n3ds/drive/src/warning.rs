@@ -5,6 +5,7 @@ use oag_core::buttons::Input;
 use oag_raceplay::settings::notices::Section;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
+use oag_ui::quads::HudStretch;
 use oag_ui::storage_warning::{Answer, Choice, Page};
 
 /// Whether the settings file `text` says the notice `key` is not wanted again.
@@ -27,6 +28,18 @@ pub fn with_dismissed(text: &str, key: String) -> Option<String> {
 #[must_use]
 pub fn to_remember(answer: Answer, title: &str) -> Option<String> {
     (answer == Answer::DontShowAgain).then(|| oag_ui::storage_warning::dismiss_key(title))
+}
+
+/// The text rules of the picture: while the notice is up, the pen the title's own menus step,
+/// without which a glyph sits between two pixels and a mark one unit wide, as Pulse's
+/// apostrophe, smears into its neighbour.
+#[must_use]
+pub fn text_rules(warning: Option<&BootWarning>, title: &oag_title::Title) -> HudStretch {
+    let menu = warning.and(title.front_end.and_then(|end| end.menu));
+    HudStretch {
+        bearing_pens: menu.is_some_and(|menu| menu.bearing_pens),
+        ..HudStretch::default()
+    }
 }
 
 /// `draw` set in the face the language plugin calls `role`, where it is text.

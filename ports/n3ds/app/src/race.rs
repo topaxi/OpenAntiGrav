@@ -13,7 +13,6 @@
 //! `sdmc:/oag-n3ds/races.txt` ([`figures`]). The RACE page's picks are kept in
 //! `sdmc:/oag-n3ds/settings.toml` ([`picks`]). Nothing else is written.
 
-use n3ds_sys as _;
 use campaign::Asked;
 use ctru::prelude::*;
 use finished::Finished;
@@ -34,6 +33,7 @@ use n3ds_drive::variants::Variants;
 use n3ds_drive::warning::BootWarning;
 use n3ds_drive::words::{self, ROMFS};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
+use n3ds_sys as _;
 use oag_console_pack as pack;
 use oag_raceplay::flow::{self, Command, Flow, Press, Step};
 use oag_raceplay::front::options::Options;
@@ -1700,6 +1700,7 @@ fn run(
                     shell,
                     list,
                     page_scale(warning.as_ref(), &options, offer.title()),
+                    n3ds_drive::warning::text_rules(warning.as_ref(), offer.title()),
                 );
             }
             frame = meter::Frame {
@@ -1852,6 +1853,7 @@ fn run(
                 shell,
                 list,
                 page_scale(warning.as_ref(), &options, offer.title()),
+                n3ds_drive::warning::text_rules(warning.as_ref(), offer.title()),
             );
         }
         let racing = menu.is_none() && campaign.is_none() && racebox.is_none();

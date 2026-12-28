@@ -171,8 +171,11 @@ it.
 
 Both consoles paint the icon at each notice's own place (`NoticeLayout::icon`), and set Pulse's
 words in its body face as the desktop does (their plain text is the larger menu face, which
-overflows the box). Seen in PPSSPP and Azahar; on both, the thin apostrophe of Pulse's face in
-DON'T does not show (**open**, cause not established; the desktop draws it).
+overflows the box). While the notice is up they also step the title's own pen
+(`n3ds_drive::warning::text_rules`): without it a glyph sits between two pixels, and Pulse's
+apostrophe, one unit wide, smears into the T of DON'T. Seen in PPSSPP, where the mark shows.
+**Open on the 3DS** (Azahar): its 480 units are fitted to 400 pixels, one unit is less than a
+pixel, and the mark still merges into the T.
 
 ### Where each disc puts it
 

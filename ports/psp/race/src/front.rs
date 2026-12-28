@@ -1165,16 +1165,17 @@ impl Front {
         };
         let list = warning.list(&self.strings, self.skin.space().size, self.offer.title());
         let (icon, ticks) = (warning.icon(), warning.ticks());
-        self.paint_scaled(&list, 1.0);
+        let rules = n3ds_drive::warning::text_rules(Some(warning), self.offer.title());
+        self.paint_scaled(&list, 1.0, rules);
         saver::paint_boot_icon(icon, ticks);
     }
 
     fn paint(&mut self, list: &[Draw]) {
         let scale = self.settings.options.screen_scale(self.offer.title());
-        self.paint_scaled(list, scale);
+        self.paint_scaled(list, scale, HudStretch::default());
     }
 
-    fn paint_scaled(&mut self, list: &[Draw], scale: f32) {
+    fn paint_scaled(&mut self, list: &[Draw], scale: f32, rules: HudStretch) {
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
@@ -1198,7 +1199,7 @@ impl Front {
             buttons_atlas: self.atlases[TITLE].as_ref(),
             buttons_role: self.title_role,
             substitution: &substitution,
-            hud: HudStretch::default(),
+            hud: rules,
         };
         self.screen.clear();
         self.screen.set(list, &faces, 0);
