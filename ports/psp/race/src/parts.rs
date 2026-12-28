@@ -50,10 +50,20 @@ impl Parts {
             ""
         }
     }
+
+    /// The words for a lap's figures.
+    fn name(self) -> &'static str {
+        if !self.shadows {
+            "no shadows"
+        } else if !self.sky {
+            "no sky or motion"
+        } else {
+            "everything"
+        }
+    }
 }
 
 const LAPS: usize = 3;
-const NAMES: [&str; LAPS] = ["everything", "no shadows", "no sky or motion"];
 /// Room for a lap's pictures, taken before the race.
 const PICTURES: usize = 4096;
 
@@ -68,6 +78,8 @@ struct Lap {
     vertices: Vec<u32>,
     draws: Vec<u32>,
     late: u32,
+    /// What its last picture was drawn with.
+    shown: Option<Parts>,
 }
 
 /// The figures of each lap's pictures.
@@ -117,11 +129,12 @@ impl Laps {
         }
     }
 
-    pub fn picture(&mut self, lap: u32, tick: u32, times: &Times, weight: &Weight) {
+    pub fn picture(&mut self, lap: u32, shown: Parts, tick: u32, times: &Times, weight: &Weight) {
         let Some(at) = (lap as usize).checked_sub(1).filter(|&at| at < LAPS) else {
             return;
         };
         let lap = &mut self.laps[at];
+        lap.shown = Some(shown);
         lap.tick.push(tick);
         lap.build.push(times.build);
         lap.wait.push(times.wait);
@@ -142,7 +155,7 @@ impl Laps {
             lines.push(format!(
                 "lap {} ({}): {} pictures, {} late",
                 at + 1,
-                NAMES[at],
+                lap.shown.unwrap_or(ALL).name(),
                 lap.build.len(),
                 lap.late
             ));

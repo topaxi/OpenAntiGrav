@@ -1515,7 +1515,7 @@ fn race(
         running.build += times.build;
         running.wait += times.wait;
         if !pausing.paused() && !session.field.race.core.sim.world.race[session.slot].finished {
-            by_lap.picture(lap, ticked, &times, &weight);
+            by_lap.picture(lap, shown, ticked, &times, &weight);
             on_screen.picture(times.shown);
         }
         // A second of the clock, or of the race when the clock is not followed.
