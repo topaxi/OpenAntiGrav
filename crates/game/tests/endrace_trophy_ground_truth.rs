@@ -138,4 +138,48 @@ fn pures_three_cups_decode_and_hold_their_draw_in() {
         assert!(cup.mesh.clamp_textures, "{:?}", cup.medal);
         assert!(!cup.mesh.anim_tracks.is_empty(), "{:?}", cup.medal);
     }
+    cup_is_as_large_as_the_originals(&cups[0].mesh, results, shell.space);
+}
+
+/// The gold cup's width and height, in units of the page, at four turn angles of the original,
+/// off its own frames' matrices and vertices.
+fn cup_is_as_large_as_the_originals(
+    mesh: &oag_mesh::mesh::Model,
+    results: &oag_ui_screens::endrace::Layout,
+    space: oag_display::space::Space,
+) {
+    use oag_ui_screens::endrace::pure::{Page, TROPHY_DELAY_TICKS, trophy_pose};
+    let pose = trophy_pose(Page::Results, Medal::Gold, TROPHY_DELAY_TICKS, results)
+        .expect("the gold cup stands on the results page");
+    for (yaw, width, height) in [
+        (56.1_f32, 76.5, 60.6),
+        (107.7, 39.6, 61.6),
+        (139.2, 73.3, 60.8),
+        (165.0, 83.4, 62.2),
+    ] {
+        let mut model = pose.model.clone();
+        model.rotation[1] = yaw.to_radians();
+        let (view_projection, place) =
+            oag_raceplay::ship_select::show::mode3d_view_projection_fov(&model, space, pose.fov_y)
+                .expect("the cup's camera is usable");
+        let mut low = [f32::MAX; 2];
+        let mut high = [f32::MIN; 2];
+        for &index in &mesh.indices {
+            let [x, y, z] = mesh.vertices[index as usize].position;
+            let clip = view_projection * place * Vec4::new(x, y, z, 1.0);
+            let at = [
+                clip.x / clip.w * 0.5 * space.size.0,
+                clip.y / clip.w * 0.5 * space.size.1,
+            ];
+            for axis in 0..2 {
+                low[axis] = low[axis].min(at[axis]);
+                high[axis] = high[axis].max(at[axis]);
+            }
+        }
+        let (ours_wide, ours_tall) = (high[0] - low[0], high[1] - low[1]);
+        assert!(
+            (ours_wide - width).abs() < 2.0 && (ours_tall - height).abs() < 2.0,
+            "at {yaw} degrees ours is {ours_wide:.1}x{ours_tall:.1}, the original {width}x{height}"
+        );
+    }
 }

@@ -240,7 +240,16 @@ impl PureRuntime {
         let Some((_, preview)) = self.trophies.iter_mut().find(|(held, _)| *held == medal) else {
             return;
         };
-        preview.draw_mode3d(
+        let Some((view_projection, place)) =
+            oag_raceplay::ship_select::show::mode3d_view_projection_fov(
+                &pose.model,
+                self.space,
+                pose.fov_y,
+            )
+        else {
+            return;
+        };
+        preview.draw_matrices(
             device,
             queue,
             encoder,
@@ -248,7 +257,8 @@ impl PureRuntime {
             viewport,
             target_size,
             self.space,
-            &pose.model,
+            view_projection,
+            place,
             pose.seconds,
         );
     }
