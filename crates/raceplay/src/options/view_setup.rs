@@ -501,6 +501,7 @@ impl ViewSetup {
                 length: 0.0,
                 pitch: 0.0,
                 up_through_transpose: false,
+                aim_bob: false,
             },
             backward: oag_mesh::camera::backward::BackwardParams {
                 fov: 0.0,

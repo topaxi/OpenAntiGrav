@@ -51,6 +51,7 @@ pub(super) fn resolve(
         length: stats.internal_camera.length,
         pitch: stats.internal_camera.pitch,
         up_through_transpose: title.looks.cockpit_up_through_transpose.applies(platform),
+        aim_bob: title.looks.cockpit_aim_bob.applies(platform),
     };
     let backward = backward_params(title, &stats.backward_camera);
     report.push(format!(

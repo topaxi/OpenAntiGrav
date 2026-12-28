@@ -446,6 +446,7 @@ fn the_original_cockpit_bobs_and_tilts_as_the_originals_through_a_loop() {
         length: block.length,
         pitch: block.pitch,
         up_through_transpose: true,
+        aim_bob: true,
     };
     let once = InternalParams {
         up_through_transpose: false,

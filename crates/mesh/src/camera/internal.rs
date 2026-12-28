@@ -39,9 +39,9 @@
 //!   this project scales none of those - so it applies it nowhere. See
 //!   `camera.md`.
 //!
-//! Under the original's camera the aim point also bobs with the craft's acceleration
-//! ([`AimBob`], `craft+0x810`) and the tilt lands twice where the title's basis does that
-//! ([`InternalParams::up_through_transpose`]).
+//! Where the title has it, the aim point also bobs with the craft's acceleration
+//! ([`AimBob`], `craft+0x810`, [`InternalParams::aim_bob`]) and the tilt lands twice where the
+//! title's basis does that ([`InternalParams::up_through_transpose`]).
 
 use oag_core::math::{Mat4, Vec3, camera};
 
@@ -81,6 +81,8 @@ pub struct InternalParams {
     /// The up vector goes through the roll's basis and back by its transpose, which is no
     /// inverse once the head is tilted, so the tilt lands about twice. See [`view`].
     pub up_through_transpose: bool,
+    /// The aim point bobs with the craft's changes of velocity ([`AimBob`]).
+    pub aim_bob: bool,
 }
 
 /// Where the eye sits: rigidly on the ship, with no spring, raised by `lift`.
@@ -167,9 +169,9 @@ impl AimBob {
 /// the original, whose `row1` offsets both before this rotation is taken.
 /// See `oag_race::roll`.
 ///
-/// The view turns with the hull ([`oag_race::roll::ROLL_DIRECTION`]). **The original's cockpit
-/// turns the other way** (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The tilt is applied
-/// twice, and the look-around offset").
+/// The view turns with the hull ([`oag_race::roll::ROLL_DIRECTION`]). The original's cockpit
+/// turns the other way (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The tilt is applied
+/// twice, and the look-around offset"): a caller wanting that passes the phase negated.
 #[must_use]
 pub fn view(
     target: Target,
@@ -269,6 +271,7 @@ mod tests {
             length: 3.0,
             pitch: 0.0,
             up_through_transpose: false,
+            aim_bob: false,
         }
     }
 
@@ -416,6 +419,7 @@ mod tests {
         };
         let twice = InternalParams {
             up_through_transpose: true,
+            aim_bob: false,
             ..once
         };
         let lean_of = |params: &InternalParams, lean: f32| {
@@ -492,6 +496,7 @@ mod tests {
         };
         let twice = InternalParams {
             up_through_transpose: true,
+            aim_bob: false,
             ..once
         };
         for (lean, forward, craft_up, dir, wanted) in recorded {

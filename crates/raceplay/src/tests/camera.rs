@@ -762,10 +762,10 @@ fn the_original_chase_camera_moves_only_the_far_view_of_a_banked_craft() {
     );
 }
 
-/// The cockpit's second tilt flies under `ORIGINAL` alone, where the title has it; the default's
-/// cockpit is the one tilt, and a second split-screen seat, which flies no cockpit, sees none.
+/// The cockpit's second tilt flies under both settings, where the title has it, and a second
+/// split-screen seat, which flies no cockpit, sees none.
 #[test]
-fn only_the_original_camera_tilts_the_cockpit_through_the_transposed_basis() {
+fn the_cockpit_is_tilted_through_the_transposed_basis_under_both_cameras() {
     use oag_display::display::{CameraView, ChaseCamera};
 
     let leaning = |has_rule: bool, camera: ChaseCamera| {
@@ -781,24 +781,67 @@ fn only_the_original_camera_tilts_the_cockpit_through_the_transposed_basis() {
         race.view.set_viewpoint(&race.core, 1);
         (first, race.view.view(&race.core))
     };
-    let once = leaning(false, ChaseCamera::OpenAntiGrav);
-    assert_eq!(once, leaning(true, ChaseCamera::OpenAntiGrav));
-    assert_eq!(once, leaning(false, ChaseCamera::Original));
-    let twice = leaning(true, ChaseCamera::Original);
-    assert_ne!(once.0, twice.0, "the player's cockpit");
-    assert_eq!(once.1, twice.1, "the second seat's view");
+    for camera in [ChaseCamera::OpenAntiGrav, ChaseCamera::Original] {
+        let once = leaning(false, camera);
+        let twice = leaning(true, camera);
+        assert_ne!(once.0, twice.0, "the player's cockpit under {camera}");
+        assert_eq!(once.1, twice.1, "the second seat's view under {camera}");
+    }
 }
 
-/// The cockpit's aim bobs under `ORIGINAL` alone. A craft put back on the track, and a race put
-/// back to an earlier tick, start with no bob, and a repeated frame steps none.
+/// In a barrel roll the cockpit turns with the hull under OPENANTIGRAV and against it under
+/// `ORIGINAL`, through either basis (`camera.md`, "The tilt is applied twice"): at a phase of
+/// `0.212` the original's view up leans towards the ship's left, its hull towards the right.
 #[test]
-fn the_aim_bob_is_the_original_cameras_and_does_not_outlive_a_respawn_or_a_rewind() {
+fn only_the_original_cockpit_rolls_against_the_hull() {
+    use crate::race_camera::{Followed, Lifts};
     use oag_display::display::{CameraView, ChaseCamera};
 
-    let kicked = |camera: ChaseCamera| {
+    let phase = 0.212;
+    let turned = oag_race::roll::angle(phase).to_degrees();
+    for through_transpose in [false, true] {
+        let towards_left = |camera: ChaseCamera| {
+            let mut race = crate::tests::race_with_a_grid();
+            race.set_camera_view(CameraView::Internal);
+            race.set_chase_camera(camera);
+            race.view.rig.rigs.internal.up_through_transpose = through_transpose;
+            let target = crate::camera::target_of(race.core.ship());
+            let view = race.view.rig.view(
+                Followed {
+                    target,
+                    roll_phase: phase,
+                    steer_lean: 0.0,
+                    camera_lean: 0.0,
+                },
+                false,
+                Lifts::default(),
+            );
+            let up = view.inverse().y_axis.truncate();
+            let left = -target.forward.cross(target.up);
+            up.dot(left).atan2(up.dot(target.up)).to_degrees()
+        };
+        let original = towards_left(ChaseCamera::Original);
+        let ours = towards_left(ChaseCamera::OpenAntiGrav);
+        assert!(
+            (original - turned).abs() < 0.5,
+            "{original} against {turned}"
+        );
+        assert!((ours + turned).abs() < 0.5, "{ours} against -{turned}");
+    }
+}
+
+/// The cockpit's aim bobs under both settings where the title has it. A craft put back on the
+/// track, and a race put back to an earlier tick, start with no bob, and a repeated frame steps
+/// none.
+#[test]
+fn the_aim_bob_follows_the_title_and_does_not_outlive_a_respawn_or_a_rewind() {
+    use oag_display::display::{CameraView, ChaseCamera};
+
+    let kicked = |camera: ChaseCamera, has_bob: bool| {
         let mut race = crate::tests::race_with_a_grid();
         race.set_camera_view(CameraView::Internal);
         race.set_chase_camera(camera);
+        race.view.rig.rigs.internal.aim_bob = has_bob;
         for _ in 0..3 {
             race.tick(&PlayerInputs::none());
         }
@@ -811,27 +854,33 @@ fn the_aim_bob_is_the_original_cameras_and_does_not_outlive_a_respawn_or_a_rewin
     let bob = |race: &crate::Race| race.view.rig.bob_offset();
     let aim = |race: &crate::Race| -race.view.tick_view_unshaken(&race.core).inverse().z_axis;
 
-    let (mut race, earlier) = kicked(ChaseCamera::Original);
-    let (ours, _) = kicked(ChaseCamera::OpenAntiGrav);
-    assert_eq!(race.core.sim.state_hash(), ours.core.sim.state_hash());
-    assert!(bob(&race).length() > 0.05, "{}", bob(&race));
-    assert_ne!(aim(&race), aim(&ours), "the original's aim must rise");
-    let mut still = kicked(ChaseCamera::OpenAntiGrav).0;
-    still.view.rig.forget_bob();
-    assert_eq!(aim(&ours), aim(&still), "the default has no bob");
+    for camera in [ChaseCamera::OpenAntiGrav, ChaseCamera::Original] {
+        let (mut race, earlier) = kicked(camera, true);
+        let (mut none, _) = kicked(camera, false);
+        assert_eq!(race.core.sim.state_hash(), none.core.sim.state_hash());
+        assert!(bob(&race).length() > 0.05, "{}", bob(&race));
+        assert_ne!(aim(&race), aim(&none), "the aim must rise under {camera}");
+        let flat = aim(&none);
+        none.view.rig.forget_bob();
+        assert_eq!(
+            aim(&none),
+            flat,
+            "a title with no bob aims steady under {camera}"
+        );
 
-    let once = bob(&race);
-    race.view.advance_chase_camera(&race.core);
-    assert_eq!(bob(&race), once, "a repeated frame");
+        let once = bob(&race);
+        race.view.advance_chase_camera(&race.core);
+        assert_eq!(bob(&race), once, "a repeated frame");
 
-    race.respawn(0, None);
-    race.tick(&PlayerInputs::none());
-    assert_eq!(bob(&race), Vec3::ZERO, "after a respawn");
+        race.respawn(0, None);
+        race.tick(&PlayerInputs::none());
+        assert_eq!(bob(&race), Vec3::ZERO, "after a respawn");
 
-    let (mut race, _) = kicked(ChaseCamera::Original);
-    race.restore_sim(&earlier);
-    race.view.advance_chase_camera(&race.core);
-    assert_eq!(bob(&race), Vec3::ZERO, "after a rewind");
+        let (mut race, _) = kicked(camera, true);
+        race.restore_sim(&earlier);
+        race.view.advance_chase_camera(&race.core);
+        assert_eq!(bob(&race), Vec3::ZERO, "after a rewind");
+    }
 }
 
 /// A bob is a tick's, and the frames drawn inside that tick go through it evenly.
@@ -841,7 +890,8 @@ fn the_aim_bob_is_even_between_two_ticks() {
 
     let mut race = crate::tests::race_with_a_grid();
     race.set_camera_view(CameraView::Internal);
-    race.set_chase_camera(ChaseCamera::Original);
+    race.set_chase_camera(ChaseCamera::OpenAntiGrav);
+    race.view.rig.rigs.internal.aim_bob = true;
     for _ in 0..3 {
         race.tick(&PlayerInputs::none());
     }

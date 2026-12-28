@@ -764,3 +764,17 @@ fn the_cockpit_up_goes_through_the_transpose_on_the_psp_pair_alone() {
         );
     }
 }
+
+/// Pulse, on both of its builds, and Pure bob the cockpit's aim; the later titles were not read.
+#[test]
+fn pulse_and_pure_alone_bob_the_cockpits_aim() {
+    let on = |t: &Title, p| t.looks.cockpit_aim_bob.applies(p);
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+        assert!(on(title, Platform::Psp), "{}", title.name);
+        assert!(on(title, Platform::Ps2), "{}", title.name);
+    }
+    for title in [oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+        assert!(!title.looks.cockpit_aim_bob.applies_everywhere());
+        assert!(!on(title, Platform::Psp), "{}", title.name);
+    }
+}

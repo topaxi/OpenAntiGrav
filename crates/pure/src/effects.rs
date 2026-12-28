@@ -346,6 +346,11 @@ pub const LOOKS: &Looks = &Looks {
         origin: Origin::Measured,
     },
     // The same instructions as Pulse PSP: `camera.md`, "The tilt is applied twice".
+    // The same five constants as Pulse's: `camera.md`, "The tilt is applied twice".
+    cockpit_aim_bob: Rule {
+        on: Platforms::Any,
+        origin: Origin::Measured,
+    },
     cockpit_up_through_transpose: Rule {
         on: Platforms::Only(&[oag_title::Platform::Psp]),
         origin: Origin::Measured,

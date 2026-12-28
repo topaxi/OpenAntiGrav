@@ -61,6 +61,7 @@ impl CameraSetup {
                     length: 0.0,
                     pitch: 0.0,
                     up_through_transpose: false,
+                    aim_bob: false,
                 },
                 backward: BackwardParams {
                     fov: 0.0,
@@ -125,8 +126,7 @@ pub struct RaceCamera {
     /// The block the chase spring flies, [`Rigs::far`] or [`Rigs::close`] by [`Self::view`].
     pub(crate) params: ChaseParams,
     pub(crate) rigs: Rigs,
-    /// `[graphics] chase_camera`: whose far rig flies, and whose tilt and bob the cockpit
-    /// takes.
+    /// `[graphics] chase_camera`: whose far rig flies, and which way the cockpit rolls.
     pub(crate) chase_camera: ChaseCamera,
     /// The followed craft's moves along the circuit as of the last step: a change seats the
     /// camera behind the craft where it came out.
@@ -327,17 +327,19 @@ impl RaceCamera {
             // bolted to the hull. The roll phase rides along so the cockpit view rolls with the
             // manoeuvre too, see `oag_mesh::camera::internal::view`.
             let rig = self.rigs.internal;
-            let original = self.chase_camera == ChaseCamera::Original;
+            // The original's cockpit rolls against the hull (`camera.md`, "The tilt is applied
+            // twice"); ours turns with it.
+            let roll_phase = match self.chase_camera {
+                ChaseCamera::Original => -followed.roll_phase,
+                ChaseCamera::OpenAntiGrav => followed.roll_phase,
+            };
             return internal::view(
                 target,
-                &InternalParams {
-                    up_through_transpose: rig.up_through_transpose && original,
-                    ..rig
-                },
-                followed.roll_phase,
+                &rig,
+                roll_phase,
                 followed.camera_lean,
                 lifts.cockpit,
-                if original {
+                if rig.aim_bob {
                     self.bob.bob.offset()
                 } else {
                     Vec3::ZERO

@@ -615,6 +615,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
             length: 5.0,
             pitch: 0.0,
             up_through_transpose: false,
+            aim_bob: false,
         },
         // The look-back view: three units behind the origin, no pitch.
         backward: oag_mesh::camera::backward::BackwardParams {
