@@ -115,3 +115,38 @@ fn the_psp_takes_every_row_it_shows() {
         n3ds_drive::menu::tree(PSP, &StringTable::default(), oag_pulse::TITLE).expect("the tree");
     every_setting_row_does_something(&tree, &["licences.row", "power.mode"]);
 }
+
+/// A row's values read in the player's language: the disc's own word where it has one, else
+/// this project's. What is stored stays the settings file's spelling.
+#[test]
+fn a_translated_menu_words_the_values_too() {
+    let mut strings = StringTable::default();
+    strings.merge(
+        [
+            ("OAG_VALUE_PERFORMANCE", "LEISTUNG"),
+            ("OAG_VALUE_ON", "EIN"),
+            ("FE_ON", "AN"),
+        ]
+        .map(|(id, text)| (id.to_string(), text.to_string()))
+        .into(),
+    );
+    let tree = n3ds_drive::menu::tree(PSP, &strings, oag_pulse::TITLE).expect("the tree");
+    let shown = |stored: &str| {
+        let mut labels: Vec<_> = tree
+            .pages
+            .iter()
+            .flat_map(|page| &page.entries)
+            .filter_map(|entry| match entry {
+                oag_ui::menu::Entry::Choice { values, .. } => Some(values),
+                _ => None,
+            })
+            .flatten()
+            .filter(|choice| choice.value == stored)
+            .map(|choice| choice.label.as_str())
+            .collect();
+        labels.dedup();
+        labels
+    };
+    assert_eq!(shown("PERFORMANCE"), ["LEISTUNG"]);
+    assert_eq!(shown("on"), ["AN"]);
+}
