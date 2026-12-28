@@ -228,33 +228,9 @@ pub(super) fn texture(
     queue: &wgpu::Queue,
     (width, height, rgba): (u32, u32, &[u8]),
 ) -> wgpu::TextureView {
-    let size = wgpu::Extent3d {
-        width,
-        height,
-        depth_or_array_layers: 1,
-    };
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("mod shader texture"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-    queue.write_texture(
-        texture.as_image_copy(),
-        rgba,
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(width * 4),
-            rows_per_image: None,
-        },
-        size,
-    );
-    texture.create_view(&wgpu::TextureViewDescriptor::default())
+    let size = (width, height);
+    oag_gpu::texture::upload_rgba8(device, queue, "mod shader texture", size, rgba)
+        .create_view(&Default::default())
 }
 
 fn binding_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -369,6 +345,10 @@ impl Stage {
             address_mode_v: wgpu::AddressMode::Repeat,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
+            // A track surface's own texture is filtered as the material under it is (mips and
+            // the default anisotropy); every other texture here has one level.
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 16,
             ..Default::default()
         });
         let fallback = one_pixel(device, queue, [0; 4]);

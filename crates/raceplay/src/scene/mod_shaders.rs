@@ -36,6 +36,7 @@ impl Scene {
                     .map(|(shader, s)| oag_fx_render::mod_shader::TrackSurface {
                         shader: *shader,
                         vertices: &s.vertices,
+                        culled: s.culled,
                         texture: s.texture.as_ref().map(|(w, h, rgba)| (*w, *h, &rgba[..])),
                     })
                     .collect::<Vec<_>>(),
@@ -88,6 +89,12 @@ impl Scene {
                 fog: self.surface_fog(eye),
             },
         );
+    }
+
+    /// Fogs a test's scene as a circuit's authored fog would.
+    #[cfg(test)]
+    pub(crate) fn set_authored_fog(&mut self, fog: mesh_render::Fog) {
+        self.authored_fog = Some(fog);
     }
 
     /// The distance fog at `eye` as the circuit takes it: the fog volume the eye is in, else

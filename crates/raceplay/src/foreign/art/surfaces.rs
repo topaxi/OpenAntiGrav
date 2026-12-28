@@ -16,6 +16,8 @@ pub struct Surface {
     pub shader: String,
     /// A triangle list, the track model's own vertex bytes.
     pub vertices: Vec<GpuVertex>,
+    /// Whether the material is single sided.
+    pub culled: bool,
     /// The material's decoded texture, `(width, height, rgba)`.
     pub texture: Option<(u32, u32, Vec<u8>)>,
 }
@@ -62,6 +64,7 @@ pub fn surfaces(art: &Art, textures: &TextureSlots, report: &mut Vec<String>) ->
             mesh: mesh.name.clone(),
             shader: shader.clone(),
             vertices,
+            culled: mesh.material.culled,
             texture,
         });
     }

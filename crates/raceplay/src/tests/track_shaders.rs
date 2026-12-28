@@ -40,6 +40,7 @@ fn surface(race: &Race) -> Surface {
         mesh: "square".to_string(),
         shader: "window".to_string(),
         vertices: vec![a, b, c, a, c, d],
+        culled: false,
         texture: None,
     }
 }
@@ -61,6 +62,17 @@ fn mod_with(label: &str, shader: &str) -> oag_testdata::scratch::TempDir {
 
 /// A race whose view carries the surface of a track file in `dir`'s mod, and the frame it draws.
 fn frame(gpu: &Gpu, label: &str, shader: Option<&str>) -> Vec<u8> {
+    frame_of(gpu, label, shader, |_| {}, None)
+}
+
+/// [`frame`] with the surface changed by `edit`, and the scene under `fog`.
+fn frame_of(
+    gpu: &Gpu,
+    label: &str,
+    shader: Option<&str>,
+    edit: impl Fn(&mut Surface),
+    fog: Option<mesh_render::Fog>,
+) -> Vec<u8> {
     let mut race = grid(prepared(&[]));
     for _ in 0..90 {
         race.tick(&PlayerInputs::none());
@@ -68,7 +80,8 @@ fn frame(gpu: &Gpu, label: &str, shader: Option<&str>) -> Vec<u8> {
     if let Some(shader) = shader {
         let dir = mod_with(label, shader);
         let mut shaders = crate::extension_shaders::ModShaders::default();
-        let surface = surface(&race);
+        let mut surface = surface(&race);
+        edit(&mut surface);
         shaders.add_track(
             vec![surface],
             Some(&dir.join("t.track.toml")),
@@ -80,7 +93,7 @@ fn frame(gpu: &Gpu, label: &str, shader: Option<&str>) -> Vec<u8> {
     let mut track = triangle();
     track.radius = 500.0;
     let liveries: Vec<_> = (0..race.core.sim.ship_count()).map(|_| livery()).collect();
-    let scene: Scene = scene_over_post(
+    let mut scene: Scene = scene_over_post(
         &gpu.0,
         &gpu.1,
         track,
@@ -90,6 +103,9 @@ fn frame(gpu: &Gpu, label: &str, shader: Option<&str>) -> Vec<u8> {
         None,
         None,
     );
+    if let Some(fog) = fog {
+        scene.set_authored_fog(fog);
+    }
     scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders(), race.track_surfaces());
     let texture = target(&gpu.0);
     let view = texture.create_view(&Default::default());
@@ -146,4 +162,56 @@ fn a_track_surface_is_drawn_through_its_mods_shader_and_left_alone_without_one()
     );
     assert_eq!(magenta(&plain), 0);
     assert!(broken == plain, "a refused shader moves no pixel");
+}
+
+/// Seen from behind: the winding turned round.
+fn turned(surface: &mut Surface) {
+    for triangle in surface.vertices.chunks_exact_mut(3) {
+        triangle.swap(1, 2);
+    }
+}
+
+#[test]
+fn a_single_sided_material_is_single_sided_under_its_shader() {
+    let Some(gpu) = test_gpu() else {
+        return;
+    };
+    let both = frame_of(&gpu, "surface-both", Some(MAGENTA), turned, None);
+    let one = frame_of(
+        &gpu,
+        "surface-one",
+        Some(MAGENTA),
+        |s| {
+            turned(s);
+            s.culled = true;
+        },
+        None,
+    );
+    assert!(magenta(&both) > 500, "{} magenta texels", magenta(&both));
+    assert_eq!(magenta(&one), 0);
+}
+
+#[test]
+fn a_track_surface_takes_the_scenes_fog() {
+    let Some(gpu) = test_gpu() else {
+        return;
+    };
+    let mut fog = mesh_render::Fog::off();
+    fog.colour = [0.0, 1.0, 0.0];
+    fog.far = 1.0;
+    fog.enabled = 1.0;
+    let clear = frame(&gpu, "surface-clear", Some(MAGENTA));
+    let fogged = frame_of(&gpu, "surface-fogged", Some(MAGENTA), |_| {}, Some(fog));
+    let surface: Vec<&[u8]> = clear
+        .chunks_exact(4)
+        .zip(fogged.chunks_exact(4))
+        .filter(|(c, _)| magenta(c) == 1)
+        .map(|(_, f)| f)
+        .collect();
+    assert!(surface.len() > 500);
+    assert!(
+        surface.iter().all(|p| p[0] < 30 && p[1] > 225 && p[2] < 30),
+        "{:?}",
+        surface.first()
+    );
 }
