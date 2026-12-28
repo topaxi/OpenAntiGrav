@@ -578,8 +578,8 @@ impl Front {
         if let Some(warning) = &mut self.warning {
             if let Some(answer) = warning.update(input) {
                 self.warning = None;
-                if answer == storage_warning::Answer::DontShowAgain {
-                    let key = storage_warning::dismiss_key(self.offer.title().name);
+                let title = self.offer.title().name;
+                if let Some(key) = n3ds_drive::warning::to_remember(answer, title) {
                     self.settings.notices.dismissed.insert(key);
                     self.settings.keep();
                 }

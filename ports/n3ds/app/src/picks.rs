@@ -5,7 +5,6 @@
 use n3ds_drive::saving::File;
 use oag_raceplay::front::options::Options;
 use oag_raceplay::front::{Kept, Offer, Pick};
-use oag_raceplay::settings::notices::Section as NoticeSection;
 use oag_records::copies;
 use oag_ui_screens::player::{Player, Section};
 

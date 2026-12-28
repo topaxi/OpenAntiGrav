@@ -967,10 +967,10 @@ fn run(
             menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
             if let Some(answer) = up.update(&mut menu_input) {
                 warning = None;
-                if answer == storage_warning::Answer::DontShowAgain
-                    && let Some(shell) = &disc
+                if let Some(shell) = &disc
+                    && let Some(key) = n3ds_drive::warning::to_remember(answer, shell.title.name)
                 {
-                    picks::dismiss(storage_warning::dismiss_key(shell.title.name));
+                    picks::dismiss(key);
                 }
             }
         }

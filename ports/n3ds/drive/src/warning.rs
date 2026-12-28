@@ -22,6 +22,13 @@ pub fn with_dismissed(text: &str, key: String) -> Option<String> {
     oag_raceplay::front::merged(text, &section)
 }
 
+/// The key to write down for `answer` to the notice of the title named `title`; `None` for
+/// plain OK, which leaves the notice to come back at the next start.
+#[must_use]
+pub fn to_remember(answer: Answer, title: &str) -> Option<String> {
+    (answer == Answer::DontShowAgain).then(|| oag_ui::storage_warning::dismiss_key(title))
+}
+
 /// `draw` set in the face the language plugin calls `role`, where it is text.
 fn in_face(draw: Draw, role: &'static str) -> Draw {
     match draw {
