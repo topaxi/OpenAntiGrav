@@ -29,6 +29,7 @@ for gate in ("gate-affected", "check"):
         sys.exit(f"check-gate-run: gate-early runs what {gate} does not: {extra}")
 ' || exit 1
 trap 'rm -rf "$tmp"; kill $(jobs -p) 2>/dev/null' EXIT
+real_just=$(command -v just)
 mkdir "$tmp/bin"
 cat >"$tmp/bin/just" <<'JUST'
 #!/usr/bin/env bash
@@ -38,6 +39,8 @@ wait_file() {
     local n=0
     until [ -e "$1" ] || [ ! -d "$FAKE_DIR" ] || [ "$n" -ge 1200 ]; do sleep 0.1; n=$((n + 1)); done
 }
+# The locked half names its shell first (`scripts/gate-shell.sh`).
+if [ "$1" = --shell ]; then shift 4; fi
 echo "$* hash=$OAG_GIT_HASH data=${OAG_REQUIRE_GAME_DATA:-unset}" >>"$FAKE_LOG"
 case "$1" in
     gate-early)
@@ -95,7 +98,7 @@ exit 0
 GIT
 chmod +x "$tmp/bin/just" "$tmp/bin/git"
 # What a caller's shell exports must not decide what is asserted.
-unset OAG_GIT_HASH OAG_BUILD_DATE OAG_REQUIRE_GAME_DATA OAG_GATE_ENTERED OAG_GATE_PREP_RED
+unset OAG_GIT_HASH OAG_BUILD_DATE OAG_REQUIRE_GAME_DATA OAG_GATE_ENTERED OAG_GATE_PREP_RED OAG_GATE_RED OAG_GATE_KEEP_GOING
 export PATH="$tmp/bin:$PATH" FAKE_DIR="$tmp" FAKE_LOG="$tmp/log" OAG_GATE_LOCK="$tmp/lock" \
     OAG_GATE_TIMES="$tmp/times.tsv" OAG_GATE_PREP_LOG="$tmp/prep.log"
 : >"$FAKE_LOG"
@@ -316,4 +319,56 @@ wait_for "the locked half to wait on the lock" 'waiting'
 logged '^test-data-picks --run-locked' && fail "the locked half ran beside the lock's holder"
 release
 finish_run || fail "the locked half did not run once the lock was free"
+
+# The rest runs the real `just` over a small parallel gate. `tests` ends only when it is
+# allowed to, so a run that ends without that was cut short, never merely quick.
+gate="$tmp/gate"
+mkdir -p "$gate/scripts"
+cp "$gate_run" "$gate/scripts/gate-run.sh"
+cp scripts/gate-shell.sh scripts/oag-tmp.sh "$gate/scripts/"
+ln -sf "$real_just" "$tmp/bin/just"
+cat >"$gate/justfile" <<'GATE'
+set positional-arguments
+[parallel]
+lint: check-names test
+check-names:
+    until [ -e "$FAKE_DIR/test-armed" ]; do sleep 0.1; done
+    exit "$NAMES_EXIT"
+test:
+    @bash -c ': nextest run; echo test-armed >>"$FAKE_LOG"; : >"$FAKE_DIR/test-armed"; n=0; until [ -e "$FAKE_DIR/let-test-end" ] || [ "$n" -ge 1200 ]; do sleep 0.1; n=$((n + 1)); done; echo test-ended >>"$FAKE_LOG"; exit "$TEST_EXIT"'
+GATE
+gate_run="$gate/scripts/gate-run.sh"
+fresh_gate() { : >"$FAKE_LOG"; rm -f "$tmp/test-armed" "$tmp/let-test-end"; }
+
+# A red check ends the run while the tests are still going, with the check's own exit code.
+fresh_gate
+NAMES_EXIT=7 TEST_EXIT=0 start_run lint
+finish_run; [ $? -eq 7 ] || fail "a red check beside running tests did not end the run with its code"
+logged '^test-ended' && fail "the tests ran to their end after a red check"
+grep -q 'TESTS WERE CUT SHORT' "$tmp/out" || fail "a cut short run does not say so"
+[ "$(last 7)/$(last 9)" = 7/check-names ] || fail "red check row: $(tail -n 1 "$OAG_GATE_TIMES")"
+lock_free || fail "a run ended by a red check kept the lock"
+
+# A red test ends nothing early: the other checks still report.
+fresh_gate
+: >"$tmp/let-test-end"
+NAMES_EXIT=0 TEST_EXIT=9 start_run lint
+finish_run; [ $? -eq 9 ] || fail "a red test's exit code was lost"
+grep -q 'TESTS WERE CUT SHORT' "$tmp/out" && fail "a red test was reported as a cut short run"
+
+# Asked to keep going, a red check waits for the tests.
+fresh_gate
+NAMES_EXIT=7 TEST_EXIT=0 OAG_GATE_KEEP_GOING=1 start_run lint
+wait_for "the tests to start" 'logged ^test-armed'
+sleep 2
+kill -0 "$runpid" 2>/dev/null || fail "OAG_GATE_KEEP_GOING did not keep the run going"
+: >"$tmp/let-test-end"
+finish_run; [ $? -eq 7 ] || fail "a run kept going lost the red check's exit code"
+logged '^test-ended' || fail "a run kept going did not finish its tests"
+
+# All green is 0.
+fresh_gate
+: >"$tmp/let-test-end"
+NAMES_EXIT=0 TEST_EXIT=0 start_run lint
+finish_run || fail "a green parallel gate did not end with 0"
 echo "check-gate-run: ok"

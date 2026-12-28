@@ -585,6 +585,33 @@ another pane.
 stand-in `oag-game` looped forever on `--version` until a 30 s timeout, three
 times. It now takes 2 s.
 
+## A red check ends the run beside the tests
+
+`[parallel]` starts every recipe of a gate at once, but `just` (1.60) lets them all run to
+their end after one has failed and only then names it. Proven on a three-recipe stand-in
+(2026-12-28): one fails after 1 s, the others take 3 and 6 s, and the run ends after 6 s.
+In a gate that is the rest of the test run, spent on a tree already known to be red.
+
+`gate-run.sh` hands `just` a shell of its own (`scripts/gate-shell.sh`), which notes a
+failed recipe line; the locked half sees the note, stops the recipe's process group and
+exits with that check's code. The last lines name the check and say that the tests were
+cut short, so a short run is never read as a tested one. A red *test* recipe ends nothing
+early, since the checks beside it finish in seconds. `OAG_GATE_KEEP_GOING=1` lets
+everything finish.
+
+## A gate outside the session that asked
+
+A gate started by an agent is a child of its session: when a turn or a pane ends, the run
+goes with it, minutes in, and leaves no verdict. `scripts/gate-queue.sh submit RECIPE` starts
+`gate-run.sh` in a systemd user unit named after the worktree and returns; `wait` blocks
+until the result and exits with its code, from any later shell; `status` lists the lanes;
+`cancel` stops that lane's unit alone. The lock, its order and the exit code stay
+`gate-run.sh`'s. The unit gets the caller's `PATH`, `KACHE_*`, `OAG_*` and cargo settings,
+nice level and I/O class.
+
+The result line carries the commit that was submitted, and `moved` when the tree is no
+longer that one: such a verdict belongs to no commit.
+
 ## A drive's `until` is paced, its `ticks` is not
 
 A drive script's `until` spends one tick of real time (16.7 ms) per waiting
