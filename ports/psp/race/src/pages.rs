@@ -206,66 +206,154 @@ pub(crate) fn band_of(bands: &[Band], triangle: &[Vertex]) -> (usize, f32) {
 
 /// Draws `screen`'s triangles, laid out in a grid of `(wide, high)`, in the frame being built.
 /// `pages` are the sheet's bands and then each glyph page's, as [`Texture`] names them.
-pub(crate) fn submit(screen: &Screen, (wide, high): (f32, f32), pages: [&[Band]; 4]) {
-    let scale = (gu::WIDTH as f32 / wide).min(gu::HEIGHT as f32 / high);
-    let offset = [
-        (gu::WIDTH as f32 - wide * scale) / 2.0,
-        (gu::HEIGHT as f32 - high * scale) / 2.0,
-    ];
-    let vertices = &screen.triangles.vertices;
-    let count = vertices.len();
+pub(crate) fn submit(screen: &Screen, grid: (f32, f32), pages: [&[Band]; 4]) {
+    submit_faded(screen, 1.0, grid, pages);
+}
+
+/// [`submit`] with `alpha` over all of `screen`'s colours.
+pub(crate) fn submit_faded(screen: &Screen, alpha: f32, grid: (f32, f32), pages: [&[Band]; 4]) {
+    let count = screen.triangles.vertices.len();
     // SAFETY: state calls inside an open list, whose memory the corners are written to,
     // as many as are drawn; the pages were written back.
+    unsafe {
+        begin();
+        let block = (count > 0)
+            .then(|| gu::memory(count * size_of::<Corner>()))
+            .flatten();
+        if let Some(block) = block {
+            let corners = block.cast::<Corner>();
+            let mut state = None;
+            write(screen, alpha, grid, pages, corners, |key, from, many| {
+                key.draw(pages, &mut state, corners.add(from), many);
+            });
+        }
+        sys::sceGuEnable(GuState::DepthTest);
+    }
+}
+
+/// The GE's state for a page's draws.
+///
+/// # Safety
+///
+/// Inside an open list.
+unsafe fn begin() {
+    // SAFETY: the caller's.
     unsafe {
         sys::sceGuDisable(GuState::DepthTest);
         sys::sceGuDisable(GuState::CullFace);
         sys::sceGuDisable(GuState::AlphaTest);
         sys::sceGuEnable(GuState::Blend);
         sys::sceGuEnable(GuState::Texture2D);
-        let block = (count > 0)
-            .then(|| gu::memory(count * size_of::<Corner>()))
-            .flatten();
-        if let Some(block) = block {
-            let corners = block.cast::<Corner>();
-            let mut written = 0;
-            let mut state = None;
-            for run in &screen.triangles.runs {
-                // Neighbouring triangles of one band, window and colour are one draw.
-                let mut open: Option<(Key<'_>, usize)> = None;
-                for triangle in vertices[run.vertices.clone()].chunks_exact(3) {
-                    let Some(key) = key(pages, run.texture, run.additive, triangle) else {
-                        continue;
-                    };
-                    let bound = bounded(triangle, scale, offset);
-                    for v in triangle {
-                        let sheet = run.texture == Texture::Sheet;
-                        corners.add(written).write(Corner {
-                            uv: [v.uv[0] - key.from as f32, v.uv[1] - key.top],
-                            color: painter::packed(if sheet {
-                                v.color
-                            } else {
-                                [v.border[0], v.border[1], v.border[2], v.color[3]]
-                            }),
-                            at: placed(v.at, scale, offset, bound),
-                        });
-                        written += 1;
-                    }
-                    match &mut open {
-                        Some((last, many)) if last.same(&key) => *many += 3,
-                        _ => {
-                            if let Some((last, many)) = open.replace((key, 3)) {
-                                last.draw(&mut state, corners.add(written - 3 - many), many);
-                            }
-                        }
-                    }
+    }
+}
+
+/// A screen's corners and draws in memory of their own, for a page that stays as it is. Its
+/// owner holds the [`gu::Waits`].
+pub(crate) struct Kept {
+    corners: Vec<Corner>,
+    /// Each draw's state, first corner and number of them.
+    draws: Vec<(Key, usize, usize)>,
+}
+
+impl Kept {
+    /// `screen` as [`submit`] draws it with the same `grid` and `pages`.
+    pub(crate) fn new(screen: &Screen, grid: (f32, f32), pages: [&[Band]; 4]) -> Self {
+        let mut corners = Vec::with_capacity(screen.triangles.vertices.len());
+        let mut draws = Vec::new();
+        // SAFETY: room for every corner, and as many are taken as were written, which the
+        // GE reads from memory.
+        unsafe {
+            let written = write(
+                screen,
+                1.0,
+                grid,
+                pages,
+                corners.as_mut_ptr(),
+                |key, from, many| draws.push((key, from, many)),
+            );
+            corners.set_len(written);
+            sys::sceKernelDcacheWritebackRange(
+                corners.as_ptr().cast(),
+                size_of_val(&corners[..]) as u32,
+            );
+        }
+        Self { corners, draws }
+    }
+
+    /// Draws it in the frame being built. `pages` are those it was made with.
+    pub(crate) fn submit(&self, pages: [&[Band]; 4]) {
+        let mut state = None;
+        // SAFETY: state calls inside an open list; the corners were written back and are held
+        // until the GE is through with them.
+        unsafe {
+            begin();
+            for (key, from, many) in &self.draws {
+                key.draw(pages, &mut state, self.corners.as_ptr().add(*from), *many);
+            }
+            sys::sceGuEnable(GuState::DepthTest);
+        }
+    }
+}
+
+/// Writes `screen`'s corners to `corners` and gives `drawn` each draw's state, first corner and
+/// number of them, in paint order. Gives back how many corners.
+///
+/// # Safety
+///
+/// `corners` has room for as many as `screen` has vertices.
+unsafe fn write(
+    screen: &Screen,
+    alpha: f32,
+    (wide, high): (f32, f32),
+    pages: [&[Band]; 4],
+    corners: *mut Corner,
+    mut drawn: impl FnMut(Key, usize, usize),
+) -> usize {
+    let scale = (gu::WIDTH as f32 / wide).min(gu::HEIGHT as f32 / high);
+    let offset = [
+        (gu::WIDTH as f32 - wide * scale) / 2.0,
+        (gu::HEIGHT as f32 - high * scale) / 2.0,
+    ];
+    let mut written = 0;
+    for run in &screen.triangles.runs {
+        // Neighbouring triangles of one band, window and colour are one draw.
+        let mut open: Option<(Key, usize)> = None;
+        for triangle in screen.triangles.vertices[run.vertices.clone()].chunks_exact(3) {
+            let Some((key, top)) = key(pages, run.texture, run.additive, triangle, alpha) else {
+                continue;
+            };
+            let bound = bounded(triangle, scale, offset);
+            for v in triangle {
+                let [r, g, b, a] = v.color;
+                let a = a * alpha;
+                // SAFETY: the caller's.
+                unsafe {
+                    corners.add(written).write(Corner {
+                        uv: [v.uv[0] - key.from as f32, v.uv[1] - top],
+                        color: painter::packed(if run.texture == Texture::Sheet {
+                            [r, g, b, a]
+                        } else {
+                            [v.border[0], v.border[1], v.border[2], a]
+                        }),
+                        at: placed(v.at, scale, offset, bound),
+                    });
                 }
-                if let Some((last, many)) = open {
-                    last.draw(&mut state, corners.add(written - many), many);
+                written += 1;
+            }
+            match &mut open {
+                Some((last, many)) if *last == key => *many += 3,
+                _ => {
+                    if let Some((last, many)) = open.replace((key, 3)) {
+                        drawn(last, written - 3 - many, many);
+                    }
                 }
             }
         }
-        sys::sceGuEnable(GuState::DepthTest);
+        if let Some((last, many)) = open {
+            drawn(last, written - many, many);
+        }
     }
+    written
 }
 
 /// Further from the screen than anything a page lays out, in pixels.
@@ -296,58 +384,62 @@ fn placed(at: [f32; 2], scale: f32, offset: [f32; 2], bound: bool) -> [f32; 3] {
     }
 }
 
-/// How a triangle of a run is read: `None` for a face this disc did not give.
-fn key<'a>(
-    pages: [&'a [Band]; 4],
+/// How a triangle of a run is read, and the row its band begins at: `None` for a face this disc
+/// did not give.
+fn key(
+    pages: [&[Band]; 4],
     texture: Texture,
     additive: bool,
     triangle: &[Vertex],
-) -> Option<Key<'a>> {
-    let bands = match texture {
-        Texture::Sheet => pages[0],
-        Texture::Atlas => pages[1],
-        Texture::Face => pages[2],
-        Texture::Buttons => pages[3],
+    alpha: f32,
+) -> Option<(Key, f32)> {
+    let slot = match texture {
+        Texture::Sheet => 0,
+        Texture::Atlas => 1,
+        Texture::Face => 2,
+        Texture::Buttons => 3,
     };
-    let band = bands.get(band_of(bands, triangle).0)?;
-    let page = &band.page;
+    let at = band_of(pages[slot], triangle).0;
+    let band = pages[slot].get(at)?;
     // A glyph's first corner is its left one, so past the line it is all past it.
-    let second = page.wide() > painter::MOST && triangle[0].uv[0] > painter::MOST as f32;
-    Some(Key {
-        page,
-        top: band.top,
-        from: if second { painter::MOST } else { 0 },
+    let second = band.page.wide() > painter::MOST && triangle[0].uv[0] > painter::MOST as f32;
+    let [r, g, b, a] = triangle[0].color;
+    let key = Key {
+        band: (slot as u8, at as u8),
+        from: if second { painter::MOST as u16 } else { 0 },
         additive,
-        body: (texture != Texture::Sheet).then_some(triangle[0].color),
-    })
+        body: (slot != 0).then_some([r, g, b, a * alpha]),
+    };
+    Some((key, band.top))
 }
 
 /// Triangles that one set of the GE's texture state draws.
-struct Key<'a> {
-    page: &'a Page,
-    top: f32,
-    from: usize,
+#[derive(Clone, Copy, PartialEq)]
+struct Key {
+    /// Which of the pages, and which of its bands.
+    band: (u8, u8),
+    from: u16,
     additive: bool,
     body: Option<[f32; 4]>,
 }
 
-impl Key<'_> {
-    fn same(&self, other: &Self) -> bool {
-        core::ptr::eq(self.page, other.page)
-            && self.from == other.from
-            && self.additive == other.additive
-            && self.body == other.body
-    }
-
+impl Key {
     /// # Safety
     ///
-    /// Inside an open list, whose memory `vertices` are.
-    unsafe fn draw(&self, state: &mut painter::State, vertices: *const Corner, count: usize) {
+    /// Inside an open list, and the GE can read `vertices` until it is through with it.
+    unsafe fn draw(
+        &self,
+        pages: [&[Band]; 4],
+        state: &mut painter::State,
+        vertices: *const Corner,
+        count: usize,
+    ) {
+        let (slot, band) = self.band;
         // SAFETY: the caller's.
         unsafe {
             painter::submit(
-                self.page,
-                self.from,
+                &pages[usize::from(slot)][usize::from(band)].page,
+                usize::from(self.from),
                 self.additive,
                 self.body,
                 state,

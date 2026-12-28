@@ -1425,6 +1425,7 @@ fn race(
         let lap = session.field.race.core.sim.world.race[session.slot].lap;
         let shown = parts::Parts::of(lap, manual || unattended);
         let mut here = Spent::default();
+        panel::Panel::tidy(&mut panel, &session.field);
         let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown, &mut here);
         let mut from = now();
         if !nofx {

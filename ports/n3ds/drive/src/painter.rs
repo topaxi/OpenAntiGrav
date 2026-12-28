@@ -447,9 +447,21 @@ pub fn lay_menu(
     into: &mut [Vertex],
     runs: &mut Vec<Run>,
 ) -> usize {
-    runs.clear();
     screen.clear();
     screen.set(list, faces, 0);
+    lay_screen(screen, 1.0, pictures, fit, into, runs)
+}
+
+/// [`lay_menu`] of a `screen` laid out before, `alpha` over all its colours.
+pub fn lay_screen(
+    screen: &Screen,
+    alpha: f32,
+    pictures: &Pictures<'_>,
+    fit: Fit,
+    into: &mut [Vertex],
+    runs: &mut Vec<Run>,
+) -> usize {
+    runs.clear();
     let mut sheet = Sheet {
         fit,
         into,
@@ -509,10 +521,11 @@ pub fn lay_menu(
                     } else {
                         from.uv
                     };
+                    let [r, g, b, a] = from.color;
                     *into = Vertex {
                         at: fit.place(from.at),
                         uv: [(uv[0] + right) / wide, 1.0 - (uv[1] - top - down) / high],
-                        color: bytes_of(from.color),
+                        color: bytes_of([r, g, b, a * alpha]),
                     };
                 }
             }

@@ -182,6 +182,15 @@ impl Pages {
 
     /// Lays `list`, on `grid`, set in `faces`, into the buffers of `slot`.
     pub fn lay_slot(&mut self, slot: usize, grid: (f32, f32), list: &[Draw], faces: &Faces<'_>) {
+        let mut screen = std::mem::take(&mut self.screen);
+        screen.clear();
+        screen.set(list, faces, 0);
+        self.lay_screen(slot, grid, &screen, 1.0);
+        self.screen = screen;
+    }
+
+    /// Lays a `screen` laid out before, `alpha` over its colours, into the buffers of `slot`.
+    pub fn lay_screen(&mut self, slot: usize, grid: (f32, f32), screen: &Screen, alpha: f32) {
         let fit = Fit::of(grid, (400.0, 240.0));
         let pictures = painter::Pictures {
             sheet: self.sheet_size,
@@ -189,9 +198,9 @@ impl Pages {
             widths: &self.widths,
             faces: self.face_sizes,
         };
-        let (screen, (buffer, runs)) = (&mut self.screen, &mut self.slots[slot]);
+        let (buffer, runs) = &mut self.slots[slot];
         buffer.fill(|into: &mut [Vertex]| {
-            painter::lay_menu(screen, list, faces, &pictures, fit, into, runs)
+            painter::lay_screen(screen, alpha, &pictures, fit, into, runs)
         });
     }
 
