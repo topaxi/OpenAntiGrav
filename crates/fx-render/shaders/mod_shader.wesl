@@ -64,6 +64,8 @@ fn mod_texture(uv: vec2<f32>) -> vec4<f32> {
 // taken in `fs_mesh`, since a derivative needs uniform control flow and a mod's own need not be.
 var<private> oag_surface_step: mat2x2<f32>;
 
+override oag_cutout: f32 = -1.0;
+
 // A track surface's own material texture, gamma-authored; opaque white on anything else and on a
 // surface with none. Filtered for where the surface is on screen, whatever `uv` is asked for.
 fn surface_texture(uv: vec2<f32>) -> vec4<f32> {
@@ -279,6 +281,10 @@ fn surface_fog(rgb: vec3<f32>, world: vec3<f32>, view_depth: f32) -> vec3<f32> {
 @fragment
 fn fs_mesh(in: Varying) -> @location(0) vec4<f32> {
     oag_surface_step = mat2x2<f32>(dpdx(in.uv), dpdy(in.uv));
+    // A cut-out material's holes are the shader's too (`alpha_test.wesl`'s strict `<=`).
+    if oag_cutout >= 0.0 && surface_texture(in.uv).a * in.colour.a <= oag_cutout {
+        discard;
+    }
     let screen_uv = in.screen.xy / in.screen.w * vec2<f32>(0.5, -0.5) + vec2<f32>(0.5);
     let shaded = mod_fragment(ModInput(in.uv, screen_uv, in.world, in.colour, oag_frame.time, oag_frame.between));
     let rgb = surface_fog(scene_rgb(shaded.rgb), in.world, in.screen.w);

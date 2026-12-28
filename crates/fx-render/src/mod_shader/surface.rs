@@ -18,6 +18,8 @@ pub struct TrackSurface<'a> {
     pub vertices: &'a [GpuVertex],
     /// The material is single sided, so the shader is too.
     pub culled: bool,
+    /// A cut-out material's alpha-test reference.
+    pub cutout: Option<f32>,
     /// The material's texture as `(width, height, rgba)`, what `surface_texture` reads.
     pub texture: Option<(u32, u32, &'a [u8])>,
 }
@@ -81,6 +83,9 @@ impl Stage {
         queue: &wgpu::Queue,
         surfaces: &[TrackSurface<'_>],
     ) {
+        if surfaces.is_empty() {
+            return;
+        }
         let pipeline_layout = pipeline::pipeline_layout(device, "mod surface", &[&self.layout]);
         let target = PassShape {
             device,
@@ -88,7 +93,7 @@ impl Stage {
             sample_count: self.sample_count,
             velocity: self.velocity,
         };
-        let mut pipelines: std::collections::BTreeMap<(usize, bool), wgpu::RenderPipeline> =
+        let mut pipelines: std::collections::BTreeMap<(usize, bool, u32), wgpu::RenderPipeline> =
             std::collections::BTreeMap::new();
         let mut built = Vec::new();
         for surface in surfaces {
@@ -101,7 +106,12 @@ impl Stage {
             if surface.vertices.is_empty() {
                 continue;
             }
-            let pipeline = match pipelines.get(&(surface.shader, surface.culled)) {
+            // No reference is a negative one: the fragment stage discards nothing.
+            let cutout = surface.cutout.unwrap_or(-1.0);
+            let key = (surface.shader, surface.culled, cutout.to_bits());
+            let mut constants = linear_constants(target.format, self.store).to_vec();
+            constants.push(("oag_cutout", f64::from(cutout)));
+            let pipeline = match pipelines.get(&key) {
                 Some(pipeline) => pipeline.clone(),
                 None => {
                     let made = oag_gpu::shader_file::scoped(device, || {
@@ -113,7 +123,7 @@ impl Stage {
                                 label: "mod shader track surface",
                                 vertex: "vs_mesh",
                                 fragment: "fs_mesh",
-                                constants: linear_constants(target.format, self.store),
+                                constants: &constants,
                                 buffers: &[VertexBuffer {
                                     stride: size_of::<GpuVertex>() as u64,
                                     attributes: &ATTRIBUTES,
@@ -141,7 +151,7 @@ impl Stage {
                     });
                     match made {
                         Ok(pipeline) => {
-                            pipelines.insert((surface.shader, surface.culled), pipeline.clone());
+                            pipelines.insert(key, pipeline.clone());
                             pipeline
                         }
                         Err(why) => {

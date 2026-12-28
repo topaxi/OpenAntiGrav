@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use oag_mesh::mesh::{GpuVertex, ModelTexture, Texels, TextureSlots};
-use oag_trackfile::art::Art;
+use oag_trackfile::art::{Art, Blend};
 
 /// One mesh a shader is named for.
 #[derive(Debug, Clone)]
@@ -18,12 +18,15 @@ pub struct Surface {
     pub vertices: Vec<GpuVertex>,
     /// Whether the material is single sided.
     pub culled: bool,
+    /// A cut-out material's alpha-test reference: the shader is discarded where the material is.
+    pub cutout: Option<f32>,
     /// The material's decoded texture, `(width, height, rgba)`.
     pub texture: Option<(u32, u32, Vec<u8>)>,
 }
 
-/// The surfaces of `art`. A mesh that moves, or is a pad plate, keeps its material alone and
-/// says so: its vertices are not where the mesh shader would put them.
+/// The surfaces of `art`. A mesh that moves, is a pad plate, or has a see-through material
+/// keeps its material alone and says so: the first two are not where the mesh shader would put
+/// them, and a shader over a blended material would not sort with what is behind it.
 #[must_use]
 pub fn surfaces(art: &Art, textures: &TextureSlots, report: &mut Vec<String>) -> Vec<Surface> {
     let mut out = Vec::new();
@@ -39,6 +42,12 @@ pub fn surfaces(art: &Art, textures: &TextureSlots, report: &mut Vec<String>) ->
         };
         if mesh.transform.is_some() || mesh.pad.is_some() {
             report.push(refuse("the mesh moves or is a pad plate"));
+            continue;
+        }
+        if !matches!(mesh.material.blend, Blend::Opaque | Blend::Cutout) {
+            report.push(refuse(
+                "its material is see-through (only opaque and cut-out)",
+            ));
             continue;
         }
         let texture = match mesh.material.texture {
@@ -65,6 +74,8 @@ pub fn surfaces(art: &Art, textures: &TextureSlots, report: &mut Vec<String>) ->
             shader: shader.clone(),
             vertices,
             culled: mesh.material.culled,
+            cutout: (mesh.material.blend == Blend::Cutout)
+                .then(|| f32::from(mesh.material.alpha_ref.unwrap_or(0)) / 255.0),
             texture,
         });
     }

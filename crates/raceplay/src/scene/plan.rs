@@ -114,6 +114,11 @@ pub(super) fn plan_draws(facts: &ViewFacts<'_>) -> DrawList {
     draws.culled(DrawId::only(Pool::WeaponPads));
     // With the track and before the hulls: scenery a craft passes under.
     draws.culled(DrawId::only(Pool::Gantry));
+    // A track file's shaded surfaces lie on the circuit's own, so they go with it: before the
+    // shadow, which then darkens them as it does the material.
+    if !race.track_surfaces().is_empty() {
+        draws.push(Draw::ModSurfaces);
+    }
     // After the track and the pads, before the hulls: the road's depth has
     // to be in the buffer for the quad to be occluded by the geometry in
     // front of it, and the hulls are opaque and write depth, so a craft
@@ -122,9 +127,6 @@ pub(super) fn plan_draws(facts: &ViewFacts<'_>) -> DrawList {
     // sits is ours**: the original's own draw-order key has no layer for a blob, because no
     // title in the lineage draws one. See `docs/rendering/draw-order.md`.
     draws.push(Draw::Shadow);
-    // A track file's shaded surfaces lie on the circuit's own, so they go with it, before
-    // anything that could stand in front.
-    draws.push(Draw::ModSurfaces);
     // A mod's backdrop: over the circuit and before the hulls, so the view's own craft is
     // drawn in front of it. Nothing with no such fill.
     draws.push(Draw::Backdrop);

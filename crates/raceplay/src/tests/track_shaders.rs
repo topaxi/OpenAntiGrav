@@ -41,6 +41,7 @@ fn surface(race: &Race) -> Surface {
         shader: "window".to_string(),
         vertices: vec![a, b, c, a, c, d],
         culled: false,
+        cutout: None,
         texture: None,
     }
 }
@@ -214,4 +215,84 @@ fn a_track_surface_takes_the_scenes_fog() {
         "{:?}",
         surface.first()
     );
+}
+
+#[test]
+fn a_cut_out_materials_holes_are_the_shaders_too() {
+    let Some(gpu) = test_gpu() else {
+        return;
+    };
+    let whole = frame(&gpu, "surface-whole", Some(MAGENTA));
+    let cut = frame_of(
+        &gpu,
+        "surface-cut",
+        Some(MAGENTA),
+        |s| {
+            // The left half of the material is a hole.
+            s.texture = Some((2, 1, vec![255, 255, 255, 0, 255, 255, 255, 255]));
+            s.cutout = Some(0.5);
+        },
+        None,
+    );
+    let (whole, cut) = (magenta(&whole), magenta(&cut));
+    assert!(
+        cut > whole / 4 && cut < whole * 3 / 4,
+        "{cut} of {whole} magenta texels"
+    );
+}
+
+#[test]
+fn only_an_opaque_or_cut_out_material_takes_a_shader() {
+    use oag_trackfile::art::{Art, ArtMaterial, ArtMesh, Blend, ShadowRole};
+    let mesh = |name: &str, blend| ArtMesh {
+        name: name.to_string(),
+        positions: vec![[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        normals: vec![[0.0, 0.0, 1.0]; 3],
+        texcoords: vec![[0.0; 2]; 3],
+        colours: vec![[1.0; 4]; 3],
+        indices: vec![0, 1, 2],
+        material: ArtMaterial {
+            texture: None,
+            blend,
+            culled: false,
+            lit: false,
+            alpha_ref: Some(127),
+        },
+        shadow: ShadowRole::None,
+        layer: 0,
+        transform: None,
+        pad: None,
+        pad_index: None,
+        shader: Some("window".to_string()),
+    };
+    let art = Art {
+        meshes: [
+            ("opaque", Blend::Opaque),
+            ("cutout", Blend::Cutout),
+            ("alpha", Blend::Alpha),
+            ("additive", Blend::Additive),
+            ("unblended", Blend::Unblended),
+        ]
+        .map(|(name, blend)| mesh(name, blend))
+        .to_vec(),
+        textures: Vec::new(),
+        sky: None,
+        skybox: None,
+        sun: None,
+        ambient: None,
+        lights: Vec::new(),
+        lens_flare: None,
+        animations: Vec::new(),
+        draw_collision: false,
+        sun_rotation: None,
+    };
+    let mut report = Vec::new();
+    let surfaces = crate::foreign::art::surfaces::surfaces(&art, &Vec::new(), &mut report);
+    let taken: Vec<_> = surfaces
+        .iter()
+        .map(|s| (s.mesh.as_str(), s.cutout))
+        .collect();
+    assert_eq!(taken, [("opaque", None), ("cutout", Some(127.0 / 255.0))]);
+    assert_eq!(report.len(), 3, "{report:?}");
+    assert!(report.iter().all(|line| line.contains("see-through")));
 }

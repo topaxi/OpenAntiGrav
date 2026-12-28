@@ -37,6 +37,7 @@ impl Scene {
                         shader: *shader,
                         vertices: &s.vertices,
                         culled: s.culled,
+                        cutout: s.cutout,
                         texture: s.texture.as_ref().map(|(w, h, rgba)| (*w, *h, &rgba[..])),
                     })
                     .collect::<Vec<_>>(),
@@ -86,7 +87,10 @@ impl Scene {
                 fill: race.mod_fill(),
                 surfaces: &race.mod_surfaces(right, up, eye),
                 params: &race.mod_shader_params(),
-                fog: self.surface_fog(eye),
+                fog: match race.track_surfaces() {
+                    [] => Default::default(),
+                    _ => self.surface_fog(eye),
+                },
             },
         );
     }
