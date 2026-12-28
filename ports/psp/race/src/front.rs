@@ -145,6 +145,8 @@ pub struct Front {
     placed: Vec<(String, Placed)>,
     /// The end-of-race screens, where the disc's read.
     board: Option<results::Screens>,
+    /// The menu film's offset and length in the image, where the title's menus sit on one.
+    film_at: Option<(u64, u32)>,
     /// Where Pure's pages are read from, after a race.
     pure_pages: Option<pure_results::Source>,
     /// Those pages, once read.
@@ -253,6 +255,11 @@ impl Front {
             title,
             &strings,
         )?)?;
+        let film_at = title
+            .front_end
+            .and_then(|front_end| front_end.boot.menu_backdrop)
+            .and_then(|name| archives.stored_in_image(name))
+            .and_then(|(offset, len)| Some((offset, u32::try_from(len).ok()?)));
         drop(archives);
         offer.language = Some(language.clone());
         // The official mods' weapon values, as the converter writes them for this folder. It
@@ -331,6 +338,7 @@ impl Front {
             pause_screens,
             board: end_race,
             pure_pages,
+            film_at,
             pure_loaded: None,
             source: source.into(),
             offer,
@@ -367,6 +375,20 @@ impl Front {
     }
 
     /// What the records file holds now.
+    pub fn film_at(&self) -> Option<(u64, u32)> {
+        self.film_at
+    }
+
+    /// Whether the pages sit on the film's picture or on the still.
+    pub fn set_film(&mut self, playing: bool) {
+        let (wide, high) = self.skin.space().size;
+        self.frame.film = playing.then_some(oag_ui::menu::Backdrop {
+            rect: [0.0, 0.0, wide, high],
+            frame: 0,
+            position: 0,
+        });
+    }
+
     pub fn set_records(&mut self, records: Store) {
         self.records = records;
         self.offer_variants();
@@ -1168,6 +1190,7 @@ impl Front {
         list.extend(saver::question(&self.skin));
         self.footer = saving::footer_of(&list);
         let list = oag_hud::safe_area::inset_list(&list, scale, space);
+        let list = crate::film::paint(&list);
         let faces = Faces {
             atlas: rows,
             face_atlas: self.atlases[BODY].as_ref(),
@@ -1178,7 +1201,7 @@ impl Front {
             hud: HudStretch::default(),
         };
         self.screen.clear();
-        self.screen.set(&list, &faces, 0);
+        self.screen.set(list, &faces, 0);
         let sheet = match &self.racebox {
             Some(racebox::RaceBox::Track(track)) => &track.sheet,
             Some(racebox::RaceBox::Team(team)) => &team.sheet,

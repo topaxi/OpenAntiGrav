@@ -79,6 +79,23 @@ impl Player {
         }
     }
 
+    /// The looping picture behind a menu: `carried`, the playback already running, or a new one
+    /// from the first frame. One playback goes on for as long as the front end is up, so the
+    /// menus that follow a boot screen, or a race, do not put the loop back at frame zero.
+    #[must_use]
+    pub fn carried_loop(carried: Option<Self>, frames: usize, frame_rate: (u64, u64)) -> Self {
+        carried.unwrap_or_else(|| Self::new(frames, true, frame_rate))
+    }
+
+    /// Takes a looping playback back to `frame`, which is at or before the one it is on, within
+    /// the same time round: for a decoder that can only restart at a key picture.
+    pub fn rewind_to(&mut self, frame: usize) {
+        let back = self.frame.saturating_sub(frame);
+        self.frame -= back;
+        self.position = self.position.saturating_sub(back as u64);
+        self.accumulator = 0.0;
+    }
+
     /// Advances by `dt` seconds.
     pub fn update(&mut self, dt: f64) {
         if self.paused || self.finished {
@@ -237,3 +254,6 @@ impl Player {
         self.frames
     }
 }
+
+#[cfg(test)]
+mod tests;
