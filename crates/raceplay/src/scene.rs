@@ -483,6 +483,8 @@ pub struct Scene {
     layer: std::cell::Cell<viewports::Layer>,
     /// [`view_pass::ViewPass::resolves`] of the view being drawn.
     view_resolves: std::cell::Cell<bool>,
+    /// Whether the views being drawn leave their flares, wakes and zoom for after the last.
+    effects_after: std::cell::Cell<bool>,
     /// Which craft's hull holds its flaps at rest in the vertex buffer, so a craft a person
     /// stopped flying (a window closed, the seat went to the AI) is written back to rest once
     /// and then left alone like every AI craft.
@@ -1362,6 +1364,7 @@ impl Scene {
             bloom_views: std::cell::RefCell::new(Vec::new()),
             layer: std::cell::Cell::new(viewports::Layer::Whole),
             view_resolves: std::cell::Cell::new(true),
+            effects_after: Default::default(),
             flaps_stowed: std::cell::Cell::new([true; oag_gameplay::MAX_SHIPS]),
             boost_zoom: hd_chain::BoostZoom::new(caller_format),
             photo_fx: photo_fx::PhotoFxPass::new(caller_format),
