@@ -64,6 +64,25 @@ fn the_picture_behind_the_widgets_is_not_moved() {
 }
 
 #[test]
+fn a_list_keeps_the_picture_behind_its_widgets() {
+    let clear = Draw::Fill {
+        rect: [0.0, 0.0, 1920.0, 1080.0],
+        color: [1.0, 1.0, 1.0, 1.0],
+    };
+    let backdrop = Draw::Sprite {
+        rect: [0.0, 0.0, 1920.0, 1080.0],
+        uv: [0.0, 0.0, 1.0, 1.0],
+        color: [1.0, 1.0, 1.0, 1.0],
+    };
+    let list = [clear.clone(), backdrop.clone(), text(960.0, 540.0, 2.0)];
+    let moved = inset_list(&list, 0.9, HD);
+    assert_eq!(moved.len(), 3);
+    assert_eq!(moved[0], clear);
+    assert_eq!(moved[1], backdrop);
+    assert_ne!(moved[2], list[2]);
+}
+
+#[test]
 fn the_fly_by_panel_moves_with_the_widgets_where_a_backdrop_movie_does_not() {
     let at = placement(HD, 0.96).expect("an inset");
     let panel = |source| Draw::Video {

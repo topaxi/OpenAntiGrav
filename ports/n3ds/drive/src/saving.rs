@@ -10,6 +10,7 @@ use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 use oag_ui::menu::Skin;
 use oag_ui::save_notice::{self, Asking, Notice, Place, SaveNotice, Source, Sources};
+use oag_ui::storage_warning;
 use oag_ui_screens::prompt::{Confirm, ConfirmLabels, Outcome};
 use oag_ui_screens::save_picture;
 
@@ -476,6 +477,18 @@ impl Saving {
                 save_notice::draw(&text, GRID, place)
             }
         }
+    }
+
+    /// The boot notice's icon `ticks` after it came up, from [`Saving::pictures`].
+    #[must_use]
+    pub fn boot_icon(&self, ticks: u32) -> Option<Draw> {
+        let placed = self.sheet.get(save_picture::PROFILE)?;
+        let (width, height) = (placed.width as f32, placed.height as f32);
+        Some(save_notice::draw_icon(
+            storage_warning::ICON,
+            placed.sheet_rect([0.0, 0.0, width, height]),
+            storage_warning::icon_alpha(ticks),
+        ))
     }
 
     /// The notice on screen in words, for a port's report: the failure's line, or `icon`.

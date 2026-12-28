@@ -60,6 +60,8 @@ pub struct Shell {
     pub names: Option<oag_ui_screens::tag_entry::Rows>,
     /// The disc's authored pause screens; empty for a title whose pause is the front end's list.
     pub pause_screens: PauseScreens,
+    /// The boot notice about saving, for a title whose boot shows one.
+    pub warning: Option<oag_ui::storage_warning::Page>,
 }
 
 /// The face scales, the design grid and the front-end root's globals of a loaded front end.
@@ -384,6 +386,7 @@ pub fn load(
     let (third, title_role) = fonts::third_atlas_slot(menu_skin, title_font, buttons_font);
     let atlases = [Some(menu_font.unwrap_or(font)), body, third];
     let placed = sheet.entries().to_vec();
+    let warning = oag_ui::storage_warning::Page::read(&shell, front_end.boot, space.size);
     Ok(Shell {
         archives,
         title,
@@ -408,6 +411,7 @@ pub fn load(
         layout,
         names,
         pause_screens,
+        warning,
     })
 }
 

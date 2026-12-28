@@ -234,6 +234,19 @@ pub fn paint(racing: bool, footer: &[[f32; 4]], strings: &StringTable) {
         return;
     };
     let list = notice.saving.draws(racing, footer, strings);
+    submit(notice, &list);
+}
+
+/// The boot notice's icon `ticks` after it came up.
+pub fn paint_boot_icon(ticks: u32) {
+    let Some(notice) = &mut saver().notice else {
+        return;
+    };
+    let list: Vec<Draw> = notice.saving.boot_icon(ticks).into_iter().collect();
+    submit(notice, &list);
+}
+
+fn submit(notice: &mut Notice, list: &[Draw]) {
     if list.is_empty() {
         return;
     }
@@ -243,7 +256,7 @@ pub fn paint(racing: bool, footer: &[[f32; 4]], strings: &StringTable) {
     notice.screen.clear();
     notice
         .screen
-        .list(&list, oag_ui::font::builtin(), 0, HudStretch::default());
+        .list(list, oag_ui::font::builtin(), 0, HudStretch::default());
     pages::submit(
         &notice.screen,
         GRID,

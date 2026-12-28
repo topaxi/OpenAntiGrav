@@ -921,7 +921,7 @@ impl Gpu {
                 sys::sceGuEnable(GuState::AlphaTest);
                 sys::sceGuAlphaFunc(
                     AlphaFunc::Greater,
-                    (material.alpha_ref * 255.0) as i32,
+                    material.ge_alpha_ref(),
                     0xff,
                 );
             } else {
