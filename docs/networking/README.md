@@ -1183,7 +1183,7 @@ client, trusted) and the transport of ADR-0070. Code: `oag-net` (`discovery`, `l
 
 Both machines run the same title and pressing (a different one is refused by name, except the pair
 under "Two titles in one room"; a different
-pressing of the same title is refused at the tick-0 hash), on one network where UDP broadcast and
+pressing of the same title races, following the host where its circuit data differs, [`online-lobby.md`](online-lobby.md), "Two pressings of a disc race together"), on one network where UDP broadcast and
 UDP/QUIC on ports 4434 and 4435 reach each other (a host firewall must allow them, **this lane
 changed no firewall**).
 
@@ -1296,7 +1296,8 @@ client lacks that image), **OtherVersion** (another protocol or build), **OtherC
 **Joinable**. A row reads `NAME   TITLE (people/max)`; a row that cannot be joined is dimmed, cannot be selected by a
 confirm or a click, and says why as the help line while the cursor is on it (`oag_game::lan_list`, strings
 `OAG_LAN_ROW_*`); a joinable row says its circuit there. A different pressing of one platform's title (EU against USA)
-is not told apart by the advert and is refused at the tick-0 hash.
+is not told apart by the advert; a seat whose circuit data differs follows the host
+([`online-lobby.md`](online-lobby.md), "Two pressings of a disc race together").
 
 ### Two titles in one room (2026-12-22)
 

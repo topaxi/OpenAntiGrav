@@ -821,6 +821,7 @@ fn raw_seat(host: &mut Host) -> Loopback {
     host.poll();
     mine.send_control(&oag_net::wire::Control::Ready {
         fingerprint: host.fingerprint(),
+        follows: false,
     });
     host.poll();
     assert!(host.all_ready());

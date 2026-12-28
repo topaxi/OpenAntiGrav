@@ -1062,6 +1062,7 @@ impl Race {
                 poses: Default::default(),
                 correction: [Vec3::ZERO; MAX_SHIPS],
                 correction_smoothing: true,
+                correction_every_craft: false,
                 hull_shake: std::array::from_fn(|_| None),
                 hull_shake_law: hull_shake,
                 hull_draw_factor,

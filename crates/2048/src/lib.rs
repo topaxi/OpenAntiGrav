@@ -104,6 +104,7 @@ const NATIVE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: false,
+    pressing_circuits: &[],
     race_pipelines: oag_title::recorded_pipelines!(include_str!("race_pipelines.tsv")),
     foreign_serials: &[],
     // See `frontend::FRONT_END`'s own doc: real and read, `menu: None` on

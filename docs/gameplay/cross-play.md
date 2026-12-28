@@ -111,6 +111,23 @@ off `oag_hd` (`oag_2048::cross_play::RULES`).
   client on the server's own title needed nearly as many corrections (173 and 201
   with HD hosting), so this is ordinary latency and not the second copy.
 
+**What a seat sees jump** (2026-12-28, loopback, no loss, HD/Fury hosting,
+`measure_what_a_room_of_two_titles_sees_jump`). Every client takes the server's state, so its
+AI craft are moved by corrections too, and the glide covers them as well as people's craft
+(drawing only, same `correction::SNAP_DISTANCE` cut-off;
+[online lobby](../networking/online-lobby.md)). Held by
+`a_room_of_two_titles_glides_the_opponents`. Opponents, the 2048 client:
+
+| Round trip | Glide on | Largest jump | Frames over 2 units, a craft and minute |
+| --- | --- | --- | --- |
+| 60 ms | people's craft only | 4.53 | 3.03 |
+| 60 ms | every craft | 3.04 | 0.43 |
+| 150 ms | people's craft only | 8.27 | 3.65 |
+| 150 ms | every craft | 2.23 | 0.11 |
+
+The HD/Fury client moved less either way: 3.04 and 0.54 before at 60 ms, 2.38 and 0.11 at 150 ms;
+3.04 and 0.43, 1.97 and 0.00 after.
+
 **Two copies of the game, from the menus** (2026-12-22, one machine, real
 sockets, `--net-bot` flying): HD hosting Anulpha Pass reverse and 2048 hosting
 Moa Therma, Rapier, four laps each, 117 and 139 seconds. Both ended with the same

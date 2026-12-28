@@ -62,6 +62,8 @@ fn race(params: &RaceParams, source: &str, ticks: u32) -> Raced {
         seat: 0,
         params: params.clone(),
         fingerprint: 0,
+        circuit: 0,
+        rules: 0,
     };
     let Ok(Control::Welcome { params: heard, .. }) = Control::decode(&welcome.encode()) else {
         panic!("not a welcome");
@@ -267,6 +269,8 @@ fn an_hd_and_an_omega_network_race_take_a_target_off_their_own_slider() {
                 seat: 0,
                 params,
                 fingerprint: 0,
+                circuit: 0,
+                rules: 0,
             };
             let Ok(Control::Welcome { params, .. }) = Control::decode(&welcome.encode()) else {
                 panic!("not a welcome");

@@ -90,11 +90,17 @@ pub struct Chain {
 }
 
 impl Chain {
-    /// The chain before tick 0, bound to the race and the state it starts from.
+    /// The chain before tick 0, bound to the race, the state it starts from and the copy of
+    /// the circuit it runs on (`RaceSim::circuit_hash`).
     #[must_use]
-    pub fn new(params: &[u8; 32], fingerprint: u64) -> Self {
+    pub fn new(params: &[u8; 32], fingerprint: u64, circuit: u64) -> Self {
         Self {
-            value: sha256(&[b"OAG-CHAIN-1", params, &fingerprint.to_le_bytes()]),
+            value: sha256(&[
+                b"OAG-CHAIN-1",
+                params,
+                &fingerprint.to_le_bytes(),
+                &circuit.to_le_bytes(),
+            ]),
             ticks: 0,
         }
     }
@@ -272,6 +278,8 @@ pub struct Proof {
     pub claim: Claim,
     /// The tick-0 state hash the race started from (the welcome's).
     pub fingerprint: u64,
+    /// The host's `RaceSim::circuit_hash` (the welcome's), which its checkpoints sign.
+    pub circuit: u64,
     /// The host's signed checkpoint the records end at.
     pub checkpoint: Checkpoint,
     /// The confirmed records from tick 0, as many as the checkpoint covers.
@@ -279,7 +287,7 @@ pub struct Proof {
 }
 
 /// The bytes before the records.
-const PROOF_HEADER: usize = 4 + 1 + 4 + 1 + 8 + 4 + 32 + 64 + 1;
+const PROOF_HEADER: usize = 4 + 1 + 4 + 1 + 8 + 8 + 4 + 32 + 64 + 1;
 
 impl Proof {
     /// The proof's bytes.
@@ -297,6 +305,7 @@ impl Proof {
         out.extend_from_slice(&tick.to_le_bytes());
         out.push(seat);
         out.extend_from_slice(&self.fingerprint.to_le_bytes());
+        out.extend_from_slice(&self.circuit.to_le_bytes());
         out.extend_from_slice(&self.checkpoint.ticks.to_le_bytes());
         out.extend_from_slice(&self.checkpoint.chain);
         out.extend_from_slice(&self.checkpoint.signature);
@@ -332,6 +341,7 @@ impl Proof {
             _ => return Err(Malformed("unknown claim")),
         };
         let fingerprint = r.u64()?;
+        let circuit = r.u64()?;
         let ticks = r.u32()?;
         let mut checkpoint = Checkpoint {
             ticks,
@@ -366,6 +376,7 @@ impl Proof {
         Ok(Self {
             claim,
             fingerprint,
+            circuit,
             checkpoint,
             records,
         })
@@ -384,7 +395,7 @@ impl Proof {
         if self.records.len() != self.checkpoint.ticks as usize {
             return Err(sentences::RECORDS_END_EARLY.into());
         }
-        let mut chain = Chain::new(params, self.fingerprint);
+        let mut chain = Chain::new(params, self.fingerprint, self.circuit);
         for record in &self.records {
             chain.push(record);
         }
@@ -461,7 +472,16 @@ pub enum Verdict {
 /// inputs through the held-stream edges, one simulation tick, and the state hash compared.
 /// Gives up as not checkable once `deadline` passes.
 #[must_use]
-pub fn judge(race: &mut Race, proof: &Proof, deadline: Instant) -> Verdict {
+pub fn judge(race: &mut Race, params: &RaceParams, proof: &Proof, deadline: Instant) -> Verdict {
+    // Another pressing's circuit starts alike and parts later, with nobody at fault. A value no
+    // release has is a host's own claim, and is judged.
+    let circuit = race.core.sim.circuit_hash();
+    if circuit != proof.circuit && crate::race::known_circuit(params, proof.circuit) {
+        return Verdict::NotCheckable(format!(
+            "the lobby's copy of the circuit is {circuit:#018x}, the host's {:#018x}",
+            proof.circuit
+        ));
+    }
     let start = race.core.sim.state_hash();
     if start != proof.fingerprint {
         return Verdict::NotCheckable(format!(

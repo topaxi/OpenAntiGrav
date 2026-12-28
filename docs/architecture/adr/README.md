@@ -146,6 +146,7 @@ out to be wrong.
 | [0135](0135-a-texture-file-names-pictures-as-the-disc-does.md) | A texture file of our own names pictures as the disc does | Accepted |
 | [0136](0136-pictures-inside-a-program-are-read-from-the-players-disc.md) | A picture inside an original's program is read from the player's disc | Accepted |
 | [0137](0137-a-picture-only-track-module-does-not-mark-a-race-modded.md) | A picture-only track module does not mark a race MODDED | Accepted |
+| [0138](0138-a-seat-on-another-pressing-follows-the-server.md) | A seat whose circuit data differs follows the server | Accepted |
 
 ## Format
 

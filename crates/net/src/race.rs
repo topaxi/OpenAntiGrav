@@ -455,6 +455,20 @@ pub fn check_title(params: &RaceParams, opened: &str) -> Result<()> {
     Ok(())
 }
 
+/// Whether `circuit` is what a release of `params.title` reads for `params.track`, on a circuit
+/// whose releases differ (`oag_title::Title::pressing_circuits`).
+#[must_use]
+pub fn known_circuit(params: &RaceParams, circuit: u64) -> bool {
+    oag_source::title::ALL
+        .iter()
+        .filter(|title| params.title == title.name)
+        .any(|title| {
+            title
+                .pressing_circuits
+                .contains(&(params.track.as_str(), circuit))
+        })
+}
+
 /// The race's final board in the wire's shape: the rows of `race.results()` with each person's
 /// name from `names` (by slot, `None` or empty for a craft the AI flew). Empty before the
 /// race has a result. The server sends this; a client builds its own the same way from its
