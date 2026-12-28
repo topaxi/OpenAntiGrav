@@ -4,7 +4,7 @@ use oag_console_pack as pack;
 
 use crate::gpu;
 use crate::moving::Moving;
-use oag_core::math::Mat4;
+use oag_core::math::{Mat3, Mat4, Vec3};
 
 /// One past the largest billboard slot.
 pub const SLOTS: usize = 9;
@@ -27,6 +27,8 @@ pub struct Scene {
     pub tint: Option<[f32; 4]>,
     /// A craft's normals, and where each draw's stand in them.
     normals: Option<(gpu::Linear, Vec<usize>)>,
+    /// Where an extra pass's model stands on screen, so its environment map follows it.
+    pub environment: Mat4,
     flaps: [pack::craft::Flap; 2],
     /// Each draw's bounds as packed: a hung one's are in its node's space.
     packed: Vec<([f32; 3], f32)>,
@@ -86,6 +88,7 @@ impl Scene {
             pad_colours: Vec::new(),
             tint: None,
             normals: None,
+            environment: Mat4::IDENTITY,
             flaps: Default::default(),
             packed: circuit.draws.iter().map(|d| (d.centre, d.radius)).collect(),
         })
@@ -205,6 +208,7 @@ impl Scene {
         let mut bound = None;
         // The node and the track whose uniforms are set; the caller's are for neither.
         let mut hung = (0, 0);
+        let mut environment = false;
         let moving = self.moving.as_ref().zip(rows);
         for &i in which {
             let draw = &self.draws[i];
@@ -221,6 +225,20 @@ impl Scene {
                     screen.uvmap(uv.copied().unwrap_or(AS_PACKED));
                 }
                 hung = (node, track);
+            }
+            if self.materials[usize::from(draw.material)].surface == pack::Surface::Environment {
+                let node = self.moving.as_ref().and_then(|moving| {
+                    let at = usize::from(moving.hung[i].0).checked_sub(1)?;
+                    moving.worlds.get(at).copied()
+                });
+                let turn = Mat3::from_mat4(self.environment * node.unwrap_or(Mat4::IDENTITY));
+                // The camera's X and Y axes, turned back into the vertices' own space.
+                let axis = |light: Vec3| (turn.transpose() * light).normalize_or_zero().to_array();
+                screen.environment(Some([axis(Vec3::X), axis(Vec3::Y)]));
+                environment = true;
+            } else if environment {
+                screen.environment(None);
+                environment = false;
             }
             let wanted = (draw.material, draw.culled, draw.writes_depth);
             if state != Some(wanted) {
@@ -268,6 +286,9 @@ impl Scene {
                 draw.indices,
                 self.normals.as_ref().map(|(at, placed)| (at, placed[i])),
             );
+        }
+        if environment {
+            screen.environment(None);
         }
         if let Some((_, rows)) = moving {
             if hung.0 != 0 {

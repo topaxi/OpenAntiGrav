@@ -19,7 +19,8 @@
 //! # The law, per frame
 //!
 //! ```text
-//! pick:    the station whose AIM POINT is nearest the craft (ties: the first)
+//! latch:   each frame, the first station whose aim is within 60 of the player's craft
+//! pick:    that station, else the one whose AIM POINT is nearest the craft (ties: the first)
 //! fov0:    2*atan(30 / |eye - craft|) in degrees + rand(-10, 20), at least 3
 //! each frame, after the craft has moved:
 //!   fov_target = 2*atan(17.5 / |eye - craft|) in degrees
@@ -215,9 +216,15 @@ impl Destroy {
     #[must_use]
     pub fn start(stations: &[Station], subject: Vec3, ease: Ease, fov_offset: f32) -> Option<Self> {
         let station = stations[nearest_station(stations, subject)?];
+        Some(Self::start_on(station, subject, ease, fov_offset))
+    }
+
+    /// [`Self::start`] on a station already chosen: the craft's latched one.
+    #[must_use]
+    pub fn start_on(station: Station, subject: Vec3, ease: Ease, fov_offset: f32) -> Self {
         let reach = station.eye.distance(subject).max(f32::EPSILON);
         let fov = (framing_fov_degrees(START_FRAME_SIZE, reach) + fov_offset).max(START_FOV_FLOOR);
-        Some(Self {
+        Self {
             eye: station.eye,
             aim: station.aim,
             focus: subject,
@@ -228,7 +235,7 @@ impl Destroy {
             substeps_per_second: ease.substeps_per_second,
             basis: Basis::Flattened,
             up: Vec3::Y,
-        })
+        }
     }
 
     /// A station-style pose with every ease left at Pulse's one step a frame: `eye` looking at

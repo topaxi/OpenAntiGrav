@@ -9,8 +9,8 @@ use crate::mesh::material::{Material, Surface};
 
 /// The extra pass's model for `hull`: only its [`Model::shine_draws`], on the
 /// hull's own vertices and indices, unlit and white, through the second
-/// texture each draw already names. `None` for a hull that authors no such
-/// batch, which is every model but a Pulse hull.
+/// texture each draw already names. `None` for a model that authors no such
+/// batch; Pulse's hulls and Pure's medal cups author one.
 ///
 /// The texture coordinates are the authored ones until `oag_render::shine::write` replaces them
 /// each frame, because they depend on the ship's rotation.

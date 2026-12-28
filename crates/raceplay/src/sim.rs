@@ -211,6 +211,11 @@ pub struct RaceSim {
     /// [`SimSetup::hit_shake`]; view only, outside [`Self::state_hash`].
     #[cfg_attr(not(feature = "view"), allow(dead_code))]
     pub(super) hit_shake: crate::hit_shake::HitShakeRules,
+    /// The destroy camera's station each person-flown craft last drove past, an index into the
+    /// view's stations ([`crate::destroy_camera`]). View state, outside [`Self::state_hash`];
+    /// here so that a snapshot (a rewind, a seek, a network correction) carries it.
+    #[cfg_attr(not(feature = "view"), allow(dead_code))]
+    pub(super) camera_latch: [crate::camera_latch::LatchedStation; oag_gameplay::MAX_SHIPS],
     pub(super) dt: f32,
     /// Ticks left before a `Reset` contact can respawn each craft again.
     ///

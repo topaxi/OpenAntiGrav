@@ -158,6 +158,7 @@ impl Front {
         gpu.repeat_textures(false);
         model.animate(shown.seconds, disc::EVERYWHERE);
         model.draw_moving_at(gpu, shown.place, &mut scene::Weight::default());
+        model.draw_shine_at(gpu, shown.place);
         gpu.repeat_textures(true);
     }
 

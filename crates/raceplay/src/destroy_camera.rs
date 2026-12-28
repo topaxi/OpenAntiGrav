@@ -5,9 +5,12 @@
 //!
 //! `Ship_SetState` case 4 gives the second camera object the wreck as its
 //! subject and puts it in mode 5; from then on it is the picture. The camera is
-//! one of the circuit's own `Camera` nodes, picked by the nearest *aim point*,
-//! and it zooms until the craft fills 35 units. The law, its constants and the
-//! numbers it was measured against are in [`oag_mesh::camera::destroy`].
+//! one of the circuit's own `Camera` nodes: the one the craft latched as it
+//! drove past (the first whose *aim point* it came within 60 units of), else the
+//! nearest aim, and it zooms until the craft fills 35 units. A wreck slides for
+//! seconds, so once it is 60 or more from that aim the view moves to another
+//! station near it. The law, its constants and the numbers it was measured
+//! against are in [`oag_mesh::camera::destroy`].
 //!
 //! # What this port does
 //!
@@ -16,17 +19,14 @@
 //! the focus stops following once the big explosion has gone off (the
 //! original's state 6). **Chosen, not measured:** it lets go when the player's
 //! craft is racing again, so a respawning mode returns to the chase camera. The
-//! original's moving on to another craft after ten seconds, and its re-pick of
-//! a station when the craft lies more than 60 units from the current one's
-//! aim, are read in `FUN_0887fd3c` and `FUN_08880168` and not ported: a wreck
-//! does not move, so neither fires on one.
+//! original's moving on to another craft after ten seconds, read in
+//! `FUN_0887fd3c`, is not ported.
 //!
 //! # HD, 2048 and Omega
 //!
 //! The title's [`oag_title::destroyed::DestroyCamera`] says how the same view moves
 //! (`docs/ghidra/functions/ps3-hdfury-eu/destroy-camera.md`): substeps and random rate factors on
-//! the cut, the look-at wobble, the move to another station when the wreck leaves the current one's
-//! aim behind, the hand-back to the chase camera on the camera's own 8 s clock, and on 2048 and
+//! the cut, the look-at wobble, the hand-back to the chase camera on the camera's own 8 s clock, and on 2048 and
 //! Omega the hold view after it. Their stations are the `Camera` nodes of the circuit's
 //! `track.vex`, read whether or not the title draws the circuit's effects. A Zone end whose
 //! [`oag_title::destroyed::ZoneEnd::orbit_camera`] is set is the orbit round the craft instead,
@@ -99,6 +99,11 @@ impl DestroyCamera {
         self.hold_eye = None;
         self.released = false;
         self.held = false;
+    }
+
+    /// The stations' aim points, in list order: what a craft latches against.
+    pub(super) fn aims(&self) -> impl Iterator<Item = Vec3> + Clone + '_ {
+        self.stations.iter().map(|station| station.aim)
     }
 
     pub(crate) fn new(stations: Vec<Station>, focus_rate: f32) -> Self {
@@ -244,6 +249,7 @@ impl DestroyCamera {
                 camera.hold_eye = Some(chase_eye);
             }
         }
+        let exact = camera.exact_ease(&law);
         if let Some(eye) = camera.hold_eye {
             camera.active = Some(Destroy::hold(
                 eye,
@@ -262,9 +268,7 @@ impl DestroyCamera {
                                 camera.stations[near[camera.rng.below(near.len() as u32) as usize]];
                             let (low, high) = destroy::START_FOV_SPREAD;
                             let offset = low + (high - low) * camera.rng.next_f32();
-                            let mut ease = Ease::per_frame(camera.focus_rate);
-                            ease.substeps_per_second = law.substeps_per_second;
-                            *active = Destroy::moved_to(station, subject, ease, offset);
+                            *active = Destroy::moved_to(station, subject, exact, offset);
                             cuts += 1;
                         }
                     }
@@ -276,8 +280,19 @@ impl DestroyCamera {
                 None => {
                     let (low, high) = destroy::START_FOV_SPREAD;
                     let offset = low + (high - low) * camera.rng.next_f32();
-                    let ease = camera.ease(&law);
-                    camera.active = Destroy::start(&camera.stations, subject, ease, offset);
+                    // The craft's own station skips the random factors on the rates; the
+                    // nearest-aim fallback draws them.
+                    let latched = law
+                        .latches_within
+                        .and(crate::camera_latch::index(core.sim.camera_latch[player]))
+                        .and_then(|index| camera.stations.get(index).copied());
+                    camera.active = match latched {
+                        Some(station) => Some(Destroy::start_on(station, subject, exact, offset)),
+                        None => {
+                            let ease = camera.ease(&law);
+                            Destroy::start(&camera.stations, subject, ease, offset)
+                        }
+                    };
                     if camera.active.is_some() {
                         cuts += 1;
                     } else if law.holds_the_wreck {
@@ -300,11 +315,17 @@ impl DestroyCamera {
 }
 
 impl DestroyCamera {
+    /// The class's focus rate and the field's, with no random factor.
+    fn exact_ease(&self, law: &oag_title::destroyed::DestroyCamera) -> Ease {
+        let mut ease = Ease::per_frame(self.focus_rate);
+        ease.substeps_per_second = law.substeps_per_second;
+        ease
+    }
+
     /// The rates a cut is made with: the class's focus rate and the field's, each scaled by the
     /// title's random factor where it has one (row D4).
     fn ease(&mut self, law: &oag_title::destroyed::DestroyCamera) -> Ease {
-        let mut ease = Ease::per_frame(self.focus_rate);
-        ease.substeps_per_second = law.substeps_per_second;
+        let mut ease = self.exact_ease(law);
         if let Some(factors) = law.rate_factors {
             let mut draw = |(low, high): (f32, f32)| low + (high - low) * self.rng.next_f32();
             ease.fov_rate *= draw(factors.field);

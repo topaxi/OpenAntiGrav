@@ -401,6 +401,23 @@ progress).
 | It draws itself in a strand at a time: each of its three meshes scrolls its picture from `v` 0 to 3.0 over frames 10 to 100 of its own animation, and holds. The sampler has to clamp: with a repeating one the last frame equals the first and the logo stays half drawn | the `.vex` keys; ours with a clamped sampler matches the original's frames from empty to the whole logo | 80 |
 | It turns about its vertical axis, one turn in about 2.1 s (edge on every 1.05 s) | 110 frames of the original | 75 |
 
+### The cup's camera and size
+
+Read off the original's own GE frames on 2026-12-28 (PPSSPP, `pure-psp-usa.chd`, the gold
+cup, four moments of its turn; `scripts/psp-ge-dump.py`). The projection the cup draws under
+has `cot(fov_y / 2) = 1.5697`, a vertical field of view of 65 degrees at the page's 480/272
+aspect, with the widget's `nearZ`/`farZ` defaults 20 and 100; Pulse's `Team Selection` was
+measured at 1.0 radian. At one radian the cup is drawn 17 % too large. With 65 degrees ours
+measures the same width and height as the original at all four angles (76.5 x 60.6 units at
+56 degrees of turn), and its world-space bounds match the original's vertices. Confidence 95.
+
+| Turn, degrees | Original, units of 480x272 |
+| --- | --- |
+| 56.1 | 76.5 x 60.6 |
+| 107.7 | 39.6 x 61.6 |
+| 139.2 | 73.3 x 60.8 |
+| 165.0 | 83.4 x 62.2 |
+
 The page's `MedalBrackets` is one `<Image>` with seven colour-only child images, which go with
 the cup. Which way it turns is matched by eye. Time Trial and Zone cups were not watched: they
 follow the medal law above.
@@ -410,9 +427,19 @@ A RACEBOX race shows the cup too, by the same targets the events use
 places 1, 2 and 3 in a Single Race or Head2Head, the circuit's own times and `ZoneMedals`
 otherwise. It is for the page only: nothing is recorded, unlocked or counted toward loyalty.
 
-Both console ports draw it too, over the same page, with a cleared depth and a clamped sampler:
-the PSP parses the model off the disc image when the page first shows it, the 3DS reads the
-pack the converter wrote for that medal.
+The original draws each of the cup's three meshes twice. The second pass is an environment map
+(`TEXMAPMODE` 2), additive, with the environment's two light axes set to the camera's X and Y,
+so the cup flashes pale yellow when it faces the player and turns dark gold side on. The model
+authors the extra pass (the `0x2000` batches), and the desktop draws it through the same hull
+shine Team Selection uses. Compared at five angles against the original's frames, colour, flash
+and size match by eye. Confidence 85.
+
+Both console ports draw the cup too, over the same page, with a cleared depth and a clamped
+sampler: the PSP parses the model off the disc image when the page first shows it, the 3DS
+reads the pack the converter wrote for that medal. Both draw the second pass: the PSP through
+the GE's own environment mapping, the 3DS in its vertex shader, from the normals in the
+cup's `.craft` file. A 3DS folder converted before this has cups with no second pass. The
+flash was seen in PPSSPP and Azahar, not on the real consoles.
 
 ## Chosen, not measured
 

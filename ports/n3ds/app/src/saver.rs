@@ -165,11 +165,26 @@ pub fn question(skin: &Skin) -> Vec<Draw> {
 /// eye is drawn.
 pub fn lay(racing: bool, footer: &[[f32; 4]], strings: &StringTable) {
     with(|saver| {
-        let Some(notice) = &mut saver.notice else {
-            return;
-        };
-        let list = notice.saving.draws(racing, footer, strings);
-        notice.shown = !list.is_empty();
+        if let Some(notice) = &mut saver.notice {
+            let list = notice.saving.draws(racing, footer, strings);
+            notice.lay(&list);
+        }
+    });
+}
+
+/// Lays the boot notice's icon `ticks` after it came up, in [`lay`]'s place.
+pub fn lay_boot_icon(ticks: u32) {
+    with(|saver| {
+        if let Some(notice) = &mut saver.notice {
+            let list: Vec<Draw> = notice.saving.boot_icon(ticks).into_iter().collect();
+            notice.lay(&list);
+        }
+    });
+}
+
+impl Notice {
+    fn lay(&mut self, list: &[Draw]) {
+        self.shown = !list.is_empty();
         if list.is_empty() {
             return;
         }
@@ -183,8 +198,8 @@ pub fn lay(racing: bool, footer: &[[f32; 4]], strings: &StringTable) {
             substitution: &buttons,
             hud: HudStretch::default(),
         };
-        notice.pages.lay_next(GRID, &list, &faces);
-    });
+        self.pages.lay_next(GRID, list, &faces);
+    }
 }
 
 /// Over everything an eye has drawn.

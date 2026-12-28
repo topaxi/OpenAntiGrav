@@ -244,6 +244,9 @@ in turn, eight craft on the autopilot, everything drawn on every lap, figures in
 `result-menu.txt`, then the menu. `quick.txt` is then renamed to `quick-done.txt`, so the next
 start is a player's, on the launcher.
 
+Pure's boot notice about saving comes before the menu (`docs/ui/save-notice.md`, "Pure's boot
+notice"). A run with a `quick.txt` skips it unless the file holds the word `notice`.
+
 Records and settings are written on a thread of their own, one write at a time, under the
 desktop's save notice (`docs/ui/save-notice.md`, "The consoles"). For a test `quick.txt` takes
 `saveslow=<ms>` (each write waits that long first), `savefail` or
@@ -392,6 +395,16 @@ a late one.
 
 `race/src/pace.rs` decides how many race steps a picture takes. After a change to it:
 `rustc --edition 2024 --test -A dead_code race/src/pace.rs -o target/pace && target/pace`.
+
+### Alpha tests
+
+A cutout asks for its file's own reference, 0 for Pure's speed pads. Under "greater than 0"
+PPSSPP's software renderer drew each of Sol 2's pads as a whole quad, clear texels included;
+under "greater than 1" it drew the pad's authored shape, as the desktop does (12_Sol_2, tick
+1800). So the test's reference is never below 1. Why the clear texels pass at 0 is not
+established, and no real PSP has been checked.
+
+The pads' pale blue on the desktop is the bloom pass, which the PSP does not have.
 
 ### Sine and cosine
 

@@ -167,6 +167,7 @@ pub const BOOT: &oag_title::BootProfile = &oag_title::BootProfile {
     // `docs/ghidra/functions/ps3-hdfury-eu/menu-backdrop-scene.md`.
     menu_scene: true,
     picker_backdrop_parent: None,
+    storage_warning: None,
     picker_from_loaded_faces: true,
     fallback_globals: &[],
     // `FUN_0154dd80`, the boot screen's constructor, compares `"HD"` with

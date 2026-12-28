@@ -220,6 +220,7 @@ fn each_disc_opens_the_console_in_every_language_the_desktop_offers() {
         };
         let shell = load(None);
         assert!(shell.languages.len() > 1 || name.contains("usa"), "{name}");
+        assert_eq!(shell.warning.is_some(), name.starts_with("pure"), "{name}");
         for language in &shell.languages {
             let mut spoken = load(Some(language.value.as_str()));
             assert_eq!(spoken.language, language.value, "{name}");

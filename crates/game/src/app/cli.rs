@@ -215,7 +215,7 @@ pub(crate) struct Cli {
     pub(crate) camera_view: Option<display::CameraView>,
 
     /// `[graphics] chase_camera` for this run: `openantigrav` or `original`. Read by the far
-    /// view of a title that offers it (Pulse, Pure); gated on `--screenshot` like
+    /// and internal views of a title that offers it (Pulse, Pure); gated on `--screenshot` like
     /// `--camera-view`, and not persisted.
     #[arg(long, value_name = "CAMERA", requires = "screenshot")]
     pub(crate) chase_camera: Option<display::ChaseCamera>,

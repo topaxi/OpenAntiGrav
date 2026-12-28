@@ -680,3 +680,28 @@ fn a_tie_goes_to_the_collider_the_titles_order_names() {
     }
     assert_eq!(CollisionWorld::new().tie, Tie::FirstCollider);
 }
+
+/// Every query a race asks goes through the world's own trees, so no collider builds one of its
+/// own while a tick runs.
+#[test]
+fn a_worlds_queries_leave_every_colliders_own_tree_unbuilt() {
+    let mut world = CollisionWorld::new();
+    world.push(floor(0.0, Surface::Floor, 0));
+    world.push(floor(-5.0, Surface::Reset, 1));
+    let down = Ray::new(Vec3::new(0.0, 10.0, 0.0), Vec3::NEG_Y, 40.0);
+    let mut found = [None; 4];
+    assert!(world.raycast(down, None, false).is_some());
+    assert!(world.raycast(down, None, true).is_some());
+    assert!(world.raycast_all(down, None, true, &mut found) > 0);
+    world.raycast_each(&[down, down], None, false, &mut [None, None]);
+    assert!(world.nearest_reset(down, None).is_some());
+    let _ = world.reset_near(&Aabb::from_segment(down.origin, down.end()));
+    world.nearest_reset_each(&[down, down], None, &mut [None, None]);
+    assert!(
+        world
+            .colliders
+            .iter()
+            .all(|soup| soup.broadphase.get().is_none()),
+        "a world query built a collider's own tree"
+    );
+}
