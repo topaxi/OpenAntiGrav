@@ -1046,6 +1046,8 @@ Our lock law runs off its own unsprung camera in the simulation
 OPENANTIGRAV (default) keeps the lift on the craft's up, ORIGINAL scales it by
 `up.y` as above (`oag_mesh::camera::chase::Chase::eye_with`). Decided 2026-12-26:
 the far view differs, so it is the player's choice and ours stays the default.
+The setting also picks ORIGINAL's pull-in on both external views and its cockpit roll
+in a barrel roll (both below).
 Offered where this law was read (PSP and PS2 Pulse, Pure:
 `oag_title::Looks::sinking_chase_camera`); HD, 2048 and Omega lift differently and
 have no row. It is draw-side only: every split-screen view follows it, replays and
@@ -1107,11 +1109,13 @@ Confidence **93** for the law, the order and the half step (read, and 1,720 tick
 0.003 units). **85** for what the capture never reaches: the cage meeting the sweep, the
 rise below 7.5, and the cockpit's 2.5.
 
-Wired for `chase_camera = original` on the far view: `oag_mesh::camera::pull_in` and
+Wired for `chase_camera = original` on both external views: `oag_mesh::camera::pull_in` and
 `Chase::advance_original`; `RaceCamera::note_cage_push` carries the tick's push, per seat,
-outside the simulation. Our own camera has none of it. **Not wired**: the original eases
-the close view the same way, and opens an external view from 2.5 after the cockpit; ours
-opens settled.
+outside the simulation. The close view keeps our own lift (the `up.y` law is the far rig's).
+Leaving the cockpit, ORIGINAL opens the external view from 2.5 and eases out
+(`Chase::open_from_cockpit`, `PullIn::from_cockpit`). Our own camera has none of it. **Not
+ported**: the original keeps one distance `g` across a CLOSE to FAR switch and eases between
+the two; ours opens the new view settled.
 
 | Title | Status |
 | --- | --- |
@@ -1404,8 +1408,8 @@ White, 1,208 ticks, the first 120 to warm up), against the tripod's own rows:
 
 Confidence **95** for both.
 
-**Both are wired under CHASE CAMERA `ORIGINAL`**, and the default keeps the one tilt and the
-steady aim. The second tilt is `oag_title::Looks::cockpit_up_through_transpose`
+**Both are wired under either CHASE CAMERA setting** (decided 2026-12-28: every player gets
+the original's cockpit tilt and bob). The second tilt is `oag_title::Looks::cockpit_up_through_transpose`
 (`oag_mesh::camera::internal::up`): on for PSP Pulse and Pure, off for PS2 Pulse and unread
 elsewhere. The offset is `oag_mesh::camera::internal::AimBob`, stepped once a tick, and it
 starts at rest on a craft put back on the track. A network client behind the server never draws
@@ -1413,7 +1417,7 @@ some ticks, and the bob is stepped over those: put to rest there instead, it jer
 to 8.7 degrees in one frame, 31 and 38 times by more than 0.25 in a lap of two copies
 that could not hold 60 frames a second (a software renderer). Two copies holding 60 skipped no tick in a race. It has no rule of its own, because PS2 Pulse
 (`0x00157e80`..`0x00157f28`, 85) and Pure (`0x0892a3a4`..`0x0892a7a8`, 88) carry the same five
-constants, and no other title offers `ORIGINAL`. `crates/raceplay/tests/chase_camera_ground_truth.rs`
+constants. `oag_title::Looks::cockpit_aim_bob` turns it on for Pulse and Pure. `crates/raceplay/tests/chase_camera_ground_truth.rs`
 flies the capture (`data/traces/talons-junction-loop-internal.csv`): 0.03 degrees at worst for
 the view and the up, 10.6 without the offset, 12.6 with one tilt.
 
@@ -1437,8 +1441,8 @@ Over all 270 ticks the hull is `-360 * craft[0x880]` within 0.9 degrees, and the
 The two screen pictures at `+-0.2` lean opposite ways too. Confidence **97** for Pulse PSP. PS2
 Pulse, Pure and the later titles were not captured.
 
-Ours takes the hull's direction for the cockpit (`oag_race::roll::rotation`), under both CHASE
-CAMERA settings. **Not changed.**
+Ours negates the roll phase for the cockpit under CHASE CAMERA `ORIGINAL` (`RaceCamera`, decided
+2026-12-28) and keeps the hull's direction (`oag_race::roll::rotation`) under `OPENANTIGRAV`.
 
 | title | how the roll's basis is inverted | |
 | --- | --- | --- |
@@ -1448,10 +1452,21 @@ CAMERA settings. **Not changed.**
 | HD, Fury (`0x000d6784`..`0x000d6a40`) | cross products over the determinant (`fdivs` at `0x000d69b4`): once | 82 |
 | Omega (`0x01322fd0`) | reciprocal of the determinant (`vrcpps` at `0x013236d7`): once | 80 |
 
-HD's team files author no `headtilt`, and HD and Omega do not need one: both take
-`side * (lean * 0.5)` off the up with the `0.5` a literal (HD `0x000d67b8`, Omega
-`FUN_01322fd0`; 80). Ours draws HD's cockpit untilted, because the absent attribute reads as
-no tilt. Not wired.
+HD's team files author no `headtilt`, and HD, Omega and 2048 do not need one: each takes
+`side * (lean * 0.5)` off the up with the `0.5` a literal. Wired as
+`oag_title::CraftLaws::cockpit_lean_tilt`, for both CHASE CAMERA settings.
+
+- **HD/Fury** (`0x000d6340`, confidence **92**): the side vector is `ship+0x62a4` (the hull's
+  left), the lean `ship+0x6a44`, the `0.5` from TOC `-0x49d4` (`0x000d6700`), the subtraction
+  at `0x000d67ac`..`0x000d67bc`. A running RPCS3 (Talon's Junction, Time Trial start, the
+  profile's `CameraP1` compare pointed at `OPT_FAR` so the cockpit rig runs) rolls the view
+  about 45 degrees at a full stick held at a standstill (lean +-2.09), in the direction
+  ours does, both ways (2026-12-28). Read from screenshots, not the camera's up vector.
+- **2048** (`Ship_UpdateInternalCamera` `0x811be2b0`, `0x811be92c`..`0x811be948`, 80): ported,
+  the same form on lean `ship+0x6084` and side `*(ship+0x58f4)` row three. The original skips
+  it while a per-player setting word `[0x818a5008 + player*0x144 + 0x8c]` is `2`; what that
+  word means is not read, and ours does not reproduce it.
+- **Omega** (`FUN_01322fd0`, 80): ported, the same literal. Its skip condition was not checked.
 
 The tripod rows at `entity+0xa0` are stored mirrored in `z` against the body's rows
 (the tripod's yaw is minus the body's, to 0.1 degree at rest), which is why a naive
