@@ -148,8 +148,18 @@ Both console ports show these, by the same cut:
 | Modesto Heights | 355 | 7,020 |
 
 Drawn a picture over a whole race in PPSSPP, after the section and view culling: Chenghou mean 1,419, worst 3,000;
-Sol 2 mean 1,651, worst 4,091 (Chenghou's taken with its 49 cutout triangles still in). Not measured on the real PSP
-or 3DS.
+Sol 2 mean 1,651, worst 4,091 (Chenghou's taken with its 49 cutout triangles still in).
+
+On a PSP-3000, whole races of eight craft on autopilot, without against with the circuit shadows:
+
+| Circuit | pictures a second | frame mean ms | build ms | lowest free B |
+|---|---|---|---|---|
+| Sol 2 | 54.2, 54.1 to 54.0, 53.9 | 18.76, 18.78 to 18.88, 18.90 | 4.47 to 4.52 | 29,670,144 to 29,218,560 |
+| Chenghou Project (one run each) | 54.1 to 53.8 | 19.04 to 19.19 | 5.29 to 5.38 | 26,158,848 to 25,961,984 |
+
+The dark triangles a picture there were mean 1,610, worst 4,091 on Sol 2 and mean 1,398, worst 3,000 on Chenghou. The
+cut takes up to 0.98 s of the load (0.51 s on Chenghou). State hashes are equal with and without. Not measured on a
+real 3DS.
 
 On the 3DS the cut adds triangles to the converted circuit: Chenghou 11,994 (pack +340,552 bytes), Sol 2 8,814
 (+219,708), Citta Nuova V 7,950 (+198,952), Sebenco Climb 6,035 (+155,876), Vineta K 1,053 (+30,196), Modesto
