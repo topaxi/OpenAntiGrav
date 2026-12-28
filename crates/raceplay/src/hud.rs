@@ -954,13 +954,14 @@ fn load_atlases(
             "HUD {entry} names no texture; its sprites are drawn from <Model> \
              geometry rather than an atlas"
         ));
-        let mut extra = vex_model_art(archives, title, layout, report);
-        extra.extend(mod_icons.iter().cloned());
-        if extra.is_empty() {
+        let ModelArt { mut images, scales } = vex_model_art(archives, title, layout, report);
+        images.extend(mod_icons.iter().cloned());
+        if images.is_empty() {
             return oag_hud::sprite::Sheet::default();
         }
         let mut notes = Vec::new();
-        let sheet = oag_hud::sprite::Sheet::build_with(&[], extra, &mut notes);
+        let mut sheet = oag_hud::sprite::Sheet::build_with(&[], images, &mut notes);
+        sheet.drawn_larger(&scales);
         report.extend(notes);
         return sheet;
     }
@@ -974,9 +975,10 @@ fn load_atlases(
     }
 
     let mut notes = Vec::new();
-    let mut extra = vex_model_art(archives, title, layout, report);
-    extra.extend(mod_icons.iter().cloned());
-    let sheet = oag_hud::sprite::Sheet::build_replaced(&blobs, extra, &mut notes);
+    let ModelArt { mut images, scales } = vex_model_art(archives, title, layout, report);
+    images.extend(mod_icons.iter().cloned());
+    let mut sheet = oag_hud::sprite::Sheet::build_replaced(&blobs, images, &mut notes);
+    sheet.drawn_larger(&scales);
     report.extend(notes);
     report.push(format!(
         "HUD {entry}: {} of {} texture(s) in a {}x{} sheet",
@@ -997,14 +999,23 @@ fn load_atlases(
 
 /// A HUD `<Mode3D>` model as a [`oag_mesh::mesh::Model`], with its picture.
 ///
-/// A HUD model read off the disc and built.
+/// The HUD models' pictures for the sheet.
+#[derive(Default)]
+struct ModelArt {
+    images: Vec<oag_hud::sprite::DecodedImage>,
+    /// The images drawn flat, by `src`, with the pixels each has per unit.
+    scales: Vec<(String, u32)>,
+}
+
+/// A HUD model read off the disc and built, with the file it was built from.
 fn read_model(
     archives: &mut oag_assets::Archives,
     src: &str,
-) -> anyhow::Result<oag_mesh::mesh::Model> {
+) -> anyhow::Result<(oag_mesh::mesh::Model, Vec<u8>)> {
     use anyhow::Context as _;
     let blob = archives.read_name(src).context("unavailable")?;
-    build_model(archives, src, &blob).context("did not build")
+    let model = build_model(archives, src, &blob).context("did not build")?;
+    Ok((model, blob))
 }
 
 /// The first texture a HUD model of the disc draws with, as the model's reader hands it over.
@@ -1017,7 +1028,7 @@ pub fn hud_model_texture(
     archives: &mut oag_assets::Archives,
     src: &str,
 ) -> anyhow::Result<oag_hud::sprite::DecodedImage> {
-    let model = read_model(archives, src)?;
+    let (model, _) = read_model(archives, src)?;
     let texture = model
         .textures
         .iter()
@@ -1106,9 +1117,9 @@ fn vex_model_art(
     title: &'static oag_title::Title,
     layout: Option<&oag_hud::Layout>,
     report: &mut Vec<String>,
-) -> Vec<oag_hud::sprite::DecodedImage> {
+) -> ModelArt {
     let Some(layout) = layout else {
-        return Vec::new();
+        return ModelArt::default();
     };
 
     let icon_names: Vec<&str> = title
@@ -1152,9 +1163,10 @@ fn vex_model_art(
     }
 
     let mut out = Vec::new();
+    let mut scales = Vec::new();
     for src in wanted {
-        let model = match read_model(archives, src) {
-            Ok(model) => model,
+        let (model, blob) = match read_model(archives, src) {
+            Ok(read) => read,
             Err(why) => {
                 report.push(format!("HUD model {src}: {why:#}"));
                 continue;
@@ -1172,8 +1184,10 @@ fn vex_model_art(
             } else {
                 model_raster::end_of_tracks(&model)
             };
-            match model_raster::raster(&model, seconds) {
+            let scale = model_raster::pack_factor(&model, &blob);
+            match model_raster::raster(&model, seconds, scale) {
                 Some(flat) => {
+                    let pixels = [flat.width * flat.scale, flat.height * flat.scale];
                     // The look-back markers want the empty slot's shape in white.
                     if title
                         .hud_art
@@ -1185,21 +1199,21 @@ fn vex_model_art(
                                 .any(|m| m.name == backdrop && m.src == src)
                         })
                     {
-                        out.push(oag_hud::reverse_view::white_mask(
-                            src,
-                            flat.width,
-                            flat.height,
-                            &flat.rgba,
-                        ));
+                        let mask = oag_hud::reverse_view::white_mask(
+                            src, pixels[0], pixels[1], &flat.rgba,
+                        );
+                        scales.push((mask.src.clone(), flat.scale));
+                        out.push(mask);
                     }
                     report.push(format!(
-                        "HUD model {src}: drawn flat, {}x{} at {:?} from its origin",
-                        flat.width, flat.height, flat.centre
+                        "HUD model {src}: drawn flat, {}x{} at {:?} from its origin, {} pixel(s) a unit",
+                        flat.width, flat.height, flat.centre, flat.scale
                     ));
+                    scales.push((src.to_string(), flat.scale));
                     out.push(oag_hud::sprite::DecodedImage {
                         src: src.to_string(),
-                        width: flat.width,
-                        height: flat.height,
+                        width: pixels[0],
+                        height: pixels[1],
                         rgba: flat.rgba,
                         quad_extent: Some([flat.width as f32, flat.height as f32]),
                         quad_centre: Some(flat.centre),
@@ -1252,7 +1266,10 @@ fn vex_model_art(
             blend,
         });
     }
-    out
+    ModelArt {
+        images: out,
+        scales,
+    }
 }
 
 /// The blend equation a `<Mode3D>` model's own batch declares, for the sheet

@@ -267,12 +267,7 @@ fn model_art(cx: &Context<'_>, name: &str) -> Option<crate::sprite::Placed> {
 }
 
 fn uv_of(placed: crate::sprite::Placed) -> [f32; 4] {
-    [
-        placed.x as f32,
-        placed.y as f32,
-        placed.width as f32,
-        placed.height as f32,
-    ]
+    placed.sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32])
 }
 
 /// Where the sheet holds `src`'s shape in white.
