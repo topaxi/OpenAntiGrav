@@ -306,13 +306,18 @@ impl super::EmitterSpec {
 /// (what `psys::quad` writes) keeps the falloff.
 pub fn map_to_cell(corners: &mut [oag_mesh::mesh::GpuVertex], cell: [f32; 4]) {
     for corner in corners {
-        let [u, v] = corner.texcoord;
-        corner.texcoord = [
-            cell[0] + (cell[2] - cell[0]) * u,
-            cell[1] + (cell[3] - cell[1]) * v,
-        ];
+        corner.texcoord = in_cell(corner.texcoord, cell);
         corner.normal = [1.0, 0.0, 0.0];
     }
+}
+
+/// `[u, v]` of a whole picture as that place in `cell` of the sheet.
+#[inline]
+pub(super) fn in_cell([u, v]: [f32; 2], cell: [f32; 4]) -> [f32; 2] {
+    [
+        cell[0] + (cell[2] - cell[0]) * u,
+        cell[1] + (cell[3] - cell[1]) * v,
+    ]
 }
 
 /// Every placed sprite's texels on one square RGBA8 image, [`SHEET_SIZE`] a side unless

@@ -112,6 +112,7 @@ impl ViewCone {
 
     /// Whether any of `particle`'s quad can lie inside: a sphere over its two ends, as wide as
     /// the longest cap or diagonal `half` gives it.
+    #[inline]
     pub(super) fn sees_particle(&self, particle: &Particle, half: f32) -> bool {
         let (near, far) = (particle.position, particle.origin);
         let middle = (near + far) * 0.5;

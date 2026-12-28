@@ -56,8 +56,7 @@ use oag_core::Rng;
 use oag_core::math::Vec3;
 use oag_pob::{self as pob, Channel, ChannelMode, flags};
 
-use super::{Effect, Particle, channel_sample, quad};
-use oag_mesh::mesh::GpuVertex;
+use super::{Effect, Particle, Quad, channel_sample, quad};
 
 /// A template's flag `0x10`: start at a random roll.
 const RANDOM_START: u32 = 0x10;
@@ -198,9 +197,10 @@ impl Rotation {
         }
     }
 
-    /// The sprite's six vertices: `half` is the size channel's value before
+    /// The sprite's quad: `half` is the size channel's value before
     /// a template's stretch takes its share.
     #[allow(clippy::too_many_arguments)]
+    #[inline]
     pub(super) fn quad(
         &self,
         particle: &Particle,
@@ -210,7 +210,7 @@ impl Rotation {
         up: Vec3,
         rgb: [f32; 3],
         alpha: f32,
-    ) -> [GpuVertex; 6] {
+    ) -> Quad {
         let (sin, cos) = particle.roll.sin_cos();
         let (across, down) = match &self.law {
             Law::Template { stretch } => {

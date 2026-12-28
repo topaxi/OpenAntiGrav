@@ -6,11 +6,12 @@ use std::sync::Arc;
 
 use n3ds_drive::fx::{Effects, Sheet};
 use oag_console_pack as pack;
+use oag_core::math::Vec3;
 use oag_fx::exhaust::{FlareTexture, TrailHead, TrailLaw, TrailVertex};
 use oag_fx::psys;
 use oag_mesh::mesh::GpuVertex;
+use oag_raceplay::weapon_fx::placed::{Camera, Corner, Quads};
 use oag_raceplay::{Race, cannon_quads};
-use oag_raceplay::weapon_fx::placed::{self, Camera, Quads};
 
 use crate::gpu;
 
@@ -57,6 +58,43 @@ struct Particles {
     down: f32,
 }
 
+/// A particle's corner as the GPU reads it, `down` being [`Particles::down`].
+#[derive(Debug, Clone, Copy)]
+struct SheetCorner {
+    down: f32,
+}
+
+impl Corner for SheetCorner {
+    type Vertex = [u8; pack::PICA_VERTEX];
+    type Paint = [u8; 4];
+
+    fn paint(&self, colour: [f32; 4]) -> [u8; 4] {
+        paint(colour)
+    }
+
+    fn vertex(&self, at: Vec3, [u, v]: [f32; 2], paint: [u8; 4]) -> Self::Vertex {
+        laid(at.to_array(), [u, 1.0 - v * self.down], paint)
+    }
+}
+
+/// A colour's four bytes, without `round`, which is a library call on this processor.
+fn paint(colour: [f32; 4]) -> [u8; 4] {
+    colour.map(|c| (c * 255.0 + 0.5) as u8)
+}
+
+/// One vertex's bytes, laid as one block.
+fn laid(at: [f32; 3], uv: [f32; 2], paint: [u8; 4]) -> [u8; pack::PICA_VERTEX] {
+    let mut vertex = [0; pack::PICA_VERTEX];
+    for (to, value) in vertex
+        .chunks_exact_mut(4)
+        .zip([at[0], at[1], at[2], uv[0], uv[1]])
+    {
+        to.copy_from_slice(&value.to_le_bytes());
+    }
+    vertex[20..].copy_from_slice(&paint);
+    vertex
+}
+
 pub struct Flame {
     flare: Option<gpu::Texture>,
     ribbon: Option<gpu::Texture>,
@@ -75,8 +113,8 @@ pub struct Flame {
     runs: Vec<Run>,
     bytes: Vec<u8>,
     trail: Vec<TrailVertex>,
-    quads: Quads,
-    unfolded: Vec<GpuVertex>,
+    /// `None` until there is a sheet for them.
+    quads: Option<Quads<SheetCorner>>,
 }
 
 /// An RGBA8 picture of power-of-two sides, sampled with wrapping coordinates.
@@ -132,10 +170,14 @@ impl Flame {
             |t: &Option<FlareTexture>| t.as_ref().and_then(|t| texture(t.width, t.height, &t.rgba));
         let empty = vec![0; MOST * pack::PICA_VERTEX];
         let indices: Vec<u8> = (0..MOST as u16).flat_map(u16::to_le_bytes).collect();
+        let particles = effects.sheet.as_ref().and_then(particles);
+        let quads = particles
+            .as_ref()
+            .map(|p| Quads::with_room(SheetCorner { down: p.down }, LIST_QUADS));
         Some(Self {
             flare: picture(&effects.flare),
             ribbon: picture(&effects.ribbon),
-            particles: effects.sheet.as_ref().and_then(particles),
+            particles,
             beam: picture(&effects.beam),
             cannon: effects.cannon.each_ref().map(|t| {
                 t.as_ref()
@@ -151,8 +193,7 @@ impl Flame {
             runs: Vec::new(),
             bytes: Vec::with_capacity(empty.len()),
             trail: Vec::new(),
-            quads: Quads::with_room(LIST_QUADS),
-            unfolded: Vec::new(),
+            quads,
         })
     }
 
@@ -165,18 +206,14 @@ impl Flame {
     ) {
         let first = self.bytes.len() / pack::PICA_VERTEX;
         for (at, [u, v], colour) in points.take((MOST - first) / 3 * 3) {
-            // Laid as one block, and the colour without `round`, which is a library call
-            // on this processor.
-            let mut vertex = [0; pack::PICA_VERTEX];
-            for (to, value) in vertex
-                .chunks_exact_mut(4)
-                .zip([at[0], at[1], at[2], u, 1.0 - v])
-            {
-                to.copy_from_slice(&value.to_le_bytes());
-            }
-            vertex[20..].copy_from_slice(&colour.map(|c| (c * 255.0 + 0.5) as u8));
-            self.bytes.extend_from_slice(&vertex);
+            self.bytes
+                .extend_from_slice(&laid(at, [u, 1.0 - v], paint(colour)));
         }
+        self.ran(first, which, mix);
+    }
+
+    /// The vertices laid since `first` as one run.
+    fn ran(&mut self, first: usize, which: Which, mix: Mix) {
         let count = self.bytes.len() / pack::PICA_VERTEX - first;
         if count > 0 {
             self.runs.push(Run {
@@ -190,30 +227,22 @@ impl Flame {
 
     /// The particles in sight of `camera`, as far as [`MOST_QUADS`] last.
     fn lay_particles(&mut self, race: &Race, camera: &Camera) {
-        let Some(down) = self.particles.as_ref().map(|p| p.down) else {
+        let Some(mut quads) = self.quads.take() else {
             return;
         };
-        let mut quads = std::mem::take(&mut self.quads);
         let spark = self.spark.as_deref();
         quads.lay(race, camera, spark, (LIST_QUADS, self.psp_strips));
-        let mut unfolded = std::mem::take(&mut self.unfolded);
         let mut room = MOST_QUADS;
         for list in quads.lists() {
-            unfolded.clear();
-            let (taken, _) = placed::within(list.vertices, &mut room);
-            for quad in taken.as_chunks::<6>().0 {
-                match psys::streak::unfold_capped(quad) {
-                    Some(three) => unfolded.extend_from_slice(&three),
-                    None => unfolded.extend_from_slice(quad),
-                }
-            }
             let mix = if list.added { Mix::Add } else { Mix::Over };
-            let points = unfolded
-                .iter()
-                .map(|v| (v.position, [v.texcoord[0], v.texcoord[1] * down], v.colour));
-            self.run(Which::Sheet, mix, points);
+            let first = self.bytes.len() / pack::PICA_VERTEX;
+            let vertices = list.within(&mut room);
+            let taken = vertices.len().min((MOST - first) / 3 * 3);
+            self.bytes
+                .extend_from_slice(vertices[..taken].as_flattened());
+            self.ran(first, Which::Sheet, mix);
         }
-        (self.quads, self.unfolded) = (quads, unfolded);
+        self.quads = Some(quads);
     }
 
     /// The LeachBeams' ribbons, one strip, as triangles (`LeachBeam_SubmitStrip`'s blend adds).

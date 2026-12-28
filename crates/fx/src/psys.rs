@@ -1430,7 +1430,9 @@ mod tint;
 use particle::Particle;
 pub use tint::Tint;
 mod quad;
+mod sink;
 use quad::{billboard, quad};
+pub use sink::{Kept, Quad, Sink};
 
 mod roll;
 pub mod stepped;

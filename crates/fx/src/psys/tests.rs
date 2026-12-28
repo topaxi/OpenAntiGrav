@@ -440,9 +440,24 @@ fn streak_spec(draw: StreakDraw, rect: Option<[f32; 4]>) -> EmitterSpec {
     spec
 }
 
+/// [`streak::quad_of`]'s quad with its moves, as the desktop's list takes it.
+pub(super) fn extend_streak(
+    out: &mut Vec<GpuVertex>,
+    spec: &EmitterSpec,
+    particle: &Particle,
+    half: f32,
+    rgba: [f32; 4],
+    axes: (Vec3, Vec3),
+    view: Option<&guard::GuardBand>,
+) {
+    let mut quad = streak::quad_of(spec, particle, half, rgba, axes, view);
+    quad.shift = streak::moves(spec, particle, &quad.at);
+    out.put(&quad, Kept::Both);
+}
+
 fn streak_vertices(spec: &EmitterSpec, particle: &Particle) -> Vec<GpuVertex> {
     let mut out = Vec::new();
-    streak::extend(
+    extend_streak(
         &mut out,
         spec,
         particle,
@@ -469,7 +484,7 @@ fn a_pool_bar_is_built_at_the_mean_depth_of_its_ends_when_the_eye_is_known() {
         forward: Vec3::NEG_Z,
     };
     let mut out = Vec::new();
-    streak::extend(
+    extend_streak(
         &mut out,
         &spec,
         &particle,
@@ -500,7 +515,7 @@ fn eye_at_origin() -> guard::GuardBand {
 
 fn streak_vertices_seen(spec: &EmitterSpec, particle: &Particle) -> Vec<GpuVertex> {
     let mut out = Vec::new();
-    streak::extend(
+    extend_streak(
         &mut out,
         spec,
         particle,

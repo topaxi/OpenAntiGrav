@@ -1,5 +1,6 @@
 use super::super::tests::{constant, effect};
 use super::*;
+use oag_mesh::mesh::GpuVertex;
 
 fn camera() -> GuardBand {
     GuardBand {
@@ -54,26 +55,20 @@ fn a_vertex_behind_or_inside_the_near_plane_is_not_judged() {
     assert!(camera().drops([Vec3::new(5000.0, 0.0, -1.3)]));
 }
 
-/// Six vertices as [`super::super::quad`] orders them, `x` per corner, at depth 10.
-fn quad_at(x: [f32; 4]) -> Vec<GpuVertex> {
-    let corner = |at: usize, y: f32| GpuVertex {
-        position: [x[at], y, -10.0],
-        ..bytemuck::Zeroable::zeroed()
-    };
-    let [bl, br, tl, tr] = [
-        corner(0, -1.0),
-        corner(1, -1.0),
-        corner(2, 1.0),
-        corner(3, 1.0),
-    ];
-    vec![bl, br, tl, br, tr, tl]
+/// A quad as [`super::super::quad`] orders its corners, `x` per corner, at depth 10.
+fn quad_at(x: [f32; 4]) -> Quad {
+    let mut quad = crate::psys::quad(Vec3::Z * -10.0, Vec3::X, Vec3::Y, 0.5, [1.0; 3], 1.0);
+    for (corner, x) in quad.at.iter_mut().zip(x) {
+        corner.x = x;
+    }
+    quad
 }
 
-fn dropped(effect: &Effect, template: bool, mut out: Vec<GpuVertex>) -> Vec<GpuVertex> {
+fn dropped(effect: &Effect, template: bool, quad: Quad) -> Vec<GpuVertex> {
     let mut spec = effect.emitters[0].clone();
     spec.template = template;
-    drop_triangles(effect, &spec, eye(), (Vec3::X, Vec3::Y), &mut out, 0);
-    out
+    let kept = kept(effect, &spec, eye(), (Vec3::X, Vec3::Y), &quad);
+    kept.map_or(Vec::new(), |kept| quad.triangles(kept).to_vec())
 }
 
 fn clipped(name: &str) -> Effect {
@@ -117,7 +112,7 @@ fn only_the_triangle_with_a_vertex_out_is_dropped() {
     let positions = |out: Vec<GpuVertex>| out.iter().map(|v| v.position).collect::<Vec<_>>();
     assert_eq!(
         positions(dropped(&effect, false, quad_at(inside))),
-        positions(quad_at(inside))
+        positions(quad_at(inside).triangles(Kept::Both).to_vec())
     );
 }
 

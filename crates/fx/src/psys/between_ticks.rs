@@ -60,6 +60,7 @@ pub(super) fn set_shift(vertex: &mut GpuVertex, shift: Vec3) {
 }
 
 /// The move [`set_shift`] wrote.
+#[cfg(test)]
 pub(super) fn shift_of(vertex: &GpuVertex) -> Vec3 {
     Vec3::new(
         vertex.lightmap_texcoord[0],

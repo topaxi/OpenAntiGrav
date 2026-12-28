@@ -101,6 +101,7 @@ impl Picture {
 }
 
 #[repr(C)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct Point {
     pub(crate) uv: [f32; 2],
     pub(crate) colour: u32,

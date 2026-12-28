@@ -3,10 +3,11 @@
 
 pub mod models;
 
+use std::fmt::Debug;
+
 use oag_core::math::{Mat4, Vec3};
 use oag_fx::psys::guard::GuardBand;
-use oag_fx::psys::{self, Cull, NearEye, ViewCone};
-use oag_mesh::mesh::GpuVertex;
+use oag_fx::psys::{self, Cull, Kept, NearEye, Quad, Sink, ViewCone};
 
 use crate::Race;
 
@@ -42,30 +43,115 @@ impl Camera {
     }
 }
 
+/// How a port's GPU reads a particle's corner. A particle's vertex on the desktop is a hundred
+/// bytes, most of them for its shaders; four of a port's fit where one of those does, in a data
+/// cache of 16 KB.
+pub trait Corner: Debug {
+    type Vertex: Copy + Debug;
+    /// A colour as the vertex holds it: one a quad.
+    type Paint: Copy;
+
+    fn paint(&self, colour: [f32; 4]) -> Self::Paint;
+
+    fn vertex(&self, at: Vec3, uv: [f32; 2], paint: Self::Paint) -> Self::Vertex;
+}
+
+/// One blend's quads as a port draws them, six vertices each.
+#[derive(Debug)]
+struct Layer<C: Corner> {
+    corner: C,
+    vertices: Vec<C::Vertex>,
+    /// How many quads each particle's one became, a capped bar three.
+    parts: Vec<u8>,
+}
+
+impl<C: Corner> Layer<C> {
+    fn with_room(corner: C, most: usize) -> Self {
+        Self {
+            corner,
+            // Were each a capped bar, so that no race grows it.
+            vertices: Vec::with_capacity(most * 18),
+            parts: Vec::with_capacity(most),
+        }
+    }
+
+    fn clear(&mut self) {
+        self.vertices.clear();
+        self.parts.clear();
+    }
+
+    fn list(&self, added: bool) -> List<'_, C::Vertex> {
+        List {
+            vertices: &self.vertices,
+            parts: &self.parts,
+            added,
+        }
+    }
+}
+
+impl<C: Corner> Sink for Layer<C> {
+    /// A port draws at the tick.
+    const MOVES: bool = false;
+
+    fn quads(&self) -> usize {
+        self.parts.len()
+    }
+
+    fn put(&mut self, quad: &Quad, kept: Kept) {
+        let paint = self.corner.paint(quad.colour());
+        let corner = &self.corner;
+        let parts = quad.lay(kept, &mut self.vertices, |at, uv| {
+            corner.vertex(at, uv, paint)
+        });
+        self.parts.push(parts);
+    }
+}
+
 /// One list of a picture's particles, six vertices a quad, in the order they are drawn.
 #[derive(Debug)]
-pub struct List<'a> {
-    pub vertices: &'a [GpuVertex],
+pub struct List<'a, V> {
+    vertices: &'a [V],
+    parts: &'a [u8],
     /// Added to what is behind it by its alpha, not laid over.
     pub added: bool,
 }
 
-/// A picture's particle quads, kept so their memory is.
-#[derive(Debug, Default)]
-pub struct Quads {
-    underlay: Vec<GpuVertex>,
-    additive: Vec<GpuVertex>,
-    over: Vec<GpuVertex>,
+impl<'a, V> List<'a, V> {
+    /// As far into the list as `room` quads last, which are taken off `room`. A bar that does
+    /// not fit whole is left out with everything after it.
+    #[must_use]
+    pub fn within(&self, room: &mut usize) -> &'a [V] {
+        let mut quads = self.vertices.len() / 6;
+        if quads > *room {
+            quads = 0;
+            for &part in self.parts {
+                if quads + usize::from(part) > *room {
+                    break;
+                }
+                quads += usize::from(part);
+            }
+        }
+        *room -= quads;
+        &self.vertices[..quads * 6]
+    }
 }
 
-impl Quads {
+/// A picture's particle quads, kept so their memory is.
+#[derive(Debug)]
+pub struct Quads<C: Corner> {
+    underlay: Layer<C>,
+    additive: Layer<C>,
+    over: Layer<C>,
+}
+
+impl<C: Corner + Copy> Quads<C> {
     /// Room for `most` quads of each of the two lists that fill.
     #[must_use]
-    pub fn with_room(most: usize) -> Self {
+    pub fn with_room(corner: C, most: usize) -> Self {
         Self {
-            underlay: Vec::new(),
-            additive: Vec::with_capacity(most * 6),
-            over: Vec::with_capacity(most * 6),
+            underlay: Layer::with_room(corner, 0),
+            additive: Layer::with_room(corner, most),
+            over: Layer::with_room(corner, most),
         }
     }
 
@@ -120,44 +206,14 @@ impl Quads {
     }
 
     #[must_use]
-    pub fn lists(&self) -> [List<'_>; 3] {
+    pub fn lists(&self) -> [List<'_, C::Vertex>; 3] {
         [
-            List {
-                vertices: &self.underlay,
-                added: true,
-            },
-            List {
-                vertices: &self.over,
-                added: false,
-            },
-            List {
-                vertices: &self.additive,
-                added: true,
-            },
+            self.underlay.list(true),
+            self.over.list(false),
+            self.additive.list(true),
         ]
     }
 }
 
-/// How many quads a GPU is handed for one of the race's: a capped bar is its three.
-fn quads_of(quad: &[GpuVertex]) -> usize {
-    if psys::streak::is_capped(quad) { 3 } else { 1 }
-}
-
-/// As far into `list` as `room` quads last, which are taken off `room`: the vertices to
-/// draw, each capped bar still to be unfolded ([`psys::streak::unfold_capped`]), and the
-/// quads they make.
-#[must_use]
-pub fn within<'a>(list: &'a [GpuVertex], room: &mut usize) -> (&'a [GpuVertex], usize) {
-    let mut quads = 0;
-    let mut taken = 0;
-    for quad in list.as_chunks::<6>().0 {
-        let needs = quads_of(quad);
-        if needs > *room {
-            break;
-        }
-        *room -= needs;
-        quads += needs;
-        taken += 6;
-    }
-    (&list[..taken], quads)
-}
+#[cfg(test)]
+mod tests;
