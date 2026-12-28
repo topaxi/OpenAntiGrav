@@ -33,11 +33,11 @@ const LOW_FRAMES: i32 = (BUFFER / 560 / 2) as i32;
 const RING: usize = 16;
 /// The thread that only hands blocks out, just below the effects thread's 16.
 const OUTPUT_PRIORITY: i32 = 18;
-/// The thread that reads and decodes: ahead of the main thread, which loads a race while the
-/// menu's song plays.
+/// The thread that reads and decodes: ahead of the main thread (32), always. A decode and an
+/// effects mix take the same lock of the firmware's around the Media Engine, so a decoder the race
+/// kept from running would keep the effects waiting too (`docs/formats/psp-audio.md`, "Music on
+/// the PSP").
 const DECODE_PRIORITY: i32 = 20;
-/// The same thread while a race runs: behind the main thread (32), which the ring outlives.
-const RACE_PRIORITY: i32 = 40;
 const MOST_TRACKS: usize = 32;
 /// The wait after a read or a decode that failed, and the tries before the thread gives up: five
 /// seconds, for a card that is still waking after a sleep. A thread that gave up stays until a
@@ -219,7 +219,7 @@ pub(crate) fn play_menu(percent: u32) {
     }
     // SAFETY: no thread writes `MENU`.
     let menu = unsafe { MENU };
-    start_song(MENU_SONG, menu, 0, DECODE_PRIORITY);
+    start_song(MENU_SONG, menu, 0);
 }
 
 /// What a race's tick asks of the music: the soundtrack's song from the release (GO), where the
@@ -252,11 +252,10 @@ pub(crate) fn follow(race: Race) {
     // SAFETY: as above.
     let song = unsafe { TRACKS[track] };
     PAUSED.store(held, Ordering::Relaxed);
-    start_song(track, song, from, RACE_PRIORITY);
+    start_song(track, song, from);
 }
 
-/// Silences a race's song with its place kept, ahead of a load: the decoder runs below the
-/// race thread and would fall behind the output.
+/// Silences a race's song with its place kept, ahead of a load.
 pub(crate) fn hold() {
     revive();
     if PLAYING.load(Ordering::Relaxed) != MENU_SONG {
@@ -305,7 +304,7 @@ fn running() -> bool {
     DECODER.load(Ordering::Relaxed) >= 0
 }
 
-fn start_song(song: usize, range: (u64, u32), from: u32, priority: i32) {
+fn start_song(song: usize, range: (u64, u32), from: u32) {
     if range.1 == 0 || running() {
         return;
     }
@@ -319,7 +318,7 @@ fn start_song(song: usize, range: (u64, u32), from: u32, priority: i32) {
     FILLED.store(0, Ordering::Relaxed);
     TAKEN.store(0, Ordering::Relaxed);
     FIGURES.starts.fetch_add(1, Ordering::Relaxed);
-    spawn(&DECODER, c"oag_music", decode_thread, priority);
+    spawn(&DECODER, c"oag_music", decode_thread, DECODE_PRIORITY);
     spawn(&OUTPUT, c"oag_music_out", output_thread, OUTPUT_PRIORITY);
 }
 
