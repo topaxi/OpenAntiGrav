@@ -101,10 +101,11 @@ impl Source {
             &globals,
         )
         .map_err(|e| format!("{e:#}"))?;
-        let mut teams: Vec<Team> = catalogue::documents(&mut archives, &[title.plugin_definition])
-            .iter()
-            .flat_map(|document| catalogue::teams(document))
-            .collect();
+        let mut teams: Vec<Team> =
+            catalogue::documents(&mut archives, &[title.plugin_definition])
+                .iter()
+                .flat_map(|document| catalogue::teams(document))
+                .collect();
         for team in &mut teams {
             team.key_by_name = title.pack_string_table.is_some();
         }
@@ -162,8 +163,7 @@ impl Pages {
         let revision = field.race.core.results_revision();
         if self.revision != revision {
             self.revision = revision;
-            self.model
-                .take_field(words(field, strings, &self.loaded.teams));
+            self.model.take_field(words(field, strings, &self.loaded.teams));
         }
     }
 

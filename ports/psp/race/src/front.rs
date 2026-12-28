@@ -471,13 +471,7 @@ impl Front {
             .title()
             .pause_menu
             .and_then(|table| self.pause_screens.for_mode(table, mode));
-        let (pause, taken) = Pause::open(
-            menu,
-            &mut self.settings.options,
-            view,
-            now,
-            self.offer.title(),
-        );
+        let (pause, taken) = Pause::open(menu, &mut self.settings.options, view, now, self.offer.title());
         if taken {
             self.keep_view_row();
         }
