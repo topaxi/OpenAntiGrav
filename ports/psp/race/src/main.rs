@@ -47,6 +47,7 @@ mod compact;
 mod countdown;
 mod disc;
 mod effects;
+mod film;
 mod flame;
 mod front;
 mod gantry;

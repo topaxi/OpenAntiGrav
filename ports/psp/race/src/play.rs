@@ -10,6 +10,7 @@ use n3ds_drive::Input;
 use n3ds_drive::field::Choice;
 use n3ds_drive::luck::Dealer;
 use oag_raceplay::flow::{Flow, Press};
+use oag_ui::frontend::Player;
 use psp::sys::{CtrlButtons, SceCtrlLatch};
 
 use crate::music;
@@ -17,8 +18,8 @@ use crate::pause::Pausing;
 use crate::power::{self, Power};
 use crate::saver;
 use crate::{
-    Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, free, front, gu, has_word, hulls_of, iso,
-    launcher, now, pad, race, recorded, scene, script, sight, weapons,
+    Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, film, free, front, gu, has_word, hulls_of,
+    iso, launcher, now, pad, race, recorded, scene, script, sight, weapons,
 };
 
 /// The menu until a race is picked, then that race, and the menu again. Returns when the
@@ -82,13 +83,14 @@ pub(crate) fn menu(report: &mut Report) {
         }
     };
     let after = free();
-    report.say(format!(
+    let loaded = format!(
         "menu loaded in {} ms; pages {} B; free: largest {} total {} B",
         now().wrapping_sub(began) / 1000,
         front.bytes(),
         after.0,
         after.1
-    ));
+    );
+    report.say(loaded.clone());
     report.save();
     saver::begin(&source, front.title());
     match music::open(&source) {
@@ -108,6 +110,8 @@ pub(crate) fn menu(report: &mut Report) {
     let dealer = Dealer {
         fixed: script::fixed_luck(),
     };
+    // The menu film's place, kept across races.
+    let mut film = None;
     loop {
         // What the last race cut its small buffers from and no longer holds.
         crate::oag_trim_heap();
@@ -135,7 +139,9 @@ pub(crate) fn menu(report: &mut Report) {
             dealer.start(&mut choice, clock());
             (choice, power)
         };
-        let picked = next.or_else(|| show(report, &mut front, &mut idle).map(dealt));
+        let picked = next.or_else(|| {
+            show(report, &mut front, &mut idle, (&source, &loaded, &mut film)).map(dealt)
+        });
         let Some((mut choice, power)) = picked else {
             music::stop();
             return;
@@ -170,12 +176,31 @@ pub(crate) fn menu(report: &mut Report) {
 }
 
 /// Draws the menu until START is taken, or nothing was pressed for `idle` frames.
-fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option<(Choice, Power)> {
+fn show(
+    report: &mut Report,
+    front: &mut front::Front,
+    idle: &mut u32,
+    (source, loaded, kept): (&str, &str, &mut Option<Player>),
+) -> Option<(Choice, Power)> {
     let mut screen = gu::Gpu::new();
     screen.vsync = true;
     // The chip draws one picture while the next is laid out, unless `quick.txt` asks otherwise.
     screen.deferred = !has_word("onelist");
     screen.flush();
+    // A race got back what the film took.
+    let mut film = front.film_at().and_then(|at| {
+        let before = free().1;
+        let film = film::Film::start(source, at, kept.take())
+            .map_err(|why| no_film(report, &why))
+            .ok();
+        if film.is_some() {
+            report.say(format!(
+                "film started: {before} B free before it, {} B with it",
+                free().1
+            ));
+        }
+        film
+    });
     let mut input = Input::default();
     let mut held = pad().buttons;
     let mut frame = 0_u32;
@@ -220,9 +245,14 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
         if frame.is_multiple_of(30) {
             music::play_menu(front.options().audio.music_volume);
         }
-        present(&mut screen, front);
+        present(&mut screen, front, &mut film, report);
         if frame == MEASURED {
-            say_rate(report, now().wrapping_sub(began));
+            let rate = say_rate(report, now().wrapping_sub(began));
+            // One visit's figures, read off the card after a start from it.
+            if front.film_at().is_some() {
+                let figures = film.as_ref().map(film::Film::figures).unwrap_or_default();
+                film_report(&[loaded.into(), rate, figures, music::figures()]);
+            }
         }
         if front.opening() {
             // The load that follows draws nothing, so this picture must be up first.
@@ -232,8 +262,16 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
     if picked.is_some() {
         // The load takes seconds and draws nothing: the page stays up with this on it.
         front.say_loading();
-        present(&mut screen, front);
+        present(&mut screen, front, &mut film, report);
     }
+    if let Some(film) = film.take() {
+        let line = film.stop(kept);
+        crate::oag_trim_heap();
+        report.say(line.clone());
+        film_report(&[line, music::figures()]);
+        report.say(format!("film stopped: {} B free without it", free().1));
+    }
+    front.set_film(false);
     front.drop_craft(&mut screen);
     // The GE is done with the menu's pages before they are let go.
     screen.reset_buffers();
@@ -243,14 +281,32 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
 /// The pictures of a menu visit that are timed: ten seconds at the screen's rate.
 const MEASURED: u32 = 600;
 
-fn say_rate(report: &mut Report, microseconds: u32) {
+fn say_rate(report: &mut Report, microseconds: u32) -> String {
     let tenths = u64::from(MEASURED) * 10_000_000 / u64::from(microseconds.max(1));
-    report.say(format!(
+    let line = format!(
         "menu: {MEASURED} pictures in {} ms, {}.{} a second",
         microseconds / 1000,
         tenths / 10,
         tenths % 10
-    ));
+    );
+    report.say(line.clone());
+    report.save();
+    line
+}
+
+/// The one line a player gets where the menu keeps the still.
+fn no_film(report: &mut Report, why: &str) {
+    let line = format!("no menu film: {why}");
+    report.say(line.clone());
+    film_report(&[line]);
+}
+
+/// The film's figures, in `result-menu.txt`.
+fn film_report(lines: &[String]) {
+    let mut report = Report::appending(c"result-menu.txt");
+    for line in lines {
+        report.say(line.clone());
+    }
     report.save();
 }
 
@@ -262,9 +318,19 @@ fn tapped() -> CtrlButtons {
     CtrlButtons::from_bits_truncate(latch.ui_make)
 }
 
-fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
+fn present(
+    screen: &mut gu::Gpu,
+    front: &mut front::Front,
+    film: &mut Option<film::Film>,
+    report: &mut Report,
+) {
     front.load_cards(screen);
     front.load_craft(screen);
+    let playing = film.as_mut().map(film::Film::tick);
+    if let Some(Err(why)) = &playing {
+        no_film(report, why);
+    }
+    front.set_film(matches!(playing, Some(Ok(true))));
     screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
     front.draw();
     front.draw_craft(screen);
@@ -274,6 +340,9 @@ fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
     } else {
         screen.end_frame();
         screen.show(true);
+    }
+    if let Some(film) = film {
+        film.submitted();
     }
 }
 

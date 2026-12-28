@@ -159,6 +159,41 @@ press made while something loads is not lost. After 600 pictures of a visit the 
 `menu: 600 pictures in N ms, P a second`; `front onelist` in `quick.txt` draws with one list,
 for comparison.
 
+### The menu film
+
+Pulse's menus sit on `Data\Movies\Backdrop.PMF`, H.264 at 480x272 and 29.97 pictures a
+second. The port plays it through the firmware's decoder (`sceMpeg`, modules `AvCodec` and
+`AvMpegBase`; `race/src/film.rs`). Pure authors no film. A title's `menu_backdrop` names it.
+
+- A thread of its own, below the main thread (priority 33) and so below the music's decoder
+  and the mixer, reads the film from the image and decodes into three 16-bit pictures. It
+  writes only one that neither is the newest, nor is sampled by the display list being built
+  or by the one queued. A decode that falls behind shows fewer pictures; no page waits for it.
+- The still stays until the first picture is out. The draw list's `Draw::Video` is drawn by
+  the port as 32-texel strips; the quads that lie under it are left out.
+- Every call into the video firmware is the film thread's, from the modules' load to their
+  unload, so no page waits in one. A thread silent for 3 s of menu pages, or without a first
+  picture after 10 s, is given up: the still comes back and one line says why, with the step
+  it was in. Such a thread keeps its memory and module, and no other film starts.
+- A race gets back what the film took: the thread unloads `AvMpegBase` and is joined (2 s at
+  most), and the memory is freed. `AvCodec` stays for the music.
+- **The one difference from the desktop:** back from a race the film resumes at the key
+  picture at or before the place kept, visibly, rather than at the place itself. The
+  film has five key pictures and no entry map (`docs/formats/pmf.md`, "Starting a film part
+  way"), and reaching the exact picture would decode up to 63 pictures unseen at menu start.
+- Over PSPLINK, or where anything fails, the still stays and `result-menu.txt` says why. HOME
+  leaves the thread running, as it does the music's.
+
+It plays in the emulator and is not yet timed on a real PSP. After 600 pictures of a menu
+visit, and again on leaving it, `result-menu.txt` gets the menu load time, the menu's pictures
+a second, `film: read, key pictures, first picture, decoded, shown, skipped, decode mean,
+worst` and the music's underruns.
+
+A separate thread does not cover a firmware call that hangs holding a kernel, module manager,
+card or Media Engine lock, which could still stall the music or the card, nor a crash inside
+the decoder. The test words `filmhangload`, `filmhangdecode` and `filmslow` inject a load that
+never returns, a decode that never returns and 200 ms a picture.
+
 ### `psp` in `std`'s own lists, from a clean toolchain
 
 Needs: `rustup toolchain install nightly-2026-10-08 -c rust-src`, `cargo-psp` as above, and

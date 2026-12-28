@@ -150,8 +150,12 @@ pub(crate) struct MenuStage {
     /// movie, and putting it here makes that structural instead of remembered.
     /// **It is usually not this stage's own player**: coming out of the boot
     /// sequence it is the one `Show Logo` was running, moved across rather than
-    /// rebuilt, so the loop never restarts on the handoff. See
-    /// [`menu_playhead`].
+    /// rebuilt, so the loop never restarts on the handoff
+    /// ([`frontend::Frontend::take_backdrop`]). Coming back from a race it is the one put aside
+    /// with the picture it was drawing ([`Session::keep_menu_backdrop`]), as nothing advances
+    /// the movie or takes a frame while a race is on screen or parked under the pause menu.
+    /// What the original does with the loop's phase across a race is not measured. See
+    /// [`frontend::Player::carried_loop`].
     pub(crate) backdrop: Option<Backdrop>,
     /// The style's animated backdrop, when this source has one - the model,
     /// ticked here off the same fixed step the movie is; its GPU side is in
@@ -184,9 +188,8 @@ pub(crate) struct Backdrop {
     /// used to start `None` on every path, and the one to three frames of
     /// menu-on-black that produced were the flicker on the START press. **It
     /// also starts `Some` on the `escape` -> menus path now**: the playhead
-    /// still restarts there deliberately - see [`menu_playhead`], which is
-    /// where that judgement call is argued - but the picture does not have to,
-    /// and carrying it is what [`Backdrop::held`] is for.
+    /// restarts nothing there ([`frontend::Player::carried_loop`]), and carrying the picture
+    /// is what [`Backdrop::held`] is for.
     pub(crate) shown: Option<usize>,
     /// The picture behind [`Self::shown`], kept past the moment it was taken
     /// from the feed - the same reason `FrontendStage::held_backdrop` exists,
@@ -195,43 +198,6 @@ pub(crate) struct Backdrop {
     /// the ring by the time a race ends and `Session::open_menus` wants to seed
     /// the next `MenuStage` with it.
     pub(crate) held: Option<HeldFrame>,
-}
-
-/// The playhead the menus open on: the one already running, when there is one.
-///
-/// # Coming out of the boot sequence, there always is
-///
-/// `Show Logo` and the menus are two screens in front of **one** playback of
-/// `Data\Movies\Backdrop`, not two playbacks of it: `Show Logo` is a child of
-/// the `FE Screen` that owns the movie, so on hardware pressing START changes
-/// which widgets are drawn over a loop that never stops. Building a
-/// [`frontend::Player`] here instead put the picture back at frame zero on that
-/// press, which is the jump a player who has run the original reported. So the
-/// front end hands its playhead over - see
-/// [`frontend::Frontend::take_backdrop`] - and this passes it straight through,
-/// unmodified and un-rewound. There is one [`movie::Feed`] for the whole
-/// session already, so nothing else has to move.
-///
-/// # Leaving a race goes on where it stopped
-///
-/// A race replaces the menu stage, and nothing advances the movie or takes a
-/// frame from the feed while it is on screen or parked under the pause menu
-/// ([`MenuStage::tick`], [`MenuStage::render`]). So the playhead is put aside
-/// with the picture it was drawing ([`Session::keep_menu_backdrop`]) and the
-/// next menu stage goes on from the same frame, without restarting the feed.
-/// What the original does with the loop's phase across a race is not measured.
-pub(crate) fn menu_playhead(
-    carried: Option<frontend::Player>,
-    frames: usize,
-    frame_rate: (u64, u64),
-) -> frontend::Player {
-    carried.unwrap_or_else(|| {
-        // `repeat`, which is the whole difference between this movie and the
-        // intro: `FE Screen` sits under it for as long as a player is in the
-        // menus, so it wraps rather than finishing on its last frame. See
-        // `frontend::Player`.
-        frontend::Player::new(frames, true, frame_rate)
-    })
 }
 
 impl MenuStage {
