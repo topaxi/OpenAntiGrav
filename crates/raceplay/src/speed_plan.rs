@@ -615,6 +615,7 @@ impl RaceSim {
         flown_by: Option<oag_physics::Handling>,
         f: impl FnOnce(&oag_ai::plan::Course<'_, CollisionWorld>, &oag_ai::plan::Craft) -> T,
     ) -> T {
+        let planned = sim.collision.for_plans();
         let sample_at = |index: usize| {
             (!order.is_empty())
                 .then(|| order[index % order.len()] as usize)
@@ -641,7 +642,7 @@ impl RaceSim {
         let handling = ship.handling;
         let reset =
             |state: &oag_physics::ShipState, env: &Environment, before: oag_core::math::Vec3| {
-                oag_physics::reset::contact(state, &handling, env, &sim.collision, before).is_some()
+                oag_physics::reset::contact(state, &handling, env, &planned, before).is_some()
                     || sim.upside_down_too_long(state)
             };
         // `Race::pad_sweep` and `Race::test_speedup_pads` without their
@@ -670,7 +671,7 @@ impl RaceSim {
         let course = oag_ai::plan::Course {
             line,
             samples: &samples,
-            raycaster: &sim.collision,
+            raycaster: &planned,
             env: Environment {
                 class_gravity_scale: sim.class_gravity_scale,
                 class_gravity_term: sim.class_gravity_term,

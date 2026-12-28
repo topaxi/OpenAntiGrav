@@ -206,6 +206,7 @@ pub mod flow;
 pub mod front;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
+mod movers;
 mod pinned;
 #[cfg(feature = "fx")]
 pub mod port_arming;

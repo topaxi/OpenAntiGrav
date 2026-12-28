@@ -24,6 +24,7 @@ pub(crate) fn moving() -> Track {
             repeat: Repeat::Clamp,
             on: Some("test.gate/open".into()),
             on_value: Some(2.0),
+            moves_collision: false,
             channels: vec![
                 Channel {
                     target: Target::Mesh(1),
@@ -47,6 +48,7 @@ pub(crate) fn moving() -> Track {
             name: "day".into(),
             repeat: Repeat::Loop,
             on_value: None,
+            moves_collision: false,
             on: None,
             channels: vec![Channel {
                 target: Target::Sun,

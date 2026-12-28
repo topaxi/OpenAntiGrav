@@ -170,6 +170,7 @@ pub(super) fn animation(mover: &Mover, channels: Vec<Channel>) -> Animation {
         channels,
         on: mover.on.clone(),
         on_value: mover.on_value,
+        moves_collision: true,
     }
 }
 

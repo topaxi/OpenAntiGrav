@@ -837,6 +837,29 @@ impl CollisionWorld {
         }
     }
 
+    /// The parts that move, in collider order.
+    #[cfg(feature = "moving-parts")]
+    #[must_use]
+    pub fn parts(&self) -> &[moving::Part] {
+        self.moving.as_ref().map_or(&[], |moving| moving.parts())
+    }
+
+    /// This world without its moving walls and with its moving floors as they start, whatever the
+    /// tick: what a driver's line and speed are planned on.
+    #[must_use]
+    pub fn for_plans(&self) -> Self {
+        let still = Self {
+            fixed: Arc::clone(&self.fixed),
+            #[cfg(feature = "moving-parts")]
+            moving: None,
+        };
+        #[cfg(feature = "moving-parts")]
+        if let Some(moving) = &self.moving {
+            return still.with_parts(moving.floors());
+        }
+        still
+    }
+
     /// Hands `each` the triangles of the parts that may meet `bounds`, where they stand now.
     pub fn moving_triangles(&self, bounds: &Aabb, each: impl FnMut(Surface, [Vec3; 3])) {
         #[cfg(feature = "moving-parts")]

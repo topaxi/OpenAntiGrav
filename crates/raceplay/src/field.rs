@@ -880,6 +880,12 @@ impl Race {
                 controls.thrust = controls.thrust.min(AWAY_THRUST);
             }
 
+            let held = self.core.sim.hold_for_a_gate(slot, &mut controls);
+            if held {
+                // The original driver's lane snap moves the craft on along its lane.
+                rail = None;
+            }
+
             // The pads, measured from where the craft starts the tick, exactly as
             // slot 0's are. Both classes: a speed pad boosts an opponent and a
             // weapon pad hands it a pickup.
@@ -1075,6 +1081,9 @@ impl Race {
             let last_good = self.core.sim.sample_index_for(slot, index);
             self.core.sim.respawn_cooldown[slot] =
                 self.core.sim.respawn_cooldown[slot].saturating_sub(1);
+            if self.take_the_caught_away(slot, &evaluated.wall, last_good) {
+                continue;
+            }
             // Unconditionally, and before the `||` could skip it: **both** dwell
             // counters have to see every tick or a craft banks time it never
             // spent away. Two `let`s rather than two terms of the `if`, because

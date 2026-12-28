@@ -6,7 +6,7 @@
 //! The sun turns through [`SunTurn`]. The clock is the scene's animation clock
 //! (the race tick, or `--anim-seconds`), never the wall clock.
 
-use oag_mesh::mesh::{AnimNode, KeyTrack, Keyed, Model, Motion, NODE_ANIM_LIMIT};
+use oag_mesh::mesh::{AnimNode, Cue, KeyTrack, Keyed, Model, Motion, NODE_ANIM_LIMIT, Start};
 use oag_trackfile::art::Art;
 use oag_trackfile::art::motion::{Interpolation, Keys, Repeat, Target, Trs};
 use oag_vex::vex;
@@ -25,14 +25,20 @@ fn keyed(art: &Art, target: Target, rest: Trs) -> Option<Keyed> {
     let mut any = false;
     for anim in &art.animations {
         let period = anim.duration();
-        let clamp = anim.repeat == Repeat::Clamp;
+        // The race's clock is inside one round already, and ends one on its last key.
+        let clamp = anim.repeat == Repeat::Clamp || anim.moves_collision;
         for ch in anim.channels.iter().filter(|c| c.target == target) {
             any = true;
-            if let Some(channel) = &anim.on {
-                out.on = Some(oag_mesh::mesh::Start {
+            if anim.moves_collision {
+                out.on = Some(Cue::Mover {
+                    animation: oag_ext_abi::channel_key(&anim.name),
+                    alone: (anim.on.is_none() && anim.repeat == Repeat::Loop).then_some(period),
+                });
+            } else if let Some(channel) = &anim.on {
+                out.on = Some(Cue::Channel(Start {
                     channel: oag_ext_abi::channel_key(channel),
                     value: anim.on_value,
-                });
+                }));
             }
             let step = ch.interpolation == Interpolation::Step;
             let times = ch.times.clone();

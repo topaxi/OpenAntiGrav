@@ -61,8 +61,36 @@ impl Part {
         self
     }
 
-    /// Ticks into the motion at `tick`.
-    fn elapsed(&self, tick: u64, starts: &[Option<u64>]) -> u64 {
+    /// How it moves.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Its triangles, in its own space.
+    #[must_use]
+    pub fn soup(&self) -> &TriangleSoup {
+        &self.soup
+    }
+
+    /// The box round it `elapsed` ticks into its motion, in the world.
+    #[must_use]
+    pub fn bounds_at(&self, elapsed: u64) -> Aabb {
+        bounds(&self.soup, &self.path.place(elapsed))
+    }
+
+    /// What `ray` meets of it `elapsed` ticks into its motion.
+    #[must_use]
+    pub fn raycast_at(&self, elapsed: u64, ray: Ray) -> Option<RaycastHit> {
+        let place = self.path.place(elapsed);
+        let hit = self.soup.raycast(inside(&ray, &place), None, true)?;
+        Some(outside(&hit, &ray, &place))
+    }
+
+    /// Ticks into the motion at `tick`, `starts` as [`super::CollisionWorld::move_parts_to`]
+    /// takes them.
+    #[must_use]
+    pub fn elapsed(&self, tick: u64, starts: &[Option<u64>]) -> u64 {
         match self.start {
             Start::Clock => tick,
             Start::Trigger(index) => match starts.get(index) {
@@ -124,6 +152,19 @@ impl Moving {
         };
         moving.move_to(0, &[]);
         moving
+    }
+
+    pub(super) fn parts(&self) -> &[Part] {
+        &self.parts
+    }
+
+    /// The parts of these that are no wall, at tick 0.
+    pub(super) fn floors(&self) -> Vec<Part> {
+        let floors = self
+            .parts
+            .iter()
+            .filter(|p| p.soup.surface != Surface::Wall);
+        floors.cloned().collect()
     }
 
     pub(super) fn move_to(&mut self, tick: u64, starts: &[Option<u64>]) {

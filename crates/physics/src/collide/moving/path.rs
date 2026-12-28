@@ -101,14 +101,32 @@ impl Path {
         }
     }
 
-    /// Where the part stands `elapsed` ticks after its start.
+    /// The animation's length in ticks.
     #[must_use]
-    pub fn place(&self, elapsed: u64) -> Place {
-        let phase = if self.keys.repeats {
+    pub fn ticks(&self) -> u64 {
+        self.ticks
+    }
+
+    /// Whether it starts again at its end.
+    #[must_use]
+    pub fn repeats(&self) -> bool {
+        self.keys.repeats
+    }
+
+    /// The tick of the animation it is at `elapsed` ticks after its start.
+    #[must_use]
+    pub fn phase(&self, elapsed: u64) -> u64 {
+        if self.keys.repeats {
             elapsed % self.ticks
         } else {
             elapsed.min(self.ticks)
-        };
+        }
+    }
+
+    /// Where the part stands `elapsed` ticks after its start.
+    #[must_use]
+    pub fn place(&self, elapsed: u64) -> Place {
+        let phase = self.phase(elapsed);
         // The share of the length, not the ticks' own seconds: a length that is no whole number
         // of ticks still ends on its last key.
         let seconds = phase as f32 / self.ticks as f32 * self.keys.seconds;

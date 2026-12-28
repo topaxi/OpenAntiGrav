@@ -122,6 +122,8 @@ pub struct RaceSim {
     /// The seat [`Self::run_stats`] counts, [`super::Race::set_seat`]'s. `None`: the primary.
     pub(crate) recorder: Option<usize>,
     pub(super) collision: CollisionWorld,
+    /// What moves on the circuit, and when what is triggered started.
+    pub(super) movers: crate::movers::Movers,
     pub(super) spline: Arc<Spline>,
     /// The authored racing line, as the opponents' drivers want it.
     ///
@@ -921,6 +923,7 @@ impl RaceSim {
             }
         }
         Arc::ptr_eq(self.collision.fixed(), other.collision.fixed())
+            && self.movers.shares_constant_half_with(&other.movers)
             && Arc::ptr_eq(&self.spline, &other.spline)
             && Arc::ptr_eq(&self.racing_line, &other.racing_line)
             && Arc::ptr_eq(&self.ai_order, &other.ai_order)

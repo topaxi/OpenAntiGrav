@@ -21,6 +21,8 @@ pub(super) struct Inputs {
     pub start_position: Option<StartPosition>,
     pub nodes: Vec<CollisionNode>,
     pub collision: CollisionWorld,
+    /// What moves of it.
+    pub movers: crate::movers::Movers,
     /// The floor triangles a craft tows its spray over: `crate::water_tail`.
     pub water: Vec<[[f32; 3]; 3]>,
     pub speedup_pads: Vec<PadVolume>,
@@ -270,6 +272,7 @@ pub(super) fn resolve(
         start_position,
         nodes,
         collision,
+        movers: crate::movers::Movers::default(),
         water,
         speedup_pads,
         weapon_pads,
@@ -292,7 +295,7 @@ fn foreign(
     craft_title: &'static oag_title::Title,
     report: &mut Vec<String>,
 ) -> Result<Inputs> {
-    let (f, lines) = crate::foreign::read_any(path)?;
+    let (mut f, lines) = crate::foreign::read_for_a_race(path)?;
     crate::foreign::check_host(&f, title)
         .and_then(|()| crate::foreign::check_titles(&f, craft_title))
         .map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
@@ -320,7 +323,7 @@ fn foreign(
             title.name
         ));
     }
-    let collision = collision_world(&f.nodes);
+    let (collision, movers) = crate::movers::Movers::take(&mut f);
     report.push(format!(
         "{} collision node(s) -> {} collider(s), {} triangle(s)",
         f.nodes.len(),
@@ -341,6 +344,7 @@ fn foreign(
         start_position: Some(f.start),
         nodes: f.nodes,
         collision,
+        movers,
         water: Vec::new(),
         speedup_pads: f.speedup_pads,
         weapon_pads: f.weapon_pads,

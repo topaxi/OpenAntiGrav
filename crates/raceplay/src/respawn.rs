@@ -39,6 +39,9 @@ pub enum RespawnCause {
     /// or a corner under its floor (`Cage_ResolveCraft`, `0x08831aa4`, returning
     /// `2` to `Ship_SetState(3)` at `0x08842394`). The original's own.
     Cage,
+    /// A part of the track that moves left the craft no room
+    /// (`docs/physics/moving-collision.md`, "In a race").
+    Caught,
     /// The craft was wrecked and is being brought back by the destroyed-craft
     /// pass, not rescued from anywhere: a shield running out is not a fall.
     Destroyed,
@@ -91,6 +94,7 @@ impl RespawnCause {
             Self::Airborne => "airborne",
             Self::Distance => "distance",
             Self::Cage => "cage",
+            Self::Caught => "caught",
             Self::Destroyed => "wrecked",
         }
     }
@@ -117,7 +121,7 @@ impl RaceSim {
     /// caller that skipped it while a cooldown ran would let a craft bank
     /// dwell it never spent.
     pub(super) fn beneath_too_long(&mut self, slot: usize) -> bool {
-        let under = self.beneath_the_line(slot);
+        let under = self.beneath_the_line(slot) && !self.on_a_moving_floor(slot);
         let ship = &self.world.ships[slot];
         let outside = self
             .line_of(slot)
@@ -326,7 +330,7 @@ impl RaceSim {
                 .position
                 .distance_squared(sample)
                 > units * units
-        });
+        }) && !self.on_a_moving_floor(slot);
         self.distant_ticks[slot] = if far {
             self.distant_ticks[slot].saturating_add(1)
         } else {
@@ -382,6 +386,14 @@ impl Race {
         let ship = &self.core.sim.world.ships[slot];
         let height = rig_spawn_height(&ship.handling, None, &ship.physics.hover_rig);
         let pose = Pose::from_sample(sample, lateral, height);
+        // Never into something that moves there: the oldest crumb is clear of all of it.
+        if self.core.sim.in_the_way(pose.position) {
+            let crumb = self.core.sim.breadcrumbs[slot].take_oldest();
+            let clear = crate::breadcrumbs::relocate(&self.core.sim.spline, crumb, 0.0);
+            let pose = clear.map_or(pose, |clear| clear.pose);
+            self.put_back(slot, pose, Vec3::ZERO);
+            return;
+        }
         self.put_back(slot, pose, Vec3::ZERO);
     }
 
@@ -464,6 +476,11 @@ impl RaceSim {
     /// `flags` is the spline record the craft was located on this tick, `None`
     /// on a track with nothing to locate on.
     pub(super) fn lay_crumb(&mut self, slot: usize, flags: Option<u8>) {
+        let flags = if self.no_place_for_a_crumb(slot) {
+            Some(crate::breadcrumbs::NO_CRUMB_FLAG)
+        } else {
+            flags
+        };
         let physics = &self.world.ships[slot].physics;
         self.breadcrumbs[slot].lay(
             physics.body.position,

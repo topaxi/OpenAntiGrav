@@ -88,6 +88,7 @@ fn moving() -> Track {
         repeat: Repeat::Loop,
         on: None,
         on_value: None,
+        moves_collision: true,
         channels: vec![Channel {
             target: Target::Mesh(1),
             interpolation: Interpolation::Linear,

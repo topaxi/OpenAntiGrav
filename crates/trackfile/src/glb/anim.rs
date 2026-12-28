@@ -261,6 +261,7 @@ pub(super) fn read(
             channels,
             on,
             on_value,
+            moves_collision: !parts.is_empty(),
         };
         if !parts.is_empty() {
             movers.push(moving::mover(&animation, parts));

@@ -8,8 +8,8 @@
 //!
 //! A trigger needs no module to raise its channel: [`Beacons`] tests the track's emitting
 //! triggers whether or not a module runs, and [`Extensions::fired`] keeps when each
-//! channel last fired for the view's animations (`oag_on`). That log is an output, never
-//! hashed.
+//! channel last fired, for the view's animations (`oag_on`) and, within the tick, for the moving
+//! collision's starts (`crate::movers`), which are state. The log is an output, never hashed.
 
 use std::sync::Arc;
 
@@ -85,7 +85,6 @@ impl Beacons {
     }
 
     /// Where each slot is among the beacons: what decides the next entry, so state.
-    #[cfg(feature = "extensions")]
     pub(super) fn hash_into(&self, hasher: &mut oag_core::hash::StateHasher) {
         for mask in self.inside {
             hasher.write_u64(mask);
@@ -198,6 +197,24 @@ impl super::Extensions {
             .filter(|(c, v, _)| *c == channel && value.is_none_or(|want| *v == want))
             .map(|(_, _, tick)| *tick)
             .max()
+    }
+
+    /// Where every craft is among the triggers, for the state's hash on a circuit where one
+    /// starts something. A race with a module has it in the modules' own part too.
+    pub(crate) fn hash_beacons(&self, hasher: &mut oag_core::hash::StateHasher) {
+        self.beacons.hash_into(hasher);
+    }
+
+    /// Which triggers each slot is inside, a bit each.
+    pub(crate) fn inside_beacons(&self) -> [u64; oag_gameplay::MAX_SHIPS] {
+        self.beacons.inside
+    }
+
+    /// Takes another machine's [`Self::inside_beacons`] at the end of the tick before `tick`, and
+    /// forgets what this one fired since.
+    pub(crate) fn adopt_beacons(&mut self, inside: [u64; oag_gameplay::MAX_SHIPS], tick: u64) {
+        self.beacons.inside = inside;
+        self.fired.retain(|&(_, _, at)| at < tick);
     }
 
     /// Notes that `channel` fired with `value` at `tick`. The log holds at most

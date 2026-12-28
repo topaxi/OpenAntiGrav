@@ -387,6 +387,7 @@ impl RaceSim {
         let routes = &self.routes;
         let offered = |r: &RouteLine| original || r.plan.is_some();
         let preferred = self.extensions.preferred_route(slot);
+        let past_a_gate = self.way_past_a_shut_gate(slot, original);
         let driver = &mut self.world.ships[slot].driver;
         let mut branching = driver.branching;
         let index = driver.index as usize;
@@ -419,12 +420,18 @@ impl RaceSim {
                     branching.visits = visits;
                     branching.pending = chosen.map_or(0, |k| u16::try_from(k + 1).unwrap_or(0));
                 }
+                // A gate shut on the way drawn, and another way open and sooner: the draw
+                // is changed for good, so that it stands when the gate opens after all.
+                if let Some(way) = past_a_gate {
+                    branching.pending = way;
+                }
                 // The coin is thrown on entering the pre-fork path; the driver
                 // moves onto the route's line only within `SWITCH_SAMPLES` of
                 // the split, so the shared stretch is driven on the ring's line
                 // and plan. A preference held then wins over the coin's draw, which
                 // is still made above, so the coin's stream does not move.
-                let take = preferred.unwrap_or(branching.pending);
+                let take =
+                    (preferred.filter(|_| past_a_gate.is_none())).unwrap_or(branching.pending);
                 if let Some(k) = take.checked_sub(1).map(usize::from)
                     && let Some(r) = routes.get(k)
                 {

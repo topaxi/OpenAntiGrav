@@ -147,6 +147,7 @@ impl Race {
             ship.physics.released = released;
             ship.physics.four_corner = four_corner;
         }
+        self.core.sim.move_parts();
         self.core.sim.set_wrong_way_kill();
         self.core.sim.set_hover_caps();
         self.core.sim.note_grid_slots();
@@ -159,6 +160,7 @@ impl Race {
         // today; a second `Local` or `Remote` slot is stepped the same way and
         // an AI slot never is. Controls first, all of them, so a slot's
         // autopilot reads the field as the tick found it.
+        self.core.sim.watch_the_gates();
         let mut controls = [oag_physics::ShipControls::default(); MAX_PLAYERS];
         for (slot, slot_controls) in controls.iter_mut().enumerate() {
             if self.core.sim.world.person_flown(slot) {
@@ -438,6 +440,7 @@ impl Race {
             self.view.advance_destroy_camera(&self.core);
         }
 
+        self.core.sim.start_movers();
         self.core.sim.world.tick += 1;
 
         self.core.sim.follow_fallen_craft(&airborne);

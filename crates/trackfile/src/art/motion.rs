@@ -28,6 +28,9 @@ pub struct Animation {
     /// `oag_on_value`: with `on`, start only on an event carrying exactly this value.
     /// `None` starts on any value. Meaningless without `on`.
     pub on_value: Option<f32>,
+    /// Whether it moves colliders too ([`crate::moving::Mover`], by its name), so that the race
+    /// and not the picture says where it is.
+    pub moves_collision: bool,
 }
 
 impl Animation {

@@ -1,0 +1,525 @@
+//! Opponents and what moves across their road: they see a gate shut by the time they would be
+//! there, slow down so that they arrive as it opens, or take another way round that is open and
+//! sooner (`docs/gameplay/ai.md`, "At a gate that is shut").
+//!
+//! **Ours**: no original moves collision. A driver knows what somebody who has raced the circuit
+//! before knows, when each thing is where, and brakes with its own craft: this only ever takes
+//! throttle away and puts airbrakes on.
+
+use oag_ai::Line;
+use oag_core::math::Vec3;
+use oag_physics::collide::moving::Part;
+use oag_physics::collide::{Aabb, Raycaster};
+use oag_physics::{CollisionWorld, Ray, ShipControls, Surface};
+
+use super::on::with_room;
+use crate::RaceSim;
+use crate::routes::RouteLine;
+
+/// Ticks from one look at a part to the next. **Chosen**: a tenth of a second.
+const STEP: u64 = 6;
+/// Line samples from one look along the road to the next, about 6 units. **Chosen.**
+const STRIDE: usize = 4;
+/// How far across the line, and over it, the road has to be free. **Chosen**: a hull and a bit.
+const ACROSS: [f32; 3] = [-4.0, 0.0, 4.0];
+const OVER: [f32; 2] = [0.0, 2.0];
+/// How far over and under the line its floor is looked for.
+const FLOOR_OVER: f32 = 3.0;
+const FLOOR_UNDER: f32 = 9.0;
+/// How far before a gate a craft stops, in world units. **Chosen.**
+const BEFORE: f32 = 22.0;
+/// Ticks a gate has to be open for before a craft gets there and after it has gone. **Chosen.**
+const EARLY: u64 = 12;
+const LATE: u64 = 18;
+/// What a driver counts on its airbrakes for, in units a second squared. **Chosen.**
+const BRAKES: f32 = 45.0;
+/// How far a craft keeps from the one that waits before it, and how near its lane it has to be.
+/// **Chosen.**
+const QUEUE: f32 = 24.0;
+const LANE: f32 = 9.0;
+/// The slowest a driver counts on being at a gate it goes for, in units a second. **Chosen.**
+const PASSING: f32 = 60.0;
+/// How near to its fork, in line samples, a driver still changes its mind: about 330 units.
+/// **Chosen**: at the nose it would be steered into the wall between the two.
+const NOSE: usize = 220;
+/// How many ticks sooner another way has to be. **Chosen.**
+const SOONER: f32 = 45.0;
+
+/// The gates on each line a driver may follow: the ring's first, then the routes' in order.
+#[derive(Debug, Default)]
+pub(crate) struct Gates(Vec<OnLine>);
+
+/// The gates of one line.
+#[derive(Debug)]
+struct OnLine {
+    /// How far each sample is along the line.
+    along: Vec<f32>,
+    /// The line's length.
+    length: f32,
+    gates: Vec<Gate>,
+}
+
+/// A stretch of a line that a part takes away at times.
+#[derive(Debug)]
+struct Gate {
+    /// The part, in the collision world's order.
+    part: usize,
+    /// The first sample of the stretch and the one after its last, both on the line.
+    from: usize,
+    to: usize,
+    /// Whether it is shut, for each [`STEP`] of the part's animation.
+    shut: Vec<bool>,
+}
+
+/// How fast each craft may go for the gate it is coming to: `None` as it likes.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Held([Option<f32>; oag_gameplay::MAX_SHIPS]);
+
+impl Held {
+    /// How fast craft `slot` may go.
+    pub(crate) fn of(&self, slot: usize) -> Option<f32> {
+        self.0[slot]
+    }
+}
+
+/// A craft on its way to a gate.
+#[derive(Clone, Copy)]
+struct Coming {
+    slot: usize,
+    part: usize,
+    /// How far the gate is, along the craft's line.
+    distance: f32,
+    speed: f32,
+    position: Vec3,
+    forward: Vec3,
+    /// How fast it may go, where something holds it up.
+    ceiling: Option<f32>,
+}
+
+impl Gates {
+    /// Looks along every line for what moves across it.
+    pub(super) fn on(
+        collision: &CollisionWorld,
+        ways: &[Aabb],
+        ring: &Line,
+        routes: &[RouteLine],
+    ) -> Self {
+        if ways.is_empty() {
+            return Self::default();
+        }
+        let lines = std::iter::once(ring).chain(routes.iter().map(|route| &route.line));
+        Self(
+            lines
+                .map(|line| OnLine::of(collision, ways, line))
+                .collect(),
+        )
+    }
+
+    #[cfg(test)]
+    pub(crate) fn brief(&self) -> Vec<Vec<(usize, usize)>> {
+        let of = |line: &OnLine| line.gates.iter().map(|gate| (gate.from, gate.to)).collect();
+        self.0.iter().map(of).collect()
+    }
+
+    fn any(&self) -> bool {
+        self.0.iter().any(|line| !line.gates.is_empty())
+    }
+}
+
+impl OnLine {
+    fn of(collision: &CollisionWorld, ways: &[Aabb], line: &Line) -> Self {
+        let mut along = Vec::with_capacity(line.len());
+        let mut length = 0.0;
+        for index in 0..line.len() {
+            along.push(length);
+            length += line
+                .point(index)
+                .distance(line.point((index + 1) % line.len()));
+        }
+        let mut gates = Vec::new();
+        for (index, (part, way)) in collision.parts().iter().zip(ways).enumerate() {
+            let way = with_room(way);
+            let inside = |at: usize| {
+                let point = line.point(at % line.len());
+                way.overlaps(&Aabb::from_segment(point, point))
+            };
+            for (from, to) in runs(line.len(), inside) {
+                gates.extend(Gate::on(collision, part, index, line, from, to));
+            }
+        }
+        Self {
+            along,
+            length,
+            gates,
+        }
+    }
+
+    /// How far it is along the line from one sample on to another.
+    fn ahead(&self, from: usize, to: usize) -> f32 {
+        let way = self.along[to % self.along.len()] - self.along[from % self.along.len()];
+        if way < 0.0 { way + self.length } else { way }
+    }
+}
+
+/// The stretches of a ring of `length` samples where `inside` holds, each as its first sample and
+/// the one after its last, which may lie past the end.
+fn runs(length: usize, inside: impl Fn(usize) -> bool) -> Vec<(usize, usize)> {
+    let Some(outside) = (0..length).find(|&at| !inside(at)) else {
+        return Vec::new();
+    };
+    let mut runs = Vec::new();
+    let mut from = None;
+    for at in outside..=outside + length {
+        match (from, inside(at)) {
+            (None, true) => from = Some(at),
+            (Some(start), false) => {
+                runs.push((start, at));
+                from = None;
+            }
+            _ => {}
+        }
+    }
+    runs
+}
+
+impl Gate {
+    /// The gate `part` is on the stretch from `from` to `to`; `None` where it never takes the
+    /// road away.
+    fn on(
+        collision: &CollisionWorld,
+        part: &Part,
+        index: usize,
+        line: &Line,
+        from: usize,
+        to: usize,
+    ) -> Option<Self> {
+        let path = part.path();
+        let looks: Vec<u64> = (0..=path.ticks().div_ceil(STEP))
+            .map(|look| (look * STEP).min(path.ticks()))
+            .collect();
+        let places: Vec<usize> = (from..to).step_by(STRIDE).collect();
+        let point = |at: usize| line.point(at % line.len());
+        let up = |at: usize| {
+            let across = (line.corridor_at(at % line.len())).map_or(Vec3::X, |f| f.lateral);
+            let up = across.cross(point(at + 1) - point(at)).normalize_or_zero();
+            if up.y < 0.0 {
+                (-up, across)
+            } else {
+                (up, across)
+            }
+        };
+        // For each look, whether each place is taken.
+        let taken: Vec<Vec<bool>> = if part.soup().surface() == Surface::Wall {
+            looks
+                .iter()
+                .map(|&look| {
+                    let places = places.iter();
+                    places
+                        .map(|&at| {
+                            let (up, across) = up(at);
+                            let (here, there) = (point(at), point(at + STRIDE));
+                            let way = there - here;
+                            let length = way.length();
+                            ACROSS.iter().any(|&aside| {
+                                OVER.iter().any(|&over| {
+                                    let from = here + across * aside + up * over;
+                                    let ray = Ray::new(from, way / length.max(1e-3), length);
+                                    part.raycast_at(look, ray).is_some()
+                                })
+                            })
+                        })
+                        .collect()
+                })
+                .collect()
+        } else {
+            let under = |at: usize| {
+                let (up, _) = up(at);
+                Ray::new(point(at) + up * FLOOR_OVER, -up, FLOOR_OVER + FLOOR_UNDER)
+            };
+            // Only where the part is the floor at times and nothing else ever is.
+            let carried: Vec<bool> = places
+                .iter()
+                .map(|&at| {
+                    collision.fixed().raycast(under(at), None, false).is_none()
+                        && looks
+                            .iter()
+                            .any(|&look| part.raycast_at(look, under(at)).is_some())
+                })
+                .collect();
+            looks
+                .iter()
+                .map(|&look| {
+                    let places = places.iter().zip(&carried);
+                    places
+                        .map(|(&at, &carried)| {
+                            carried && part.raycast_at(look, under(at)).is_none()
+                        })
+                        .collect()
+                })
+                .collect()
+        };
+        let ever = |place: usize| taken.iter().any(|look| look[place]);
+        let first = (0..places.len()).find(|&place| ever(place))?;
+        let last = (0..places.len()).rfind(|&place| ever(place))?;
+        let shut: Vec<bool> = taken.iter().map(|look| look.contains(&true)).collect();
+        // A look before and after, since the part moves between two.
+        let shut = (0..shut.len())
+            .map(|look| shut[look.saturating_sub(1)..(look + 2).min(shut.len())].contains(&true))
+            .collect();
+        Some(Self {
+            part: index,
+            from: places[first] % line.len(),
+            to: (places[last] + STRIDE) % line.len(),
+            shut,
+        })
+    }
+
+    /// Whether it is shut at `tick`, as far as anybody can tell now.
+    fn shut(&self, part: &Part, starts: &[Option<u64>], tick: u64) -> bool {
+        let phase = part.path().phase(part.elapsed(tick, starts));
+        self.shut[(phase / STEP) as usize]
+    }
+
+    /// Whether it stays open from one tick to another.
+    fn open(&self, part: &Part, starts: &[Option<u64>], from: u64, to: u64) -> bool {
+        (from..=to.max(from))
+            .step_by(STEP as usize)
+            .chain([to.max(from)])
+            .all(|tick| !self.shut(part, starts, tick))
+    }
+
+    /// The first tick from `from` on at which it is open and stays so for `ticks`: `None` where
+    /// that never comes unless somebody starts it.
+    fn opens(&self, part: &Part, starts: &[Option<u64>], from: u64, ticks: u64) -> Option<u64> {
+        // One whole round shows everything there is to come.
+        let rounds = part.path().ticks() + ticks + STEP;
+        (from..=from + rounds)
+            .step_by(STEP as usize)
+            .find(|&tick| self.open(part, starts, tick, tick + ticks))
+    }
+}
+
+/// Ticks to go `distance` at `speed`.
+fn ticks(distance: f32, speed: f32) -> f32 {
+    distance / speed * oag_core::TickRate::DEFAULT.hz() as f32
+}
+
+/// The fastest a craft may be `distance` before the place it has to be at `speed`.
+fn braking(distance: f32, speed: f32) -> f32 {
+    (speed * speed + 2.0 * BRAKES * distance.max(0.0)).sqrt()
+}
+
+impl RaceSim {
+    /// Which gate each craft is coming to and how fast it may go for it, before anybody drives.
+    pub(crate) fn watch_the_gates(&mut self) {
+        self.movers.held = Held::default();
+        if !self.movers.gates.any() {
+            return;
+        }
+        let mut coming: Vec<Coming> = (0..usize::from(self.world.ship_count))
+            .filter_map(|slot| self.coming_to(slot))
+            .collect();
+        // The first at the gate first, and the slot where two are level.
+        coming.sort_by(|a, b| a.distance.total_cmp(&b.distance).then(a.slot.cmp(&b.slot)));
+        for place in 0..coming.len() {
+            let me = coming[place];
+            let Some(mut ceiling) = me.ceiling else {
+                continue;
+            };
+            for before in coming[..place].iter().filter(|other| other.part == me.part) {
+                let away = before.position - me.position;
+                let along = away.dot(me.forward);
+                if along > 0.0 && (away - me.forward * along).length() < LANE {
+                    ceiling =
+                        ceiling.min(braking(along - QUEUE, before.speed) * room(along - QUEUE));
+                }
+            }
+            coming[place].ceiling = Some(ceiling);
+            self.movers.held.0[me.slot] = Some(ceiling);
+        }
+    }
+
+    /// Craft `slot` and the gate that holds it up most, or the nearest it is coming to.
+    fn coming_to(&self, slot: usize) -> Option<Coming> {
+        let ship = &self.world.ships[slot];
+        if !ship.in_world() || ship.physics.craft_state != oag_physics::CraftState::Racing {
+            return None;
+        }
+        let line = &self.movers.gates.0[usize::from(ship.driver.branching.route)];
+        let (index, body) = (ship.driver.index as usize, &ship.physics.body);
+        let speed = body.linear_velocity.dot(body.forward()).max(0.0);
+        let look = speed * speed / (2.0 * BRAKES) + speed + 2.0 * BEFORE;
+        let mut worst: Option<Coming> = None;
+        for gate in &line.gates {
+            let distance = line.ahead(index, gate.from);
+            // Past it, or on the way over it.
+            if distance > look {
+                continue;
+            }
+            let here = Coming {
+                slot,
+                part: gate.part,
+                distance,
+                speed,
+                position: body.position,
+                forward: body.forward(),
+                ceiling: self.ceiling(gate, distance, line.ahead(gate.from, gate.to), speed),
+            };
+            let slower = |a: &Coming, b: &Coming| match (a.ceiling, b.ceiling) {
+                (Some(a), Some(b)) => a < b,
+                (a, None) => a.is_some() || distance < b.distance,
+                (None, Some(_)) => false,
+            };
+            if worst.as_ref().is_none_or(|worst| slower(&here, worst)) {
+                worst = Some(here);
+            }
+        }
+        worst
+    }
+
+    /// How fast a craft `distance` before `gate`, which is `long`, may go for it at `speed`.
+    fn ceiling(&self, gate: &Gate, distance: f32, long: f32, speed: f32) -> Option<f32> {
+        let part = &self.collision.parts()[gate.part];
+        let (starts, now) = (self.movers.starts(), self.world.tick);
+        let pace = speed.max(PASSING);
+        let arrives = now + ticks(distance, pace) as u64;
+        let gone = now + ticks(distance + long + BEFORE, pace) as u64;
+        if gate.open(
+            part,
+            starts,
+            arrives.saturating_sub(EARLY).max(now),
+            gone + LATE,
+        ) {
+            return None;
+        }
+        let stop = distance - BEFORE;
+        let still = braking(stop, 0.0) * room(stop);
+        // From the stopping place it takes a run-up; a craft that arrives as it opens needs less.
+        let across = ticks(BEFORE + long + BEFORE, PASSING) as u64 + LATE;
+        let opens = gate.opens(part, starts, now, across);
+        let Some(opens) = opens.map(|tick| tick - now) else {
+            return Some(still);
+        };
+        if opens == 0 {
+            // Open now and for long enough from here on, only not for the pace it has.
+            return (stop > BEFORE).then_some(still);
+        }
+        let rate = oag_core::TickRate::DEFAULT.hz() as f32;
+        Some(still.min(stop.max(0.0) / opens as f32 * rate))
+    }
+
+    /// Takes the throttle away from a driver that is too fast for the gate it is coming to, and
+    /// brakes. Whether a gate holds the craft up.
+    pub(crate) fn hold_for_a_gate(&self, slot: usize, controls: &mut ShipControls) -> bool {
+        let Some(ceiling) = self.movers.held.of(slot) else {
+            return false;
+        };
+        let body = &self.world.ships[slot].physics.body;
+        let speed = body.linear_velocity.dot(body.forward());
+        let (thrust, brake) = if ceiling < 1.0 {
+            (0.0, 1.0)
+        } else {
+            oag_ai::plan::longitudinal(speed, ceiling)
+        };
+        controls.thrust = controls.thrust.min(thrust);
+        if brake > 0.0 {
+            let aside = controls.airbrake_right - controls.airbrake_left;
+            (controls.airbrake_left, controls.airbrake_right) =
+                oag_ai::plan::airbrakes(brake, aside);
+        }
+        true
+    }
+
+    /// The way round the fork craft `slot` is coming to that it had better take than the one it
+    /// has drawn: `Some(0)` for the ring, `Some(k + 1)` for a route. `None` leaves it as it is,
+    /// and near the fork it always does. `original`: as [`Self::steer_branching`] offers routes.
+    pub(crate) fn way_past_a_shut_gate(&self, slot: usize, original: bool) -> Option<u16> {
+        if !self.movers.gates.any() {
+            return None;
+        }
+        let course = self.course.as_deref()?;
+        let ring_length = course.len();
+        let driver = &self.world.ships[slot].driver;
+        if driver.branching.route != 0 {
+            return None;
+        }
+        let index = driver.index as usize % ring_length;
+        let path = course.path_of(index)?;
+        let ways: Vec<(u16, &RouteLine)> = (1u16..)
+            .zip(self.routes.iter())
+            .filter(|(_, way)| way.pre_fork == path && (original || way.plan.is_some()))
+            .collect();
+        let on = |from: usize, to: usize| (to + ring_length - from) % ring_length;
+        let split = |way: &RouteLine| (way.merge + way.kept) % ring_length;
+        if ways.is_empty() || ways.iter().any(|(_, way)| on(index, split(way)) < NOSE) {
+            return None;
+        }
+        // Everybody is compared at the last place where two of the ways meet again.
+        let meet = ways.iter().map(|(_, way)| on(index, way.merge)).max()?;
+        let speed = {
+            let body = &self.world.ships[slot].physics.body;
+            body.linear_velocity.dot(body.forward()).max(PASSING)
+        };
+        let ring = self.time_to(0, index, (index + meet) % ring_length, speed);
+        let others = ways.iter().map(|(number, way)| {
+            let from = on(way.merge, index);
+            let to = on(way.merge, (index + meet) % ring_length);
+            (*number, self.time_to(*number, from, to, speed))
+        });
+        let ways: Vec<(u16, Trip)> = std::iter::once((0, ring)).chain(others).collect();
+        let drawn = driver.branching.pending;
+        let (_, taken) = *ways.iter().find(|(number, _)| *number == drawn)?;
+        if taken.waits <= 0.0 {
+            return None;
+        }
+        let (best, trip) = (ways.iter())
+            .filter(|(_, trip)| trip.waits <= 0.0)
+            .min_by(|a, b| a.1.ticks.total_cmp(&b.1.ticks))?;
+        (trip.ticks + SOONER < taken.ticks).then_some(*best)
+    }
+
+    /// How long line `line` takes from one of its samples on to another at `speed`, with the
+    /// waits at its gates.
+    fn time_to(&self, line: u16, from: usize, to: usize, speed: f32) -> Trip {
+        let line = &self.movers.gates.0[usize::from(line)];
+        let (starts, now) = (self.movers.starts(), self.world.tick);
+        let length = match line.ahead(from, to) {
+            // A whole round where both ends are one sample.
+            0.0 => line.length,
+            length => length,
+        };
+        let mut gates: Vec<(f32, &Gate)> = (line.gates.iter())
+            .map(|gate| (line.ahead(from, gate.from), gate))
+            .filter(|(distance, _)| *distance < length)
+            .collect();
+        gates.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut waits = 0.0;
+        for (distance, gate) in gates {
+            let part = &self.collision.parts()[gate.part];
+            let arrives = now + (ticks(distance, speed) + waits) as u64;
+            let across = ticks(line.ahead(gate.from, gate.to) + BEFORE, speed) as u64 + LATE;
+            match gate.opens(part, starts, arrives, across) {
+                Some(opens) => waits += (opens - arrives) as f32,
+                None => waits = f32::INFINITY,
+            }
+        }
+        Trip {
+            ticks: ticks(length, speed) + waits,
+            waits,
+        }
+    }
+}
+
+/// What a way round a fork costs.
+#[derive(Debug, Clone, Copy)]
+struct Trip {
+    /// All of it, in ticks.
+    ticks: f32,
+    /// The part of it spent waiting.
+    waits: f32,
+}
+
+/// Nothing at all once there is no way left, for a stopping speed that would only creep to it.
+fn room(left: f32) -> f32 {
+    if left > 0.0 { 1.0 } else { 0.0 }
+}
