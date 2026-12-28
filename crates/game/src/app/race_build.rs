@@ -46,7 +46,10 @@ pub(crate) fn draw_first_frame(
 ) -> FirstFrame {
     let start = Instant::now();
     stage.warm_up(gpu, frame);
-    debug!("race scene warmed up in {:?}, before Ready", start.elapsed());
+    debug!(
+        "race scene warmed up in {:?}, before Ready",
+        start.elapsed()
+    );
     FirstFrame(())
 }
 
