@@ -17,6 +17,26 @@ Where the adapter says a transient attachment saves memory
 `Discard`, so a split draws into a second, ordinary target made on its first frame
 (`Attachments::keep_msaa`). The browser reports `None` and never gets the usage bit.
 
+## What a view draws after its pass waits for the resolve
+
+A view's flares, wakes and borrowed boost zoom draw into the resolved target. Under MSAA
+a split has no resolved picture until its last view, and that resolve covers the whole
+target, so with a multisampled split all views draw these after the last one, in view
+order (`Scene::draw_split_effects`). Depth is loaded across the views, so each still
+reads its own. MSAA off keeps them behind each view's pass.
+
+Without this, on main, every view but the last lost them at 4x, and with them drawn per
+view under one resolve the zoom's history, which the first view fills for all of them,
+read an unresolved picture and darkened the last view.
+
+Measured on the workstation at tick 600, per view against main: at MSAA off no differing
+pixel (Pulse, HD/Fury and 2048, 2 and 4 views). At 4x, Pulse (boost zoom on) and 2048
+change in every view but the last, which is identical to main. HD/Fury shows no
+difference at that tick, so its flares and wakes in a split are not exercised here. The
+five recording paths (`OAG_SPLIT_RECORDING`) give one picture for a four-view Pulse race.
+`split_screen_ground_truth::every_view_of_a_multisampled_split_keeps_its_boost_zoom`
+holds it.
+
 ## A Mali-G78 draws a pass that stores and resolves as black
 
 Measured 2026-12-27 and 2026-12-28 on a Galaxy S21 (SM-G991B, Mali-G78 MP14, driver
@@ -46,7 +66,7 @@ On the workstation's default GPU (the captures do not log the adapter), `--race
 --autopilot --seed 1 --ticks 600 --size 960x544` captures of Pulse PSP, Pure PSP and
 HD/Fury at MSAA off, 2x and 4x with one and four views (two and three were not captured,
 here or on the phone) have no differing pixel between
-main and the change (18 captures). Discarding on the split views changes the four-view
+main and the resolve-or-store change (with the borrowed boost zoom off, its default) (18 captures). Discarding on the split views changes the four-view
 picture, so the comparison can see a wrong store op.
 
 On the S21, HD/Fury with MSAA off differs between two captures of the same build (up to
