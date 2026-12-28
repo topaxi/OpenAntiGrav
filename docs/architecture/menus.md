@@ -688,8 +688,10 @@ and the others) reads English for the same reason.
 
 The tree is parsed with the project's strings alone; the disc's arrive with the trim
 (`Definition::relabel_from_disc`), which rewords what is already worded. The MODS, MUSIC and HUD
+
 STYLE rows, built outside the tree, ask `value_words::word` so they read as the rows beside them.
-`normal` takes no disc word: Pulse's `Normal` entry reads `Klassisch`.
+`normal` takes no disc word: Pulse's `Normal` entry reads `Klassisch`. Photo mode's ON and OFF
+go through `photo::disc_word`, which asks the same table.
 
 The words apply to spelled values (mod menus included) and to the supplied lists that are words
 and not names: AI difficulty, monitor, fullscreen resolution, MSAA, music source, renderer,
