@@ -50,6 +50,18 @@ pub fn dy(x: f32, y: f32, size: (f32, f32), amplitude: f32) -> f32 {
     amplitude * (std::f32::consts::PI * x / width).sin() * (1.0 - y / half)
 }
 
+/// The `y` that the warp carries to `y` at column `x`: [`dy`] run backwards, for a point that
+/// has to end up where it is asked for under a bent HUD.
+#[must_use]
+pub fn unbend_y(x: f32, y: f32, size: (f32, f32), amplitude: f32) -> f32 {
+    let at_top = dy(x, 0.0, size, amplitude);
+    let share = at_top / (size.1 * 0.5);
+    if 1.0 - share <= f32::EPSILON {
+        return y;
+    }
+    (y - at_top) / (1.0 - share)
+}
+
 /// [`dy`] at the four corners of `rect` (`[x, y, width, height]`), in the order top-left,
 /// top-right, bottom-left, bottom-right.
 #[must_use]

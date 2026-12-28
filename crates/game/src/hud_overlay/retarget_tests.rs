@@ -18,7 +18,7 @@ const LAYOUT: &str = r#"
 const SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="white"/></svg>"#;
 const SRC: &str = "mod:test/bar";
 
-fn assets() -> oag_hud::Assets {
+pub(super) fn assets() -> oag_hud::Assets {
     let layout = Layout::from_xml(LAYOUT);
     let (width, height) = (128_u32, 160_u32);
     let mut rgba = vec![0_u8; (width * height * 4) as usize];
