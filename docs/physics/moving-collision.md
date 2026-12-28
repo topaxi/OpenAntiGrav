@@ -2,9 +2,9 @@
 
 No original moves a collider (below), so this is the engine's own. A world can hold parts that
 move: a lift, a gate, a sliding wall. The queries answer for them, and `oag_physics::step` carries,
-pushes and catches a craft with them. A track file can say what moves
-([track-file.md](../formats/track-file.md#moving-collision)), but no race moves it yet: its parts
-stand where they start.
+pushes and catches a craft with them. A track file says what moves
+([track-file.md](../formats/track-file.md#moving-collision)), and a race moves it
+([below](#in-a-race)).
 
 ## What the originals ship
 
@@ -108,6 +108,49 @@ counts ticks, so a snapshot carries nothing for it.
 A wall that shuts on a wall, a lift under a ceiling, a gate from above and two closing doors are
 each caught at every speed tried from 1 to 120, with the craft still between the two. A gate that
 leaves room, and a wall that pushes a craft along a slanted one, catch nothing.
+
+## In a race
+
+`crates/raceplay/src/movers.rs`, since 2026-12-28. Everything here is chosen.
+
+**Where things stand.** At the start of tick T everything is moved to its place at the end of that
+tick, so the craft are stepped against it, and between two ticks it stands at the race's tick. The
+only state is the tick each triggered animation started at. A trigger is heard at the end of the
+tick a craft enters it, and the animation is one tick in at the end of the next. While it runs it
+hears nothing more.
+
+**What travels.** The starts, and which triggers each craft is inside, are in the snapshot, in
+`RaceSim::state_hash` and in the state a server sends a room of mixed titles; a race that takes
+such a state puts everything in its place again. `oag_net::weapon_sync::digest` has the starts too,
+because a gate somebody else opened moves no craft for a while and the client would otherwise not
+correct itself. The circuit's fingerprint has each part's shape, path and start, not its place, and
+the rules' fingerprint has `trapped`. A circuit where nothing moves adds nothing to any of them, so
+its hashes and its fingerprint are what they were.
+
+**A caught craft** is taken away in the tick it is caught:
+
+| `track.trapped` | What happens |
+| --- | --- |
+| `put_back` | The reset: up to 5 shield for a person, and back onto the oldest crumb |
+| `destroyed` | A wreck by the mode's own rules, nobody credited |
+| either, in a Time Trial or a Speed Lap | Put back. The run goes on and the lap counts |
+
+**Put back where nothing moves.** A crumb is laid only where no part ever gets to, with 12 units to
+spare, and a respawn onto the line goes to a crumb instead if its place is in some part's way.
+
+**Over a moving floor** the distance reset and the rescue from beneath the line wait: a craft on a
+lift is far from its line and not lost.
+
+**The picture** takes its clock from the simulation (`Cue::Mover`): at a draw between two ticks it is
+between the two places, turned by the same blend, and it stands still while the race's tick does,
+through the flyby too.
+
+**Opponents**: [ai.md](../gameplay/ai.md#at-a-gate-that-is-shut).
+
+What pins it, all without a disc: `oag-raceplay`'s `tests::movers` (the same hash straight through,
+after a rewind, after a server's state and in a replay; caught in both ways and against the clock;
+crumbs; the picture), and `oag-net`'s `moving_parts` (two people over a link with 40 ms and 10 %
+loss, every confirmed tick equal).
 
 ## The feature
 

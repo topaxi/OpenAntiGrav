@@ -184,8 +184,10 @@ wrap). A file with no motion writes no `animations` and no `oag/sun`, byte for b
 
 Since 2026-12-28 ([ADR-0139](../architecture/adr/0139-a-track-file-may-move-its-collision.md)). A lift,
 a gate, a sliding floor: an animation may move collision nodes, and the art of the same animation
-moves with them. **A race does not move them yet**: they stand where they start, and the loader
-report says so (`moving collision: N object(s) stand still where they start`).
+moves with them. In a race both stand where the race's tick has them
+([moving-collision.md](../physics/moving-collision.md#in-a-race)); a viewer's collision stands where
+it starts. The loader report counts them (`moving collision: 4 object(s) in 3 animation(s), 0 of
+them triggered`).
 
 | Field | Meaning |
 | --- | --- |
@@ -207,6 +209,11 @@ other has. A viewer or a map takes the collision as it starts with `Track::stand
 - `STEP` keys, an animated size, and two animations for one collider;
 - more than 64 colliders that move.
 
+**What gets a warning** and is read all the same (`Loaded::warnings`, in the loader report): a wall
+that waits for a trigger, starts shut across the line, and has no trigger that opens it between the
+grid and itself, whichever way round a fork a craft takes. A module that sends the channel is not
+seen, so a warning there may be ignored.
+
 **Advice for makers.** The figures are from the tests of the
 [physics](../physics/moving-collision.md) with one craft of Pulse's.
 
@@ -216,6 +223,13 @@ other has. A viewer or a map takes the collision as it starts with `Track::stand
   linear.
 - **Let the race find the road open.** At time zero the line has to be drivable: a gate starts
   open, and a sliding floor starts where it joins the road.
+- **Put a gate's trigger before the gate**, a good way before it. Opponents wait at a gate that is
+  shut, know when one on the race's clock opens, and cannot know that a trigger is missing: after 20
+  seconds the race treats them as stuck.
+- **Leave 330 units of road before a fork** if one of its arms has a gate. Up to there an opponent
+  changes to the open arm.
+- **Opponents do not ride.** A floor on their line that is away at times is a gate to them, which
+  they wait for. Do not lead their line over a lift that they would have to stand on.
 - **Keep everybody out from under a lift.** Hang a wall on its open side that goes up with it, as the
   example does. A craft under it is caught as it comes down.
 - **A wall costs shield**: a hit at 30, 60 or 120 units a second takes about 1, 2 or 4 of 100.

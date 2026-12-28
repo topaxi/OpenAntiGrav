@@ -10816,6 +10816,42 @@ off their shared line went from a standard deviation of 1.2 units to 4.7, with
 wall-contact ticks per craft 9, 3 and 13 (`reach 0.85` spread further but put
 craft on the wall 21, 14 and 38 ticks).
 
+## At a gate that is shut
+
+Since 2026-12-28, on track files whose collision moves
+([moving-collision.md](../physics/moving-collision.md#in-a-race)). No original has one, so all of
+this is ours and every number is chosen. Code: `crates/raceplay/src/movers/gates.rs`.
+
+**What a driver knows.** At the start of a race every line a driver may follow, the ring's and each
+route's, is looked along for parts that take the road away: a wall across it (three places across,
+two heights), or a floor under it that is not always there while no still floor is. For each such
+gate a table says for every tenth of a second of its animation whether it is shut. A driver looks
+its arrival up in that table, as somebody would who has raced the circuit before. A gate on a
+trigger is known by the ticks it has been started at so far.
+
+**What it does.** The law sits after whichever driver flies, ours, the original's or an autopilot,
+and only takes throttle away and puts airbrakes on. The craft brakes with its own physics.
+
+- Open from 12 ticks before it would be there until 18 after it is past: nothing changes.
+- Else it goes no faster than it can stop from, 22 units before the gate, at 45 units a second
+  squared, and no faster than brings it there as the gate opens.
+- Behind another craft that waits in its lane it stops 24 units short of it.
+- A craft that waits has no throttle on, so the stall rescue does not count it. At a gate that only
+  a trigger can still open the count runs, and after 20 seconds the craft is rescued as stuck.
+
+**At a fork.** The coin is thrown as always. If the way it gives has a gate the craft would have to
+wait at, and another way that is offered has none and is at least 45 ticks sooner up to where all of
+them meet again, the draw changes to that way. It is looked at when the coin is thrown and in every
+tick up to 330 units before the split, also by a craft that is on its route's line already. Nearer
+than that it stays with what it has. On a pre-fork path shorter than 330 units the coin's own tick
+is therefore the only chance. A mod's preferred route is passed over while it is shut.
+
+**The plans** (`oag_ai::SpeedPlan`, the lines, the take-off lines) are made on
+`CollisionWorld::for_plans`: moving walls left out, moving floors as they start.
+
+Not understood: a lift that has to be ridden, and a shut gate behind a trigger that no craft enters
+(the track's reader warns about it).
+
 ## Tuning sweep tables
 
 The evidence behind `oag_ai::Tuning`'s swept constants, moved here from the
