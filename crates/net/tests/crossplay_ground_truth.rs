@@ -154,8 +154,7 @@ fn both_race(from: usize, mode: &str, conditions: Conditions) -> Option<[Jumps; 
             let title = sources[at].0;
             let (joiner, host) = Loopback::pair();
             lobby.join(Box::new(host));
-            let link: Box<dyn Link> =
-                Box::new(Shim::with_clock(joiner, conditions, clock.clone()));
+            let link: Box<dyn Link> = Box::new(Shim::with_clock(joiner, conditions, clock.clone()));
             let pick = Pick {
                 team: if at == 0 { "Assegai" } else { "Triakis_c1" },
                 title: title.name,

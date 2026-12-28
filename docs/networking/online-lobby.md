@@ -1937,6 +1937,11 @@ takes, so there the glide covers them too, drawing only, with the same cut-off
 (`correction::SNAP_DISTANCE`) for a put-back or a wreck. Seats of a room of two titles follow in
 the same way and glide the same ([cross-play](../gameplay/cross-play.md)).
 
+**Two real processes** (2026-12-28, one machine, `--net-bot`, weapons on, Sebenco Climb): LAN
+with 2.00 hosting and with 1.04 hosting (three laps), and a lobby of our own holding the 2.00 image
+with either pressing creating the room (one lap). All four races finished with both games printing
+the same eight-row board, no refusal and no hash mismatch.
+
 **Who follows.** A LAN host and a race on the project's own server are followed whenever the
 circuit differs. A race an online lobby gave to a player host is followed only when the host's
 value is in the title's table of copies that releases have (`oag_title::Title::pressing_circuits`:
