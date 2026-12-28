@@ -281,6 +281,10 @@ fn hud(
     lines.resize(28, String::new());
     lines.push("B go  A absorb  Y fire  X look".to_owned());
     lines.push("L/R brake  SELECT view  START pause".to_owned());
+    if shown.is_empty() {
+        // Whatever stood there before; a row below never writes the last column.
+        print!("\x1b[2J");
+    }
     shown.resize(lines.len(), "\0".to_owned());
     for (at, (line, old)) in lines.into_iter().zip(shown).enumerate() {
         if line != *old {
