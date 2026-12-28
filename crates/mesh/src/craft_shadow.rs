@@ -35,6 +35,19 @@ pub const LIFT: f32 = 0.15;
 /// (`docs/rendering/shadows.md`, "The drawn road stands above the collision floor").
 pub const DEPTH_PULL: f32 = 2.0;
 
+/// The share of its distance [`pulled_view`] brings a point nearer the eye: [`DEPTH_PULL`] at
+/// 128 units, chosen.
+const VIEW_SHARE: f32 = DEPTH_PULL / 128.0;
+
+/// `view` for a layer lying on a surface, drawn by a chip that transforms its vertices itself:
+/// every point slides along its own ray towards the eye, so the picture keeps its place and the
+/// depth test is won against the surface. The share of the distance stays the same, which keeps
+/// ahead of the coarser steps of a far depth value.
+#[must_use]
+pub fn pulled_view(view: Mat4) -> Mat4 {
+    Mat4::from_scale(Vec3::splat(1.0 - VIEW_SHARE)) * view
+}
+
 /// [`DEPTH_PULL`] for a renderer with no vertex shader to move a depth in: each point slides
 /// towards the eye along its own view ray, so it keeps its place on screen.
 #[derive(Debug, Clone, Copy)]
@@ -536,6 +549,17 @@ mod tests {
 
     /// Red if a pulled point leaves its place on screen, or is pulled by other than
     /// `shadow.wesl`'s amount.
+    #[test]
+    fn a_pulled_view_keeps_a_point_on_its_ray_and_brings_it_nearer() {
+        let view = Mat4::from_translation(Vec3::new(3.0, -2.0, -40.0));
+        let point = Vec3::new(1.0, 5.0, -24.0);
+        let plain = view.transform_point3(point);
+        let pulled = pulled_view(view).transform_point3(point);
+        assert!(pulled.cross(plain).length() < 1e-3, "{pulled:?} {plain:?}");
+        assert!(pulled.length() < plain.length());
+        assert!(((plain.length() - pulled.length()) / plain.length() - VIEW_SHARE).abs() < 1e-5);
+    }
+
     #[test]
     fn a_pull_moves_a_point_along_its_own_ray_and_never_past_half_way() {
         let view = Mat4::from_rotation_x(-0.4)

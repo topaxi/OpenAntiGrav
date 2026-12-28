@@ -21,6 +21,221 @@ use super::{Bounds, DrawCall, GpuVertex, Model, glow, material};
 /// A plane, positive on the side that is kept.
 type Plane = ([f32; 3], f32);
 
+/// A corner the cut can split: its place, and whatever else is mixed along an edge.
+pub trait Corner: Copy {
+    fn position(&self) -> [f32; 3];
+    /// The corner `t` of the way from `a` to `b`.
+    fn between(a: &Self, b: &Self, t: f32) -> Self;
+}
+
+impl Corner for [f32; 3] {
+    fn position(&self) -> [f32; 3] {
+        *self
+    }
+
+    fn between(a: &Self, b: &Self, t: f32) -> Self {
+        std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
+    }
+}
+
+/// What varies over a triangle is mixed, and what a whole batch shares is `a`'s.
+impl Corner for GpuVertex {
+    fn position(&self) -> [f32; 3] {
+        self.position
+    }
+
+    fn between(a: &Self, b: &Self, t: f32) -> Self {
+        fn mix<const N: usize>(a: [f32; N], b: [f32; N], t: f32) -> [f32; N] {
+            std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
+        }
+        GpuVertex {
+            position: mix(a.position, b.position, t),
+            normal: mix(a.normal, b.normal, t),
+            colour: mix(a.colour, b.colour, t),
+            texcoord: mix(a.texcoord, b.texcoord, t),
+            ..*a
+        }
+    }
+}
+
+/// Convex polygons, the lit ones and the dark ones, none overlapping.
+struct Cuts<C> {
+    lit: Vec<Vec<C>>,
+    dark: Vec<Vec<C>>,
+}
+
+/// `whole` cut by every volume of `near` in turn, so a corner two hulls shadow is dark once.
+/// `None` where no volume holds any of it.
+fn cut_by<C: Corner>(whole: [C; 3], near: &[&Volume]) -> Option<Cuts<C>> {
+    let mut lit = vec![whole.to_vec()];
+    let mut dark = Vec::new();
+    for volume in near {
+        if !volume.reaches(&whole) {
+            continue;
+        }
+        let mut left = Vec::new();
+        for polygon in lit {
+            match volume.cut(&polygon) {
+                None => left.push(polygon),
+                Some((inside, outside)) => {
+                    dark.push(inside);
+                    left.extend(outside);
+                }
+            }
+        }
+        lit = left;
+    }
+    (!dark.is_empty()).then_some(Cuts { lit, dark })
+}
+
+/// A circuit's volumes, for a renderer that draws the dark pieces over its road rather than
+/// darkening the road's own colours.
+#[derive(Debug)]
+pub struct Cutter {
+    volumes: Vec<Volume>,
+}
+
+impl Cutter {
+    #[must_use]
+    pub fn new(shadow: &TrackShadow) -> Self {
+        Self {
+            volumes: volumes_of(shadow),
+        }
+    }
+
+    /// The parts of `triangles` in shadow, as triangles wound like the ones they came from.
+    /// `bounds` holds all of `triangles`. Returns how many of them have a part in shadow.
+    pub fn dark(
+        &self,
+        triangles: &[[[f32; 3]; 3]],
+        bounds: &Bounds,
+        out: &mut Vec<[[f32; 3]; 3]>,
+    ) -> usize {
+        let near: Vec<&Volume> = self.volumes.iter().filter(|v| v.meets(bounds)).collect();
+        if near.is_empty() {
+            return 0;
+        }
+        let mut shadowed = 0;
+        for &triangle in triangles {
+            let Some(cuts) = cut_by(triangle, &near) else {
+                continue;
+            };
+            shadowed += 1;
+            for polygon in &cuts.dark {
+                for pair in polygon[1..].windows(2) {
+                    out.push([polygon[0], pair[0], pair[1]]);
+                }
+            }
+        }
+        shadowed
+    }
+}
+
+fn volumes_of(shadow: &TrackShadow) -> Vec<Volume> {
+    shadow
+        .hulls
+        .iter()
+        .flat_map(|hull| volumes(hull, shadow.light.direction))
+        .collect()
+}
+
+/// One batch's share of [`pieces`].
+#[derive(Debug)]
+pub struct Piece {
+    /// The mesh node it came from, by its place in the file.
+    pub node: usize,
+    /// Whether the batch is drawn one side only.
+    pub culled: bool,
+    /// Triangles of the batch with a part in shadow.
+    pub shadowed: usize,
+    /// The dark parts, in the world.
+    pub triangles: Vec<[[f32; 3]; 3]>,
+}
+
+/// The dark parts of a `.vex` circuit's road and walls, batch by batch, for a renderer that
+/// draws the circuit from the file and lays these over it. Takes what [`darken`] darkens of the
+/// finest tier: meshes under no `Anim Transform`, and the batches [`receives`] names.
+pub fn pieces(
+    data: &[u8],
+    shadow: &TrackShadow,
+    mut emit: impl FnMut(Piece),
+) -> Result<(), vex::Error> {
+    let cutter = Cutter::new(shadow);
+    let nodes = vex::nodes(data)?;
+    let classes = vex::classes_of(data)?;
+    let world = vex::world_transforms(data, &nodes);
+    let anchors = vex::anim_anchors(data, &nodes);
+    let (_, slots) = super::anim_node::collect(data, &nodes, &anchors, classes);
+    let tiers = super::lod::LodGroups::collect(
+        data,
+        &nodes,
+        classes,
+        &anchors,
+        &vex::anchor_world(data, &nodes, 0.0),
+    );
+    for (index, node) in nodes.iter().enumerate() {
+        let moving = anchors
+            .get(index)
+            .and_then(|a| a.anchor)
+            .is_some_and(|a| slots.contains_key(&a));
+        let coarse = u32::try_from(index).is_ok_and(|i| tiers.is_coarse_tier(i));
+        if Some(node.class_id) != classes.mesh || moving || coarse {
+            continue;
+        }
+        let payload = &data[node.payload()];
+        let layer = vex::mesh_layer(payload, vex::LAYER_SCENE).unwrap_or(vex::LAYER_DEFAULT);
+        for list in [0, 1] {
+            for batch in vex::mesh_batches(payload, list)? {
+                if !receives(&batch, layer) {
+                    continue;
+                }
+                let at: Vec<[f32; 3]> = (batch.vertices.iter())
+                    .map(|v| vex::transform_point(&world[index], v.position))
+                    .collect();
+                let whole: Vec<[[f32; 3]; 3]> = (batch.triangles().iter())
+                    .map(|t| t.map(|i| at[i as usize]))
+                    .collect();
+                let mut triangles = Vec::new();
+                let shadowed = cutter.dark(&whole, &bounds_of(&at), &mut triangles);
+                if shadowed > 0 {
+                    emit(Piece {
+                        node: index,
+                        culled: batch.is_culled(),
+                        shadowed,
+                        triangles,
+                    });
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A sphere holding all of `points`.
+fn bounds_of(points: &[[f32; 3]]) -> Bounds {
+    let fold = |f: fn(f32, f32) -> f32, from: f32| {
+        (points.iter()).fold([from; 3], |m: [f32; 3], p| {
+            std::array::from_fn(|i| f(m[i], p[i]))
+        })
+    };
+    let (low, high) = (fold(f32::min, f32::MAX), fold(f32::max, f32::MIN));
+    let half = std::array::from_fn::<f32, 3, _>(|i| (high[i] - low[i]) * 0.5);
+    Bounds {
+        centre: std::array::from_fn(|i| low[i] + half[i]),
+        radius: dot(half, half).sqrt(),
+    }
+}
+
+/// Whether a batch of this mesh layer takes the circuit's shadow: solid, and stencilled by the
+/// time of the original's quad with the plain scene's value
+/// ([`glow::batch_value`](super::glow::batch_value)).
+#[must_use]
+pub fn receives(batch: &vex::Batch, layer: u32) -> bool {
+    layer <= vex::LAYER_SCENE
+        && !batch.is_transparent()
+        && glow::batch_value(batch, None, &[]) == f32::from(glow::BASE) / 255.0
+}
+
 /// A corner this far outside a plane still counts as on it.
 const ON_PLANE: f32 = 1e-3;
 
@@ -34,6 +249,7 @@ pub struct Report {
 }
 
 /// One lit face of a hull swept along the shadow direction.
+#[derive(Debug)]
 struct Volume {
     planes: Vec<Plane>,
     low: [f32; 3],
@@ -42,11 +258,7 @@ struct Volume {
 
 /// Darkens `model`'s solid scenery where `shadow`'s hulls stand between it and the light.
 pub fn darken(model: &mut Model, shadow: &TrackShadow) -> Report {
-    let volumes: Vec<Volume> = shadow
-        .hulls
-        .iter()
-        .flat_map(|hull| volumes(hull, shadow.light.direction))
-        .collect();
+    let volumes = volumes_of(shadow);
     let kept = shadow.kept();
     let mut report = Report::default();
     let plain: Vec<bool> = model
@@ -93,28 +305,10 @@ fn darken_draw(
     let range = draw.range.start as usize..draw.range.end as usize;
     for corners in indices[range].as_chunks::<3>().0 {
         let whole = corners.map(|i| vertices[i as usize]);
-        let mut lit = vec![whole.to_vec()];
-        let mut dark = Vec::new();
-        for volume in near {
-            if !volume.reaches(&whole) {
-                continue;
-            }
-            let mut left = Vec::new();
-            for polygon in lit {
-                match volume.cut(&polygon) {
-                    None => left.push(polygon),
-                    Some((inside, outside)) => {
-                        dark.push(inside);
-                        left.extend(outside);
-                    }
-                }
-            }
-            lit = left;
-        }
-        if dark.is_empty() {
+        let Some(Cuts { lit, dark }) = cut_by(whole, near) else {
             pieces.push(whole);
             continue;
-        }
+        };
         touched = true;
         report.shadowed += 1;
         let before = pieces.len();
@@ -240,15 +434,17 @@ impl Volume {
     }
 
     /// Whether no plane alone keeps the whole triangle out.
-    fn reaches(&self, triangle: &[GpuVertex; 3]) -> bool {
-        self.planes
-            .iter()
-            .all(|(n, d)| triangle.iter().any(|v| dot(*n, v.position) + d > ON_PLANE))
+    fn reaches<C: Corner>(&self, triangle: &[C; 3]) -> bool {
+        self.planes.iter().all(|(n, d)| {
+            triangle
+                .iter()
+                .any(|v| dot(*n, v.position()) + d > ON_PLANE)
+        })
     }
 
     /// `polygon`'s part inside the volume and the parts outside it, or `None` where nothing is
     /// inside.
-    fn cut(&self, polygon: &[GpuVertex]) -> Option<(Vec<GpuVertex>, Vec<Vec<GpuVertex>>)> {
+    fn cut<C: Corner>(&self, polygon: &[C]) -> Option<(Vec<C>, Vec<Vec<C>>)> {
         let mut inside = polygon.to_vec();
         let mut outside = Vec::new();
         for plane in &self.planes {
@@ -266,10 +462,10 @@ impl Volume {
 }
 
 /// A convex polygon's parts on a plane's kept side and on the other.
-fn split(polygon: &[GpuVertex], (normal, offset): Plane) -> (Vec<GpuVertex>, Vec<GpuVertex>) {
+fn split<C: Corner>(polygon: &[C], (normal, offset): Plane) -> (Vec<C>, Vec<C>) {
     let side: Vec<f32> = polygon
         .iter()
-        .map(|v| dot(normal, v.position) + offset)
+        .map(|v| dot(normal, v.position()) + offset)
         .collect();
     if side.iter().all(|&s| s >= -ON_PLANE) {
         return (polygon.to_vec(), Vec::new());
@@ -293,27 +489,12 @@ fn split(polygon: &[GpuVertex], (normal, offset): Plane) -> (Vec<GpuVertex>, Vec
             } else {
                 (&polygon[j], &polygon[i], side[j], side[i])
             };
-            let cut = between(from, to, a / (a - b));
+            let cut = C::between(from, to, a / (a - b));
             keep.push(cut);
             drop.push(cut);
         }
     }
     (keep, drop)
-}
-
-/// The vertex `t` of the way from `a` to `b`: what varies over a triangle is mixed, and what a
-/// whole batch shares is `a`'s.
-fn between(a: &GpuVertex, b: &GpuVertex, t: f32) -> GpuVertex {
-    fn mix<const N: usize>(a: [f32; N], b: [f32; N], t: f32) -> [f32; N] {
-        std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
-    }
-    GpuVertex {
-        position: mix(a.position, b.position, t),
-        normal: mix(a.normal, b.normal, t),
-        colour: mix(a.colour, b.colour, t),
-        texcoord: mix(a.texcoord, b.texcoord, t),
-        ..*a
-    }
 }
 
 fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
