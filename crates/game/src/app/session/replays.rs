@@ -29,6 +29,7 @@ use super::{Session, Shell};
 /// mutably.
 pub(crate) fn context<'a>(
     shell: &'a Shell,
+    own: &'a crate::custom_tracks::Scan,
     refused: &'a std::collections::BTreeMap<std::path::PathBuf, String>,
     recording: bool,
 ) -> page::Context<'a> {
@@ -44,6 +45,7 @@ pub(crate) fn context<'a>(
                 .chain(&shell.tracks)
                 .find(|(track, _)| track.entry_name() == entry)
                 .map(|(_, name)| name.clone())
+                .or_else(|| crate::own_circuits::title_of(own, entry))
         }),
         refused,
         recording,
@@ -76,7 +78,12 @@ impl Session {
 
     /// What the page says about the files, in the booted title's words.
     pub(crate) fn replay_context<'a>(&'a self, shell: &'a Shell) -> page::Context<'a> {
-        context(shell, &self.replay_refused, self.settings.replay.record)
+        context(
+            shell,
+            &self.custom_tracks,
+            &self.replay_refused,
+            self.settings.replay.record,
+        )
     }
 
     /// The file the REPLAY row is on.

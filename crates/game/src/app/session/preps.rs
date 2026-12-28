@@ -278,17 +278,22 @@ impl Session {
         };
         self.replay_list = list;
         let select = self.preps.select.take();
+        self.supply_replays();
+        if let (Some(stage), Some(key)) = (self.stack.menus_mut(), select) {
+            stage
+                .menu
+                .seed(crate::replays::page::SELECTED, &menu::Value::Text(key));
+        }
+    }
+
+    /// Fills the REPLAY row from the files last listed; it stays on the file it was on.
+    pub(crate) fn supply_replays(&mut self) {
         let Some(shell) = self.shell.clone() else {
             return;
         };
         let choices = self.replay_choices(&shell);
         if let Some(stage) = self.stack.menus_mut() {
             stage.menu.supply(menu::ValueSource::Replays, &choices);
-            if let Some(key) = select {
-                stage
-                    .menu
-                    .seed(crate::replays::page::SELECTED, &menu::Value::Text(key));
-            }
         }
     }
 }
