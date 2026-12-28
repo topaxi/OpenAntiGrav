@@ -145,6 +145,22 @@ CI does not run it yet. A job needs that nightly with the `rust-src` component
 `just check-consoles`. A job without the toolchain would be green having checked
 nothing, so it should also fail on the word `SKIPPED`.
 
+## The 3DS program's system calls
+
+devkitARM links `libsysbase` into every program by default, and we found no licence stated for
+it, so the 3DS programs do not link it. Our `ports/n3ds/n3ds-sys` gives what newlib, `libctru`
+and `std` ask for: 41 symbols, read off a link with an empty stand-in library in place of
+`libsysbase` over the five programs (2026-12-28). The device and descriptor tables, paths and
+directory streams are plain Rust with PC tests over a made-up device; time, locks, the thread's
+state and exit go to `libctru`'s `__syscall_*`. The crate's `README.md` states what a save
+relies on.
+
+- The app's build script passes `app/nosysbase.specs` (an empty `*libgloss` spec), so
+  `libsysbase` is never searched and a symbol nothing gives fails the link.
+- `ports/n3ds/check-link.sh`, run by `build.sh`, fails when a program's link map names it.
+- `race.3dsx` grew from 8,878,420 to 8,886,512 bytes (+8,092) with this change, and the other
+  four programs by 6,216 to 8,284 bytes.
+
 ## Draw code per console
 
 The track panel over the flight and the cockpit static have one draw file per

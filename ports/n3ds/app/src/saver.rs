@@ -4,6 +4,7 @@
 //! each. Every call is the main thread's.
 
 use std::cell::RefCell;
+use std::sync::atomic::Ordering;
 use std::thread::JoinHandle;
 use std::time::Instant;
 
@@ -117,6 +118,7 @@ pub fn frame() -> Vec<String> {
 
 /// Waits for every write, as the program or the folder is left. The lines to log.
 pub fn flush() -> Vec<String> {
+    saving::LEAVING.store(true, Ordering::Relaxed);
     with(|saver| {
         while saver.writing.is_some() || saver.queue.busy() {
             saver.join();
