@@ -199,11 +199,8 @@ impl RaceSim {
                     physics.mag_lock_blend,
                     physics.slowdown_timer,
                 );
-                let hit = self.nearest_floor(Ray::new(
-                    body.position,
-                    along,
-                    throw_reach(ride, along),
-                ))?;
+                let hit =
+                    self.nearest_floor(Ray::new(body.position, along, throw_reach(ride, along)))?;
                 Some(Placement {
                     contact: hit.point,
                     normal: hit.normal,

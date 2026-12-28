@@ -543,9 +543,14 @@ mod tests {
             * Mat4::from_translation(Vec3::new(-3.0, -5.0, -2.0));
         let pull = Pull::of_view(view);
         for (depth, pulled) in [(20.0, DEPTH_PULL), (2.0, 1.0)] {
-            let at = view.inverse().transform_point3(Vec3::new(0.3, -0.4, -1.0) * depth);
+            let at = view
+                .inverse()
+                .transform_point3(Vec3::new(0.3, -0.4, -1.0) * depth);
             let seen = view.transform_point3(pull.at(at));
-            assert!((-seen.z - (depth - pulled)).abs() < 1.0e-4, "{seen} at {depth}");
+            assert!(
+                (-seen.z - (depth - pulled)).abs() < 1.0e-4,
+                "{seen} at {depth}"
+            );
             let ray = seen / -seen.z;
             assert!(ray.distance(Vec3::new(0.3, -0.4, -1.0)) < 1.0e-4, "{ray}");
         }
