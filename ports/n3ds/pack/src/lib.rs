@@ -73,6 +73,9 @@ pub enum Surface {
     Lit,
     Water,
     Other,
+    /// The extra pass of a batch: its texture is read under environment mapping, the
+    /// coordinates made from the vertex normals, and added over what was drawn.
+    Environment,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -272,6 +275,7 @@ pub fn read(data: &[u8]) -> Result<Pack<'_>, Error> {
         let surface = match r.u8()? {
             0 => Surface::Lit,
             1 => Surface::Water,
+            3 => Surface::Environment,
             _ => Surface::Other,
         };
         let blend = match r.u8()? {

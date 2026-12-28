@@ -436,8 +436,10 @@ and size match by eye. Confidence 85.
 
 Both console ports draw the cup too, over the same page, with a cleared depth and a clamped
 sampler: the PSP parses the model off the disc image when the page first shows it, the 3DS
-reads the pack the converter wrote for that medal. Neither draws the second pass, so their cup
-does not flash.
+reads the pack the converter wrote for that medal. Both draw the second pass: the PSP through
+the GE's own environment mapping, the 3DS in its vertex shader, from the normals in the
+cup's `.craft` file. A 3DS folder converted before this has cups with no second pass. The
+flash was seen in PPSSPP and Azahar, not on the real consoles.
 
 ## Chosen, not measured
 

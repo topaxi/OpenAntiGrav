@@ -5,9 +5,13 @@
 ; own space, as the desktop's `mesh.wesl` sums them.
 ; `ambient.w` is 1 where the sum is times the vertex's own colour (a weapon), 0 where it
 ; replaces it (a craft).
-.fvec projection[4], eye, uvmap, ambient, towards[4], diffuse[4]
-.bool rig
+; With `env` a model's extra pass: the texture coordinate is `envaxis` dotted with the vertex's
+; normal, halved and centred, as the original's environment map has it.
+.fvec projection[4], eye, uvmap, ambient, towards[4], diffuse[4], envaxis[2]
+.bool rig, env
 .constf consts(1.0, 0.00392156862745, 0.0, 0.0078740157480315)
+; The image's top row is stored first, so `t` falls as the axis rises.
+.constf half(0.5, -0.5, 0.0, 0.0)
 
 .out outpos position
 .out outtc0 texcoord0
@@ -31,6 +35,13 @@
 	mov outpos, r1
 	mul r2.xy, uvmap.xy, inuv.xy
 	add r2.xy, uvmap.zw, r2.xy
+	ifu env
+		mul r3.xyz, consts.wwww, innrm.xyz
+		dp3 r4.x, envaxis[0], r3
+		dp3 r4.y, envaxis[1], r3
+		mul r2.xy, half.xy, r4.xy
+		add r2.xy, half.xx, r2.xy
+	.end
 	mov r2.zw, consts.zzzz
 	mov outtc0, r2
 	ifu rig

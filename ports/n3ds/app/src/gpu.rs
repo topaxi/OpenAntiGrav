@@ -309,6 +309,8 @@ pub struct Gpu {
     program: Box<ctru_sys::shaderProgram_s>,
     /// Where `ambient`, `towards`, `diffuse` and `rig` stand.
     light_at: [i32; 4],
+    /// Where `env` and `envaxis` stand.
+    env_at: [i32; 2],
     matrix_at: i32,
     shift_at: i32,
     uvmap_at: i32,
@@ -389,6 +391,14 @@ impl Gpu {
                     name.as_ptr(),
                 ));
             }
+            let mut env_at = [0; 2];
+            for (at, name) in env_at.iter_mut().zip(["env", "envaxis"]) {
+                let name = CString::new(name).ok()?;
+                *at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
+                    program.vertexShader,
+                    name.as_ptr(),
+                ));
+            }
             let name = CString::new("uvmap").ok()?;
             let uvmap_at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
                 program.vertexShader,
@@ -401,6 +411,7 @@ impl Gpu {
                 shift_at,
                 uvmap_at,
                 light_at,
+                env_at,
                 overlap: None,
                 low: None,
                 bench: Bench::default(),
@@ -649,6 +660,22 @@ impl Gpu {
         self.rig(rig_at, true);
     }
 
+    /// The draws from here on read their texture by environment mapping, `axes` being the two
+    /// lights in the vertices' own space ([`Self::draw`] then takes their normals); `None`
+    /// goes back to the coordinates the vertices carry. Only over [`Self::unlit`].
+    pub fn environment(&mut self, axes: Option<[[f32; 3]; 2]>) {
+        let [env_at, axis_at] = self.env_at;
+        // SAFETY: state calls and uniform writes inside a frame.
+        unsafe {
+            c3d::C3D_BoolUnifSet(ctru_sys::GPU_VERTEX_SHADER, env_at, axes.is_some());
+            for (i, [x, y, z]) in axes.into_iter().flatten().enumerate() {
+                let at = axis_at + i as i32;
+                c3d::C3D_FVUnifSet(ctru_sys::GPU_VERTEX_SHADER, at, x, y, z, 0.0);
+            }
+            attributes(axes.is_some());
+        }
+    }
+
     pub fn unlit(&mut self) {
         self.rig(self.light_at[3], false);
     }
@@ -678,7 +705,10 @@ impl Gpu {
 
     /// The fixed-function state of one material.
     pub fn material(&mut self, material: &pack::Material, culled: bool, writes_depth: bool) {
+        // The extra pass is added over the fragments its own vertices have already drawn.
+        let environment = material.surface == pack::Surface::Environment;
         let (source, destination) = match material.blend {
+            _ if environment => (ctru_sys::GPU_ONE, ctru_sys::GPU_ONE),
             pack::Blend::Opaque => (ctru_sys::GPU_ONE, ctru_sys::GPU_ZERO),
             pack::Blend::Alpha => (ctru_sys::GPU_SRC_ALPHA, ctru_sys::GPU_ONE_MINUS_SRC_ALPHA),
             pack::Blend::Additive => (ctru_sys::GPU_SRC_ALPHA, ctru_sys::GPU_ONE),
@@ -711,7 +741,12 @@ impl Gpu {
             if self.flat {
                 c3d::C3D_DepthTest(false, ctru_sys::GPU_ALWAYS, ctru_sys::GPU_WRITE_COLOR);
             } else {
-                c3d::C3D_DepthTest(true, ctru_sys::GPU_GREATER, written);
+                let test = if environment {
+                    ctru_sys::GPU_GEQUAL
+                } else {
+                    ctru_sys::GPU_GREATER
+                };
+                c3d::C3D_DepthTest(true, test, written);
             }
             // Only for what fills the depth buffer as it stands: no blend, no alpha test.
             let early = self.bench.early
@@ -953,7 +988,10 @@ impl Gpu {
                 3,
                 0x210,
             );
-            if let Some((normals, offset)) = normals {
+            // Only where the layout declares them: a buffer past the declared attributes
+            // breaks the draw.
+            let declared = (*c3d::C3D_GetAttrInfo()).attrCount > 3;
+            if let Some((normals, offset)) = normals.filter(|_| declared) {
                 c3d::BufInfo_Add(buffers, normals.at(offset), 4, 1, 0x3);
             }
             c3d::C3D_DrawElements(
