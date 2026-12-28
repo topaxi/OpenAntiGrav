@@ -50,6 +50,12 @@ fn down(from: f32) -> Ray {
     Ray::new(Vec3::new(1.0, from, -1.0), Vec3::NEG_Y, 100.0)
 }
 
+fn speed(world: &CollisionWorld, part: u32, point: Vec3) -> Vec3 {
+    world
+        .motion(part, point)
+        .map_or(Vec3::ZERO, |motion| motion.velocity)
+}
+
 fn height(world: &CollisionWorld) -> f32 {
     world
         .raycast(down(50.0), None, false)
@@ -154,7 +160,7 @@ fn a_place_comes_from_the_tick_alone() {
         let mut out = [None; 4];
         let found = world.raycast_all(down(50.0), None, false, &mut out);
         let heights = out.map(|hit| hit.map(|hit| hit.point.to_array().map(f32::to_bits)));
-        let speed = [0, 1].map(|part| world.velocity_at(part, Vec3::ZERO).y.to_bits());
+        let speed = [0, 1].map(|part| speed(world, part, Vec3::ZERO).y.to_bits());
         (found, heights, speed)
     };
     let mut stepped = world();
@@ -214,23 +220,23 @@ fn a_part_reports_its_speed_where_it_is_asked() {
         Part::new(own(Surface::Wall), door, Start::Clock),
     ]);
     world.move_parts_to(30, &[]);
-    let up = world.velocity_at(1, Vec3::ZERO);
+    let up = speed(&world, 1, Vec3::ZERO);
     assert!((up - Vec3::Y * 6.0).length() < 0.001, "{up:?}");
-    let hinge = world.velocity_at(2, Vec3::new(10.0, 0.0, 0.0));
+    let hinge = speed(&world, 2, Vec3::new(10.0, 0.0, 0.0));
     assert!(hinge.length() < 0.001, "{hinge:?}");
-    let near = world.velocity_at(2, Vec3::new(12.0, 0.0, 0.0)).length();
-    let far = world.velocity_at(2, Vec3::new(14.0, 0.0, 0.0)).length();
+    let near = speed(&world, 2, Vec3::new(12.0, 0.0, 0.0)).length();
+    let far = speed(&world, 2, Vec3::new(14.0, 0.0, 0.0)).length();
     assert!(
         near > 1.0 && (far - near * 2.0).abs() < 0.01,
         "{near} {far}"
     );
     assert_eq!(
-        world.velocity_at(0, Vec3::ZERO),
+        speed(&world, 0, Vec3::ZERO),
         Vec3::ZERO,
         "the ground stands"
     );
     world.move_parts_to(0, &[]);
-    assert_eq!(world.velocity_at(1, Vec3::ZERO), Vec3::ZERO);
+    assert_eq!(speed(&world, 1, Vec3::ZERO), Vec3::ZERO);
 }
 
 #[test]

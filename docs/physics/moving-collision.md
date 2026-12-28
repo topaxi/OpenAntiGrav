@@ -38,7 +38,31 @@ rewind and another machine therefore get the same place from the same tick.
 - An animation's length is rounded to whole ticks and a repeat wraps in ticks, so every round is the
   first one to the bit. The keys are read at the share of the length, so the last key is reached.
 - A part's speed at a point is that point's way since the last tick
-  (`CollisionWorld::velocity_at`).
+  (`Raycaster::motion`).
+
+## Over a floor
+
+Everything from here on is chosen, not measured: no original has it.
+
+- **The forces see the craft as the floor does.** While a moving floor is the first thing under the
+  craft's centre, within the hover's reach, the floor's speed is taken off the craft's before the
+  forces are evaluated and put back after. The hover spring damps the speed the two close at, and
+  grip, drag and brakes hold the craft to the floor.
+- **A floor that changes speed hands the change on.** A craft that was hovering when the floor
+  starts, stops or turns round gets the same change in the same tick, and is moved along by one
+  tick of it, so it keeps its place on the floor. In the tests no tick changes a craft's speed by
+  more than the floor's own change plus what gravity and the spring do on a still floor.
+- **A floor lifts and never pulls down.** Along the floor's normal the craft takes a change only
+  upwards, and only up to the floor's own speed. A lift that stops lets go of the craft: from
+  30 units a second the test craft hops about 10 units, from 120 it flies over 120. A floor that
+  drops faster than the craft falls leaves it in the air.
+- **A craft that drives on is not snatched along.** Grip brings it to the floor's speed: a floor
+  crossing at 20 units a second has it within two seconds, one running the craft's own way,
+  where only drag works, in about eight.
+- **A turning floor turns the craft with it.**
+
+A part made with `Part::carrying(false)` does all of this along its normal alone: it lifts a craft
+and slides away under it.
 
 ## The feature
 
@@ -58,7 +82,8 @@ Instructions of 900 ticks of an eight-craft race, weapons on, counted by `valgri
 | Feature on, `oag_physics` | +0.31 % | -0.28 % |
 | Feature on, whole tick | +0.11 % | -0.18 % |
 
-With the feature on the queries are inlined into their callers differently, so `collide` alone
+On Pulse that `oag_physics` share is 0.58 % of what `collide` alone costs, over the 0.5 % aimed
+for; it was accepted as 0.11 % of a tick. With the feature on the queries are inlined into their callers differently, so `collide` alone
 cannot be compared. The `release` profile cannot answer this at all: its many codegen units move
 inlining about with every edit, by several per cent.
 

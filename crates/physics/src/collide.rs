@@ -204,6 +204,19 @@ pub trait Raycaster {
     ) -> usize {
         self.raycast_all(ray, skip, include_reset, out)
     }
+
+    /// Whether a part that moves came through `bounds` since the last tick.
+    #[cfg(feature = "moving-parts")]
+    fn moves_near(&self, _bounds: &Aabb) -> bool {
+        false
+    }
+
+    /// How the collider with this index moves where it is at `point`; `None` for one that stands
+    /// still.
+    #[cfg(feature = "moving-parts")]
+    fn motion(&self, _collider: u32, _point: Vec3) -> Option<moving::Motion> {
+        None
+    }
 }
 
 /// A bounded segment query.
@@ -781,18 +794,6 @@ impl CollisionWorld {
         }
     }
 
-    /// How fast the surface of collider `collider` moves at `point`, in units a second; zero for
-    /// one that stands still.
-    #[must_use]
-    pub fn velocity_at(&self, collider: u32, point: Vec3) -> Vec3 {
-        #[cfg(feature = "moving-parts")]
-        if let Some(moving) = &self.moving {
-            return moving.velocity(collider, point);
-        }
-        let _ = (collider, point);
-        Vec3::ZERO
-    }
-
     /// Hands `each` the triangles of the parts that may meet `bounds`, where they stand now.
     pub fn moving_triangles(&self, bounds: &Aabb, each: impl FnMut(Surface, [Vec3; 3])) {
         #[cfg(feature = "moving-parts")]
@@ -1349,6 +1350,18 @@ impl Raycaster for CollisionWorld {
             return moving.append_all(ray, skip, include_reset, out, found);
         }
         (self.fixed).raycast_all_in(region, ray, skip, include_reset, out)
+    }
+
+    #[cfg(feature = "moving-parts")]
+    fn moves_near(&self, bounds: &Aabb) -> bool {
+        self.moving
+            .as_ref()
+            .is_some_and(|moving| moving.near(bounds))
+    }
+
+    #[cfg(feature = "moving-parts")]
+    fn motion(&self, collider: u32, point: Vec3) -> Option<moving::Motion> {
+        self.moving.as_ref()?.motion(collider, point)
     }
 }
 

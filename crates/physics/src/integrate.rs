@@ -316,7 +316,11 @@ pub fn step<R: Raycaster + ?Sized>(
     state.body.torque += state.wall_torque;
     state.wall_torque = Vec3::ZERO;
     let clipped = open_step(state, handling, env, raycaster, dt);
+    #[cfg(feature = "moving-parts")]
+    let floor = hover::carry::onto(state, handling, env, raycaster, dt);
     let mut evaluated = forces::evaluate(state, controls, handling, env, raycaster, dt);
+    #[cfg(feature = "moving-parts")]
+    floor.off(&mut state.body);
     state.body.position += clipped;
 
     let before_integration = state.body.position;

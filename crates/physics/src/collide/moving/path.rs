@@ -37,6 +37,17 @@ impl Place {
         )
     }
 
+    /// The turn from `earlier` to here as an axis times the sine of its angle, which is the angle
+    /// itself for the small turn of a tick.
+    pub(super) fn turned_since(&self, earlier: &Self) -> Vec3 {
+        let turn = self.turn * earlier.turn.transpose();
+        Vec3::new(
+            turn.y_axis.z - turn.z_axis.y,
+            turn.z_axis.x - turn.x_axis.z,
+            turn.x_axis.y - turn.y_axis.x,
+        ) * 0.5
+    }
+
     /// A point of the part's own space, in the world.
     #[must_use]
     pub fn to_world(&self, point: Vec3) -> Vec3 {

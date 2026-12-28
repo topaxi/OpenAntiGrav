@@ -37,6 +37,7 @@ pub struct Part {
     soup: TriangleSoup,
     path: Path,
     start: Start,
+    carries: bool,
 }
 
 impl Part {
@@ -44,7 +45,20 @@ impl Part {
     /// world gives it its collider index.
     #[must_use]
     pub fn new(soup: TriangleSoup, path: Path, start: Start) -> Self {
-        Self { soup, path, start }
+        Self {
+            soup,
+            path,
+            start,
+            carries: true,
+        }
+    }
+
+    /// This part, taking a craft that hovers over it along (as without this call) or sliding away
+    /// under it. Either way a floor that rises lifts the craft.
+    #[must_use]
+    pub fn carrying(mut self, carries: bool) -> Self {
+        self.carries = carries;
+        self
     }
 
     /// Ticks into the motion at `tick`.
@@ -63,10 +77,27 @@ impl Part {
 #[derive(Debug, Clone, Copy)]
 struct Placed {
     now: Place,
-    /// Where it was a tick earlier.
-    before: Place,
+    /// Where it was one tick earlier, and two.
+    before: [Place; 2],
     /// A box round it, in the world.
     bounds: Aabb,
+    /// A box round where it is and where it was a tick earlier.
+    swept: Aabb,
+}
+
+/// How a part moves where it is at one point.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Motion {
+    /// Its way since the last tick, in units a second.
+    pub velocity: Vec3,
+    /// What [`Self::velocity`] is more than a tick earlier, for the same spot of the part.
+    pub change: Vec3,
+    /// Its turning since the last tick, in radians a second about each world axis.
+    pub turning: Vec3,
+    /// What [`Self::turning`] is more than a tick earlier.
+    pub turning_change: Vec3,
+    /// [`Part::carrying`].
+    pub carries: bool,
 }
 
 /// The parts of a world and where they are.
@@ -100,10 +131,16 @@ impl Moving {
         self.placed.extend(self.parts.iter().map(|part| {
             let elapsed = part.elapsed(tick, starts);
             let now = part.path.place(elapsed);
+            let before = [1, 2].map(|ticks| part.path.place(elapsed.saturating_sub(ticks)));
+            let round = bounds(&part.soup, &now);
+            let mut swept = bounds(&part.soup, &before[0]);
+            swept.expand(round.min);
+            swept.expand(round.max);
             Placed {
                 now,
-                before: part.path.place(elapsed.saturating_sub(1)),
-                bounds: bounds(&part.soup, &now),
+                before,
+                bounds: round,
+                swept,
             }
         }));
     }
@@ -209,17 +246,29 @@ impl Moving {
         }
     }
 
-    /// How fast the part with this collider index moves where it is at `point`, in units a
-    /// second: its way since the last tick.
-    pub(super) fn velocity(&self, collider: u32, point: Vec3) -> Vec3 {
-        let placed = collider
-            .checked_sub(self.first)
-            .and_then(|index| self.placed.get(index as usize));
-        let Some(placed) = placed else {
-            return Vec3::ZERO;
-        };
+    /// How the part with this collider index moves where it is at `point`.
+    pub(super) fn motion(&self, collider: u32, point: Vec3) -> Option<Motion> {
+        let index = collider.checked_sub(self.first)? as usize;
+        let placed = self.placed.get(index)?;
         let own = placed.now.to_local(point);
-        (placed.now.to_world(own) - placed.before.to_world(own)) * TickRate::DEFAULT.hz() as f32
+        let hz = TickRate::DEFAULT.hz() as f32;
+        let [one, two] = placed.before;
+        let velocity = (placed.now.to_world(own) - one.to_world(own)) * hz;
+        let turning = placed.now.turned_since(&one) * hz;
+        Some(Motion {
+            velocity,
+            change: velocity - (one.to_world(own) - two.to_world(own)) * hz,
+            turning,
+            turning_change: turning - one.turned_since(&two) * hz,
+            carries: self.parts[index].carries,
+        })
+    }
+
+    /// Whether a part that can be touched came through `bounds` since the last tick.
+    pub(super) fn near(&self, bounds: &Aabb) -> bool {
+        self.parts.iter().zip(&self.placed).any(|(part, placed)| {
+            part.soup.surface != Surface::Reset && bounds.overlaps(&placed.swept)
+        })
     }
 }
 

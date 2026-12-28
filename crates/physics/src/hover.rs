@@ -875,6 +875,8 @@ fn snap<R: Raycaster + ?Sized>(
 }
 
 mod bank;
+#[cfg(feature = "moving-parts")]
+pub(crate) mod carry;
 mod rig;
 pub use bank::{BANK_TO_YAW_GAIN_FOUR_CORNER, BANK_TO_YAW_GAIN_PURE};
 pub use rig::{MAX_PROBES, MagFloorEscape, NormalMean, Rig, SpringLaw};
