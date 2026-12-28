@@ -44,7 +44,8 @@ the HUD over a black scene:
 
 On the workstation's default GPU (the captures do not log the adapter), `--race
 --autopilot --seed 1 --ticks 600 --size 960x544` captures of Pulse PSP, Pure PSP and
-HD/Fury at MSAA off, 2x and 4x with one and four views have no differing pixel between
+HD/Fury at MSAA off, 2x and 4x with one and four views (two and three were not captured,
+here or on the phone) have no differing pixel between
 main and the change (18 captures). Discarding on the split views changes the four-view
 picture, so the comparison can see a wrong store op.
 
@@ -61,7 +62,9 @@ median of three runs of three reads each (bytes, MB = 10^6):
 | 4x | 529 MB | 490 MB |
 | off (two runs for 0.5.0, one for the change) | about 458 MB | about 454 MB |
 
-The 39 MB is about one 4x colour target at the screen's size: the transient target
-is never backed by memory. `dumpsys meminfo` does not count it on this device. No
+The two builds differ by more than this change (0.5.0 against the branch), and MSAA
+off agrees within the noise. The 39 MB is consistent with one 4x colour target at the
+screen's size that the transient target never backs with memory; that is inferred.
+`dumpsys meminfo` does not count it on this device. No
 frame-time gain is claimed or measured: no timing was taken in a cool enough state.
 The S24, the workstation's GPUs and Nobby's have no memory or time figure.
