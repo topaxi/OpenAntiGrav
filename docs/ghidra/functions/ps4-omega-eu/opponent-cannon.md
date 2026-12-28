@@ -47,9 +47,22 @@ The controls record of a craft (`[craft+0x6a18]->+0xe0`) has, in this build:
   (`0x01315ec8`); at or under zero (`0x013171ca`) it gains the table's `+0xb0` (`1 / rate`,
   `0x013171e9`), the rounds fall by one (`0x01317201`) and the fire flag `0x215 |= 0x40` is set
   (`0x01317207`). With no rounds left (`0x01317210`) the weapon goes.
-- **Button up** (`0x01315f5b`): the reload clock is **zeroed**. A release and a new squeeze starts the clock
-  from zero, so the first round of a squeeze leaves at once. Pulse's pauses the clock instead
-  (`Cannon_UpdateReload` returns before it). This holds for every craft, person and AI.
+- **Button up** (HD ship `0x01315f5b`, 2048 ship `0x017badf2`): the reload clock is **zeroed**. A release and a
+  new squeeze starts the clock from zero, so the first round of a squeeze leaves at once. Pulse's pauses the clock
+  instead (`Cannon_UpdateReload` returns before it). This holds for every craft, person and AI.
+- **The AI's record is the craft's** (confidence 85): `WeaponAi_Update` writes through `+0x28`, which its
+  constructor (`0x012e1b80`) takes by the name `AI input %d` (`0x0133eaff`, `0x0133eb20`). The call that hands
+  the same object to the craft's holder (`[craft+0x6a18]->+0xe0`) was not traced; 2048's was.
+
+## Evidence for each half
+
+| Title | A release zeroes the reload clock | The AI fires off its held decision | Inferred, not read |
+| --- | --- | --- | --- |
+| HD / Fury | `0x000e9d80`, `0x000e9f00` (`Ship_UpdateCannonTrigger`), confidence 90 | `0x000fb928`, `0x000fc078`..`0x000fc098` (`WeaponAi_Update`), confidence 88 | the attach call that puts the AI's input object behind `holder+0x84` |
+| 2048 | `0x812cfff2` (`Craft_UpdateCannonReload`), confidence 85 | `0x811d664a` (`WeaponAi_Update`), record `0x811bb648`, `0x812af5e8`, `0x811d5738`, confidence 85 | nothing further |
+| Omega | `0x01315f5b` (HD ship), `0x017badf2` (2048 ship), confidence 90 | `0x0134a720`, `0x0134bd65`, record `0x012e1b80`, confidence 85 | the attach call on the craft's side |
+
+All three are static reads. No opponent's Cannon was recorded on a running copy of any of them.
 
 ## Ours
 

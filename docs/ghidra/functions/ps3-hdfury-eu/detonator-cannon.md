@@ -383,7 +383,7 @@ if s+0x164 == 0 and s+0x194:                      ; empty and the trigger releas
 ```
 
 The manual reload is in `Ship_UpdatePickup` (`0x000e9160`, `0x000e9204`-`0x000e9238`, then
-`0x000e9af0`): a person craft in mode 14 with the cannon ready and the input's `+0x1b` (the absorb
+`0x000e9af0`): a craft in the racing state in mode 14 with the cannon ready and the input's `+0x1b` (the absorb
 button) set gets the same refill with `CannonLockoutTimeFromManualReload` (`0x008c1838`) and the
 HUD call with `manual = 1`. It does not test the clip, so a full clip can be reloaded (and its
 streak and `m_mine` reset). Whether `+0x1b` is a press edge or a level is unread.
