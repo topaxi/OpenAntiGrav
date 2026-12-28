@@ -86,7 +86,7 @@ impl RaceSim {
             crate::speed_widened_fov_deg(rig.fov, craft.forward.dot(body.linear_velocity));
         let projection = lock_perspective(widened.to_radians(), screen[0] / screen[1]);
         let world = self.world.ships[target].physics.body.position;
-        sight::project(view, projection * view, world, screen)
+        sight::project(view, projection * view, world, screen, sight::DRAW_RANGE)
     }
 
     /// Whether `slot` holds a lock this tick that its shot may take a target

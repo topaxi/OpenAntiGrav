@@ -5,7 +5,7 @@
 //!
 //! **Display only**, like the multiplayer tags: nothing here is read by the simulation.
 
-use oag_hud::reverse_view::{RearMarker, behind};
+use oag_hud::reverse_view::{FADE_DISTANCE, RearMarker, behind};
 use oag_race::sight;
 
 use crate::Race;
@@ -18,12 +18,12 @@ impl Race {
     }
 
     /// The markers `viewer`'s look-back HUD draws: every other active craft behind it on the
-    /// lap that `project` places. The caller asks only while `viewer` looks back.
+    /// lap that `project`, given the craft and how far a marker reaches, places. The caller asks only while `viewer` looks back.
     #[must_use]
     pub fn rear_markers_over(
         &self,
         viewer: usize,
-        mut project: impl FnMut(usize) -> Option<sight::Projected>,
+        mut project: impl FnMut(usize, f32) -> Option<sight::Projected>,
     ) -> Vec<RearMarker> {
         // Where looking back takes the HUD off the original draws no marker: ours are the
         // player's switch, against the computer alone. Several people keep the name tags.
@@ -42,7 +42,7 @@ impl Race {
             .filter(|&target| target != viewer && world.ships[target].active)
             .filter(|&target| behind(own, world.ships[target].standing.progress, length))
             .filter_map(|target| {
-                let projected = project(target)?;
+                let projected = project(target, FADE_DISTANCE)?;
                 Some(RearMarker {
                     slot: target,
                     screen: projected.screen,
@@ -79,10 +79,10 @@ impl Race {
         } else {
             self.view.set_viewpoint(&self.core, viewer);
         }
-        let markers = self.rear_markers_over(viewer, |target| {
+        let markers = self.rear_markers_over(viewer, |target, range| {
             let body = self.view.body_between(&self.core, target);
             self.view
-                .project_for_sight(&self.core, body.position, screen)
+                .project_for_sight(&self.core, body.position, screen, range)
         });
         match drawing {
             Some(extra) => self.view.set_viewpoint(&self.core, extra),

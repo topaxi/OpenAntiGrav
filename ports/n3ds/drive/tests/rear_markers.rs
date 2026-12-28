@@ -97,11 +97,18 @@ fn load_from(disc: &str, choice: &Choice) -> Option<Field> {
 #[test]
 #[ignore = "needs the Pulse PSP disc image"]
 fn a_consoles_look_back_marks_the_craft_behind_it() {
-    for screen in SCREENS {
+    // Near and past the reticle's reach, with the whole HUD at full and at a smaller size.
+    for (screen, gap, size) in [
+        (SCREENS[0], 20.0, 100),
+        (SCREENS[1], 20.0, 80),
+        (SCREENS[0], 400.0, 80),
+        (SCREENS[1], 400.0, 100),
+    ] {
         let Some(mut field) = load() else {
             return;
         };
-        let (_, at) = looking_back(&mut field, Some(20.0)).expect("an opponent");
+        field.set_screen_size(Some(size));
+        let (_, at) = looking_back(&mut field, Some(gap)).expect("an opponent");
         let frame = frame_of(&field);
         assert_eq!(distances(&frame).len(), 1, "{:?}", distances(&frame));
         let boxed = brackets(&frame);
