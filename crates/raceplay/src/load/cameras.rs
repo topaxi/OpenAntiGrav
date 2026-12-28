@@ -46,7 +46,12 @@ pub(super) fn resolve(
     ));
     let internal = InternalParams {
         fov: stats.internal_camera.fov,
-        headtilt: stats.internal_camera.headtilt,
+        headtilt: title
+            .race
+            .craft_laws
+            .and_then(|laws| laws.cockpit_lean_tilt)
+            .map(|tilt| tilt.value)
+            .or(stats.internal_camera.headtilt),
         height: stats.internal_camera.height,
         length: stats.internal_camera.length,
         pitch: stats.internal_camera.pitch,
