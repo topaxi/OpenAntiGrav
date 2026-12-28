@@ -122,7 +122,7 @@ The per-tick pickup step `0x000eabd0` calls `0x000ea0c8`, `Ship_UpdateCannonTrig
 (`*(ship+0x5edc)`), `in` the input record `*(*(ship+0x5fac)+0x84)`.
 
 ```text
-Ship_UpdateCannonTrigger (person craft, +0x5fa4 == 1):
+Ship_UpdateCannonTrigger (craft state +0x5fa4 == 1, person or AI):
     [mode 14: the EMP fire on in+0x1c, the gauge rm+0x2dd8 against table+0x1bc; EMP's, unread here]
     if !in+0x1a (fire): s+0x168 = 0; return                      ; 0x000e9d78-0x000e9d88, 0x000e9f00
     if s+0x204 != 3 (Cannon): return

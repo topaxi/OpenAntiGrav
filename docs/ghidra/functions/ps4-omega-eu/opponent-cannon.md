@@ -1,16 +1,17 @@
-# An Omega opponent's Cannon: the weapon AI holds the button itself
+# The held Cannon: Omega's, HD's and 2048's weapon AI holds the button itself
 
-2026-12-27. Read in Omega's 1.07 executable, static only: no Omega opponent was recorded, so every score is
-capped at 85.
+2026-12-27, HD/Fury and 2048 added 2026-12-28. Static reads of each executable only: no Omega, HD or 2048
+opponent was recorded.
 
 **Result.** Pulse's AI never writes the Cannon's held byte, so a Pulse opponent's Cannon is heap history
 (a measured two in three empty it as it is taken, the rest never fire one;
 [cannon-quake-leachbeam.md](../psp-pulse-usa/cannon-quake-leachbeam.md), "The held byte, read live").
-**Omega's weapon AI writes the held byte itself**: a passed fire presses the use button and holds it for
-`0.7` s, and the Cannon fires off the held button. An Omega opponent's Cannon is therefore fired by the same
-decision as every other forward weapon, in bursts, and not by a per-craft share.
+**The weapon AI of Omega, HD/Fury and 2048 writes the held byte itself**: a passed fire presses the use button
+and holds it for `0.7` s, and the Cannon fires off the held button. Their opponents' Cannon is therefore fired
+by the same decision as every other forward weapon, in bursts, and not by a per-craft share. On all three, **a
+release zeroes the reload clock**, for every craft.
 
-## The controls bytes
+## The controls bytes (Omega)
 
 The controls record of a craft (`[craft+0x6a18]->+0xe0`) has, in this build:
 
@@ -34,7 +35,7 @@ The controls record of a craft (`[craft+0x6a18]->+0xe0`) has, in this build:
   the aimed forward one (mapped id `5`, `+0x84` and `+0x8c` set at `0x0134b39a`, the Rocket's): it fires
   with a target in its path and otherwise opens the three-second window.
 
-## What the craft does with them
+## What the craft does with them (Omega)
 
 - **The dispatcher** (`0x017ba150`, the 2048 ship's; the HD ship's was not located, its update is
   `0x01315cc0`): its jump table (`0x01872714`) takes the held weapon (`[weapon+0x218]`, craft ids: Rocket `0`, Missile `1`,
@@ -48,17 +49,17 @@ The controls record of a craft (`[craft+0x6a18]->+0xe0`) has, in this build:
   (`0x01317207`). With no rounds left (`0x01317210`) the weapon goes.
 - **Button up** (`0x01315f5b`): the reload clock is **zeroed**. A release and a new squeeze starts the clock
   from zero, so the first round of a squeeze leaves at once. Pulse's pauses the clock instead
-  (`Cannon_UpdateReload` returns before it). This holds for the person's Cannon too and is not wired
-  (Open).
+  (`Cannon_UpdateReload` returns before it). This holds for every craft, person and AI.
 
 ## Ours
 
 | Part | Where |
 | --- | --- |
-| The axis | `oag_title::weapons::OpponentFire::cannon_held_by_decision`: `true` for Omega in every race, `false` for Pulse and Pure (heap share), HD (checked, applies, not wired) and 2048 (its AI side not read) |
+| The axes | `OpponentFire::cannon_held_by_decision` (the AI's held byte) and `oag_title::weapons::Weapons::cannon_release_zeroes_clock` (release): both `true` for HD, 2048 and Omega, `false` for Pulse and Pure |
+| The release | `oag_weapons::pickup::Held::release_cannon_trigger`, called by `Race::advance_cannons` on a tick the button is up |
 | The clock | `oag_ai::weapon_ai::WeaponAi::trigger`, `hold_trigger`, `skips_for_held_trigger`, `TRIGGER_TICKS` (`42`) |
 | The law | `Law::cannon_held_by_decision` from `fire_terms`; `RaceSim::opponent_decides` skips a held pass and starts the clock on a passed Cannon fire; `RaceSim::cannon_trigger_held` reads it in place of the seed's share |
-| Tests | `oag_ai::weapon_ai::tests`, `oag_gameplay::hash` (`an_opponents_held_trigger_moves_the_hash_only_while_it_is_held`), `fire_law::tests`, `tests::original_weapon_use` (a passed fire fires off any seed's share, a failed one off none; the hold and its release), per-title axis tests in `oag_pulse`, `oag_pure`, `oag_hd`, `oag_2048` and `oag_omega`; on the disc `omega_opponent_cannon_ground_truth::an_omega_opponents_cannon_waits_for_the_decision_and_every_opponent_fires` |
+| Tests | `oag_ai::weapon_ai::tests`, `oag_gameplay::hash` (`an_opponents_held_trigger_moves_the_hash_only_while_it_is_held`), `fire_law::tests`, `tests::original_weapon_use` (a passed fire fires off any seed's share, a failed one off none; the hold and its release; a release zeroes the clock only where the title says), per-title axis tests in `oag_pulse`, `oag_pure`, `oag_hd`, `oag_2048` and `oag_omega`; on the disc `omega_opponent_cannon_ground_truth::an_omega_opponents_cannon_waits_for_the_decision_and_every_opponent_fires` |
 
 **Not in a score Eliminator:** there this engine's opponents spend a Mine, a Bomb and a Cannon on terms of its own
 (`oag_raceplay::score_pace`), so the decision is not asked and the Cannon does not follow it.
@@ -72,15 +73,41 @@ Missile's wait is not modelled).
 
 | Title | State |
 | --- | --- |
-| Pulse | **differs.** Nothing writes the byte; heap history, `CANNON_HELD_SHARE` (60) |
+| Pulse | **differs.** Nothing writes the byte; heap history, `CANNON_HELD_SHARE` (60). The release pauses the clock |
 | Pure | **same as Pulse** (`weapon-ai-fire.md`, Pure); heap share kept |
-| HD / Fury | **checked, applies, not wired.** The weapon AI's use-held byte `+0x1a` runs a `0.7` s clock `+0x38` that skips the decision ([weapon-ai-fire.md](../ps3-hdfury-eu/weapon-ai-fire.md), "WeaponAi_Update"); the craft-side reader of the Cannon was not read on the PS3 build. HD keeps the share |
-| 2048 (Vita) | **not read.** The decision is the same code ([weapon-ai-fire.md](../vita-2048-eu-v104/weapon-ai-fire.md)); its pass head and its craft update were not. The 2048 ship's reader in Omega (`0x017bad4b`) shows the same shape |
+| HD / Fury | **ported** (static, confidence 90 for the release, 88 for the AI; "HD/Fury" below) |
+| 2048 (Vita) | **ported** (static, confidence 85; "2048" below) |
+
+### HD/Fury (`EBOOT-ps3-hdfury-eu.elf`)
+
+- `Ship_UpdateCannonTrigger` (`0x000e9cd0`): the record is `*(*(ship+0x5fac)+0x84)`. With `+0x1a` clear, the
+  reload clock `+0x168` is written `0` (`0x000e9d80`, `0x000e9f00`). Held, with the Cannon (`+0x204 == 3`),
+  rounds and the armed byte `+0x175`, the clock falls by `dt`, fires at or under zero and gains `1 / rate`
+  (table `+0x8c`). `ship+0x5fa4 == 1` is the craft state, so an AI craft runs it too.
+- `WeaponAi_Update` (`0x000fb928`) clears `+0x19` and `+0x1b` at the head, skips the decision for the `0.7` s
+  `+0x1a` is set, and after the decision (`0x000fc074`) sets `+0x1a` and zeroes `+0x38` where `+0x19` was set.
+- The press: `Weapon_FireFromSlot` (`0x0012d970`) case `3` only raises `0x2000`; rounds leave on `0x4000`,
+  which the held trigger alone sets.
+- The AI writes the record the craft reads: both go through `holder+0x84` (`Craft_Update` `0x000f19c0`).
+  The call that attaches the AI's input object there was not found by name (that part is confidence 88).
+
+### 2048 (`eboot-vita-2048-eu-v104.elf`)
+
+- `Craft_UpdateCannonReload` (`0x812cfec2`): held byte `[[craft+0x5640]+0x8c]+0x1e`; button up
+  (`0x812cfff2`) zeroes `+0x158`; else the clock falls by `dt`, fires at or under zero and gains `1 / rate`.
+- `WeaponAi_Update` (`0x811d664a`): clears `+0x1d` and `+0x1f` each pass, keeps `+0x1e` for `0.7` s with no
+  decision, and sets it after a decision that set `+0x1d`.
+- The AI's input object is the one the craft's holder points at (`0x811bb648`, `0x812af5e8`,
+  `0x811d5738`).
+
+## A squeeze's ceiling
+
+With the clock zeroed a squeeze fires on its first tick, so a button toggled every tick gives one round per two
+ticks (`30` a second at this engine's `60` Hz) against the authored `20` held. A hand does not reach that; an
+auto-fire pad does. The originals' own rate follows their frame rate.
 
 ## Open
 
-- The person's Cannon releases to a zeroed clock on Omega (`0x01315f5b`); ours pauses it
-  (`Held::advance_cannon_reload`). Whether HD and 2048 do the same was not read.
 - Whether the flag at `0x020eb4a3` (a forced press every pass, `0x0134afa6`) is ever set in a retail race.
-- A recording of an Omega opponent's Cannon: the burst should be `0.7` s of rounds at the table's rate, then
-  one pass of silence, then the next burst at the next passed roll.
+- A recording of an opponent's Cannon on any of the three: the burst should be `0.7` s of rounds at the table's
+  rate, then one pass of silence, then the next burst at the next passed roll.

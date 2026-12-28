@@ -192,6 +192,41 @@ fn a_passed_fire_holds_a_cannons_trigger_for_its_time_and_the_next_one_holds_it_
     assert!(held(&race), "the next passed fire holds it again");
 }
 
+/// Letting go between two squeezes of one tick: a title whose release zeroes the reload clock
+/// fires on each, Pulse's clock waits out what is left of the first round's reload
+/// (`docs/ghidra/functions/ps4-omega-eu/opponent-cannon.md`).
+#[test]
+fn a_release_zeroes_the_cannons_reload_only_where_the_title_says() {
+    let squeeze = |buttons: u32| {
+        let mut input = oag_gameplay::input::Input::new();
+        input.begin_frame(buttons);
+        oag_gameplay::PlayerInputs::single(oag_gameplay::InputSnapshot {
+            buttons: input,
+            ..oag_gameplay::InputSnapshot::new()
+        })
+    };
+    let down = oag_gameplay::input::Button::Square.bit();
+    for (zeroes, expected) in [(true, 2), (false, 1)] {
+        let mut race = holding(one_cannon_table(), Weapon::Cannon, 1.0e-9, 0.0);
+        race.core.sim.cannon_release_zeroes_clock = zeroes;
+        let person = &mut race.core.sim.world.ships[0].pickup;
+        person.weapon = Some(Weapon::Cannon);
+        for buttons in [down, 0, down] {
+            race.advance_cannons(&squeeze(buttons));
+        }
+        let fired = race
+            .core
+            .sim
+            .world
+            .projectiles
+            .slots
+            .iter()
+            .filter(|p| p.kind == Some(Weapon::Cannon) && p.owner == 0)
+            .count();
+        assert_eq!(fired, expected, "zeroes: {zeroes}");
+    }
+}
+
 /// A Cannon that is gone lets the button go, whatever is left of its time.
 #[test]
 fn a_cannon_that_is_gone_lets_the_trigger_go() {

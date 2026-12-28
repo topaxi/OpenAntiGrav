@@ -983,6 +983,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         floor_arms_ride_launch_normal: craft_title.weapons.floor_arms_ride_launch_normal.value,
         plasma_release_at_display_scale: craft_title.weapons.plasma_release_at_display_scale.value,
         rocket_launch_at_display_scale: craft_title.weapons.rocket_launch_at_display_scale.value,
+        cannon_release_zeroes_clock: craft_title.weapons.cannon_release_zeroes_clock.value,
         own_craft_box_hides_track: craft_title.weapons.own_craft_box_hides_track.value,
         laid_poses: LaidPoses::of(craft_title),
         surface_probe_lengths: craft_title.weapons.surface_probe_lengths.value,

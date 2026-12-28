@@ -472,6 +472,7 @@ fn setup(handling: Handling) -> SimSetup {
         floor_arms_ride_launch_normal: false,
         plasma_release_at_display_scale: true,
         rocket_launch_at_display_scale: true,
+        cannon_release_zeroes_clock: false,
         own_craft_box_hides_track: oag_title::weapons::OwnCraftBox::Falls,
         laid_poses: Default::default(),
         surface_probe_lengths: oag_title::weapons::ProbeLengths::PULSE,

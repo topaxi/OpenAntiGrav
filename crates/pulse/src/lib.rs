@@ -282,6 +282,7 @@ pub const TITLE: &Title = &Title {
         hit_shakes_from_table: oag_title::pre_race::Sourced::measured(false),
         // `Ship_Damage` (`0x088439ac`) arms on every weapon kind.
         leach_hit_shakes: oag_title::pre_race::Sourced::measured(true),
+        cannon_release_zeroes_clock: oag_title::pre_race::Sourced::measured(false),
     },
     weapon_models: race::WEAPON_MODELS,
     effects: effects::EFFECTS,
@@ -1048,6 +1049,7 @@ mod tests {
         let fire = TITLE.weapons.opponent_fire.value;
         assert_eq!(fire, oag_title::weapons::OpponentFire::PULSE);
         assert!(!fire.cannon_held_by_decision);
+        assert!(!TITLE.weapons.cannon_release_zeroes_clock.value);
     }
 
     #[test]
