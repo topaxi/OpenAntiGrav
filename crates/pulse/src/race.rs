@@ -483,12 +483,9 @@ pub fn shield_entry_names(
 /// one model; nothing loads it until this engine has an internal camera.
 pub const COCKPIT_SHIELD: &str = r"Data\Weapons\vr_shield_cockpit.vex";
 
-/// Every team's own alternate hull *file* - `Ship.vex`, the baseline every
-/// mode but Zone draws, and `extra.vex`, the `PI_TeamModel name="Concept"`
-/// declares on every one of Pulse's eight base teams. See
-/// [`oag_title::race::HullVariant`]'s own doc comment for the evidence and for
-/// why `PI_TeamModel name="Zone"`'s own `zone01.vex` is deliberately not a
-/// third entry here.
+/// Every team's own hull *files*: `Ship.vex`, the baseline, `extra.vex` (`PI_TeamModel
+/// name="Concept"`) and `zone01.vex` (`name="Zone"`, not the `Zone.vex` a Zone race flies). A team
+/// offers the ones its definition authors. See [`oag_title::race::HullVariant`].
 pub const HULL_VARIANTS: &[oag_title::race::HullVariant] = &[
     oag_title::race::HullVariant {
         stem: ships::HULL,
@@ -497,6 +494,10 @@ pub const HULL_VARIANTS: &[oag_title::race::HullVariant] = &[
     oag_title::race::HullVariant {
         stem: "extra",
         label: "Concept",
+    },
+    oag_title::race::HullVariant {
+        stem: "zone01",
+        label: "Zone",
     },
 ];
 

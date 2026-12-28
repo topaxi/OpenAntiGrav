@@ -1194,7 +1194,7 @@ pub(super) fn picker_page(
         Kind::Track => (settings.race.track.as_str(), None),
         Kind::Ship if skinned => (
             settings.race.team.as_str(),
-            Some(settings.race.skin.as_str()),
+            Some(livery_row::stored_on_skin_row(title, &settings.race)),
         ),
         Kind::Ship => (
             settings.race.team.as_str(),

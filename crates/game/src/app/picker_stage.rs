@@ -876,6 +876,14 @@ pub(crate) struct PreviewTarget<'a> {
 
 /// The livery folders a ship source paints its hull from: the selected variant's where it names
 /// one, else the mode's own craft's (whose fixed row holds no variant id).
+/// `file` in the directory of the archive entry `entry`.
+fn beside(entry: &str, file: &str) -> String {
+    let directory = entry
+        .rsplit_once('\\')
+        .map_or("", |(directory, _)| directory);
+    format!(r"{directory}\{file}")
+}
+
 fn livery_of<'a>(
     source: &'a PreviewSource,
     variant: Option<&str>,
@@ -923,7 +931,27 @@ pub(crate) fn read_preview(
     livery: Option<&str>,
     axis: LiveryAxis,
 ) -> Result<PreviewData> {
-    let source = source.clone();
+    // A hull file on a skin row (Pulse's Concept and Zone) is read in place of the team's
+    // ordinary front-end hull, with its flaps seated from that race hull; no paint over it.
+    let hull = livery
+        .and_then(|value| oag_raceplay::ship_select::livery_row::hull_of(previews.title?, value));
+    let livery = if hull.is_some() { None } else { livery };
+    let mut source = source.clone();
+    if let (
+        Some(stem),
+        PreviewSource::Ship {
+            hull_file,
+            race_hull,
+            own_entry: None,
+            ..
+        },
+    ) = (hull, &mut source)
+    {
+        *hull_file = Some(format!("{stem}_FE.vex"));
+        if let Some(race_hull) = race_hull {
+            race_hull.entry = beside(&race_hull.entry, &format!("{stem}.vex"));
+        }
+    }
     let name = source
         .entry_name(previews.ship_hull, previews.front_end)
         .context("no circuit model on the disc")?;
