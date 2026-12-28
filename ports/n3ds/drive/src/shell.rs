@@ -544,6 +544,8 @@ pub struct PauseArt<'a> {
     pub placed: &'a [(String, Placed)],
     /// The disc's screens of the race held, where the title authors them.
     pub screens: Option<&'a RaceScreens>,
+    /// The pixels of the screen the page is fitted into: the tint covers all of them.
+    pub target: (u32, u32),
 }
 
 /// `menu`, a pause page, over the race behind it: the disc's own screen where the title authors
@@ -559,8 +561,8 @@ pub fn pause_list(menu: &mut Menu, art: PauseArt<'_>) -> Vec<Draw> {
         pens,
         placed,
         screens,
+        target,
     } = art;
-    let (wide, high) = skin.space().size;
     menu.tick_focus(skin.blocks().map_or(1.0, |blocks| blocks.ease));
     let table = title.pause_menu;
     let authored = table.and_then(|table| {
@@ -573,7 +575,7 @@ pub fn pause_list(menu: &mut Menu, art: PauseArt<'_>) -> Vec<Draw> {
     });
     let mut over: Vec<Draw> = tint
         .map(|color| Draw::Fill {
-            rect: [0.0, 0.0, wide, high],
+            rect: skin.space().covering(target),
             color,
         })
         .into_iter()

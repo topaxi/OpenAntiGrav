@@ -319,9 +319,64 @@ pub fn pillarbox_in(space: Space, aspect: (u32, u32)) -> [f32; 4] {
     }
 }
 
+/// The `[x, y]` scale that fits a picture shown at `screen_aspect` inside `target` pixels without
+/// distorting it, centred on the axis left over.
+///
+/// `screen_aspect` is a **display** aspect, not a grid one: the PS2's 640x448 grid is shown at
+/// 16:9, and fitting 640/448 into the window instead would squeeze the whole front end.
+#[must_use]
+pub fn letterbox_in(target: (u32, u32), screen_aspect: f32) -> [f32; 2] {
+    let (width, height) = (target.0.max(1) as f32, target.1.max(1) as f32);
+    let target_aspect = width / height;
+    if target_aspect > screen_aspect {
+        [screen_aspect / target_aspect, 1.0]
+    } else {
+        [1.0, target_aspect / screen_aspect]
+    }
+}
+
+impl Space {
+    /// The rectangle, in this grid's coordinates, that covers the whole of a `target` of pixels
+    /// the grid is fitted into with [`letterbox_in`]: a fill of it reaches the bars too.
+    #[must_use]
+    pub fn covering(self, target: (u32, u32)) -> [f32; 4] {
+        let (width, height) = self.size;
+        let [scale_x, scale_y] = letterbox_in(target, self.display_aspect);
+        let (full_width, full_height) = (width / scale_x, height / scale_y);
+        [
+            (width - full_width) * 0.5,
+            (height - full_height) * 0.5,
+            full_width,
+            full_height,
+        ]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A fill of exactly `size` is right only where the target's shape matches the title's, so
+    /// the cover has to reach all four edges at any shape.
+    #[test]
+    fn a_mismatched_shape_is_still_covered_to_its_edges() {
+        for target in [(480, 272), (400, 240), (480, 1000), (3000, 272), (7680, 200)] {
+            for space in [Space::PSP, Space::PS2] {
+                let [x, y, w, h] = space.covering(target);
+                let [sx, sy] = letterbox_in(target, space.display_aspect);
+                let clip_x = |at: f32| (2.0 * (at / space.size.0) - 1.0) * sx;
+                let clip_y = |at: f32| (1.0 - 2.0 * (at / space.size.1)) * sy;
+                for (got, want) in [
+                    (clip_x(x), -1.0),
+                    (clip_x(x + w), 1.0),
+                    (clip_y(y), 1.0),
+                    (clip_y(y + h), -1.0),
+                ] {
+                    assert!((got - want).abs() < 1e-4, "{target:?}: {got}, wanted {want}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn a_ps4_source_authors_in_1080p_not_the_psp_grid() {
