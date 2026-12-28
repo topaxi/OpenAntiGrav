@@ -1155,8 +1155,8 @@ So:
 - **No `g_craft_scale`** anywhere in this rig, per the section above.
 - Two further dynamic terms exist and are named here so their absence from a
   reimplementation is not read as an oversight: `craft+0x810`, a per-frame smoothed
-  look-around offset added to the aim point, and `craft+0x880`, a roll about the
-  view axis. Neither moves where the cockpit is.
+  look-around offset added to the aim point ("The tilt is applied twice", below), and
+  `craft+0x880`, a roll about the view axis. Neither moves where the cockpit is.
 
   **`craft+0x880` is identified, 2026-09-06: it is the barrel roll.** It is the
   eased form of the roll phase `craft+0x87c`, written at `0x08841f88` in
@@ -1361,6 +1361,55 @@ here. The sign rests on two firmer things: the instruction-level minus in
 Confidence **70** for the sign and scale
 of the roll, **90** for the lean it multiplies. Ours is
 `oag_mesh::camera::internal::view`'s `tilted_up`, with `HEADTILT_SIDE_SIGN = -1`.
+
+**Superseded by the next section**: the 0.26 rad is the tilt applied a second time and
+the look-around offset, both read.
+
+### The tilt is applied twice, and the look-around offset
+
+Read in `FUN_088455ec`, `0x08845d98`..`0x08845ddc`. With `up'` the tilted up, made
+perpendicular to the view, the barrel roll `R` (`craft[0x880] * 6.28`) is done in a basis
+whose rows are `side` (`*(craft+0x37c)`, untilted), `up'` and the view's back:
+
+```c
+v    = (side . up', 1, 0);                  /* up' in that basis, by the transpose */
+v'   = R v;                                 /* rows (cos, sin, 0), (-sin, cos, 0)  */
+up'' = side * v'.x + up' * v'.y + back * v'.z;
+```
+
+`side` is not perpendicular to `up'` once the head is tilted, so the transpose is not
+the basis's inverse and the way there and back adds `side * (side . up')`: **the tilt a
+second time**, at no roll at all. A true inverse gives `up'` back. It is close to twice
+the authored `headtilt` and not equal to it.
+
+The look-around offset, integrated in the same function, `v` being the craft's velocity:
+
+```c
+s800 += (v - v_prev) * 0.1;
+o810 += up * (dot(s800, fwd) * 0.015);
+o810 += up * (dot(s800, up) * -0.04);
+tgt   = eye + fwd * 10 + up * pitch + o810;
+o810 -= o810 * dt * 5;   s800 -= s800 * 2 * dt;
+```
+
+**Replayed** over an internal-view capture of a loop (PPSSPP, Assegai, Talon's Junction
+White, 1,208 ticks, the first 120 to warm up), against the tripod's own rows:
+
+| model | view, rms / max degrees | up, rms / max degrees |
+| --- | --- | --- |
+| both, as read | 0.000 / 0.000 | 0.000 / 0.000 |
+| the tilt once | 0.000 / 0.000 | 7.383 / - |
+| the tilt once, `headtilt` doubled | 0.000 / 0.000 | 0.044 / 0.264 |
+| as read, without `o810` | 3.559 / 10.576 | - |
+
+Confidence **95** for both. **Not wired**: ours tilts once and has no offset.
+
+| title | how the roll's basis is inverted | |
+| --- | --- | --- |
+| Pulse PS2 (`0x00157e58`) | cofactors over the determinant: the tilt **once** | 85 |
+| Pure (`0x0892a230`) | Pulse PSP's transpose (`0x0892a734`): twice | 80 |
+| 2048 (`0x811be2b0`) | reciprocal of the determinant: once | 80 |
+| HD, Fury, Omega | not read; HD's team files author no `headtilt` | |
 
 The tripod rows at `entity+0xa0` are stored mirrored in `z` against the body's rows
 (the tripod's yaw is minus the body's, to 0.1 degree at rest), which is why a naive

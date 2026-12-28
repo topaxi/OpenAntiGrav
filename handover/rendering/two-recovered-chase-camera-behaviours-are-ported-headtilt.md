@@ -1,11 +1,11 @@
 ---
-status: re-first
+status: ready-to-wire
 titles: [pulse]
-updated: 2026-12-26
-summary: "Chase camera: 0.26 rad of the tripod up unexplained; look-around offset unread; stick shaping is deferred"
+updated: 2026-12-28
+summary: "Internal view: the second head tilt and the aim bob are read and not wired; stick shaping is deferred"
 ---
 
-# Chase camera and head tilt: what is unexplained
+# Chase camera and head tilt: what is not wired
 
 The chase rig and the internal view's `headtilt` roll are ported and measured
 ([camera.md](../../docs/ghidra/functions/psp-pulse-usa/camera.md),
@@ -14,8 +14,7 @@ models agree at rest.
 
 ## Open
 
-- The roll's sign and scale are supported (best fit at `+0.3 * lean` for a ship authoring 0.3) but 0.26 rad of the recorded tripod up is unexplained: `tgt += craft[0x810]` (a look-around offset) and the node rows behind `craft+0x374`/`+0x37c` are neither ported nor fitted. Confidence 70 on the roll, 90 on the lean.
-- The internal view over a loop (PPSSPP, Assegai, Talon's Junction White, level ticks included) rolls the horizon `atan(0.6 * lean)` against ours `atan(0.3 * lean)`: the tilt is twice the authored `headtilt`, which accounts for the 0.26 rad at full lean (`0.3 * 0.87`). The eye agrees exactly. Cause not read. The view direction differs by 0.4 to 2.7 degrees in level flight and up to 10.6 (presumably `craft+0x810`).
+- The original's internal view tilts twice and bobs its aim with the craft's acceleration; both laws are read and replay exactly (camera.md, "The tilt is applied twice, and the look-around offset"), and neither is wired. The second tilt is PSP Pulse's and Pure's alone, so it needs a per-title rule. The bob moves the view by up to 10.6 degrees.
 - **The original shapes the analog stick** before the record the lean and the steering read: a
   scripted `stick_x=-0.5` settles at about -11, ours at -50
   ([input.md](../../docs/ghidra/functions/psp-pulse-usa/input.md): 0.25 deadzone, 1.25 gain).
@@ -25,4 +24,5 @@ models agree at rest.
 
 ## Next Steps
 
-1. Read `tgt += craft[0x810]` and the node rows to close the 0.26 rad.
+1. Wire the second tilt as title data (on for PSP Pulse and Pure, off for PS2), with the replay as a ground truth.
+2. Decide whether the internal view should bob as the original's does, then wire it.
