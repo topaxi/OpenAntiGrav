@@ -288,6 +288,11 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Any,
         origin: Origin::Measured,
     },
+    // Pulse PS2 inverts the basis properly: `camera.md`, "The tilt is applied twice".
+    cockpit_up_through_transpose: Rule {
+        on: Platforms::Only(&[oag_title::Platform::Psp]),
+        origin: Origin::Measured,
+    },
     // Pulse shows its picker; this build waits at it too.
     skips_language_picker: Rule::UNREAD,
     // Pulse lights on the GE; no fragment-program output scale exists there.

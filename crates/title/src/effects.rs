@@ -1250,6 +1250,9 @@ pub struct Looks {
     pub own_shield: Rule,
     /// The FAR rig sinks its eye with the craft's up (`camera.md`, "What each title does").
     pub sinking_chase_camera: Rule,
+    /// The cockpit's up vector goes through the roll's basis by its transpose
+    /// (`camera.md`, "The tilt is applied twice"), under the original's camera.
+    pub cockpit_up_through_transpose: Rule,
     /// The front end never waits at its language picker on a fresh run: the
     /// original leaves `Language Selection` within milliseconds, so this build
     /// defaults to English instead of stopping there. Not a race look, but the
@@ -1444,6 +1447,7 @@ impl Looks {
             shield_palette,
             own_shield: Rule::UNREAD,
             sinking_chase_camera: Rule::UNREAD,
+            cockpit_up_through_transpose: Rule::UNREAD,
             skips_language_picker: Rule::UNREAD,
             lit_output_halved: Rule::UNREAD,
             spot_lamps: Rule::UNREAD,

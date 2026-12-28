@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pulse]
 updated: 2026-12-28
-summary: "Internal view: the second head tilt and the aim bob are read and not wired; stick shaping is deferred"
+summary: "Internal view: HD cockpit tilt of 0.5 is read and not wired; the roll direction needs a capture; stick shaping is deferred"
 ---
 
 # Chase camera and head tilt: what is not wired
@@ -14,7 +14,9 @@ models agree at rest.
 
 ## Open
 
-- The original's internal view tilts twice and bobs its aim with the craft's acceleration; both laws are read and replay exactly (camera.md, "The tilt is applied twice, and the look-around offset"), and neither is wired. The second tilt is PSP Pulse's and Pure's alone, so it needs a per-title rule. The bob moves the view by up to 10.6 degrees.
+- The original's internal view tilts twice and bobs its aim (camera.md, "The tilt is applied twice, and the look-around offset"): wired under ORIGINAL alone. Whether the default view should do the same is an open question to the project.
+- HD's and Omega's cockpit tilts by `0.5 * lean`, a literal; ours draws HD's untilted.
+- Whether the original's cockpit turns with the hull in a barrel roll or against it: read as against (60), no capture rolls.
 - **The original shapes the analog stick** before the record the lean and the steering read: a
   scripted `stick_x=-0.5` settles at about -11, ours at -50
   ([input.md](../../docs/ghidra/functions/psp-pulse-usa/input.md): 0.25 deadzone, 1.25 gain).
@@ -24,5 +26,5 @@ models agree at rest.
 
 ## Next Steps
 
-1. Wire the second tilt as title data (on for PSP Pulse and Pure, off for PS2), with the replay as a ground truth.
-2. Decide whether the internal view should bob as the original's does, then wire it.
+1. Capture a barrel roll in the internal view on PPSSPP (`psp-trace.py`, the tripod at `entity+0xa0`) and compare the up's direction with ours.
+2. Wire HD's literal `0.5`, checked against a cockpit capture; then Omega's.

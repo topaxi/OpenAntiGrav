@@ -39,11 +39,9 @@
 //!   this project scales none of those - so it applies it nowhere. See
 //!   `camera.md`.
 //!
-//! Two further terms the original adds are **not** reproduced, and are named here
-//! so nobody reads their absence as an oversight: a smoothed look-around offset
-//! integrated per frame into the aim point (`craft+0x810`) and a roll of the view
-//! about its own axis (`craft+0x880`). Both are dynamic camera wobble whose
-//! inputs were not identified; neither changes where the cockpit is.
+//! Under the original's camera the aim point also bobs with the craft's acceleration
+//! ([`AimBob`], `craft+0x810`) and the tilt lands twice where the title's basis does that
+//! ([`InternalParams::up_through_transpose`]).
 
 use oag_core::math::{Mat4, Vec3, camera};
 
@@ -80,6 +78,9 @@ pub struct InternalParams {
     /// How far the aim point rises above the eye, over a run of
     /// [`AIM_DISTANCE`]. **Not an angle** - see the module documentation.
     pub pitch: f32,
+    /// The up vector goes through the roll's basis and back by its transpose, which is no
+    /// inverse once the head is tilted, so the tilt lands about twice. See [`view`].
+    pub up_through_transpose: bool,
 }
 
 /// Where the eye sits: rigidly on the ship, with no spring, raised by `lift`.
@@ -101,7 +102,48 @@ pub fn look_at_point(target: Target, params: &InternalParams, lift: f32) -> Vec3
     eye(target, params, lift) + target.forward * AIM_DISTANCE + target.up * params.pitch
 }
 
-/// The view matrix for the cockpit view.
+/// The aim point's bob: an offset the craft's changes of velocity push along its up, and that
+/// springs back (`craft+0x810`, fed through `craft+0x800`).
+///
+/// Speeding up raises the aim and being thrown upwards lowers it. Read and replayed exactly:
+/// `docs/ghidra/functions/psp-pulse-usa/camera.md`, "The tilt is applied twice, and the
+/// look-around offset".
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AimBob {
+    velocity: Vec3,
+    swing: Vec3,
+    offset: Vec3,
+}
+
+impl AimBob {
+    /// At rest on a craft moving at `velocity`.
+    #[must_use]
+    pub fn at(velocity: Vec3) -> Self {
+        Self {
+            velocity,
+            ..Self::default()
+        }
+    }
+
+    /// One tick: the last one's decay, which the original takes after it aimed, then this
+    /// one's push.
+    pub fn advance(&mut self, target: Target, velocity: Vec3, dt: f32) {
+        self.offset -= self.offset * (dt * 5.0);
+        self.swing -= self.swing * (2.0 * dt);
+        self.swing += (velocity - self.velocity) * 0.1;
+        self.velocity = velocity;
+        self.offset += target.up * (self.swing.dot(target.forward) * 0.015);
+        self.offset += target.up * (self.swing.dot(target.up) * -0.04);
+    }
+
+    /// What the aim point is moved by.
+    #[must_use]
+    pub fn offset(&self) -> Vec3 {
+        self.offset
+    }
+}
+
+/// The view matrix for the cockpit view, its aim moved by `bob` ([`AimBob::offset`]).
 ///
 /// `target.up` is the up vector, so the horizon rolls with the ship - which for
 /// an in-cockpit view is not a choice at all, since the cockpit is bolted to the
@@ -131,12 +173,43 @@ pub fn view(
     roll_phase: f32,
     camera_lean: f32,
     lift: f32,
+    bob: Vec3,
 ) -> Mat4 {
     let eye = eye(target, params, lift);
-    let aim = look_at_point(target, params, lift);
-    let up = tilted_up(target, params, aim - eye, camera_lean);
-    let up = oag_race::roll::rotation(target.forward, roll_phase) * up;
+    let aim = look_at_point(target, params, lift) + bob;
+    let up = up(target, params, aim - eye, roll_phase, camera_lean);
     camera::look_at(eye, aim, up)
+}
+
+/// The up vector [`view`] looks along `dir` with: tilted by the lean, then rolled.
+#[must_use]
+pub fn up(
+    target: Target,
+    params: &InternalParams,
+    dir: Vec3,
+    roll_phase: f32,
+    camera_lean: f32,
+) -> Vec3 {
+    let up = tilted_up(target, params, dir, camera_lean);
+    if params.up_through_transpose {
+        rolled_through_transpose(target, up, roll_phase)
+    } else {
+        oag_race::roll::rotation(target.forward, roll_phase) * up
+    }
+}
+
+/// `up` rolled in the basis of the ship's side and `up` itself, taken into it and back by the
+/// one matrix, as `FUN_088455ec` does (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The
+/// tilt is applied twice, and the look-around offset").
+///
+/// The side leans on a tilted `up`, so its share of `up` is added on top: at no roll the
+/// result is `up + side * side.dot(up)`. The direction of the roll is [`view`]'s own.
+fn rolled_through_transpose(target: Target, up: Vec3, roll_phase: f32) -> Vec3 {
+    let side = target.forward.cross(target.up) * HEADTILT_SIDE_SIGN;
+    let (sin, cos) =
+        oag_core::math::sin_cos(oag_race::roll::angle(roll_phase) * HEADTILT_SIDE_SIGN);
+    let share = side.dot(up);
+    side * (share * cos + sin) + up * (cos - share * sin)
 }
 
 /// The up vector after `<InternalCamera headtilt>`: `u = up - side * (lean *
@@ -191,6 +264,7 @@ mod tests {
             height: 2.0,
             length: 3.0,
             pitch: 0.0,
+            up_through_transpose: false,
         }
     }
 
@@ -273,7 +347,7 @@ mod tests {
     fn the_view_matrix_looks_from_the_eye_at_the_aim_point() {
         let params = params();
         let target = target();
-        let matrix = view(target, &params, 0.0, 0.0, 0.0);
+        let matrix = view(target, &params, 0.0, 0.0, 0.0, Vec3::ZERO);
 
         let at_eye = matrix.transform_point3(eye(target, &params, 0.0));
         assert!(at_eye.length() < 1e-5, "{at_eye}");
@@ -292,8 +366,8 @@ mod tests {
             ..params()
         };
         assert_eq!(
-            view(target(), &tilted, 0.0, 0.0, 0.0),
-            view(target(), &params(), 0.0, 0.0, 0.0)
+            view(target(), &tilted, 0.0, 0.0, 0.0, Vec3::ZERO),
+            view(target(), &params(), 0.0, 0.0, 0.0, Vec3::ZERO)
         );
     }
 
@@ -322,9 +396,139 @@ mod tests {
         };
         assert_eq!(tilted_up(target, &none, Vec3::X, 0.4), target.up);
         assert_ne!(
-            view(target, &tilted, 0.0, 0.4, 0.0),
-            view(target, &tilted, 0.0, 0.0, 0.0)
+            view(target, &tilted, 0.0, 0.4, 0.0, Vec3::ZERO),
+            view(target, &tilted, 0.0, 0.0, 0.0, Vec3::ZERO)
         );
+    }
+
+    /// Through the transposed basis the tilt lands a second time, near twice the authored one
+    /// and short of it; a level head is left alone, and the roll turns the way it always did.
+    #[test]
+    fn the_transposed_basis_tilts_a_second_time() {
+        let target = target();
+        let once = InternalParams {
+            headtilt: Some(0.3),
+            ..params()
+        };
+        let twice = InternalParams {
+            up_through_transpose: true,
+            ..once
+        };
+        let lean_of = |params: &InternalParams, lean: f32| {
+            let up = view(target, params, 0.0, lean, 0.0, Vec3::ZERO)
+                .row(1)
+                .truncate();
+            up.dot(target.forward.cross(target.up)) / up.dot(target.up)
+        };
+        // up' = (0.24, 1) / n over (right, up), plus right * 0.24 / n.
+        assert!((lean_of(&once, 0.8) - 0.24).abs() < 1.0e-5);
+        assert!((lean_of(&twice, 0.8) - 0.48).abs() < 1.0e-5);
+        assert_eq!(lean_of(&twice, 0.0), 0.0);
+
+        for phase in [-0.7, -0.2, 0.3, 0.6] {
+            let gap = view(target, &once, phase, 0.0, 0.0, Vec3::ZERO)
+                - view(target, &twice, phase, 0.0, 0.0, Vec3::ZERO);
+            assert!(gap.abs_diff_eq(Mat4::ZERO, 1.0e-5), "phase {phase}: {gap}");
+        }
+    }
+
+    /// The original's own cockpit through a loop, six ticks of a capture
+    /// (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The tilt is applied twice"): the craft
+    /// authors a tilt of 0.3, and only the transposed basis lands on the recorded up.
+    #[test]
+    fn the_transposed_basis_is_the_originals_recorded_up() {
+        // Lean, the craft's forward and up, the camera's direction and up.
+        let recorded = [
+            (
+                -0.755213,
+                Vec3::new(-0.897169, 0.147922, 0.41618),
+                Vec3::new(0.141756, 0.988838, -0.045873),
+                Vec3::new(-0.900499, 0.12181, 0.417449),
+                Vec3::new(0.280326, 0.896489, 0.343112),
+            ),
+            (
+                -0.553833,
+                Vec3::new(-0.989755, -0.066523, -0.126331),
+                Vec3::new(-0.056425, 0.995042, -0.081898),
+                Vec3::new(-0.990565, -0.050008, -0.127591),
+                Vec3::new(-0.079301, 0.968495, 0.23607),
+            ),
+            (
+                -0.431139,
+                Vec3::new(0.979594, 0.198476, -0.03168),
+                Vec3::new(-0.195169, 0.976995, 0.085968),
+                Vec3::new(0.979423, 0.19929, -0.031846),
+                Vec3::new(-0.201805, 0.965233, -0.166131),
+            ),
+            (
+                0.550183,
+                Vec3::new(-0.235354, -0.012964, 0.971823),
+                Vec3::new(-0.423273, 0.901473, -0.090482),
+                Vec3::new(-0.218696, -0.047913, 0.974616),
+                Vec3::new(-0.684723, 0.71914, -0.118293),
+            ),
+            (
+                0.679876,
+                Vec3::new(-0.69404, -0.07878, -0.715613),
+                Vec3::new(-0.097188, 0.995148, -0.015294),
+                Vec3::new(-0.695127, -0.068095, -0.715654),
+                Vec3::new(0.186338, 0.944412, -0.270856),
+            ),
+            (
+                0.83464,
+                Vec3::new(-0.903735, -0.216243, -0.369463),
+                Vec3::new(-0.155993, 0.970051, -0.18619),
+                Vec3::new(-0.910646, -0.164282, -0.379124),
+                Vec3::new(0.082622, 0.826628, -0.55665),
+            ),
+        ];
+        let once = InternalParams {
+            headtilt: Some(0.3),
+            ..params()
+        };
+        let twice = InternalParams {
+            up_through_transpose: true,
+            ..once
+        };
+        for (lean, forward, craft_up, dir, wanted) in recorded {
+            let craft = Target {
+                position: Vec3::ZERO,
+                forward,
+                up: craft_up,
+            };
+            let off = |params: &InternalParams| {
+                let up = up(craft, params, dir, 0.0, lean);
+                up.reject_from(dir).angle_between(wanted).to_degrees()
+            };
+            assert!(off(&twice) < 0.05, "lean {lean}: {} degrees", off(&twice));
+            assert!(off(&once) > 2.0, "lean {lean}: {} degrees", off(&once));
+        }
+    }
+
+    /// Speeding up lifts the aim, being thrown up lowers it, and both spring back.
+    #[test]
+    fn the_aim_bobs_with_the_crafts_acceleration() {
+        let dt = 1.0 / 60.0;
+        let mut bob = AimBob::at(Vec3::X * 50.0);
+        bob.advance(target(), Vec3::X * 50.0, dt);
+        assert_eq!(bob.offset(), Vec3::ZERO, "a steady craft");
+        bob.advance(target(), Vec3::X * 60.0, dt);
+        assert!((bob.offset() - Vec3::Y * 0.015).length() < 1.0e-6);
+
+        let mut thrown = AimBob::at(Vec3::ZERO);
+        thrown.advance(target(), Vec3::Y * 10.0, dt);
+        assert!((thrown.offset() - Vec3::Y * -0.04).length() < 1.0e-6);
+        for _ in 0..600 {
+            thrown.advance(target(), Vec3::Y * 10.0, dt);
+        }
+        assert!(thrown.offset().length() < 1.0e-6, "{}", thrown.offset());
+
+        let aimed = view(target(), &params(), 0.0, 0.0, 0.0, Vec3::Y);
+        let risen = InternalParams {
+            pitch: 1.0,
+            ..params()
+        };
+        assert_eq!(aimed, view(target(), &risen, 0.0, 0.0, 0.0, Vec3::ZERO));
     }
 
     /// A zero roll phase changes nothing, so a race that never rolls draws
@@ -335,7 +539,7 @@ mod tests {
         let target = target();
         let params = params();
         assert_eq!(
-            view(target, &params, 0.0, 0.0, 0.0),
+            view(target, &params, 0.0, 0.0, 0.0, Vec3::ZERO),
             camera::look_at(
                 eye(target, &params, 0.0),
                 look_at_point(target, &params, 0.0),
@@ -354,13 +558,13 @@ mod tests {
     fn the_roll_moves_neither_the_eye_nor_the_aim_point() {
         let target = target();
         let params = params();
-        let matrix = view(target, &params, 0.4, 0.0, 0.0);
+        let matrix = view(target, &params, 0.4, 0.0, 0.0, Vec3::ZERO);
 
         let at_eye = matrix.transform_point3(eye(target, &params, 0.0));
         assert!(at_eye.length() < 1e-4, "{at_eye}");
 
         let at_aim = matrix.transform_point3(look_at_point(target, &params, 0.0));
-        let unrolled_aim = view(target, &params, 0.0, 0.0, 0.0)
+        let unrolled_aim = view(target, &params, 0.0, 0.0, 0.0, Vec3::ZERO)
             .transform_point3(look_at_point(target, &params, 0.0));
         assert!(
             (at_aim.length() - unrolled_aim.length()).abs() < 1e-4,
@@ -375,9 +579,9 @@ mod tests {
     fn opposite_roll_phases_produce_different_and_symmetric_views() {
         let target = target();
         let params = params();
-        let level = view(target, &params, 0.0, 0.0, 0.0);
-        let rolled_one_way = view(target, &params, 0.5, 0.0, 0.0);
-        let rolled_the_other_way = view(target, &params, -0.5, 0.0, 0.0);
+        let level = view(target, &params, 0.0, 0.0, 0.0, Vec3::ZERO);
+        let rolled_one_way = view(target, &params, 0.5, 0.0, 0.0, Vec3::ZERO);
+        let rolled_the_other_way = view(target, &params, -0.5, 0.0, 0.0, Vec3::ZERO);
         assert_ne!(level, rolled_one_way);
         assert_ne!(rolled_one_way, rolled_the_other_way);
     }

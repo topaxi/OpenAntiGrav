@@ -1402,14 +1402,35 @@ White, 1,208 ticks, the first 120 to warm up), against the tripod's own rows:
 | the tilt once, `headtilt` doubled | 0.000 / 0.000 | 0.044 / 0.264 |
 | as read, without `o810` | 3.559 / 10.576 | - |
 
-Confidence **95** for both. **Not wired**: ours tilts once and has no offset.
+Confidence **95** for both.
+
+**Both are wired under CHASE CAMERA `ORIGINAL`**, and the default keeps the one tilt and the
+steady aim. The second tilt is `oag_title::Looks::cockpit_up_through_transpose`
+(`oag_mesh::camera::internal::up`): on for PSP Pulse and Pure, off for PS2 Pulse and unread
+elsewhere. The offset is `oag_mesh::camera::internal::AimBob`, stepped once a tick, and it
+starts at rest on a craft put back on the track. It has no rule of its own, because PS2 Pulse
+(`0x00157e80`..`0x00157f28`, 85) and Pure (`0x0892a3a4`..`0x0892a7a8`, 88) carry the same five
+constants, and no other title offers `ORIGINAL`. `crates/raceplay/tests/chase_camera_ground_truth.rs`
+flies the capture (`data/traces/talons-junction-loop-internal.csv`): 0.03 degrees at worst for
+the view and the up, 10.6 without the offset, 12.6 with one tilt.
+
+**The roll's direction is not settled.** Read as `v' = R v` above, a positive `craft[0x880]`
+turns the view's up towards `side`, the ship's left, while the hull banks right on the same
+sign. Ours turns the cockpit with the hull, and the capture never rolls, so nothing checks
+either. Confidence **60** that the original's cockpit turns the other way.
 
 | title | how the roll's basis is inverted | |
 | --- | --- | --- |
 | Pulse PS2 (`0x00157e58`) | cofactors over the determinant: the tilt **once** | 85 |
-| Pure (`0x0892a230`) | Pulse PSP's transpose (`0x0892a734`): twice | 80 |
+| Pure (`0x0892a230`) | the same instructions as Pulse PSP (`0x0892a6fc`..`0x0892a740`): twice, not replayed | 88 |
 | 2048 (`0x811be2b0`) | reciprocal of the determinant: once | 80 |
-| HD, Fury, Omega | not read; HD's team files author no `headtilt` | |
+| HD, Fury (`0x000d6784`..`0x000d6a40`) | cross products over the determinant (`fdivs` at `0x000d69b4`): once | 82 |
+| Omega (`0x01322fd0`) | reciprocal of the determinant (`vrcpps` at `0x013236d7`): once | 80 |
+
+HD's team files author no `headtilt`, and HD and Omega do not need one: both take
+`side * (lean * 0.5)` off the up with the `0.5` a literal (HD `0x000d67b8`, Omega
+`FUN_01322fd0`; 80). Ours draws HD's cockpit untilted, because the absent attribute reads as
+no tilt. Not wired.
 
 The tripod rows at `entity+0xa0` are stored mirrored in `z` against the body's rows
 (the tripod's yaw is minus the body's, to 0.1 degree at rest), which is why a naive

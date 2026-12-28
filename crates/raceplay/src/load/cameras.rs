@@ -14,6 +14,7 @@ use oag_mesh::camera::internal::InternalParams;
 #[inline(never)]
 pub(super) fn resolve(
     title: &oag_title::Title,
+    platform: oag_title::Platform,
     stats: &oag_tables::handling::Stats,
     stats_name: &str,
     options: &Options,
@@ -49,6 +50,7 @@ pub(super) fn resolve(
         height: stats.internal_camera.height,
         length: stats.internal_camera.length,
         pitch: stats.internal_camera.pitch,
+        up_through_transpose: title.looks.cockpit_up_through_transpose.applies(platform),
     };
     let backward = backward_params(title, &stats.backward_camera);
     report.push(format!(

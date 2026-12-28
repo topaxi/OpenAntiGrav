@@ -60,6 +60,7 @@ impl CameraSetup {
                     height: 0.0,
                     length: 0.0,
                     pitch: 0.0,
+                    up_through_transpose: false,
                 },
                 backward: BackwardParams {
                     fov: 0.0,
@@ -124,7 +125,8 @@ pub struct RaceCamera {
     /// The block the chase spring flies, [`Rigs::far`] or [`Rigs::close`] by [`Self::view`].
     pub(crate) params: ChaseParams,
     pub(crate) rigs: Rigs,
-    /// `[graphics] chase_camera`: whose far rig flies.
+    /// `[graphics] chase_camera`: whose far rig flies, and whose tilt and bob the cockpit
+    /// takes.
     pub(crate) chase_camera: ChaseCamera,
     /// The followed craft's moves along the circuit as of the last step: a change seats the
     /// camera behind the craft where it came out.
@@ -144,6 +146,35 @@ pub struct RaceCamera {
     pub(crate) boost_fov_kick: BoostFovKick,
     /// This tick's cage pushes, by slot.
     pushes: [CagePush; oag_gameplay::MAX_SHIPS],
+    bob: FollowedBob,
+}
+
+/// The cockpit's [`internal::AimBob`] and the craft and tick it was last stepped for.
+#[derive(Debug, Clone, Copy, Default)]
+struct FollowedBob {
+    bob: internal::AimBob,
+    slot: usize,
+    tick: u64,
+    placements: u32,
+}
+
+impl FollowedBob {
+    /// One tick of `slot`'s craft. A craft put back on the track, another craft and a race put
+    /// back to another tick start at rest: none of them was pushed there.
+    fn advance(&mut self, core: &SimRace, slot: usize, target: Target) {
+        let (tick, placements) = (core.sim.world.tick, core.sim.placements_of(slot));
+        let same = self.slot == slot && self.placements == placements;
+        if same && self.tick == tick {
+            return;
+        }
+        let velocity = core.sim.world.ships[slot].physics.body.linear_velocity;
+        if same && self.tick + 1 == tick {
+            self.bob.advance(target, velocity, core.sim.dt);
+        } else {
+            self.bob = internal::AimBob::at(velocity);
+        }
+        (self.slot, self.tick, self.placements) = (slot, tick, placements);
+    }
 }
 
 impl RaceCamera {
@@ -166,6 +197,7 @@ impl RaceCamera {
             boost_kick: 0.0,
             boost_fov_kick: BoostFovKick::default(),
             pushes: [CagePush::default(); oag_gameplay::MAX_SHIPS],
+            bob: FollowedBob::default(),
         }
     }
 
@@ -209,6 +241,7 @@ impl RaceCamera {
     /// moves along the circuit seats the camera where the craft came out.
     pub(crate) fn advance(&mut self, core: &SimRace, slot: usize, target: Target, dt: f32) {
         let pushed = self.take_push(core, slot);
+        self.bob.advance(core, slot, target);
         let jumps = core.sim.jumps[slot];
         if std::mem::replace(&mut self.jumps, jumps) == jumps {
             let camera = self.chase_camera.for_view(self.view);
@@ -233,6 +266,16 @@ impl RaceCamera {
         let current =
             push.tick == core.sim.world.tick && push.placements == core.sim.placements_of(slot);
         if current { push.by } else { Vec3::ZERO }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bob_offset(&self) -> Vec3 {
+        self.bob.bob.offset()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn forget_bob(&mut self) {
+        self.bob = FollowedBob::default();
     }
 
     /// Holds or releases `slot`'s look back.
@@ -270,12 +313,22 @@ impl RaceCamera {
             // Rigid, so there is no per-tick state to advance and nothing to snap: the cockpit is
             // bolted to the hull. The roll phase rides along so the cockpit view rolls with the
             // manoeuvre too, see `oag_mesh::camera::internal::view`.
+            let rig = self.rigs.internal;
+            let original = self.chase_camera == ChaseCamera::Original;
             return internal::view(
                 target,
-                &self.rigs.internal,
+                &InternalParams {
+                    up_through_transpose: rig.up_through_transpose && original,
+                    ..rig
+                },
                 followed.roll_phase,
                 followed.camera_lean,
                 lifts.cockpit,
+                if original {
+                    self.bob.bob.offset()
+                } else {
+                    Vec3::ZERO
+                },
             );
         }
         ridden_view(

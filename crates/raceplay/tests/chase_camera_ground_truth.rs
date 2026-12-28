@@ -426,3 +426,82 @@ fn the_original_chase_camera_follows_the_originals_far_eye_through_a_loop() {
         "the default must differ, or this capture tells the two apart from nothing: {worst_default:.3}"
     );
 }
+
+/// The cockpit under `ORIGINAL` is the original's through the same loop, view direction and up;
+/// left without the aim's bob or with the head tilted once it is not.
+#[test]
+#[ignore = "needs a disc image in data/images/ and a capture in data/traces/"]
+fn the_original_cockpit_bobs_and_tilts_as_the_originals_through_a_loop() {
+    use oag_mesh::camera::internal::{self, AimBob, InternalParams};
+
+    let text = require_capture(&repo().join("data/traces/talons-junction-loop-internal.csv"));
+    let Some(stats) = stats() else {
+        return;
+    };
+    let block = stats.internal_camera;
+    let twice = InternalParams {
+        fov: block.fov,
+        headtilt: block.headtilt,
+        height: block.height,
+        length: block.length,
+        pitch: block.pitch,
+        up_through_transpose: true,
+    };
+    let once = InternalParams {
+        up_through_transpose: false,
+        ..twice
+    };
+    let trace = oag_trace::Trace::parse(&text).expect("the loop capture is a trace");
+    let first = trace.frames.first().expect("a non-empty capture");
+    let mut bob = AimBob::at(first.velocity);
+    let mut last_dt = first.dt;
+    // Direction and up, worst degrees: as shipped, without the bob, tilted once.
+    let mut worst = [[0.0f32; 2]; 3];
+    for frame in &trace.frames {
+        let target = Target {
+            position: frame.position,
+            forward: frame.forward,
+            up: frame.up,
+        };
+        // The original's decay follows its aim, so it runs on the frame before's time.
+        bob.advance(target, frame.velocity, last_dt);
+        last_dt = frame.dt;
+        // The original's integrator was already running when the capture began.
+        if frame.tick < 120 {
+            continue;
+        }
+        let rows = [
+            frame.camera_row0.expect("captured with --camera"),
+            frame.camera_up.expect("captured with --camera"),
+            frame.camera_forward.expect("captured with --camera"),
+        ];
+        let theirs = [
+            -Vec3::new(rows[0].z, rows[1].z, rows[2].z),
+            Vec3::new(rows[0].y, rows[1].y, rows[2].y),
+        ];
+        let lean = frame.cam_lean.expect("captured with --camera");
+        let models = [
+            (&twice, bob.offset()),
+            (&twice, Vec3::ZERO),
+            (&once, bob.offset()),
+        ];
+        for (worst, (params, offset)) in worst.iter_mut().zip(models) {
+            let ours = internal::view(target, params, 0.0, lean, 0.0, offset).inverse();
+            let ours = [-ours.z_axis.truncate(), ours.y_axis.truncate()];
+            for axis in 0..2 {
+                let off = ours[axis].angle_between(theirs[axis]).to_degrees();
+                worst[axis] = worst[axis].max(off);
+            }
+        }
+    }
+    println!(
+        "{} tick(s), worst degrees (view, up): shipped {:?}, no bob {:?}, tilted once {:?}",
+        trace.frames.len(),
+        worst[0],
+        worst[1],
+        worst[2]
+    );
+    assert!(worst[0].iter().all(|off| *off < 0.1), "{:?}", worst[0]);
+    assert!(worst[1][0] > 5.0, "the capture must tell the bob from none");
+    assert!(worst[2][1] > 5.0, "the capture must tell the tilts apart");
+}

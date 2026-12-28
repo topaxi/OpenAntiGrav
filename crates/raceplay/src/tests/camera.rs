@@ -761,3 +761,105 @@ fn the_original_chase_camera_moves_only_the_far_view_of_a_banked_craft() {
         "the close view"
     );
 }
+
+/// The cockpit's second tilt flies under `ORIGINAL` alone, where the title has it; the default's
+/// cockpit is the one tilt, and a second split-screen seat, which flies no cockpit, sees none.
+#[test]
+fn only_the_original_camera_tilts_the_cockpit_through_the_transposed_basis() {
+    use oag_display::display::{CameraView, ChaseCamera};
+
+    let leaning = |has_rule: bool, camera: ChaseCamera| {
+        let mut race = crate::tests::race_with_a_grid();
+        race.set_camera_view(CameraView::Internal);
+        race.set_chase_camera(camera);
+        race.view.rig.rigs.internal.up_through_transpose = has_rule;
+        for ship in &mut race.core.sim.world.ships {
+            ship.physics.camera_lean = 0.5;
+        }
+        race.set_viewport_count(2);
+        let first = race.view.view(&race.core);
+        race.view.set_viewpoint(&race.core, 1);
+        (first, race.view.view(&race.core))
+    };
+    let once = leaning(false, ChaseCamera::OpenAntiGrav);
+    assert_eq!(once, leaning(true, ChaseCamera::OpenAntiGrav));
+    assert_eq!(once, leaning(false, ChaseCamera::Original));
+    let twice = leaning(true, ChaseCamera::Original);
+    assert_ne!(once.0, twice.0, "the player's cockpit");
+    assert_eq!(once.1, twice.1, "the second seat's view");
+}
+
+/// The cockpit's aim bobs under `ORIGINAL` alone. A craft put back on the track, and a race put
+/// back to an earlier tick, start with no bob, and a repeated frame steps none.
+#[test]
+fn the_aim_bob_is_the_original_cameras_and_does_not_outlive_a_respawn_or_a_rewind() {
+    use oag_display::display::{CameraView, ChaseCamera};
+
+    let kicked = |camera: ChaseCamera| {
+        let mut race = crate::tests::race_with_a_grid();
+        race.set_camera_view(CameraView::Internal);
+        race.set_chase_camera(camera);
+        for _ in 0..3 {
+            race.tick(&PlayerInputs::none());
+        }
+        let earlier = race.snapshot_sim();
+        let body = &mut race.core.sim.world.ships[0].physics.body;
+        body.linear_velocity += body.forward() * 80.0;
+        race.tick(&PlayerInputs::none());
+        (race, earlier)
+    };
+    let bob = |race: &crate::Race| race.view.rig.bob_offset();
+    let aim = |race: &crate::Race| -race.view.tick_view_unshaken(&race.core).inverse().z_axis;
+
+    let (mut race, earlier) = kicked(ChaseCamera::Original);
+    let (ours, _) = kicked(ChaseCamera::OpenAntiGrav);
+    assert_eq!(race.core.sim.state_hash(), ours.core.sim.state_hash());
+    assert!(bob(&race).length() > 0.05, "{}", bob(&race));
+    assert_ne!(aim(&race), aim(&ours), "the original's aim must rise");
+    let mut still = kicked(ChaseCamera::OpenAntiGrav).0;
+    still.view.rig.forget_bob();
+    assert_eq!(aim(&ours), aim(&still), "the default has no bob");
+
+    let once = bob(&race);
+    race.view.advance_chase_camera(&race.core);
+    assert_eq!(bob(&race), once, "a repeated frame");
+
+    race.respawn(0, None);
+    race.tick(&PlayerInputs::none());
+    assert_eq!(bob(&race), Vec3::ZERO, "after a respawn");
+
+    let (mut race, _) = kicked(ChaseCamera::Original);
+    race.restore_sim(&earlier);
+    race.view.advance_chase_camera(&race.core);
+    assert_eq!(bob(&race), Vec3::ZERO, "after a rewind");
+}
+
+/// A bob is a tick's, and the frames drawn inside that tick go through it evenly.
+#[test]
+fn the_aim_bob_is_even_between_two_ticks() {
+    use oag_display::display::{CameraView, ChaseCamera};
+
+    let mut race = crate::tests::race_with_a_grid();
+    race.set_camera_view(CameraView::Internal);
+    race.set_chase_camera(ChaseCamera::Original);
+    for _ in 0..3 {
+        race.tick(&PlayerInputs::none());
+    }
+    let body = &mut race.core.sim.world.ships[0].physics.body;
+    body.linear_velocity += body.up() * 60.0;
+    race.tick(&PlayerInputs::none());
+    assert!(race.view.rig.bob_offset().length() > 0.1);
+
+    let mut aims = Vec::new();
+    for step in 0..=4 {
+        race.set_draw_alpha(step as f32 / 4.0);
+        aims.push(-race.view.view(&race.core).inverse().z_axis.truncate());
+    }
+    race.set_draw_alpha(1.0);
+    let stride = aims[1] - aims[0];
+    assert!(stride.length() > 1e-3, "nothing moved: {aims:?}");
+    for pair in aims.windows(2) {
+        let uneven = (pair[1] - pair[0] - stride).length();
+        assert!(uneven < stride.length() * 0.05, "{aims:?}");
+    }
+}

@@ -117,6 +117,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     oag_assets::load_trace::phase("cameras");
     let (chase, chase_close, internal, backward) = cameras::resolve(
         craft_title,
+        craft_of(&mut craft, &mut archives).layout.platform,
         &stats,
         &stats_name,
         options,
