@@ -4,7 +4,8 @@
 
 use ctru::prelude::*;
 use n3ds_drive::folders::{self, Folder};
-use n3ds_drive::{Button, Input, art};
+use n3ds_drive::{Button, Input, TICK_SECONDS, art};
+use oag_core::repeat::MenuNav;
 use oag_display::space::Space;
 use oag_hud::sprite::Sheet;
 use oag_texture::replacer::Image;
@@ -127,7 +128,7 @@ impl Shown {
         screen: &mut gpu::Gpu,
         link: &mut link::Link,
     ) -> Option<String> {
-        let mut input = Input::default();
+        let (mut input, mut nav) = (Input::default(), MenuNav::default());
         hid.scan_input();
         input.begin_frame(held(hid.keys_held()));
         let mut ready = false;
@@ -141,7 +142,7 @@ impl Shown {
             if hid.keys_down().contains(KeyPad::START) {
                 return None;
             }
-            input.begin_frame(held(hid.keys_held()));
+            nav.feed(TICK_SECONDS, held(hid.keys_held()), &mut input);
             if let Some(source) = self.chooser.update(&mut input, back) {
                 break source;
             }

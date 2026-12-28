@@ -35,6 +35,7 @@ use n3ds_drive::words::{self, ROMFS};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use n3ds_sys as _;
 use oag_console_pack as pack;
+use oag_core::repeat::MenuNav;
 use oag_raceplay::flow::{self, Command, Flow, Press, Step};
 use oag_raceplay::front::options::Options;
 use oag_raceplay::front::tuning::{self, Tuning};
@@ -850,6 +851,7 @@ fn run(
         None => Flow::at(Step::Race),
     };
     let mut menu_input = Input::default();
+    let mut menu_nav = MenuNav::default();
     // `RACE CAMPAIGN`'s screens while they are up, and the cell a campaign race was taken from.
     let mut campaign: Option<campaign::Screens> = None;
     // `Track Creation` and `Team Selection` between START and the race.
@@ -964,7 +966,11 @@ fn run(
         let mut cell_race = None;
         let warned = warning.is_some();
         if let Some(up) = &mut warning {
-            menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
+            menu_nav.feed(
+                TICK_SECONDS,
+                menu_held(hid.keys_held(), leaves),
+                &mut menu_input,
+            );
             if let Some(answer) = up.update(&mut menu_input) {
                 warning = None;
                 if let Some(shell) = &disc
@@ -1000,7 +1006,11 @@ fn run(
                 }
                 break;
             }
-            menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
+            menu_nav.feed(
+                TICK_SECONDS,
+                menu_held(hid.keys_held(), leaves),
+                &mut menu_input,
+            );
             if !hid.keys_held().is_empty() {
                 touched = at;
             }
@@ -1062,7 +1072,11 @@ fn run(
             if down.contains(KeyPad::START) {
                 break;
             }
-            menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
+            menu_nav.feed(
+                TICK_SECONDS,
+                menu_held(hid.keys_held(), leaves),
+                &mut menu_input,
+            );
             if !hid.keys_held().is_empty() {
                 touched = at;
             }
@@ -1119,7 +1133,7 @@ fn run(
             if naming && hid.keys_held().contains(KeyPad::START) {
                 held |= Button::Start.bit();
             }
-            menu_input.begin_frame(held);
+            menu_nav.feed(TICK_SECONDS, held, &mut menu_input);
             let face = disc
                 .as_ref()
                 .and_then(|shell| n3ds_drive::licences::face(&shell.atlases, shell.body_role));
@@ -1208,7 +1222,11 @@ fn run(
                     }
                 }
                 link.save();
-                menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
+                menu_nav.feed(
+                    TICK_SECONDS,
+                    menu_held(hid.keys_held(), leaves),
+                    &mut menu_input,
+                );
                 touched = at;
             }
             if !hid.keys_held().is_empty() {
@@ -1280,7 +1298,11 @@ fn run(
                         (pause.with_screens(screens), naming)
                     });
                 // What is held as START is pressed is not a press on the page.
-                menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
+                menu_nav.feed(
+                    TICK_SECONDS,
+                    menu_held(hid.keys_held(), leaves),
+                    &mut menu_input,
+                );
             }
         } else if let (true, Some((page, naming)), Some(shell)) =
             (flow.paused(), &mut disc_pause, &mut disc)
@@ -1291,7 +1313,7 @@ fn run(
             if naming.is_open() && keys.contains(KeyPad::Y) {
                 held |= Button::Square.bit();
             }
-            menu_input.begin_frame(held);
+            menu_nav.feed(TICK_SECONDS, held, &mut menu_input);
             let asked = page.update(
                 &mut menu_input,
                 down.contains(KeyPad::START),
@@ -1373,7 +1395,11 @@ fn run(
             && disc_screens
             && let Some(Loaded { session, .. }) = &race
         {
-            menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
+            menu_nav.feed(
+                TICK_SECONDS,
+                menu_held(hid.keys_held(), leaves),
+                &mut menu_input,
+            );
             match &mut board {
                 // What is held as the line is crossed is not a press on the table.
                 None => board = Some(Finished::of(&session.field, shell, pages.as_ref())),
@@ -1471,7 +1497,11 @@ fn run(
                 loaded::release(&mut screen, &mut race);
             }
             // What A opens the menu with is not the menu's press.
-            menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
+            menu_nav.feed(
+                TICK_SECONDS,
+                menu_held(hid.keys_held(), leaves),
+                &mut menu_input,
+            );
             menu = Some(front(
                 &offer,
                 (&locks, &keeper.store()),

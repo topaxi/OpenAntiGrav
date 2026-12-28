@@ -1,6 +1,8 @@
 use super::*;
 use winit::keyboard::NamedKey;
 
+mod repeat;
+
 fn key(name: NamedKey) -> Key {
     Key::Named(name)
 }

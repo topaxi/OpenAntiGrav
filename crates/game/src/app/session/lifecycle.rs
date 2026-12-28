@@ -89,7 +89,7 @@ impl Session {
 
     /// Whether a menu has the pad: every screen but a running race, photo mode and the replay
     /// viewer, whose sticks and directions are their own. The pause menu and the end of a race
-    /// have it. See [`oag_input::repeat`].
+    /// have it. See [`oag_core::repeat`].
     pub(crate) fn menu_has_the_pad(&self) -> bool {
         !self.race_running()
             && self.photo.is_none()
