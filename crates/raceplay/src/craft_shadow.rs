@@ -7,11 +7,8 @@
 //! pose the tick left behind, rather than being recorded during the step. See
 //! `docs/architecture/determinism.md`.
 
-use oag_core::math::{Mat4, Vec3};
-use oag_mesh::craft_shadow::{
-    Cast, FADE_REACH, HullScratch, Placement, conform_to_floor_with, fade, hull_triangles_with,
-};
-use oag_mesh::mesh::GpuVertex;
+use oag_core::math::Vec3;
+use oag_mesh::craft_shadow::{Cast, FADE_REACH, HullShape, Placement, fade};
 use oag_physics::collide::{Aabb, Ray, RaycastHit, Raycaster, Surface};
 use oag_vex::shadow_occluder::Occluder;
 
@@ -38,8 +35,8 @@ const FLOOR_SPAN: f32 = 2.0;
 /// What [`RaceSim::cast_hull`] works in, kept from hull to hull and tick to tick.
 #[derive(Debug, Default)]
 pub struct CastScratch {
-    /// The projected hull's part, for a caller that leaves the shadow on its plane.
-    pub hull: HullScratch,
+    /// The last hull cast.
+    pub shape: HullShape,
     floor: floor::FloorPatch,
 }
 
@@ -231,7 +228,7 @@ impl RaceSim {
     /// How far the circuit's own nearest hoverable floor stands above `at`,
     /// measured along `normal` - negative when it lies below.
     ///
-    /// Looks a unit above and two below, which is what bounds [`oag_mesh::craft_shadow::conform_to_floor`]. `None` where no floor is in that
+    /// Looks a unit above and two below, which is what bounds [`HullShape::lay_on`]. `None` where no floor is in that
     /// span. The question a shadow polygon asks of the road it is laid over:
     /// anything positive is the road in front of it.
     #[must_use]
@@ -241,51 +238,22 @@ impl RaceSim {
             .map(|hit| (hit.point - at).dot(n))
     }
 
-    /// One placed craft's authored hull, cast from the craft at `model` along `axis` and laid
-    /// on the road there, appended to `out`. `placement` is one of [`Self::hull_placements_of`]'s.
-    pub fn cast_hull(
-        &self,
-        hull: &Occluder,
-        model: Mat4,
-        axis: Vec3,
-        placement: &Placement,
-        out: &mut Vec<GpuVertex>,
-        scratch: &mut CastScratch,
-    ) {
-        let CastScratch {
-            hull: scratch,
-            floor,
-        } = scratch;
-        let first = out.len();
-        hull_triangles_with(
-            &Cast {
-                hull,
-                model,
-                axis,
-                contact: placement.contact,
-                normal: placement.normal,
-                strength: placement.strength,
-            },
-            out,
-            scratch,
-        );
+    /// Casts one placed craft's authored hull and lays it on the road there, into
+    /// [`CastScratch::shape`]. `cast` is of one of [`Self::hull_placements_of`]'s.
+    pub fn cast_hull(&self, cast: &Cast, scratch: &mut CastScratch) {
+        let CastScratch { shape, floor } = scratch;
+        shape.cast(cast);
         // One walk for the whole hull: every cast below stands within a few units of it.
         let mut bounds = Aabb::EMPTY;
-        for vertex in &out[first..] {
-            let at = Vec3::from_array(vertex.position);
+        for &at in shape.points() {
             bounds.expand(at - Vec3::splat(FLOOR_SPAN));
             bounds.expand(at + Vec3::splat(FLOOR_SPAN));
         }
         floor.gather(&self.collision, &bounds);
-        conform_to_floor_with(
-            out,
-            first,
-            |at, normal| {
-                let n = normal.normalize_or_zero();
-                let met = floor.nearest_floor(floor_ray(at, n))?;
-                Some((met - at).dot(n))
-            },
-            scratch,
-        );
+        shape.lay_on(|at, normal| {
+            let n = normal.normalize_or_zero();
+            let met = floor.nearest_floor(floor_ray(at, n))?;
+            Some((met - at).dot(n))
+        });
     }
 }

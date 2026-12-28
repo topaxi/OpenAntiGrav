@@ -4,10 +4,7 @@
 
 use oag_core::math::{Mat4, Vec3};
 use oag_gameplay::{InputSnapshot, PlayerInputs};
-use oag_mesh::craft_shadow::{
-    Cast, HullScratch, Placement, Pull, hull_corners, hull_triangles_with,
-};
-use oag_mesh::mesh::GpuVertex;
+use oag_mesh::craft_shadow::{Cast, HullShape, Placement, Pull};
 use oag_raceplay::craft_light::HullRig;
 use oag_raceplay::craft_shadow::CastScratch;
 use oag_raceplay::tournament::Progress;
@@ -874,8 +871,8 @@ impl Field {
             .hull_shadow_room(self.shadow_axis, slot, hull)
     }
 
-    /// Appends the shadow of every craft in `drawn` to `out` as triangles, in world space:
-    /// its hull cast along the circuit's shadow and laid on the road, as the desktop's
+    /// Hands the shadow of every craft in `drawn` to `each`, in world space, with how dark it
+    /// is: its hull cast along the circuit's shadow and laid on the road, as the desktop's
     /// `original` tier. `model` places a slot's hull as it is drawn. Where `fitted` says no,
     /// the polygon stays on the plane under the craft instead of being laid on the road,
     /// which is what nearly all of the time goes on.
@@ -887,20 +884,20 @@ impl Field {
         drawn: &[usize],
         fitted: impl Fn(usize) -> bool,
         model: impl Fn(usize) -> Mat4,
-        out: &mut Vec<GpuVertex>,
         scratch: &mut CastScratch,
+        mut each: impl FnMut(&HullShape, f32),
     ) {
-        let sim = &self.race.core.sim;
         for placement in self.shadow_placements(drawn) {
             let slot = placement.silhouette;
             let Some(cast) = self.flat_cast(&placement, model(slot)) else {
                 continue;
             };
             if fitted(slot) {
-                sim.cast_hull(cast.hull, cast.model, cast.axis, &placement, out, scratch);
+                self.race.core.sim.cast_hull(&cast, scratch);
             } else {
-                hull_triangles_with(&cast, out, &mut scratch.hull);
+                scratch.shape.cast(&cast);
             }
+            each(&scratch.shape, cast.darkness());
         }
     }
 
@@ -911,13 +908,15 @@ impl Field {
         drawn: &[usize],
         model: impl Fn(usize) -> Mat4,
         pull: Pull,
-        scratch: &mut HullScratch,
+        shape: &mut HullShape,
         mut corner: impl FnMut(Vec3, f32),
     ) {
         for placement in self.shadow_placements(drawn) {
             if let Some(cast) = self.flat_cast(&placement, model(placement.silhouette)) {
-                let darkness = cast.darkness();
-                hull_corners(&cast, scratch, |at| corner(pull.at(at), darkness));
+                shape.cast(&cast);
+                for &at in shape.triangles().as_flattened() {
+                    corner(pull.at(shape.points()[at as usize]), cast.darkness());
+                }
             }
         }
     }

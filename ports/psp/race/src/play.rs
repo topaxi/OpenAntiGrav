@@ -544,7 +544,7 @@ impl Picture {
             sky: None,
             weapons,
             shadow: Vec::new(),
-            shadow_scratch: Default::default(),
+            shadow_shape: Default::default(),
             moved_at: None,
             pad_colours: Vec::new(),
             loaded: spare,

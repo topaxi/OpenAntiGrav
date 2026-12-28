@@ -14,7 +14,7 @@ use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::weapon_fx::placed::{Camera, Corner, Quads};
 use oag_raceplay::{Race, cannon_quads};
 
-use crate::gpu;
+use crate::gpu::{self, Vertex};
 
 /// The most quads each list of particles is built to.
 const LIST_QUADS: usize = 384;
@@ -53,17 +53,6 @@ struct Run {
     mix: Mix,
 }
 
-/// A vertex as the GPU reads it, [`pack::PICA_VERTEX`] bytes.
-#[repr(C)]
-#[derive(Debug, Clone, Copy)]
-struct Vertex {
-    at: [f32; 3],
-    uv: [f32; 2],
-    paint: [u8; 4],
-}
-
-const _: () = assert!(size_of::<Vertex>() == pack::PICA_VERTEX);
-
 /// A frame's vertices, written where the GPU reads them.
 struct Block<'a> {
     room: &'a mut [Vertex],
@@ -95,7 +84,7 @@ struct SheetCorner {
 }
 
 impl Corner for SheetCorner {
-    type Vertex = Vertex;
+    type Vertex = gpu::Vertex;
     type Paint = [u8; 4];
 
     fn paint(&self, colour: [f32; 4]) -> [u8; 4] {

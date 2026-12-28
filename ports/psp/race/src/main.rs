@@ -23,7 +23,7 @@ use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::words;
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
-use oag_mesh::craft_shadow::HullScratch;
+use oag_mesh::craft_shadow::HullShape;
 use oag_raceplay::craft_edges::CraftModel;
 use oag_raceplay::craft_light;
 use oag_raceplay::flow::{Flow, Step};
@@ -600,7 +600,7 @@ struct Picture {
     weapons: weapons::Models,
     /// The shadows' corners, each with its colour.
     shadow: Vec<(u32, [f32; 3])>,
-    shadow_scratch: HullScratch,
+    shadow_shape: HullShape,
     /// The clock of the last picture that moved, until what was out of its sight has been
     /// placed there too.
     moved_at: Option<f32>,
@@ -740,7 +740,7 @@ impl Picture {
             sky,
             weapons,
             shadow: Vec::new(),
-            shadow_scratch: HullScratch::default(),
+            shadow_shape: HullShape::default(),
             moved_at: None,
             pad_colours: Vec::new(),
             loaded: None,
@@ -896,7 +896,7 @@ impl Picture {
             &drawn,
             |slot| hull_place(&world.ships[slot]),
             oag_mesh::craft_shadow::Pull::of_view(view),
-            &mut self.shadow_scratch,
+            &mut self.shadow_shape,
             |at, darkness| {
                 let alpha = (darkness * 255.0 + 0.5) as u32;
                 shadow.push((alpha << 24, at.to_array()));
