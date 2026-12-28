@@ -244,8 +244,6 @@ pub struct Field {
     /// Whether the person holds the rear view, which draws its own display and none of the
     /// race's.
     looking_back: bool,
-    /// The pixels a picture is drawn into, which the look-back markers are placed on.
-    window: [f32; 2],
     /// The energy bar's flash after a hit and its blink after an absorbed pickup, the
     /// person's craft's.
     flash: oag_hud::shield_flash::ShieldFlash,
@@ -396,7 +394,6 @@ impl Field {
             flash: Default::default(),
             warnings: Default::default(),
             looking_back: false,
-            window: [480.0, 272.0],
             heard: false,
             #[cfg(feature = "sound")]
             emitters,
@@ -433,30 +430,21 @@ impl Field {
     }
 
     /// Where each craft behind the person's own lands on the HUD's grid, through the camera
-    /// the picture is taken with.
+    /// at that grid's shape. A narrower screen keeps the horizontal field
+    /// (`oag_mesh::camera::fit_vertical_fov`), so the grid's fit onto the 3DS's 400x240
+    /// lands each marker on its craft there too.
     #[inline(never)]
     fn rear_markers(&self) -> Vec<oag_hud::reverse_view::RearMarker> {
-        let [width, height] = self.window;
+        let (width, height) = self.hud.space.size;
         let aspect = width / height;
         let picture = self.race.camera_picture(self.fov, aspect);
         let projected =
             oag_mesh::camera::projection(picture.fov, aspect, 1.0, 4000.0) * picture.view;
-        let fit = crate::painter::Fit::of(self.hud.space.size, (width, height));
         let slot = self.race.core.player_slot();
         self.race.rear_markers_over(slot, |target| {
             let at = self.race.core.sim.world.ships[target].physics.body.position;
-            let mut hit = oag_race::sight::project(picture.view, projected, at, self.window)?;
-            hit.screen = [
-                (hit.screen[0] - fit.left) / fit.scale,
-                (hit.screen[1] - fit.top) / fit.scale,
-            ];
-            Some(hit)
+            oag_race::sight::project(picture.view, projected, at, [width, height])
         })
-    }
-
-    /// The pixels the console draws a picture into, where not the PSP's 480x272.
-    pub fn set_window(&mut self, window: [f32; 2]) {
-        self.window = window;
     }
 
     /// Takes the DISPLAY rows that apply to this race while it runs.

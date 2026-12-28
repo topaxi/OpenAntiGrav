@@ -18,8 +18,7 @@ use oag_raceplay::weapon_fx::placed::Camera;
 use crate::{LEARNED, ms, now};
 
 /// The top screen's shape.
-const TOP_HEIGHT: f32 = 240.0;
-const TOP_ASPECT: f32 = 400.0 / TOP_HEIGHT;
+const TOP_ASPECT: f32 = 400.0 / 240.0;
 
 /// Takes the race's plans from the converter's file or from the one saved earlier. Where there
 /// is neither, gives where to save what is learned.
@@ -81,7 +80,6 @@ impl Session {
         // loader.
         let loading = now();
         let mut field = Field::load("disc", &choice)?;
-        field.set_window([400.0, TOP_HEIGHT]);
         let said = field.report.len();
         let effects = field.load_effects("disc", &choice)?;
         // What did not load; the loader's counts of what did stay out of the report.

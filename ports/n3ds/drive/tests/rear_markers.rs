@@ -8,7 +8,7 @@ use oag_hud::Frame;
 use oag_raceplay::front::options::Display;
 use oag_ui::frontend::Draw;
 
-/// The PSP's screen, the HUD's own grid, and the 3DS's top screen.
+/// The PSP's screen, the HUD's own grid, and the 3DS's top screen, narrower than it.
 const SCREENS: [[f32; 2]; 2] = [[480.0, 272.0], [400.0, 240.0]];
 
 fn held_back() -> InputSnapshot {
@@ -38,7 +38,9 @@ fn looking_back(field: &mut Field, behind: Option<f32>) -> Option<(usize, Vec3)>
         ship.standing.progress = Some(own + gap.map_or(40.0, |gap| -gap));
         ship.pickup.weapon = None;
         if let Some(gap) = gap {
-            ship.physics.body.position = body.position - body.forward() * gap;
+            // To one side, where a picture of another shape puts it elsewhere.
+            let across = body.forward().cross(Vec3::Y).normalize();
+            ship.physics.body.position = body.position - body.forward() * gap + across * gap * 0.4;
             placed = Some((other, ship.physics.body.position));
         }
     }
@@ -95,7 +97,6 @@ fn a_consoles_look_back_marks_the_craft_behind_it() {
         let Some(mut field) = load() else {
             return;
         };
-        field.set_window(screen);
         let (_, at) = looking_back(&mut field, Some(20.0)).expect("an opponent");
         let frame = frame_of(&field);
         assert_eq!(distances(&frame).len(), 1, "{:?}", distances(&frame));
