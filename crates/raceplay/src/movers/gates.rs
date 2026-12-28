@@ -450,6 +450,11 @@ impl RaceSim {
         true
     }
 
+    /// Whether something takes the road away at times on any line a driver may follow.
+    pub(crate) fn any_gates(&self) -> bool {
+        self.movers.gates.any()
+    }
+
     /// The way round the fork `on_ring` (a ring sample) is before that craft `slot` had better
     /// take than `drawn`, because `drawn` has a gate that is shut for it: `Some(0)` for the ring,
     /// `Some(k + 1)` for a route. `original`: as [`Self::steer_branching`] offers routes. It is for

@@ -74,6 +74,10 @@ impl RaceSim {
         false
     }
 
+    pub(crate) fn any_gates(&self) -> bool {
+        false
+    }
+
     pub(crate) fn way_past_a_shut_gate(&self, _: usize, _: usize, _: u16, _: bool) -> Option<u16> {
         None
     }

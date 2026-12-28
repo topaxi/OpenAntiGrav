@@ -420,27 +420,25 @@ impl RaceSim {
                     branching.visits = visits;
                     branching.pending = chosen.map_or(0, |k| u16::try_from(k + 1).unwrap_or(0));
                 }
-                // A gate shut on the way drawn, and another way open and sooner: the draw is
-                // changed for good, so that it stands when the gate opens after all. As late as
-                // the coin itself, or while the nose is still far.
-                if (thrown || self.may_change_its_mind(index, path))
-                    && let Some(way) =
+                // Where gates open and shut, what a craft has settled on by the nose stands: a
+                // preference takes the draw's place only until then. A gate shut on that way, and
+                // another way open and sooner: it changes to the other one. As late as the coin
+                // itself, or while the nose is still far.
+                let gates = self.any_gates();
+                if gates && (thrown || self.may_change_its_mind(index, path)) {
+                    branching.pending = preferred.unwrap_or(branching.pending);
+                    if let Some(way) =
                         self.way_past_a_shut_gate(slot, index, branching.pending, original)
-                {
-                    branching.pending = way;
+                    {
+                        branching.pending = way;
+                    }
                 }
                 // The coin is thrown on entering the pre-fork path; the driver
                 // moves onto the route's line only within `SWITCH_SAMPLES` of
                 // the split, so the shared stretch is driven on the ring's line
                 // and plan. A preference held then wins over the coin's draw, which
-                // is still made above, so the coin's stream does not move; it does not
-                // send a craft to a gate that is shut.
-                let take = preferred
-                    .filter(|&way| {
-                        self.way_past_a_shut_gate(slot, index, way, original)
-                            .is_none()
-                    })
-                    .unwrap_or(branching.pending);
+                // is still made above, so the coin's stream does not move.
+                let take = preferred.filter(|_| !gates).unwrap_or(branching.pending);
                 if let Some(k) = take.checked_sub(1).map(usize::from)
                     && let Some(r) = routes.get(k)
                 {

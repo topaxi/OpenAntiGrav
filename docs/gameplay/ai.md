@@ -10844,13 +10844,15 @@ wait at, and another way that is offered has none and is at least 45 ticks soone
 them meet again, the draw changes to that way. It is looked at when the coin is thrown and in every
 tick up to 330 units before the split, also by a craft that is on its route's line already. Nearer
 than that it stays with what it has. On a pre-fork path shorter than 330 units the coin's own tick
-is therefore the only chance. A mod's preferred route is passed over while it is shut.
+is therefore the only chance. A mod's preferred route takes the draw's place up to the same
+distance, and is passed over while it is shut.
 
 **The plans** (`oag_ai::SpeedPlan`, the lines, the take-off lines) are made on
 `CollisionWorld::for_plans`: moving walls left out, moving floors as they start.
 
 Not understood: a lift that has to be ridden, and a shut gate behind a trigger that no craft enters
-(the track's reader warns about it).
+(the track's reader warns about it). An opponent at such a gate is not rescued any more after the
+fifth rescue in a row (`RESPAWN_GIVE_UP`), and stands there until the gate opens.
 
 ## Tuning sweep tables
 

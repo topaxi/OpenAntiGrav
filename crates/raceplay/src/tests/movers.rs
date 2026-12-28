@@ -593,3 +593,36 @@ fn a_craft_changes_its_mind_while_the_fork_is_still_far() {
     assert_eq!(taken, [Some(0); 3]);
     assert!(for_the_arm > 0, "nobody had set out for the arm");
 }
+
+/// A module holds a preference for an arm whose gate opens when the split is near: the craft does
+/// not swerve over to it any more.
+#[cfg(feature = "extensions")]
+#[test]
+fn a_preferred_way_that_opens_at_the_nose_is_left_alone() {
+    let opens = [(0.0, 0.0), (0.2, 1.0)];
+    let mut track = super::put_back_road::forked_oval();
+    gate(&mut track, 3, 8, &opens, Repeat::Clamp);
+    trigger(&mut track, 7);
+    // Slot 1: the original's driver flies it, which is offered every way.
+    let mut race = start(track, 2);
+    let mut opened_near = false;
+    for _ in 0..1800 {
+        let preferred = race.core.sim.routes[0].course_route as u16;
+        race.core.sim.extensions.prefer_route(1, preferred);
+        run(&mut race, 1);
+        let sim = &race.core.sim;
+        let driver = &sim.world.ships[1].driver;
+        let index = driver.index as usize;
+        assert_eq!(driver.branching.route, 0, "at sample {index}");
+        let course = sim.course.as_ref().expect("a course");
+        if course.path_of(index) == Some(1) {
+            break;
+        }
+        // Open for it, and too late.
+        opened_near |= course.path_of(index) == Some(0)
+            && sim.movers.starts()[0].is_some()
+            && sim.way_past_a_shut_gate(1, index, 1, true).is_none()
+            && !sim.short_of_the_nose(index, &sim.routes[0]);
+    }
+    assert!(opened_near, "the gate never opened with the split near");
+}
