@@ -28,6 +28,7 @@ as pads do.
 """
 
 import array
+import json
 import math
 import os
 import re
@@ -41,7 +42,7 @@ from .artfile import ArtError
 from .model import Art, ArtMesh, DirectionalLight, LensFlare, Skybox, Sun, Texture
 
 CACHE_TOLERANCE = 1e-5
-HOST_ENTRY, HOST_NAME = images.HOST_ENTRY, images.HOST_NAME
+HOST_ENTRY, HOST_NAME, HOST_ALSO = images.HOST_ENTRY, images.HOST_NAME, images.HOST_ALSO
 COVER_LIFT = 5.0
 
 
@@ -455,6 +456,8 @@ def populate(context, art, manifest_dir, pad_objects):
         if t.host is not None:
             img = bpy.data.images.new(t.host[1].rsplit("\\", 1)[-1], 8, 8)
             img[HOST_ENTRY], img[HOST_NAME] = t.host
+            if t.also:
+                img[HOST_ALSO] = json.dumps(t.also)
         else:
             path = os.path.join(manifest_dir, t.image)
             img = bpy.data.images.load(path, check_existing=True) if os.path.isfile(path) else bpy.data.images.new(t.image, 8, 8)

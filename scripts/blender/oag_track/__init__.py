@@ -455,7 +455,7 @@ class OAG_PT_track(Panel):
                 layout.prop(mat, "use_backface_culling", text="Culled")
                 image = scene_art._image_node(mat)
                 if image is not None and images.is_host(image):
-                    for key, text in ((scene_art.HOST_ENTRY, "Host entry"), (scene_art.HOST_NAME, "Host name")):
+                    for key, text in ((scene_art.HOST_ENTRY, "Host entry"), (scene_art.HOST_NAME, "Host name"), (scene_art.HOST_ALSO, "Also at")):
                         if key in image:
                             layout.prop(image, f'["{key}"]', text=text)
                     if not images.has_host_marks(image):

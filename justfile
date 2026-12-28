@@ -1628,6 +1628,13 @@ blender-fixtures *ARGS:
 export-host-textures IMAGE WHAT OUT:
     cargo run -p oag-raceplay --example export_host_textures -- "{{IMAGE}}" "{{WHAT}}" "{{OUT}}"
 
+# The nearest pictures of the disc OTHER for the ones the track file TRACK borrows and OTHER does
+# not have, as `also` lists and a sheet under OUT. IMAGE is the disc the track was made with.
+# Content from your own discs: write it under `data/`, never commit it.
+# docs/tools/blender.md, "Another platform's disc"
+suggest-host-textures TRACK IMAGE OTHER OUT:
+    cargo run --release -p oag-raceplay --example suggest_host_textures -- "{{TRACK}}" "{{IMAGE}}" "{{OTHER}}" "{{OUT}}"
+
 # Regenerate that table after a names.tsv or evidence-page change
 gen-status:
     python3 scripts/gen-re-coverage.py

@@ -265,10 +265,12 @@ class LensFlare:
 
 @dataclass
 class Texture:
-    """Exactly one of `image` (a file beside the manifest) or `host` (entry, name)."""
+    """Exactly one of `image` (a file beside the manifest) or `host` (entry, name). `also`: the
+    further (entry, name) places a host texture is looked for in."""
 
     image: str = None
     host: tuple = None
+    also: tuple = ()
 
 
 @dataclass
