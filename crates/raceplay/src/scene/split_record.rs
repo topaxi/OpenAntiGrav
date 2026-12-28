@@ -56,6 +56,7 @@ use super::frame_plan::{FramePlan, PassKind, Steps, note_recorded};
 use super::lens_flare::OverScene;
 use super::record::{PassTarget, Recorder, ViewHandles};
 use super::view_pass::ViewPass;
+use super::viewports::Cut;
 use super::viewports::Layer;
 use super::*;
 
@@ -465,6 +466,48 @@ impl Scene {
             hd_bloom_encoded: finished.hd_bloom,
             blur_encoded: finished.blur,
             ..drawn
+        }
+    }
+
+    /// Each view's flares, wakes and borrowed zoom, over the resolved picture of all of
+    /// them. Under MSAA only the last view resolves, and that resolve covers the whole
+    /// target: anything drawn into it earlier is lost, and the zoom's history, which the
+    /// first view fills, would read a picture that is not there yet.
+    pub(super) fn draw_split_effects(
+        &self,
+        gpu: Gpu<'_>,
+        race: &Race,
+        cut: &Cut<'_>,
+        mut folded: Option<&mut Folded>,
+    ) {
+        let Gpu {
+            device,
+            queue,
+            view,
+        } = gpu;
+        for (index, (&slot, &rect)) in cut.slots.iter().zip(cut.rects).enumerate() {
+            self.enter_view(race, index, slot, cut.slots.len());
+            self.post_stage(
+                device,
+                queue,
+                folded.as_deref_mut(),
+                "race viewport effects",
+                |writes, encoder| {
+                    let mut over = OverScene {
+                        device,
+                        queue: writes,
+                        encoder,
+                        view,
+                    };
+                    let flares =
+                        self.wakes_placed() || self.lens_flare_placed() || self.sun_flare_placed();
+                    self.encode_wakes(&mut over);
+                    self.encode_lens_flare(&mut over);
+                    self.encode_sun_flare(&mut over);
+                    self.run_boost_zoom(device, writes, over.encoder, view, rect, race);
+                    flares || race.borrowed_zoom_tuning().is_some()
+                },
+            );
         }
     }
 

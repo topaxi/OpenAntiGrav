@@ -377,6 +377,7 @@ impl Scene {
         } = place;
         if slots.len() > 1 {
             self.attachment_views.keep_msaa(device);
+            self.effects_after.set(self.attachment_views.msaa.is_some());
         }
         let view_timers = std::mem::take(&mut effects.view_timers);
         let mut hd_bloom_timestamps = effects.hd_bloom_timestamps.take();
@@ -476,6 +477,19 @@ impl Scene {
                 recording,
                 folded.as_mut(),
             );
+        }
+        if self.effects_after.replace(false) {
+            let split = Cut {
+                slots,
+                rects,
+                with_frame,
+            };
+            let gpu = Gpu {
+                device,
+                queue,
+                view,
+            };
+            self.draw_split_effects(gpu, race, &split, folded.as_mut());
         }
         self.layer.set(Layer::Whole);
         self.view_resolves.set(true);

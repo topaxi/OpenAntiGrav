@@ -265,6 +265,9 @@ impl Scene {
             match pass {
                 // The wakes bend the resolved scene, and the sun flare draws over it, ahead
                 // of every post pass and the HUD.
+                // A multisampled split draws these after its last view resolves
+                // (`Self::draw_split_effects`).
+                FinishPass::OverScene | FinishPass::BoostZoom if self.effects_after.get() => {}
                 FinishPass::OverScene => {
                     // Asked before they encode, which takes the flare.
                     finished.encoded |=
