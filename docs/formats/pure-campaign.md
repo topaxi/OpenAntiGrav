@@ -410,6 +410,10 @@ A RACEBOX race shows the cup too, by the same targets the events use
 places 1, 2 and 3 in a Single Race or Head2Head, the circuit's own times and `ZoneMedals`
 otherwise. It is for the page only: nothing is recorded, unlocked or counted toward loyalty.
 
+Both console ports draw it too, over the same page, with a cleared depth and a clamped sampler:
+the PSP parses the model off the disc image when the page first shows it, the 3DS reads the
+pack the converter wrote for that medal.
+
 ## Chosen, not measured
 
 The medal word, its inks and the context line; what the screens omit (help line, art,
