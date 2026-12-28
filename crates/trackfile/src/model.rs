@@ -179,4 +179,6 @@ pub struct Loaded {
     /// Manifest keys this reader does not know (added to the schema since), and glb nodes
     /// it did not read, each named.
     pub unread: Vec<String>,
+    /// What reads well and is likely not what the author meant, one sentence each.
+    pub warnings: Vec<String>,
 }

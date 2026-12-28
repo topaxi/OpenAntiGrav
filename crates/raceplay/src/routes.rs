@@ -387,10 +387,9 @@ impl RaceSim {
         let routes = &self.routes;
         let offered = |r: &RouteLine| original || r.plan.is_some();
         let preferred = self.extensions.preferred_route(slot);
-        let past_a_gate = self.way_past_a_shut_gate(slot, original);
-        let driver = &mut self.world.ships[slot].driver;
-        let mut branching = driver.branching;
-        let index = driver.index as usize;
+        let driver = &self.world.ships[slot].driver;
+        let (seed, mut branching) = (driver.seed, driver.branching);
+        let mut index = driver.index as usize;
         match branching.route.checked_sub(1).map(usize::from) {
             None => {
                 let Some(path) = course.path_of(index % n) else {
@@ -402,10 +401,11 @@ impl RaceSim {
                     .and_then(|c| routes.iter().position(|r| r.course_route == usize::from(c)))
                     .filter(|&k| routes[k].pre_fork == path && offered(&routes[k]))
                     .and_then(|k| u16::try_from(k + 1).ok());
+                let thrown = branching.decided_at != path + 1;
                 if !routes.iter().any(|r| r.pre_fork == path) {
                     branching.decided_at = 0;
                     branching.pending = 0;
-                } else if branching.decided_at != path + 1 {
+                } else if thrown {
                     // State 0: one coin sequence per visit to the pre-fork path.
                     branching.decided_at = path + 1;
                     // Our driver's share of the coin for a route whose plan did not
@@ -416,22 +416,31 @@ impl RaceSim {
                         .filter(|(_, r)| r.pre_fork == path && offered(r))
                         .map(|(k, r)| (k, r.choices.as_slice()));
                     let mut visits = branching.visits;
-                    let chosen = oag_ai::branch::choose(driver.seed, &mut visits, candidates);
+                    let chosen = oag_ai::branch::choose(seed, &mut visits, candidates);
                     branching.visits = visits;
                     branching.pending = chosen.map_or(0, |k| u16::try_from(k + 1).unwrap_or(0));
                 }
-                // A gate shut on the way drawn, and another way open and sooner: the draw
-                // is changed for good, so that it stands when the gate opens after all.
-                if let Some(way) = past_a_gate {
+                // A gate shut on the way drawn, and another way open and sooner: the draw is
+                // changed for good, so that it stands when the gate opens after all. As late as
+                // the coin itself, or while the nose is still far.
+                if (thrown || self.may_change_its_mind(index, path))
+                    && let Some(way) =
+                        self.way_past_a_shut_gate(slot, index, branching.pending, original)
+                {
                     branching.pending = way;
                 }
                 // The coin is thrown on entering the pre-fork path; the driver
                 // moves onto the route's line only within `SWITCH_SAMPLES` of
                 // the split, so the shared stretch is driven on the ring's line
                 // and plan. A preference held then wins over the coin's draw, which
-                // is still made above, so the coin's stream does not move.
-                let take =
-                    (preferred.filter(|_| past_a_gate.is_none())).unwrap_or(branching.pending);
+                // is still made above, so the coin's stream does not move; it does not
+                // send a craft to a gate that is shut.
+                let take = preferred
+                    .filter(|&way| {
+                        self.way_past_a_shut_gate(slot, index, way, original)
+                            .is_none()
+                    })
+                    .unwrap_or(branching.pending);
                 if let Some(k) = take.checked_sub(1).map(usize::from)
                     && let Some(r) = routes.get(k)
                 {
@@ -440,14 +449,13 @@ impl RaceSim {
                         branching.route = take;
                         branching.pending = 0;
                         branching.entered = false;
-                        driver.index = u32::try_from(into).unwrap_or(0);
+                        index = into;
                     }
                 }
             }
             Some(k) => {
                 let Some(r) = routes.get(k) else {
-                    branching = branching.on_ring();
-                    driver.branching = branching;
+                    self.world.ships[slot].driver.branching = branching.on_ring();
                     return false;
                 };
                 if index >= r.kept {
@@ -455,13 +463,31 @@ impl RaceSim {
                     branching.entered = true;
                 } else if branching.entered {
                     // Back on the ring part of the line: past the merge.
-                    driver.index = u32::try_from((r.merge + index) % n).unwrap_or(0);
+                    index = (r.merge + index) % n;
                     branching = branching.on_ring();
+                } else if self.short_of_the_nose(r.merge + index, r)
+                    && let Some(way) =
+                        self.way_past_a_shut_gate(slot, r.merge + index, branching.route, original)
+                {
+                    // Still on the stretch the ways share: back onto the ring's line, with the
+                    // draw changed.
+                    index = (r.merge + index) % n;
+                    branching.route = 0;
+                    branching.pending = way;
                 }
             }
         }
+        let driver = &mut self.world.ships[slot].driver;
+        driver.index = u32::try_from(index).unwrap_or(0);
         driver.branching = branching;
         true
+    }
+
+    /// Whether every route that leaves ring path `path` is still far enough from ring sample
+    /// `index` for a driver to change its mind.
+    fn may_change_its_mind(&self, index: usize, path: u16) -> bool {
+        let mut routes = self.routes.iter().filter(|r| r.pre_fork == path);
+        routes.all(|r| self.short_of_the_nose(index, r))
     }
 
     /// The route a craft put down at `position` stands on, as `(k + 1, line index)`: one whose

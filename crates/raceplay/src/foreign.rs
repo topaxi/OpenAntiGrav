@@ -68,6 +68,7 @@ pub(crate) fn read_for_a_race(path: &Path) -> anyhow::Result<(Track, Vec<String>
         oag_trackfile::ABSENT.join(", ")
     ));
     report.extend(loaded.unread.iter().map(|u| format!("not read: {u}")));
+    report.extend(loaded.warnings.iter().map(|w| format!("warning: {w}")));
     let movers = &loaded.track.movers;
     if !movers.is_empty() {
         report.push(format!(

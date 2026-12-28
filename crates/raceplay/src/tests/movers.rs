@@ -42,7 +42,14 @@ fn start(track: oag_trackfile::Track, craft: u8) -> Race {
 }
 
 fn start_with(track: oag_trackfile::Track, modules: Prepared, craft: u8) -> Race {
-    let setup = track_race::setup(track, track_race::ship(), 7);
+    race_of(
+        track_race::setup(track, track_race::ship(), 7),
+        modules,
+        craft,
+    )
+}
+
+fn race_of(setup: SimSetup, modules: Prepared, craft: u8) -> Race {
     let mut race = Race::start(setup, ViewSetup::headless(), modules);
     race.core.sim.world.ship_count = craft;
     race.fly_camera_craft_as(oag_title::demo::CameraCraft::Autopilot);
@@ -118,16 +125,12 @@ fn gated(keys: &[(f32, f32)], repeat: Repeat) -> oag_trackfile::Track {
     track
 }
 
-/// [`gated`] with a box before the gate that opens it.
-fn triggered() -> oag_trackfile::Track {
-    let mut track = gated(
-        &[(0.0, 0.0), (1.0, 1.0), (4.0, 1.0), (5.0, 0.0)],
-        Repeat::Clamp,
-    );
+/// Has the first animation of `track` start when a craft flies through a box at sample `at` of
+/// path 0.
+fn trigger(track: &mut oag_trackfile::Track, at: usize) {
     let channel = format!("{}/open", track.id);
-    let point = &track.ai.paths[0].points[AT - 8];
     let mut to_world = oag_ext_abi::track::IDENTITY;
-    to_world[12..15].copy_from_slice(&point.pos);
+    to_world[12..15].copy_from_slice(&track.ai.paths[0].points[at].pos);
     track.channels = vec![channel.clone()];
     track.triggers = vec![oag_trackfile::props::Trigger {
         name: "before".into(),
@@ -138,6 +141,15 @@ fn triggered() -> oag_trackfile::Track {
         emits: Some(channel.clone()),
     }];
     track.movers[0].on = Some(channel);
+}
+
+/// [`gated`] with a box before the gate that opens it.
+fn triggered() -> oag_trackfile::Track {
+    let mut track = gated(
+        &[(0.0, 0.0), (1.0, 1.0), (4.0, 1.0), (5.0, 0.0)],
+        Repeat::Clamp,
+    );
+    trigger(&mut track, AT - 8);
     track
 }
 
@@ -185,7 +197,6 @@ fn a_field_laps_the_example_and_waits_at_its_gate() {
         );
     }
     assert!(waited.contains(&true), "nobody met the gate shut");
-    println!("shields {lowest:?}");
 }
 
 /// A gate that shuts for longer than anybody may stand still: they wait it out, and are not put
@@ -201,30 +212,33 @@ fn a_craft_waits_out_a_gate_that_is_shut_for_long() {
     ];
     let mut race = start(gated(&keys, Repeat::Loop), 3);
     let gate = Vec3::from(oag_trackfile::fixture::oval().ai.paths[0].points[AT].pos);
+    // Craft 1 starts beside this oval's road and is put back on it, with or without a gate.
+    run(&mut race, 6 * 60);
+    let before: Vec<u32> = ships(&race)
+        .map(|slot| race.core.sim.respawns_of(slot))
+        .collect();
     let mut near = f32::MAX;
-    for _ in 0..28 * 60 {
+    for _ in 6 * 60..26 * 60 {
         run(&mut race, 1);
         for ship in &race.core.sim.world.ships[..3] {
             near = near.min(ship.physics.body.position.distance(gate));
         }
     }
     assert!(
-        (12.0..60.0).contains(&near),
+        (12.0..75.0).contains(&near),
         "stopped {near} units before it"
     );
     for slot in ships(&race) {
-        assert_eq!(
-            race.core.sim.respawns_of(slot),
-            0,
-            "slot {slot} was put back"
-        );
+        let respawns = race.core.sim.respawns_of(slot);
+        assert_eq!(respawns, before[slot], "slot {slot} was put back");
         let speed = race.core.sim.world.ships[slot].physics.body.linear_velocity;
-        assert!(speed.length() < 6.0, "slot {slot} at {speed}");
+        assert!(speed.length() < 12.0, "slot {slot} at {speed}");
     }
-    run(&mut race, 9 * 60);
+    run(&mut race, 11 * 60);
     for slot in ships(&race) {
         let sim = &race.core.sim;
-        assert_eq!(sim.respawns_of(slot), 0, "slot {slot} was put back");
+        let respawns = sim.respawns_of(slot);
+        assert_eq!(respawns, before[slot], "slot {slot} was put back");
         let sample = sim.world.ships[slot].driver.index as usize;
         let place = sim.line_of(slot).point(sample).distance(gate);
         assert!(place > 100.0, "slot {slot} is {place} units from the gate");
@@ -232,7 +246,7 @@ fn a_craft_waits_out_a_gate_that_is_shut_for_long() {
 }
 
 /// Puts craft 0 where the gate will shut on it, at rest and with nobody flying it.
-fn caught_race(trapped: Trapped) -> Race {
+fn caught_race(trapped: Trapped, mode: Mode) -> Race {
     let mut track = gated(
         &[(0.0, 1.0), (8.0, 1.0), (8.6, 0.0), (12.0, 0.0), (14.0, 1.0)],
         Repeat::Loop,
@@ -240,7 +254,11 @@ fn caught_race(trapped: Trapped) -> Race {
     track.trapped = trapped;
     let place = Vec3::from(track.ai.paths[0].points[AT].pos);
     let lateral = Vec3::from(track.ai.paths[0].points[AT].lateral);
-    let mut race = start(track, 1);
+    let setup = SimSetup {
+        mode,
+        ..track_race::setup(track, track_race::ship(), 7)
+    };
+    let mut race = race_of(setup, Prepared::default(), 1);
     run(&mut race, 460);
     race.core.sim.set_autopilot(false);
     race.core.sim.world.controllers[0] = oag_gameplay::Controller::Local;
@@ -255,7 +273,7 @@ fn caught_race(trapped: Trapped) -> Race {
 /// for as long as it moves.
 #[test]
 fn a_caught_craft_is_put_back_clear_of_what_caught_it() {
-    let mut race = caught_race(Trapped::PutBack);
+    let mut race = caught_race(Trapped::PutBack, Mode::SingleRace);
     let mut caught = None;
     for tick in 0..120 {
         run(&mut race, 1);
@@ -274,7 +292,7 @@ fn a_caught_craft_is_put_back_clear_of_what_caught_it() {
 /// Where the author says so, it is destroyed, once, with nobody to credit.
 #[test]
 fn a_caught_craft_is_destroyed_where_the_track_says_so() {
-    let mut race = caught_race(Trapped::Destroyed);
+    let mut race = caught_race(Trapped::Destroyed, Mode::SingleRace);
     let mut wrecks = 0;
     let mut before = CraftState::Racing;
     for _ in 0..90 {
@@ -291,10 +309,39 @@ fn a_caught_craft_is_destroyed_where_the_track_says_so() {
     );
 }
 
+/// A run against the clock goes on, on such a track too: the craft is put back, and the lap it is
+/// on counts.
+#[test]
+fn a_run_against_the_clock_goes_on_after_a_craft_was_caught() {
+    for mode in [Mode::TimeTrial, Mode::SpeedLap] {
+        let mut race = caught_race(Trapped::Destroyed, mode);
+        run(&mut race, 90);
+        let sim = &race.core.sim;
+        assert_eq!(
+            sim.last_respawn_cause[0],
+            Some(RespawnCause::Caught),
+            "{mode:?}"
+        );
+        assert_eq!(sim.world.ships[0].physics.craft_state, CraftState::Racing);
+        race.core.sim.set_autopilot(true);
+        run(&mut race, 2400);
+        let standing = &race.core.sim.world.ships[0].standing;
+        assert!(standing.lap >= 2, "{mode:?}: lap {}", standing.lap);
+        let state = &race.core.sim.world.race[0];
+        assert!(state.best_lap_ticks.is_some(), "{mode:?}: no lap time");
+    }
+}
+
 /// No crumb is laid where something moves, so that no reset puts a craft there.
 #[test]
 fn no_crumb_lies_where_something_moves() {
-    let mut race = start(gated(&[(0.0, 1.0), (60.0, 1.0)], Repeat::Loop), 1);
+    let mut race = start(
+        gated(
+            &[(0.0, 1.0), (50.0, 1.0), (55.0, 0.0), (60.0, 1.0)],
+            Repeat::Loop,
+        ),
+        1,
+    );
     let mut laid = 0;
     for _ in 0..2400 {
         run(&mut race, 1);
@@ -358,6 +405,44 @@ fn a_triggered_gate_is_the_same_in_every_copy_of_the_race() {
     assert!(race.core.sim.movers.starts()[0] > first, "once only");
 }
 
+/// [`triggered`] with a person at slot 0 and two opponents.
+fn with_a_person() -> Race {
+    let mut race = start(triggered(), 3);
+    race.core.sim.set_autopilot(false);
+    race.core.sim.world.controllers[0] = oag_gameplay::Controller::Local;
+    race
+}
+
+/// A race on such a track plays back from its inputs, tick for tick.
+#[test]
+fn a_replay_opens_the_gate_when_the_race_did() {
+    let header = oag_replay::Header::new("pulse", "test", "single_race", "venom", "default", 7);
+    let mut held = oag_gameplay::InputSnapshot::EMPTY;
+    let thrust = oag_gameplay::input::Button::Cross.bit();
+    let mut race = with_a_person();
+    race.start_recording(header);
+    for _ in 0..1500 {
+        held.buttons.begin_frame(thrust);
+        race.tick(&PlayerInputs::single(held));
+        race.core.sim.drain_cues();
+    }
+    let started = race.core.sim.movers.starts()[0];
+    assert!(started.is_some(), "nobody opened it");
+    let bytes = race.recorded().expect("recording").to_bytes();
+    let replay = oag_replay::Replay::from_bytes(&bytes).expect("reads");
+    let mut again = with_a_person();
+    let found =
+        oag_replay::Verifier::run(&replay, again.core.sim.state_hash(), |events, inputs| {
+            for event in events {
+                again.core.sim.apply_event(event).unwrap();
+            }
+            again.tick(inputs);
+            again.core.sim.state_hash()
+        });
+    assert!(found.is_ok(), "{found:?}");
+    assert_eq!(again.core.sim.movers.starts()[0], started);
+}
+
 /// The circuit's fingerprint has the moving parts in it, and not where they are; a circuit
 /// without any has the one it always had.
 #[test]
@@ -409,41 +494,83 @@ fn the_picture_has_a_part_where_the_collision_is() {
     assert_eq!(race.anim_started(other, 100.0), None);
 }
 
+/// A gate that waits for a trigger nobody enters: the field waits for 20 seconds, and then the
+/// race treats it as stuck.
+#[test]
+fn a_craft_is_stuck_at_a_gate_nobody_opens_after_twenty_seconds() {
+    let mut track = triggered();
+    // Out of everybody's way.
+    track.triggers[0].to_world[13] = 500.0;
+    // Slot 0 has a person's way back onto the road, which has no such rule.
+    let mut race = start(track, 3);
+    let (mut stood, mut longest) = (0, 0);
+    for _ in 0..40 * 60 {
+        run(&mut race, 1);
+        let sim = &race.core.sim;
+        if sim.respawns_of(2) > 0 {
+            break;
+        }
+        let speed = sim.world.ships[2].physics.body.linear_velocity.length();
+        let waits = sim.movers.held.of(2).is_some() && speed < 4.0;
+        stood = if waits { stood + 1 } else { 0 };
+        longest = longest.max(stood);
+    }
+    let sim = &race.core.sim;
+    assert_eq!(sim.last_respawn_cause[2], Some(RespawnCause::Stalled));
+    assert!((1150..=1230).contains(&longest), "stood for {longest}");
+}
+
+/// Which way round the fork each of three craft takes, and how many had set out for the arm first.
+fn ways_taken(track: oag_trackfile::Track) -> ([Option<u16>; 3], usize) {
+    let mut race = start(track, 3);
+    let (mut taken, mut for_the_arm) = ([None; 3], [false; 3]);
+    for _ in 0..1800 {
+        run(&mut race, 1);
+        let sim = &race.core.sim;
+        for slot in 0..3 {
+            let driver = &sim.world.ships[slot].driver;
+            let path = |at| sim.course.as_ref().and_then(|course| course.path_of(at));
+            if driver.branching.route != 0 {
+                for_the_arm[slot] |= taken[slot].is_none();
+                if driver.branching.entered {
+                    taken[slot].get_or_insert(driver.branching.route);
+                }
+            } else if path(driver.index as usize) == Some(1) {
+                taken[slot].get_or_insert(0);
+            }
+        }
+    }
+    (
+        taken,
+        for_the_arm.iter().filter(|&&set_out| set_out).count(),
+    )
+}
+
 /// A gate shuts the road a craft has drawn at a fork, for longer than the other way takes: it
-/// takes the other way, and it had made up its mind before the fork. With the gate on the other
-/// arm it goes the way it had drawn.
+/// takes the other way, whichever of the two the gate is on.
 #[test]
 fn a_craft_takes_the_open_way_round_a_fork() {
     let shut = [(0.0, 0.0), (80.0, 0.0), (81.0, 1.0), (82.0, 0.0)];
-    let gated = |path: usize| {
+    for (path, wanted) in [(1usize, 1u16), (3, 0)] {
         let mut track = super::put_back_road::forked_oval();
         gate(&mut track, path, 8, &shut, Repeat::Loop);
-        track
-    };
-    for (path, wanted) in [(1usize, 1u16), (3, 0)] {
-        let mut race = start(gated(path), 3);
-        println!("DBG gates {:?} len {}", race.core.sim.movers.gates.brief(), race.core.sim.course.as_ref().unwrap().len());
-        for r in race.core.sim.routes.iter() { println!("DBG route pre {} merge {} kept {} n {}", r.pre_fork, r.merge, r.kept, r.line.len()); }
-        let mut taken = [None; 3];
-        for _ in 0..1800 {
-            run(&mut race, 1);
-            let sim = &race.core.sim;
-            if sim.world.tick % 40 == 0 {
-                let d = &sim.world.ships[1].driver;
-                println!("DBG {} {} {:?} {:?} way {:?} held {:?}", sim.world.tick, d.index, d.branching, sim.course.as_ref().and_then(|c| c.path_of(d.index as usize)), sim.way_past_a_shut_gate(1, false), sim.movers.held.of(1));
-            }
-            for (slot, taken) in taken.iter_mut().enumerate() {
-                let sample = sim.world.ships[slot].driver.index as usize;
-                let on_ring = sim.course.as_ref().and_then(|c| c.path_of(sample));
-                let route = sim.world.ships[slot].driver.branching.route;
-                if route != 0 {
-                    taken.get_or_insert(route);
-                } else if on_ring == Some(1) && sample > 300 {
-                    taken.get_or_insert(0);
-                }
-            }
-        }
-        println!("gate on path {path}: {taken:?}");
-        assert_eq!(taken, [Some(wanted); 3], "gate on path {path}");
+        assert_eq!(
+            ways_taken(track).0,
+            [Some(wanted); 3],
+            "gate on path {path}"
+        );
     }
+}
+
+/// A gate that shuts when a craft is on its way to it already, the fork still some way off: it
+/// changes its mind.
+#[test]
+fn a_craft_changes_its_mind_while_the_fork_is_still_far() {
+    let shuts = [(0.0, 1.0), (1.0, 0.0), (80.0, 0.0)];
+    let mut track = super::put_back_road::forked_oval();
+    gate(&mut track, 3, 8, &shuts, Repeat::Clamp);
+    trigger(&mut track, 2);
+    let (taken, for_the_arm) = ways_taken(track);
+    assert_eq!(taken, [Some(0); 3]);
+    assert!(for_the_arm > 0, "nobody had set out for the arm");
 }

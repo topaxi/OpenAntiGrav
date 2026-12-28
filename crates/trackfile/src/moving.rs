@@ -12,6 +12,8 @@ use oag_vex::collision::{CollisionNode, SurfaceKind};
 use crate::art::motion::{Repeat, unit_length};
 use crate::{Error, Track};
 
+pub(crate) mod shut;
+
 /// The fastest any point of a moving collider may go, in world units a second: the fastest the
 /// contacts were tried at (`docs/physics/moving-collision.md`, "Against a wall").
 pub const FASTEST: f32 = 120.0;
@@ -459,8 +461,12 @@ fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     ]
 }
 
+fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
 fn length(a: [f32; 3]) -> f32 {
-    (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt()
+    dot(a, a).sqrt()
 }
 
 /// `v` turned by the unit quaternion `q`.

@@ -76,7 +76,15 @@ impl RaceSim {
         false
     }
 
-    pub(crate) fn way_past_a_shut_gate(&self, _: usize, _: bool) -> Option<u16> {
+    pub(crate) fn way_past_a_shut_gate(&self, _: usize, _: usize, _: u16, _: bool) -> Option<u16> {
+        None
+    }
+
+    pub(crate) fn short_of_the_nose(&self, _: usize, _: &RouteLine) -> bool {
+        false
+    }
+
+    pub(crate) fn patience_at_a_gate(&self, _: usize) -> Option<u32> {
         None
     }
 }

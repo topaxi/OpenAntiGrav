@@ -39,11 +39,14 @@ const QUEUE: f32 = 24.0;
 const LANE: f32 = 9.0;
 /// The slowest a driver counts on being at a gate it goes for, in units a second. **Chosen.**
 const PASSING: f32 = 60.0;
-/// How near to its fork, in line samples, a driver still changes its mind: about 330 units.
-/// **Chosen**: at the nose it would be steered into the wall between the two.
-const NOSE: usize = 220;
+/// How near to its fork a driver still changes its mind, in world units. **Chosen**: at the nose
+/// it would be steered into the wall between the two.
+const NOSE: f32 = 330.0;
 /// How many ticks sooner another way has to be. **Chosen.**
 const SOONER: f32 = 45.0;
+/// How many ticks a driver waits at a gate that only a trigger can still open before the race
+/// treats it as stuck: 20 s. **Chosen.**
+const PATIENCE: u32 = 1200;
 
 /// The gates on each line a driver may follow: the ring's first, then the routes' in order.
 #[derive(Debug, Default)]
@@ -71,14 +74,23 @@ struct Gate {
     shut: Vec<bool>,
 }
 
-/// How fast each craft may go for the gate it is coming to: `None` as it likes.
+/// How the gate each craft is coming to holds it up: `None` where none does.
 #[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct Held([Option<f32>; oag_gameplay::MAX_SHIPS]);
+pub(crate) struct Held([Option<Hold>; oag_gameplay::MAX_SHIPS]);
+
+/// What a gate does to a craft that comes to it too early.
+#[derive(Debug, Clone, Copy)]
+struct Hold {
+    /// How fast it may go.
+    ceiling: f32,
+    /// Whether nothing opens the gate unless somebody starts it.
+    for_good: bool,
+}
 
 impl Held {
-    /// How fast craft `slot` may go.
+    /// How fast craft `slot` may go: `None` as it likes.
     pub(crate) fn of(&self, slot: usize) -> Option<f32> {
-        self.0[slot]
+        self.0[slot].map(|hold| hold.ceiling)
     }
 }
 
@@ -92,8 +104,8 @@ struct Coming {
     speed: f32,
     position: Vec3,
     forward: Vec3,
-    /// How fast it may go, where something holds it up.
-    ceiling: Option<f32>,
+    /// What the gate does to it, if it is shut for it.
+    hold: Option<Hold>,
 }
 
 impl Gates {
@@ -113,12 +125,6 @@ impl Gates {
                 .map(|line| OnLine::of(collision, ways, line))
                 .collect(),
         )
-    }
-
-    #[cfg(test)]
-    pub(crate) fn brief(&self) -> Vec<Vec<(usize, usize)>> {
-        let of = |line: &OnLine| line.gates.iter().map(|gate| (gate.from, gate.to)).collect();
-        self.0.iter().map(of).collect()
     }
 
     fn any(&self) -> bool {
@@ -323,19 +329,18 @@ impl RaceSim {
         coming.sort_by(|a, b| a.distance.total_cmp(&b.distance).then(a.slot.cmp(&b.slot)));
         for place in 0..coming.len() {
             let me = coming[place];
-            let Some(mut ceiling) = me.ceiling else {
+            let Some(mut hold) = me.hold else {
                 continue;
             };
             for before in coming[..place].iter().filter(|other| other.part == me.part) {
                 let away = before.position - me.position;
                 let along = away.dot(me.forward);
                 if along > 0.0 && (away - me.forward * along).length() < LANE {
-                    ceiling =
-                        ceiling.min(braking(along - QUEUE, before.speed) * room(along - QUEUE));
+                    let behind = braking(along - QUEUE, before.speed) * room(along - QUEUE);
+                    hold.ceiling = hold.ceiling.min(behind);
                 }
             }
-            coming[place].ceiling = Some(ceiling);
-            self.movers.held.0[me.slot] = Some(ceiling);
+            self.movers.held.0[me.slot] = Some(hold);
         }
     }
 
@@ -348,7 +353,7 @@ impl RaceSim {
         let line = &self.movers.gates.0[usize::from(ship.driver.branching.route)];
         let (index, body) = (ship.driver.index as usize, &ship.physics.body);
         let speed = body.linear_velocity.dot(body.forward()).max(0.0);
-        let look = speed * speed / (2.0 * BRAKES) + speed + 2.0 * BEFORE;
+        let look = speed * speed / (2.0 * BRAKES) + speed + 4.0 * BEFORE;
         let mut worst: Option<Coming> = None;
         for gate in &line.gates {
             let distance = line.ahead(index, gate.from);
@@ -363,10 +368,10 @@ impl RaceSim {
                 speed,
                 position: body.position,
                 forward: body.forward(),
-                ceiling: self.ceiling(gate, distance, line.ahead(gate.from, gate.to), speed),
+                hold: self.hold(gate, distance, line.ahead(gate.from, gate.to), speed),
             };
-            let slower = |a: &Coming, b: &Coming| match (a.ceiling, b.ceiling) {
-                (Some(a), Some(b)) => a < b,
+            let slower = |a: &Coming, b: &Coming| match (a.hold, b.hold) {
+                (Some(a), Some(b)) => a.ceiling < b.ceiling,
                 (a, None) => a.is_some() || distance < b.distance,
                 (None, Some(_)) => false,
             };
@@ -377,8 +382,8 @@ impl RaceSim {
         worst
     }
 
-    /// How fast a craft `distance` before `gate`, which is `long`, may go for it at `speed`.
-    fn ceiling(&self, gate: &Gate, distance: f32, long: f32, speed: f32) -> Option<f32> {
+    /// What `gate`, which is `long`, does to a craft `distance` before it at `speed`.
+    fn hold(&self, gate: &Gate, distance: f32, long: f32, speed: f32) -> Option<Hold> {
         let part = &self.collision.parts()[gate.part];
         let (starts, now) = (self.movers.starts(), self.world.tick);
         let pace = speed.max(PASSING);
@@ -397,15 +402,30 @@ impl RaceSim {
         // From the stopping place it takes a run-up; a craft that arrives as it opens needs less.
         let across = ticks(BEFORE + long + BEFORE, PASSING) as u64 + LATE;
         let opens = gate.opens(part, starts, now, across);
+        let to = |ceiling| Hold {
+            ceiling,
+            for_good: false,
+        };
         let Some(opens) = opens.map(|tick| tick - now) else {
-            return Some(still);
+            return Some(Hold {
+                ceiling: still,
+                for_good: true,
+            });
         };
         if opens == 0 {
             // Open now and for long enough from here on, only not for the pace it has.
-            return (stop > BEFORE).then_some(still);
+            return (stop > BEFORE).then_some(to(still));
         }
         let rate = oag_core::TickRate::DEFAULT.hz() as f32;
-        Some(still.min(stop.max(0.0) / opens as f32 * rate))
+        Some(to(still.min(stop.max(0.0) / opens as f32 * rate)))
+    }
+
+    /// How long craft `slot` may stand still before the race treats it as stuck, where it waits at
+    /// a gate that nobody opens: `None` where it does not.
+    pub(crate) fn patience_at_a_gate(&self, slot: usize) -> Option<u32> {
+        self.movers.held.0[slot]
+            .is_some_and(|hold| hold.for_good)
+            .then_some(PATIENCE)
     }
 
     /// Takes the throttle away from a driver that is too fast for the gate it is coming to, and
@@ -430,30 +450,29 @@ impl RaceSim {
         true
     }
 
-    /// The way round the fork craft `slot` is coming to that it had better take than the one it
-    /// has drawn: `Some(0)` for the ring, `Some(k + 1)` for a route. `None` leaves it as it is,
-    /// and near the fork it always does. `original`: as [`Self::steer_branching`] offers routes.
-    pub(crate) fn way_past_a_shut_gate(&self, slot: usize, original: bool) -> Option<u16> {
+    /// The way round the fork `on_ring` (a ring sample) is before that craft `slot` had better
+    /// take than `drawn`, because `drawn` has a gate that is shut for it: `Some(0)` for the ring,
+    /// `Some(k + 1)` for a route. `original`: as [`Self::steer_branching`] offers routes. It is for
+    /// the caller to say whether there is still time: [`Self::short_of_the_nose`].
+    pub(crate) fn way_past_a_shut_gate(
+        &self,
+        slot: usize,
+        on_ring: usize,
+        drawn: u16,
+        original: bool,
+    ) -> Option<u16> {
         if !self.movers.gates.any() {
             return None;
         }
         let course = self.course.as_deref()?;
         let ring_length = course.len();
-        let driver = &self.world.ships[slot].driver;
-        if driver.branching.route != 0 {
-            return None;
-        }
-        let index = driver.index as usize % ring_length;
+        let index = on_ring % ring_length;
         let path = course.path_of(index)?;
         let ways: Vec<(u16, &RouteLine)> = (1u16..)
             .zip(self.routes.iter())
             .filter(|(_, way)| way.pre_fork == path && (original || way.plan.is_some()))
             .collect();
         let on = |from: usize, to: usize| (to + ring_length - from) % ring_length;
-        let split = |way: &RouteLine| (way.merge + way.kept) % ring_length;
-        if ways.is_empty() || ways.iter().any(|(_, way)| on(index, split(way)) < NOSE) {
-            return None;
-        }
         // Everybody is compared at the last place where two of the ways meet again.
         let meet = ways.iter().map(|(_, way)| on(index, way.merge)).max()?;
         let speed = {
@@ -467,7 +486,6 @@ impl RaceSim {
             (*number, self.time_to(*number, from, to, speed))
         });
         let ways: Vec<(u16, Trip)> = std::iter::once((0, ring)).chain(others).collect();
-        let drawn = driver.branching.pending;
         let (_, taken) = *ways.iter().find(|(number, _)| *number == drawn)?;
         if taken.waits <= 0.0 {
             return None;
@@ -476,6 +494,15 @@ impl RaceSim {
             .filter(|(_, trip)| trip.waits <= 0.0)
             .min_by(|a, b| a.1.ticks.total_cmp(&b.1.ticks))?;
         (trip.ticks + SOONER < taken.ticks).then_some(*best)
+    }
+
+    /// Whether ring sample `on_ring` is far enough before the split of `way` for a driver to change
+    /// its mind.
+    pub(crate) fn short_of_the_nose(&self, on_ring: usize, way: &RouteLine) -> bool {
+        self.movers.gates.0.first().is_some_and(|ring| {
+            let from = on_ring % ring.along.len();
+            ring.ahead(from, way.merge + way.kept) >= NOSE
+        })
     }
 
     /// How long line `line` takes from one of its samples on to another at `speed`, with the

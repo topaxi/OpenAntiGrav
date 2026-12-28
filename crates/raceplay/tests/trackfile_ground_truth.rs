@@ -614,8 +614,8 @@ fn a_lone_craft_gets_round_a_loop_whose_art_moves() {
     );
 }
 
-/// The example with collision that moves, standing still where it starts: the floor that slides
-/// bridges the gap in the road, and the gate is open.
+/// The example with collision that moves: a floor sliding over a gap in the road, and a gate that
+/// shuts every ten seconds.
 #[test]
 #[ignore = "needs a Pulse image"]
 fn a_lone_craft_gets_round_the_example_with_moving_parts() {
@@ -624,7 +624,7 @@ fn a_lone_craft_gets_round_the_example_with_moving_parts() {
         "moving-parts",
         "Moving Parts",
         &[
-            "moving collision: 4 object(s) stand still where they start",
+            "moving collision: 4 object(s) in 3 animation(s), 0 of them triggered",
             "art motion: 3 animation(s), 3 mesh(es) on 3 node(s)",
         ],
     );

@@ -85,6 +85,7 @@ oag-net = { path = ".", features = ["client", "extensions", "mod-share", "test-c
 oag-ext-abi.workspace = true
 oag-mod.workspace = true
 oag-modhost.workspace = true
+oag-trackfile.workspace = true
 semver = "1"
 oag-io = { workspace = true, features = ["crash-hook"] }
 oag-tables.workspace = true

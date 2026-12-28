@@ -756,7 +756,12 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
     };
     crate::props::check(&track)?;
     crate::moving::check(&track)?;
-    Ok(Loaded { track, unread })
+    let warnings = crate::moving::shut::warnings(&track);
+    Ok(Loaded {
+        track,
+        unread,
+        warnings,
+    })
 }
 
 fn read_start(node: &gltf::Node<'_>, blob: &[u8]) -> Result<StartPosition, Error> {

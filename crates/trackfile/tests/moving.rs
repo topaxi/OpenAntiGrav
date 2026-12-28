@@ -408,3 +408,59 @@ fn foreign_moving_collision_is_refused_by_name_on_read() {
     let err = from_parts(&manifest, &p.glb).unwrap_err().to_string();
     assert!(err.contains("\"put_back\" or \"destroyed\""), "{err}");
 }
+
+/// Our oval with the slab across the road at sample 22, `starts` aside, and a box at sample
+/// `trigger` that moves it.
+fn waiting(starts: f32, trigger: usize) -> Track {
+    let mut t = oag_trackfile::fixture::oval();
+    let road = t.ai.paths[0].points.clone();
+    let node = t.nodes.len();
+    t.nodes.push(slab(SurfaceKind::Wall, "gate", node));
+    // On its edge, across the road.
+    let h = std::f32::consts::FRAC_1_SQRT_2;
+    let (at, across) = (road[22].pos, road[22].lateral);
+    let place = |aside: f32| std::array::from_fn(|i| at[i] + across[i] * aside);
+    t.movers = vec![Mover {
+        repeat: Repeat::Clamp,
+        on: Some(format!("{}/open", t.id)),
+        ..mover(
+            "gate",
+            vec![Part {
+                rotation: [0.0, 0.0, h, h],
+                ..part(node, vec![(0.0, place(starts)), (1.0, place(60.0))])
+            }],
+        )
+    }];
+    let mut to_world = [0.0; 16];
+    for axis in 0..4 {
+        to_world[axis * 5] = 1.0;
+    }
+    to_world[12..15].copy_from_slice(&road[trigger].pos);
+    t.channels = vec![format!("{}/open", t.id)];
+    t.triggers = vec![oag_trackfile::props::Trigger {
+        name: "before".into(),
+        to_world,
+        min: [-30.0; 3],
+        max: [30.0; 3],
+        props: Default::default(),
+        emits: Some(t.channels[0].clone()),
+    }];
+    t
+}
+
+/// A gate that starts shut across the road is worth a word where nobody can have opened it by
+/// the time they get there, and only there.
+#[test]
+fn a_gate_nobody_can_have_opened_gets_a_warning() {
+    let warnings = |t: &Track| {
+        let parts = to_parts(t, "t.glb").expect("writes");
+        from_parts(&parts.manifest, &parts.glb)
+            .expect("reads")
+            .warnings
+    };
+    let behind = warnings(&waiting(0.0, 30));
+    assert_eq!(behind.len(), 1, "{behind:?}");
+    assert!(behind[0].contains("\"gate\"") && behind[0].contains("starts shut"));
+    assert_eq!(warnings(&waiting(0.0, 14)), Vec::<String>::new(), "before");
+    assert_eq!(warnings(&waiting(60.0, 30)), Vec::<String>::new(), "open");
+}

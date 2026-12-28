@@ -198,6 +198,9 @@ impl RaceSim {
     /// the flag - measured at 2,242 consecutive ticks on `05_Track` at ace, which
     /// is the longest apparent stall on the whole disc and is not a stall at all.
     /// And the speed itself excludes one merely cornering slowly.
+    ///
+    /// A craft that waits at a gate has no throttle on and is excluded too, unless nobody opens the
+    /// gate: then its patience ([`Self::patience_at_a_gate`]) runs out.
     pub(super) fn stalled(&mut self, slot: usize) -> bool {
         let ship = &self.world.ships[slot];
         // `ShipState::thrust` is the commanded throttle on the original's `0..=100`
@@ -207,7 +210,8 @@ impl RaceSim {
         // multiplies the throttle by an arbitrary fraction, and an exact
         // comparison against a scaled throttle is the mistake that silently
         // stopped opponents boosting once.
-        let stopped = ship.physics.thrust > 0.0
+        let patience = self.patience_at_a_gate(slot);
+        let stopped = (ship.physics.thrust > 0.0 || patience.is_some())
             && !ship.standing.finished()
             && ship.physics.body.linear_velocity.length() < self.reset_triggers.stall_speed;
         self.stalled_ticks[slot] = if stopped {
@@ -223,7 +227,8 @@ impl RaceSim {
         // so the guard stays where it is needed.
         !self.racing_line.is_empty()
             && self.armed(slot, self.reset_triggers.stalled)
-            && (pinned || self.stalled_ticks[slot] >= self.reset_triggers.stall_ticks)
+            && (pinned
+                || self.stalled_ticks[slot] >= patience.unwrap_or(self.reset_triggers.stall_ticks))
     }
 
     /// Whether a `Reset` contact this tick (`contact`, [`Self::reset_zone_contact`])
