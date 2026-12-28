@@ -35,6 +35,38 @@ pub const LIFT: f32 = 0.15;
 /// (`docs/rendering/shadows.md`, "The drawn road stands above the collision floor").
 pub const DEPTH_PULL: f32 = 2.0;
 
+/// [`DEPTH_PULL`] for a renderer with no vertex shader to move a depth in: each point slides
+/// towards the eye along its own view ray, so it keeps its place on screen.
+#[derive(Debug, Clone, Copy)]
+pub struct Pull {
+    eye: Vec3,
+    forward: Vec3,
+}
+
+impl Pull {
+    /// The pull for a picture seen through the rigid world to view matrix `view`. A second eye
+    /// of a stereo pair takes its own.
+    #[must_use]
+    pub fn of_view(view: Mat4) -> Self {
+        let back = view.row(2).truncate();
+        Self {
+            eye: view.inverse().w_axis.truncate(),
+            forward: -back,
+        }
+    }
+
+    /// Where `at` is depth-tested: as `shadow.wesl`, never pulled past half its own distance.
+    #[must_use]
+    pub fn at(&self, at: Vec3) -> Vec3 {
+        let ray = at - self.eye;
+        let depth = ray.dot(self.forward);
+        if depth <= 0.0 {
+            return at;
+        }
+        self.eye + ray * ((depth - DEPTH_PULL.min(depth * 0.5)) / depth)
+    }
+}
+
 /// How far above its own ride height a craft keeps any shadow at all, as a
 /// multiple of that height.
 ///
@@ -495,5 +527,27 @@ fn ear_clip(points: &[[f32; 2]], out: &mut Vec<[usize; 3]>, remaining: &mut Vec<
     }
     for at in 1..remaining.len().saturating_sub(1) {
         out.push([remaining[0], remaining[at], remaining[at + 1]]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Red if a pulled point leaves its place on screen, or is pulled by other than
+    /// `shadow.wesl`'s amount.
+    #[test]
+    fn a_pull_moves_a_point_along_its_own_ray_and_never_past_half_way() {
+        let view = Mat4::from_rotation_x(-0.4)
+            * Mat4::from_rotation_y(0.7)
+            * Mat4::from_translation(Vec3::new(-3.0, -5.0, -2.0));
+        let pull = Pull::of_view(view);
+        for (depth, pulled) in [(20.0, DEPTH_PULL), (2.0, 1.0)] {
+            let at = view.inverse().transform_point3(Vec3::new(0.3, -0.4, -1.0) * depth);
+            let seen = view.transform_point3(pull.at(at));
+            assert!((-seen.z - (depth - pulled)).abs() < 1.0e-4, "{seen} at {depth}");
+            let ray = seen / -seen.z;
+            assert!(ray.distance(Vec3::new(0.3, -0.4, -1.0)) < 1.0e-4, "{ray}");
+        }
     }
 }

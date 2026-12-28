@@ -141,6 +141,12 @@ the 72-place Pure tour. An earlier search concluded that Pure authors no shadow;
   height the original adds is taken as the ride height: chosen, not measured.
 - Every craft of a field casts. That is read (`ShadowOccluder_Submit` queues each hull), not photographed.
 
+Both console ports cast by the same law (`RaceSim::hull_placements_of` and `craft_shadow::take_locator`) since
+2026-12-28. Their renderers cannot move a depth in a fragment pass as `shadow.wesl` does, so the pull towards
+the eye ([below](#the-drawn-road-stands-above-the-collision-floor)) is applied per vertex: the 3DS in its vertex
+shader (one `pulled` switch, both eyes), the PSP on the processor (`craft_shadow::Pull`). The 3DS lays near
+hulls on the road and the PSP leaves all of them on their plane.
+
 Pulse uses the same path, so both titles changed on 2026-12-27. Mean grey difference to the originals, both sides
 drawn with SHADOWS: ORIGINAL (on Pure that used to be the coverage map; its default was `off`):
 

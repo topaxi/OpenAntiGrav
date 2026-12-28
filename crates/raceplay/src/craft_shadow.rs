@@ -48,7 +48,60 @@ fn floor_ray(at: Vec3, normal: Vec3) -> Ray {
     Ray::new(at + normal, -normal, 3.0)
 }
 
+/// The direction the `shadow` locator of the circuit in `track_blob` throws every craft's
+/// shadow, with its darkness written into each of `hulls`; `None` for a circuit with no locator
+/// (every Pulse one), where the shadow falls along [`oag_pulse::shadow::WORLD_AXIS`] at each
+/// hull's own darkness (`docs/rendering/shadows.md`, "Pure's craft").
+pub fn take_locator(
+    hulls: &mut [Option<Occluder>],
+    track_blob: &[u8],
+    report: &mut Vec<String>,
+) -> Option<[f32; 3]> {
+    if hulls.iter().all(Option::is_none) {
+        return None;
+    }
+    let light = oag_vex::track_shadow::ShadowLight::of_model(track_blob)?;
+    for hull in hulls.iter_mut().flatten() {
+        hull.darkness = light.darkness;
+    }
+    report.push(format!(
+        "craft shadows: {:.2} dark along {:?}, the circuit's own",
+        light.darkness, light.direction
+    ));
+    Some(light.direction)
+}
+
+/// How far along the unit `along` (pointing down) a craft `ride` high throws its shadow.
+fn throw_reach(ride: f32, along: Vec3) -> f32 {
+    (ride + THROW_PAST) / -along.y
+}
+
 impl RaceSim {
+    /// A sphere that holds the hull shadow of the craft in `slot` wherever the road under it is,
+    /// for a view test: a craft just outside the picture can throw its shadow into it. `hull` is
+    /// the radius of a sphere about the craft that holds its hull.
+    #[must_use]
+    pub fn hull_shadow_room(&self, axis: Vec3, slot: usize, hull: f32) -> (Vec3, f32) {
+        let ship = &self.world.ships[slot];
+        let position = ship.physics.body.position;
+        let along = axis.normalize_or_zero();
+        if along.y >= 0.0 {
+            return (position, hull);
+        }
+        let reach = throw_reach(
+            oag_physics::hover::target_height(
+                &ship.handling,
+                ship.physics.mag_lock_blend,
+                ship.physics.slowdown_timer,
+            ),
+            along,
+        );
+        (
+            position + along * (reach * 0.5),
+            reach * 0.5 + hull * (1.0 + 1.0 / -along.y),
+        )
+    }
+
     /// The `blob` tier's placements. `Race::shadow_placements` with the craft's body read through `body`
     /// instead of the draw alpha: `ship_tick_body` for the placements of this tick
     /// exactly, which is what a cache of the hull gather is built from.
@@ -149,7 +202,7 @@ impl RaceSim {
                 let hit = self.nearest_floor(Ray::new(
                     body.position,
                     along,
-                    (ride + THROW_PAST) / -along.y,
+                    throw_reach(ride, along),
                 ))?;
                 Some(Placement {
                     contact: hit.point,

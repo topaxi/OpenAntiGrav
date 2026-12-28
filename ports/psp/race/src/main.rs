@@ -881,6 +881,7 @@ impl Picture {
         session.field.cast_flat_shadows(
             &drawn,
             |slot| hull_place(&world.ships[slot]),
+            oag_mesh::craft_shadow::Pull::of_view(view),
             &mut self.shadow_scratch,
             |at, darkness| {
                 let alpha = (darkness * 255.0 + 0.5) as u32;
