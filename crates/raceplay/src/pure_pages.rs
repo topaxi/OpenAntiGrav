@@ -25,6 +25,59 @@ pub struct Facts<'a> {
     pub medal: Option<oag_tables::race_campaign::Medal>,
 }
 
+/// The medal the results page shows. `event` is `Some` for a campaign event's race and holds
+/// what that event's own cell awarded, which stands even where it is nothing; any other race
+/// shows [`unrecorded_medal`].
+#[must_use]
+pub fn shown_medal(
+    event: Option<Option<oag_tables::race_campaign::Medal>>,
+    core: &crate::SimRace,
+    title: &oag_title::Title,
+    stats: Option<&oag_tables::track_stats::TrackStats>,
+    class: &str,
+) -> Option<oag_tables::race_campaign::Medal> {
+    event.unwrap_or_else(|| unrecorded_medal(core, title, stats, class))
+}
+
+/// The medal a finished race outside a campaign event shows on its results page: a Single Race
+/// or Head2Head by the place (1st to 3rd), a Time Trial and a Zone run by the circuit's own
+/// `stats.xml` figures, judged as a campaign event is. For show: nothing is recorded, so no
+/// medal, unlock or loyalty follows. A campaign event's race shows its own cell's medal
+/// instead (`docs/formats/pure-campaign.md`, "The cup on the results page").
+#[must_use]
+fn unrecorded_medal(
+    core: &crate::SimRace,
+    title: &oag_title::Title,
+    stats: Option<&oag_tables::track_stats::TrackStats>,
+    class: &str,
+) -> Option<oag_tables::race_campaign::Medal> {
+    use oag_tables::race_campaign::Mode;
+    let mode = match core.sim.world.mode() {
+        oag_race::Mode::SingleRace => Mode::Race,
+        oag_race::Mode::Head2Head => Mode::Head2Head,
+        oag_race::Mode::TimeTrial => Mode::TimeTrial,
+        oag_race::Mode::Zone => Mode::Zone,
+        _ => return None,
+    };
+    let cell = oag_tables::pure_campaign::unrecorded_cell(
+        &mode,
+        class,
+        stats.and_then(|stats| stats.pure_medals.as_ref()),
+    )?;
+    crate::campaign::filing::cell_tier(
+        core,
+        &cell,
+        oag_tables::race_campaign::Difficulty::Medium,
+        &crate::campaign::value::Facts {
+            counting: title.campaign.counting_modes,
+            mod_targets: false,
+            finished: core.observation().finished,
+            best_lap_ticks: core.player_standing().best_lap_ticks,
+            tournament_rank: None,
+        },
+    )
+}
+
 /// The string of lap `n`'s label: the disc authors `Lap 1` to `Lap 5` and the table has five rows.
 const LAP_ROWS: usize = 5;
 

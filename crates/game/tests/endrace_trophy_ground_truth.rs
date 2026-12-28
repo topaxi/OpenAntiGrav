@@ -75,3 +75,67 @@ fn pulses_three_trophies_decode_and_sit_on_the_medal_icon() {
         );
     }
 }
+
+/// Pure's three cups, off the disc: each decodes, keeps the draw-in it scrolls, and clamps, so
+/// the finished cup is whole.
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn pures_three_cups_decode_and_hold_their_draw_in() {
+    let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
+        return;
+    };
+    let source = image.display().to_string();
+    let mut archives = oag_source::title::open_source(&source, Vec::new(), Vec::new())
+        .expect("Pure's own disc opens")
+        .archives;
+    let (shell, _, title) = oag_game::boot::load_shell(&oag_game::boot::Options {
+        language: Some("English".to_string()),
+        source: source.clone(),
+        dlc: Vec::new(),
+        leg: oag_ui::frontend::Leg::LogoFmv,
+        movie: None,
+        audio_cache: oag_source::cache::default_audio_cache_dir(),
+        extent: oag_game::movie::Extent::Frames(oag_game::INTRO_FRAMES_NEEDED),
+        no_video: true,
+        find_texture_packs: None,
+    })
+    .expect("the shell");
+    let entry = title
+        .front_end
+        .and_then(|front_end| front_end.endrace_entry)
+        .expect("Pure names its end-of-race file");
+    let globals: Vec<(&str, &str)> = shell
+        .screens
+        .globals
+        .iter()
+        .map(|(key, value)| (key.as_str(), value.as_str()))
+        .collect();
+    let screens = oag_ui_screens::shell::endrace::pure::load(
+        &mut archives,
+        entry,
+        &shell.strings,
+        oag_ui_screens::picker::FaceScales::default(),
+        [shell.space.size.0, shell.space.size.1],
+        &globals,
+    )
+    .expect("Pure's end-of-race screens read");
+    let results = screens.layout(oag_ui_screens::endrace::pure::Page::Results);
+    assert!(
+        results
+            .screen
+            .fills
+            .iter()
+            .any(|fill| fill.group.as_deref() == Some("MedalBrackets")),
+        "the brackets are grouped under their widget"
+    );
+    let cups = oag_game::endrace::load_pure_trophies(&mut archives, results);
+    assert_eq!(
+        cups.iter().map(|cup| cup.medal).collect::<Vec<_>>(),
+        [Medal::Gold, Medal::Silver, Medal::Bronze]
+    );
+    for cup in &cups {
+        assert!(!cup.mesh.indices.is_empty());
+        assert!(cup.mesh.clamp_textures, "{:?}", cup.medal);
+        assert!(!cup.mesh.anim_tracks.is_empty(), "{:?}", cup.medal);
+    }
+}

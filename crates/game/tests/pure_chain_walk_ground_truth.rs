@@ -100,6 +100,17 @@ fn load_leg(
     leg: usize,
     archives_entry: &dyn Fn(&str) -> Option<String>,
 ) -> race::Race {
+    load_leg_with_stats(source, campaign, event, leg, archives_entry).0
+}
+
+/// [`load_leg`], with the circuit's `stats.xml` as the load read it.
+fn load_leg_with_stats(
+    source: &str,
+    campaign: &PureCampaign,
+    event: &Event,
+    leg: usize,
+    archives_entry: &dyn Fn(&str) -> Option<String>,
+) -> (race::Race, Option<oag_tables::track_stats::TrackStats>) {
     let plan =
         plan_cell_for(&event.cell, "Venom", LADDER, |_, id| archives_entry(id)).expect("it plans");
     let loaded = race::load(&race::Options {
@@ -113,12 +124,13 @@ fn load_leg(
     })
     .expect("the race loads");
     let _ = campaign;
+    let stats = loaded.track_stats;
     let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
     race.core.sim.set_autopilot(true);
     race.core
         .sim
         .set_autopilot_tuning(oag_ai::Difficulty::Ace.tune(&oag_ai::Tuning::default()));
-    race
+    (race, stats)
 }
 
 fn fly_to_the_line(race: &mut race::Race, ticks: u32) -> bool {
@@ -265,7 +277,7 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
     assert_eq!(event.name, "timetrial/Vineta K/Venom");
     assert_eq!(event.kind, EventKind::TimeTrial);
     let entry = names(&campaign);
-    let mut race = load_leg(&source, &campaign, &event, 0, &entry);
+    let (mut race, stats) = load_leg_with_stats(&source, &campaign, &event, 0, &entry);
     assert!(
         fly_to_the_line(&mut race, 60 * 60 * 6),
         "the autopilot gets round a time trial"
@@ -326,6 +338,20 @@ fn a_time_trial_flown_to_the_line_is_judged_recorded_and_shown() {
         event.cell.silver,
         event.cell.bronze
     );
+    // The same race flown from the RACEBOX shows the same cup, judged by the circuit's own
+    // figures, and a campaign event's own answer stands even where it is no medal.
+    let shown = |event_medal| {
+        oag_raceplay::pure_pages::shown_medal(
+            event_medal,
+            &race.core,
+            oag_pure::TITLE,
+            stats.as_ref(),
+            "Venom",
+        )
+    };
+    assert_eq!(shown(None), medal);
+    assert!(medal.is_some(), "the Ace autopilot wins a medal to compare");
+    assert_eq!(shown(Some(None)), None);
     store.record_campaign(TITLE, &event.name, medal.map(convert), None);
     let held = oag_raceplay::campaign::unlock::campaign_medal_of(
         &store,
