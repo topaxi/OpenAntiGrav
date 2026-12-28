@@ -1030,6 +1030,7 @@ impl Front {
                 pens: self.pens,
                 placed: &self.placed,
                 screens,
+                target: (480, 272),
             },
         );
         list.extend(self.naming.draw(&self.skin));

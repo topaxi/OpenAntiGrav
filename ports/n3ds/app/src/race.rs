@@ -1298,7 +1298,6 @@ fn run(
                         .field
                         .set_screen_size(options.graphics.hud_safe_area);
                     session.field.follow_display(&options.display);
-                    session.field.follow_camera(&options.graphics);
                 }
                 let mix = &options.audio;
                 link.line(&format!(
@@ -1338,10 +1337,14 @@ fn run(
         }
         if !flow.paused()
             && let Some((mut page, _)) = disc_pause.take()
-            && page.take_unwritten()
-            && !testing
         {
-            picks::keep(&last_pick, &options);
+            // The race goes on with what the page left.
+            if let Some(Loaded { session, .. }) = &mut race {
+                session.field.take_live_choices(&options);
+            }
+            if page.take_unwritten() && !testing {
+                picks::keep(&last_pick, &options);
+            }
         }
         // A write can take 200 ms: only where the race stands still.
         if menu.is_none()

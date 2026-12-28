@@ -7,7 +7,7 @@ use oag_mesh::stereo::Side;
 
 use crate::input::Button;
 use crate::movie;
-use crate::render::{Renderer, letterbox_in};
+use crate::render::Renderer;
 use oag_raceplay::pilots;
 use oag_ui::frontend::{self, Draw};
 use oag_ui::{font, menu};
@@ -684,7 +684,10 @@ impl MenuStage {
             );
             let list: Vec<Draw> = if frozen_race {
                 std::iter::once(Draw::Fill {
-                    rect: overlay_rect(self.skin.space(), viewport),
+                    rect: self
+                        .skin
+                        .space()
+                        .covering((viewport.2 as u32, viewport.3 as u32)),
                     color: self.frozen_scrim(),
                 })
                 .chain(flat)
@@ -1027,7 +1030,10 @@ impl MenuStage {
             });
             let list: Vec<Draw> = if frozen_race {
                 std::iter::once(Draw::Fill {
-                    rect: overlay_rect(self.skin.space(), viewport),
+                    rect: self
+                        .skin
+                        .space()
+                        .covering((viewport.2 as u32, viewport.3 as u32)),
                     color: self.frozen_scrim(),
                 })
                 .chain(flat)
@@ -1222,10 +1228,13 @@ impl MenuStage {
         // marks and the transition tween too, not only under the rows -
         // `list` already carries every layer flattened together by this
         // point and there is no later seam to insert behind just the body.
-        // See [`overlay_rect`] for why it is not simply `space.size`.
+        // `Space::covering`, not `space.size`: the parked race fills the whole viewport at any shape.
         let (list, extra_clips) = if frozen_race {
             let scrim = Draw::Fill {
-                rect: overlay_rect(self.skin.space(), viewport),
+                rect: self
+                    .skin
+                    .space()
+                    .covering((viewport.2 as u32, viewport.3 as u32)),
                 color: self.frozen_scrim(),
             };
             footer::under_scrim(scrim, list, extra_clips)
@@ -1302,39 +1311,6 @@ impl MenuStage {
     }
 }
 
-/// A grid-space rectangle for the pause overlay's [`Draw::Fill`], sized so it
-/// covers the whole of `viewport` once `Renderer::render_with` letterboxes
-/// it - **not** `space.size` itself.
-///
-/// Every `Draw` this stage emits is fit into `viewport` through the same
-/// `letterbox_in` scale the rows are, but the parked race behind the overlay
-/// is not: `Framebuffer::resolve_scene` fills the whole viewport rectangle at
-/// whatever aspect the player's ASPECT setting picked, with no notion of this
-/// title's own `display_aspect` at all. A fill sized to exactly `space.size`
-/// would then be letterboxed *again* on top of an already-correct picture,
-/// leaving undimmed bands of live race wherever the two aspects disagree -
-/// reachable any time ASPECT is not this title's own shape, `Aspect::Free`
-/// included, which asks for whatever the window is and so has no bound on
-/// how far the two can drift.
-///
-/// Dividing by the same scale the row layer is about to be shrunk by is what
-/// cancels that shrink **exactly**: `a_mismatched_aspect_still_covers_the_
-/// whole_viewport` below re-derives `Renderer`'s own clip-space mapping
-/// independently and checks the four edges land at exactly `-1.0`/`1.0`,
-/// not merely close.
-fn overlay_rect(space: oag_display::space::Space, viewport: (f32, f32, f32, f32)) -> [f32; 4] {
-    let (width, height) = space.size;
-    let [scale_x, scale_y] =
-        letterbox_in((viewport.2 as u32, viewport.3 as u32), space.display_aspect);
-    let (full_width, full_height) = (width / scale_x, height / scale_y);
-    [
-        (width - full_width) * 0.5,
-        (height - full_height) * 0.5,
-        full_width,
-        full_height,
-    ]
-}
-
 /// The `small` face as the help overlays measure their paragraphs in it, on a title whose
 /// renderer holds that face in a glyph slot ([`oag_title::MenuSkin::small_font`]).
 fn small_help_face<'a>(
@@ -1380,65 +1356,4 @@ pub(crate) fn reserves_note(menu: &oag_ui::menu::Menu) -> bool {
     pilots::page_reserves_axis_preview(menu.page())
         || menu.page().id == "online"
         || menu.reserves_unavailable_note()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// `Renderer`'s own clip-space mapping, reimplemented independently of
-    /// `crate::render`'s `ui.wgsl`/`to_clip` rather than calling it, so this
-    /// cannot pass by sharing a mistake with the code under test.
-    fn to_clip_x(x: f32, screen_width: f32, scale_x: f32) -> f32 {
-        (2.0 * (x / screen_width) - 1.0) * scale_x
-    }
-
-    fn to_clip_y(y: f32, screen_height: f32, scale_y: f32) -> f32 {
-        (1.0 - 2.0 * (y / screen_height)) * scale_y
-    }
-
-    /// The bug this pins: a fill sized to exactly `space.size` is correct
-    /// only when `viewport`'s own aspect happens to match the title's
-    /// `display_aspect`. `overlay_rect` has to keep covering the whole
-    /// viewport - both of the parked race's picture and the aspect bars
-    /// `Framebuffer::resolve_scene` clears to black around it - at any
-    /// aspect a player's ASPECT row (`Free` included) can produce.
-    #[test]
-    fn a_mismatched_aspect_still_covers_the_whole_viewport() {
-        let space = oag_display::space::Space::PSP;
-        for viewport in [
-            // Matched: `viewport`'s own aspect equals the PSP's own.
-            (0.0, 0.0, 480.0, 272.0),
-            // Pillarboxed: much taller than the PSP's own 480/272 shape.
-            (0.0, 0.0, 480.0, 1000.0),
-            // Letterboxed the other way: much wider.
-            (0.0, 0.0, 3000.0, 272.0),
-            // An extreme `Aspect::Free` window with nothing to bound it.
-            (0.0, 0.0, 7680.0, 200.0),
-        ] {
-            let rect = overlay_rect(space, viewport);
-            let [scale_x, scale_y] =
-                letterbox_in((viewport.2 as u32, viewport.3 as u32), space.display_aspect);
-            let left = to_clip_x(rect[0], space.size.0, scale_x);
-            let right = to_clip_x(rect[0] + rect[2], space.size.0, scale_x);
-            let top = to_clip_y(rect[1], space.size.1, scale_y);
-            let bottom = to_clip_y(rect[1] + rect[3], space.size.1, scale_y);
-            assert!(
-                (left - -1.0).abs() < 1e-4,
-                "{viewport:?}: left edge {left}, wanted -1.0 (rect {rect:?})"
-            );
-            assert!(
-                (right - 1.0).abs() < 1e-4,
-                "{viewport:?}: right edge {right}, wanted 1.0 (rect {rect:?})"
-            );
-            assert!(
-                (bottom - -1.0).abs() < 1e-4,
-                "{viewport:?}: bottom edge {bottom}, wanted -1.0 (rect {rect:?})"
-            );
-            assert!(
-                (top - 1.0).abs() < 1e-4,
-                "{viewport:?}: top edge {top}, wanted 1.0 (rect {rect:?})"
-            );
-        }
-    }
 }

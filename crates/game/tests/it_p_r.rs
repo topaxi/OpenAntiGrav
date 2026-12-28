@@ -19,6 +19,7 @@
 mod front_end_seed;
 mod pad_join_end_to_end;
 mod pause_card_ground_truth;
+mod pause_live_choices_ground_truth;
 mod pause_menu_ground_truth;
 mod pause_resume_ground_truth;
 mod pause_scene_blur_ground_truth;

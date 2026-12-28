@@ -20,6 +20,26 @@ fn drawn_at(
     language: Option<&str>,
     row: usize,
 ) -> Vec<(String, f32)> {
+    page_at(image, title, language, row, (400, 240))
+        .0
+        .into_iter()
+        .filter_map(|draw| match draw {
+            Draw::Text { text, color, .. } | Draw::FacedText { text, color, .. } => {
+                Some((text, color[3]))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The pause page's draw list for a screen of `target` pixels, and the grid it is laid on.
+fn page_at(
+    image: &str,
+    title: &'static oag_title::Title,
+    language: Option<&str>,
+    row: usize,
+    target: (u32, u32),
+) -> (Vec<Draw>, (f32, f32)) {
     let image = oag_testdata::image(image).expect("the image");
     let mut report = Vec::new();
     let mut shell = shell::load(&image.to_string_lossy(), SUPPORT, title, None, &mut report)
@@ -50,7 +70,7 @@ fn drawn_at(
         .pause_menu
         .and_then(|table| shell.pause_screens.for_mode(table, "single_race"));
     let rows = shell.atlases[shell::ROWS].take().expect("the rows' face");
-    shell::pause_list(
+    let list = shell::pause_list(
         &mut menu,
         PauseArt {
             title,
@@ -61,16 +81,42 @@ fn drawn_at(
             pens: shell.pens,
             placed: &shell.placed,
             screens: screens.as_ref(),
+            target,
         },
-    )
-    .into_iter()
-    .filter_map(|draw| match draw {
-        Draw::Text { text, color, .. } | Draw::FacedText { text, color, .. } => {
-            Some((text, color[3]))
+    );
+    (list, shell.skin.space().size)
+}
+
+/// The dark tint behind the page reaches every edge of the screen it is drawn on, the bars
+/// around the fitted page included.
+#[test]
+#[ignore = "needs the Pulse and Pure PSP disc images"]
+fn the_pause_tint_covers_the_whole_screen() {
+    for (image, title) in [
+        ("pulse-psp-eu.chd", oag_pulse::TITLE),
+        ("pure-psp-eu.chd", oag_pure::TITLE),
+    ] {
+        for target in [(400, 240), (480, 272)] {
+            let (list, grid) = page_at(image, title, None, 0, target);
+            let rect = list
+                .iter()
+                .find_map(|draw| match draw {
+                    Draw::Fill { rect, .. } => Some(*rect),
+                    _ => None,
+                })
+                .expect("a tint");
+            let screen = (target.0 as f32, target.1 as f32);
+            let fit = n3ds_drive::painter::Fit::of(grid, screen);
+            let at = |x: f32, y: f32| (fit.left + x * fit.scale, fit.top + y * fit.scale);
+            let low = at(rect[0], rect[1]);
+            let high = at(rect[0] + rect[2], rect[1] + rect[3]);
+            assert!(low.0 < 0.01 && low.1 < 0.01, "{image} {target:?}: {low:?}");
+            assert!(
+                high.0 > screen.0 - 0.01 && high.1 > screen.1 - 0.01,
+                "{image} {target:?}: {high:?}"
+            );
         }
-        _ => None,
-    })
-    .collect()
+    }
 }
 
 #[test]

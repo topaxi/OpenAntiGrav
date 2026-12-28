@@ -6,7 +6,7 @@ use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::pause::{Pause, ViewPick};
 use oag_display::display::CameraView;
 use oag_raceplay::flow::{self, Command, Flow, Press as Key, Step};
-use oag_raceplay::front::options::{Display, Graphics, Volumes};
+use oag_raceplay::front::options::{Display, Graphics, Options, Volumes};
 use psp::sys::{CtrlButtons, SceCtrlData};
 
 use crate::front::{Finished, Front};
@@ -28,6 +28,8 @@ pub(crate) struct Press {
     /// The GRAPHICS rows, where a row of the pause pages changed.
     pub graphics: Option<Graphics>,
     pub display: Option<Display>,
+    /// The pause page was taken down and the race goes on: the rows it leaves.
+    pub closed: Option<Options>,
 }
 
 pub(crate) struct Pausing<'a> {
@@ -271,6 +273,7 @@ impl<'a> Pausing<'a> {
             && let Some(front) = &mut self.front
         {
             front.pause_close(&mut pause);
+            press.closed = Some(front.options());
         }
         press
     }

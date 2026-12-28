@@ -371,6 +371,7 @@ pub fn pause_page(page: &mut Pause, shell: &mut Shell) -> Option<Vec<Draw>> {
             pens: shell.pens,
             placed: &shell.placed,
             screens,
+            target: (400, 240),
         },
     ))
 }
