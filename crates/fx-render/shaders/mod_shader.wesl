@@ -60,10 +60,14 @@ fn mod_texture(uv: vec2<f32>) -> vec4<f32> {
     return textureSampleLevel(oag_mod_texture, oag_sampler, uv, 0.0);
 }
 
+// The surface's texture coordinate steps across the screen, for `surface_texture`'s mip level:
+// taken in `fs_mesh`, since a derivative needs uniform control flow and a mod's own need not be.
+var<private> oag_surface_step: mat2x2<f32>;
+
 // A track surface's own material texture, gamma-authored; opaque white on anything else and on a
-// surface with none.
+// surface with none. Filtered for where the surface is on screen, whatever `uv` is asked for.
 fn surface_texture(uv: vec2<f32>) -> vec4<f32> {
-    return textureSampleLevel(oag_surface_texture, oag_sampler, uv, 0.0);
+    return textureSampleGrad(oag_surface_texture, oag_sampler, uv, oag_surface_step[0], oag_surface_step[1]);
 }
 
 // The picture the engine provides, gamma-authored and opaque whatever the scene target stores
@@ -274,6 +278,7 @@ fn surface_fog(rgb: vec3<f32>, world: vec3<f32>, view_depth: f32) -> vec3<f32> {
 
 @fragment
 fn fs_mesh(in: Varying) -> @location(0) vec4<f32> {
+    oag_surface_step = mat2x2<f32>(dpdx(in.uv), dpdy(in.uv));
     let screen_uv = in.screen.xy / in.screen.w * vec2<f32>(0.5, -0.5) + vec2<f32>(0.5);
     let shaded = mod_fragment(ModInput(in.uv, screen_uv, in.world, in.colour, oag_frame.time, oag_frame.between));
     let rgb = surface_fog(scene_rgb(shaded.rgb), in.world, in.screen.w);

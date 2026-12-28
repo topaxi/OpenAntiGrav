@@ -6,7 +6,7 @@ use oag_mesh_render::mesh_render::linear_constants;
 use wgpu::util::DeviceExt;
 
 use super::Stage;
-use super::pipeline::{bind, state, texture};
+use super::pipeline::{bind, state};
 use crate::pipeline::{self, PassShape, desc::*};
 
 /// What [`Stage::set_surfaces`] is given per mesh.
@@ -53,6 +53,50 @@ const ATTRIBUTES: [Attribute; 3] = [
     crate::psys::SURFACE_ATTRIBUTES[2],
 ];
 
+/// The material's texture with its box-filtered chain.
+fn mipped(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    (width, height, rgba): (u32, u32, &[u8]),
+) -> wgpu::TextureView {
+    let chain = oag_mesh::mesh::mip_chain(width, height, rgba);
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("mod shader track surface"),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: u32::try_from(chain.len()).unwrap_or(1),
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    for (level, (w, h, data)) in chain.iter().enumerate() {
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                mip_level: u32::try_from(level).unwrap_or(0),
+                ..texture.as_image_copy()
+            },
+            data,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(w * 4),
+                rows_per_image: None,
+            },
+            wgpu::Extent3d {
+                width: *w,
+                height: *h,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+    texture.create_view(&wgpu::TextureViewDescriptor::default())
+}
+
 impl Stage {
     /// Builds the track's surfaces, replacing what was built. A surface whose shader did not
     /// load is left out, so the material alone shows; one the device refuses joins
@@ -70,6 +114,18 @@ impl Stage {
             sample_count: self.sample_count,
             velocity: self.velocity,
         };
+        // Filtered as the material under it is (mips and the default anisotropy), so a shader
+        // that returns `surface_texture` does not shimmer where the circuit does not.
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("mod shader track surface"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 16,
+            ..Default::default()
+        });
         let mut pipelines: std::collections::BTreeMap<usize, wgpu::RenderPipeline> =
             std::collections::BTreeMap::new();
         let mut built = Vec::new();
@@ -132,11 +188,11 @@ impl Stage {
                     }
                 }
             };
-            let own = surface.texture.map(|t| texture(device, queue, t));
+            let own = surface.texture.map(|t| mipped(device, queue, t));
             let bind_group = bind(
                 device,
                 &self.layout,
-                &self.sampler,
+                &sampler,
                 slot,
                 &self.fallback,
                 own.as_ref().unwrap_or(&self.white),
