@@ -17,6 +17,9 @@ pub(crate) mod shut;
 /// The fastest any point of a moving collider may go, in world units a second: the fastest the
 /// contacts were tried at (`docs/physics/moving-collision.md`, "Against a wall").
 pub const FASTEST: f32 = 120.0;
+/// The longest an animation that moves collision may be, in seconds. A race looks along all of it
+/// as it loads (`docs/physics/moving-collision.md`, "What it costs a race with parts").
+pub const LONGEST: f32 = 120.0;
 /// The most colliders that may move on one track. Every query asks each of them.
 pub const MOST_PARTS: usize = 64;
 
@@ -279,7 +282,8 @@ fn refuse(what: &str, why: impl Into<String>) -> Error {
 }
 
 /// Checks what moves: each collider there, of a kind that may move and moved once, its keys well
-/// formed, nowhere faster than [`FASTEST`], and a loop that ends where it began.
+/// formed, nowhere faster than [`FASTEST`], a loop that ends where it began, and none of it longer
+/// than [`LONGEST`].
 pub(crate) fn check(track: &Track) -> Result<(), Error> {
     let mut moved: Vec<usize> = Vec::new();
     for (index, mover) in track.movers.iter().enumerate() {
@@ -318,6 +322,16 @@ pub(crate) fn check(track: &Track) -> Result<(), Error> {
                     ));
                 }
             }
+        }
+        let seconds = track.mover_seconds(mover);
+        if seconds > LONGEST {
+            return Err(refuse(
+                &what,
+                format!(
+                    "it is {seconds:.1} s long, and {LONGEST} is the most: put the last key of what \
+                     it moves earlier, its picture's too"
+                ),
+            ));
         }
     }
     if moved.len() > MOST_PARTS {

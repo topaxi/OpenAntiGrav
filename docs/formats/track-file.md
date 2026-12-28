@@ -205,6 +205,7 @@ other has. A viewer or a map takes the collision as it starts with `Track::stand
 
 - a mag floor, a reset surface, a cage, a pad, a trigger, the start or the line that moves;
 - any point faster than **120 units a second**. The message says how fast and between which seconds;
+- an animation longer than **120 seconds**, by the last key of anything it moves, art included;
 - a loop that ends somewhere else than it began;
 - `STEP` keys, an animated size, and two animations for one collider;
 - more than 64 colliders that move.

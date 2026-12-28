@@ -3,7 +3,7 @@
 //! every way it is refused names the object and says what to change.
 
 use oag_trackfile::art::motion::{Animation, Channel, Interpolation, Keys, Repeat, Target, Trs};
-use oag_trackfile::moving::{FASTEST, MOST_PARTS, Mover, Part};
+use oag_trackfile::moving::{FASTEST, LONGEST, MOST_PARTS, Mover, Part};
 use oag_trackfile::{Track, Trapped, from_parts, to_parts};
 use oag_vex::collision::{CollisionGeometry, CollisionMesh, CollisionNode, SurfaceKind};
 
@@ -284,6 +284,35 @@ fn what_may_not_move_is_refused_by_its_name_with_what_to_change() {
         },
         &["67 collision objects move, 64 may"],
     );
+}
+
+/// Everything that looks along an animation takes as long as it is, so one stray key far out would
+/// hold a race up for good: the collider's own, or only its picture's.
+#[test]
+fn nothing_moves_for_longer_than_the_limit() {
+    let late = |seconds: f32| {
+        move |t: &mut Track| {
+            let last = t.movers[2].parts[0].moves.last_mut().unwrap();
+            last.0 = seconds;
+        }
+    };
+    let mut t = moving();
+    late(LONGEST)(&mut t);
+    to_parts(&t, "t.glb").expect("at the limit");
+    refused(
+        late(1e9),
+        &[
+            "\"slide\"",
+            "1000000000.0 s long",
+            "120 is the most",
+            "earlier",
+        ],
+    );
+    let drawn_late = |t: &mut Track| {
+        let channel = &mut t.art.as_mut().unwrap().animations[0].channels[0];
+        channel.times[2] = 121.0;
+    };
+    refused(drawn_late, &["\"lift\"", "121.0 s long", "picture"]);
 }
 
 #[test]

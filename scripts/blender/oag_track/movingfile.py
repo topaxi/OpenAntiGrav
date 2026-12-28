@@ -12,6 +12,7 @@ from . import motionfile
 from .model import Mover, Part
 
 FASTEST = 120.0
+LONGEST = 120.0
 MOST_PARTS = 64
 ROUNDING = 1.001
 LOOP_GAP = 0.05
@@ -167,6 +168,13 @@ def check(track):
                 raise MovingError(f"{called(track, part.node)}: two animations move it: put its keys into one")
             moved.add(part.node)
             _check_part(called(track, part.node), part, track.nodes[part.node], mover.repeat)
+        ends = [keys[-1][0] for part in mover.parts for keys in (part.moves, part.turns) if keys]
+        ends += [channel.times[-1] for a in drawn for channel in a.channels]
+        if max(ends) > LONGEST:
+            raise MovingError(
+                f"{what}: it is {max(ends):.1f} s long, and {LONGEST:g} is the most: put the last key of what it "
+                "moves earlier, its picture's too"
+            )
     if len(moved) > MOST_PARTS:
         raise MovingError(f"{len(moved)} collision objects move, {MOST_PARTS} may: join the ones that move together")
 

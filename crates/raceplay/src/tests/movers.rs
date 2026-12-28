@@ -658,3 +658,71 @@ fn a_craft_rescued_out_of_a_gates_way_knows_where_it_is() {
     let away = (sim.line_of(0).point(ship.driver.index as usize)).distance(position);
     assert!(away < 40.0, "its driver is {away} units off");
 }
+
+/// What long animations cost, for `docs/physics/moving-collision.md`, "What it costs a race with
+/// parts": eight craft, and as many parts as a track may have.
+#[test]
+#[ignore = "prints times, asserts nothing: OAG_SWEEP=1, in release"]
+fn what_a_long_animation_costs() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
+    let line: Vec<[f32; 3]> = (oag_trackfile::fixture::oval().ai.paths.iter())
+        .flat_map(|path| path.points.iter().map(|point| point.pos))
+        .collect();
+    let scene = |scene: &str, seconds: f32| {
+        let mut track = super::put_back_road::forked_oval();
+        let places: Vec<(usize, usize)> = (track.ai.paths.iter().enumerate())
+            .flat_map(|(path, on)| (4..on.points.len()).map(move |at| (path, at)))
+            .collect();
+        let end = seconds;
+        let keys = [(0.0, 0.0), (end - 2.0, 0.0), (end - 1.0, 1.0), (end, 0.0)];
+        for part in 0..if scene == "nothing" { 0 } else { 64 } {
+            let (path, at) = places[part * places.len() / 64];
+            gate(&mut track, path, at, &keys, Repeat::Loop);
+            if scene == "along" {
+                // Most of the way round the ring and back: 100 units a second takes a minute.
+                let far = |step: usize| Vec3::from(line[step % line.len()]);
+                let (mut second, mut step, mut there) = (0.0, part, vec![]);
+                while second < end / 2.0 {
+                    there.push((second, far(step).to_array()));
+                    second += far(step).distance(far(step + 1)) / 100.0 * end / 60.0;
+                    step += 1;
+                }
+                let back = there.iter().rev().skip(1);
+                let turn = there.last().expect("a key").0;
+                let back: Vec<_> = back.map(|&(at, to)| (2.0 * turn - at, to)).collect();
+                there.extend(back);
+                track.movers.last_mut().expect("a gate").parts[0].moves = there;
+            }
+        }
+        track
+    };
+    for (name, seconds) in [
+        ("nothing", 10.0),
+        ("gates", 10.0),
+        ("gates", 60.0),
+        ("gates", 120.0),
+        ("gates", 600.0),
+        ("along", 60.0),
+        ("along", 120.0),
+    ] {
+        let track = scene(name, seconds);
+        let began = std::time::Instant::now();
+        let mut race = start(track, 8);
+        let load = began.elapsed();
+        let mut ticks: Vec<_> = (0..1800)
+            .map(|_| {
+                let began = std::time::Instant::now();
+                run(&mut race, 1);
+                began.elapsed()
+            })
+            .collect();
+        ticks.sort();
+        let mean = ticks.iter().sum::<std::time::Duration>() / ticks.len() as u32;
+        eprintln!(
+            "COST {name:8} {seconds:4} s: load {load:?}, a tick {mean:?}, one in a hundred {:?}",
+            ticks[ticks.len() * 99 / 100]
+        );
+    }
+}

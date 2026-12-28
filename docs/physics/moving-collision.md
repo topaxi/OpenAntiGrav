@@ -159,6 +159,30 @@ The moving half and its check are behind `oag-physics`'s `moving-parts`, which `
 passes on. The game and the server turn it on, because they open track files. A console build
 leaves it off, and its queries ask nothing.
 
+## What it costs a race with parts
+
+An animation that moves collision is at most **120 seconds** long (`oag_trackfile::moving::LONGEST`,
+refused on read and on write). A race looks along all of it as it loads: for the box round
+everywhere a part gets to, and ten times a second for whether it takes a line's road away. Without a
+limit one stray key would hold the load up for good.
+
+Measured 2026-12-28 with `tests::movers::what_a_long_animation_costs` (`OAG_SWEEP=1`, `release`, a
+Ryzen workstation with other work on it): the forked oval, eight craft, 64 parts, the first 1,800
+ticks. *Gates* are shut for all but two seconds of a round. *Along* are walls that go most of the
+way round the ring on the line itself, the worst there is for the load.
+
+| | Load | A tick, mean | One tick in a hundred is over |
+| --- | --- | --- | --- |
+| No parts | 1 ms | 0.03 ms | 0.03 ms |
+| Gates, 10 s | 6 ms | 0.09 ms | 0.19 ms |
+| Gates, 60 s | 30 ms | 0.09 ms | 0.25 ms |
+| Gates, 120 s | 62 ms | 0.10 ms | 0.25 ms |
+| Along, 60 s | 0.90 s | 0.15 ms | 0.44 ms |
+| Along, 120 s | 1.76 s | 0.19 ms | 0.48 ms |
+
+A tick does not cost more for a longer animation: each gate keeps the stretches in which it is shut
+(`movers/shut.rs`) and finds the next opening among those.
+
 ## What it costs a race without parts
 
 Instructions of 900 ticks of an eight-craft race, weapons on, counted by `valgrind

@@ -13,6 +13,7 @@ use oag_physics::collide::{Aabb, Raycaster};
 use oag_physics::{CollisionWorld, Ray, ShipControls, Surface};
 
 use super::on::with_room;
+use super::shut::Shut;
 use crate::RaceSim;
 use crate::routes::RouteLine;
 
@@ -70,8 +71,8 @@ struct Gate {
     /// The first sample of the stretch and the one after its last, both on the line.
     from: usize,
     to: usize,
-    /// Whether it is shut, for each [`STEP`] of the part's animation.
-    shut: Vec<bool>,
+    /// When it is shut.
+    shut: Shut,
 }
 
 /// How the gate each craft is coming to holds it up: `None` where none does.
@@ -269,39 +270,33 @@ impl Gate {
         let last = (0..places.len()).rfind(|&place| ever(place))?;
         let shut: Vec<bool> = taken.iter().map(|look| look.contains(&true)).collect();
         // A look before and after, since the part moves between two.
-        let shut = (0..shut.len())
+        let shut: Vec<bool> = (0..shut.len())
             .map(|look| shut[look.saturating_sub(1)..(look + 2).min(shut.len())].contains(&true))
             .collect();
         Some(Self {
             part: index,
             from: places[first] % line.len(),
             to: (places[last] + STRIDE) % line.len(),
-            shut,
+            shut: Shut::of(&shut, STEP, path, LATE),
         })
     }
 
-    /// Whether it is shut at `tick`, as far as anybody can tell now.
-    fn shut(&self, part: &Part, starts: &[Option<u64>], tick: u64) -> bool {
-        let phase = part.path().phase(part.elapsed(tick, starts));
-        self.shut[(phase / STEP) as usize]
-    }
-
-    /// Whether it stays open from one tick to another.
+    /// Whether it stays open from one tick to another, as far as anybody can tell now.
     fn open(&self, part: &Part, starts: &[Option<u64>], from: u64, to: u64) -> bool {
-        (from..=to.max(from))
-            .step_by(STEP as usize)
-            .chain([to.max(from)])
-            .all(|tick| !self.shut(part, starts, tick))
+        self.opens(part, starts, from, to.saturating_sub(from)) == Some(from)
     }
 
     /// The first tick from `from` on at which it is open and stays so for `ticks`: `None` where
     /// that never comes unless somebody starts it.
     fn opens(&self, part: &Part, starts: &[Option<u64>], from: u64, ticks: u64) -> Option<u64> {
-        // One whole round shows everything there is to come.
-        let rounds = part.path().ticks() + ticks + STEP;
-        (from..=from + rounds)
-            .step_by(STEP as usize)
-            .find(|&tick| self.open(part, starts, tick, tick + ticks))
+        let (path, elapsed) = (part.path(), part.elapsed(from, starts));
+        let phase = path.phase(elapsed);
+        // One that waits for its trigger stays as it is.
+        if part.elapsed(from + 1, starts) == elapsed {
+            return self.shut.open(path, phase, 0).then_some(from);
+        }
+        let wait = self.shut.opens(path, phase, ticks)?;
+        Some(from + wait)
     }
 }
 
