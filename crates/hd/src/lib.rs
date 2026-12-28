@@ -415,6 +415,14 @@ pub const TITLE: &Title = &Title {
     // `Campaign Selection` ids are in `DATA06`'s entries copy alone.
     main_menu: main_menu::MAIN_MENU,
     pause_menu: Some(pause_menu::PAUSE_MENU),
+    save_words: &oag_title::save_words::SaveWords::HD_LINEAGE,
+    save_icon: &oag_title::save_icon::SaveIcon {
+        art: oag_title::save_icon::SaveArt::HD_CELLS,
+        menu: oag_title::save_icon::Spot::CORNER,
+        race: oag_title::save_icon::Spot::under(100),
+        pulse: oag_title::save_icon::Pulse::VITA,
+        ps2: None,
+    },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Hd,
         definition_entry: Some(campaign::DEFINITION_ENTRY),

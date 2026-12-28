@@ -189,6 +189,35 @@ fn the_storage_warning_is_worded_for_a_machine_with_storage() {
     );
 }
 
+/// Every sentence of the warning, and the disc's prompt, follow the chosen language.
+#[test]
+fn the_storage_warning_follows_the_chosen_language() {
+    let mut frontend = pure(60);
+    let mut input = Input::new();
+    input.begin_frame(Button::Cross.bit());
+    frontend.update(FRAME, &mut input, None);
+    run_until(&mut frontend, &mut input, 1200, |f| {
+        f.machine().is(pure_states::MEMORY_STICK_WARNING)
+    });
+    frontend.strings = crate::strings::project_table(Some("German"));
+    frontend
+        .strings
+        .merge([("Press X2 to Continue".to_string(), "Weiter".to_string())].into());
+
+    let text: String = frontend
+        .draw_list()
+        .iter()
+        .filter_map(|draw| match draw {
+            Draw::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    for word in ["SPEICHERT", "FORTSCHRITT", "BLINKT", "Weiter"] {
+        assert!(text.contains(word), "{word} is missing from {text:?}");
+    }
+}
+
 /// One renderer, one set of planes, one video draw - so one video per list.
 ///
 /// `sync_video` takes the *first* video in a list and the renderer takes the
@@ -378,4 +407,45 @@ fn the_backdrop_is_already_running_by_the_time_show_logo_is_reached() {
     let player = frontend.backdrop().expect("a backdrop was set");
     assert!(!player.is_finished(), "repeat=true has no end to run off");
     assert!(player.frame() < 270, "and it wraps inside its own length");
+}
+
+/// The notice screen carries the save icon where the original's has it, and pulses it.
+#[test]
+fn the_storage_warning_carries_the_save_icon_where_the_sheet_holds_one() {
+    let mut frontend = pure(60);
+    frontend.placements = vec![(
+        crate::save_notice::SHEET_ICON.to_string(),
+        Placed {
+            x: 0,
+            y: 0,
+            width: 64,
+            height: 64,
+            quad_extent: None,
+            quad_centre: None,
+            blend: None,
+            scale: [1.0, 1.0],
+        },
+    )];
+    let mut input = Input::new();
+    input.begin_frame(Button::Cross.bit());
+    frontend.update(FRAME, &mut input, None);
+    run_until(&mut frontend, &mut input, 1200, |f| {
+        f.machine().is(pure_states::MEMORY_STICK_WARNING)
+    });
+    let alpha = |frontend: &Frontend| {
+        frontend.draw_list().iter().find_map(|draw| match draw {
+            Draw::Sprite { rect, color, .. } if *rect == [192.0, 162.0, 64.0, 64.0] => {
+                Some(color[3])
+            }
+            _ => None,
+        })
+    };
+    let first = alpha(&frontend).expect("the icon is drawn");
+    // Half a cycle of 0.8 s.
+    for _ in 0..12 {
+        input.begin_frame(0);
+        frontend.update(FRAME, &mut input, None);
+    }
+    let later = alpha(&frontend).expect("still drawn");
+    assert!(later < first, "it pulses: {first} then {later}");
 }

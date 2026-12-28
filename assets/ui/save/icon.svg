@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Ours: an arrow into a tray, on the round backing the Pulse model shares. -->
+  <circle cx="32" cy="32" r="31" fill="#10151f" fill-opacity="0.85" stroke="#f2f4ff" stroke-width="2"/>
+  <path d="M27 14h10v17h8L32 45 19 31h8z" fill="#f2f4ff"/>
+  <path d="M16 41v8h32v-8h-6v3H22v-3z" fill="#f2f4ff"/>
+</svg>
