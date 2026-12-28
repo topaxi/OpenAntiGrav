@@ -8,10 +8,17 @@ use alloc::string::String;
 
 use glam::Mat4;
 
-use super::Front;
 use super::racebox::RaceBox;
 use super::team::TeamPages;
+use super::{Finished, Front};
 use crate::{disc, gu, scene};
+
+/// The cup of a finished race's page, parsed when the page first shows it.
+pub(super) struct Cup {
+    entry: String,
+    /// `None` when its file did not read.
+    model: Option<disc::Circuit>,
+}
 
 pub(super) struct CraftPages {
     archives: oag_assets::Archives,
@@ -102,11 +109,64 @@ impl Front {
         }));
     }
 
+    /// Draws the cup `finished` shows at race tick `tick` over its page, and lets go of it
+    /// when the page is gone.
+    #[inline(never)]
+    pub fn draw_cup(&mut self, gpu: &mut gu::Gpu, finished: Option<&Finished>, tick: u64) {
+        let shown = match finished {
+            Some(Finished::Pure(pages)) => pages.cup(tick),
+            _ => None,
+        };
+        let Some(shown) = shown else {
+            if self.cup.is_some() && !matches!(finished, Some(Finished::Pure(_))) {
+                gpu.drain();
+                self.cup = None;
+            }
+            return;
+        };
+        if self.cup.as_ref().is_none_or(|cup| cup.entry != shown.entry) {
+            gpu.drain();
+            self.cup = None;
+            let model = self
+                .pure_loaded
+                .as_ref()
+                .and_then(|loaded| loaded.cup_data(&shown.entry))
+                .map(|data| disc::Circuit::from_vex(data, false));
+            let model = match model {
+                Some(Ok(model)) => Some(model),
+                Some(Err(error)) => {
+                    self.lines.push(format!("{}: {error}", shown.entry));
+                    None
+                }
+                None => None,
+            };
+            gpu.flush();
+            self.lines
+                .push(format!("cup up, free {} B", crate::free().1));
+            self.cup = Some(Box::new(Cup {
+                entry: shown.entry,
+                model,
+            }));
+        }
+        let Some(model) = self.cup.as_mut().and_then(|cup| cup.model.as_mut()) else {
+            return;
+        };
+        gpu.clear_depth();
+        gpu.camera(shown.view_projection.y_axis.y);
+        gpu.matrices(shown.view_projection, Mat4::IDENTITY);
+        // The strips draw in by scrolling past the end of their picture, which holds there.
+        gpu.repeat_textures(false);
+        model.animate(shown.seconds, disc::EVERYWHERE);
+        model.draw_moving_at(gpu, shown.place, &mut scene::Weight::default());
+        gpu.repeat_textures(true);
+    }
+
     /// Frees the model. The page's memory has to be back before a race loads.
     pub fn drop_craft(&mut self, gpu: &mut gu::Gpu) {
-        if self.craft.is_some() {
+        if self.craft.is_some() || self.cup.is_some() {
             gpu.drain();
             self.craft = None;
+            self.cup = None;
         }
     }
 

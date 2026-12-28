@@ -43,6 +43,17 @@ impl Scene {
         Self::load_into(circuit, false)
     }
 
+    /// Every texture held at its edge: for a model that scrolls one in from outside.
+    pub fn clamp_textures(&mut self) {
+        for texture in self
+            .linear
+            .iter_mut()
+            .chain(self.video.iter_mut().flatten())
+        {
+            texture.clamp();
+        }
+    }
+
     fn load_into(circuit: &pack::Pack<'_>, vram: bool) -> Result<Self, &'static str> {
         let linear = circuit
             .pica

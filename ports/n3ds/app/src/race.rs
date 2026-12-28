@@ -1342,6 +1342,9 @@ fn run(
                 }
             }
         } else {
+            if board.as_ref().is_some_and(Finished::holds_a_model) {
+                screen.settle();
+            }
             board = None;
         }
         if let Some((changed, trail)) = relanguaged {
@@ -1795,9 +1798,18 @@ fn run(
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
+        let cup = match (&mut board, &disc) {
+            (Some(shown), Some(shell)) => shown.cup(
+                session.field.race.core.sim.world.tick,
+                shell.skin.space().size,
+                &mut |line| link.line(line),
+            ),
+            _ => None,
+        };
         let over = Over {
             pages: menu_pages.as_mut(),
             ship: turned(&mut campaign, &mut racebox),
+            cup,
         };
         world.draw(&mut screen, session, &seen, slider, over);
         let (processing, drawing, _) = screen.end_frame(true);

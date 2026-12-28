@@ -10,6 +10,7 @@ use oag_raceplay::front::options::{Graphics, Volumes};
 use psp::sys::{CtrlButtons, SceCtrlData};
 
 use crate::front::{Finished, Front};
+use crate::gu;
 use crate::recorded;
 
 /// What one tick's presses asked of the race.
@@ -270,6 +271,13 @@ impl<'a> Pausing<'a> {
             front.pause_close(&mut pause);
         }
         press
+    }
+
+    /// The cup of a finished race's page, over the screen [`Self::draw`] drew.
+    pub fn draw_cup(&mut self, screen: &mut gu::Gpu) {
+        if let Some(front) = self.front.as_deref_mut() {
+            front.draw_cup(screen, self.board.as_ref(), self.tick);
+        }
     }
 
     /// The disc's screen, over the race already drawn.

@@ -172,6 +172,7 @@ pub struct Front {
     campaign: Option<Box<CampaignPages>>,
     /// The ship turning on `Team Selection`.
     craft: Option<Box<craft::CraftPages>>,
+    cup: Option<Box<craft::Cup>>,
     /// The campaign opens on the next frame, its wait on the page already.
     opening: bool,
     /// A confirmed cell whose `Team Selection` opens on the next frame, its wait on the page.
@@ -337,6 +338,7 @@ impl Front {
             screen: Screen::default(),
             campaign: None,
             craft: None,
+            cup: None,
             opening: false,
             resume_campaign: None,
             choosing: None,

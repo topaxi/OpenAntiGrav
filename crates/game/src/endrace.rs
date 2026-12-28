@@ -151,6 +151,17 @@ pub(crate) fn load_trophies(archives: &mut oag_assets::Archives, rewards: &Layou
     out
 }
 
+/// [`load_trophies`] for Pure's `Race End Results`. The strips draw in by scrolling their
+/// picture past its end, which the original holds there: a repeating sampler would leave the
+/// finished cup half drawn (`docs/formats/pure-campaign.md`, "The cup on the results page").
+pub fn load_pure_trophies(archives: &mut oag_assets::Archives, results: &Layout) -> Vec<Trophy> {
+    let mut trophies = load_trophies(archives, results);
+    for trophy in &mut trophies {
+        trophy.mesh.clamp_textures = true;
+    }
+    trophies
+}
+
 /// The dialect `title`'s race-ending file is written in, off its own
 /// [`oag_title::FrontEnd::endrace_style`] - what [`load`] and its callers
 /// dispatch on instead of asking which title this is.

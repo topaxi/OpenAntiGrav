@@ -1,13 +1,16 @@
 //! A finished race's pages on a title that ends a race with Wipeout Pure's chain
 //! (`oag_title::EndRaceDialect::Pure`): the desktop's reader, model, flow and draw list, over
-//! the race the port flies. A console keeps no campaign, so no medal and no trophy, and no
-//! mode of one starts a Tournament.
+//! the race the port flies. A console keeps no campaign, so its medal is judged for the page
+//! alone, and no mode of one starts a Tournament.
 
 use crate::field::Field;
 use crate::results::Chosen;
 use oag_core::buttons::{Button, Input};
+use oag_core::math::Mat4;
+use oag_display::space::Space;
 use oag_raceplay::catalogue::{self, Team};
-use oag_raceplay::pure_pages::{Facts, model};
+use oag_raceplay::pure_pages::{Facts, model, shown_medal};
+use oag_tables::race_campaign::Medal;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 use oag_ui_screens::endrace::build::zone_results;
@@ -32,6 +35,45 @@ pub struct Source {
 pub struct Loaded {
     screens: PureScreens,
     teams: Vec<Team>,
+    /// The three cups' files, read with the pages so the finish reads nothing.
+    cups: Vec<(String, Vec<u8>)>,
+}
+
+impl Loaded {
+    /// The cups' files, as `(pack name, disc entry)`: what a converter turns into models.
+    #[must_use]
+    pub fn cup_entries(&self) -> Vec<(String, String)> {
+        self.cups
+            .iter()
+            .map(|(entry, _)| (cup_pack(entry), entry.clone()))
+            .collect()
+    }
+
+    /// The disc file of the cup at `entry`.
+    #[must_use]
+    pub fn cup_data(&self, entry: &str) -> Option<&[u8]> {
+        self.cups
+            .iter()
+            .find(|(name, _)| name == entry)
+            .map(|(_, data)| data.as_slice())
+    }
+}
+
+/// The name of the model a port converts the cup at `entry` to.
+#[must_use]
+pub fn cup_pack(entry: &str) -> String {
+    let lower = entry.to_ascii_lowercase();
+    let file = lower.rsplit(['\\', '/']).next().unwrap_or(&lower);
+    format!("cup-{}", file.strip_suffix(".vex").unwrap_or(file))
+}
+
+/// The cup on a results page, this frame.
+pub struct Cup {
+    pub entry: String,
+    pub view_projection: Mat4,
+    pub place: Mat4,
+    /// How far its strips have drawn in.
+    pub seconds: f32,
 }
 
 impl Source {
@@ -67,7 +109,25 @@ impl Source {
         for team in &mut teams {
             team.key_by_name = title.pack_string_table.is_some();
         }
-        Ok(Loaded { screens, teams })
+        let results = screens.layout(pure::Page::Results);
+        let cups = [Medal::Gold, Medal::Silver, Medal::Bronze]
+            .into_iter()
+            .filter_map(|medal| {
+                let pose = pure::trophy_pose(
+                    pure::Page::Results,
+                    medal,
+                    pure::TROPHY_DELAY_TICKS,
+                    results,
+                )?;
+                let data = archives.read_name(&pose.model.src).ok()?;
+                Some((pose.model.src, data))
+            })
+            .collect();
+        Ok(Loaded {
+            screens,
+            teams,
+            cups,
+        })
     }
 }
 
@@ -78,6 +138,8 @@ pub struct Pages {
     flow: Flow,
     /// The race tick the pages came up at, which holds a confirm back.
     opened: u64,
+    /// The race tick the page on show came up at, which the cup counts from.
+    turned: u64,
     revision: u32,
 }
 
@@ -91,6 +153,7 @@ impl Pages {
             flow: Flow::new(&model.plan),
             model,
             opened: field.race.core.sim.world.tick,
+            turned: field.race.core.sim.world.tick,
             revision: field.race.core.results_revision(),
         }
     }
@@ -108,6 +171,7 @@ impl Pages {
     /// the accept button.
     pub fn press(&mut self, input: &mut Input, start: bool, tick: u64) -> Chosen {
         let mut chosen = Chosen::default();
+        let was = self.flow.page();
         for (button, press) in [(Button::Up, Press::Up), (Button::Down, Press::Down)] {
             if input.take(button) {
                 self.flow.press(press);
@@ -122,7 +186,28 @@ impl Pages {
                 None => {}
             }
         }
+        if self.flow.page() != was {
+            self.turned = tick;
+        }
         chosen
+    }
+
+    /// The cup the page shows at race tick `tick`: `None` without a medal, before it arrives
+    /// and on a page without one.
+    #[must_use]
+    pub fn cup(&self, tick: u64) -> Option<Cup> {
+        let medal = self.model.medal?;
+        let page = self.flow.page();
+        let ticks = u32::try_from(tick.saturating_sub(self.turned)).unwrap_or(u32::MAX);
+        let pose = pure::trophy_pose(page, medal, ticks, self.loaded.screens.layout(page))?;
+        let (view_projection, place) =
+            oag_raceplay::ship_select::show::mode3d_view_projection(&pose.model, Space::PSP)?;
+        Some(Cup {
+            entry: pose.model.src,
+            view_projection,
+            place,
+            seconds: pose.seconds,
+        })
     }
 
     #[must_use]
@@ -167,7 +252,13 @@ fn words(field: &Field, strings: &StringTable, teams: &[Team]) -> Model {
         laps: &laps,
         zone,
         tournament: None,
-        medal: None,
+        medal: shown_medal(
+            None,
+            core,
+            field.title,
+            field.stats.as_ref(),
+            field.filing.class(),
+        ),
     };
     model(&facts, field.title, strings)
 }

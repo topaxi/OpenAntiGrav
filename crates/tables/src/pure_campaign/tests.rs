@@ -228,3 +228,27 @@ fn a_circuit_without_stats_gets_no_invented_time_or_zone_target() {
             .all(|e| e.kind != EventKind::TimeTrial && e.kind != EventKind::Zone)
     );
 }
+
+#[test]
+fn a_race_outside_an_event_is_judged_on_the_targets_the_events_use() {
+    let figures = parse_stats(STATS).unwrap();
+    let definition = parse(DEFINITION).unwrap();
+    let list = events(&definition, &stats(), PureClass::Venom);
+    let by = |name: &str| &list.iter().find(|e| e.name == name).unwrap().cell;
+    let targets = |cell: &Cell| (cell.gold, cell.silver, cell.bronze);
+    for (mode, name) in [
+        (Mode::Race, "race/Vineta K/Venom"),
+        (Mode::TimeTrial, "timetrial/Vineta K/Venom"),
+        (Mode::Zone, "zone/Zone 1"),
+    ] {
+        let free = unrecorded_cell(&mode, "venom", Some(&figures)).unwrap();
+        assert_eq!(targets(&free), targets(by(name)), "{mode:?}");
+        assert_eq!(free.mode, mode);
+    }
+    let head_to_head = unrecorded_cell(&Mode::Head2Head, "Venom", None).unwrap();
+    assert_eq!(targets(&head_to_head), (1, 2, 3));
+    assert!(unrecorded_cell(&Mode::Tournament, "Venom", Some(&figures)).is_none());
+    assert!(unrecorded_cell(&Mode::TimeTrial, "Venom", None).is_none());
+    assert!(unrecorded_cell(&Mode::Zone, "Venom", None).is_none());
+    assert!(unrecorded_cell(&Mode::TimeTrial, "Zone", Some(&figures)).is_none());
+}

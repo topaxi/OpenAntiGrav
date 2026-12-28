@@ -590,6 +590,7 @@ fn the_memory_stick_warnings_two_stripes_keep_their_own_rects() {
             vec![
                 oag_ui::screen::Fill {
                     name: None,
+                    group: None,
                     x: 0.0,
                     y: 10.0,
                     width: Some(480.0),
@@ -603,6 +604,7 @@ fn the_memory_stick_warnings_two_stripes_keep_their_own_rects() {
                 },
                 oag_ui::screen::Fill {
                     name: None,
+                    group: None,
                     x: 0.0,
                     y: 240.0,
                     width: Some(480.0),
@@ -663,6 +665,7 @@ fn title_screens_frame_lines_keep_their_own_rects_and_share_one_colour() {
             |x: f32, y: f32, width: f32, height: f32, reveal: Vec<oag_ui::screen::RevealKey>| {
                 oag_ui::screen::Fill {
                     name: None,
+                    group: None,
                     x,
                     y,
                     width: Some(width),
@@ -677,6 +680,7 @@ fn title_screens_frame_lines_keep_their_own_rects_and_share_one_colour() {
             };
         let white_background = oag_ui::screen::Fill {
             name: None,
+            group: None,
             x: 0.0,
             y: 0.0,
             width: Some(480.0),

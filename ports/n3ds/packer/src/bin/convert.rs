@@ -464,9 +464,12 @@ fn main() -> Result<()> {
         }
         // A race of Pure's ends on pages of its own, which the console reads as it starts.
         if let Some(source) = &worded.pure_pages {
-            source
+            let pages = source
                 .read(image, title, &worded.strings)
                 .map_err(|e| anyhow!("the disc's results pages: {e}"))?;
+            for (name, entry) in pages.cup_entries() {
+                crafts.insert(name, (entry, None));
+            }
         }
     }
     // The save icon, untinted, for the console to tint: Pure's lives in the program the
