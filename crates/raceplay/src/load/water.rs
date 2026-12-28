@@ -216,6 +216,7 @@ mod tests {
             transform: None,
             pad: None,
             pad_index: None,
+            section: None,
         }
     }
 

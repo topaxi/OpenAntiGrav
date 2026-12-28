@@ -179,6 +179,7 @@ fn plate(pad: PadPlate, index: u32) -> ArtMesh {
         transform: None,
         pad: Some(pad),
         pad_index: Some(index),
+        section: None,
     }
 }
 

@@ -32,6 +32,7 @@ mod big_screen;
 pub mod colour;
 pub mod host_export;
 pub mod motion;
+mod visibility;
 
 pub use big_screen::hang as hang_screen;
 
@@ -66,6 +67,8 @@ pub struct Extras {
     pub cameras: Vec<oag_mesh::camera::destroy::Station>,
     /// The screen that shows the race ([`big_screen`]).
     pub big_screen: Option<crate::big_screen::Setup>,
+    /// What can be seen from where ([`visibility`]), `None` where the file says nothing.
+    pub sections: Option<oag_vex::pvs::TrackPvs>,
     /// Whether these come from a track file's art section (default: not).
     pub from_art: bool,
 }
@@ -596,7 +599,8 @@ fn build(
             // export's reference comes back bit for bit.
             alpha_test_ref: m.material.alpha_ref.map(|r| f32::from(r) / 255.0),
             writes_depth: false,
-            node: None,
+            // The section it stands in, which is what a visibility table goes by.
+            node: m.section.map(u32::from),
             chunk: None,
         };
         if let Some(shine) = m
@@ -1013,6 +1017,7 @@ pub fn extras(
     );
     report_plates(art, armed, report);
     Extras {
+        sections: visibility::table(art),
         from_art: true,
         cameras: big_screen::cameras(art, report),
         big_screen: None,
@@ -1242,6 +1247,7 @@ pub fn from_model(model: &Model, entry: &str, names: &[Option<String>]) -> Art {
             transform: None,
             pad: None,
             pad_index: None,
+            section: None,
         });
     }
     let textures = (0..model.textures.len())

@@ -800,6 +800,15 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         screens.as_mut(),
         &mut report,
     );
+    let visibility = visibility.or_else(|| {
+        let pvs = foreign_art.sections.take()?;
+        Some(TrackVisibility::of_track_file(
+            &track_model,
+            pvs,
+            ai,
+            &mut report,
+        ))
+    });
     // Every stub went to an advert card or the equaliser: nothing to decode the movie for.
     if screens
         .as_ref()

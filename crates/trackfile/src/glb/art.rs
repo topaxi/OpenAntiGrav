@@ -75,6 +75,9 @@ pub(super) fn write(
         if let Some(index) = m.pad_index {
             extras["oag_pad_index"] = json!(index);
         }
+        if let Some(section) = m.section {
+            extras["oag_section"] = json!(section);
+        }
         nodes.push(push(
             &format!("{PREFIX}{n}"),
             vec![json!({ "attributes": attrs, "indices": indices, "mode": TRIANGLES })],
@@ -203,6 +206,7 @@ pub(super) fn read(index: usize, node: &gltf::Node<'_>, blob: &[u8]) -> Result<A
     let alpha_ref = byte("oag_alpha_ref")?;
     let glow = byte("oag_glow")?;
     let shine = index("oag_shine")?;
+    let section = byte("oag_section")?;
     let scroll = extras
         .get("oag_scroll")
         .map(|v| {
@@ -258,5 +262,6 @@ pub(super) fn read(index: usize, node: &gltf::Node<'_>, blob: &[u8]) -> Result<A
         transform,
         pad,
         pad_index,
+        section,
     })
 }

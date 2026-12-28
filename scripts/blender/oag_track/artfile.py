@@ -21,6 +21,7 @@ from .model import (
     DirectionalLight,
     PAD_PLATES,
     LensFlare,
+    Section,
     Skybox,
     Sun,
     Texture,
@@ -82,6 +83,10 @@ def validate(art):
             raise ArtError(f"{what}: shine texture {m.shine}, the file lists {len(art.textures)}")
         if m.scroll is not None:
             _finite(what, m.scroll)
+        if m.section is not None and m.section not in {s.id for s in art.sections}:
+            raise ArtError(f"{what}: {m.section} is no section")
+        if m.section is not None and m.transform is not None:
+            raise ArtError(f"{what}: a mesh that moves stands in no section")
         if m.pad is not None and m.pad not in PAD_PLATES:
             raise ArtError(f"{what}: oag_pad {m.pad!r} is not speedup or weapon")
         if not 0 <= m.layer < 2**32:
@@ -111,6 +116,15 @@ def validate(art):
         raise ArtError(f"art sun: angular diameter {art.sun.angular_diameter} is not in 0..=180")
     if art.ambient is not None and min(art.ambient) < 0:
         raise ArtError("art ambient: a negative colour")
+    ids = [s.id for s in art.sections]
+    if len(set(ids)) != len(ids) or any(not 0 <= i < 64 for i in ids):
+        raise ArtError("art section: the numbers are 0..=63, each once")
+    for s in art.sections:
+        _finite(f"art section {s.id}", (*s.min, *s.max))
+        if any(a > b for a, b in zip(s.min, s.max)):
+            raise ArtError(f"art section {s.id}: its box is inside out")
+        if not set(s.sees) <= set(ids):
+            raise ArtError(f"art section {s.id}: sees a number that is no section")
     f = art.lens_flare
     if f is not None:
         if f.direction is not None:
@@ -160,6 +174,8 @@ def write_nodes(b, art, push):
             extras["oag_pad"] = m.pad
         if m.pad_index is not None:
             extras["oag_pad_index"] = m.pad_index
+        if m.section is not None:
+            extras["oag_section"] = m.section
         out.append(push(f"{PREFIX}{n}", [{"attributes": attrs, "indices": indices, "mode": 4}], extras))
     return out
 
@@ -225,6 +241,8 @@ def manifest_lines(art):
             out.append(f"image = {_q(t.image)}")
         else:
             out.append(f"host = {{ entry = {_q(t.host[0])}, name = {_q(t.host[1])} }}")
+    for s in art.sections:
+        out += ["", "[[art.section]]", f"id = {s.id}", f"min = {_vec(s.min)}", f"max = {_vec(s.max)}", f"sees = {list(s.sees)}"]
     return out + [""]
 
 
@@ -250,8 +268,10 @@ def from_manifest(table, meshes):
         lights.append(
             DirectionalLight(_floats3(l["direction"]), _floats3(l["colour"]), f32.r(float(l["intensity"])))
         )
+    sections = [Section(s["id"], _floats3(s["min"]), _floats3(s["max"]), list(s["sees"])) for s in table.get("section", [])]
     return Art(
         meshes=meshes,
+        sections=sections,
         textures=textures,
         sky=table.get("sky"),
         draw_collision=bool(table.get("draw_collision", False)),
@@ -316,6 +336,7 @@ def read_node(g, node, float_kind):
         shine=e.get("oag_shine"),
         water=e.get("oag_water", False),
         scroll=None if e.get("oag_scroll") is None else tuple(float(r) for r in e["oag_scroll"]),
+        section=e.get("oag_section"),
     )
 
 

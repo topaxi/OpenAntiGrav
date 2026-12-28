@@ -1,6 +1,7 @@
 //! The art section (ADR-0076): a round trip that is exact, a file with no art
 //! that is what 1.0 wrote, and every way an art section is refused by name.
 
+use oag_trackfile::art::visibility;
 use oag_trackfile::art::{
     Art, ArtMaterial, ArtMesh, Blend, LensFlare, Light, ShadowRole, Sun, TextureSource,
 };
@@ -36,6 +37,7 @@ fn quad(name: &str, texture: Option<usize>) -> ArtMesh {
         transform: None,
         pad: None,
         pad_index: None,
+        section: None,
     }
 }
 
@@ -77,6 +79,7 @@ pub(crate) fn art() -> Art {
         sun_rotation: None,
         cameras: Vec::new(),
         screen: None,
+        sections: Vec::new(),
     }
 }
 
@@ -305,4 +308,39 @@ fn a_water_surface_keeps_the_size_of_its_waves() {
         let track = with_art(a);
         assert_eq!(round(&track), track);
     }
+}
+
+fn section(id: u8, sees: &[u8]) -> visibility::Section {
+    visibility::Section {
+        id,
+        min: [-1.0, -2.0, -3.0],
+        max: [4.0, 5.0, 6.5],
+        sees: sees.to_vec(),
+    }
+}
+
+#[test]
+fn a_visibility_table_reads_back_and_a_file_without_one_names_none() {
+    let mut a = art();
+    a.sections = vec![section(3, &[63]), section(63, &[])];
+    a.meshes[0].section = Some(3);
+    let track = with_art(a);
+    assert_eq!(round(&track), track);
+    let plain = to_parts(&with_art(art()), "t.glb").unwrap();
+    assert!(!plain.manifest.contains("section"), "{}", plain.manifest);
+}
+
+#[test]
+fn a_visibility_table_that_does_not_add_up_is_refused() {
+    let refused = |change: &dyn Fn(&mut Art)| {
+        let mut a = art();
+        a.sections = vec![section(0, &[1]), section(1, &[])];
+        change(&mut a);
+        to_parts(&with_art(a), "t.glb").unwrap_err().to_string()
+    };
+    assert!(refused(&|a| a.sections[1].id = 64).contains("below 64"));
+    assert!(refused(&|a| a.sections[1].id = 0).contains("twice"));
+    assert!(refused(&|a| a.sections[0].sees = vec![2]).contains("sees 2"));
+    assert!(refused(&|a| a.sections[0].min[1] = 9.0).contains("inside out"));
+    assert!(refused(&|a| a.meshes[0].section = Some(7)).contains("7 is no section"));
 }

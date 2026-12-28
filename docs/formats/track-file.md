@@ -182,9 +182,31 @@ wrap). A file with no motion writes no `animations` and no `oag/sun`, byte for b
 ## What format 1.x carries no field for
 
 `oag_trackfile::ABSENT`, named in every loader report and **drawn as nothing**: fog, point
-lights, clouds, track particle emitters, sound emitters, visibility sets (PVS), the Zone variant
+lights, clouds, track particle emitters, sound emitters, the Zone variant
 (see [Zone mode on a track file](#zone-mode-on-a-track-file)). Keyframed node motion is carried
 since 2026-10-29 (above); texture animation is not.
+
+### What can be seen from where
+
+`[[art.section]]` cuts the circuit into at most 64 sections, so that a stretch of road draws only
+what can be seen from it. A file without the table draws all of its art, which is what a small
+track wants.
+
+| Key | What |
+| --- | --- |
+| `id` | the section's number, 0 to 63 |
+| `min`, `max` | the box about its meshes, world space; a section whose box is out of view is not drawn |
+| `sees` | the numbers of the sections that may be drawn from inside it; it always sees itself |
+
+An art mesh names the section it stands in with `oag_section` in its node's extras. One without it
+is always drawn, and a mesh an animation moves may not have one. A spline point names the section a
+craft there is in with its `section_id`. The table becomes the section partition a Pulse circuit's
+`section` nodes give (`oag_raceplay::TrackVisibility::of_track_file`), so the rules are that one's:
+the craft's and the camera's own rows are joined with those two sections along the spline, a craft
+off the road draws everything, and a trackside camera draws the row of the craft it follows. A row
+has to cover what the trackside cameras near it see.
+
+The table says nothing about collision, and an engine that does not know it draws everything.
 
 A file with **no art section** races on flat-shaded floor and wall collision, with no sky, sun
 or lens flare, and its report says so. With one, the loader (`oag_raceplay::foreign::art`)

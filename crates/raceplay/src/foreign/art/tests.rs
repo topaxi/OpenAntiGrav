@@ -30,6 +30,7 @@ fn quad(at: f32, texture: Option<usize>, blend: Blend, lit: bool) -> ArtMesh {
         transform: None,
         pad: None,
         pad_index: None,
+        section: None,
     }
 }
 
@@ -510,4 +511,46 @@ fn a_turning_sun_turns_the_shadow_direction() {
     );
     assert!(near(turn.direction_at(4.0), [0.0, 1.0, 0.0]));
     assert!(near(turn.direction_at(3.999), [0.0, 0.0, 1.0]) || turn.direction_at(3.999)[2] > 0.99);
+}
+
+/// A visibility table hides what a section's row leaves out, and never a mesh that names no
+/// section, nor anything while the craft is in none.
+#[test]
+fn a_visibility_table_hides_only_what_its_row_leaves_out() {
+    let mut art = Art {
+        meshes: (0..4)
+            .map(|i| quad(i as f32 * 2.0, None, Blend::Opaque, false))
+            .collect(),
+        ..Art::default()
+    };
+    for (mesh, id) in art.meshes.iter_mut().zip(0..3) {
+        mesh.section = Some(id);
+    }
+    let row = |id, sees: &[u8]| oag_trackfile::art::visibility::Section {
+        id,
+        min: [-100.0; 3],
+        max: [100.0; 3],
+        sees: sees.to_vec(),
+    };
+    art.sections = vec![row(0, &[1]), row(1, &[0]), row(2, &[])];
+    let model = model("art", &art, TextureSlots::new(), &mut Vec::new());
+    let table = crate::TrackVisibility::of_track_file(
+        &model,
+        visibility::table(&art).expect("the file has a table"),
+        &oag_vex::track::AiTrack {
+            version: 0,
+            paths: Vec::new(),
+            junctions: Vec::new(),
+        },
+        &mut Vec::new(),
+    );
+    let drawn = |section| {
+        let set = table.row_only(section);
+        let opaque = table.sections.opaque.iter();
+        opaque.map(|&at| set.allows(at)).collect::<Vec<_>>()
+    };
+    assert_eq!(drawn(0), [true, true, false, true]);
+    assert_eq!(drawn(2), [false, false, true, true]);
+    assert_eq!(drawn(oag_mesh::pvs::UNPLACED), [true; 4]);
+    assert!(visibility::table(&Art::default()).is_none());
 }

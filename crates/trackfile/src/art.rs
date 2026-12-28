@@ -14,6 +14,7 @@ use crate::Error;
 
 pub mod broadcast;
 pub mod motion;
+pub mod visibility;
 
 /// How far a direction may be from unit length before it is refused.
 const UNIT_TOLERANCE: f32 = 1e-3;
@@ -54,6 +55,8 @@ pub struct Art {
     pub cameras: Vec<broadcast::Camera>,
     /// The mesh the running race is shown on (`[art.screen]`).
     pub screen: Option<broadcast::Screen>,
+    /// What can be seen from where (`[[art.section]]`): empty draws everything.
+    pub sections: Vec<visibility::Section>,
 }
 
 /// One draw: a run of triangles with one material.
@@ -93,6 +96,9 @@ pub struct ArtMesh {
     /// list: the plate is hidden when a race leaves the pad out. `oag_pad_index`,
     /// only with [`Self::pad`].
     pub pad_index: Option<u32>,
+    /// The section it stands in, of [`Art::sections`], or none for a mesh that is always
+    /// drawn. `oag_section`.
+    pub section: Option<u8>,
 }
 
 /// Which pad a plate mesh shows (`oag_pad`). Purely visual: what a pad does is
@@ -387,6 +393,8 @@ pub(crate) struct ArtTable {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub camera: Vec<broadcast::Camera>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub section: Vec<visibility::Section>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub light: Vec<Light>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub texture: Vec<TextureSource>,
@@ -405,6 +413,7 @@ impl ArtTable {
             lensflare: art.lens_flare,
             screen: art.screen.clone(),
             camera: art.cameras.clone(),
+            section: art.sections.clone(),
             light: art.lights.clone(),
             texture: art.textures.clone(),
             extra: BTreeMap::new(),
@@ -426,6 +435,7 @@ impl ArtTable {
             sun_rotation: None,
             cameras: self.camera,
             screen: self.screen,
+            sections: self.section,
         })
     }
 }
@@ -662,6 +672,7 @@ impl Art {
             }
         }
         broadcast::validate(self)?;
+        visibility::validate(self)?;
         motion::validate(self)
     }
 }
