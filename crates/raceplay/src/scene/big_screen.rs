@@ -65,7 +65,7 @@ impl Scene {
         views: &[SeatView],
         settings: &ViewSettings<'_>,
     ) {
-        let (Some(screen), Some(pose)) = (&self.big_screen, race.view.big_screen_pose()) else {
+        let (Some(screen), Some(lens)) = (&self.big_screen, race.view.big_screen_lens()) else {
             return;
         };
         if self.portal_engine.get().is_some() || self.holds_snapshot() {
@@ -87,8 +87,8 @@ impl Scene {
             queue,
             race,
             SecondView {
-                view: pose.view(),
-                fov: pose.fov_deg.map(f32::to_radians),
+                view: lens.view,
+                fov: lens.fov_deg.map(f32::to_radians),
                 pass: PortalPass {
                     aspect,
                     projection: Mat4::IDENTITY,

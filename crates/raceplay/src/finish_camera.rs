@@ -222,6 +222,12 @@ impl FinishCamera {
         self.running.then_some(self.mode)
     }
 
+    /// Puts the director in `mode` until its next cut rolls another.
+    #[cfg(test)]
+    pub(crate) fn hold_mode(&mut self, mode: ViewMode) {
+        self.mode = mode;
+    }
+
     /// The craft the director draws (`cam+0x1e4`), `None` before it starts. After a Single Race
     /// wreck this is the player until the first cut.
     #[must_use]
