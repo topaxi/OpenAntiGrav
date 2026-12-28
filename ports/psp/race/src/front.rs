@@ -46,6 +46,7 @@ use oag_ui::menu::{
 };
 use oag_ui::prompt::Substitution;
 use oag_ui::quads::{Faces, HudStretch};
+use oag_ui::storage_warning;
 use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::licences::Reader;
 use oag_ui_screens::player::entry::Field as Named;
@@ -169,7 +170,7 @@ pub struct Front {
     legend: Option<NavigationLegend>,
     /// The name and tag, and the prompt open for one of them.
     naming: Naming,
-    /// The boot notice about saving, up before the first menu until cross.
+    /// The boot notice about saving, up before the first menu until answered.
     warning: Option<BootWarning>,
     /// Whether START was down on the last frame a prompt was open.
     start_held: bool,
@@ -308,6 +309,10 @@ impl Front {
         if let Some(legend) = &mut legend {
             legend.set_tag(naming.player().footer_tag(&title.profile));
         }
+        let dismissed = settings
+            .notices
+            .dismissed
+            .contains(&storage_warning::dismiss_key(title.name));
         let mut front = Self {
             footer: Vec::new(),
             _chip: gu::Waits,
@@ -350,6 +355,7 @@ impl Front {
             warning: BootWarning::new(
                 warning.as_ref(),
                 crate::script::attended() || crate::has_word("notice"),
+                dismissed,
             ),
             start_held: false,
             screen: Screen::default(),
@@ -570,8 +576,13 @@ impl Front {
         self.naming.set_back(back);
         self.skin.tick_pulse(1.0 / 60.0);
         if let Some(warning) = &mut self.warning {
-            if warning.update(input) {
+            if let Some(answer) = warning.update(input) {
                 self.warning = None;
+                let title = self.offer.title().name;
+                if let Some(key) = n3ds_drive::warning::to_remember(answer, title) {
+                    self.settings.notices.dismissed.insert(key);
+                    self.settings.keep();
+                }
             }
             return None;
         }
@@ -1152,18 +1163,19 @@ impl Front {
         let Some(warning) = &self.warning else {
             return;
         };
-        let list = warning.list(&self.strings, self.skin.space().size.0);
-        let ticks = warning.ticks();
-        self.paint_scaled(&list, 1.0);
-        saver::paint_boot_icon(ticks);
+        let list = warning.list(&self.strings, self.skin.space().size, self.offer.title());
+        let (icon, ticks) = (warning.icon(), warning.ticks());
+        let rules = n3ds_drive::warning::text_rules(Some(warning), self.offer.title());
+        self.paint_scaled(&list, 1.0, rules);
+        saver::paint_boot_icon(icon, ticks);
     }
 
     fn paint(&mut self, list: &[Draw]) {
         let scale = self.settings.options.screen_scale(self.offer.title());
-        self.paint_scaled(list, scale);
+        self.paint_scaled(list, scale, HudStretch::default());
     }
 
-    fn paint_scaled(&mut self, list: &[Draw], scale: f32) {
+    fn paint_scaled(&mut self, list: &[Draw], scale: f32, rules: HudStretch) {
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
@@ -1187,7 +1199,7 @@ impl Front {
             buttons_atlas: self.atlases[TITLE].as_ref(),
             buttons_role: self.title_role,
             substitution: &substitution,
-            hud: HudStretch::default(),
+            hud: rules,
         };
         self.screen.clear();
         self.screen.set(list, &faces, 0);

@@ -2383,7 +2383,9 @@ A message the player should read before the game starts is a boot notice: a titl
 the details it is about (`oag_game::notice::Notice`), queued by `Queue::for_boot` once the game
 is chosen and its data is known, at the point where the `disc image: ...` line is logged. The
 next boot-time message is another `Queue::push` there, not another screen. Only the Pure DLC
-notice is built on it today.
+notice is built on it today. Pulse's and Pure's save notice is a screen of the boot chain
+instead, with the same two answers and the same `[notices] dismissed` list
+([save-notice](../ui/save-notice.md#boot-notice)).
 
 - **Shown** over the loading screen, which the boot movies wait behind: the loading stage's own
   tick (and so its fade and the hand-off to the movies) holds while a notice is open

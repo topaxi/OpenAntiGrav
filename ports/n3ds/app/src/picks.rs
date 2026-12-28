@@ -1,10 +1,10 @@
 //! `settings.toml` in the console's own folder on the card: the `[race]` and `[ai]` sections
 //! that say what the RACE page last chose, and the `[audio]` and `[controls]` sections the
-//! OPTIONS rows write, and `[player]` with the name and tag. Two copies, written as the records are (`oag_records::copies`).
+//! OPTIONS rows write, `[player]` with the name and tag, and `[notices]`. Two copies, written as the records are (`oag_records::copies`).
 
+use n3ds_drive::saving::File;
 use oag_raceplay::front::options::Options;
 use oag_raceplay::front::{Kept, Offer, Pick};
-use n3ds_drive::saving::File;
 use oag_records::copies;
 use oag_ui_screens::player::{Player, Section};
 
@@ -50,6 +50,18 @@ pub fn keep_player(player: &Player) {
         player: player.clone(),
     };
     if let Some(text) = oag_raceplay::front::merged(&text(), &section) {
+        saver::push(File::Settings, text);
+    }
+}
+
+/// Whether the player asked not to see the notice `key` again.
+pub fn dismissed(key: &str) -> bool {
+    n3ds_drive::warning::dismissed_in(&text(), key)
+}
+
+/// Writes to the card that the notice `key` is not wanted again.
+pub fn dismiss(key: String) {
+    if let Some(text) = n3ds_drive::warning::with_dismissed(&text(), key) {
         saver::push(File::Settings, text);
     }
 }

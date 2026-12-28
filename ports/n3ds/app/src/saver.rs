@@ -175,10 +175,10 @@ pub fn lay(racing: bool, footer: &[[f32; 4]], strings: &StringTable) {
 }
 
 /// Lays the boot notice's icon `ticks` after it came up, in [`lay`]'s place.
-pub fn lay_boot_icon(ticks: u32) {
+pub fn lay_boot_icon(rect: [f32; 4], ticks: u32) {
     with(|saver| {
         if let Some(notice) = &mut saver.notice {
-            let list: Vec<Draw> = notice.saving.boot_icon(ticks).into_iter().collect();
+            let list: Vec<Draw> = notice.saving.boot_icon(rect, ticks).into_iter().collect();
             notice.lay(&list);
         }
     });

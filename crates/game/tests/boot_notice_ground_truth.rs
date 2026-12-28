@@ -275,3 +275,76 @@ fn a_click_answers_where_it_lands() {
     );
     assert!(profile.settings().contains(&key("A Pure Pack.zip")));
 }
+
+/// The boot chain's save notice on `image`: shown, shown again after OK, and never again after
+/// OK, DON'T SHOW AGAIN (`docs/ui/save-notice.md`, "Boot notice"). `notice` is the chain's
+/// screen and `before` the script that reaches it.
+fn the_save_notice_is_remembered(tag: &str, image: &Path, notice: &str, before: &str) {
+    let profile = Profile::fresh(tag);
+    let until = format!("{before} until frontend=\"{notice}\" within 900;");
+    let on = |states: &[Value]| states.iter().any(|state| state["frontend"] == notice);
+
+    // OK is what a screen starts on, and is what cross takes.
+    let states = profile.drive(image, true, &format!("{until} press cross; ticks 30"));
+    assert!(on(&states), "{tag}: the notice is on the first start");
+    assert_ne!(
+        states.last().unwrap()["frontend"],
+        notice,
+        "{tag}: cross leaves it"
+    );
+    assert!(
+        !profile.settings().contains("save-notice:"),
+        "{tag}: OK is not remembered"
+    );
+
+    // The pointer's and the arrows' answer is kept.
+    let states = profile.drive(
+        image,
+        true,
+        &format!("{until} press right; press cross; ticks 30"),
+    );
+    assert!(on(&states), "{tag}: OK leaves it shown next start");
+    assert!(
+        profile.settings().contains("save-notice:"),
+        "{tag}: DON'T SHOW AGAIN is written: {}",
+        profile.settings()
+    );
+
+    let states = profile.drive(image, true, &format!("{before} ticks 600"));
+    assert!(!on(&states), "{tag}: the notice is not shown again");
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulses_save_notice_is_remembered() {
+    let Some(image) = pulse() else { return };
+    the_save_notice_is_remembered(
+        "pulse-save",
+        &image,
+        "RemoveMemoryStickWarning",
+        "until frontend=LogoFMV within 600; press start; until frontend=\"Language Selection\" \
+         within 600; press cross; until frontend=\"Show Logo\" within 600; press start;",
+    );
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_playstation_2s_save_notice_comes_first_and_is_remembered() {
+    let Some(image) = oag_testdata::image("pulse-ps2-eu.chd") else {
+        return;
+    };
+    the_save_notice_is_remembered("pulse-ps2-save", &image, "RemoveMemoryStickWarning", "");
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pures_save_notice_is_remembered() {
+    let Some(image) = pure() else { return };
+    the_save_notice_is_remembered(
+        "pure-save",
+        &image,
+        "MemoryStickWarning",
+        // The picker is only on the first start; later ones open on the cards.
+        "ticks 30; press cross;",
+    );
+}

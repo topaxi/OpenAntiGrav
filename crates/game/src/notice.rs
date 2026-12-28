@@ -11,7 +11,7 @@
 
 use std::collections::VecDeque;
 
-use crate::settings::notices::Notices;
+use oag_raceplay::settings::notices::Notices;
 use oag_ui::language::StringTable;
 
 /// The ids of the words, in `assets/ui/strings/english.toml`.

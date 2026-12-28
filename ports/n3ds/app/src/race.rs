@@ -13,7 +13,6 @@
 //! `sdmc:/oag-n3ds/races.txt` ([`figures`]). The RACE page's picks are kept in
 //! `sdmc:/oag-n3ds/settings.toml` ([`picks`]). Nothing else is written.
 
-use n3ds_sys as _;
 use campaign::Asked;
 use ctru::prelude::*;
 use finished::Finished;
@@ -34,6 +33,7 @@ use n3ds_drive::variants::Variants;
 use n3ds_drive::warning::BootWarning;
 use n3ds_drive::words::{self, ROMFS};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
+use n3ds_sys as _;
 use oag_console_pack as pack;
 use oag_raceplay::flow::{self, Command, Flow, Press, Step};
 use oag_raceplay::front::options::Options;
@@ -42,6 +42,7 @@ use oag_raceplay::front::{Offer, Pick};
 use oag_title::prompts::{MenuButtons, Prompt};
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
+use oag_ui::storage_warning;
 use oag_ui_screens::player::Player;
 use oag_ui_screens::tag_entry::Rows;
 
@@ -562,7 +563,7 @@ fn naming(player: &Player, rows: Option<Rows>, buttons: MenuButtons) -> Naming {
 }
 
 fn warning_page(warning: Option<&BootWarning>, shell: &Shell) -> Option<Vec<Draw>> {
-    warning.map(|up| up.list(&shell.strings, shell.skin.space().size.0))
+    warning.map(|up| up.list(&shell.strings, shell.skin.space().size, shell.title))
 }
 
 /// The boot notice's icon while it is up, else the save notice.
@@ -573,7 +574,7 @@ fn lay_notice(
     strings: &StringTable,
 ) {
     match warning {
-        Some(up) => saver::lay_boot_icon(up.ticks()),
+        Some(up) => saver::lay_boot_icon(up.icon(), up.ticks()),
         None => saver::lay(racing, footer, strings),
     }
 }
@@ -840,6 +841,8 @@ fn run(
     let mut warning = BootWarning::new(
         disc.as_ref().and_then(|shell| shell.warning.as_ref()),
         (!testing && !marked) || ROMFS.given("notice"),
+        disc.as_ref()
+            .is_some_and(|shell| picks::dismissed(&storage_warning::dismiss_key(shell.title.name))),
     );
     // Where the player is: the steps are shared with the other port.
     let mut flow = match menu {
@@ -962,8 +965,13 @@ fn run(
         let warned = warning.is_some();
         if let Some(up) = &mut warning {
             menu_input.begin_frame(menu_held(hid.keys_held(), leaves));
-            if up.update(&mut menu_input) {
+            if let Some(answer) = up.update(&mut menu_input) {
                 warning = None;
+                if let Some(shell) = &disc
+                    && let Some(key) = n3ds_drive::warning::to_remember(answer, shell.title.name)
+                {
+                    picks::dismiss(key);
+                }
             }
         }
         // A failed save is asked about in the menus only: a race shows the line.
@@ -1692,6 +1700,7 @@ fn run(
                     shell,
                     list,
                     page_scale(warning.as_ref(), &options, offer.title()),
+                    n3ds_drive::warning::text_rules(warning.as_ref(), offer.title()),
                 );
             }
             frame = meter::Frame {
@@ -1844,6 +1853,7 @@ fn run(
                 shell,
                 list,
                 page_scale(warning.as_ref(), &options, offer.title()),
+                n3ds_drive::warning::text_rules(warning.as_ref(), offer.title()),
             );
         }
         let racing = menu.is_none() && campaign.is_none() && racebox.is_none();

@@ -493,13 +493,13 @@ impl Saving {
         }
     }
 
-    /// The boot notice's icon `ticks` after it came up, from [`Saving::pictures`].
+    /// The boot notice's icon in `rect` `ticks` after it came up, from [`Saving::pictures`].
     #[must_use]
-    pub fn boot_icon(&self, ticks: u32) -> Option<Draw> {
+    pub fn boot_icon(&self, rect: [f32; 4], ticks: u32) -> Option<Draw> {
         let placed = self.sheet.get(save_picture::PROFILE)?;
         let (width, height) = (placed.width as f32, placed.height as f32);
         Some(save_notice::draw_icon(
-            storage_warning::ICON,
+            rect,
             placed.sheet_rect([0.0, 0.0, width, height]),
             storage_warning::icon_alpha(ticks),
         ))

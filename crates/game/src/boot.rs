@@ -803,7 +803,7 @@ pub fn load_shell(
         if step.state == start_step.state {
             continue;
         }
-        if screens.by_name(step.state).is_none() {
+        if !profile.draws_without_screen(step.state) && screens.by_name(step.state).is_none() {
             report.push(format!(
                 "the chain's {:?} is skipped: this pressing does not carry it",
                 step.state
@@ -1307,7 +1307,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
             profile.picker_from_loaded_faces,
         ),
         (campaign_events, extra_tiles, tiers, team_ratings),
-        (serial.as_deref(), title),
+        (serial.as_deref(), title, platform),
     );
     if let Some((_, role)) = &label_face {
         frontend.set_label_face(role);

@@ -29,6 +29,53 @@
 //!
 //! [ADR-0023]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0023-boot-sequence-as-title-data.md
 
+/// A boot chain's screen that warns about saving, which this build words itself and answers
+/// with OK or OK, DON'T SHOW AGAIN (`docs/ui/save-notice.md`, "Boot notice").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SaveNotice {
+    /// The chain step that is the notice.
+    pub screen: &'static str,
+    /// Where it stands, on a 480x272 grid.
+    pub layout: NoticeLayout,
+    /// What the PlayStation 2 pressing changes, where it differs.
+    pub ps2: Option<Ps2Notice>,
+}
+
+/// Where the PlayStation 2's pressing puts a notice that its own disc authors no layout for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ps2Notice {
+    /// The chain step the notice stands directly ahead of.
+    pub ahead_of: &'static str,
+    /// The top of the text, on the 480x272 grid.
+    pub body_top: f32,
+}
+
+/// Where a [`SaveNotice`] puts its parts, in a 480x272 grid (a larger grid scales it).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NoticeLayout {
+    /// The dialog box behind the text, `[x, y, width, height]`, where the original has one.
+    pub panel: Option<[f32; 4]>,
+    /// The heights of the two full-width rules, where the original draws them.
+    pub rules: Option<[f32; 2]>,
+    /// The save icon's box.
+    pub icon: [f32; 4],
+    /// The top left of the text.
+    pub body: [f32; 2],
+    /// The width the text wraps to.
+    pub body_width: f32,
+    /// The skin global the sentences are coloured with; `None` is white.
+    pub text_global: Option<&'static str>,
+    /// Whether the sentences run on as one paragraph rather than each on its own line.
+    pub flowed: bool,
+    /// The boxes of OK and of OK, DON'T SHOW AGAIN, which a pointer hits.
+    pub answers: [[f32; 4]; 2],
+}
+
+// The layouts are compile-time constants and never NaN.
+impl Eq for NoticeLayout {}
+impl Eq for SaveNotice {}
+impl Eq for Ps2Notice {}
+
 /// One step of a boot sequence: a screen, and the movie it plays there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BootStep {
@@ -177,9 +224,9 @@ pub struct BootProfile {
     /// the picker carries its own background; `Some` where it is a child screen with
     /// no fill and would draw on black (Pure's, on `Intro Screen`'s white).
     pub picker_backdrop_parent: Option<&'static str>,
-    /// The chain's screen that warns about saving and this build words itself
-    /// (`docs/ui/save-notice.md`, "Pure's boot notice"), `None` where the boot shows none.
-    pub storage_warning: Option<&'static str>,
+    /// The chain's screen that warns about saving and this build words itself, `None` where
+    /// the boot shows none.
+    pub storage_warning: Option<SaveNotice>,
     /// Whether the language picker is drawn from the faces this build loaded rather
     /// than from `oag_ui`'s hard-coded table of Pulse's line heights and `menu` face.
     ///
@@ -219,6 +266,15 @@ pub struct BootProfile {
 }
 
 impl BootProfile {
+    /// Whether the chain's `state` is drawn by this build alone, so a pressing that loads no
+    /// screen of that name still walks it: the save notice, which Pulse keeps in an include the
+    /// boot does not follow.
+    #[must_use]
+    pub fn draws_without_screen(&self, state: &str) -> bool {
+        self.storage_warning
+            .is_some_and(|notice| notice.screen == state)
+    }
+
     /// Where a default boot starts, and what plays there.
     ///
     /// # Panics

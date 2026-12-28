@@ -259,8 +259,8 @@ race finishes or is left, with a second copy `records.toml.new`; delete both to 
 (`docs/architecture/persistence.md`, "A port's records file"). The testing build, the autopilot's
 own lap and the figures pass write none.
 
-Pure's boot notice about saving comes before the menu (`docs/ui/save-notice.md`, "Pure's boot
-notice"). A test build, or a run with a test file, skips it unless a file named `notice` is in the
+Pulse's and Pure's boot notice about saving comes before the menu (`docs/ui/save-notice.md`, "Boot
+notice"), until OK, DON'T SHOW AGAIN is taken. A test build, or a run with a test file, skips it unless a file named `notice` is in the
 RomFS root.
 
 A slow save shows the game's save icon and a failed one says `SAVE FAILED`, by the desktop's

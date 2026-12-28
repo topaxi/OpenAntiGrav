@@ -59,9 +59,10 @@
 //! `Show Logo` after both the movie and the picker, and immediately before the
 //! menus - which is as close as the picker/movie swap above allows. What the
 //! disc has between `Show Logo` and its main menu is `RemoveMemoryStickWarning`,
-//! `NameSetup2FromBoot`, `TagSetup2FromBoot` and `CreateFromBoot`, four screens
-//! that exist to serve Memory Stick mechanics this build deliberately does not
-//! have; they are skipped rather than unimplemented. See `HANDOVER.md`.
+//! the save notice, which this build shows ([`notice`]), then `NameSetup2FromBoot`,
+//! `TagSetup2FromBoot` and `CreateFromBoot`, three screens that exist to serve
+//! Memory Stick mechanics this build deliberately does not have; they are
+//! skipped rather than unimplemented. See `HANDOVER.md`.
 //!
 //! **Pure diverges in the same shape and at the same point.** Its chain ends on
 //! [`pure_states::TITLE_SCREEN`] - the WipEout Pure logo and PRESS START - and
@@ -83,6 +84,7 @@ use crate::screen::{Screen, Screens, argb_to_rgba, parse_argb};
 use crate::state_machine::{Event, StateMachine};
 use oag_core::buttons::{Button, Input};
 
+mod notice;
 mod placement;
 mod player;
 pub use placement::Placed;
@@ -214,6 +216,7 @@ pub fn can_drive(state: &str) -> bool {
         states::LAUNCH_GAME,
         pure_states::DEVELOPER_PUBLISHER,
         pure_states::MEMORY_STICK_WARNING,
+        states::REMOVE_MEMORY_STICK_WARNING,
         pure_states::FMV_INTRO,
         pure_states::TITLE_SCREEN,
         // Wipeout HD's only movie step. The other seven screens of its declared
@@ -459,6 +462,10 @@ pub struct Frontend {
     /// How long the current screen has been on, for the ones that leave on a
     /// timer rather than on a press. See [`Frontend::update_timed`].
     on_screen_for: f64,
+    /// The boot chain's save notice, when the title has one and the run shows it.
+    save_notice: Option<notice::Notice>,
+    /// The answer to it, until the composition root takes it.
+    save_answer: Option<crate::storage_warning::Answer>,
     /// The title's own measured menu colours, for the language picker's
     /// selected-row ink. `None` on every fixture in this file's own tests and
     /// until [`Self::set_menu_skin`] is called - the picker falls back to its
@@ -580,6 +587,7 @@ impl Frontend {
             // the same list stated once for the mechanism that skips the rest.
             pure_states::DEVELOPER_PUBLISHER,
             pure_states::MEMORY_STICK_WARNING,
+            states::REMOVE_MEMORY_STICK_WARNING,
             pure_states::TITLE_SCREEN,
             pure_states::FMV_INTRO,
         ]);
@@ -632,6 +640,8 @@ impl Frontend {
             steps,
             backdrop_parent,
             on_screen_for: 0.0,
+            save_notice: None,
+            save_answer: None,
             menu_skin: None,
             touch: TouchState::default(),
             campaign: CampaignMap::default(),
@@ -1001,8 +1011,8 @@ impl Frontend {
             }
         } else if self.machine.is(pure_states::DEVELOPER_PUBLISHER) {
             self.update_developer_publisher(dt, input, movie_playhead);
-        } else if self.machine.is(pure_states::MEMORY_STICK_WARNING) {
-            self.update_memory_stick_warning(input);
+        } else if self.on_save_notice() {
+            self.update_save_notice(input);
         } else if self.machine.is(states::LANGUAGE_SELECTION) {
             self.update_language_selection(input);
         } else if self.machine.is(states::SHOW_LOGO) {
