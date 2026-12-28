@@ -10,11 +10,12 @@ use n3ds_drive::plans;
 use n3ds_drive::replay::Pad;
 use oag_display::display::CameraView;
 use oag_gameplay::MAX_SHIPS;
+use oag_raceplay::craft_light;
 use oag_raceplay::front::{Offer, Pick};
 use oag_raceplay::race_camera::Picture;
 use oag_raceplay::weapon_fx::placed::Camera;
 
-use crate::{LEARNED, light, ms, now};
+use crate::{LEARNED, ms, now};
 
 /// The top screen's shape.
 const TOP_ASPECT: f32 = 400.0 / 240.0;
@@ -52,7 +53,7 @@ pub(crate) struct Session {
     pub(crate) flown: Pick,
     pub(crate) field: Field,
     pub(crate) buttons: Input,
-    /// Where each craft stood before the first tick (`light::located`).
+    /// Where each craft stood before the first tick (`craft_light::located`).
     pub(crate) before: [Option<usize>; MAX_SHIPS],
     pub(crate) effects: n3ds_drive::fx::Effects,
     /// What the effects' loader said.
@@ -95,7 +96,7 @@ impl Session {
         let learned = ms((now() - learning) as f64);
         Ok(Self {
             title,
-            before: light::located(&field.race),
+            before: craft_light::located(&field.race.core),
             effects,
             notes,
             weapons: choice.weapons,

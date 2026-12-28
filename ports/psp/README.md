@@ -198,6 +198,18 @@ Flares, smoke, blasts, the LeachBeam's beam and the shield's shell are drawn too
 plume, the missile lock reticle and the Quake's road ripple. Both races draw the circuit's speed pads and weapon pads in
 the race's colours (`race/src/pads.rs`).
 
+Craft are lit by the circuit's own lights, the tunnel scale and its point and spot lamps
+(`oag_raceplay::craft_light`, the desktop's rule) on the GE's four hardware lights
+(`race/src/lighting.rs`). Only the race read from the disc is lit: the recorded race of a
+converted folder has no track file to read and stays unlit (a test path only). Not drawn, on
+either console: the desktop's extra shine pass and its glow on the hull.
+
+Measured on a real PSP on 2026-12-28, a whole race with sound off, without and with the
+lights: Pulse's 16_Track 52.8 and 52.6 to 51.7 pictures a second (work 16.7 to 17.2 ms a
+picture, build 5.26 to 5.64 ms, 28 KB less memory free), Pure's Modesto Heights 57.7 to 56.3
+(work 14.27 to 15.02 ms, build 3.34 to 3.84 ms, 55 KB less). The state hash at tick 1800 was
+the same with and without.
+
 For a test run `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
 `give=<weapon>`, `again=<times>` (restarts a race a few seconds in), `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks; a Cannon never fires on it), `fire-held` (SQUARE held),
 `hold` (CROSS held and no autopilot, since the autopilot ignores the triggers),

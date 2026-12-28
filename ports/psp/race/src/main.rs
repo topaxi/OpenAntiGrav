@@ -21,9 +21,10 @@ use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::replay::Pad;
 use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::{Button, Input, TICK_SECONDS};
-use oag_raceplay::craft_edges::CraftModel;
 use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullScratch;
+use oag_raceplay::craft_edges::CraftModel;
+use oag_raceplay::craft_light;
 use oag_raceplay::flow::{Flow, Step};
 use oag_raceplay::front::options::Options;
 use oag_raceplay::race_camera::Picture as Picture3d;
@@ -38,7 +39,6 @@ use settings::Settings;
 #[allow(dead_code)] // the eye law and the 3DS's screen
 mod camera;
 mod cockpit_static;
-mod panel;
 #[path = "../../circuit/src/compact.rs"]
 #[allow(dead_code)]
 mod compact;
@@ -54,6 +54,7 @@ mod gu;
 mod hud;
 mod iso;
 mod launcher;
+mod lighting;
 #[path = "../../circuit/src/math.rs"]
 #[allow(dead_code, unused_imports)]
 mod math;
@@ -67,6 +68,7 @@ mod pack_file;
 mod pads;
 mod pages;
 mod painter;
+mod panel;
 mod parts;
 mod pause;
 mod platform;
@@ -354,6 +356,8 @@ struct Session {
     slot: usize,
     /// Whether the race hands weapons out, which is when its weapon pads are drawn.
     weapons: bool,
+    /// Where each craft stands on the course before the first tick has said.
+    located: [Option<usize>; oag_gameplay::MAX_SHIPS],
 }
 
 impl Session {
@@ -364,8 +368,10 @@ impl Session {
             None => Field::load(source, choice)?,
         };
         let slot = field.race.core.player_slot();
+        let located = craft_light::located(&field.race.core);
         Ok(Self {
             field,
+            located,
             buttons: Input::default(),
             slot,
             weapons: choice.weapons,
@@ -882,6 +888,7 @@ impl Picture {
         weight.vertices += self.shadow.len() as u32;
         screen.overlay_triangles(self.shadow.iter().copied());
         spent[4] += lap_of(&mut from);
+        let clock = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
         for slot in 0..usize::from(world.ship_count) {
             let ship = &world.ships[slot].physics;
             if (slot == session.slot && !session.field.race.draws_own_ship())
@@ -912,7 +919,14 @@ impl Picture {
                     false => [0.0; 2],
                 };
                 let swing = hull.swing(levels, race.flap_amount());
-                hull.draw_at(screen, place, &swing, far, &mut weight);
+                let light = session.field.lights.as_ref().map(|rig| {
+                    let at = place.w_axis.truncate();
+                    let core = &session.field.race.core;
+                    let before = session.located[slot];
+                    let scale = craft_light::light_scale(core, slot, at, before);
+                    rig.craft_light(scale.unwrap_or([255; 4]), at.to_array(), clock)
+                });
+                hull.draw_at(screen, place, &swing, far, light.as_ref(), &mut weight);
             } else if let Some(hull) = self.hulls.get(at) {
                 craft += 1;
                 let far = self.far_hulls.get(at).and_then(Option::as_ref);
@@ -925,7 +939,6 @@ impl Picture {
         let standing = self
             .weapons
             .seen(&session.field.race, &view, (tan_y * ASPECT, tan_y));
-        let clock = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
         self.weapons.draw(screen, &standing, clock, &mut weight);
         spent[5] += lap_of(&mut from);
         (weight, craft)
@@ -1655,7 +1668,9 @@ fn hulls_of(
                     .inspect_err(|why| say(format!("{wreck}: {why}, the craft keeps its hull")))
                     .ok(),
                 Err(_) => {
-                    say(format!("{wreck}: not on the disc, the craft keeps its hull"));
+                    say(format!(
+                        "{wreck}: not on the disc, the craft keeps its hull"
+                    ));
                     None
                 }
             };
@@ -1711,15 +1726,13 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     picture.weapons = weapons::Models::disc(&found, &oag_pulse::TITLE, |line| report.say(line));
     loaded_step(&mut report, "weapon models loaded");
     let ordinary: Vec<_> = picture.teams.iter().map(|t| (t.clone(), None)).collect();
-    (picture.disc_hulls, picture.disc_wrecks) = match hulls_of(
-        &found,
-        oag_race::Mode::SingleRace,
-        &ordinary,
-        |line| report.say(line),
-    ) {
-        Ok(hulls) => hulls,
-        Err(error) => report.stop(&error),
-    };
+    (picture.disc_hulls, picture.disc_wrecks) =
+        match hulls_of(&found, oag_race::Mode::SingleRace, &ordinary, |line| {
+            report.say(line)
+        }) {
+            Ok(hulls) => hulls,
+            Err(error) => report.stop(&error),
+        };
     report.say(format!(
         "{} craft hulls from the ISO in {} ms",
         picture.disc_hulls.len(),

@@ -1152,10 +1152,10 @@ pub(crate) struct HullLayers {
     /// (`Scene::sun_occlusion_layer`), or `0.0` for none, which is what every other
     /// drawable writes. See `oag_render::shadow::occlusion`.
     pub(crate) sun_occlusion: f32,
-    /// [`mesh_render::pack_hull_scale`]'s word for Pulse's hull lights, `0.0` for the default.
+    /// [`oag_mesh::hull_lights::pack_hull_scale`]'s word for Pulse's hull lights, `0.0` for the default.
     pub(crate) scale: f32,
-    /// [`mesh_render::HullPointLights::at`]'s slots for Pulse's hull lights, all zero for none.
-    pub(crate) point: [mesh_render::HullPoint; mesh_render::HULL_POINT_SLOTS],
+    /// [`oag_mesh::hull_points::HullPointLights::at`]'s slots for Pulse's hull lights, all zero for none.
+    pub(crate) point: [oag_mesh::hull_points::HullPoint; oag_mesh::hull_points::HULL_POINT_SLOTS],
     /// The craft whose environment probes light the hull (Wipeout HD, see
     /// [`crate::env_probes`]), or `None` for the constant ambient.
     pub(crate) env: Option<usize>,
@@ -1195,7 +1195,7 @@ pub(crate) struct Uniforms {
     /// See `mesh_render`'s own mirror: the sky's `grade-sky` mix, `0.0` for every other draw.
     sky_grey: f32,
     /// See `mesh_render`'s own mirror: Pulse's point and spot lights for a hull.
-    hull_point: [[f32; 4]; mesh_render::HULL_POINT_SLOTS],
+    hull_point: [[f32; 4]; oag_mesh::hull_points::HULL_POINT_SLOTS],
     /// The previous tick's `view_projection * model`, premultiplied - one
     /// matrix rather than a second pair, per `mesh.wgsl`'s own mirror: fog
     /// and lighting need world position, velocity needs only clip position.
