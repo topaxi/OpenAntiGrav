@@ -533,6 +533,7 @@ fn apply_options(options: &Options, session: &mut Session, audio: &mut sound::Au
     session
         .field
         .set_screen_size(options.graphics.hud_safe_area);
+    session.field.follow_display(&options.display);
     session.field.load_camera(&options.graphics);
     session.look_from(options.graphics.camera_view);
     audio.set_mix(&options.audio);
@@ -723,8 +724,8 @@ fn run(
         report.extend(audio.load(session));
         apply_options(&options, session, &mut audio);
         if flyby {
-                session.field.play_flyby();
-            }
+            session.field.play_flyby();
+        }
         if let Some(ticks) = mix {
             report.push(audio.mix_test(session, ticks)?);
         }
@@ -1234,6 +1235,7 @@ fn run(
                     session
                         .field
                         .set_screen_size(options.graphics.hud_safe_area);
+                    session.field.follow_display(&options.display);
                     session.field.follow_camera(&options.graphics);
                 }
                 let mix = &options.audio;
@@ -1696,11 +1698,12 @@ fn run(
         let shadowed = ms((now() - casting) as f64);
         let flaming = now();
         let wrecks = &world.wrecks;
-        world
-            .flame
-            .lay(&session.field.race, &session.camera(), &seen.craft, |slot| {
-                wrecks.get(slot).is_some_and(Option::is_some)
-            });
+        world.flame.lay(
+            &session.field.race,
+            &session.camera(),
+            &seen.craft,
+            |slot| wrecks.get(slot).is_some_and(Option::is_some),
+        );
         world.hit_static.lay(&session.field.race);
         panel::Panel::lay(&mut world.panel, &session.field);
         let flamed = ms((now() - flaming) as f64);

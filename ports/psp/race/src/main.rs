@@ -461,6 +461,7 @@ fn apply_options(session: &mut Session, picture: &mut Picture, options: &Options
     session
         .field
         .set_screen_size(options.graphics.hud_safe_area);
+    session.field.follow_display(&options.display);
     session.field.load_camera(&options.graphics);
     if let Some(sound) = &mut picture.sound {
         sound.set_mix(&options.audio);
@@ -1300,6 +1301,9 @@ fn race(
                 sound.set_mix(volumes);
             }
             sound.follow(pausing.paused());
+        }
+        if let Some(display) = &press.display {
+            session.field.follow_display(display);
         }
         if let Some(graphics) = &press.graphics {
             session.field.set_screen_size(graphics.hud_safe_area);
