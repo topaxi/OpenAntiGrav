@@ -166,9 +166,10 @@ commands revision 3, each with its own fold):
   that is not a folder has no path to match and its track module never loads. This is
   built differently from section 1.1's sketch (a `track.extension` key in the track
   manifest): the binding lives in the mod's manifest and names the track file. The load report
-  says "track module loaded". The session is MODDED as for a rules module: open, an
-  outputs-only module perhaps should not mark a race modded (it changes nothing a replay
-  needs).
+  says "track module loaded". With `simulation = true` the session is MODDED as for a rules module.
+  With `simulation = false` the module is picture-only and marks nothing
+  ([determinism-and-state.md](determinism-and-state.md#picture-only-modules), ADR-0137); Hillside
+  says so.
 - **Three race-wide output commands**, sent on slot 0 like `pickup-roll`, re-sent every tick,
   held by `Extensions` for the view half, cleared each tick, **never hashed** (the unit test
   `output_commands_reach_the_cues_effects_and_hud_and_leave_the_hash_alone` runs them and

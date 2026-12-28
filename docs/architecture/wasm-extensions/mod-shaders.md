@@ -140,6 +140,25 @@ Every one of these is re-sent each tick it should hold.
 The ribbon is `oag_fx_render::mod_shader::ribbon`, straight and facing the eye, not `oag_fx::beam::build`
 or `leach_strip`: those carry a recovered weapon's wobble, trail and state.
 
+## MOD SHADERS
+
+GRAPHICS, `MOD SHADERS`, ON or OFF (`[graphics] mod_shaders`, on by default, applies live). It
+covers every mod shader, not only a track's:
+
+| With it OFF | What shows |
+| --- | --- |
+| A track surface | its own material |
+| A `screen-fill` through a shader, a backdrop included | nothing; never the flat colour in its place |
+| A `draw-beam` through a shader | the flat ribbon in the beam's colour |
+| An effect's emitters that name a shader | nothing: they have no picture of their own |
+| `portal-view` | no secondary view is drawn, since only a shader reads it |
+
+A module's `screen-fill` with no shader, its flat beams and its other draws are the engine's and
+stay. The pipelines are built either way, so switching back needs no rebuild and no program list
+changes. A craft flown through a portal under a backdrop fill is framed as with it on, over no
+fill. Tests: `tests::extension_shaders::with_mod_shaders_off_no_mod_shader_draws`,
+`tests::track_shaders`.
+
 ## A track surface
 
 A mesh of a track file's art names a shader of the mod that holds the track file. It needs no
@@ -152,9 +171,9 @@ module and no `[extension]`: a mod of one track and one `[shaders]` entry is eno
 - **Every way it can fail leaves the material alone**, with one line in the loader report saying
   why: no mod holds the track file, the mod is switched off, `[shaders]` has no such name, the file
   is refused, or the device refuses the pipeline.
-- **There is no off switch for the shaders alone.** Switching the mod off (MODS, ENABLED) takes its
-  tracks out of the CUSTOM list with it (`custom_tracks::Scan::set_mod_files`); the plain
-  materials show only for a track raced by path (`--track-file`).
+- **The player can switch the shaders alone off**: see "MOD SHADERS" below. Switching the mod off
+  (MODS, ENABLED) takes its tracks out of the CUSTOM list with it
+  (`custom_tracks::Scan::set_mod_files`).
 - **It is picture only.** A shader makes no mod race-changing or MODDED, is no part of a network
   room's mod list or of a track mod's content hash, and the race's state hash is the same with it
   drawn, off or broken (`track_shader_ground_truth`,

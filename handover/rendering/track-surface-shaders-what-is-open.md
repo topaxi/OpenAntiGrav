@@ -1,8 +1,8 @@
 ---
-status: blocked-maintainer
+status: measure
 titles: [all]
 updated: 2026-12-28
-summary: "A track file's mod shader surfaces: no switch for the shaders alone, see-through materials refused, Blender field, phones and web untried."
+summary: "A track file's mod shader surfaces: see-through materials refused, Blender field, phones and web untried."
 size: S (50)
 difficulty: medium (50)
 ---
@@ -13,8 +13,6 @@ The rule and its limits: [mod shaders, "A track surface"](../../docs/architectur
 
 ## Open
 
-- **No switch for the shaders alone.** MODS, ENABLED takes the whole mod off, track included. A row
-  of its own is the maintainer's decision.
 - **See-through materials** (`alpha`, `additive`, `unblended`) are left out with a report line.
   Drawing them needs an order against the craft, proved with one in front of and one behind the
   surface.
@@ -24,5 +22,4 @@ The rule and its limits: [mod shaders, "A track surface"](../../docs/architectur
 
 ## Next Steps
 
-1. Put the switch question to the maintainer.
-2. Export a mesh with the field from Blender and load it.
+1. Export a mesh with the field from Blender and load it.

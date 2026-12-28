@@ -405,6 +405,17 @@ fn a_guest_asking_for_no_view_costs_no_extra_scene() {
 }
 
 #[test]
+fn with_mod_shaders_off_no_view_is_drawn_and_it_comes_back() {
+    let Some(gpu) = test_gpu() else { return };
+    let mut race = race(&[portal_view(0, pair(), ViewUpdate::Continuous, 0)]);
+    let scene = scene_for(&gpu, &race);
+    race.set_mod_shaders(false);
+    assert_eq!(frames(&gpu, &scene, &mut race, 3), 0);
+    race.set_mod_shaders(true);
+    assert_eq!(frames(&gpu, &scene, &mut race, 3), 3);
+}
+
+#[test]
 fn a_continuous_view_draws_one_scene_a_frame() {
     let Some(gpu) = test_gpu() else { return };
     let mut race = race(&[portal_view(0, pair(), ViewUpdate::Continuous, 0)]);
