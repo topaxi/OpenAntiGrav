@@ -187,6 +187,7 @@ pub fn frame() -> Vec<String> {
 
 /// Waits for every write, as the program is left.
 pub fn flush() {
+    saving::LEAVING.store(true, Ordering::Relaxed);
     let saver = saver();
     while saver.writing.is_some() || saver.queue.busy() || saver.test.is_some() {
         if let Some((thread, _, _)) = saver.writing {

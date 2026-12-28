@@ -2,6 +2,8 @@
 //! them (`docs/ui/save-notice.md`, "The consoles"). A port owns the thread and the painter; what
 //! is written when, what is said and what is drawn are here.
 
+use core::sync::atomic::{AtomicBool, Ordering};
+
 use oag_hud::sprite::Sheet;
 use oag_records::copies::{self, Card, Slot};
 use oag_title::save_icon::{SaveArt, SaveIcon};
@@ -215,6 +217,7 @@ impl Rigged {
         match self.cut {
             Some((copy, bytes)) => copies::save(
                 &mut Stopping {
+                    over: false,
                     card,
                     copy,
                     bytes,
@@ -228,8 +231,14 @@ impl Rigged {
     }
 }
 
-/// A card that writes a start of one copy and then never returns.
+/// Set as the program is left: a write stopped by `savecut` then ends, with nothing more written,
+/// so the wait for the running write does not last for ever.
+pub static LEAVING: AtomicBool = AtomicBool::new(false);
+
+/// A card that writes a start of one copy and then stands still until the program is left. From
+/// the cut on it takes nothing more.
 struct Stopping<'a, C: Card> {
+    over: bool,
     card: &'a mut C,
     copy: Slot,
     bytes: usize,
@@ -243,19 +252,24 @@ impl<C: Card> Card for Stopping<'_, C> {
     }
 
     fn write(&mut self, which: Slot, bytes: &[u8]) -> bool {
+        if self.over {
+            return false;
+        }
         if which != self.copy {
             return self.card.write(which, bytes);
         }
         self.card
             .write(which, &bytes[..self.bytes.min(bytes.len())]);
+        self.over = true;
         (self.said)("savecut: the copy is cut, the program may be ended now");
-        loop {
-            (self.sleep)(1000);
+        while !LEAVING.load(Ordering::Relaxed) {
+            (self.sleep)(100);
         }
+        false
     }
 
     fn set_aside(&mut self) -> bool {
-        self.card.set_aside()
+        !self.over && self.card.set_aside()
     }
 
     fn name(&self) -> &'static str {
