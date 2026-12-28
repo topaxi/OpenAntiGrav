@@ -144,7 +144,7 @@ pub fn export_entry(
 
 /// `rgba` (top row first) as a compressed PNG at `file`, streamed to the file at the fastest
 /// level: a PS4 circuit's pictures come to gigabytes.
-fn write_png(file: &Path, width: u32, height: u32, rgba: &[u8]) -> anyhow::Result<()> {
+pub(super) fn write_png(file: &Path, width: u32, height: u32, rgba: &[u8]) -> anyhow::Result<()> {
     let mut encoder = png::Encoder::new(
         std::io::BufWriter::new(std::fs::File::create(file)?),
         width,

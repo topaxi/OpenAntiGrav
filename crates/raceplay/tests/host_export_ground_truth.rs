@@ -98,7 +98,7 @@ fn a_track_files_host_rows_each_resolve_to_a_file() {
         .expect("an export");
     let mut hosts = BTreeSet::new();
     for source in &art.textures {
-        if let oag_trackfile::art::TextureSource::Host { entry, name } = source {
+        if let oag_trackfile::art::TextureSource::Host { entry, name, .. } = source {
             hosts.insert((entry.clone(), name.clone()));
         }
     }

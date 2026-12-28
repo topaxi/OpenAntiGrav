@@ -268,6 +268,7 @@ fn a_track_whose_art_borrows_from_a_disc_must_name_its_host() {
     host_texture.textures.push(TextureSource::Host {
         entry: r"Data\Tracks\01_Track.vex".into(),
         name: "a".into(),
+        also: Vec::new(),
     });
     assert!(host_texture.borrows_from_a_disc());
     assert!(!Art::default().borrows_from_a_disc());

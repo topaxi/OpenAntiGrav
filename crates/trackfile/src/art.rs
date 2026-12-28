@@ -253,7 +253,20 @@ pub enum TextureSource {
         entry: String,
         /// The texture node's own name.
         name: String,
+        /// Where else the picture is, tried in order when the first is not on the disc: another
+        /// platform's disc of the same title may keep it in another circuit or under another name.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        also: Vec<HostName>,
     },
+}
+
+/// One texture node of a circuit on the host title's disc.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HostName {
+    /// The circuit's `.vex` entry.
+    pub entry: String,
+    /// The texture node's own name.
+    pub name: String,
 }
 
 /// The track's sun.
@@ -542,7 +555,11 @@ impl Art {
                 TextureSource::Image(file) if file.is_empty() => {
                     return Err(range(&what, "an empty image file name".into()));
                 }
-                TextureSource::Host { entry, name } if entry.is_empty() || name.is_empty() => {
+                TextureSource::Host { entry, name, also }
+                    if entry.is_empty()
+                        || name.is_empty()
+                        || also.iter().any(|h| h.entry.is_empty() || h.name.is_empty()) =>
+                {
                     return Err(range(
                         &what,
                         "a host texture needs an entry and a name".into(),

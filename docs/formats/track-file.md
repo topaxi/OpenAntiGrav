@@ -43,7 +43,7 @@ directory. Raced with `oag-game --track-file <manifest>` (host title's ship, rul
 | `[art.screen]` | `mesh`: the name of the art mesh the running race is shown on ([below](#trackside-cameras-and-a-screen)). |
 | `[[art.effect]]` | A particle effect of the host title in the scenery: `name`, `position`, `up`, optional `bursts` and `light` ([below](#particle-effects-in-the-scenery)). |
 | `[[art.section]]` | The visibility table: `id`, `min`, `max`, `sees` ([below](#what-can-be-seen-from-where)). |
-| `[[art.texture]]` | Exactly one of `image = "file.png"` (the author's picture beside the manifest; the only form a committed fixture may use) or `host = { entry = "...", name = "..." }` (a `Texture` node of a circuit on the host title's disc, by its runtime asset path, or by file name alone when `name` has no directory). |
+| `[[art.texture]]` | Exactly one of `image = "file.png"` (the author's picture beside the manifest; the only form a committed fixture may use) or `host = { entry = "...", name = "..." }` (a `Texture` node of a circuit on the host title's disc, by its runtime asset path, or by file name alone when `name` has no directory). `host` takes an optional `also = [{ entry = "...", name = "..." }, ...]`: where else the picture is, tried in order ([below](#another-platforms-disc)). |
 
 No simulation float is in the manifest: a decimal float is an `f64` round trip. The art's
 numbers are render-side only, so they are TOML floats (an integer reads too). `[props]`,
@@ -260,7 +260,7 @@ draws:
 | --- | --- |
 | Art meshes | One draw each, vertices in file order, in the draw list its blend class names, each list ordered by `oag_layer` and then file order (a stable sort, `Model::sort_by_layer`), as the Pulse/Pure track model (`oag_mesh::mesh::Model`) is built. `oag_alpha_ref` is the draw's own alpha-test reference (`DrawCall::alpha_test_ref`, per draw as on the disc). A mesh whose texture does not resolve is **not drawn**, and the report counts it; if no mesh draws (a Pulse export raced on a Pure host), the collision is drawn flat-shaded. The model sphere (far plane, framing) is never smaller than the collision's. With `[art] draw_collision = true` the flat-shaded collision is drawn too, merged under the art into one model (`foreign::art::under_collision`, `oag_mesh::mesh::merge`), and the report says so: for a track whose art does not cover the road. |
 | Pad plates | A mesh tagged `oag_pad` is drawn in the host's pad model of that kind (`Loaded::pad_model`, `weapon_pad_model`) instead of the track model, built the same way, so the disc's rule applies: a weapon plate is decoded in every mode and drawn only where the mode has weapons (`Scene::new`; the report says `drawing the track file's weapon pad plates` or `decoded but not drawing (weapons off in this mode)`). Visual only: what a pad does is `oag/pads/*`. A plate an animation moves is refused. **Which pad a plate shows** is `oag_pad_index`: a weapon plate whose pad the race leaves out ([Pads per race mode](#pads-per-race-mode), or 2048's sets) is not drawn, and every speed plate is hidden when speed pads are off. A weapon plate with no index stays drawn and the report says so when a pad is off. A disc export writes no index (checked: a Pulse or Pure circuit's pads have no class, so none is ever disarmed). Host-placed pads sit on the armed volumes only. A disc export writes each circuit's own plates (`mesh::build_pads`, `build_weapon_pads`) tagged, over the same texture rows. **The host's own pad art (2026-10-29, `foreign::art::host_pads`)**: a kind whose plates carry no texture (the add-on's `Place Pad Plates` with no material, which are coloured quads) or that has volumes and no plate at all takes the donor circuit's first pad of that kind (`mesh::build_pads_placed`, `build_weapon_pads_placed`) drawn once on each volume's frame, lifted 0.3 along its up (chosen, not measured: the add-on's default plate lift): the disc's texture, texture coordinates, blend and layer (no texture animation: [pads do not animate](pads.md#a-pads-texture-does-not-animate)), one `node_vertex_ranges` entry per volume so the weapon pads' colour cycle runs. The donor is the first circuit the art names (a host texture, then its sky), else the title's default circuit. A textured plate (a disc export's) stands untouched. A donor with more than one distinct pad payload of the kind (Pure's `01_Vineta_K` has 3 speed pads) draws its first node's and the report says so. A donor that authors none, will not read, or keeps its pads in a `.rcsmodel` draws nothing and the report names why. Pulse PSP and PS2 and Pure: **ported** (equal to the circuit's own first pad on every circuit of the image, `trackfile_ground_truth`); HD, 2048, Omega: **checked, applies, not wired** (their pads are baked in world space in the `.rcsmodel`, `mesh::rcs::pads`, so there is no pad-local template to place). |
-| Textures | `image`: the PNG beside the manifest. `host`: the named node of that circuit, decoded as the race loader decodes it (the PS2's external texture set included). A miss is named by entry and name; nothing stands in. Rows no mesh or flare names are not resolved. |
+| Textures | `image`: the PNG beside the manifest. `host`: the named node of that circuit, decoded as the race loader decodes it (the PS2's external texture set included). A picture the disc in the drive keeps elsewhere is looked for ([below](#another-platforms-disc)). A miss is named by entry and name; nothing stands in. Rows no mesh or flare names are not resolved. |
 | Sky | The named circuit's `Skycube`, through the disc circuit's own sky path. |
 | Colours | `COLOR_0` is converted once, by sRGB's piecewise curve, to the gamma bytes the renderer draws (`byte / 255`), **rounded** to the nearest byte (chosen, not measured: the curve's last-bit error would drop an exact byte a step). Alpha is on no curve and is quantised the same way. A mesh with `oag_lit` set takes no byte grid: its colour is no PSP vertex colour (the `.vex` path gives such a vertex an invented grey no byte spells), so it is the curve's gamma float. All of it is `oag_raceplay::foreign::art::colour`, render-side: `oag-trackfile` stores the linear numbers untouched and does no `powf` (`check-determinism`). |
 | Sun | Its direction is the `mapped` shadow tier's when `shadows` is set; otherwise that tier keeps the host title's axis. |
@@ -281,6 +281,37 @@ title's own axis. The pad plates travel too (since 2026-10-29, `oag_pad`).
 A race on a track file therefore has no start gantry and counts down on the HUD
 ([start-gantry.md](../rendering/start-gantry.md#a-start-with-no-gantry-2026-12-11));
 there is no field for it.
+
+## Another platform's disc
+
+A title's discs do not all keep a picture in the same place, so a track made with one can miss
+pictures on another. Pulse on the PSP and on the PS2 is the measured pair: of 158 pictures one
+track borrows from eight PSP circuits, the PS2 disc has 120 where the file says, 8 of the rest
+elsewhere, and does not have the other 30. A `host` row is looked up in this order
+(`oag_raceplay::foreign::art`, `host_lookup.rs`):
+
+1. The circuit and name it spells. The build root the PS2 disc's names carry (`Wipeout PSP\PS2\`)
+   does not count.
+2. Each place in its `also` list, in the list's order. This is the author's choice, so it may name
+   another picture that fits as well as the same one.
+3. The same asset path, spaces aside (`Dark Track Textures` is the PS2's `DarkTrackTextures`), in
+   that circuit and then in every other circuit the file names, in file order. A `name` without a
+   directory is not looked for: two circuits use one file name for two pictures.
+
+What no rule finds draws nothing, and the report names it. The report also counts what the third
+rule found. The lookup changes nothing on the disc a track was made with, where the first rule
+answers every row. It is a matter of the picture alone: two players of one race may see different
+pictures.
+
+HD, 2048 and Omega: **checked, applies**: the first two rules are the same code. The third has
+nothing to do there, because their pictures are files with one path for every circuit.
+
+`just suggest-host-textures` ranks what the other disc has for each missing picture and writes the
+`also` lists to choose from ([blender.md](../tools/blender.md#another-platforms-disc)).
+
+Proof: `host_lookup_ground_truth` (both Pulse discs: every row found where the file says on the
+PSP; on the PS2 one through `also`, one in another circuit, one with its folder spelled without
+spaces, one missing).
 
 ## Trackside cameras and a screen
 
