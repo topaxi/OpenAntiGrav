@@ -2,11 +2,11 @@
 //! at the start, written on a thread of its own when a race ends
 //! (`docs/architecture/persistence.md`, "A port's records file").
 
-use std::thread::JoinHandle;
-
 use n3ds_drive::field::Field;
 use n3ds_drive::records::Records;
-use oag_records::Store;
+use n3ds_drive::saving::File;
+
+use crate::saver;
 use oag_records::copies::{self, Card, Slot};
 
 /// One two-copy file of the port's folder on the card.
@@ -31,7 +31,7 @@ macro_rules! sd {
     };
 }
 
-const RECORDS: Sd = sd!("records", records_file);
+pub const RECORDS: Sd = sd!("records", records_file);
 /// Where a test run files what its autopilot flies, apart from the player's.
 const TEST_RECORDS: Sd = sd!("testrecords", records_file);
 const SAVE_TEST: Sd = sd!("savetest", records_file);
@@ -95,12 +95,10 @@ pub fn save_test() -> String {
     }
 }
 
-/// The records of this run and the thread writing them.
+/// The records of this run.
 pub struct Keeper {
     /// `None` in a test build, which neither reads nor writes.
     records: Option<Records>,
-    card: Sd,
-    writer: Option<JoinHandle<Vec<String>>>,
 }
 
 impl Keeper {
@@ -108,20 +106,15 @@ impl Keeper {
     /// test build read and write a file of its own. The lines to log come with it.
     pub fn open(testing: bool, test_file: bool) -> (Self, Vec<String>) {
         let card = if test_file { TEST_RECORDS } else { RECORDS };
+        saver::open(card);
         let (records, lines) = if testing && !test_file {
             (None, Vec::new())
         } else {
-            let (records, lines) = Records::open(&mut { card });
+            let (records, lines) =
+                Records::open_or(saver::latest(File::Records), &mut { card });
             (Some(records), lines)
         };
-        (
-            Self {
-                records,
-                card,
-                writer: None,
-            },
-            lines,
-        )
+        (Self { records }, lines)
     }
 
     /// Gives the race's HUD the player's best to chase.
@@ -138,58 +131,29 @@ impl Keeper {
             .map_or_else(Default::default, |records| records.store().clone())
     }
 
-    /// Lets `change` write on the records and writes the card, off any race.
-    pub fn change(&mut self, change: impl FnOnce(&mut oag_records::Store)) -> Vec<String> {
-        let Some(text) = self
-            .records
-            .as_mut()
-            .and_then(|records| records.edit(change))
-        else {
-            return Vec::new();
+    /// Lets `change` write on the records and hands the text to the writing thread, off any
+    /// race.
+    pub fn change(&mut self, change: impl FnOnce(&mut oag_records::Store)) {
+        let Some(records) = &mut self.records else {
+            return;
         };
-        let mut lines = self.settle();
-        match copies::save(&mut { self.card }, &text) {
-            Ok(written) => lines.extend(written),
-            Err(why) => lines.push(format!("records not written: {why}")),
+        match records.edit(change) {
+            Some(text) => saver::push(File::Records, text),
+            None if records.locked() => saver::lost(File::Records),
+            None => {}
         }
-        lines
     }
 
-    /// Files the race, once, and writes the card off this thread. The lines of the write
-    /// before this one.
-    pub fn file(&mut self, field: &mut Field) -> Vec<String> {
-        let Some(text) = self
-            .records
-            .as_mut()
-            .and_then(|records| records.file(field))
-        else {
-            return Vec::new();
+    /// Files the race, once, and hands the card's text to the writing thread.
+    pub fn file(&mut self, field: &mut Field) {
+        let Some(records) = &mut self.records else {
+            return;
         };
-        let lines = self.settle();
-        let mut card = self.card;
-        self.writer = Some(std::thread::spawn(move || {
-            let started = std::time::Instant::now();
-            match copies::save(&mut card, &text) {
-                Ok(mut lines) => {
-                    let took = started.elapsed().as_millis();
-                    lines.push(format!("records written in {took} ms"));
-                    lines
-                }
-                Err(why) => vec![format!("records not written: {why}")],
-            }
-        }));
-        lines
-    }
-
-    /// Waits for a write that is still going; its lines.
-    pub fn settle(&mut self) -> Vec<String> {
-        self.writer
-            .take()
-            .map(|writer| {
-                writer
-                    .join()
-                    .unwrap_or_else(|_| vec!["records not written".into()])
-            })
-            .unwrap_or_default()
+        let first = records.owes(field);
+        match records.file(field) {
+            Some(text) => saver::push(File::Records, text),
+            None if first && records.locked() => saver::lost(File::Records),
+            None => {}
+        }
     }
 }

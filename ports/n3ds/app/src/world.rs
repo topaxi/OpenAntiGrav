@@ -307,6 +307,7 @@ impl World {
                     pages.draw(screen);
                 }
                 ship.draw(screen);
+                crate::saver::draw(screen);
             }
             return;
         }
@@ -408,6 +409,7 @@ impl World {
                 {
                     pages.draw(screen);
                 }
+                crate::saver::draw(screen);
             });
             recorded = (!self.twice).then_some(span);
         }

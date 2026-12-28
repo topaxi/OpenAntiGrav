@@ -308,6 +308,42 @@ pub fn stick(
     }
 }
 
+/// The file in the player's folder that holds the stick as the converter read it.
+pub const STICK_FILE: &str = "save-icon.bin";
+
+/// The stick as [`STICK_FILE`] holds it: width, height, then the pixels.
+#[must_use]
+pub fn pack_stick((rgba, width, height): &(Vec<u8>, u32, u32)) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(8 + rgba.len());
+    bytes.extend_from_slice(&width.to_le_bytes());
+    bytes.extend_from_slice(&height.to_le_bytes());
+    bytes.extend_from_slice(rgba);
+    bytes
+}
+
+/// The stick out of [`STICK_FILE`]'s bytes.
+///
+/// # Errors
+///
+/// The bytes are not a picture of the size they name.
+pub fn unpack_stick(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
+    let number = |at: usize| {
+        bytes
+            .get(at..at + 4)
+            .and_then(|four| four.try_into().ok())
+            .map(u32::from_le_bytes)
+    };
+    let (Some(width), Some(height)) = (number(0), number(4)) else {
+        return Err(format!("{STICK_FILE} is cut short"));
+    };
+    let rgba = &bytes[8..];
+    let pixels = u64::from(width) * u64::from(height);
+    if pixels == 0 || pixels * 4 != rgba.len() as u64 {
+        return Err(format!("{STICK_FILE} is not a {width}x{height} picture"));
+    }
+    Ok((rgba.to_vec(), width, height))
+}
+
 /// The boxes of a page's footer text, which the failure line keeps off: every row of `list`
 /// low enough to be one, as wide as the screen.
 #[must_use]

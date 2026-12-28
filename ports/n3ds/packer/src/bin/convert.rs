@@ -469,6 +469,19 @@ fn main() -> Result<()> {
                 .map_err(|e| anyhow!("the disc's results pages: {e}"))?;
         }
     }
+    // The save icon, untinted, for the console to tint: Pure's lives in the program the
+    // folder does not hold.
+    let mut icon_lines = Vec::new();
+    match n3ds_drive::saving::stick(&mut disc.archives, title, &mut icon_lines) {
+        Ok(picture) => std::fs::write(
+            out.join(n3ds_drive::saving::STICK_FILE),
+            n3ds_drive::saving::pack_stick(&picture),
+        )?,
+        Err(why) => println!("no save icon: {why}"),
+    }
+    for line in icon_lines {
+        println!("{line}");
+    }
     // The RACE page's locks read on the console what they read here.
     if let (_, Some(unread)) = n3ds_drive::locks::Locks::read(image, title) {
         println!("{unread}");

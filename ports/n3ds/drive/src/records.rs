@@ -157,6 +157,12 @@ impl Records {
         self.store.to_text().ok()
     }
 
+    /// Whether [`Records::file`] has yet to file `field`'s race.
+    #[must_use]
+    pub fn owes(&self, field: &Field) -> bool {
+        !field.filing.filed && !field.filing.unattended
+    }
+
     /// Files `field`'s race, once: called at its finish and where the player leaves it. The
     /// text to write to the card, `None` with nothing to write.
     pub fn file(&mut self, field: &mut Field) -> Option<String> {

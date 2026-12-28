@@ -174,6 +174,12 @@ impl Pages {
         self.lay_slot(self.next, space.size, &list, &faces);
     }
 
+    /// [`Self::lay_slot`] into the buffers the last picture is not reading.
+    pub fn lay_next(&mut self, grid: (f32, f32), list: &[Draw], faces: &Faces<'_>) {
+        self.next = 1 - self.next;
+        self.lay_slot(self.next, grid, list, faces);
+    }
+
     /// Lays `list`, on `grid`, set in `faces`, into the buffers of `slot`.
     pub fn lay_slot(&mut self, slot: usize, grid: (f32, f32), list: &[Draw], faces: &Faces<'_>) {
         let fit = Fit::of(grid, (400.0, 240.0));
@@ -282,6 +288,7 @@ pub fn draw_alone(
         if let Some(ship) = &mut ship {
             ship.draw(screen);
         }
+        crate::saver::draw(screen);
     }
 }
 

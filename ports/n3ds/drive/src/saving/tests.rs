@@ -168,6 +168,15 @@ fn the_footer_is_the_pages_low_text() {
     );
 }
 
+#[test]
+fn the_converters_stick_comes_back_and_a_cut_one_is_refused() {
+    let picture = (vec![7; 4 * 3 * 4], 4, 3);
+    let bytes = pack_stick(&picture);
+    assert_eq!(unpack_stick(&bytes), Ok(picture));
+    assert!(unpack_stick(&bytes[..bytes.len() - 1]).is_err());
+    assert!(unpack_stick(&bytes[..5]).is_err());
+}
+
 /// A read while a write has not ended gives what the card is about to hold.
 #[test]
 fn records_held_for_the_writing_thread_are_read_before_the_cards() {

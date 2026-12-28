@@ -132,9 +132,25 @@ plain ELF on both pressings, `EBOOT.BIN` is encrypted. We read its palette and t
 2638352 (EU) or 2664976 (USA), 2112 bytes, and use them only when their CRC-32 matches
 ([ADR-0136](../architecture/adr/0136-pictures-inside-a-program-are-read-from-the-players-disc.md)).
 
+## The consoles
+
+The PSP and the 3DS write off the frame thread, one file at a time
+(`n3ds_drive::saving::Queue`), and draw the same model on a second notice list above the menu,
+race or results page. The icon is Pulse's or Pure's stick as the PSP draws it, at its place in
+480x272 (the 3DS's 400x240 top screen fits that grid). The PSP reads it from the disc; the 3DS
+converter writes it to `save-icon.bin` in the player's folder, and a folder converted before that
+draws our own icon and logs one line.
+
+A failed save reads `SAVE FAILED` in a race and asks on the menus, as above; the console
+settings and records files are the two sources. Both keep two sealed copies
+([persistence.md](../architecture/persistence.md), "A port's records file"), so a full card or a
+cut write leaves a whole file to load.
+
+Checked on PPSSPP and Azahar only. The real consoles are untried.
+
 ## Testing a slow or failing save
 
-A debug build reads three variables; a release build ignores them.
+A debug desktop build reads three variables; a release build ignores them.
 
 | Variable | Effect |
 | --- | --- |
@@ -142,11 +158,18 @@ A debug build reads three variables; a release build ignores them.
 | `OAG_TEST_SAVE_DELAY_MS=900` | Every writer waits before it writes |
 | `OAG_TEST_SAVE_STUCK=records` | The source reads as being written for good |
 
+A console takes words instead: the PSP from `quick.txt`, the 3DS from a file named `save` in the
+RomFS root.
+
+| Word | Effect |
+| --- | --- |
+| `saveslow=<ms>` | Each write waits that long first |
+| `savefail`, `savefail=records`, `savefail=settings` | The next such write fails, once |
+| `savecut=main:<bytes>`, `savecut=new:<bytes>` | That much of that copy is written and the writing thread stops for good, to end the program inside a save |
+
 ## Open
 
 - The retry of a pilot file, of KEEP and of the race music's place has no test.
-- A console build draws the icon and the line with `save_notice::icon_rect`, `bounds` and `draw`;
-  none does yet.
 - Whether an ordinary HD/Fury save draws its icon, and where: a run of the original under RPCS3
   reached no screen while its shader cache compiled. To settle it, copy the shader cache of an
   earlier HD run into a fresh profile, change an option, leave the page and grab the frames; about
