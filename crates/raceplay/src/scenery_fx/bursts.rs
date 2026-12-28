@@ -16,10 +16,12 @@ pub struct Setup {
     pub directionals: Option<usize>,
 }
 
-/// The effects and which of them play now.
+/// The effects, which of them play now, and the pool they play in: their own, for they draw in a
+/// pass of their own.
 #[derive(Debug, Clone)]
-pub(super) struct Bursts {
+pub struct Bursts {
     setup: Setup,
+    stage: psys::Stage,
     playing: Vec<Option<psys::Playing>>,
 }
 
@@ -31,13 +33,38 @@ impl Bursts {
     pub(super) fn new(setup: Setup) -> Self {
         Self {
             playing: vec![None; setup.effects.len()],
+            stage: psys::Stage::new(),
             setup,
         }
     }
 
-    /// Starts and ends the bursts due at `seconds`. What an ended burst has already thrown
-    /// falls on.
-    pub(super) fn step(&mut self, stage: &mut psys::Stage, effects: &psys::Library, seconds: f32) {
+    /// Whether the track places any.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.setup.effects.is_empty()
+    }
+
+    /// The pool, for the renderer and for tests.
+    #[must_use]
+    pub fn stage(&self) -> &psys::Stage {
+        &self.stage
+    }
+
+    /// [`psys::Stage::hold_still`] on the pool.
+    pub(super) fn hold_still(&mut self) {
+        self.stage.hold_still();
+    }
+
+    /// Starts and ends the bursts due at `seconds` and runs the pool one step. What an ended
+    /// burst has already thrown falls on.
+    pub(super) fn step(
+        &mut self,
+        effects: &psys::Library,
+        dt: f32,
+        seconds: f32,
+        rng: &mut oag_core::Rng,
+    ) {
+        let stage = &mut self.stage;
         for (placed, playing) in self.setup.effects.iter().zip(&mut self.playing) {
             match (plays(placed, seconds), *playing) {
                 (true, None) => {
@@ -56,6 +83,7 @@ impl Bursts {
                 _ => {}
             }
         }
+        stage.advance(dt, rng);
     }
 
     /// The light of the burst that plays at `seconds`, as the hull's rig takes a placed one.

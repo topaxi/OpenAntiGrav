@@ -117,6 +117,46 @@ impl Race {
         }
     }
 
+    /// Every live particle of the effects a track file places.
+    pub fn extend_burst_vertices(
+        &self,
+        additive: &mut Vec<oag_mesh::mesh::GpuVertex>,
+        alpha_over: &mut Vec<oag_mesh::mesh::GpuVertex>,
+        right: Vec3,
+        up: Vec3,
+    ) {
+        self.view.scenery_fx.bursts().stage().extend_vertices(
+            additive,
+            alpha_over,
+            right,
+            up,
+            self.near_cull(),
+        );
+    }
+
+    /// The same as one view draws them; `None` with nothing alive.
+    pub(crate) fn burst_placement(
+        &self,
+        projection: oag_core::math::Mat4,
+        viewport: (f32, f32, f32, f32),
+    ) -> Option<oag_fx_render::psys::soft::Placement> {
+        let camera = self.view.camera_frame(&self.core);
+        let mut placement = oag_fx_render::psys::soft::Placement {
+            view_projection: (projection * self.view.view(&self.core)).to_cols_array_2d(),
+            depth_offset: projection.w_axis.z,
+            draw_alpha: self.view.draw_alpha(),
+            viewport,
+            ..Default::default()
+        };
+        self.extend_burst_vertices(
+            &mut placement.additive,
+            &mut placement.alpha_over,
+            camera.right,
+            camera.up,
+        );
+        (!placement.is_empty()).then_some(placement)
+    }
+
     /// The stage's additive geometry that draws before the alpha-over layer
     /// (`oag_fx::psys::EmitterSpec::under_alpha`), with the guard band
     /// [`Self::extend_stage_vertices`] uses.

@@ -176,8 +176,8 @@ impl SceneryFx {
                 }
             }
         }
-        self.bursts.step(&mut self.stage, effects, seconds);
         self.stage.advance(dt, &mut self.rng);
+        self.bursts.step(effects, dt, seconds, &mut self.rng);
     }
 
     /// The light a track file's burst throws at `seconds`, while one plays.
@@ -262,12 +262,19 @@ impl SceneryFx {
     /// [`psys::Stage::hold_still`] on the pool, at the start of a tick path.
     pub fn hold_still(&mut self) {
         self.stage.hold_still();
+        self.bursts.hold_still();
     }
 
     /// The pool, for the renderer and for tests.
     #[must_use]
     pub fn stage(&self) -> &psys::Stage {
         &self.stage
+    }
+
+    /// The effects a track file places.
+    #[must_use]
+    pub fn bursts(&self) -> &bursts::Bursts {
+        &self.bursts
     }
 
     /// The placements this race carries.

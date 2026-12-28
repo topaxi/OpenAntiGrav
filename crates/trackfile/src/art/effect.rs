@@ -7,9 +7,10 @@ use serde::{Deserialize, Serialize};
 use super::{Art, finite, unit};
 use crate::Error;
 
-/// The most bursts that may begin within any one second: more is a flicker that can hurt a
-/// player sensitive to it, so a file that asks for it is refused.
-pub const MAX_STARTS_PER_SECOND: usize = 3;
+/// The most bursts that may begin within any one second. More than three flashes in a second can
+/// hurt a player sensitive to them, and an effect may flare twice in one burst, so two bursts in
+/// a second could already pass that. A file that asks for more is refused.
+pub const MAX_STARTS_PER_SECOND: usize = 1;
 
 /// One placed effect.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -100,7 +101,7 @@ pub(super) fn validate(art: &Art) -> Result<(), Error> {
             }
             if let Some(start) = crowded(bursts) {
                 return refuse(format!(
-                    "more than {MAX_STARTS_PER_SECOND} bursts begin within a second from {start} s"
+                    "more than {MAX_STARTS_PER_SECOND} burst begins within a second from {start} s"
                 ));
             }
         }
@@ -162,17 +163,21 @@ mod tests {
     }
 
     #[test]
-    fn a_fourth_flash_within_a_second_is_refused() {
-        let four = [[0.0, 0.1], [0.3, 0.1], [0.6, 0.1], [0.9, 0.1]];
-        assert!(validate(&art(4.0, &four)).is_err());
-        assert!(validate(&art(4.0, &four[..3])).is_ok());
+    fn a_second_burst_within_a_second_is_refused() {
+        let why = validate(&art(4.0, &[[0.5, 0.1], [1.4, 0.1]])).unwrap_err();
+        assert!(
+            why.to_string()
+                .contains("more than 1 burst begins within a second from 0.5 s"),
+            "{why}"
+        );
+        assert!(validate(&art(4.0, &[[0.5, 0.1], [1.5, 0.1]])).is_ok());
     }
 
     #[test]
     fn the_count_runs_on_from_one_round_into_the_next() {
-        // Two at the end of a round and two at the start of the next.
-        let at = [[0.0, 0.1], [0.2, 0.1], [3.6, 0.1], [3.8, 0.1]];
-        assert!(validate(&art(4.0, &at)).is_err());
+        // One at the end of a round and one at the start of the next.
+        assert!(validate(&art(4.0, &[[0.0, 0.1], [3.2, 0.1]])).is_err());
+        assert!(validate(&art(4.0, &[[0.0, 0.1], [3.0, 0.1]])).is_ok());
         assert!(validate(&art(1.0, &[[0.0, 0.1]])).is_ok());
         assert!(validate(&art(0.3, &[[0.0, 0.1]])).is_err());
     }

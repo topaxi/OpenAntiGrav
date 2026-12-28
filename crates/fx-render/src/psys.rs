@@ -10,6 +10,7 @@ use oag_mesh::mesh::Blend;
 use oag_mesh::mesh::GpuVertex;
 
 mod distort;
+pub mod soft;
 
 /// A mod shader's surface (`mod_shader.wesl`'s `SurfaceVertex`): the vertices a particle
 /// pipeline draws, read by a stage that wants position, colour, texcoord and the tick move.
@@ -79,6 +80,8 @@ pub struct Pipeline {
     uniforms: wgpu::Buffer,
     /// The [`Sheet`]'s texels on the GPU, transparent until the first sync.
     sheet: wgpu::Texture,
+    sampler: wgpu::Sampler,
+    lod_bias: f32,
     /// [`Sheet::generation`] of what [`Self::sheet`] holds.
     sheet_generation: Option<u64>,
     /// Vertices actually uploaded by the last [`Pipeline::upload`].
@@ -290,6 +293,8 @@ impl Pipeline {
             cockpit_hit,
             uniforms,
             sheet,
+            sampler,
+            lod_bias,
             sheet_generation: None,
             underlay_count: 0,
             additive_count: 0,
@@ -449,6 +454,21 @@ impl Pipeline {
             size,
             viewport,
         )
+    }
+
+    /// Pipelines over this one's sheet that draw after the scene, against its depth: [`soft`].
+    /// `sample_count` is the depth's; the scene target they draw into is resolved.
+    #[must_use]
+    pub fn soft(
+        &self,
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        store: oag_display::scene_store::SceneStore,
+        sample_count: u32,
+    ) -> soft::Pipeline {
+        let sheet = self.sheet.create_view(&Default::default());
+        let sheet = (sheet, self.sampler.clone());
+        soft::Pipeline::new(device, format, store, sample_count, self.lod_bias, sheet)
     }
 
     /// Whether another pass adds to this frame's offsets: [`Self::encode_distort`] then returns

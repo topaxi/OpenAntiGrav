@@ -269,9 +269,12 @@ impl Scene {
                 // of every post pass and the HUD.
                 FinishPass::OverScene => {
                     // Asked before they encode, which takes the flare.
-                    finished.encoded |=
-                        self.lens_flare_placed() || self.sun_flare_placed() || self.wakes_placed();
+                    finished.encoded |= self.lens_flare_placed()
+                        || self.sun_flare_placed()
+                        || self.wakes_placed()
+                        || self.bursts_placed();
                     self.encode_wakes(over);
+                    self.encode_bursts(over);
                     self.encode_lens_flare(over);
                     self.encode_sun_flare(over);
                     note_recorded(PassKind::OverScene);
@@ -500,6 +503,9 @@ impl Scene {
         self.history().blur_lens.set(blur_lens);
         self.place_lens_flare(race, projection, viewport);
         self.place_wakes(race, projection, viewport);
+        if portal.is_none() {
+            self.place_bursts(race, projection, viewport);
+        }
         self.place_shockwaves(race, projection);
         let frustum = cull.then(|| Frustum::from_view_projection(view_projection));
         self.write_spots_in_view(uploads, view_projection);
@@ -1130,6 +1136,10 @@ impl Scene {
             race.view.draw_alpha(),
         );
         oag_gpu::perfprobe::mark("exhaust-upload");
+        if portal.is_some() {
+            // Such a view has no pass over its scene, so these draw with its other particles.
+            race.extend_burst_vertices(additive, alpha, right, up);
+        }
         self.upload_particles(race, queue, &vp, right, up, additive, alpha);
         self.upload_mist(race, queue, 1.0 / projection.y_axis.y);
         self.upload_cannon_quads(queue, &vp, cannon_bolt, cannon_flash);

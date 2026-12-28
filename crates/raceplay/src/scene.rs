@@ -16,6 +16,7 @@ pub(crate) mod behind_glass;
 mod big_screen;
 mod bloom;
 mod boost_flare;
+mod bursts;
 mod clouds;
 mod craft_cull;
 mod detonator_look;
@@ -343,6 +344,8 @@ pub struct Scene {
     sun_flare: std::cell::RefCell<Option<oag_fx_render::sun_flare::Pipeline>>,
     /// The wakes of 2048's own craft, where the race lays any ([`Self::attach_wakes`]).
     wakes: std::cell::RefCell<Option<oag_fx_render::exhaust::wake::Pipeline>>,
+    /// The effects a track file places, where it does ([`Self::attach_bursts`]).
+    bursts: std::cell::RefCell<Option<oag_fx_render::psys::soft::Pipeline>>,
     /// The LeachBeam's own ribbon, `None` on an undecoded texture - see `beam`.
     beam: Option<std::cell::RefCell<oag_fx_render::beam::Pipeline>>,
     /// The magstrip arc wake and the Rocket smoke, each `None` where it is not built.
@@ -1430,6 +1433,7 @@ impl Scene {
             lens_flare: std::cell::RefCell::new(None),
             sun_flare: std::cell::RefCell::new(None),
             wakes: std::cell::RefCell::new(None),
+            bursts: std::cell::RefCell::new(None),
             beam,
             ribbons,
             sparks,
