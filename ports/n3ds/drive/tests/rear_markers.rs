@@ -1,6 +1,6 @@
 //! The look-back markers as a console's HUD draws them, on the disc's own data.
 
-use n3ds_drive::field::Field;
+use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::painter::Fit;
 use oag_core::math::Vec3;
 use oag_gameplay::InputSnapshot;
@@ -80,9 +80,13 @@ fn brackets(frame: &Frame) -> Vec<[f32; 4]> {
 }
 
 fn load() -> Option<Field> {
-    let image = oag_testdata::image("pulse-psp-eu.chd")?;
+    load_from("pulse-psp-eu.chd", &Choice::default())
+}
+
+fn load_from(disc: &str, choice: &Choice) -> Option<Field> {
+    let image = oag_testdata::image(disc)?;
     let source = image.to_str().expect("a path");
-    let mut field = Field::load(source, &Default::default()).expect("loads");
+    let mut field = Field::load(source, choice).expect("loads");
     field.follow_display(&Display::default());
     Some(field)
 }
@@ -167,4 +171,29 @@ fn a_consoles_look_back_with_nobody_behind_draws_nothing() {
         !frame_of(&field).sprites.is_empty(),
         "the HUD never came back"
     );
+}
+
+/// Red if either console title stops drawing the empty pickup slot under an armed rival: Pulse's
+/// sprite, and the white mask of Pure's grid.
+#[test]
+#[ignore = "needs the Pulse and Pure PSP disc images"]
+fn a_consoles_look_back_shows_that_a_craft_behind_is_armed() {
+    let pure = Choice {
+        track: r"Data\Environments\03_Modesto_Heights\track.vex".to_owned(),
+        ..Choice::default()
+    };
+    for (disc, choice) in [
+        ("pulse-psp-eu.chd", Choice::default()),
+        ("pure-psp-eu.chd", pure),
+    ] {
+        let Some(mut field) = load_from(disc, &choice) else {
+            return;
+        };
+        let (other, _) = looking_back(&mut field, Some(20.0)).expect("an opponent");
+        let unarmed = frame_of(&field).sprites.len();
+        field.race.core.sim.world.ships[other].pickup.weapon =
+            Some(oag_tables::weapons::Weapon::ALL[0]);
+        let armed = frame_of(&field).sprites.len();
+        assert_eq!(armed, unarmed + 1, "{disc}");
+    }
 }
