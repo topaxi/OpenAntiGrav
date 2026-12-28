@@ -38,6 +38,7 @@ mod lifetime_once;
 mod load_trace;
 mod mod_fallback_switch;
 mod mod_list;
+#[cfg(unix)]
 mod mod_shaders;
 mod music;
 mod own_circuit;
