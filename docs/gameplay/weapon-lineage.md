@@ -106,6 +106,7 @@ Values: a path is the exact string in the source; `set` is `Some(..)` (or
 | `weapons.quake_hit` | `WaveHeight` - measured | `WaveHeightEyeLevel` - inherited | `WaveRise` - measured | `WaveRise` - measured | `WaveRise` - measured |
 | `weapons.autopilot_absorb_cancels` | `set` - measured | `none` - measured | `set` - measured | `set` - measured | `set` - inherited |
 | `weapons.cannon_absorb_by_magazine` | `none` - chosen | `none` - chosen | `none` - chosen | `set` - measured | `set` - measured |
+| `weapons.cannon_release_zeroes_clock` | `none` - measured | `none` - inherited | `set` - measured | `set` - measured | `set` - measured |
 | `weapons.autopilot_pad_grants` | `none` - measured | `none` - inherited | `none` - inherited | `none` - inherited | `none` - inherited |
 | `weapons.pads_stamp_in_eliminator` | `set` - measured | `set` - inherited | `none` - measured | `none` - measured | `none` - measured |
 | `weapons.launch_normal_is_track_up` | `set` - measured | `none` - measured | `set` - measured | `set` - measured | `set` - measured |
