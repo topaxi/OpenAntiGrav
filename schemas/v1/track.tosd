@@ -377,8 +377,8 @@ type = "types.glow"
 optional = true
 
 # A round of `every` seconds on the race clock, and the start and length of each burst in it.
-# The reader refuses bursts that overlap or leave the round, and more than three that begin
-# within any one second.
+# The reader refuses bursts that overlap or leave the round, and a second one that
+# begins within a second of another.
 [types.bursts]
 type = "table"
 
