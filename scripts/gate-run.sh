@@ -19,6 +19,10 @@
 #   scope of idle CPU weight, because `nice` says nothing between two terminals' cgroups. A prebuild whose
 #   clippy step fails ends the wait too, if the tree is still the one it saw. Neither
 #   removes a check from the locked run, which judges the tree as it is then.
+# - The first red check that is not a test ends the locked run: `just` would let the other
+#   recipes, the tests among them, run to their end first (`scripts/gate-shell.sh`). The
+#   exit code is that check's, and the last lines say whether the tests were cut short.
+#   `OAG_GATE_KEEP_GOING=1` lets everything finish.
 # - Every run appends a row to `$HOME/.cache/oag/gate-times.tsv`: when, who (the
 #   worktree), the recipe, seconds waited, seconds held, prebuild state, exit code and
 #   the load average at the start of the hold, and the failed recipes (comma separated,
@@ -123,14 +127,29 @@ if [ "${1:-}" = "--locked" ]; then
     err=$(mktemp -p "$(oag_tmp_root)")
     exec 3> >(tee "$err" >&2)
     tee_pid=$!
+    export OAG_GATE_RED="$err.red"
     set -m
-    just "$@" 2>&3 3>&- &
+    just --shell "$PWD/scripts/gate-shell.sh" --shell-arg -cu "$@" 2>&3 3>&- &
     job=$!
     set +m
     exec 3>&-
+    red=
+    while kill -0 "$job" 2>/dev/null; do
+        if [ -s "$OAG_GATE_RED" ] && [ -z "${OAG_GATE_KEEP_GOING:-}" ]; then
+            # `just` ends by itself when nothing else runs; its own exit code then stands.
+            sleep 1
+            kill -0 "$job" 2>/dev/null || break
+            red=$(head -n 1 "$OAG_GATE_RED")
+            tests=$(ps -eo pgid=,args= | awk -v g="$job" '$1 == g && /nextest run/ { print "yes"; exit }')
+            stop_group "$job"
+            break
+        fi
+        sleep 0.5
+    done
     wait "$job"
     rc=$?
     while group_alive "$job"; do sleep 0.2; done
+    [ -n "$red" ] && rc=${red#* }
     [ "$cut_short" = 1 ] && rc=130
     ran=$((SECONDS - start))
     # Bounded: a daemon the build left behind holds stderr open for as long as it lives.
@@ -138,8 +157,16 @@ if [ "${1:-}" = "--locked" ]; then
         kill -0 "$tee_pid" 2>/dev/null || break
         sleep 0.2
     done
-    record "$waited" "$ran" "$state" "$rc" "$load" "$(failed_recipes "$err")"
-    rm -f "$err"
+    failed=$(failed_recipes "$err")
+    if [ -n "$red" ]; then
+        failed=${red% *}
+        echo "gate-run: $failed failed (exit $rc), so the rest was stopped" >&2
+        if [ -n "$tests" ]; then
+            echo "gate-run: THE TESTS WERE CUT SHORT; nextest's summary above counts those that never ran" >&2
+        fi
+    fi
+    record "$waited" "$ran" "$state" "$rc" "$load" "$failed"
+    rm -f "$err" "$OAG_GATE_RED"
     echo "gate-run: ran ${ran}s under the lock, exit $rc" >&2
     exit "$rc"
 fi

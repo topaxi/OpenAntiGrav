@@ -241,7 +241,8 @@ not inside `SCENE`'s pass or one of the chains above takes a pass-boundary
 timestamp pair of its own (`RenderPassTimestampWrites`, valid on tile-based
 GPUs, unlike a timestamp between draws), and its label names the row. The rows,
 in the overlay's order: `GLASS` (the behind-the-glass and sea reflection
-target), `ADVERT CARDS`, `BIG SCREEN`, `DISTORT`, `SOFT PARTICLES`, `SHADOW MAP`, `SELF SHADOW`, `OCCLUSION`,
+target), `ADVERT CARDS`, `PORTAL` (the second camera of a mod's portal or a track file's
+big screen, and that screen's LED pass), `DISTORT`, `SOFT PARTICLES`, `SHADOW MAP`, `SELF SHADOW`, `OCCLUSION`,
 `PROBE BLEND`, `LENS FLARE`, `PS2 BLOOM`, `PSP BLOOM`, `SMAA`, `FXAA`, `FSR1`,
 `FSR3 CLEAR`, `HD ZOOM`, `OMEGA TONEMAP` (its bloom too), `WO COMPOSITE`,
 `PHOTO FX`, `COMPOSITE`, `BLIT` (the plain upscale pass), `BACKDROP` and

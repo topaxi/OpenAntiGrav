@@ -31,22 +31,35 @@ fn placed(x: u32, width: u32, extent: [f32; 2], centre: [f32; 2]) -> crate::spri
 }
 
 fn gauge_draws(speed: f32, shield: f32) -> Vec<Draw> {
+    gauge_draws_at(1, speed, shield)
+}
+
+/// The gauge with its pictures `scale` sheet pixels a unit.
+fn gauge_draws_at(scale: u32, speed: f32, shield: f32) -> Vec<Draw> {
     let layout = Layout::from_xml(PURE_GAUGE);
     let strings = oag_ui::language::StringTable::default();
-    let sheet = crate::sprite::Sheet::placed_at(&[
+    let at = |x: u32, width: u32, extent: [f32; 2], centre: [f32; 2]| {
+        let mut placed = placed(x, width * scale, extent, centre);
+        placed.height *= scale;
+        placed
+    };
+    let mut sheet = crate::sprite::Sheet::placed_at(&[
         (
             r"Data\HUD\Bar_1.vex",
-            placed(0, 169, [169.0, 14.0], [-0.5, -6.0]),
+            at(0, 169, [169.0, 14.0], [-0.5, -6.0]),
         ),
         (
             r"Data\HUD\Bar_3.vex",
-            placed(200, 166, [166.0, 9.0], [-2.0, 7.5]),
+            at(200, 166, [166.0, 9.0], [-2.0, 7.5]),
         ),
         (
             r"Data\HUD\Bar_outline_1.vex",
-            placed(400, 256, [256.0, 32.0], [0.0, 0.0]),
+            at(400, 256, [256.0, 32.0], [0.0, 0.0]),
         ),
     ]);
+    sheet.drawn_larger(
+        &["Bar_1", "Bar_3", "Bar_outline_1"].map(|name| (format!(r"Data\HUD\{name}.vex"), scale)),
+    );
     let cx = Context {
         default_border: layout.default_border(),
         tag_label: None,
@@ -89,6 +102,27 @@ fn the_fills_are_cropped_from_the_left_and_the_outline_is_whole() {
             [309.0, 239.0, 84.5, 14.0],
             [309.0, 255.0, 83.0, 9.0],
             [266.0, 236.0, 256.0, 32.0],
+        ]
+    );
+}
+
+#[test]
+fn a_finer_picture_lands_in_the_same_place_and_is_sampled_whole() {
+    let fine = gauge_draws_at(8, 350.0, 50.0);
+    assert_eq!(rects(&fine), rects(&gauge_draws(350.0, 50.0)));
+    let uvs: Vec<[f32; 4]> = fine
+        .iter()
+        .map(|draw| match draw {
+            Draw::Sprite { uv, .. } => *uv,
+            other => panic!("a gauge draws plain sprites: {other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        uvs,
+        vec![
+            [0.0, 0.0, 84.5 * 8.0, 14.0 * 8.0],
+            [200.0, 0.0, 83.0 * 8.0, 9.0 * 8.0],
+            [400.0, 0.0, 256.0 * 8.0, 32.0 * 8.0],
         ]
     );
 }
