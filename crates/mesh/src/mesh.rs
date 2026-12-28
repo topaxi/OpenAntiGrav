@@ -456,7 +456,7 @@ pub use anim_node::{
 };
 
 pub mod keyed;
-pub use keyed::{KeyTrack, Keyed, Start, slerp};
+pub use keyed::{Cue, KeyTrack, Keyed, Start, slerp};
 
 mod flap;
 pub use flap::{Flap, swing_about};

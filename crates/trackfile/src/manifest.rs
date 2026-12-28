@@ -123,6 +123,9 @@ pub(crate) struct TrackTable {
     pub titles: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub air_seconds: Option<f64>,
+    /// What happens to a craft a moving part leaves no room; written when not the default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trapped: Option<String>,
     pub glb: String,
     #[serde(default)]
     pub notes: Vec<String>,
@@ -192,6 +195,7 @@ pub(crate) struct Parsed {
     pub host: Option<String>,
     pub titles: Vec<String>,
     pub air_seconds: Option<f32>,
+    pub trapped: crate::Trapped,
     pub notes: Vec<String>,
     pub point_version: u32,
     pub paths: Vec<PathRow>,
@@ -291,6 +295,7 @@ pub(crate) fn write(track: &Track, glb_name: &str) -> Result<String, Error> {
             host: track.host.clone(),
             titles: track.titles.clone(),
             air_seconds: air,
+            trapped: track.trapped.written(),
             glb: glb_name.to_string(),
             notes: track.notes.clone(),
             extra: BTreeMap::new(),
@@ -443,6 +448,7 @@ pub(crate) fn read(text: &str) -> Result<Parsed, Error> {
         host: m.track.host,
         titles: m.track.titles,
         air_seconds: air_seconds(m.track.air_seconds).map_err(Error::Manifest)?,
+        trapped: crate::Trapped::read(m.track.trapped.as_deref()).map_err(Error::Manifest)?,
         notes: m.track.notes,
         point_version: m.spline.point_version,
         paths: m.spline.path,

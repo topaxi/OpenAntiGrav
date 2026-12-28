@@ -133,6 +133,12 @@ measuring words, which a player's card has no files for, keeps them shut.
 PSP cost, PPSSPP, three eight-craft races (07, 03, 16): the mean work per picture of each is
 within 0.02 ms of the build before, and state hashes at tick 1800 are unchanged.
 
+## Collision that moves
+
+Only a track file has it, so a console leaves `oag-raceplay`'s `moving-parts` off: the moving half
+of a collision world and the check for one are then not compiled
+([moving-collision.md](../physics/moving-collision.md)).
+
 ## The toolchain and the skip
 
 `-Z build-std` needs a nightly with `rust-src`. The recipe uses the one

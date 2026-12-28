@@ -315,8 +315,16 @@ pub fn step<R: Raycaster + ?Sized>(
     // accumulators were cleared ([`ShipState::wall_torque`]).
     state.body.torque += state.wall_torque;
     state.wall_torque = Vec3::ZERO;
+    #[cfg(feature = "moving-parts")]
+    let (moves, from) = (raycaster.moves(), state.body.position);
     let clipped = open_step(state, handling, env, raycaster, dt);
+    #[cfg(feature = "moving-parts")]
+    let floor = moves.then(|| hover::carry::onto(state, handling, env, raycaster, dt));
     let mut evaluated = forces::evaluate(state, controls, handling, env, raycaster, dt);
+    #[cfg(feature = "moving-parts")]
+    if let Some(floor) = floor {
+        floor.off(&mut state.body);
+    }
     state.body.position += clipped;
 
     let before_integration = state.body.position;
@@ -340,7 +348,15 @@ pub fn step<R: Raycaster + ?Sized>(
         state.body.linear_velocity = velocity;
     }
 
+    #[cfg(feature = "moving-parts")]
+    if moves {
+        wall::moving::set_back(state, handling, env, raycaster, from);
+    }
     evaluated.wall = wall::resolve(state, handling, env, raycaster);
+    #[cfg(feature = "moving-parts")]
+    if moves {
+        evaluated.wall.caught = wall::moving::caught(state, handling, env, raycaster, from);
+    }
     // `Ship_ApplyCollisionImpulse`'s port: consumes `state.pending_impulse` every tick, as the
     // original does for `entity->0x4c + 0x110` (`FUN_0883f540`, unconditionally per ship).
     // The axis it drains along is the title's (`crate::laws::Laws::pending_impulse_on_side`).

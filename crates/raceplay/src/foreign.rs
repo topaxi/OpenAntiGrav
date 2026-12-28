@@ -31,6 +31,18 @@ pub fn is_track_file(path: &Path) -> bool {
 ///
 /// As `oag_bng_import::read` for a `.wtrk`, and as [`oag_trackfile::read`] for a manifest.
 pub fn read_any(path: &Path) -> anyhow::Result<(Track, Vec<String>)> {
+    let (mut track, report) = read_for_a_race(path)?;
+    track.stand_still();
+    Ok((track, report))
+}
+
+/// [`read_any`] with what moves on the track still to be moved ([`oag_trackfile::moving`]): the
+/// others get their colliders standing where they start.
+///
+/// # Errors
+///
+/// As [`read_any`].
+pub(crate) fn read_for_a_race(path: &Path) -> anyhow::Result<(Track, Vec<String>)> {
     if !is_track_file(path) {
         #[cfg(feature = "ballisticng")]
         {
@@ -56,6 +68,16 @@ pub fn read_any(path: &Path) -> anyhow::Result<(Track, Vec<String>)> {
         oag_trackfile::ABSENT.join(", ")
     ));
     report.extend(loaded.unread.iter().map(|u| format!("not read: {u}")));
+    report.extend(loaded.warnings.iter().map(|w| format!("warning: {w}")));
+    let movers = &loaded.track.movers;
+    if !movers.is_empty() {
+        report.push(format!(
+            "moving collision: {} object(s) in {} animation(s), {} of them triggered",
+            movers.iter().map(|mover| mover.parts.len()).sum::<usize>(),
+            movers.len(),
+            movers.iter().filter(|mover| mover.on.is_some()).count(),
+        ));
+    }
     Ok((loaded.track, report))
 }
 

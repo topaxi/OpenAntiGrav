@@ -28,6 +28,12 @@ impl Preferred {
 }
 
 impl super::Extensions {
+    /// Has `slot` prefer `route` for the next tick, as a module would.
+    #[cfg(all(test, feature = "extensions"))]
+    pub(crate) fn prefer_route(&mut self, slot: usize, route: u16) {
+        self.on.prefer.set(slot, route);
+    }
+
     /// The route (the course's numbering) a module asked `slot`'s driver to take this
     /// tick; `None` in every race without a module.
     pub(crate) fn preferred_route(&self, slot: usize) -> Option<u16> {

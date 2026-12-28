@@ -132,6 +132,22 @@ impl crate::RaceSim {
 }
 
 impl crate::Race {
+    /// When what gives an animation its clock began, on the scene's clock, which reads
+    /// `seconds`: its channel's last event, or for one that moves collision the moment that has
+    /// it where the simulation has it at this draw.
+    #[cfg(feature = "view")]
+    pub(crate) fn anim_started(&self, cue: oag_mesh::mesh::Cue, seconds: f32) -> Option<f32> {
+        match cue {
+            oag_mesh::mesh::Cue::Channel(start) => self.channel_started(start),
+            oag_mesh::mesh::Cue::Mover { animation, .. } => {
+                let sim = &self.core.sim;
+                let share = self.world_alpha().unwrap_or(1.0);
+                let into = sim.movers.seconds_into(animation, sim.world.tick, share)?;
+                Some(seconds - into)
+            }
+        }
+    }
+
     /// The world-clock reading at which `start.channel` (`oag_ext_abi::channel_key`) last
     /// fired, with `start.value` if it names one (any value if not), the clock the scenery's animations ride: `None` before it has fired.
     #[cfg(feature = "view")]

@@ -85,7 +85,10 @@ wgpu = { workspace = true, optional = true }
 winit = { workspace = true, optional = true }
 
 [features]
-default = ["view"]
+default = ["view", "moving-parts"]
+# Collision that moves, which a track file may carry. For every build that opens track files, a
+# server too: the consoles open none and leave it off.
+moving-parts = ["oag-physics/moving-parts"]
 # Everything a race draws and plays: the renderer, the effects, the HUD, the
 # sound, the window types. Off, the crate is the simulation half alone - the
 # tick, the load of what the simulation reads, the results - which is what the

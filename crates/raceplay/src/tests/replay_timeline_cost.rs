@@ -138,7 +138,7 @@ impl Split {
         let (_, world) = heap_bytes(|| sim.world.clone());
         let (_, track) = heap_bytes(|| {
             (
-                (*sim.collision).clone(),
+                (**sim.collision.fixed()).clone(),
                 (*sim.spline).clone(),
                 (*sim.racing_line).clone(),
                 sim.ai_order.to_vec(),

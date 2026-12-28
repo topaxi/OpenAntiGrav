@@ -17,7 +17,7 @@ import re
 import struct
 import tomllib
 
-from . import artfile, f32, motionfile, padfile
+from . import artfile, f32, motionfile, movingfile, padfile
 from .model import (
     AIR_SECONDS,
     COLLISION_KINDS,
@@ -131,6 +131,15 @@ def _check_all(track):
                 check_channel(f"animation {a.name!r} oag_on", a.on)
             elif a.on_value is not None:
                 raise TrackFileError(f"animation {a.name!r}: oag_on_value needs an oag_on")
+    for m in track.movers:
+        if m.on is not None:
+            check_channel(f"animation {m.name!r} oag_on", m.on)
+        elif m.on_value is not None:
+            raise TrackFileError(f"animation {m.name!r}: oag_on_value needs an oag_on")
+    try:
+        movingfile.check(track)
+    except movingfile.MovingError as e:
+        raise TrackFileError(str(e)) from e
     total = len(track.props) + sum(
         len(p.props) for p in (*track.speedup_pads, *track.weapon_pads, *track.triggers, *track.paths)
     )
@@ -340,6 +349,7 @@ def write_glb(track):
             extras["oag_props"] = [_props_json(q.props) for q in t]
         push(TRIGGERS, [{"attributes": attrs, "mode": POINTS}], extras)
 
+    collision_nodes = []
     for n, node in enumerate(track.nodes):
         name = f"oag/collision/{n}"
         if node.kind not in COLLISION_KINDS:
@@ -372,7 +382,7 @@ def write_glb(track):
         extras = {"oag_kind": node.kind, "oag_version": node.version}
         if node.name is not None:
             extras["oag_name"] = node.name
-        push(name, prims, extras)
+        collision_nodes.append(push(name, prims, extras))
 
     animations = []
     if track.art is not None:
@@ -381,6 +391,7 @@ def write_glb(track):
             animations = motionfile.write(b, track.art, nodes, mesh_nodes, push)
         except (artfile.ArtError, motionfile.MotionError) as e:
             raise TrackFileError(str(e)) from e
+    movingfile.write(b, track.movers, nodes, collision_nodes, animations)
 
     while len(b.data) % 4:
         b.data.append(0)
@@ -455,6 +466,8 @@ def write_manifest(track, glb_name):
         if not low <= track.air_seconds <= high:
             raise TrackFileError(f"the time in the air is {low:g} to {high:g} seconds, not {track.air_seconds:g}")
         lines.append(f"air_seconds = {float(track.air_seconds)!r}")
+    if track.trapped != movingfile.TRAPPED[0]:
+        lines.append(f"trapped = {_quote(track.trapped)}")
     lines += [
         f"glb = {_quote(glb_name)}",
     ]
@@ -717,6 +730,7 @@ def read(manifest_path):
     path_props = [{} for _ in rows]
     start, speedup, weapon, nodes, art, triggers = None, [], [], [], [], []
     art_nodes, sun = {}, None
+    colliders, rests = {}, []
     for at, node in enumerate(g.doc["nodes"]):
         name = node.get("name", "")
         extras = node.get("extras") or {}
@@ -724,6 +738,8 @@ def read(manifest_path):
             kind = extras["oag_kind"]
             if kind not in COLLISION_KINDS:
                 raise TrackFileError(f"unknown oag_kind {kind!r}")
+            colliders[at] = len(nodes)
+            rests.append((node, extras))
             nodes.append(_read_collision(g, node, kind, extras))
         elif name == START:
             start = _read_start(g, node)
@@ -772,13 +788,21 @@ def read(manifest_path):
     art.sort(key=lambda a: a[0])
     if [i for i, _ in art] != list(range(len(art))):
         raise TrackFileError("the art meshes are not numbered 0..n")
+
+    def target_of(at):
+        if sun is not None and at == sun[0]:
+            return "sun"
+        return ("collision", colliders[at]) if at in colliders else art_nodes.get(at)
+
+    try:
+        animations, movers = movingfile.split(motionfile.read(g, target_of), rests)
+    except (motionfile.MotionError, movingfile.MovingError) as e:
+        raise TrackFileError(str(e)) from e
     track_art = None
     if "art" in m or art:
         track_art = artfile.from_manifest(m.get("art"), [a for _, a in art])
         try:
-            track_art.animations = motionfile.read(
-                g, lambda at: "sun" if sun is not None and at == sun[0] else art_nodes.get(at)
-            )
+            track_art.animations = animations
             track_art.sun_rotation = None if sun is None else sun[1]
             motionfile.validate(track_art)
         except motionfile.MotionError as e:
@@ -790,7 +814,7 @@ def read(manifest_path):
     host = t.get("host", "")
     if not host and track_art is not None and track_art.borrows_from_a_disc():
         raise TrackFileError("the art borrows from a disc but track.host names no title")
-    return Track(
+    track = Track(
         t["id"],
         t["title"],
         host,
@@ -810,4 +834,11 @@ def read(manifest_path):
         _read_pad_rules(m),
         t.get("air_seconds"),
         previews=list((m.get("preview") or {}).get("pictures", [])),
+        movers=movers,
+        trapped=t.get("trapped", movingfile.TRAPPED[0]),
     )
+    try:
+        movingfile.check(track)
+    except movingfile.MovingError as e:
+        raise TrackFileError(str(e)) from e
+    return track

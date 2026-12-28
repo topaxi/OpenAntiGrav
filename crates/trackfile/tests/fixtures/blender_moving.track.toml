@@ -1,0 +1,35 @@
+[toml-schema]
+location = "https://openantigrav.pages.dev/mods/schemas/v1/track.tosd"
+version = "1.0.0"
+
+[track]
+id = "moving-parts"
+title = "Moving Parts"
+glb = "blender_moving.glb"
+notes = ["example: a floor that slides over a gap, a lift to a deck, and a gate across the road"]
+
+[spline]
+point_version = 263
+
+[[spline.path]]
+points = 64
+entry = 0
+exit = 0
+max_spacing_bits = 1117777394
+
+[[spline.junction]]
+prev = [0, -1]
+next = [0, -1]
+
+[counts]
+collision_nodes = 13
+speedup_pads = 1
+weapon_pads = 1
+art_meshes = 13
+
+[art]
+ambient = [0.05, 0.05, 0.05]
+
+[art.skybox]
+zenith = [0.05, 0.14, 0.34]
+horizon = [0.45, 0.55, 0.65]

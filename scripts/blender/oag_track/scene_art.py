@@ -314,8 +314,9 @@ def ambient(scene):
     return None
 
 
-def collect(context, depsgraph, plate_index):
-    """The `Art` the scene authors, or None when it authors none (a 1.0 file)."""
+def collect(context, depsgraph, plate_index, clocks=()):
+    """The `Art` the scene authors, or None when it authors none (a 1.0 file). `clocks`: the
+    objects whose keyframes move collision; art they move too is in the same animation."""
     scene = context.scene
     objs = sorted((o for o in scene.objects if is_art(o)), key=lambda o: (o.get("oag_art_index", 1 << 30), _natural(o.name)))
     sun_obj = the_sun(scene)
@@ -339,9 +340,9 @@ def collect(context, depsgraph, plate_index):
             for n in range(first, len(meshes)):
                 meshes[n].transform = trs[0]
                 chans += scene_motion.channels(n, times, trs)
-            groups.append(
-                (scene_motion.anim_name(o), o.oag_loop, chans, o.oag_on.strip() or None, scene_motion.on_value(o))
-            )
+            owner = scene_motion.owner(o)
+            name, repeat, on, on_value = scene_motion.clock(owner if owner in clocks else o)
+            groups.append((name, repeat, chans, on, on_value))
         sun_rotation = None
         sun_pose = moving.get(sun_obj) if sun_obj is not None else None
         if sun_pose is not None:
