@@ -162,3 +162,8 @@ fades, and draw the same vertices again while it stands: 0.3 ms a picture on
 average, 1.7 while fading. The display lists of all 8,440 pictures of a flight
 and its race are the same but for the vertices' addresses.
 
+On the consoles, 16_Track with its opening flight, one race before and one after on the PSP: 48 to
+55 pictures a second in the flight before, a steady 60 after; building a picture 17.2 to 19.5 ms
+before, 1.9 to 5.2 after; the lowest free memory 60 KB lower for the kept corners. On a New 3DS in
+3D the timer that holds the panel fell from 6.2 to 6.6 ms to 0.0, 2.7 in the second with the fade.
+
