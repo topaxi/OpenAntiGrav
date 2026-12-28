@@ -77,10 +77,10 @@ pub struct Light {
     /// The `bias` of [`Light::with_nova_prelit`], added to the powed lightmap.
     /// Read only where [`Self::nova`] is set; `0.0` on every other title.
     pub prelit_bias: f32,
-    /// Pulse's GE light list for a craft's hull, or [`crate::mesh_render::HullLights::OFF`].
+    /// Pulse's GE light list for a craft's hull, or [`oag_mesh::hull_lights::HullLights::OFF`].
     /// Read by `vs_main` alone, and only for a lit vertex - see
-    /// [`crate::mesh_render::HullLights`].
-    pub hull: crate::mesh_render::HullLights,
+    /// [`oag_mesh::hull_lights::HullLights`].
+    pub hull: oag_mesh::hull_lights::HullLights,
     /// Omega's `liveLighting0specular`: `Lighting.Sun specular colour` times `Lighting.Sun
     /// specular intensity`, the sun lobe's colour on the panel-map road
     /// (`docs/ghidra/functions/ps4-omega-eu/panel-displacement.md`, "The law"). `.w` unused. Zero
@@ -107,14 +107,14 @@ pub struct Light {
 
 impl Light {
     /// This rig as the track pass binds it: the hull rig, but read only by the
-    /// vertices a loader marked [`crate::mesh_render::HullLights::TRACK_LIT`]
+    /// vertices a loader marked [`oag_mesh::hull_lights::HullLights::TRACK_LIT`]
     /// (the original's models whose own GE light list was rebuilt; every other
     /// lit-branch track model draws with the stand-in). A craft's hull keeps the
     /// rig unmarked, from its own scene.
     #[must_use]
     pub fn for_track(mut self) -> Self {
         if self.hull.enabled() {
-            self.hull.ambient[3] = crate::mesh_render::HullLights::TRACK_ONLY;
+            self.hull.ambient[3] = oag_mesh::hull_lights::HullLights::TRACK_ONLY;
         }
         self
     }
@@ -141,7 +141,7 @@ impl Light {
             viewer_fill: [0.0; 4],
             shadow_light: [0.0; 4],
             shadow_light_specular: [0.0; 4],
-            hull: crate::mesh_render::HullLights::OFF,
+            hull: oag_mesh::hull_lights::HullLights::OFF,
         }
     }
 
@@ -186,7 +186,7 @@ impl Light {
             viewer_fill: [0.0; 4],
             shadow_light: [0.0; 4],
             shadow_light_specular: [0.0; 4],
-            hull: crate::mesh_render::HullLights::OFF,
+            hull: oag_mesh::hull_lights::HullLights::OFF,
         }
     }
 

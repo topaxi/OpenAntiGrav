@@ -12,6 +12,7 @@
 
 use oag_core::math::Vec3;
 use oag_race::Course;
+use oag_raceplay::craft_light::HullRig;
 use oag_vex::{track, vex};
 
 const GRID: Vec3 = Vec3::new(20.22, -17.40, -67.57);
@@ -236,4 +237,26 @@ fn pulse_ps2_hulls_are_lit_with_the_half_ambient_floor_and_tunnel_directional_sc
         (118..=130).contains(&directional),
         "PS2 directional scale in tunnel should be ~123, got {directional}"
     );
+}
+
+/// Tech de Ra's grid through the rule every console port lights its craft with
+/// (`oag_raceplay::craft_light`): the three directionals and, in the free fourth slot, the
+/// `wopoint` the GE list was handed live, `LDC3 = (61, 142, 157)` at scale `249`
+/// (`docs/ghidra/functions/psp-pulse-usa/scene-light.md`, "The point and spot lights").
+#[test]
+#[ignore = "needs the Pulse PSP disc in data/images/"]
+fn tech_de_ras_grid_craft_takes_the_live_fourth_light_through_the_shared_rule() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    let mut archives = oag_pulse::open(&image.display().to_string()).expect("mounting the disc");
+    let file = archives
+        .read_name(r"Data\Environments\04_Track\track.vex")
+        .expect("Tech de Ra");
+    let nodes = vex::nodes(&file).expect("nodes");
+    let rig = HullRig::from_track(&file, &nodes).expect("the circuit authors lights");
+    let lit = rig.craft_light([249; 4], [-58.02138, -9.513782, 79.93865], 0.0);
+    assert_eq!(lit.count, 4, "three directionals and one point light");
+    let bytes = lit.lit()[3].colour.map(|c| (c * 255.0).round() as u32);
+    assert_eq!(bytes, [61, 142, 157]);
 }

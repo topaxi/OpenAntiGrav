@@ -290,7 +290,7 @@ pub struct RaceView {
     /// The circuit's `"Lighting.Enable spu vertex lights"`, on by default.
     pub(super) spu_vertex_lights: bool,
     /// Pulse's point and spot lights for a hull, see [`ViewSetup::hull_points`].
-    pub(super) hull_points: oag_mesh_render::mesh_render::HullPointLights,
+    pub(super) hull_points: oag_mesh::hull_points::HullPointLights,
     /// Whether the hull's ambient is fixed at the PS2's `0.5` floor (`127/255`).
     pub(super) hull_ambient_fixed: bool,
     /// Whether the weapons add their point lights; see `race::weapon_light`.
