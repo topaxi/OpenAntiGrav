@@ -1134,7 +1134,8 @@ The menus warm up on the race-build thread, so their frame loop goes on. A 2048 
 every limit. **A machine four times slower than that needs about 30 s for it, plus its load**, inside a
 race server's 60 s only if the load stays under 30 s. Four times the 25 s that `ubermall` took on a
 loaded machine does not fit: that player would be left out of a lobby race as the table says. Nor
-does four times the 15.1 s the Pulse online join took (60 s before any load). All of these warm-ups
+does four times the 15.1 s the Pulse online join took: the warm-up alone is then the lobby race's
+whole 60 s join limit, and any load time puts that player past it. All of these warm-ups
 are lavapipe with caches off on a loaded machine.
 
 **Measured (2026-12-28, one machine, `oag-server` plus one windowed client on Xvfb, lavapipe, empty
