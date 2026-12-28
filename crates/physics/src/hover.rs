@@ -693,6 +693,12 @@ pub fn sweep<R: Raycaster + ?Sized>(
         if !hit.surface.is_hoverable() {
             continue;
         }
+        // One that moves has its own guard (`crate::wall::moving`): this one would take the speed
+        // a sinking floor gave the craft for a fall into it.
+        #[cfg(feature = "moving-parts")]
+        if raycaster.motion(hit.collider, hit.point).is_some() {
+            continue;
+        }
         // Only a face the craft is moving into; leaving a surface from underneath
         // (inside a loop) must not be caught.
         if travel.dot(hit.normal) >= 0.0 {

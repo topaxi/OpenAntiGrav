@@ -217,6 +217,13 @@ pub trait Raycaster {
     fn motion(&self, _collider: u32, _point: Vec3) -> Option<moving::Motion> {
         None
     }
+
+    /// The nearest face of a moving part that something met on its way from `from` a tick ago to
+    /// `to` now, seen from the part, among those that faced it. [`Surface::Reset`] is passed.
+    #[cfg(feature = "moving-parts")]
+    fn came_through(&self, _from: Vec3, _to: Vec3, _skip: Option<u32>) -> Option<RaycastHit> {
+        None
+    }
 }
 
 /// A bounded segment query.
@@ -1362,6 +1369,11 @@ impl Raycaster for CollisionWorld {
     #[cfg(feature = "moving-parts")]
     fn motion(&self, collider: u32, point: Vec3) -> Option<moving::Motion> {
         self.moving.as_ref()?.motion(collider, point)
+    }
+
+    #[cfg(feature = "moving-parts")]
+    fn came_through(&self, from: Vec3, to: Vec3, skip: Option<u32>) -> Option<RaycastHit> {
+        self.moving.as_ref()?.came_through(from, to, skip)
     }
 }
 

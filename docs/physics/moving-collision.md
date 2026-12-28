@@ -64,6 +64,33 @@ Everything from here on is chosen, not measured: no original has it.
 A part made with `Part::carrying(false)` does all of this along its normal alone: it lifts a craft
 and slides away under it.
 
+## Against a wall
+
+The contact law of a still wall finds a surface between the hull's centre and its box points, no
+deeper than two units ([contact-response.md](../ghidra/functions/psp-pulse-usa/contact-response.md) has Pulse's). A wall that moves can be
+past the centre in a tick, and a craft that stands still is never swept. So before the contacts are
+taken:
+
+1. Each box point's way over the tick is followed in the part's own space, from where the craft's
+   centre stood a tick ago to where the point is now. Whatever the two speeds are, a face between
+   them has come through that point.
+2. The hull is set back along that face's normal until half a unit overlaps.
+3. The title's own contact law resolves the overlap, with the part's speed at the contact point
+   taken off the craft's. The push, the shield it costs, the friction and the sparks therefore
+   follow the speed the two close at, by each title's own rules.
+
+A moving floor gives no bounce (`Laws::floor_restitution` is zero for it), so it throws nothing
+faster than it goes itself.
+
+A wall coming on at 30, 60 or 120 units a second costs the test craft 1, 2 or 4 of 100 shield as it
+hits, then takes the craft along. While it pushes a craft sideways against its grip it goes on
+costing shield, 4 to 5 a second at 60.
+
+`moving_parts_ground_truth` drives a wall at 120 units a second into every craft of a field in every
+class of Pulse, Pure, HD, 2048 and Omega: eight angles of the craft, four slants of the wall, the
+craft standing, fleeing and driving at it at 60 and 250. No box point ends a tick more than 0.6
+units behind the wall. The unit test does the same for each contact law the titles differ by.
+
 ## The feature
 
 The moving half and its check are behind `oag-physics`'s `moving-parts`, which `oag-raceplay`

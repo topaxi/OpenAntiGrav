@@ -105,6 +105,8 @@ mod impulse;
 pub use impulse::{
     NOSE_OFFSET, STUN_PER_CONTACT, apply_pending_impulse, nose_point, post_blast_impulse,
 };
+#[cfg(feature = "moving-parts")]
+pub(crate) mod moving;
 mod nearest;
 pub use nearest::HullContacts;
 
@@ -400,6 +402,17 @@ pub fn resolve<R: Raycaster + ?Sized>(
         let friction = env
             .laws
             .contact_friction(combine_friction(SHIP_FRICTION, contact.surface.friction()));
+        #[cfg(feature = "moving-parts")]
+        let applied = match moving::against(raycaster, contact, &env.laws) {
+            Some((speed, laws)) => {
+                state.body.linear_velocity -= speed;
+                let applied = resolve_contact(&mut state.body, contact, friction, &laws);
+                state.body.linear_velocity += speed;
+                applied
+            }
+            None => resolve_contact(&mut state.body, contact, friction, &env.laws),
+        };
+        #[cfg(not(feature = "moving-parts"))]
         let applied = resolve_contact(&mut state.body, contact, friction, &env.laws);
         if applied.skipped {
             // Never applied, never recorded: the original's ring holds no such contact.

@@ -264,6 +264,43 @@ impl Moving {
         })
     }
 
+    /// The nearest face met by a point on its way from `from` a tick ago to `to` now, among those
+    /// that faced it.
+    pub(super) fn came_through(
+        &self,
+        from: Vec3,
+        to: Vec3,
+        skip: Option<u32>,
+    ) -> Option<RaycastHit> {
+        const FACES: usize = 8;
+        let mut nearest: Option<RaycastHit> = None;
+        for (part, placed) in self.parts.iter().zip(&self.placed) {
+            let soup = &part.soup;
+            // Where `from` would be had it been fixed to the part.
+            let start = placed.now.to_world(placed.before[0].to_local(from));
+            let way = to - start;
+            let length = way.length();
+            let goes = length > 0.0;
+            if !goes || !super::Fixed::asks(soup, skip, false) {
+                continue;
+            }
+            let ray = Ray::new(start, way / length, length);
+            if !segment(&ray).overlaps(&placed.bounds) {
+                continue;
+            }
+            let mut hits = [None; FACES];
+            let count = soup.raycast_all(inside(&ray, &placed.now), skip, false, &mut hits);
+            for hit in hits[..count].iter().flatten() {
+                let hit = outside(hit, &ray, &placed.now);
+                let faced = hit.normal.dot(ray.direction) < 0.0;
+                if faced && nearest.is_none_or(|best| hit.distance < best.distance) {
+                    nearest = Some(hit);
+                }
+            }
+        }
+        nearest
+    }
+
     /// Whether a part that can be touched came through `bounds` since the last tick.
     pub(super) fn near(&self, bounds: &Aabb) -> bool {
         self.parts.iter().zip(&self.placed).any(|(part, placed)| {

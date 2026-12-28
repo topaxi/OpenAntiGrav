@@ -315,6 +315,8 @@ pub fn step<R: Raycaster + ?Sized>(
     // accumulators were cleared ([`ShipState::wall_torque`]).
     state.body.torque += state.wall_torque;
     state.wall_torque = Vec3::ZERO;
+    #[cfg(feature = "moving-parts")]
+    let from = state.body.position;
     let clipped = open_step(state, handling, env, raycaster, dt);
     #[cfg(feature = "moving-parts")]
     let floor = hover::carry::onto(state, handling, env, raycaster, dt);
@@ -344,6 +346,8 @@ pub fn step<R: Raycaster + ?Sized>(
         state.body.linear_velocity = velocity;
     }
 
+    #[cfg(feature = "moving-parts")]
+    wall::moving::set_back(state, handling, env, raycaster, from);
     evaluated.wall = wall::resolve(state, handling, env, raycaster);
     // `Ship_ApplyCollisionImpulse`'s port: consumes `state.pending_impulse` every tick, as the
     // original does for `entity->0x4c + 0x110` (`FUN_0883f540`, unconditionally per ship).
