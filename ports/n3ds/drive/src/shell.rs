@@ -40,6 +40,9 @@ pub struct Shell {
     pub frame: Frame,
     pub skin: Skin,
     pub pens: oag_ui::font::Pens,
+    /// How the menu's pages and the boot notice draw their text, the desktop's own rule.
+    /// The results pages take none.
+    pub rules: oag_ui::quads::HudStretch,
     pub definition: Definition,
     pub strings: StringTable,
     /// The LANGUAGE row's values: each language of the source the menu's face can spell.
@@ -399,6 +402,7 @@ pub fn load(
         frame,
         skin,
         pens: fonts::pens_of(menu_skin),
+        rules: fonts::text_rules(menu_skin),
         definition,
         strings,
         languages: offered,
