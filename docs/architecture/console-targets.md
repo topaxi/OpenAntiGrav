@@ -158,7 +158,8 @@ relies on.
 - The app's build script passes `app/nosysbase.specs` (an empty `*libgloss` spec), so
   `libsysbase` is never searched and a symbol nothing gives fails the link.
 - `ports/n3ds/check-link.sh`, run by `build.sh`, fails when a program's link map names it.
-- `race.3dsx` grew from 8,878,436 to 8,886,520 bytes (+8,084) with this change.
+- `race.3dsx` grew from 8,878,420 to 8,886,512 bytes (+8,092) with this change, and the other
+  four programs by 6,216 to 8,284 bytes.
 
 ## Draw code per console
 
