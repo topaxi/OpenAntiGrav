@@ -192,3 +192,15 @@ fn the_corner_line_steps_above_a_hint_that_reaches_it() {
         and_one_above[1]
     );
 }
+
+#[test]
+fn a_prompt_replaced_by_another_is_asked_again() {
+    let failed = records();
+    let mut asking = Asking::default();
+    assert_eq!(asking.ask(failed, None, true), Some(Source::Records));
+    assert_eq!(asking.ask(failed, Some(Source::Records), false), None);
+    // Another prompt takes its place, and stays for a while.
+    assert_eq!(asking.ask(failed, None, false), None);
+    assert_eq!(asking.ask(failed, None, false), None);
+    assert_eq!(asking.ask(failed, None, true), Some(Source::Records));
+}
