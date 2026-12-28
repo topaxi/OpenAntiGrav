@@ -542,6 +542,14 @@ against the original 17.2 to 9.7, 23.1 to 12.4, 38.6 to 14.1 and 26.5 to 9.3). P
 (confidence 85, [psp-pure-usa/scene-light.md](../psp-pure-usa/scene-light.md), "The track takes the rig"); Pure's
 `Vex_UpdateLightLists` twin is still not located by address.
 
+## The consoles
+
+The PSP and 3DS ports light their craft by `oag_raceplay::craft_light`, which holds the same
+law: the circuit's directionals, the point and spot lights in the slots left, and the spline
+scale under the craft. A craft's shadow is a separate law and takes no light scale, on the
+desktop or the ports. Lineage: Pulse and Pure share the rule; HD, Fury, 2048 and Omega light
+their hulls by their own shaders and have no console port.
+
 ## Applied names
 
 Mirrored in [`names.tsv`](names.tsv).

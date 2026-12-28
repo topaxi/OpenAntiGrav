@@ -195,6 +195,12 @@ the first race and from the disc in the second. Not drawn: their flares, smoke a
 rounds, beams and the shield's shell. Both races draw the circuit's speed pads and weapon pads in
 the race's colours (`race/src/pads.rs`).
 
+Craft are lit by the circuit's own lights, the tunnel scale and its point and spot lamps
+(`oag_raceplay::craft_light`, the desktop's rule) on the GE's four hardware lights
+(`race/src/lighting.rs`). Only the race read from the disc is lit: the recorded race of a
+converted folder has no track file to read and stays unlit (a test path only). Not drawn, on
+either console: the desktop's extra shine pass and its glow on the hull.
+
 For a test run `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
 `give=<weapon>`, `again=<times>` (restarts a race a few seconds in), `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks), `back` (the rear view), and
 `noweapons` for a race without them, to measure what they cost (both result files say which

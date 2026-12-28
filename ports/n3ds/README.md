@@ -284,6 +284,12 @@ flares, smoke and blasts, and Cannon rounds. A test folder's `fly` file is
 [give=<weapon>]` (`app/src/race.rs`, `fly_test`). Its `mode` file names the race it opens on by the MODE
 row's word (`single_race` flies eight craft).
 
+## Craft lights
+
+Craft are lit by `oag_raceplay::craft_light`, the desktop's and the PSP's rule, read from the
+disc's track file: the circuit's ambient and directional lights, the tunnel scale under the
+craft and its point and spot lamps, in the vertex shader's four lights (`app/src/light.rs`).
+
 ## Billboards
 
 The circuit's boards show their adverts as the desktop draws them: the converter packs each
