@@ -126,6 +126,7 @@ fn a_translated_menu_words_the_values_too() {
             ("OAG_VALUE_PERFORMANCE", "LEISTUNG"),
             ("OAG_VALUE_ON", "EIN"),
             ("FE_ON", "AN"),
+            ("Zone", "ZONENMODUS"),
         ]
         .map(|(id, text)| (id.to_string(), text.to_string()))
         .into(),
@@ -149,4 +150,11 @@ fn a_translated_menu_words_the_values_too() {
     };
     assert_eq!(shown("PERFORMANCE"), ["LEISTUNG"]);
     assert_eq!(shown("on"), ["AN"]);
+    let pinned = tree
+        .pages
+        .iter()
+        .flat_map(|page| &page.entries)
+        .flat_map(|entry| entry.pins())
+        .any(|pin| matches!(&pin.shows, oag_ui::menu::Shows::Label { text, .. } if text == "ZONENMODUS"));
+    assert!(pinned, "a fixed row keeps the project's own word");
 }
