@@ -163,7 +163,7 @@ pub fn inset_list(list: &[Draw], scale: f32, space: Space) -> std::borrow::Cow<'
     match placement(space, scale) {
         Some(at) => list
             .iter()
-            .filter_map(|draw| inset(draw, &at, space))
+            .map(|draw| inset(draw, &at, space).unwrap_or_else(|| draw.clone()))
             .collect(),
         None => list.into(),
     }
