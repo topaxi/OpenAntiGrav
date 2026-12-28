@@ -16,6 +16,19 @@ pub(crate) fn join(thread: SceUid) {
     }
 }
 
+/// [`join`] with an end to the wait: whether the thread ended within `micros` and was deleted.
+pub(crate) fn join_within(thread: SceUid, micros: u32) -> bool {
+    let mut left = micros;
+    // SAFETY: as `join`; a thread that has not ended is left to run.
+    unsafe {
+        if sys::sceKernelWaitThreadEnd(thread, &mut left) < 0 {
+            return false;
+        }
+        sys::sceKernelDeleteThread(thread);
+    }
+    true
+}
+
 #[unsafe(no_mangle)]
 extern "C" fn oag_time_micros() -> u64 {
     // SAFETY: reads the system timer.

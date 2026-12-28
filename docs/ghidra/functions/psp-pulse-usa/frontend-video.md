@@ -62,6 +62,12 @@ instance at frame width `0x200`, registers stream 0 (AVC) and optionally stream
 1 (ATRAC), then spawns two threads: a **reader** at priority `0x41` with a 32 KiB
 stack and a **sound** thread at priority `0x3c` with 16 KiB.
 
+`Create` sets the ring up with `0x200` packets (1 MiB), and takes `0x88000` bytes four
+times through `FUN_08914144(player, 0x88000, 4)`: four pictures of 512x272 at 32 bits, which
+`DecodeVideoStep` has `sceMpegAvcDecode` store into directly. That `0x88000` is the size of
+such a picture is **inferred from the number**, confidence 75. Our PSP menu takes fewer and
+smaller ones (`ports/psp/README.md`, "The menu film").
+
 `ParseHeader` reads `0x800` bytes and uses `sceMpegQueryStreamOffset` and
 `sceMpegQueryStreamSize` to find the payload.
 

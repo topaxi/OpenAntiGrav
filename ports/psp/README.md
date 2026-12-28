@@ -159,6 +159,31 @@ press made while something loads is not lost. After 600 pictures of a visit the 
 `menu: 600 pictures in N ms, P a second`; `front onelist` in `quick.txt` draws with one list,
 for comparison.
 
+### The menu film
+
+Pulse's menus sit on `Data\Movies\Backdrop.PMF`, H.264 at 480x272 and 29.97 pictures a
+second. The port plays it through the firmware's decoder (`sceMpeg`, modules `AvCodec` and
+`AvMpegBase`; `race/src/film.rs`). Pure authors no film. A title's `menu_backdrop` names it.
+
+- A thread of its own, below the main thread (priority 33) and so below the music's decoder
+  and the mixer, reads the film from the image and decodes into three 16-bit pictures. It
+  writes only one that neither is the newest, nor is sampled by the display list being built
+  or by the one queued. A decode that falls behind shows fewer pictures; no page waits for it.
+- The still stays until the first picture is out. The draw list's `Draw::Video` is drawn by
+  the port as 32-texel strips; the quads that lie under it are left out.
+- A race gets back what the film took: the thread is joined (with an end to the wait), the
+  memory freed and `AvMpegBase` unloaded. `AvCodec` stays for the music.
+- **The one difference from the desktop:** back from a race the film resumes at the key
+  picture at or before the place kept, visibly, rather than at the place itself. The
+  film has five key pictures and no entry map (`docs/formats/pmf.md`, "Starting a film part
+  way"), and reaching the exact picture would decode up to 63 pictures unseen at menu start.
+- Over PSPLINK, or where anything fails, the still stays and `result.txt` says why. HOME
+  leaves the thread running, as it does the music's.
+
+On leaving a menu visit `result.txt` gets `film: first picture after N ms, from picture P;
+decoded D, shown S, skipped K; decode mean M us, worst W us` and the free memory before, with
+and after the film.
+
 ### `psp` in `std`'s own lists, from a clean toolchain
 
 Needs: `rustup toolchain install nightly-2026-10-08 -c rust-src`, `cargo-psp` as above, and
