@@ -49,7 +49,8 @@ pub struct Files {
     state: Lock<State>,
 }
 
-/// Runs a device operation and turns its `-1` into the errno it left.
+/// Runs a device operation and turns its `-1` into the errno it left. One that succeeds leaves
+/// the caller's errno as it was, so a clean-up after a failure does not hide the failure's cause.
 ///
 /// # Safety
 /// `r` is the calling thread's state.
@@ -59,16 +60,20 @@ pub unsafe fn call<T: PartialOrd + Default>(
     run: impl FnOnce() -> T,
 ) -> Result<T, c_int> {
     // SAFETY: as the caller's.
-    unsafe {
+    let before = unsafe {
         Reent::set_device_data(r, device.ops().device_data);
+        let before = (*r).errno();
         (*r).set_errno(0);
-    }
+        before
+    };
     let out = run();
     if out < T::default() {
         // SAFETY: as the caller's.
         let errno = unsafe { (*r).errno() };
         return Err(if errno == 0 { libc::EIO } else { errno });
     }
+    // SAFETY: as the caller's.
+    unsafe { (*r).set_errno(before) };
     Ok(out)
 }
 

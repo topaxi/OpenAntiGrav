@@ -633,6 +633,19 @@ fn entries(w: &World, end: c_int) -> (Vec<(String, u8)>, Result<(), c_int>, c_in
 }
 
 #[test]
+fn a_call_that_succeeds_leaves_errno_alone() {
+    let w = world();
+    let mut r = Reent::blank();
+    r.set_errno(77);
+    // SAFETY: a state of this thread's own, and the stream it opened.
+    unsafe {
+        let dir = w.files.open_dir(&mut r, c"fake:/".as_ptr()).unwrap();
+        w.files.close_dir(&mut r, dir).unwrap();
+    }
+    assert_eq!(r.errno(), 77);
+}
+
+#[test]
 fn a_listing_gives_names_and_kinds_and_ends_without_an_error() {
     let w = world();
     let (seen, out, errno) = entries(&w, libc::ENOENT);
