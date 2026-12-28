@@ -12,7 +12,7 @@ use oag_fx::psys::{self, ViewCone};
 use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::port_arming::EffectModel;
 use oag_raceplay::weapon_fx::placed::models::{self, Which};
-use oag_raceplay::weapon_fx::placed::{Camera, Corner, List, Quads};
+use oag_raceplay::weapon_fx::placed::{Camera, Corner, Quads};
 use oag_raceplay::{Race, cannon_quads, craft_fx};
 use psp::sys::{self, GuPrimitive, GuTexWrapMode};
 
@@ -324,38 +324,26 @@ impl Effects {
         let from = crate::micros();
         let mut room = MOST_QUADS;
         for list in self.quads.lists() {
+            let points = list.within(&mut room);
+            if points.is_empty() {
+                continue;
+            }
+            weight.draws += 1;
+            weight.vertices += points.len() as u32;
             let mix = if list.added { Mix::Add } else { Mix::Over };
-            // SAFETY: inside the frame.
+            // SAFETY: inside the frame; the block holds every point.
             unsafe {
                 self.sheet.bind();
                 // The points' coordinates are of the sheet's side, down as across.
                 sys::sceGuTexScale(1.0, SIDE as f32 / self.sheet.height() as f32);
-                submit(&list, mix, &mut room, weight);
+                add_with(mix, points.len(), |block| {
+                    block.copy_from_nonoverlapping(points.as_ptr(), points.len());
+                });
             }
         }
         self.draw_beam(race, right, up, weight);
         self.draw_cannon(race, camera, weight);
         weight.fx_submit += crate::micros().wrapping_sub(from);
         weight.fx_quads += (MOST_QUADS - room) as u32;
-    }
-}
-
-/// One list of quads, as far as `room` lasts, copied into the open list as laid.
-///
-/// # Safety
-///
-/// Inside a frame, with the sheet bound.
-unsafe fn submit(list: &List<Point>, mix: Mix, room: &mut usize, weight: &mut Weight) {
-    let points = list.within(room);
-    if points.is_empty() {
-        return;
-    }
-    weight.draws += 1;
-    weight.vertices += points.len() as u32;
-    // SAFETY: the caller's; the block holds every point.
-    unsafe {
-        add_with(mix, points.len(), |block| {
-            block.copy_from_nonoverlapping(points.as_ptr(), points.len());
-        });
     }
 }
