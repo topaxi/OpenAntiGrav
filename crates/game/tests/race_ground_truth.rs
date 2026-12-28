@@ -171,7 +171,7 @@ fn the_front_end_hands_off_into_a_driveable_race() {
     let dt = 1.0 / 60.0;
 
     // START skips the intro through `LogoFMVRedirectScreen`, cross picks a
-    // language, and START again presses through `Show Logo`.
+    // language, START again presses through `Show Logo`, and cross answers the save notice.
     input.begin_frame(Button::Start.bit());
     frontend.update(dt, &mut input, None);
     input.begin_frame(0);
@@ -190,6 +190,11 @@ fn the_front_end_hands_off_into_a_driveable_race() {
     // picker and everything after it, so the front end is not finished until
     // START goes through it.
     input.begin_frame(Button::Start.bit());
+    frontend.update(dt, &mut input, None);
+    assert!(frontend.on_save_notice());
+
+    // The save notice stands between the title and the menus; cross takes its OK.
+    input.begin_frame(Button::Cross.bit());
     frontend.update(dt, &mut input, None);
     assert!(frontend.machine().is(states::LAUNCH_GAME));
     assert!(
