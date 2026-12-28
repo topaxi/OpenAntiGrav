@@ -157,3 +157,25 @@ fn a_replay_of_a_zone_hulls_plasma_reproduces() {
     assert_eq!(found, Ok(replay.ticks()), "the race does not reproduce");
     assert_eq!(replayed, Some(lived));
 }
+
+/// Each seat of a split screen flies its own pick: the second takes `Zone`, the first stays.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_split_screen_seat_flies_its_own_hull() {
+    let Some(mut options) = options(None) else {
+        return;
+    };
+    options.views = 2;
+    options.people = 2;
+    options.seat_picks = vec![race::SeatPick {
+        team: "Qirex".into(),
+        hull_variant: Some("zone01".into()),
+        skin: None,
+        livery: None,
+    }];
+    let loaded = race::load(&options).expect("loads");
+    let race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    let muzzle = |slot: usize| race.core.sim.world.ships[slot].muzzle.expect("a locator").z;
+    assert!((muzzle(0) - 4.73).abs() < 0.01, "seat 1: {}", muzzle(0));
+    assert!((muzzle(1) - 7.02).abs() < 0.01, "seat 2: {}", muzzle(1));
+}
