@@ -28,6 +28,7 @@ pub mod records;
 pub mod replay;
 pub mod report;
 pub mod results;
+pub mod saving;
 pub mod screens;
 pub mod shell;
 #[cfg(feature = "sound")]

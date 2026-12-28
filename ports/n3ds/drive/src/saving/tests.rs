@@ -1,0 +1,150 @@
+use super::*;
+use oag_ui::strings::project_table;
+
+fn sheet_of() -> Sheet {
+    sheet(
+        oag_pulse::TITLE,
+        Ok((vec![255; 16 * 16 * 4], 16, 16)),
+        &mut Vec::new(),
+    )
+}
+
+fn saving() -> Saving {
+    Saving::new(oag_pulse::TITLE, sheet_of())
+}
+
+const SECOND: u32 = 1_000_000;
+
+#[test]
+fn one_write_runs_at_a_time_and_the_newest_text_of_a_file_wins() {
+    let mut queue = Queue::default();
+    queue.push(File::Settings, "a".into());
+    queue.push(File::Records, "r".into());
+    assert_eq!(queue.start(), Some((File::Records, "r".into())));
+    assert_eq!(queue.start(), None);
+    queue.push(File::Settings, "b".into());
+    assert_eq!(queue.latest(File::Settings), Some("b"));
+    queue.done(File::Records, true);
+    assert_eq!(queue.start(), Some((File::Settings, "b".into())));
+    assert!(queue.busy());
+    queue.done(File::Settings, true);
+    assert!(!queue.busy());
+    assert_eq!(queue.pending(), Sources::NONE);
+}
+
+#[test]
+fn a_failed_write_is_said_until_answered_and_trying_again_writes_the_same_text() {
+    let mut queue = Queue::default();
+    queue.push(File::Settings, "kept".into());
+    let (file, _) = queue.start().expect("starts");
+    queue.done(file, false);
+    let settings = Sources::NONE.with(Source::Settings);
+    assert_eq!(queue.failed(), settings);
+    queue.answered(Source::Records, true);
+    assert_eq!(queue.failed(), settings);
+    queue.answered(Source::Settings, true);
+    assert_eq!(queue.failed(), Sources::NONE);
+    assert_eq!(queue.start(), Some((File::Settings, "kept".into())));
+    queue.done(File::Settings, false);
+    queue.answered(Source::Settings, false);
+    assert_eq!((queue.failed(), queue.start()), (Sources::NONE, None));
+}
+
+#[test]
+fn a_later_good_write_ends_an_unanswered_failure() {
+    let mut queue = Queue::default();
+    queue.lost(File::Records);
+    queue.push(File::Records, "r".into());
+    let (file, _) = queue.start().expect("starts");
+    queue.done(file, true);
+    assert_eq!(queue.failed(), Sources::NONE);
+}
+
+/// The desktop's rules: nothing for a save under half a second, the stick top right over a
+/// slower one, the line at the top of a race and in the lower right corner of a menu.
+#[test]
+fn the_notice_is_the_desktops() {
+    let strings = project_table(None);
+    let mut queue = Queue::default();
+    let mut notice = saving();
+    queue.push(File::Records, "r".into());
+    queue.start();
+    notice.advance(SECOND / 3, &queue);
+    assert!(notice.draws(true, &[], &strings).is_empty());
+    notice.advance(SECOND / 5, &queue);
+    let drawn = notice.draws(true, &[], &strings);
+    let [Draw::Sprite { rect, .. }] = drawn.as_slice() else {
+        panic!("the icon: {drawn:?}");
+    };
+    // 32x32 at (432, 60) of 480x272, a square picture.
+    for (got, want) in rect.iter().zip([432.0, 60.0, 32.0, 32.0]) {
+        assert!((got - want).abs() < 0.5, "{rect:?}");
+    }
+    queue.done(File::Records, false);
+    notice.advance(TICK_US, &queue);
+    let at = |racing| {
+        let drawn = notice.draws(racing, &[], &strings);
+        let [Draw::Fill { rect, .. }, Draw::Text { text, .. }] = drawn.as_slice() else {
+            panic!("the line: {drawn:?}");
+        };
+        assert_eq!(text, "SAVE FAILED");
+        *rect
+    };
+    assert_eq!(at(true)[1], 0.0, "top of a race");
+    let corner = at(false);
+    assert_eq!(corner[0] + corner[2], 480.0);
+    assert_eq!(corner[1] + corner[3], 272.0);
+}
+
+#[test]
+fn a_menu_asks_about_a_failure_and_a_race_only_shows_it() {
+    let strings = project_table(None);
+    let mut queue = Queue::default();
+    let mut notice = saving();
+    queue.push(File::Settings, "s".into());
+    queue.start();
+    queue.done(File::Settings, false);
+    notice.advance(TICK_US, &queue);
+    notice.ask(&queue, false, &strings);
+    assert!(!notice.asks(), "not while driven");
+    notice.ask(&queue, true, &strings);
+    assert!(notice.asks());
+    assert!(
+        notice.draws(false, &[], &strings).is_empty(),
+        "the question says it"
+    );
+    let mut input = Input::default();
+    input.begin_frame(oag_core::buttons::Button::Cross.bit());
+    notice.press(&mut input, oag_ui::roles::Roles::default(), &mut queue);
+    assert!(!notice.asks());
+    assert_eq!(
+        queue.start(),
+        Some((File::Settings, "s".into())),
+        "written again"
+    );
+}
+
+#[test]
+fn the_test_words_slow_fail_once_and_cut() {
+    let mut rigged = Rigged::default();
+    assert!(!rigged.take("fire"));
+    assert!(rigged.take("saveslow=900") && rigged.take("savefail=settings"));
+    assert!(!rigged.fails(File::Records));
+    assert!(rigged.fails(File::Settings));
+    assert!(!rigged.fails(File::Settings), "once");
+    assert!(rigged.take("savecut=new:10") && rigged.cut == Some((Slot::Second, 10)));
+    assert!(rigged.take("savefail") && rigged.fails(File::Records));
+}
+
+#[test]
+fn a_console_without_the_stick_draws_our_own_and_says_why() {
+    let mut report = Vec::new();
+    let drawn = sheet(oag_pulse::TITLE, Err("no entry".into()), &mut report);
+    assert!(drawn.get(save_picture::PROFILE).is_some());
+    assert!(
+        report
+            .iter()
+            .any(|line| line.starts_with("save icon: no entry")),
+        "{report:?}"
+    );
+}

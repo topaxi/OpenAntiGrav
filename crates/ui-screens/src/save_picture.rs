@@ -2,7 +2,6 @@
 //! the notice (`docs/ui/save-notice.md`, "The icon"). The caller's sheet holds them under these
 //! names.
 
-#[cfg(any(feature = "baked-icons", test))]
 include!(concat!(env!("OUT_DIR"), "/save_icon.rs"));
 
 use oag_hud::sprite::{DecodedImage, Sheet};
@@ -52,7 +51,6 @@ pub fn tinted(
 
 /// Our own drawing of the icon at the size the consoles hold it, for a program that links no
 /// SVG parser.
-#[cfg(any(feature = "baked-icons", test))]
 #[must_use]
 pub fn own() -> DecodedImage {
     image(PROFILE, OWN_RGBA.to_vec(), OWN_SIDE, OWN_SIDE)
