@@ -185,7 +185,7 @@ pub(super) fn load(
 /// right under a placement matrix that is a rotation - a reflection reverses
 /// every triangle's winding on screen, and the cull then hides exactly the
 /// faces the original shows. `Race::projectile_model_matrices` (the Rocket,
-/// the Cannon round, the bolt's head) and `blast_models::facing_away` (the
+/// the Cannon round, the bolt's head) and `weapon_fx::plasma::facing_away` (the
 /// Plasma explosion) both place rotations. The Mine and the Cannon round still draw both
 /// faces: their materials disagree on the bit, and this function refuses a
 /// mixed model rather than half-applying it.
