@@ -1,52 +1,59 @@
-# The MSAA colour target is not stored
+# The multisampled colour target is resolved or stored, never both
 
 The race pass draws into a multisampled colour target and resolves it into the frame.
-Only a later view of a split screen reads the samples again, so a single view ends the
-pass with `StoreOp::Discard`, and a split with `StoreOp::Store`
-(`Attachments::msaa_for`, `crates/raceplay/src/scene/motion.rs`).
+One pass does one of two things with the samples (`motion::msaa_ops`):
+
+- **a whole picture, and the last view of a split screen**: resolve, then
+  `StoreOp::Discard`;
+- **every earlier view of a split**: `StoreOp::Store`, no resolve target, so the next
+  view can load the samples.
+
+The last view's resolve covers the whole attachment, so one resolve is enough. It
+also replaces one resolve a view by one a frame.
 
 Where the adapter says a transient attachment saves memory
 (`AdapterInfo::transient_saves_memory`), the single-view target also has
 `TextureUsages::TRANSIENT_ATTACHMENT`. wgpu then requires `Clear` or `DontCare` with
-`Discard`, so a split draws into a second, ordinary target made on its first frame.
-The browser reports `None` and never gets the usage bit.
+`Discard`, so a split draws into a second, ordinary target made on its first frame
+(`Attachments::keep_msaa`). The browser reports `None` and never gets the usage bit.
 
-## A Mali-G78 draws a black scene when the samples are stored
+## A Mali-G78 draws a pass that stores and resolves as black
 
-Measured 2026-12-27 on a Galaxy S21 (SM-G991B, Mali-G78 MP14, driver
-`v1.r38p0-01eac0`), Pulse, Pure and HD/Fury, MSAA 4x, in the live game and in a
-headless capture:
+Measured 2026-12-27 and 2026-12-28 on a Galaxy S21 (SM-G991B, Mali-G78 MP14, driver
+`v1.r38p0-01eac0`), headless captures from a test build, each looked at. "black" is
+the HUD over a black scene:
 
-| Build | 4x, one view | 4x, four views | 2x, four views | off |
-| --- | --- | --- | --- | --- |
-| samples stored (main `ffbc963efa`) | **black, HUD only** | **black** | correct | correct |
-| `Discard`, transient texture | correct | black | correct | correct |
-| `Discard`, ordinary texture | correct | black | not run | not run |
+| Build | Pulse, Pure, HD/Fury at 4x, 1 and 4 views | 2048 at 4x, 1 and 4 views | Pulse at 8x |
+| --- | --- | --- | --- |
+| release 0.5.0 (`e06ef99`) | **black** | correct | **black** (1 view) |
+| resolve or store (above) | correct | correct | correct (1 and 4 views) |
 
-No validation error or warning is logged. The store operation decides it: the two
-`Discard` builds give byte-identical captures of Pulse at 4x with one and four views
-(the ordinary-texture build ran those two headless captures only). 2x with one view
-was not run. **A split screen at 4x is still black on this device**, because its
-later views load what the earlier ones stored.
-
-A Galaxy S24 (Xclipse 940) and the workstation's GPU draw the stored path
-correctly. One Mali device was measured.
+- Main (`ffbc963efa`) was black in the same way (Pulse, Pure, HD/Fury at 4x, live and
+  headless).
+- **The phone offers no 2x** (its framebuffer sample counts are 1, 4 and 8), so
+  `--msaa 2x` gives a picture identical to MSAA off.
+- One build ran a four-view Pulse race at 4x three ways: store and resolve in every
+  view (black), store without resolve plus a resolve in the last view (correct), and
+  an earlier cut that discarded only single views (black). The store together with
+  the resolve is what draws black; storing alone is fine.
+- No validation error or warning is logged. Why the driver does this is not known.
+  Why 2048 is unaffected is not known.
+- A Galaxy S24 (Xclipse 940) draws main at 4x correctly. One Mali device was measured.
 
 ## Pixels
 
-On the workstation's default GPU (the captures do not log the adapter), `--race --autopilot --seed 1 --ticks 600 --size 960x544` captures of
-Pulse PSP, Pure PSP and HD/Fury at MSAA off, 2x and 4x with one and four views are
-byte-identical before the change, after it, and with the transient usage forced on
-(54 captures, compared by file hash between builds of one commit;
-across commits compare pixels, the PNG carries the build). Discarding on the split views changes the four-view picture, so the
-comparison can see a wrong store op.
+On the workstation's default GPU (the captures do not log the adapter), `--race
+--autopilot --seed 1 --ticks 600 --size 960x544` captures of Pulse PSP, Pure PSP and
+HD/Fury at MSAA off, 2x and 4x with one and four views have no differing pixel between
+main and the change (18 captures). Discarding on the split views changes the four-view
+picture, so the comparison can see a wrong store op.
 
 On the S21, HD/Fury with MSAA off differs between two captures of the same build (up to
 about 500 of 1,175,040 pixels, peak 0.1), so HD is not compared byte for byte there.
 
 ## Cost
 
-No gain is claimed, and "no worse" is not established. The one S21 pair at MSAA 2x
-(Pulse, live, 60 s, unlimited frame rate) read a median scene pass of 8.12 ms before
-and 10.17 ms after, one run each, with the phone at thermal status 0 to 1, which is
-too hot for a timing. `dumpsys meminfo` does not count the image on this device.
+No frame-time gain is claimed. The S21 timing pair that was taken ran at thermal
+status 1 and with "2x", which is MSAA off there, so it says nothing.
+`dumpsys meminfo` does not count the image on this device; `dumpsys gpu --gpumem`
+reports a total per process.
