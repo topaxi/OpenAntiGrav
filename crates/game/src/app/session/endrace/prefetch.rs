@@ -235,7 +235,7 @@ impl EndRacePrepArgs {
                 return None;
             }
         };
-        let trophies = crate::endrace::load_trophies(
+        let trophies = crate::endrace::load_pure_trophies(
             archives,
             screens.layout(oag_ui_screens::endrace::pure::Page::Results),
         );

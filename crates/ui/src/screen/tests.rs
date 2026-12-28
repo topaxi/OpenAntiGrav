@@ -583,6 +583,7 @@ fn a_colour_only_image_inside_an_animation_keeps_its_own_rect_and_carries_the_re
         screen.fills,
         vec![Fill {
             name: None,
+            group: None,
             x: 133.0,
             y: 262.0,
             width: Some(347.0),
@@ -636,6 +637,7 @@ fn an_animation_wrapped_fill_resolves_a_feglobals_colour() {
         screen.fills,
         vec![Fill {
             name: None,
+            group: None,
             x: 14.0,
             y: 240.0,
             width: Some(1.0),
@@ -678,6 +680,7 @@ fn collects_solid_colour_backdrops() {
         screens.by_name("LogoFMV").unwrap().fills,
         vec![Fill {
             name: None,
+            group: None,
             x: 0.0,
             y: 0.0,
             width: Some(480.0),

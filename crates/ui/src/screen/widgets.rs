@@ -149,6 +149,7 @@ impl Screens {
         let color = argb("color").or_else(|| gradient.map(|corners| corners[0]))?;
         Some(Fill {
             name: node.attr("name").map(str::to_string),
+            group: None,
             x: self.number(node.value("x")).unwrap_or(0.0) + offset.0,
             y: self.number(node.value("y")).unwrap_or(0.0) + offset.1,
             width: self.number(node.value("width")),

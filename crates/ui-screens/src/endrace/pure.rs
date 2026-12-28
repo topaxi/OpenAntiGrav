@@ -410,7 +410,13 @@ pub fn draw_list(
             out.push(fill(panel.x, panel.y, width, height, panel.color));
         }
     }
-    for rule in &layout.screen.fills {
+    // Without a medal the square goes with its cup.
+    for rule in layout
+        .screen
+        .fills
+        .iter()
+        .filter(|rule| model.medal.is_some() || rule.group.as_deref() != Some(MEDAL_BRACKETS))
+    {
         out.push(fill(
             rule.x,
             rule.y,
@@ -578,6 +584,9 @@ pub fn pointer(flow: &mut Flow, pointer: &Pointer, targets: &[Target]) -> Option
     None
 }
 
+/// The widget the trophy's blue corner brackets are nested under.
+const MEDAL_BRACKETS: &str = "MedalBrackets";
+
 /// Whether the page carries the trophy the caller draws as a 3D pass.
 #[must_use]
 pub fn shows_trophy(page: Page) -> bool {
@@ -585,6 +594,52 @@ pub fn shows_trophy(page: Page) -> bool {
         page,
         Page::Results | Page::ZoneResults | Page::EndTournament
     )
+}
+
+/// Ticks a page is up before its cup shows: the `TrophyPanel` models' authored `Delay="1.4"`.
+pub const TROPHY_DELAY_TICKS: u32 = 84;
+
+/// Ticks of one turn of the cup about its vertical axis, 2.1 s
+/// (`docs/formats/pure-campaign.md`, "The cup on the results page").
+pub const TROPHY_TURN_TICKS: u32 = 126;
+
+/// The cup as one frame draws it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TrophyPose {
+    /// The page's own `<Mode3D>` placement, turned.
+    pub model: oag_ui::screen::Model,
+    /// Seconds into the model's own draw-in, which holds once it is over.
+    pub seconds: f32,
+}
+
+/// Where `medal`'s cup stands on a page `ticks` old. `None` on a page with no cup and while
+/// the cup has not yet shown.
+#[must_use]
+pub fn trophy_pose(page: Page, medal: Medal, ticks: u32, layout: &Layout) -> Option<TrophyPose> {
+    if !shows_trophy(page) || ticks < TROPHY_DELAY_TICKS {
+        return None;
+    }
+    let name = match medal {
+        Medal::Gold => "gold_trophy",
+        Medal::Silver => "silver_trophy",
+        Medal::Bronze => "bronze_trophy",
+        _ => return None,
+    };
+    let mut model = layout
+        .screen
+        .models
+        .iter()
+        .find(|placed| placed.name.as_deref() == Some(name))?
+        .model
+        .clone();
+    let shown = ticks - TROPHY_DELAY_TICKS;
+    #[expect(clippy::cast_precision_loss, reason = "a few hundred ticks")]
+    let (turns, seconds) = (
+        (shown % TROPHY_TURN_TICKS) as f32 / TROPHY_TURN_TICKS as f32,
+        shown as f32 / 60.0,
+    );
+    model.rotation[1] += turns * std::f32::consts::TAU;
+    Some(TrophyPose { model, seconds })
 }
 
 /// The words of a draw list, in order.
