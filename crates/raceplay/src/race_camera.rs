@@ -262,10 +262,17 @@ impl RaceCamera {
     /// What the cage moved `slot`'s craft by this tick; zero once read, and for a craft put
     /// back on the track since.
     pub(crate) fn take_push(&mut self, core: &SimRace, slot: usize) -> Vec3 {
-        let push = std::mem::take(&mut self.pushes[slot]);
+        let push = &mut self.pushes[slot];
         let current =
             push.tick == core.sim.world.tick && push.placements == core.sim.placements_of(slot);
+        push.tick = u64::MAX;
         if current { push.by } else { Vec3::ZERO }
+    }
+
+    /// The last push noted for `slot`, read or not.
+    #[cfg(test)]
+    pub(crate) fn noted_push(&self, slot: usize) -> Vec3 {
+        self.pushes[slot].by
     }
 
     #[cfg(test)]
@@ -515,8 +522,12 @@ pub struct Picture {
 
 /// What every build asks of the race's own camera.
 impl Race {
-    /// Keeps how far the collision cage moved `slot`'s craft in the tick being stepped.
+    /// Keeps how far the collision cage moved `slot`'s craft in the tick being stepped, unless
+    /// the tick is not drawn ([`Self::tick_sim_only`]): no camera would read it.
     pub(crate) fn note_cage_push(&mut self, slot: usize, by: Vec3) {
+        if self.quiet {
+            return;
+        }
         let push = CagePush {
             by,
             // The camera reads it once the tick is counted.

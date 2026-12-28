@@ -34,14 +34,19 @@ fn views(race: &Race) -> [Mat4; 2] {
 }
 
 /// A person's craft and a driven one each leave their own push for the tick's camera, which is
-/// gone once read.
+/// gone once read. A tick replayed without a picture leaves none.
 #[test]
 fn a_cage_push_is_kept_for_its_own_seat_and_read_once() {
     let mut race = race_past_the_cage(ChaseCamera::Original);
     race.core.sim.world.ships[1].physics.body.position.z = 30.0;
+    let start = race.snapshot_sim();
     race.tick_sim_only(&PlayerInputs::none());
+    let noted = |race: &Race| [0, 1].map(|slot| race.view.rig.noted_push(slot));
+    assert_eq!(noted(&race), [Vec3::ZERO; 2], "a tick nobody saw");
+    race.restore_sim(&start);
+    race.tick(&PlayerInputs::none());
+    let [first, second] = noted(&race);
     let (core, rig) = (&race.core, &mut race.view.rig);
-    let (first, second) = (rig.take_push(core, 0), rig.take_push(core, 1));
     assert_ne!(first, Vec3::ZERO, "the player's step");
     assert_ne!(second, Vec3::ZERO, "the field's step");
     assert_ne!(first, second);
@@ -81,11 +86,13 @@ fn a_respawn_or_a_rewind_right_after_a_hit_drops_the_push() {
 fn only_the_original_camera_answers_a_push_and_the_race_never_does() {
     let run = |camera: ChaseCamera, forget: bool| {
         let mut race = race_past_the_cage(camera);
-        race.tick_sim_only(&PlayerInputs::none());
-        if forget {
+        race.tick(&PlayerInputs::none());
+        if !forget {
+            race.core.sim.world.tick -= 1;
             for slot in 0..2 {
-                race.view.rig.take_push(&race.core, slot);
+                race.note_cage_push(slot, Vec3::new(0.4, 0.3, 0.8));
             }
+            race.core.sim.world.tick += 1;
         }
         race.view.advance_chase_camera(&race.core);
         (views(&race), race.core.sim.state_hash())
