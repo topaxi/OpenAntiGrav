@@ -9,7 +9,7 @@
 use log::debug;
 
 use super::Scene;
-use super::frame::{depth_texture, msaa_color_texture};
+use super::frame::{depth_texture, msaa_color_texture, transient_saves_memory};
 use super::motion::{self, Attachments};
 use crate::Race;
 
@@ -263,7 +263,13 @@ impl Scene {
         }
         self.depth = depth_texture(device, size, sample_count);
         self.velocity = motion::velocity_texture(device, size, sample_count);
-        self.msaa_color = msaa_color_texture(device, format, size, sample_count);
+        self.msaa_color = msaa_color_texture(
+            device,
+            format,
+            size,
+            sample_count,
+            transient_saves_memory(device),
+        );
         self.attachment_views =
             Attachments::new(&self.depth, &self.velocity, self.msaa_color.as_ref());
     }

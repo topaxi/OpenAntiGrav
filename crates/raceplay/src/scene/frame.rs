@@ -1181,6 +1181,7 @@ impl Scene {
         let (effects, drawers) = self.effects_drawn();
         let pass = ViewPass {
             layer: self.layer.get(),
+            resolves: self.view_resolves.get(),
             block,
             viewport,
             eye: race.view.camera_position(&race.core),
@@ -1222,6 +1223,6 @@ mod particles;
 mod prepare;
 mod road;
 mod shadow;
-pub(super) use attachments::{depth_texture, msaa_color_texture};
+pub(super) use attachments::{depth_texture, msaa_color_texture, transient_saves_memory};
 pub(super) use hull_cache::HullCache;
 pub(super) use shadow::{ShadowGathered, ShadowRank};

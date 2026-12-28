@@ -261,7 +261,7 @@ impl Scene {
             plan,
         } = split;
         let stamps = timestamp_clones(view_timers, slots.len());
-        let mut views = Views::begin(self, view_timers, folded);
+        let mut views = Views::begin(self, view_timers, folded, slots.len());
         // The draw dump appends a line a draw to one file, which two threads would interleave.
         #[cfg(not(target_arch = "wasm32"))]
         if recording == Recording::Overlapped
@@ -407,7 +407,7 @@ impl Scene {
         // What follows the view's scene pass, recorded here because it reads the scene's
         // cells: the post chains of a split view (only the borrowed boost zoom draws; the
         // chains and the blur run after the last view) and the view's timer.
-        self.enter_view(race, index, slot);
+        self.enter_view(race, index, slot, split.slots.len());
         let mut post = gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -503,12 +503,13 @@ impl Scene {
     }
 
     /// Points the scene's per-view cells at view `index` of a split, following `slot`.
-    pub(super) fn enter_view(&self, race: &Race, index: usize, slot: usize) {
+    pub(super) fn enter_view(&self, race: &Race, index: usize, slot: usize, views: usize) {
         race.view.set_viewpoint(&race.core, slot);
         // This seat's own camera history: the previous view-projection its velocity is
         // measured against and the shake the blur takes out, never another view's.
         self.history
             .set(motion::split_history(slot, self.stereo_eye.get()));
+        self.view_resolves.set(index + 1 == views);
         self.layer.set(if index == 0 {
             Layer::First
         } else {
@@ -545,6 +546,8 @@ fn timestamp_clones(timers: &[Option<oag_gpu::timing::PassTimer>], views: usize)
 struct Views<'f> {
     staging: Staging,
     spare: Vec<Log>,
+    /// How many views the frame draws.
+    views: usize,
     view_timers: &'f mut [Option<oag_gpu::timing::PassTimer>],
     /// `None` where each view is submitted on its own.
     folded: Option<&'f mut Folded>,
@@ -557,8 +560,10 @@ impl<'f> Views<'f> {
         scene: &Scene,
         view_timers: &'f mut [Option<oag_gpu::timing::PassTimer>],
         folded: Option<&'f mut Folded>,
+        views: usize,
     ) -> Self {
         Self {
+            views,
             staging: std::mem::take(&mut *scene.upload_staging.borrow_mut()),
             spare: std::mem::take(&mut *scene.split_logs.borrow_mut()),
             view_timers,
@@ -578,7 +583,7 @@ impl<'f> Views<'f> {
         (settings, steps): (&frame::ViewSettings<'_>, &Steps),
         stamp: &'a Stamp,
     ) -> (Prepared<'a>, Owed) {
-        scene.enter_view(race, index, slot);
+        scene.enter_view(race, index, slot, self.views);
         debug_assert_eq!(
             steps.main_view().viewport,
             rect,

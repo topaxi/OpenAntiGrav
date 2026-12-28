@@ -375,6 +375,9 @@ impl Scene {
             area,
             shared,
         } = place;
+        if slots.len() > 1 {
+            self.attachment_views.keep_msaa(device);
+        }
         let view_timers = std::mem::take(&mut effects.view_timers);
         let mut hd_bloom_timestamps = effects.hd_bloom_timestamps.take();
         let mut stats = SceneStats::default();
@@ -420,7 +423,7 @@ impl Scene {
         let mut folded = None;
         if recording == super::Recording::Interleaved {
             for (index, &slot) in slots.iter().enumerate() {
-                self.enter_view(race, index, slot);
+                self.enter_view(race, index, slot, slots.len());
                 let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                     label: Some("race viewport"),
                 });
@@ -475,6 +478,7 @@ impl Scene {
             );
         }
         self.layer.set(Layer::Whole);
+        self.view_resolves.set(true);
         self.reuse_frame_work.set(false);
         self.history.set(0);
         race.view.reset_viewpoint();
