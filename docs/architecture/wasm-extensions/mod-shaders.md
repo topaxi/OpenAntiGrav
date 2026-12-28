@@ -107,7 +107,7 @@ across; a fill, the view; a track surface, the mesh's own texture coordinates.
 | A screen fill | `screen_fill_shaded(&craft, rgba, shader)` (`screen-fill` with `arg` the place plus one) | `rgba` | After the flash, over the world, under the HUD. The slot's view alone |
 | A backdrop | the same call, through a shader whose header says `fill = "backdrop"` | `rgba` | After the circuit and the shadows, before the crafts. See below |
 | A beam | `draw_beam(&craft, to, rgba, half_width, Some(shader))` (`draw-beam`) | `rgba` | Depth tested, with the effects. Nothing while either craft is out of the world |
-| A track surface | `oag_shader = "<name>"` on an art mesh of a track file in the mod ([`track-file.md`](../../formats/track-file.md)) | the vertex colour | Over the material, after the circuit, the pads and the shadows. See "A track surface" |
+| A track surface | `oag_shader = "<name>"` on an art mesh of a track file in the mod ([`track-file.md`](../../formats/track-file.md)) | the vertex colour | Over the material, after the circuit and the pads, before the shadows. See "A track surface" |
 
 **`mod_fragment` runs once per pixel of an ordinary draw and twice per pixel of a backdrop fill.**
 The module has three fragment entries, each calling it: `fs_main` for a surface, a particle, a
@@ -173,12 +173,28 @@ module and no `[extension]`: a mod of one track and one `[shaders]` entry is eno
   522,240 (max 43) on Pulse PSP EU, and on 3 (max 42), 0 (29) and 21 (52) with an HD, 2048 and
   Omega craft host, whose scene encodings differ; the circuit is the hologram one, borrowed from
   Pulse, in all four (2026-12-28).
-- Alpha-tested materials are drawn as the shader's blend says, not cut out by it: keep
-  `input.colour.a * surface_texture(..).a` in the alpha where the material has holes.
-- **Not on:** moving (animated) meshes, pad plates (left out with a report line), a portal's view,
-  and a mesh whose texture does not resolve (the mesh is not drawn at all).
-- **Cost.** Pipelines and vertex buffers are built with the stage, beside the mod's other shader
-  pipelines, not on a later frame. On the hologram circuit the wall and sign (about a quarter of a
+- **Opaque and cut-out materials only** (`oag_blend`). A cut-out material's holes are the shader's
+  too (its `oag_alpha_ref`, 0 when absent). A see-through material (`alpha`, `additive`,
+  `unblended`) is left out with a report line: a shader over it writes no depth and would not sort
+  with what is behind it. Open. The shader's own `blend` composites over the material only, so a
+  craft behind a shaded wall is hidden by the material and one in front draws over it.
+- **The blob shadow falls on it** (the surfaces draw before it). A shadow-map shadow, which the
+  material takes inside its own shader, does not.
+- **Views:** every split-screen view draws it with its own camera and fog (4-player, Pulse PSP EU,
+  2026-12-28). A portal view draws no mod shader. There is no planar reflection to draw it in: a
+  track file authors no mirror.
+- **Not on:** moving (animated) meshes, pad plates (left out with a report line), and a mesh whose
+  texture does not resolve (the mesh is not drawn at all).
+- **No flicker against its material:** with a solid-colour shader the wall had no gap but what
+  stands in front of it, near and from a lap's distance, on consecutive ticks, MSAA off and 4x
+  (1920x1088, 2026-12-28).
+- **A bad value stays on its surface.** The output is clamped to 0..65504 (alpha 0..1), so a
+  divide by zero or a huge value paints the surface white or leaves the material; no pixel below
+  the wall changed and no bloom spread on any of the four hosts (RADV, 2026-12-28). A shader that
+  is very slow is not bounded beyond "A shader that hangs the GPU".
+- **Cost.** A track with no `oag_shader` builds no surface pipeline, bind group or buffer and draws
+  nothing extra. Pipelines and vertex buffers are built with the stage, on the loading screen's
+  build thread beside the mod's other shader pipelines, not on a race frame. On the hologram circuit the wall and sign (about a quarter of a
   1920x1080 view) took the scene pass from 113.7 to 119.0 us (GPU timestamps, three alternating runs of 600 frames,
   `OAG_RENDER_GPU_BENCH`, a debug build, 2026-12-28).
 
