@@ -308,7 +308,8 @@ pub struct Projected {
 
 /// Projects a world position into the HUD's screen space.
 ///
-/// Returns `None` for a target behind the camera or past [`DRAW_RANGE`].
+/// Returns `None` for a target behind the camera or at least `range` eye-space units away:
+/// [`DRAW_RANGE`] is the reticle's, and the other marks drawn on a craft have their own.
 ///
 /// **`w > 0` is the original's own guard**, not one added here, and it is the
 /// one that matters: a craft behind the camera divides by a negative `w` and
@@ -320,10 +321,11 @@ pub fn project(
     view_projection: Mat4,
     world: Vec3,
     screen: [f32; 2],
+    range: f32,
 ) -> Option<Projected> {
     let eye = view * Vec4::new(world.x, world.y, world.z, 1.0);
     let distance = Vec3::new(eye.x, eye.y, eye.z).length();
-    if distance >= DRAW_RANGE {
+    if distance >= range {
         return None;
     }
     Some(Projected {

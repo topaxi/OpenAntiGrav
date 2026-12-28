@@ -300,7 +300,8 @@ when `+0x30 & 0x1000` is set, the shape of Pulse's hull-node refresh, but what r
 - `oag_hud::reverse_view`: the look-back HUD. A view's `Readout::looking_back` draws only
   its `rear_markers` from the layout's `ReverseShipPos*` widgets, so a layout without them
   (Pulse, Pure) draws the bracket marker below instead. `oag_raceplay`'s `rear_markers`
-  projects every active craft behind on the lap through the view's own look-back camera.
+  projects every active craft behind on the lap through the view's own look-back camera, out to the law's
+  750 units (`oag_hud::reverse_view::FADE_DISTANCE`), not the reticle's 250.
 - **`REAR MARKERS` (ours; on by default; Pulse and Pure, against the computer only).** The originals draw
   nothing over a craft behind in a single-player race. Ours takes the HD family's law above (behind on the lap,
   faded to nothing at 750, distance as `"<n> M"`, an icon only while the craft is armed, never which weapon) in

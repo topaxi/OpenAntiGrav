@@ -1424,6 +1424,16 @@ profile. The comparison profile (`scripts/compare-environment.toml`, `hd-fury`) 
 save's value, so a pair draws ours at what the original ran with. Not applied to a split screen
 (`draw_views`: the original's split layouts are not measured at a safe area).
 
+**A mark drawn on a craft stays on it** (2026-12-28). The lock-on reticle, the multiplayer tags, the look-back
+markers and the score popups are projected from the world into the HUD's grid, so the scale above moved them off
+their craft, by `(1 - scale)` of their distance from the screen's centre (HD at 90: 18 px on the grid craft of a
+1920x1080 lock, up to 96 px at the edge). `oag_hud::safe_area::anchor_to_craft` moves their anchors back before the
+frame is scaled, and before the `Dynamic HUD` warp bends it; their size still follows the safe area. Whether the
+original's reticle moves with its `Safe Area Setting` is **not measured**: no capture of it at another value
+was found, and the slider's consumer is unread. The HD sway ([ship-lean](../ghidra/functions/ps3-hdfury-eu/ship-lean.md),
+"The HUD sway") still slides these marks with the rest of the HUD. Tests: `safe_area::tests`,
+`hud_overlay::anchor_tests`.
+
 **Result on the thirteen HD time-trial pairs plus `hd-race/talons-pack`** (1920x1080, the RPCS3 resume toast
 masked, grey RMSE of the region against the original, before to after; whole-frame figure is the pair tool's
 mean grey):

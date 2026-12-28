@@ -441,9 +441,9 @@ impl Field {
         let projected =
             oag_mesh::camera::projection(picture.fov, aspect, 1.0, 4000.0) * picture.view;
         let slot = self.race.core.player_slot();
-        self.race.rear_markers_over(slot, |target| {
+        self.race.rear_markers_over(slot, |target, range| {
             let at = self.race.core.sim.world.ships[target].physics.body.position;
-            oag_race::sight::project(picture.view, projected, at, [width, height])
+            oag_race::sight::project(picture.view, projected, at, [width, height], range)
         })
     }
 
@@ -481,7 +481,10 @@ impl Field {
         let mut frame = if hud.hidden {
             oag_hud::Frame::default()
         } else {
-            let list = oag_hud::draw_list(&cx, &self.readout());
+            let readout = self.readout();
+            let readout =
+                oag_hud::safe_area::anchor_to_craft(&readout, self.screen_scale, hud.space, None);
+            let list = oag_hud::draw_list(&cx, &readout);
             oag_hud::safe_area::safe_area_frame(list, self.screen_scale, hud.space.size)
         };
         if !bare {
