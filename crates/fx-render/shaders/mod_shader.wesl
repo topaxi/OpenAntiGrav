@@ -64,6 +64,7 @@ fn mod_texture(uv: vec2<f32>) -> vec4<f32> {
 // taken in `fs_mesh`, since a derivative needs uniform control flow and a mod's own need not be.
 var<private> oag_surface_step: mat2x2<f32>;
 
+const OAG_HALF_MAX: f32 = 65504.0;
 override oag_cutout: f32 = -1.0;
 
 // A track surface's own material texture, gamma-authored; opaque white on anything else and on a
@@ -287,6 +288,9 @@ fn fs_mesh(in: Varying) -> @location(0) vec4<f32> {
     }
     let screen_uv = in.screen.xy / in.screen.w * vec2<f32>(0.5, -0.5) + vec2<f32>(0.5);
     let shaded = mod_fragment(ModInput(in.uv, screen_uv, in.world, in.colour, oag_frame.time, oag_frame.between));
-    let rgb = surface_fog(scene_rgb(shaded.rgb), in.world, in.screen.w);
-    return vec4<f32>(target_out(rgb), shaded.a);
+    // Held to what a blend and a float target can carry, so a mod's overflow or divide by zero
+    // stays on its own surface.
+    let held = clamp(shaded, vec4<f32>(0.0), vec4<f32>(vec3<f32>(OAG_HALF_MAX), 1.0));
+    let rgb = surface_fog(scene_rgb(held.rgb), in.world, in.screen.w);
+    return vec4<f32>(target_out(rgb), held.a);
 }
