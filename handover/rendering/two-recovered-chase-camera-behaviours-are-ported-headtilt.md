@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pulse]
 updated: 2026-12-28
-summary: "Internal view: HD cockpit tilt of 0.5 is read and not wired; the roll direction needs a capture; stick shaping is deferred"
+summary: "Internal view: HD cockpit tilt of 0.5 is read and not wired; the cockpit rolls against the original's direction, undecided; stick shaping is deferred"
 ---
 
 # Chase camera and head tilt: what is not wired
@@ -16,7 +16,7 @@ models agree at rest.
 
 - The original's internal view tilts twice and bobs its aim (camera.md, "The tilt is applied twice, and the look-around offset"): wired under ORIGINAL alone. Whether the default view should do the same is an open question to the project.
 - HD's and Omega's cockpit tilts by `0.5 * lean`, a literal; ours draws HD's untilted.
-- Whether the original's cockpit turns with the hull in a barrel roll or against it: read as against (60), no capture rolls.
+- In a barrel roll the original's cockpit turns against the hull, ours with it, under both CHASE CAMERA settings (captured, 97; camera.md, "The tilt is applied twice, and the look-around offset"). Changing it changes the default view, so it waits for a decision. PS2 Pulse, Pure, HD and Omega are not captured.
 - **The original shapes the analog stick** before the record the lean and the steering read: a
   scripted `stick_x=-0.5` settles at about -11, ours at -50
   ([input.md](../../docs/ghidra/functions/psp-pulse-usa/input.md): 0.25 deadzone, 1.25 gain).
@@ -26,5 +26,5 @@ models agree at rest.
 
 ## Next Steps
 
-1. Capture a barrel roll in the internal view on PPSSPP (`psp-trace.py`, the tripod at `entity+0xa0`) and compare the up's direction with ours.
+1. Decide the cockpit's roll direction, then flip it in `oag_mesh::camera::internal::up` (both branches).
 2. Wire HD's literal `0.5`, checked against a cockpit capture; then Omega's.

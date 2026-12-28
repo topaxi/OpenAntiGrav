@@ -162,19 +162,14 @@ impl AimBob {
 /// `f32` for the reason [`Target`] already is one - rolls that up vector
 /// further, about the view axis: `FUN_088455ec`'s own last step before
 /// `Tripod_LookAt_q` is `up = Rot(craft[0x880] * 6.28) * up`, applied to the
-/// same up vector `<InternalCamera headtilt>` would lean, and *alongside* it
-/// rather than instead of it - see the module documentation for why
-/// `headtilt` itself still is not applied. Only the eye's own basis is
-/// rolled; [`eye`] and [`look_at_point`] read `target.up` unrolled, matching
+/// same up vector `<InternalCamera headtilt>` leans, and *alongside* it
+/// rather than instead of it. Only the eye's own basis is rolled; [`eye`] and [`look_at_point`] read `target.up` unrolled, matching
 /// the original, whose `row1` offsets both before this rotation is taken.
 /// See `oag_race::roll`.
 ///
-/// This call site inherits [`oag_race::roll::ROLL_DIRECTION`]'s sign (a left roll tips
-/// the up vector left, as the hull rolls) on the argument that the VFPU register-naming ambiguity it settles is one
-/// binary-wide fact rather than a per-call-site choice - `FUN_088455ec`'s own
-/// `up = Rot(...) * up` was not itself captured, only the ship's display
-/// matrix in `FUN_088418e0` was. Labelled here so that distinction is not
-/// lost: the ship's roll is measured, the cockpit's is inferred from it.
+/// The view turns with the hull ([`oag_race::roll::ROLL_DIRECTION`]). **The original's cockpit
+/// turns the other way** (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The tilt is applied
+/// twice, and the look-around offset").
 #[must_use]
 pub fn view(
     target: Target,

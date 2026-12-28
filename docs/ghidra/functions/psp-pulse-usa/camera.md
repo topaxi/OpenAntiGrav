@@ -1408,16 +1408,37 @@ Confidence **95** for both.
 steady aim. The second tilt is `oag_title::Looks::cockpit_up_through_transpose`
 (`oag_mesh::camera::internal::up`): on for PSP Pulse and Pure, off for PS2 Pulse and unread
 elsewhere. The offset is `oag_mesh::camera::internal::AimBob`, stepped once a tick, and it
-starts at rest on a craft put back on the track. It has no rule of its own, because PS2 Pulse
+starts at rest on a craft put back on the track. A network client behind the server never draws
+some ticks, and the bob is stepped over those: put to rest there instead, it jerked the view by up
+to 8.7 degrees in one frame, 31 and 38 times by more than 0.25 in a lap of two copies
+that could not hold 60 frames a second (a software renderer). Two copies holding 60 skipped no tick in a race. It has no rule of its own, because PS2 Pulse
 (`0x00157e80`..`0x00157f28`, 85) and Pure (`0x0892a3a4`..`0x0892a7a8`, 88) carry the same five
 constants, and no other title offers `ORIGINAL`. `crates/raceplay/tests/chase_camera_ground_truth.rs`
 flies the capture (`data/traces/talons-junction-loop-internal.csv`): 0.03 degrees at worst for
 the view and the up, 10.6 without the offset, 12.6 with one tilt.
 
-**The roll's direction is not settled.** Read as `v' = R v` above, a positive `craft[0x880]`
-turns the view's up towards `side`, the ship's left, while the hull banks right on the same
-sign. Ours turns the cockpit with the hull, and the capture never rolls, so nothing checks
-either. Confidence **60** that the original's cockpit turns the other way.
+**In a barrel roll the original's cockpit turns against the hull. Ours turns with it.** Captured
+2026-12-28 on PPSSPP v1.20.4 (software renderer, `pulse-psp-usa.chd`, Time Trial grid state,
+Talon's Junction White, Assegai, internal view, craft standing): the flight scripted by the
+contact bit and the roll by real d-pad taps, as in
+[input-bindings.md](input-bindings.md#one-roll-per-flight-an-armed-craft-skips-the-pattern-match-2026-10-07-confidence-95).
+Each tick at `0x08846a54` the hull's display matrix and the tripod's rows were read, and each up
+measured about the nose, in degrees from the body's up towards `side`, the ship's left:
+
+| roll | `craft[0x880]` | hull | view | ours, hull and view |
+| --- | --- | --- | --- | --- |
+| right-left-right | `0.212` | `-76.7` | `+64.5` | `-76.2`, `-76.2` |
+| | `0.407` | `-146.7` | `+130.2` | `-146.2`, `-146.2` |
+| left-right-left | `-0.212` | `+76.7` | `-64.5` | `+76.2`, `+76.2` |
+| | `-0.406` | `+146.6` | `-130.0` | |
+
+Over all 270 ticks the hull is `-360 * craft[0x880]` within 0.9 degrees, and the view is
+`+360 *` the tick before's within 1.3, the rest being the head tilt. That is `v' = R v` as read.
+The two screen pictures at `+-0.2` lean opposite ways too. Confidence **97** for Pulse PSP. PS2
+Pulse, Pure and the later titles were not captured.
+
+Ours takes the hull's direction for the cockpit (`oag_race::roll::rotation`), under both CHASE
+CAMERA settings. **Not changed.**
 
 | title | how the roll's basis is inverted | |
 | --- | --- | --- |
