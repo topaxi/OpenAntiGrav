@@ -136,21 +136,23 @@ pub fn light_scale(
         Some(index) => index as usize,
         None => match before {
             Some(index) => index,
-            None => course.locate(at, None)?.index,
+            None => search(core, at)?,
         },
     };
     course.light_scale_at(index, at)
+}
+
+/// The ring index under `at` by a search of the whole course.
+fn search(core: &SimRace, at: Vec3) -> Option<usize> {
+    let course = core.sim.course.as_deref()?;
+    Some(course.locate(at, None)?.index)
 }
 
 /// Where each craft stands on the course before the first tick has said, for
 /// [`light_scale`]'s `before`: a search of the whole course, too dear for every picture.
 #[must_use]
 pub fn located(core: &SimRace) -> [Option<usize>; MAX_SHIPS] {
-    core::array::from_fn(|slot| {
-        let ship = &core.sim.world.ships[slot].physics;
-        let course = core.sim.course.as_deref()?;
-        Some(course.locate(ship.body.position, None)?.index)
-    })
+    core::array::from_fn(|slot| search(core, core.sim.world.ships[slot].physics.body.position))
 }
 
 #[cfg(test)]
