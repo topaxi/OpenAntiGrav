@@ -66,10 +66,11 @@ pub(super) fn law_of(options: &super::Options) -> Water {
 }
 
 /// Draws the surfaces a track file's `art` calls water (`oag_water`) with [`own_law`]. The
-/// art's texture slots are the last of `model`'s.
+/// art's texture `slots` are the last of `model`'s: its own textures and what the load added.
 pub(super) fn apply_own(
     model: &mut Model,
     art: &oag_trackfile::art::Art,
+    slots: usize,
     law: Water,
     report: &mut Vec<String>,
 ) {
@@ -77,7 +78,7 @@ pub(super) fn apply_own(
         return;
     }
     let mut wanted = vec![None; model.textures.len()];
-    let first = wanted.len().saturating_sub(art.textures.len());
+    let first = wanted.len().saturating_sub(slots);
     for mesh in art.meshes.iter().filter(|m| m.material.water.is_some()) {
         if let Some(slot) = mesh
             .material
@@ -220,6 +221,17 @@ mod tests {
         }
     }
 
+    fn texel(label: &str) -> Option<std::sync::Arc<mesh::ModelTexture>> {
+        Some(std::sync::Arc::new(mesh::ModelTexture {
+            label: label.into(),
+            width: 1,
+            height: 1,
+            texels: mesh::Texels::Rgba8(vec![10, 60, 70, 255]),
+            mip_count: None,
+            lod_code: 0.0,
+        }))
+    }
+
     /// A surface the file calls water is this engine's water under every setting but `off`,
     /// `original` included, and the surface beside it stays a plain one.
     #[test]
@@ -230,16 +242,6 @@ mod tests {
             textures: vec![source("road"), source("pool")],
             ..Art::default()
         };
-        let texel = |label: &str| {
-            Some(std::sync::Arc::new(mesh::ModelTexture {
-                label: label.into(),
-                width: 1,
-                height: 1,
-                texels: mesh::Texels::Rgba8(vec![10, 60, 70, 255]),
-                mip_count: None,
-                lod_code: 0.0,
-            }))
-        };
         for (law, wet) in [
             (Water::Off, false),
             (Water::Original, true),
@@ -248,11 +250,35 @@ mod tests {
         ] {
             let textures = vec![texel("road"), texel("pool")];
             let mut model = crate::foreign::art::model("t", &art, textures, &mut Vec::new());
-            apply_own(&mut model, &art, law, &mut Vec::new());
+            apply_own(&mut model, &art, 2, law, &mut Vec::new());
             assert_eq!(mesh::vex_water::is_tagged(&model), wet, "{law:?}");
             let plain = oag_mesh::mesh::slots::DEFAULT;
             assert_eq!(model.vertices[0].slots, plain, "{law:?}: the road");
             assert_eq!(model.vertices[3].slots != plain, wet, "{law:?}: the pool");
         }
+    }
+
+    /// A screen in the scenery takes a texture slot of its own, and the pool stays the water.
+    #[test]
+    fn a_big_screen_does_not_move_the_water_to_another_surface() {
+        let source = |name: &str| TextureSource::Image(name.into());
+        let mut screen = sheet(0, false);
+        screen.name = "screen".into();
+        let mut art = Art {
+            meshes: vec![screen, sheet(1, true), sheet(2, false)],
+            textures: vec![source("advert"), source("pool"), source("road")],
+            screen: Some(oag_trackfile::art::broadcast::Screen {
+                mesh: "screen".into(),
+            }),
+            ..Art::default()
+        };
+        let mut textures = vec![texel("advert"), texel("pool"), texel("road")];
+        let hung = crate::foreign::art::hang_screen(&mut art, &mut textures, &mut Vec::new());
+        assert!(hung.is_some());
+        let slots = textures.len();
+        let mut model = crate::foreign::art::model("t", &art, textures, &mut Vec::new());
+        apply_own(&mut model, &art, slots, Water::Enhanced, &mut Vec::new());
+        let wet = |v: usize| model.vertices[v].slots != oag_mesh::mesh::slots::DEFAULT;
+        assert_eq!([wet(0), wet(3), wet(6)], [false, true, false]);
     }
 }

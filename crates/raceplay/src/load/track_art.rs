@@ -45,11 +45,12 @@ pub(super) fn foreign_drawn(
                 archives,
                 report,
             );
+            let slots = textures.len();
             let mut model = art::model(label, &art, textures, report);
             if art.draw_collision && !model.indices.is_empty() {
                 model = art::under_collision(&flat, model, report);
             }
-            super::water::apply_own(&mut model, &art, water, report);
+            super::water::apply_own(&mut model, &art, slots, water, report);
             if model.indices.is_empty() {
                 report.push("art: no mesh drawn; the collision is drawn flat-shaded".into());
                 model = flat;
