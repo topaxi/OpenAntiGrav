@@ -492,6 +492,10 @@ culling and no cutout draws, so the blocked counts are an estimate, not what a f
 - Blocked under nearest-aim: **2021 (31.6 %)**. Under the latch rule: **328 (5.1 %)**.
   Blocked under nearest-aim only: 1739. Under the latch rule only: 46.
 
+Both counts judge **the pick at the moment of the cut only**, with the craft standing still: no
+slide and no re-pick. The original can lose the craft after its re-pick, as it does at the first
+measured place.
+
 "Worst" is the middle of the two longest runs of places where the drawn world hides ours
 (share of the lap from the start line).
 
