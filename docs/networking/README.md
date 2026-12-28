@@ -1124,7 +1124,7 @@ client's 120 s after its own Ready (`START_TIMEOUT`).
 | Limit | Applies to | Past it |
 | --- | --- | --- |
 | 60 s, `race_proc::Limits::join_timeout` | arriving, loading and warming up, on a lobby's race server | with somebody else Ready, the late seat is told "the race has started" and our AI flies its craft; with nobody Ready, the race is not run |
-| 180 s, `lan::LOAD_TIMEOUT` | the same, on a LAN host | the host gives up |
+| 180 s, `lan::LOAD_TIMEOUT` | the same, on a LAN host | the race is ended for everyone ("a player did not load the race"); it does not start short |
 | 120 s, `HOST_LOAD_TIMEOUT` | a player-hosted online race coming up | the room is given up |
 | 60 s, `host::RELOAD_GRACE` | a seat rejoining mid-race, from reseat and again from Ready | the 8 s rule applies |
 | 10 s, `race_proc::LEFT_WHILE_LOADING` | a link that closed while loading; a slow load keeps its link | the start stops waiting for it |
@@ -1133,7 +1133,9 @@ client's 120 s after its own Ready (`START_TIMEOUT`).
 The menus warm up on the race-build thread, so their frame loop goes on. A 2048 warm-up of 7.4 s fits
 every limit. **A machine four times slower than that needs about 30 s for it, plus its load**, inside a
 race server's 60 s only if the load stays under 30 s. Four times the 25 s that `ubermall` took on a
-loaded machine does not fit: that player would be left out of a lobby race as the table says.
+loaded machine does not fit: that player would be left out of a lobby race as the table says. Nor
+does four times the 15.1 s the Pulse online join took (60 s before any load). All of these warm-ups
+are lavapipe with caches off on a loaded machine.
 
 **Measured (2026-12-28, one machine, `oag-server` plus one windowed client on Xvfb, lavapipe, empty
 shader caches and `OAG_PIPELINE_CACHE=0`, Wipeout 2048, one run each, load average in brackets):**
@@ -1154,7 +1156,11 @@ before Ready. A windowed menu run was not timed. Every title takes the same path
 **Online, against a local lobby and race server** (`online_connect_ground_truth`'s menu join and
 `net_rejoin_ground_truth`'s kill and REJOIN RACE, Pulse, Mesa and pipeline caches off, every drive frame
 drawn, both passed with no seat dropped): the joiner warmed up in 15.1 s before Ready; the rejoiner
-in 11.0 s, mid-race, with a longest gap of 1.0 s after it while it caught up.
+in 11.0 s, mid-race, with a longest gap of 1.0 s after it while it caught up. A game hosted from the
+menus, joined and raced to the line (`a_game_hosted_from_the_menus_is_joined_raced_to_the_end_and_left_in_the_room`)
+passed cold, drawing only the frames `--drive` asks for. With every frame drawn at a load average
+near 88 it failed its own finish check: both games ran under 60 Hz and neither bot's craft finished,
+though no seat was dropped.
 
 **A circuit of rare pipelines.** The warm-up draws the race built from the server's own settings, so
 its circuit is the one compiled. 2048's `ubermall` asks for more pipelines that under half of the
