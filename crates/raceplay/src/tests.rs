@@ -123,6 +123,7 @@ mod hd_sprite;
 mod hd_wreck;
 mod headless;
 mod held_buttons;
+mod cannon_release;
 mod held_fire;
 mod hit_sparks;
 mod incoming_warnings;
