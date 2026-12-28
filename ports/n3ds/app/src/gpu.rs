@@ -528,6 +528,9 @@ impl Gpu {
         }
         self.shift(0.0, 0.0);
         self.uvmap([1.0, 1.0, 0.0, 0.0]);
+        // The shader reads it on every vertex, and until it is written the GPU holds what the
+        // program before this one left there.
+        self.pulled(false);
         self.matrix(rows);
     }
 
