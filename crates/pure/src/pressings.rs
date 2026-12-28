@@ -4,14 +4,14 @@
 
 /// Each circuit's two values, USA 2.00 and then USA 1.04.
 pub(crate) const CIRCUITS: [(&str, u64); 8] = [
-    (MODESTO, 0x67c0_2838_6936_0f77),
-    (MODESTO, 0x59ff_d59a_1c16_dbea),
-    (BLUE_RIDGE, 0x46d9_70c1_5386_067d),
-    (BLUE_RIDGE, 0x2ec6_42ce_a0ab_d11e),
-    (SINUCIT, 0x7cf4_5806_5bb4_a623),
-    (SINUCIT, 0x7675_3403_86af_8f23),
-    (SEBENCO, 0xbf11_2974_6909_c10d),
-    (SEBENCO, 0x54c9_bd60_7b9e_bf0e),
+    (MODESTO, 0xd67f_8b07_3e41_ba1d),
+    (MODESTO, 0xc069_009d_d9ea_e880),
+    (BLUE_RIDGE, 0xc794_d722_2f36_cfa6),
+    (BLUE_RIDGE, 0x02f1_756a_d410_8fcf),
+    (SINUCIT, 0x9f6e_b7c8_bbfd_084d),
+    (SINUCIT, 0x68c6_183f_138c_01ad),
+    (SEBENCO, 0x4a94_9808_1596_2c4b),
+    (SEBENCO, 0xf0b0_aaf7_7c4a_b2aa),
 ];
 
 const MODESTO: &str = "Data\\Environments\\03_Modesto_Heights\\track.vex";
