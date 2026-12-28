@@ -1216,19 +1216,24 @@ fn entry_rows(picker: &Picker, layout: &Layout, skin: &Skin) -> Vec<Draw> {
     picker.entries()[shown.clone()]
         .iter()
         .enumerate()
-        .map(|(slot, entry)| Draw::Text {
-            x: menu.x,
-            y: menu.y + slot as f32 * pitch,
-            scale,
-            color: if shown.start + slot == picker.index() {
+        .map(|(slot, entry)| {
+            let at = shown.start + slot;
+            let mut color = if at == picker.index() {
                 skin.selected()
             } else {
                 normal
-            },
-            border: None,
-            align,
-            text: entry.label.clone(),
-            wrap_width: None,
+            };
+            color[3] *= picker.entry_alpha(at);
+            Draw::Text {
+                x: menu.x,
+                y: menu.y + slot as f32 * pitch,
+                scale,
+                color,
+                border: None,
+                align,
+                text: entry.label.clone(),
+                wrap_width: None,
+            }
         })
         .collect()
 }

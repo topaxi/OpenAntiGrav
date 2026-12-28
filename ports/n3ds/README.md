@@ -98,8 +98,9 @@ Open: Pure's chain of cells, trophies, the desktop's in-race medal
 message.
 
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
-circuit, speed class or team the records have not opened is absent, and a pick that has become
-locked falls back to the first open one. VARIANT lists what the desktop lists for a Pulse team,
+circuit the records have not opened is listed with the line on what opens it and is not started,
+a speed class or team is absent, and a pick that has become locked falls back to the first open
+one. VARIANT lists what the desktop lists for a Pulse team,
 Normal and Concept once that team's loyalty has earned it; a saved Concept pick that is locked
 races Normal and stays saved. The name and tag prompts name A, B and Y. `convert` always packs the open circuits beside the
 ones it is asked for; a folder that still holds none leaves RACEBOX out of the menu and says so
@@ -109,7 +110,7 @@ For a test build, a file named `unlockall` in the RomFS root turns every lock of
 desktop's `--unlock-all` does, and `convert` then packs only what it is asked for. A race named
 by the RomFS `mode`, `fly` or `still` files never passes through the page.
 
-`Track Creation` lists what the desktop lists (a locked circuit is absent) and reads the selected
+`Track Creation` lists what the desktop lists (a locked circuit dimmed, with its line) and reads the selected
 circuit's stills and outline once the cursor rests; `Team Selection` turns the hull the race will
 fly. One difference from the desktop: with VARIANT on Concept the console's `Team Selection` turns
 the Concept hull, the desktop's keeps the ordinary hull (its cycler is paint skins). A folder

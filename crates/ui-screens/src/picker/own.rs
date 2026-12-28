@@ -22,6 +22,24 @@ impl Picker {
         }
     }
 
+    /// The line of each entry that cannot be confirmed, in entry order ([`Self::unavailable`]).
+    #[must_use]
+    pub fn with_reasons(mut self, reasons: Vec<Option<String>>) -> Self {
+        self.reasons = reasons;
+        self
+    }
+
+    /// How strongly entry `index` is drawn: its list name, and its preview pictures while it
+    /// is selected. An entry that cannot be confirmed is dimmed.
+    #[must_use]
+    pub fn entry_alpha(&self, index: usize) -> f32 {
+        if self.reasons.get(index).is_some_and(Option::is_some) {
+            super::body::UNAVAILABLE_ALPHA
+        } else {
+            1.0
+        }
+    }
+
     /// Why the selected entry cannot be confirmed, where it cannot.
     #[must_use]
     pub fn unavailable(&self) -> Option<&str> {

@@ -82,7 +82,8 @@ pub struct Screen {
     /// Which way the zoom of the page change in flight runs, `forward`, `back` or `none`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zoom: Option<&'static str>,
-    /// The line under a join screen's rows (a room's settings, and on 2048 the player's ship).
+    /// The line under a join screen's rows (a room's settings, and on 2048 the player's ship),
+    /// or why a selection screen's focused entry cannot be confirmed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub footnote: Option<String>,
     /// The campaign's `Selector` pulse clock in whole milliseconds, on the two screens that have

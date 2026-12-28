@@ -1288,7 +1288,7 @@ fn picker_screen(picker: &oag_ui_screens::picker::Picker) -> Screen {
         .collect();
     let index = picker.index();
     Screen {
-        footnote: None,
+        footnote: picker.unavailable().map(str::to_string),
         kind: "picker".into(),
         id: match picker.kind() {
             Kind::Track => "track-select",

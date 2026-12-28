@@ -480,7 +480,7 @@ impl Front {
         self.pick.change(
             &mut self.menu,
             self.title,
-            &self.circuits,
+            (&self.circuits, &self.strings),
             "race.team",
             team.into(),
         );
@@ -497,7 +497,7 @@ impl Front {
         self.pick.change(
             &mut self.menu,
             self.title,
-            &self.circuits,
+            (&self.circuits, &self.strings),
             "race.track",
             circuit.into(),
         );
@@ -649,7 +649,7 @@ impl Front {
                         self.pick.change(
                             &mut self.menu,
                             self.title,
-                            &self.circuits,
+                            (&self.circuits, &self.strings),
                             &setting,
                             value,
                         );
@@ -665,7 +665,12 @@ impl Front {
                 MenuEvent::Fired(Action::EditPlayerTag) => {
                     self.naming.edit(Field::Tag, self.title, &self.strings);
                 }
-                MenuEvent::Fired(_) | MenuEvent::Launch(_) => return Some(self.pick.clone()),
+                // START on a locked circuit does nothing: its row says why.
+                MenuEvent::Fired(_) | MenuEvent::Launch(_)
+                    if self.circuits.lock(&self.pick.circuit).is_none() =>
+                {
+                    return Some(self.pick.clone());
+                }
                 MenuEvent::OpenItem(id) if licences::is_list(&self.menu.page().id) => {
                     self.reading =
                         licences::open(&id, &self.labels, &self.skin, face).map(Box::new);

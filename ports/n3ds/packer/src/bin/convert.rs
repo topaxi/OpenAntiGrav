@@ -102,9 +102,13 @@ fn with_open_circuits(image: &str, disc: &Offer, picked: &Circuits) -> Circuits 
         println!("{unread}");
         return picked.clone();
     }
-    let open = locks
-        .offer(disc, &oag_records::Store::default(), "")
-        .circuits;
+    let shown = locks.offer(disc, &oag_records::Store::default(), "");
+    let open = |all: &[Item]| -> Vec<Item> {
+        all.iter()
+            .filter(|item| shown.circuits.lock(&item.id).is_none())
+            .cloned()
+            .collect()
+    };
     let merged = |all: &[Item], named: &[Item], open: &[Item]| -> Vec<Item> {
         all.iter()
             .filter(|item| named.contains(item) || open.contains(item))
@@ -112,8 +116,9 @@ fn with_open_circuits(image: &str, disc: &Offer, picked: &Circuits) -> Circuits 
             .collect()
     };
     Circuits {
-        race: merged(&disc.circuits.race, &picked.race, &open.race),
-        zone: merged(&disc.circuits.zone, &picked.zone, &open.zone),
+        race: merged(&disc.circuits.race, &picked.race, &open(&disc.circuits.race)),
+        zone: merged(&disc.circuits.zone, &picked.zone, &open(&disc.circuits.zone)),
+        ..Circuits::default()
     }
 }
 
@@ -774,6 +779,7 @@ mod tests {
         let offered = Circuits {
             race: items(&["Vineta K", "Sol 2"]),
             zone: items(&["Zone 1", "Zone 2"]),
+            ..Circuits::default()
         };
         let picked = circuits_of(&offered, "vineta k").expect("circuits");
         assert_eq!(ids(&picked.race), ["Vineta K"]);
@@ -788,6 +794,7 @@ mod tests {
         let offered = Circuits {
             race: items(&["16_Track", "07_Track"]),
             zone: items(&["16_Track"]),
+            ..Circuits::default()
         };
         let picked = circuits_of(&offered, "07_Track").expect("circuits");
         assert_eq!(ids(&picked.race), ["07_Track"]);

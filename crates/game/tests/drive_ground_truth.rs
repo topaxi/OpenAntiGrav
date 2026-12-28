@@ -36,6 +36,7 @@ mod lan_tournament;
 mod licences;
 mod lifetime_once;
 mod load_trace;
+mod locked_circuits;
 mod mod_fallback_switch;
 mod mod_list;
 mod music;

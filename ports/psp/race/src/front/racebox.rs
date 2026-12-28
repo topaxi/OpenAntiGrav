@@ -243,7 +243,7 @@ impl Front {
         self.pick.change(
             &mut self.menu,
             self.offer.title(),
-            &self.shown.circuits,
+            (&self.shown.circuits, &self.strings),
             "race.track",
             circuit,
         );

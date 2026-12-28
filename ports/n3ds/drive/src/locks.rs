@@ -1,6 +1,6 @@
 //! What a profile may pick on the RACE page: the desktop's own rules
-//! (`oag_raceplay::campaign::unlock`), applied to what the data holds. A locked circuit,
-//! class or team is absent, as on the desktop. A test build turns every gate off with the
+//! (`oag_raceplay::campaign::unlock`), applied to what the data holds. A locked class or
+//! team is absent and a locked circuit listed but never raced, as on the desktop. A test build turns every gate off with the
 //! desktop's own switch (`set_unlock_all`, the ports' `unlockall`); a race named in a test
 //! file never passes through the page.
 
@@ -65,9 +65,9 @@ impl Locks {
             .collect()
     }
 
-    /// `full` cut to what `records` has opened at `class`, or at the first open class where
-    /// `class` is locked. A list may come out empty, on data that holds only locked
-    /// circuits: see [`nothing_to_race`].
+    /// `full` as `records` has it at `class`, or at the first open class where `class` is
+    /// locked: classes and teams cut to the open ones, locked circuits kept and marked. Data
+    /// may hold only locked circuits: see [`nothing_to_race`].
     #[must_use]
     pub fn offer(&self, full: &Offer, records: &Store, class: &str) -> Offer {
         let mut offer = full.clone();
@@ -87,14 +87,19 @@ impl Locks {
             mode: oag_race::Mode::default(),
             class: &class,
         };
-        let open = |item: &Item| {
-            self.tracks
-                .iter()
-                .find(|track| track.id == item.id)
-                .is_none_or(|track| self.gate.offers(track, records, &self.records_title, raced))
+        let lock = |item: &Item| {
+            let track = self.tracks.iter().find(|track| track.id == item.id)?;
+            self.gate
+                .lock(track, records, &self.records_title, raced)
+                .map(|lock| (item.id.clone(), lock))
         };
-        offer.circuits.race.retain(|item| open(item));
-        offer.circuits.zone.retain(|item| open(item));
+        offer.circuits.locked = offer.circuits.race.iter().filter_map(lock).collect();
+        let zone: Vec<_> = offer.circuits.zone.iter().filter_map(lock).collect();
+        for (id, lock) in zone {
+            if offer.circuits.lock(&id).is_none() {
+                offer.circuits.locked.push((id, lock));
+            }
+        }
         if let Some(disc) = self.gate.list() {
             let locked = pure_list::locked_teams_of(&disc.campaign, self.title, records);
             retain_open_teams(&mut offer.teams, &locked, |team| team.id.as_str());
@@ -107,7 +112,8 @@ impl Locks {
 /// for data with no circuit at all.
 #[must_use]
 pub fn nothing_to_race(offer: &Offer) -> bool {
-    offer.circuits.race.is_empty() || offer.teams.is_empty() || offer.classes.is_empty()
+    offer.circuits.open(oag_race::Mode::default()).next().is_none()
+        || offer.teams.is_empty() || offer.classes.is_empty()
 }
 
 /// The log's line for [`nothing_to_race`].
@@ -143,8 +149,14 @@ pub fn fitted(pick: &Pick, offer: &Offer) -> Pick {
             .or_else(|| items.first())
             .map_or_else(|| wanted.to_string(), |item| item.id.clone())
     };
+    let circuit = offer
+        .circuits
+        .open(pick.mode())
+        .find(|item| item.id.eq_ignore_ascii_case(&pick.circuit))
+        .or_else(|| offer.circuits.open(pick.mode()).next())
+        .map_or_else(|| pick.circuit.clone(), |item| item.id.clone());
     Pick {
-        circuit: held(offer.circuits.of(pick.mode()), &pick.circuit),
+        circuit,
         team: held(&offer.teams, &pick.team),
         class: held(&offer.classes, &pick.class),
         ..pick.clone()

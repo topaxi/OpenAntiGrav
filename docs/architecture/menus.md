@@ -204,6 +204,10 @@ of its front-end *screen* definition files, and its `Show Unlocks` subtree is a
 post-race reward reveal rather than a gate. Confidence 94. Its gates are in
 `Definition.xml` instead, 17 rows of a different shape, read since 2026-10-12.
 
+Track Select lists the locked circuits too, dimmed and not confirmable, with the line on what
+opens each ([selection screens](../ui/selection-screens.md)). The console ports' Pure race page
+does the same on its TRACK row. Speed classes, teams and variants stay absent until opened.
+
 ## SPEED CLASS: Pure's RACE page offers `VECTOR`
 
 Wipeout Pure's own front end authors **five** `<Menu name="Class">` entries -

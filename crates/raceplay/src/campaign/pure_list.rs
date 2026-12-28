@@ -20,9 +20,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result};
 use oag_tables::pure_ai_stats::PureClass;
-use oag_tables::pure_campaign::{self, Definition, Event, Progress, Stats, TrackKind};
+use oag_tables::pure_campaign::{
+    self, ClassRef, Definition, Event, MedalWanted, Progress, Stats, TrackKind,
+};
 use oag_tables::race_campaign::Medal;
 use oag_ui::language::StringTable;
+
+use super::unlock::Lock;
 
 /// The disc's campaign data for one title, read once.
 #[derive(Debug, Clone)]
@@ -125,12 +129,52 @@ impl PureCampaign {
         class: PureClass,
         medal_of: &dyn Fn(&str) -> Option<Medal>,
     ) -> bool {
+        self.circuit_lock(name, class, medal_of).is_none()
+    }
+
+    /// What [`Self::circuit_open`] still lacks: the unmet gold count that asks the most (a
+    /// circuit's own row covers its league's), else the first unmet row.
+    #[must_use]
+    pub fn circuit_lock(
+        &self,
+        name: &str,
+        class: PureClass,
+        medal_of: &dyn Fn(&str) -> Option<Medal>,
+    ) -> Option<Lock> {
         let progress = Progress {
             class: class.title(),
             medal_count: self.medal_count(medal_of),
             medal_of,
         };
-        pure_campaign::all_met(&self.definition.circuit_unlocks(name), &progress)
+        let unmet: Vec<_> = self
+            .definition
+            .circuit_unlocks(name)
+            .into_iter()
+            .filter(|row| !row.met(&progress))
+            .collect();
+        if let Some(golds) = unmet.iter().filter_map(|row| row.medal_count).max() {
+            return Some(Lock::Golds(golds));
+        }
+        let row = unmet.first()?;
+        let wanted = row.medal.unwrap_or(MedalWanted::Any);
+        Some(match (&row.tournament, &row.track) {
+            (Some(tournament), _) => Lock::Tournament {
+                tournament: tournament.clone(),
+                class: match &row.class {
+                    Some(ClassRef::Named(named)) => PureClass::ALL
+                        .into_iter()
+                        .find(|c| c.title().eq_ignore_ascii_case(named))
+                        .unwrap_or(class)
+                        .title(),
+                    _ => class.title(),
+                },
+            },
+            (None, Some(track)) => Lock::Circuit {
+                track: track.clone(),
+                medal: wanted,
+            },
+            (None, None) => Lock::Other,
+        })
     }
 
     /// Every event of one class, in list order.

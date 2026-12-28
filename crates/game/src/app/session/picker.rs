@@ -155,6 +155,7 @@ impl Session {
             campaign_title: &campaign_title,
             mode,
             class: &class,
+            strings: &shell.strings,
         };
         let (listed, columns) = page.listed(shell.tracks_for(mode));
         let mut model = page.picker(&listed, columns, &self.settings.race.track);
@@ -186,7 +187,7 @@ impl Session {
 
     /// The circuit gate, read off the source's own archives. Open (nothing
     /// locked) when no source is at hand to read grids from.
-    fn unlock_gate(&mut self) -> oag_raceplay::campaign::unlock::Gate {
+    pub(super) fn unlock_gate(&mut self) -> oag_raceplay::campaign::unlock::Gate {
         if let Some(disc) = self.shell.as_ref().and_then(|shell| shell.pure.as_ref()) {
             return oag_raceplay::campaign::unlock::Gate::on_list(Arc::clone(disc));
         }
