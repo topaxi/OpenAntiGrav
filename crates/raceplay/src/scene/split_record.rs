@@ -56,6 +56,7 @@ use super::frame_plan::{FramePlan, PassKind, Steps, note_recorded};
 use super::lens_flare::OverScene;
 use super::record::{PassTarget, Recorder, ViewHandles};
 use super::view_pass::ViewPass;
+use super::viewports::Cut;
 use super::viewports::Layer;
 use super::*;
 
@@ -261,7 +262,7 @@ impl Scene {
             plan,
         } = split;
         let stamps = timestamp_clones(view_timers, slots.len());
-        let mut views = Views::begin(self, view_timers, folded);
+        let mut views = Views::begin(self, view_timers, folded, slots.len());
         // The draw dump appends a line a draw to one file, which two threads would interleave.
         #[cfg(not(target_arch = "wasm32"))]
         if recording == Recording::Overlapped
@@ -407,7 +408,7 @@ impl Scene {
         // What follows the view's scene pass, recorded here because it reads the scene's
         // cells: the post chains of a split view (only the borrowed boost zoom draws; the
         // chains and the blur run after the last view) and the view's timer.
-        self.enter_view(race, index, slot);
+        self.enter_view(race, index, slot, split.slots.len());
         let mut post = gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -468,6 +469,52 @@ impl Scene {
         }
     }
 
+    /// Each view's flares, wakes and borrowed zoom, over the resolved picture of all of
+    /// them. Under MSAA only the last view resolves, and that resolve covers the whole
+    /// target: anything drawn into it earlier is lost, and the zoom's history, which the
+    /// first view fills, would read a picture that is not there yet.
+    ///
+    /// The flares and wakes read the depth target after every view has drawn: a later view
+    /// loads it, never clears it, and every view stores it (a tile GPU included), so each
+    /// view's own depth is still there.
+    pub(super) fn draw_split_effects(
+        &self,
+        gpu: Gpu<'_>,
+        race: &Race,
+        cut: &Cut<'_>,
+        mut folded: Option<&mut Folded>,
+    ) {
+        let Gpu {
+            device,
+            queue,
+            view,
+        } = gpu;
+        for (index, (&slot, &rect)) in cut.slots.iter().zip(cut.rects).enumerate() {
+            self.enter_view(race, index, slot, cut.slots.len());
+            self.post_stage(
+                device,
+                queue,
+                folded.as_deref_mut(),
+                "race viewport effects",
+                |writes, encoder| {
+                    let mut over = OverScene {
+                        device,
+                        queue: writes,
+                        encoder,
+                        view,
+                    };
+                    let flares =
+                        self.wakes_placed() || self.lens_flare_placed() || self.sun_flare_placed();
+                    self.encode_wakes(&mut over);
+                    self.encode_lens_flare(&mut over);
+                    self.encode_sun_flare(&mut over);
+                    self.run_boost_zoom(device, writes, over.encoder, view, rect, race);
+                    flares || race.borrowed_zoom_tuning().is_some()
+                },
+            );
+        }
+    }
+
     /// A stage of a split's post work that needs its own writes ahead of its own commands:
     /// `encode` records it with its writes going to `folded`'s next copies, or, with no
     /// `folded`, to the queue and submitted alone. It answers whether it recorded anything.
@@ -503,12 +550,13 @@ impl Scene {
     }
 
     /// Points the scene's per-view cells at view `index` of a split, following `slot`.
-    pub(super) fn enter_view(&self, race: &Race, index: usize, slot: usize) {
+    pub(super) fn enter_view(&self, race: &Race, index: usize, slot: usize, views: usize) {
         race.view.set_viewpoint(&race.core, slot);
         // This seat's own camera history: the previous view-projection its velocity is
         // measured against and the shake the blur takes out, never another view's.
         self.history
             .set(motion::split_history(slot, self.stereo_eye.get()));
+        self.view_resolves.set(index + 1 == views);
         self.layer.set(if index == 0 {
             Layer::First
         } else {
@@ -545,6 +593,8 @@ fn timestamp_clones(timers: &[Option<oag_gpu::timing::PassTimer>], views: usize)
 struct Views<'f> {
     staging: Staging,
     spare: Vec<Log>,
+    /// How many views the frame draws.
+    views: usize,
     view_timers: &'f mut [Option<oag_gpu::timing::PassTimer>],
     /// `None` where each view is submitted on its own.
     folded: Option<&'f mut Folded>,
@@ -557,8 +607,10 @@ impl<'f> Views<'f> {
         scene: &Scene,
         view_timers: &'f mut [Option<oag_gpu::timing::PassTimer>],
         folded: Option<&'f mut Folded>,
+        views: usize,
     ) -> Self {
         Self {
+            views,
             staging: std::mem::take(&mut *scene.upload_staging.borrow_mut()),
             spare: std::mem::take(&mut *scene.split_logs.borrow_mut()),
             view_timers,
@@ -578,7 +630,7 @@ impl<'f> Views<'f> {
         (settings, steps): (&frame::ViewSettings<'_>, &Steps),
         stamp: &'a Stamp,
     ) -> (Prepared<'a>, Owed) {
-        scene.enter_view(race, index, slot);
+        scene.enter_view(race, index, slot, self.views);
         debug_assert_eq!(
             steps.main_view().viewport,
             rect,

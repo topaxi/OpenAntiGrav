@@ -284,7 +284,7 @@ fn attachments(device: &wgpu::Device, size: (u32, u32)) -> (wgpu::TextureView, w
             format,
             wgpu::TextureUsages::RENDER_ATTACHMENT,
         )
-        .create_view(&wgpu::TextureViewDescriptor::default())
+        .create_view(&Default::default())
     };
     (
         target("behind the glass depth", mesh_render::DEPTH_FORMAT),
@@ -390,7 +390,7 @@ impl Target {
         Ok(Self {
             original,
             drawn,
-            colour: texture.create_view(&wgpu::TextureViewDescriptor::default()),
+            colour: texture.create_view(&Default::default()),
             texture,
             depth,
             velocity,
