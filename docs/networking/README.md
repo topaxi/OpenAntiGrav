@@ -1118,11 +1118,22 @@ while its frame thread compiles. A first frame on a cold shader cache takes well
 `NetPlay::join` takes the proof (`FirstFrame`), so a new windowed route cannot leave the frame out.
 The `--connect` window stays unpainted while it warms and then waits for the start.
 
-What the wait before Ready runs into, per server: `oag-server` has no limit of its own; a lobby's race
-gives everyone 60 s to arrive and load (`race_proc::Limits::join_timeout`) before it starts short; a
-LAN host waits 180 s (`lan::LOAD_TIMEOUT`); the client gives up 120 s after its Ready
-(`START_TIMEOUT`), so the warm-up does not count against it. A seat that rejoins mid-race keeps the
-60 s `host::RELOAD_GRACE`.
+**The limits a loading seat runs into.** `oag-server` has none. A warm-up does not count against the
+client's 120 s after its own Ready (`START_TIMEOUT`).
+
+| Limit | Applies to | Past it |
+| --- | --- | --- |
+| 60 s, `race_proc::Limits::join_timeout` | arriving, loading and warming up, on a lobby's race server | with somebody else Ready, the late seat is told "the race has started" and our AI flies its craft; with nobody Ready, the race is not run |
+| 180 s, `lan::LOAD_TIMEOUT` | the same, on a LAN host | the host gives up |
+| 120 s, `HOST_LOAD_TIMEOUT` | a player-hosted online race coming up | the room is given up |
+| 60 s, `host::RELOAD_GRACE` | a seat rejoining mid-race, from reseat and again from Ready | the 8 s rule applies |
+| 10 s, `race_proc::LEFT_WHILE_LOADING` | a link that closed while loading; a slow load keeps its link | the start stops waiting for it |
+| 30 s, `host::SEAT_GRACE` and `HOSTED_QUIET_TIMEOUT` | a lost link mid-race; a silent player host once its race is up | the seat or the room is gone |
+
+The menus warm up on the race-build thread, so their frame loop goes on. A 2048 warm-up of 7.4 s fits
+every limit. **A machine four times slower than that needs about 30 s for it, plus its load**, inside a
+race server's 60 s only if the load stays under 30 s. Four times the 25 s that `ubermall` took on a
+loaded machine does not fit: that player would be left out of a lobby race as the table says.
 
 **Measured (2026-12-28, one machine, `oag-server` plus one windowed client on Xvfb, lavapipe, empty
 shader caches and `OAG_PIPELINE_CACHE=0`, Wipeout 2048, one run each, load average in brackets):**
@@ -1138,7 +1149,19 @@ The same first frame on Pulse PSP EU took 3.6 s. The LAN menus (host and joiner,
 draw every frame) warmed up before Ready (3.6 s Pulse, 7.4 s 2048) and their longest gap after Start
 was 0.69 s. A further 2048 menu run that stopped before Ready, at a higher load, warmed up in 14.3 s
 (host) and 15.0 s (joiner), so the warm-up's length varies widely; what matters is that it ends
-before Ready. The online lobby and a windowed menu run were not timed. Every title takes the same path.
+before Ready. A windowed menu run was not timed. Every title takes the same path.
+
+**Online, against a local lobby and race server** (`online_connect_ground_truth`'s menu join and
+`net_rejoin_ground_truth`'s kill and REJOIN RACE, Pulse, Mesa and pipeline caches off, every drive frame
+drawn, both passed with no seat dropped): the joiner warmed up in 15.1 s before Ready; the rejoiner
+in 11.0 s, mid-race, with a longest gap of 1.0 s after it while it caught up.
+
+**A circuit of rare pipelines.** The warm-up draws the race built from the server's own settings, so
+its circuit is the one compiled. 2048's `ubermall` asks for more pipelines that under half of the
+title's circuits ask for than any other (135 recorded lines, 100 of them its alone). A LAN host and
+joiner on it, cold, at a load average near 45: warm-up 25.6 s and 24.5 s before Ready, longest gap
+after Start 0.9 s over the first 14 s (30.5 s and 33.1 s at a load near 67, gaps not logged).
+Effects first seen later in a race are not covered by either figure.
 To rerun: `oag-server --people 1 --max-ticks 2400`, then `oag-game <source> --connect ... --net-bot
 --no-audio` with fresh `XDG_CACHE_HOME` and `MESA_SHADER_CACHE_DIR`.
 
