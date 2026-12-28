@@ -72,5 +72,8 @@
 	.else
 		mul outclr, consts.yyyy, inclr
 	.end
+	; An `end` right behind a block does not stop the GPU: it runs on into what an earlier program
+	; left in its code memory, and nothing is drawn (`ports/n3ds/README.md`).
+	nop
 	end
 .end
