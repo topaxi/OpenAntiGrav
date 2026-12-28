@@ -135,6 +135,11 @@ fn a_hull_picked_on_ship_select_is_raced_and_recorded() {
             watched.stderr().contains(&hull),
             "the playback did not load {hull}"
         );
+        let plume = format!(r"Data\Ships\Qirex\{stem}boost.vex:");
+        assert!(
+            watched.stderr().contains(&plume),
+            "the playback did not load {plume}"
+        );
     }
 }
 
