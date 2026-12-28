@@ -711,6 +711,68 @@ OAG_TIP_MODS_BODY = { text = "Profitez encore plus du jeu avec les mods créés 
 OAG_MODS_ORDER = { text = "ORDRE", human = false }
 OAG_MODS_ORDER_HINT = { text = "Si deux mods changent la même chose, le plus haut l'emporte", human = false }
 OAG_MODS_ORDER_OF = { text = "%s SUR %s", human = false }
+OAG_VALUE_OFF = { text = "NON", human = false }
+OAG_VALUE_ON = { text = "OUI", human = false }
+OAG_VALUE_LOW = { text = "BAS", human = false }
+OAG_VALUE_MEDIUM = { text = "MOYEN", human = false }
+OAG_VALUE_HIGH = { text = "HAUT", human = false }
+OAG_VALUE_AUTO = { text = "AUTO", human = false }
+OAG_VALUE_DEFAULT = { text = "PAR DÉFAUT", human = false }
+OAG_VALUE_RANDOM = { text = "ALÉATOIRE", human = false }
+OAG_VALUE_NORMAL = { text = "NORMAL", human = false }
+OAG_VALUE_INTERNAL = { text = "INTERNE", human = false }
+OAG_VALUE_CLOSE = { text = "PROCHE", human = false }
+OAG_VALUE_FAR = { text = "LOIN", human = false }
+OAG_VALUE_SEQUENTIAL = { text = "SÉQUENTIEL", human = false }
+OAG_VALUE_NOVICE = { text = "NOVICE", human = false }
+OAG_VALUE_VETERAN = { text = "VÉTÉRAN", human = false }
+OAG_VALUE_EASY = { text = "FACILE", human = false }
+OAG_VALUE_EXTREME = { text = "EXTRÊME", human = false }
+OAG_VALUE_SKILLED = { text = "CONFIRMÉ", human = false }
+OAG_VALUE_ELITE = { text = "ÉLITE", human = false }
+OAG_VALUE_ACE = { text = "AS", human = false }
+OAG_VALUE_SMOOTH = { text = "FLUIDE", human = false }
+OAG_VALUE_UNLIMITED = { text = "ILLIMITÉ", human = false }
+OAG_VALUE_WINDOWED = { text = "FENÊTRÉ", human = false }
+OAG_VALUE_BORDERLESS = { text = "SANS BORDURE", human = false }
+OAG_VALUE_NATIVE = { text = "NATIVE", human = false }
+OAG_VALUE_FIT = { text = "AJUSTÉ", human = false }
+OAG_VALUE_WIDE = { text = "LARGE", human = false }
+OAG_VALUE_FREE = { text = "LIBRE", human = false }
+OAG_VALUE_CONCAVE = { text = "CONCAVE", human = false }
+OAG_VALUE_FLAT = { text = "PLAT", human = false }
+OAG_VALUE_ORIGINAL = { text = "ORIGINAL", human = false }
+OAG_VALUE_SIDE_BY_SIDE = { text = "CÔTE À CÔTE", human = false }
+OAG_VALUE_TOP_BOTTOM = { text = "HAUT/BAS", human = false }
+OAG_VALUE_FRAME_PACKED = { text = "IMAGES EMPILÉES", human = false }
+OAG_VALUE_ANAGLYPH = { text = "ANAGLYPHE", human = false }
+OAG_VALUE_SWAPPED = { text = "INVERSÉ", human = false }
+OAG_VALUE_FULL = { text = "COMPLÈTE", human = false }
+OAG_VALUE_HALF = { text = "MOITIÉ", human = false }
+OAG_VALUE_QUARTER = { text = "QUART", human = false }
+OAG_VALUE_BLOB = { text = "TACHE", human = false }
+OAG_VALUE_MAPPED = { text = "PROJETÉES", human = false }
+OAG_VALUE_FLOAT = { text = "FLOTTANT", human = false }
+OAG_VALUE_SIMPLIFIED = { text = "SIMPLIFIÉ", human = false }
+OAG_VALUE_ENHANCED = { text = "AMÉLIORÉ", human = false }
+OAG_VALUE_REDUCED = { text = "RÉDUIT", human = false }
+OAG_VALUE_CENTRED = { text = "CENTRÉ", human = false }
+OAG_VALUE_MAXIMUM = { text = "MAXIMUM", human = false }
+OAG_VALUE_HALF_RATE = { text = "DEMI-CADENCE", human = false }
+OAG_VALUE_HALF_RES = { text = "DEMI-RÉS.", human = false }
+OAG_VALUE_OVER_FLOORS = { text = "SUR LE SOL", human = false }
+OAG_VALUE_DEPTH = { text = "PROFONDEUR", human = false }
+OAG_VALUE_PACING = { text = "CADENCE", human = false }
+OAG_VALUE_REAR_CUE = { text = "SIGNAL ARRIÈRE", human = false }
+OAG_VALUE_HEADPHONES = { text = "CASQUE", human = false }
+OAG_VALUE_AIRBRAKES = { text = "AÉROFREINS", human = false }
+OAG_VALUE_THRUST_BRAKE = { text = "POUSSÉE/FREIN", human = false }
+OAG_VALUE_NONE = { text = "AUCUN", human = false }
+OAG_VALUE_CIRCLE = { text = "ROND", human = false }
+OAG_VALUE_TRIANGLE = { text = "TRIANGLE", human = false }
+OAG_VALUE_STANDARD = { text = "STANDARD", human = false }
+OAG_VALUE_PERFORMANCE = { text = "PERFORMANCES", human = false }
+OAG_VALUE_BATTERY = { text = "BATTERIE", human = false }
 
 [untranslated]
 ids = [

@@ -872,6 +872,7 @@ impl Menu {
     /// leave a seeded row silently showing whatever happened to be first, and
     /// the first nudge of it would persist that as the player's choice.
     pub fn supply(&mut self, source: ValueSource, values: &[Choice]) -> usize {
+        let values = &value_words::supplied(&self.definition.words, source, values);
         let mut filled = 0;
         self.unhide(source);
         for page in &mut self.definition.pages {
@@ -1317,6 +1318,7 @@ pub use jump::Spot;
 pub mod nav;
 mod pin;
 mod unavailable;
+pub mod value_words;
 pub use pin::{Pin, Shows};
 mod layers;
 pub mod music_list;
