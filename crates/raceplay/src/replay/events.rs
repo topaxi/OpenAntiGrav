@@ -6,6 +6,7 @@
 //! to be recorded: a new out-of-tick writer gets a [`Kind`] and a method here.
 
 use crate::RaceSim;
+use oag_gameplay::ControlScheme;
 use oag_physics::pilot_assist::Level;
 use oag_replay::{Event, Kind};
 use oag_tables::weapons::{ModKind, Weapon};
@@ -62,7 +63,7 @@ fn stored_index(weapon: Weapon) -> u32 {
 }
 
 impl Race {
-    #[cfg(feature = "view")]
+    #[cfg(feature = "camera")]
     /// Switches Pilot Assist to `level` for every seat, as the pause menu does, and records it
     /// for each person-flown seat so the recording reproduces: the level changes the player's
     /// physics, so a recording that did not hear of the change would desync at the next hash.
@@ -71,6 +72,21 @@ impl Race {
         let seats: Vec<usize> = self.core.sim.world.human_slots().collect();
         for seat in seats {
             self.record_event(seat, Kind::PilotAssist, ordinal(&Level::ALL, level));
+        }
+    }
+
+    #[cfg(feature = "camera")]
+    /// Switches the control scheme, as the pause menu does, and records it for each
+    /// person-flown seat so the recording reproduces: the scheme decides what the inputs mean.
+    pub fn change_control_scheme(&mut self, scheme: ControlScheme) {
+        self.core.sim.write_control_scheme(scheme);
+        let seats: Vec<usize> = self.core.sim.world.human_slots().collect();
+        for seat in seats {
+            self.record_event(
+                seat,
+                Kind::ControlScheme,
+                ordinal(&ControlScheme::ALL, scheme),
+            );
         }
     }
 
@@ -211,6 +227,13 @@ impl RaceSim {
                 // this keeps the `RaceSim` of a seek equal to the recorded one as text.
                 self.set_pilot_assist(*level);
             }
+            Some(Kind::ControlScheme) => {
+                let scheme = usize::try_from(event.value)
+                    .ok()
+                    .and_then(|at| ControlScheme::ALL.get(at))
+                    .ok_or(bad)?;
+                self.write_control_scheme(*scheme);
+            }
             Some(Kind::Give) => {
                 let weapon = usize::try_from(event.value)
                     .ok()
@@ -243,6 +266,17 @@ impl RaceSim {
         Ok(())
     }
 
+    /// Puts the race on `scheme`, dropping a gesture half made under the other one (the
+    /// armed flick and the open double-tap windows). A shift already pushing and its
+    /// lockout run out as they would have.
+    fn write_control_scheme(&mut self, scheme: ControlScheme) {
+        self.scheme = scheme;
+        for ship in &mut self.world.ships {
+            ship.physics.shift_armed = false;
+            ship.physics.shift_tap_windows = [0.0; 2];
+        }
+    }
+
     /// Fills `slot`'s empty pickup slot with `weapon`.
     fn write_weapon(&mut self, slot: usize, weapon: Weapon) -> bool {
         let Some(ship) = self.world.ships.get_mut(slot) else {
@@ -257,17 +291,20 @@ impl RaceSim {
 }
 
 impl Race {
-    #[cfg(feature = "view")]
+    /// Puts an event in the recording, where this build records; one that draws nothing of the
+    /// desktop's (a console) has no recording to put it in.
+    #[cfg(feature = "camera")]
     fn record_event(&mut self, seat: usize, kind: Kind, value: u32) {
-        let (Some(recording), Ok(seat)) = (self.replay.recording.as_mut(), u8::try_from(seat))
-        else {
-            return;
-        };
-        recording.recorder.event(seat, kind, value);
+        #[cfg(feature = "view")]
+        if let (Some(recording), Ok(seat)) = (self.replay.recording.as_mut(), u8::try_from(seat)) {
+            recording.recorder.event(seat, kind, value);
+        }
+        #[cfg(not(feature = "view"))]
+        let _ = (seat, kind, value);
     }
 }
 
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 /// A value's index in the list the file stores it by.
 fn ordinal<T: PartialEq>(all: &[T], value: T) -> u32 {
     all.iter()

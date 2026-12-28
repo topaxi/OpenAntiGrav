@@ -932,6 +932,8 @@ fn state_of(session: &mut Session) -> State {
             .flatten()
             .map(|medal| format!("{medal:?}"));
         state.pilot_assist = Some(stage.race.core.sim.pilot_assist_level().name().to_string());
+        state.control_scheme = Some(stage.race.core.sim.control_scheme().name().to_string());
+        state.camera_view = Some(format!("{:?}", stage.race.camera_view()).to_lowercase());
         state.ghost_visible = Some(stage.race.ghost_visible());
         state.recorded_events = stage.race.recorded_event_count();
         state.humans = Some(stage.race.core.sim.world.human_slots().count());
@@ -1288,7 +1290,7 @@ fn picker_screen(picker: &oag_ui_screens::picker::Picker) -> Screen {
         .collect();
     let index = picker.index();
     Screen {
-        footnote: None,
+        footnote: picker.unavailable().map(str::to_string),
         kind: "picker".into(),
         id: match picker.kind() {
             Kind::Track => "track-select",

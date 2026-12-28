@@ -318,10 +318,11 @@ running it disproved that. The guard stays as a guard - for a future source, or 
 `LogoFMV`, `Show Logo`; this build runs `LogoFMV`, picker, `Show Logo`, which is
 the same swap already described above and no additional one - `Show Logo` still
 comes after both of them and still immediately precedes the menus. What the disc
-has in between is `RemoveMemoryStickWarning`, `NameSetup2FromBoot`,
-`TagSetup2FromBoot` and `CreateFromBoot`, four screens serving Memory Stick
-mechanics this build deliberately does not have. They are skipped, not
-unimplemented; see `HANDOVER.md`.
+has in between is `RemoveMemoryStickWarning`, the save notice, which this build
+shows after START ([save-notice](../ui/save-notice.md#boot-notice)), then
+`NameSetup2FromBoot`, `TagSetup2FromBoot` and `CreateFromBoot`, three screens
+serving Memory Stick mechanics this build deliberately does not have. Those are
+skipped, not unimplemented; see `HANDOVER.md`.
 
 **Its advance condition is read, not guessed.** `Show Logo` carries exactly two
 `Redirect` widgets, one `forward="start"` and one with no `forward` attribute at

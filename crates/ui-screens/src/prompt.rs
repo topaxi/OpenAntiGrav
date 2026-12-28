@@ -1299,7 +1299,7 @@ impl Panel {
                 // this list into the window, and a scrim sized to exactly the
                 // grid would leave live menu showing in the bars whenever the
                 // player's ASPECT setting disagrees with the title's own shape -
-                // the bug `menu_stage::overlay_rect` was written to fix for the
+                // the bug `oag_display::space::Space::covering` was written to fix for the
                 // pause tint. Overdrawing costs nothing and cannot be wrong.
                 rect: [-4000.0, -4000.0, 8000.0, 8000.0],
                 color: SCRIM,

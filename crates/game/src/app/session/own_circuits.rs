@@ -85,6 +85,7 @@ impl Session {
             campaign_title: &campaign_title,
             mode,
             class: &class,
+            strings: &shell.strings,
         };
         let rows = self.own_circuit_rows(&layout, &donor, &|key| page.info(key));
         if rows.is_empty() {
