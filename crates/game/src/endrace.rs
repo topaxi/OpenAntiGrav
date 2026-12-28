@@ -170,12 +170,15 @@ pub fn load_pure_trophies(archives: &mut oag_assets::Archives, results: &Layout)
 ///
 /// Propagates the pipeline-build errors of either pass.
 pub fn pure_cup_preview(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    format: wgpu::TextureFormat,
+    target: &crate::team_hull::Target<'_>,
     anisotropy: oag_mesh_render::mesh_render::Anisotropy,
     mesh: oag_mesh::mesh::Model,
 ) -> Result<crate::preview::Preview> {
+    let &crate::team_hull::Target {
+        device,
+        queue,
+        format,
+    } = target;
     crate::preview::Preview::new(device, queue, format, anisotropy, mesh)?
         .with_hull_shine(device, queue, format, anisotropy, None)
 }

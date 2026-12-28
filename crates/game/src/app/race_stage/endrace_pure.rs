@@ -87,9 +87,11 @@ impl PurePrep {
             .into_iter()
             .filter_map(|trophy| {
                 let built = crate::endrace::pure_cup_preview(
-                    device,
-                    queue,
-                    format,
+                    &crate::team_hull::Target {
+                        device,
+                        queue,
+                        format,
+                    },
                     anisotropy,
                     trophy.mesh,
                 );

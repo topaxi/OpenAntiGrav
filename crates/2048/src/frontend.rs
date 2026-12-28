@@ -328,6 +328,7 @@ pub const BOOT_PROFILE: &oag_title::BootProfile = &oag_title::BootProfile {
     // `LANGUAGE_PLUGINS` are read for their `<Font>`/string-table roles, not
     // for a picker screen this boot walks.
     picker_backdrop_parent: None,
+    storage_warning: None,
     picker_from_loaded_faces: false,
     fallback_globals: &[],
     colour_template: None,

@@ -114,6 +114,7 @@ pub const BOOT_PROFILE: &oag_title::BootProfile = &oag_title::BootProfile {
     menu_scene: false,
     // The picker carries its own background on this title.
     picker_backdrop_parent: None,
+    storage_warning: None,
     picker_from_loaded_faces: false,
     // Pulse's own `Skin.xml` declares every global its screens name.
     fallback_globals: &[],

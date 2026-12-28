@@ -177,6 +177,9 @@ pub struct BootProfile {
     /// the picker carries its own background; `Some` where it is a child screen with
     /// no fill and would draw on black (Pure's, on `Intro Screen`'s white).
     pub picker_backdrop_parent: Option<&'static str>,
+    /// The chain's screen that warns about saving and this build words itself
+    /// (`docs/ui/save-notice.md`, "Pure's boot notice"), `None` where the boot shows none.
+    pub storage_warning: Option<&'static str>,
     /// Whether the language picker is drawn from the faces this build loaded rather
     /// than from `oag_ui`'s hard-coded table of Pulse's line heights and `menu` face.
     ///
@@ -271,6 +274,7 @@ mod tests {
         menu_backdrop: None,
         menu_scene: false,
         picker_backdrop_parent: None,
+        storage_warning: None,
         picker_from_loaded_faces: false,
         fallback_globals: &[],
         colour_template: None,

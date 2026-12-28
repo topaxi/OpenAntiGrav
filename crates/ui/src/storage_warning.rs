@@ -14,8 +14,6 @@
 
 use std::collections::HashMap;
 
-use oag_pure::frontend::states;
-
 use crate::font::LINE_BREAK;
 use crate::frontend::{Align, Draw};
 use crate::language::StringTable;
@@ -49,9 +47,7 @@ pub fn icon_alpha(ticks: u32) -> f32 {
 /// Whether the title whose boot is `boot` shows this screen.
 #[must_use]
 pub fn shown_by(boot: &oag_title::BootProfile) -> bool {
-    boot.chain
-        .iter()
-        .any(|step| step.state == states::MEMORY_STICK_WARNING)
+    boot.storage_warning.is_some()
 }
 
 /// What a build that does not run the front end's screens keeps of this one.

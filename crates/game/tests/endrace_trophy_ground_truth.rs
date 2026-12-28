@@ -201,9 +201,11 @@ fn cups_draw_their_flash(cups: Vec<oag_game::endrace::Trophy>) {
         pollster::block_on(adapter.request_device(&descriptor)).expect("a device for the cup");
     for cup in cups {
         let preview = oag_game::endrace::pure_cup_preview(
-            &device,
-            &queue,
-            wgpu::TextureFormat::Rgba8UnormSrgb,
+            &oag_game::team_hull::Target {
+                device: &device,
+                queue: &queue,
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            },
             oag_mesh_render::mesh_render::Anisotropy::default(),
             cup.mesh,
         )
