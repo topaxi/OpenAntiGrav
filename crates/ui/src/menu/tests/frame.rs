@@ -456,8 +456,24 @@ fn backdrops_puts_the_movie_between_a_full_screen_mark_and_the_chrome() {
 
     assert_eq!(
         frame.backdrops(space, None, Some(video.clone()), false),
-        vec![full_screen, video.clone(), footer.clone()],
-        "the still is a backdrop under the movie; the footer is chrome over it"
+        vec![video.clone(), footer.clone()],
+        "the still is hidden under a film that covers the screen; the footer is chrome over it"
+    );
+    let pillarboxed = Draw::Video {
+        rect: [40.0, 0.0, 400.0, space.size.1],
+        frame: 7,
+        position: 7,
+        source: crate::frontend::Video::Backdrop,
+    };
+    assert_eq!(
+        frame.backdrops(space, None, Some(pillarboxed.clone()), false),
+        vec![full_screen.clone(), pillarboxed, footer.clone()],
+        "the still shows beside a film that leaves bars"
+    );
+    assert_eq!(
+        frame.backdrops(space, None, None, false),
+        vec![full_screen.clone(), footer.clone()],
+        "the still stands where there is no picture"
     );
 
     // A parked race takes the whole under-the-movie group with it, the movie
@@ -465,9 +481,24 @@ fn backdrops_puts_the_movie_between_a_full_screen_mark_and_the_chrome() {
     // is only the mark's half of that rule.
     assert_eq!(
         frame.backdrops(space, None, None, true),
-        vec![footer],
+        vec![footer.clone()],
         "nothing full-screen survives a race behind the menus"
     );
+
+    // A port sets the picture on the frame instead of handing it to each page.
+    let with_film = Frame {
+        film: Some(crate::menu::Backdrop {
+            rect: [0.0, 0.0, space.size.0, space.size.1],
+            frame: 7,
+            position: 7,
+        }),
+        ..frame.clone()
+    };
+    assert_eq!(
+        with_film.backdrops(space, None, None, false),
+        vec![video, footer.clone()]
+    );
+    assert_eq!(with_film.backdrops(space, None, None, true), vec![footer]);
 }
 
 /// `Layers::behind` is the frame's backdrop and nothing else, and
