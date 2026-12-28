@@ -2,7 +2,7 @@
 //! (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The craft's latched station").
 
 use super::*;
-use crate::destroy_camera::DestroyCamera;
+use crate::destroy_camera::{DESTROY_CAMERA_SEED, DestroyCamera};
 use oag_mesh::camera::destroy::Station;
 use oag_physics::CraftState;
 use oag_title::destroyed::DestroyedCraft;
@@ -93,21 +93,48 @@ fn a_craft_that_has_passed_no_station_is_given_the_nearest_aim() {
     assert!((eye(&race) - nearest(start).eye).length() < 1e-3);
 }
 
-/// HD, 2048 and Omega latch too (`destroy-camera.md`, "The craft's latched station").
+/// A station of the craft's own copies the class's two rates with no random factor, and draws
+/// only the starting field, on HD, 2048 and Omega (`destroy-camera.md`, "The craft's latched
+/// station").
 #[test]
-fn hd_and_its_heirs_cut_to_a_latched_station() {
+fn hd_and_its_heirs_cut_to_a_latched_station_with_exact_rates() {
     for destroyed in [
         DestroyedCraft::HD,
         DestroyedCraft::HD_VITA,
         DestroyedCraft::HD_BLOWUP,
     ] {
         let mut race = race_with(destroyed);
-        let start = player_at(&race);
         latch(&mut race);
         destroy(&mut race);
         let camera = *race.view.destroy_camera_now().expect("cut");
-        assert!((camera.eye - passed(start).eye).length() < 1e-3);
+        assert_eq!(camera.fov_rate, 0.06);
+        assert_eq!(camera.focus_rate, 0.4);
+        assert_eq!(
+            camera.substeps_per_second,
+            destroyed.camera.substeps_per_second
+        );
+        let mut rng = oag_core::rng::Rng::new(DESTROY_CAMERA_SEED);
+        let offset = -10.0 + 30.0 * rng.next_f32();
+        let reach = camera.eye.distance(player_at(&race));
+        let framed = oag_mesh::camera::destroy::framing_fov_degrees(60.0, reach);
+        let start = (framed + offset).max(3.0);
+        assert!(
+            (camera.fov - start).abs() < 1e-3,
+            "{} vs {start}",
+            camera.fov
+        );
     }
+}
+
+/// The exact rates are the latched cut's alone: a craft that latched nothing is cut with the
+/// title's random factors.
+#[test]
+fn hd_draws_its_random_rates_for_an_unlatched_cut() {
+    let mut race = race_with(DestroyedCraft::HD);
+    destroy(&mut race);
+    let camera = *race.view.destroy_camera_now().expect("cut");
+    assert_ne!(camera.fov_rate, 0.06);
+    assert_ne!(camera.focus_rate, 0.4);
 }
 
 /// Each local seat carries its own, an opponent none, and none of it is in the state hash.

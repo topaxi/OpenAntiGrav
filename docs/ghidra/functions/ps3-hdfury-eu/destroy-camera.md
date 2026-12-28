@@ -168,7 +168,7 @@ reads; no live read on any of these.
 | Omega 1.07 | inlined in `0x01304ab0` (`0x013058a0`): aim `+0x130`, `< 3600.0`, first that passes | `ship+0x8698`: `0x013058e9`; zero at `0x0133402d`, `0x013392e5` | the subject setter `0x013b9fd0`: rates copied from `+0x460` | 78 |
 
 **Ported** for HD, 2048 and Omega (`DestroyCamera::latches_within`, unit test
-`hd_and_its_heirs_cut_to_a_latched_station`). HD's second writer
+`hd_and_its_heirs_cut_to_a_latched_station_with_exact_rates`). HD's second writer
 (the function at `0x000cfe58`) stores the same finder's answer; its caller is unread.
 
 ## Wired

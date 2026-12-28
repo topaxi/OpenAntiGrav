@@ -281,15 +281,14 @@ impl RaceView {
                 None => {
                     let (low, high) = destroy::START_FOV_SPREAD;
                     let offset = low + (high - low) * camera.rng.next_f32();
+                    // The craft's own station skips the random factors on the rates; the
+                    // nearest-aim fallback draws them.
                     let latched = law
                         .latches_within
                         .and(crate::camera_latch::index(core.sim.camera_latch[player]))
                         .and_then(|index| camera.stations.get(index).copied());
                     camera.active = match latched {
-                        Some(station) => {
-                            let ease = camera.ease(&law);
-                            Some(Destroy::start_on(station, subject, ease, offset))
-                        }
+                        Some(station) => Some(Destroy::start_on(station, subject, exact, offset)),
                         None => {
                             let ease = camera.ease(&law);
                             Destroy::start(&camera.stations, subject, ease, offset)
