@@ -559,18 +559,20 @@ fn naming(player: &Player, rows: Option<Rows>, buttons: MenuButtons) -> Naming {
     Naming::new(player.clone(), rows).with_button_names(buttons::button_names(buttons))
 }
 
-/// The menu's presses: A takes and B goes back, where in a race B thrusts. X and Y are the
-/// top and left buttons, the original's Triangle and Square. `triangle_leaves` exchanges B and
-/// X, for MENU BACK.
 fn warning_page(warning: Option<&BootWarning>, shell: &Shell) -> Option<Vec<Draw>> {
     warning.map(|up| up.list(&shell.strings, shell.skin.space().size.0))
 }
 
-/// The boot notice's icon while it is up, else the save notice of a menu.
-fn lay_notice(warning: Option<&BootWarning>, footer: &[[f32; 4]], strings: &StringTable) {
+/// The boot notice's icon while it is up, else the save notice.
+fn lay_notice(
+    warning: Option<&BootWarning>,
+    racing: bool,
+    footer: &[[f32; 4]],
+    strings: &StringTable,
+) {
     match warning {
         Some(up) => saver::lay_boot_icon(up.ticks()),
-        None => saver::lay(false, footer, strings),
+        None => saver::lay(racing, footer, strings),
     }
 }
 
@@ -586,6 +588,9 @@ fn page_scale(
     }
 }
 
+/// The menu's presses: A takes and B goes back, where in a race B thrusts. X and Y are the
+/// top and left buttons, the original's Triangle and Square. `triangle_leaves` exchanges B and
+/// X, for MENU BACK.
 fn menu_held(keys: KeyPad, triangle_leaves: bool) -> u32 {
     let held = [
         (KeyPad::A, Button::Cross),
@@ -1677,7 +1682,7 @@ fn run(
             }
             if let Some(shell) = &disc {
                 let footer = listed.as_deref().map(saving::footer_of).unwrap_or_default();
-                lay_notice(warning.as_ref(), &footer, &shell.strings);
+                lay_notice(warning.as_ref(), false, &footer, &shell.strings);
             }
             if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
                 pages.lay(
@@ -1847,10 +1852,7 @@ fn run(
             Some(shell) if !racing => &shell.strings,
             _ => strings,
         };
-        match &warning {
-            Some(up) => saver::lay_boot_icon(up.ticks()),
-            None => saver::lay(racing, &footer, words),
-        }
+        lay_notice(warning.as_ref(), racing, &footer, words);
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);

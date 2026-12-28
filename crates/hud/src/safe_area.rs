@@ -158,12 +158,25 @@ pub fn safe_area_frame(frame: Frame, scale: f32, size: (f32, f32)) -> Frame {
 
 /// `list` with every widget moved in by `scale` ([`inset`]), for a host that draws a page's list
 /// itself. Borrowed back as it was at `1.0`.
+///
+/// Such a host plays no movie, so a full-screen sprite is its backdrop picture and stays where
+/// it is; on the desktop the movie drawn over it does that.
 #[must_use]
 pub fn inset_list(list: &[Draw], scale: f32, space: Space) -> std::borrow::Cow<'_, [Draw]> {
+    let backdrop = |draw: &Draw| {
+        matches!(draw, Draw::Sprite { rect, .. }
+            if rect[0] <= 0.0
+                && rect[1] <= 0.0
+                && rect[0] + rect[2] >= space.size.0
+                && rect[1] + rect[3] >= space.size.1)
+    };
     match placement(space, scale) {
         Some(at) => list
             .iter()
-            .map(|draw| inset(draw, &at, space).unwrap_or_else(|| draw.clone()))
+            .map(|draw| {
+                let moved = (!backdrop(draw)).then(|| inset(draw, &at, space));
+                moved.flatten().unwrap_or_else(|| draw.clone())
+            })
             .collect(),
         None => list.into(),
     }
