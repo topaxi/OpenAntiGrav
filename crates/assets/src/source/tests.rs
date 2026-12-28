@@ -247,6 +247,14 @@ const TITLE: &Title = &Title {
         origin: oag_title::Origin::Chosen,
     },
     pause_menu: None,
+    save_words: &oag_title::save_words::SaveWords::NONE,
+    save_icon: &oag_title::save_icon::SaveIcon {
+        art: oag_title::save_icon::SaveArt::Own,
+        menu: oag_title::save_icon::Spot::CORNER,
+        race: oag_title::save_icon::Spot::CORNER,
+        pulse: oag_title::save_icon::Pulse::VITA,
+        ps2: None,
+    },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pulse,
         definition_entry: None,
@@ -433,6 +441,10 @@ pub(super) fn mounted(
         mods: Vec::new(),
         fallback: None,
         layer_hits: Vec::new(),
+        home: crate::program_picture::Home {
+            source: spec,
+            disc: None,
+        },
     }
 }
 

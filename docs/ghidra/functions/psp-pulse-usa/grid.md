@@ -168,13 +168,12 @@ see [the grid walk](#the-grid-walk-read-to-the-end-2026-10-02).
 Two mode branches, both worth having: in **Zone** (`g_game_mode == 6`) the
 lateral offset and the step are both `0`, so the single craft sits on the
 node itself; and when the track definition's `+0x164` flags read as a
-**reversed** circuit (`0x20`, or `0x4` without `0x8`/`0x10`) the step is
+**Zone** circuit (`0x20`, or `0x4` without `0x8`/`0x10`: its `Type` is `PrimarilyZone` or `Zone`,
+[attract-demo.md](attract-demo.md)) the step is
 `-19.8` and the lateral sign flips - the grid is laid out *behind* the node
-along the tangent. That is the original's answer to the "reversed grids ran
-off the curve" problem below: it never extrapolates in a straight line. **The
-reversed branch is read from the decompile and contradicted by a capture, see
-[the 2026-09-29 measurement](#the-stagger-is-about-the-corridor-midpoint-not-the-node-2026-09-29):
-on Metropia reversed the layout that comes out is the forward one.** A track authoring all eight
+along the tangent. This page first read those flags as a reversed circuit's, which
+[the 2026-09-29 measurement](#the-stagger-is-about-the-corridor-midpoint-not-the-node-2026-09-29)
+contradicted: on Metropia reversed the layout that comes out is the forward one. A track authoring all eight
 `"start position %d"` nodes takes them verbatim instead; no Pulse track does.
 
 `Race_PlaceGrid` then puts every craft on its matrix with a second downward
@@ -243,17 +242,16 @@ AI corridor, each within 1.5 of `midpoint +/- 10` on the correct side. The
 narrowest margin to a corridor edge is 0.68.
 
 **A reversed circuit's grid comes out laid like a forward one, measured.** The
-decompile reads as though a reversed circuit (the definition's `+0x164 & 0x20`)
-put the node at the *front* slot: the output matrix index is `9 - i` and the step
+decompile's second layout, once taken for a reversed circuit's (the definition's `+0x164 & 0x20`),
+puts the node at the *front* slot: the output matrix index is `9 - i` and the step
 is `-19.8`. On Metropia reversed (`18_Track`, `02_Track` reversed) the original's
 slot 8 is at `(392.11, -13.38, 192.44)` and slot 1 at `(529.33, -12.92, 169.73)`,
 and ours - node as slot 8, field ahead of it in the direction of travel - lands
-within 1.13 on all eight. **What that proves is the layout and the slot
-numbering, not why the branch does not show.** Either the flag is not what
-`bVar1` reads on a Pulse `Reversed="True"` circuit, or the branch is skipped for a
-race, or it is taken and `track_reversed.vex`'s own spline runs the other way so
-the two negations cancel; which was not chased, and the decompile's reversed
-branch is left unported. Confidence **85** on "reversed circuits use the forward
+within 1.13 on all eight. **The branch does not show because the flag is not a
+direction**: `+0x164` holds the circuit's `Type`, and `0x20` is `PrimarilyZone`
+([attract-demo.md](attract-demo.md)). All 24 of Pulse's circuits are `Race`, so none takes it, and it is
+left unported (90; Omega's executable has the same branch and the same table,
+[grid-layout.md](../ps4-omega-eu/grid-layout.md#the-backwards-step)). Confidence **85** on "reversed circuits use the forward
 layout", from eight positions on one circuit. The track.md observation that a
 reversed file's node sits 2.2 units from a forward time-trial start is a
 coincidence of where the exporter authored two files, not a slot number.

@@ -55,6 +55,14 @@
 # `overlay` after reading the disc's own `entries.xml`.
 
 [strings]
+# The save notice (`docs/ui/save-notice.md`).
+OAG_SAVE_FAILED = { text = "ÉCHEC DE LA SAUVEGARDE. RÉESSAYER ?", human = false }
+OAG_SAVE_FAILED_LINE = { text = "ÉCHEC DE LA SAUVEGARDE", human = false }
+OAG_SAVE_RETRY = { text = "RÉESSAYER", human = false }
+OAG_SAVE_DISMISS = { text = "CONTINUER", human = false }
+OAG_STORAGE_AUTOSAVE = { text = "CE JEU SAUVEGARDE AUTOMATIQUEMENT.", human = false }
+OAG_STORAGE_WHEN = { text = "LA PROGRESSION EST ENREGISTRÉE À LA FIN D'UNE COURSE ET À CHAQUE CHANGEMENT DE RÉGLAGE.", human = false }
+OAG_STORAGE_SWITCH_OFF = { text = "N'ÉTEIGNEZ PAS TANT QUE L'ICÔNE CLIGNOTE.", human = false }
 
 # The MAIN menu. `RACEBOX` renamed from `RACE` 2026-09-15 - see
 # `docs/architecture/menus.md#a-per-row-subtitle` - and its translation

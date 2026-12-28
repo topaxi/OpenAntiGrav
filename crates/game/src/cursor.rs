@@ -49,31 +49,24 @@ pub const HEIGHT: f32 = 16.0;
 /// The rasterised height in pixels; the width follows the SVG's own aspect.
 pub const RASTER_HEIGHT: u32 = 64;
 
-/// A sprite sheet holding nothing but `svg`, rasterised, keyed by [`SRC`].
-///
-/// Built through the same [`Sheet::build_with`] every disc image goes
-/// through, so the renderer treats the cursor exactly as it treats a
-/// front-end image. Straight alpha, which is what the sheet stores:
-/// `tiny_skia` renders premultiplied, and handing that over as-is would
-/// darken every anti-aliased edge by its own coverage.
+/// `svg` at `height` pixels, straight-alpha RGBA and the width its aspect gives.
 ///
 /// # Panics
 ///
-/// If `svg` fails to parse. The five sources are committed and tested, so
-/// this is a programmer error rather than a runtime one.
-#[must_use]
-pub fn sheet(svg: &str) -> Sheet {
+/// If `svg` fails to parse: every one given is committed.
+pub(crate) fn rasterise(svg: &str, height: u32) -> (Vec<u8>, u32) {
     let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers::default())
-        .expect("a committed cursor SVG failed to parse");
+        .expect("a committed SVG failed to parse");
     let source = tree.size();
-    let scale = RASTER_HEIGHT as f32 / source.height();
+    let scale = height as f32 / source.height();
     let width = (source.width() * scale).ceil().max(1.0) as u32;
-    let mut pixmap = tiny_skia::Pixmap::new(width, RASTER_HEIGHT).expect("a positive raster size");
+    let mut pixmap = tiny_skia::Pixmap::new(width, height).expect("a positive raster size");
     resvg::render(
         &tree,
         tiny_skia::Transform::from_scale(scale, scale),
         &mut pixmap.as_mut(),
     );
+    // Straight alpha is what a sheet holds; `tiny_skia` renders premultiplied.
     let rgba = pixmap
         .pixels()
         .iter()
@@ -87,6 +80,19 @@ pub fn sheet(svg: &str) -> Sheet {
             ]
         })
         .collect();
+    (rgba, width)
+}
+
+/// The overlay's sprite sheet: `svg`, rasterised, keyed by [`SRC`], with the touch controls'
+/// shapes and the save icon.
+///
+/// Built through the same [`Sheet::build_with`] every disc image goes
+/// through, so the renderer treats the cursor exactly as it treats a
+/// front-end image. The overlay draws from this sheet alone, so the save
+/// icon's pictures are in it too, from `disc` where it holds them.
+#[must_use]
+pub fn sheet(svg: &str, disc: Option<&Sheet>) -> Sheet {
+    let (rgba, width) = rasterise(svg, RASTER_HEIGHT);
     // The report is the sheet's own inventory line ("image cursor: 48x64,
     // 32bpp"), which a boot prints for a disc's images and nobody needs for
     // one committed SVG.
@@ -103,6 +109,7 @@ pub fn sheet(svg: &str) -> Sheet {
         blend: None,
     }];
     images.extend(crate::touch_controls::art::images());
+    images.extend(crate::save_icon::overlay_images(disc));
     Sheet::build_with(&[], images, &mut report)
 }
 
@@ -140,7 +147,7 @@ mod tests {
             ("omega", oag_omega::TITLE.cursor),
         ];
         for (name, svg) in sources {
-            let sheet = sheet(svg);
+            let sheet = sheet(svg, None);
             let placed = sheet.get(SRC).unwrap_or_else(|| panic!("{name}: placed"));
             assert_eq!(placed.height, RASTER_HEIGHT, "{name}");
             assert_eq!(
@@ -175,7 +182,7 @@ mod tests {
             ("omega", oag_omega::TITLE.cursor),
         ];
         for (name, svg) in sources {
-            let sheet = sheet(svg);
+            let sheet = sheet(svg, None);
             let placed = sheet.get(SRC).unwrap();
             let ink = |x: f32, y: f32| sheet.alpha_at(placed, x / 24.0, y / 32.0).unwrap() > 0.5;
             // Half a unit down: the tip is at most about a unit wide there.
@@ -189,7 +196,7 @@ mod tests {
 
     #[test]
     fn the_sprite_puts_its_hotspot_on_the_point() {
-        let sheet = sheet(LAUNCHER);
+        let sheet = sheet(LAUNCHER, None);
         let Some(Draw::Sprite { rect, .. }) = draw(&sheet, (100.0, 50.0)) else {
             panic!("a sprite");
         };
