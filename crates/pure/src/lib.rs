@@ -142,9 +142,10 @@ pub const TITLE: &Title = &Title {
     music: Some(MUSIC),
     launcher_card: None,
     cursor: include_str!("../../../assets/cursors/pure.svg"),
-    // Pure authors none of the seven shadow classes (`docs/formats/pure-status.md`): nothing is the right picture.
-    original_shadows: oag_title::shadow::OriginalShadows::Absent,
-    // Nothing draws it: `original_shadows` is `Absent`.
+    // Every craft authors a shadow hull (`docs/rendering/shadows.md`, "Pure's craft"). A
+    // circuit's own hulls are `Looks::circuit_shadow_hulls`.
+    original_shadows: oag_title::shadow::OriginalShadows::Built,
+    // Nothing draws it: a Pure craft casts its hull and takes no map.
     hull_shade: oag_title::shadow::HullShade::RoadMaskTimesSelf,
     occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     occlusion_box: oag_title::shadow::OcclusionBox::Square,
@@ -377,6 +378,16 @@ pub const TITLE: &Title = &Title {
     // (`docs/formats/pure-campaign.md`).
     main_menu: main_menu::MAIN_MENU,
     pause_menu: Some(pause_menu::PAUSE_MENU),
+    // Pure keys its strings by their English wording, and its disc has no retry question
+    // (`docs/ui/save-notice.md`).
+    save_words: &oag_title::save_words::SaveWords::NONE,
+    save_icon: &oag_title::save_icon::SaveIcon {
+        art: save_icon::ART,
+        menu: oag_title::save_icon::Spot::PSP,
+        race: oag_title::save_icon::Spot::PSP,
+        pulse: oag_title::save_icon::Pulse::PSP,
+        ps2: None,
+    },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pure,
         definition_entry: None,
@@ -619,6 +630,7 @@ pub mod main_menu;
 pub mod pause_menu;
 pub mod prompts;
 pub mod race;
+pub mod save_icon;
 
 /// Name hashes for `Data.wad` entries whose names are not recovered.
 ///

@@ -102,9 +102,8 @@ pub struct Boot {
     pub entries: Option<String>,
     /// Every language this source offers, for the menus' own language row.
     ///
-    /// The picker inside [`Self::frontend`] has the same list; this is the copy
-    /// the menus read, so they do not have to reach into a boot sequence that
-    /// has already handed off.
+    /// The picker inside [`Self::frontend`] has the same list; the menus read
+    /// this copy, not reaching into a boot sequence that has handed off.
     pub languages: Vec<Language>,
     /// The chosen language's string table, for turning a plugin id into
     /// something a player can read.
@@ -744,6 +743,7 @@ pub fn load_shell(
             .collect::<Vec<_>>(),
         &block_textures,
         front_end,
+        title.save_icon,
         &mut report,
     );
     let sprites = campaign2048::with_tile_icons(sprites, &extra_tiles, title, &mut report);

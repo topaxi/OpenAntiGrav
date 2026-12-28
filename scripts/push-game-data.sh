@@ -12,19 +12,22 @@
 # The data lands where oag-game's own search path looks without any flag:
 # `<XDG_DATA_HOME>/oag/{images,dlc,extracted/vita,extracted/ps4,extracted/ps3,texture-packs}` - on the
 # Deck the remote user's XDG_DATA_HOME, on Android the app's files dir
-# (/sdcard/Android/data/org.openantigrav.game/files/data, which the app sets as
+# (/sdcard/Android/data/<application id>/files/data, which the app sets as
 # its XDG_DATA_HOME). The binaries go over with `just deploy deck` /
 # `just deploy android`, which copy no game data.
 #
 # Usage:
 #   scripts/push-game-data.sh deck [user@host] [--dry-run] [PATTERN...]
-#   scripts/push-game-data.sh android [--serial S] [--dry-run] [PATTERN...]
+#   scripts/push-game-data.sh android [--serial S] [--app NAME] [--dry-run] [PATTERN...]
 #   scripts/push-game-data.sh --list         print the rows and stop; touches no device
 #   scripts/push-game-data.sh --self-check   prove the rows on a fake data folder
 #
 #   user@host     Deck to copy to. Default: $OAG_DECK_HOST or deck@steamdeck.
 #   --serial S    adb device serial. Default: $ANDROID_SERIAL, the only device,
 #                 or a picker asking which when more than one is connected.
+#   --app NAME    Android: `release`, `nightly` or `dev`. Default: the dev app that
+#                 `just deploy android` installs where the device has it, else the release.
+#                 The dev app and the nightly also play the release's own disc images.
 #   --dry-run     Show the rows and what would be copied; copy nothing.
 #   PATTERN...    Skip the picker and copy every row whose name matches one of
 #                 these globs, e.g. 'images/pulse-psp-*' or 'dlc/*'.
@@ -50,7 +53,7 @@ set -euo pipefail
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 data="${OAG_DATA:-$project_root/data}"
-package="org.openantigrav.game"
+app=""
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*" >&2; }
 die()  { echo "error: $*" >&2; exit 1; }
@@ -73,6 +76,9 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --serial)  [[ $# -ge 2 ]] || die "--serial needs a value"
                    adb_args=(-s "$2"); shift 2 ;;
+        --app)     [[ $target == android ]] || die "--app only applies to android"
+                   [[ $# -ge 2 ]] || die "--app needs a value"
+                   app="$2"; shift 2 ;;
         --dry-run) dry_run=1; shift ;;
         -h|--help) awk 'NR>2 && /^#/ {sub(/^# ?/,""); print; next} NR>2 {exit}' \
                        "${BASH_SOURCE[0]}"; exit 0 ;;
@@ -241,6 +247,9 @@ else
     adb get-state >/dev/null 2>&1 \
         || die "the device is not ready ('adb devices'); USB debugging must be on and the host authorised."
     echo "device: $(adb shell getprop ro.product.model | tr -d '\r') ($(adb get-serialno))" >&2
+    # shellcheck source=scripts/android-app.sh
+    . "$project_root/scripts/android-app.sh"
+    pick_android_app "$app"
     remote_root="/sdcard/Android/data/$package/files/data/oag"
 fi
 if [[ $target == deck ]]; then

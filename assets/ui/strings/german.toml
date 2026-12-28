@@ -18,6 +18,14 @@
 # slots and stay as written.
 
 [strings]
+# The save notice (`docs/ui/save-notice.md`).
+OAG_SAVE_FAILED = { text = "SPEICHERN FEHLGESCHLAGEN. ERNEUT VERSUCHEN?", human = false }
+OAG_SAVE_FAILED_LINE = { text = "SPEICHERN FEHLGESCHLAGEN", human = false }
+OAG_SAVE_RETRY = { text = "ERNEUT VERSUCHEN", human = false }
+OAG_SAVE_DISMISS = { text = "WEITER", human = false }
+OAG_STORAGE_AUTOSAVE = { text = "DIESES SPIEL SPEICHERT AUTOMATISCH.", human = false }
+OAG_STORAGE_WHEN = { text = "DER FORTSCHRITT WIRD NACH JEDEM RENNEN UND BEI JEDER GEÄNDERTEN EINSTELLUNG GESPEICHERT.", human = false }
+OAG_STORAGE_SWITCH_OFF = { text = "NICHT AUSSCHALTEN, SOLANGE DAS SYMBOL BLINKT.", human = false }
 
 OAG_MENU_MAIN_TITLE = { text = "OPENANTIGRAV", human = true }
 OAG_MENU_RACE_CAMPAIGN = { text = "RENNKAMPAGNE", human = false }
@@ -252,6 +260,7 @@ OAG_SKIN_BY = { text = "Variante von %s", human = false }
 OAG_DISPLAY_GHOST_SHIP_VISIBLE = { text = "GEISTERSCHIFFE SICHTBAR", human = false }
 OAG_DISPLAY_AUTO_LOAD_GHOST = { text = "GEISTER AUTOMATISCH LADEN", human = false }
 OAG_DISPLAY_MULTIPLAYER_TAGS = { text = "SPIELERNAMEN", human = false }
+OAG_DISPLAY_REAR_MARKERS = { text = "RÜCKSPIEGEL-MARKEN", human = false }
 OAG_DISPLAY_VSYNC = { text = "VSYNC", human = false }
 OAG_HUD_TRACK_N = { text = "Titel {}", human = false }
 OAG_DISPLAY_PAUSE_ON_FOCUS_LOSS = { text = "PAUSE BEI FOKUSVERLUST", human = false }

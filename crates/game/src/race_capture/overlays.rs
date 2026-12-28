@@ -32,7 +32,8 @@ pub(super) fn draw_hud(
     )
     .unwrap_or_default();
     // Under the HUD: the models' `<Mode3D>` block is `FirstPass`.
-    let drew = draw_start_art(gpu, encoder, overlay, shot, &shown);
+    let bare = shot.race.hud_bare();
+    let drew = !bare && draw_start_art(gpu, encoder, overlay, shot, &shown);
     // No campaign cell on this path, so no ladder: `RECORD`.
     crate::hud_views::draw(
         overlay,
@@ -45,10 +46,13 @@ pub(super) fn draw_hud(
         shot.window,
         None,
         shot.record_target,
-        shown.word.map(crate::hud_views::HudCount::Start),
+        shown
+            .word
+            .filter(|_| !bare)
+            .map(crate::hud_views::HudCount::Start),
         shot.viewport,
     );
-    if !shot.medal_models.is_empty() {
+    if !shot.medal_models.is_empty() && !bare {
         let lean = shot.race.steer_lean_follower();
         crate::hud_medal::Medals::new(device, queue, format, shot.medal_models.to_vec()).draw(
             device,

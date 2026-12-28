@@ -883,7 +883,7 @@ fn a_fresh_install_defaults_shadows_per_title() {
     );
     assert_eq!(
         tier(oag_pure::TITLE, oag_disc::Platform::Psp),
-        oag_display::display::Shadows::Off
+        oag_display::display::Shadows::Original
     );
     // The road's sun-occlusion atlas on the hull (`docs/rendering/shadows.md`, "2048's and Omega's `original`").
     assert_eq!(

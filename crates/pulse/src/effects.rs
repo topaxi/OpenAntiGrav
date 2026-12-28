@@ -310,6 +310,9 @@ pub const LOOKS: &Looks = &Looks {
         on: Platforms::Only(&[Platform::Ps2]),
         origin: Origin::InheritedFrom("Wipeout Pulse (PSP)"),
     },
+    // Two circuits author shadow hulls of their own (`docs/rendering/shadows.md`, "A circuit's own
+    // shadows"); not drawn here.
+    circuit_shadow_hulls: Rule::UNREAD,
     blends_encoded: Rule::UNREAD,
     shield_shell_lit: Rule::UNREAD,
     texels_srgb: Rule::UNREAD,

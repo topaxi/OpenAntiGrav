@@ -252,6 +252,9 @@ fn build(
     if request.hull_only {
         crate::preview::frame_hull(&mut model);
     }
+    if request.kind == oag_ui_screens::picker::Kind::Ship && request.track_model.is_none() {
+        model.per_batch_cull = title.looks.culls_batch_back_faces(archives.layout.platform);
+    }
     let ramp = if request.track_model.is_some() {
         Some(crate::preview::track_model::Ramp::of(
             &mut archives,

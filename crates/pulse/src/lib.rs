@@ -30,6 +30,7 @@ pub mod pause_menu;
 pub mod pre_race;
 pub mod prompts;
 pub mod race;
+pub mod save_icon;
 pub mod shadow;
 pub mod tag_input;
 pub mod textures;
@@ -289,6 +290,13 @@ pub const TITLE: &Title = &Title {
     // `docs/formats/race-setup.md`'s `Loyalty` unlock.
     main_menu: main_menu::MAIN_MENU,
     pause_menu: Some(pause_menu::PAUSE_MENU),
+    // `docs/ui/save-notice.md`: PS2's table writes several of these `Not Used` and words the
+    // retry with its own memory card id.
+    save_words: &oag_title::save_words::SaveWords {
+        retry_profile: &["TRC_SAVE_PROF_AGAIN", "MC_SAVE_FAIL_RETRY"],
+        retry_ghost: &["TRC_SAVE_GHOST_AGAIN", "MC_SAVE_FAIL_RETRY"],
+    },
+    save_icon: &save_icon::ICON,
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pulse,
         definition_entry: Some(campaign::DEFINITION_ENTRY),
@@ -467,6 +475,9 @@ pub const SHIP_CONTROL: oag_title::ShipControl = oag_title::ShipControl {
     idle_frames: 181,
     idle_step: 0.05,
     keeps_in_frame: true,
+    // Ours: the Ship Select hull authors an all but black underside, which would vanish on the
+    // black screen (`docs/ui/selection-screens.md`, "The player's turn of the craft on Pulse").
+    turned_floor: 0.28,
 };
 
 /// Pulse's front end: the layout its `Skin.xml` authors and the boot chain a

@@ -68,6 +68,7 @@ pub mod pause_menu;
 pub mod photo;
 pub mod pickup_roster;
 pub mod player_skin;
+pub mod player_tags;
 pub mod pre_race;
 pub mod pressing;
 pub mod profile;
@@ -77,6 +78,8 @@ pub mod race_song;
 mod recorded;
 pub mod recovery;
 pub mod rumble;
+pub mod save_icon;
+pub mod save_words;
 pub mod shadow;
 pub mod shockwave;
 pub mod speed;
@@ -371,6 +374,10 @@ pub struct Title {
     /// been read: pausing then falls through to the front end's main page over the parked
     /// race. Never a stand-in screen. See [`pause_menu::PauseMenu`].
     pub pause_menu: Option<&'static pause_menu::PauseMenu>,
+    /// The disc ids the save notice reads. See [`save_words::SaveWords`].
+    pub save_words: &'static save_words::SaveWords,
+    /// The picture shown while a slow save runs. See [`save_icon::SaveIcon`].
+    pub save_icon: &'static save_icon::SaveIcon,
     /// What this title's executable resolves per pressing (the title screen's
     /// wordmark, a localised boot movie), or `None` when it resolves nothing
     /// per pressing. See [`pressing::Pressings`].
@@ -1028,6 +1035,9 @@ pub struct ShipControl {
     /// back to the middle of that frame, because the screen has no fit of its own
     /// ([`FrontEnd::ship_preview_fit`]) to do it (Pulse's).
     pub keeps_in_frame: bool,
+    /// The darkest grey an opaque surface facing the viewer reads as on a turned craft, reached
+    /// at a quarter turn (`oag_mesh::turned_craft`); `0.0` where the title's own lights serve.
+    pub turned_floor: f32,
 }
 
 impl ShipControl {

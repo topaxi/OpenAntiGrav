@@ -886,6 +886,7 @@ impl RaceStage {
             && let Some(scene) = self.scene.as_deref()
             && self.race.hud_shown()
         {
+            let bare = self.race.hud_bare();
             // A title with no countdown art says a resume's count in its own HUD
             // face (`oag_title::hud::ResumeCountdown::Text`), and a start with no
             // gantry shows its word (`oag_hud::start_countdown`), both inside the HUD's
@@ -905,12 +906,14 @@ impl RaceStage {
                         crate::pause::Count::at(seconds).text(&self.count_go),
                     )
                 })
-                .or_else(|| start.word.map(crate::hud_views::HudCount::Start));
+                .or_else(|| start.word.map(crate::hud_views::HudCount::Start))
+                .filter(|_| !bare);
             // The start's models go **under** the HUD: their `<Mode3D>` block is
             // `FirstPass`, drawn before the HUD's own text.
             let rects = crate::hud_countdown::view_rects(&self.race, window, viewport);
             let mut start_drawn = false;
-            if self.resume_art.is_none()
+            if !bare
+                && self.resume_art.is_none()
                 && let Some(models) = &mut self.countdown
             {
                 for &rect in &rects {
@@ -955,7 +958,7 @@ impl RaceStage {
             // The HUD's models: Detonator's medal (the best the score has reached) and Zone
             // Battle's bar effects, each in its widget's rectangle, where the HUD's safe area
             // puts it. One view only: a split screen runs neither mode.
-            if let Some(medals) = &mut self.medals {
+            if !bare && let Some(medals) = &mut self.medals {
                 let shown = self.race.hud_models_shown();
                 let lean = self.race.steer_lean_follower();
                 medals.draw(
@@ -975,7 +978,8 @@ impl RaceStage {
                 .map(str::to_string)
                 .or_else(|| start_drawn.then(|| "art".to_string()));
             // A resume draws the digits alone.
-            if let Some(seconds) = self.resume_art
+            if !bare
+                && let Some(seconds) = self.resume_art
                 && let Some(models) = &mut self.countdown
                 && let Some(digits) = &mut models.digits
             {

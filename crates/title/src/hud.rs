@@ -35,6 +35,8 @@
 mod raster_text;
 pub use raster_text::RasterText;
 
+use crate::player_tags::PlayerTags;
+
 /// The in-race HUD root a title authors for each mode.
 ///
 /// A **root**, not a whole layout: HD composes a mode's HUD from a shell plus up
@@ -75,7 +77,7 @@ pub struct HudLayouts {
     pub split_layout: Option<&'static str>,
     /// The layout whose `PlrTag` text is the face of a multiplayer race's player tags
     /// (Pulse's `MPTag_HUD.xml`; `Multiplayer Tags`). `None` where the tags are not wired.
-    pub player_tags: Option<&'static str>,
+    pub player_tags: Option<PlayerTags>,
     /// The `HUD STYLE` list, one entry per skin, default first: the disc's own where it
     /// authors one (HD, Omega), ours otherwise (Pure's one skin, 2048's three). The row
     /// adds [`HUD_STYLE_OFF`] after it. Empty drops the row (Pulse, whose `DYNAMIC HUD`

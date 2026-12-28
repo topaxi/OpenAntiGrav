@@ -30,6 +30,17 @@ struct VertexOutput {
 fn vs_main(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
     out.clip = uniforms.view_projection * vec4<f32>(in.position, 1.0);
+    // `lit` is how many units nearer the eye the depth test takes this vertex; its place on
+    // screen stays. Clip z is `a * w + b`, so a view distance `pull` shorter is `b / (w - pull)`.
+    // Zero, the `blob` tier's, leaves z as it is to the bit.
+    let m = uniforms.view_projection;
+    let z_row = vec3<f32>(m[0].z, m[1].z, m[2].z);
+    let w_row = vec3<f32>(m[0].w, m[1].w, m[2].w);
+    let b = m[3].z - dot(z_row, w_row) / dot(w_row, w_row) * m[3].w;
+    let pull = min(in.lit, out.clip.w * 0.5);
+    if in.lit > 0.0 {
+        out.clip.z += b * pull / (out.clip.w - pull);
+    }
     out.texcoord = in.texcoord;
     out.strength = in.colour.a;
     return out;

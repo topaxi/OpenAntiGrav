@@ -16,6 +16,14 @@
 # translations of it live under `assets/ui/strings/disc/`.
 
 [strings]
+# The save notice (`docs/ui/save-notice.md`).
+OAG_SAVE_FAILED = { text = "FALHA AO SALVAR. TENTAR DE NOVO?", human = false }
+OAG_SAVE_FAILED_LINE = { text = "FALHA AO SALVAR", human = false }
+OAG_SAVE_RETRY = { text = "TENTAR DE NOVO", human = false }
+OAG_SAVE_DISMISS = { text = "CONTINUAR", human = false }
+OAG_STORAGE_AUTOSAVE = { text = "ESTE JOGO SALVA AUTOMATICAMENTE.", human = false }
+OAG_STORAGE_WHEN = { text = "O PROGRESSO É GRAVADO AO FINAL DE UMA CORRIDA E QUANDO UMA CONFIGURAÇÃO MUDA.", human = false }
+OAG_STORAGE_SWITCH_OFF = { text = "NÃO DESLIGUE ENQUANTO O ÍCONE ESTIVER PISCANDO.", human = false }
 
 OAG_MENU_MAIN_TITLE = { text = "OPENANTIGRAV", human = false }
 OAG_MENU_RACE_CAMPAIGN = { text = "CAMPANHA DE CORRIDA", human = false }
@@ -259,6 +267,7 @@ OAG_SKIN_BY = { text = "Variante de %s", human = false }
 OAG_DISPLAY_GHOST_SHIP_VISIBLE = { text = "NAVES FANTASMA VISÍVEIS", human = false }
 OAG_DISPLAY_AUTO_LOAD_GHOST = { text = "CARREGAR FANTASMA AUTOMATICAMENTE", human = false }
 OAG_DISPLAY_MULTIPLAYER_TAGS = { text = "NOMES NO MULTIJOGADOR", human = false }
+OAG_DISPLAY_REAR_MARKERS = { text = "MARCADORES TRASEIROS", human = false }
 OAG_DISPLAY_VSYNC = { text = "VSYNC", human = false }
 OAG_HUD_TRACK_N = { text = "Faixa {}", human = false }
 OAG_DISPLAY_PAUSE_ON_FOCUS_LOSS = { text = "PAUSAR AO PERDER O FOCO", human = false }

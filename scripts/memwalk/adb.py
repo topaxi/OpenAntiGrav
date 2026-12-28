@@ -11,6 +11,7 @@ after it. The app must not be running. OUT_DIR gets `samples.jsonl`,
 screenshots and one `meminfo-<point>.txt` each. Read runs with `tables.py`.
 """
 
+import os
 import argparse
 import json
 import re
@@ -23,7 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import points  # noqa: E402
 
-PKG = "org.openantigrav.game"
+PKG = os.environ.get("OAG_ANDROID_PACKAGE", "org.openantigrav.game.dev")
 FILES = f"/sdcard/Android/data/{PKG}/files"
 PROFILE = (f"{FILES}/config", f"{FILES}/data/oag/replays")
 WALK_FILES = (f"{FILES}/walk-shots", f"{FILES}/walk-empty", f"{FILES}/walk-state.jsonl",

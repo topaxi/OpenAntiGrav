@@ -1300,6 +1300,10 @@ pub struct Looks {
     /// [`Self::batch_back_face_cull`] on a disc that carries the same `.vex` batch
     /// state but was not measured: the platform's law is the measured one.
     pub batch_back_face_cull_carried: Rule,
+    /// The hulls a `.vex` circuit authors to cast a shadow darken its solid scenery, by the
+    /// circuit's own direction and darkness (`docs/rendering/shadows.md`, "A circuit's own
+    /// shadows").
+    pub circuit_shadow_hulls: Rule,
     /// The race scene stores display-encoded values, so a blended draw adds or
     /// mixes encoded values rather than linear light. Wipeout HD's: every scene
     /// draw of three live race frames has `SET_SHADER_PACKER` 1 into an
@@ -1359,6 +1363,15 @@ pub struct Looks {
 pub const MATERIAL_LOD_BIAS: f32 = -1.5;
 
 impl Looks {
+    /// Whether a `.vex` model's batches cull their own back faces on a disc of `platform`:
+    /// [`Self::batch_back_face_cull`], measured or carried. The one test a circuit, a race hull
+    /// and a selection screen's craft share (`docs/rendering/batch-cull.md`).
+    #[must_use]
+    pub fn culls_batch_back_faces(&self, platform: Platform) -> bool {
+        self.batch_back_face_cull.applies(platform)
+            || self.batch_back_face_cull_carried.applies(platform)
+    }
+
     /// Where this title's authored launch boost comes from on a disc of `platform`, or `None`
     /// where the title does not fly one.
     #[must_use]
@@ -1440,6 +1453,7 @@ impl Looks {
             material_render_state: Rule::UNREAD,
             batch_back_face_cull: Rule::UNREAD,
             batch_back_face_cull_carried: Rule::UNREAD,
+            circuit_shadow_hulls: Rule::UNREAD,
             blends_encoded: Rule::UNREAD,
             texels_srgb: Rule::UNREAD,
             final_composite_half_texel: Rule::UNREAD,

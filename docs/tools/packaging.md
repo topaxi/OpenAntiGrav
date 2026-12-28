@@ -971,7 +971,8 @@ A rolling pre-release, rebuilt from `main` once a day by
 - **The Android APK is included** (2026-10-07), signed with the repository's stored
   sideload key (secrets `OAG_APK_KEYSTORE_B64` and `OAG_APK_KEYSTORE_PASS`; today the
   maintainer's local `~/.android/oag-debug.keystore`), so it installs over a local
-  `just deploy android` build and the reverse, with no uninstall. Without the secret
+  `just apk` build and the reverse, with no uninstall (`just deploy android` is an app of its own,
+  [android.md](android.md)). Without the secret
   the job falls back to a throwaway key. Its `versionCode` is the build's UTC time as
   `yydddHH`, the same rule `scripts/build-apk.sh` uses locally, so whichever APK was
   built later always installs over an app of the same id (a nightly is an app of its own

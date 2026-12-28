@@ -14,7 +14,7 @@
 //! +0x02  u16   m, vertex slots
 //! +0x04  two stale PSP main-RAM pointers, some zeroed
 //! +0x0c  bounding box, min then max, 3+3 f32
-//! +0x24  u32   5, on 129/129
+//! +0x24  u32   flags: 5 on 129/129; bit 4 says the vertices carry their w
 //! +0x28  f32   1.0, on 129/129
 //! +0x30  the same box padded to two vec4s, with exceptions - see the docs
 //! +0x50  n face records, 32 bytes each
@@ -24,6 +24,7 @@
 //!        +0x18  4 x u16  vertex indices, the fourth repeating the first on a
 //!                        triangle
 //! +0x50+32n  m vertex records, 16 bytes each: (w, x, y, z), w first, w == 1.0
+//!            without flag bit 4, 12 bytes each: (x, y, z), on some of Pure's craft
 //! ```
 //!
 //! # The two index arrays are what a silhouette needs, and they close exactly
@@ -65,17 +66,25 @@
 
 use oag_bytes::ByteOrder;
 
-/// Class id of `Dynamic Shadow Occluder`, from the class-ID table at `0x08ab2370`.
-const CLASS_OCCLUDER: u32 = 0x3c3;
-
 /// Length of the header before the first face record.
 pub const HEADER_LEN: usize = 0x50;
 
 /// Bytes per face record.
 pub const FACE_LEN: usize = 32;
 
-/// Bytes per vertex record.
+/// Bytes per vertex record of a hull whose flags carry [`FLAG_VERTEX_W`].
 pub const VERTEX_LEN: usize = 16;
+
+/// Bytes per vertex record of a hull without it: the position alone.
+pub const SHORT_VERTEX_LEN: usize = 12;
+
+/// The bit of the word at `+0x24` that says a vertex record opens with its `w`. The original
+/// builds the longer records at load where it is clear
+/// (`docs/ghidra/functions/psp-pure-usa/shadow-occluder.md`, "The craft's hull").
+pub const FLAG_VERTEX_W: u32 = 4;
+
+/// How much light a hull's shadow takes where no circuit says otherwise.
+pub const DEFAULT_DARKNESS: f32 = 0.38;
 
 /// The value an edge carries where no face lies across it.
 ///
@@ -165,10 +174,14 @@ pub struct Occluder {
     /// **Slots, not vertices.** 150 across the Pulse disc sit unused at the
     /// origin; kept so an index means the same as in the file.
     pub vertices: Vec<[f32; 3]>,
+    /// How much of the light under it this hull's shadow takes, `0..=1`:
+    /// [`DEFAULT_DARKNESS`] as read, or what the circuit it stands on authors
+    /// ([`crate::track_shadow::ShadowLight`]).
+    pub darkness: f32,
 }
 
 impl Occluder {
-    /// A Pulse model's first authored hull, placed by the `Transform` chain around it, with how
+    /// A PSP model's first authored hull, placed by the `Transform` chain around it, with how
     /// many the model authors and the drawn one's node name. `None` for a model with none.
     ///
     /// **Placed, not raw.** The payload's vertices are in the space of whatever `Transform`
@@ -176,11 +189,12 @@ impl Occluder {
     /// that chain, and the occluder's own class contributes the identity to it.
     #[must_use]
     pub fn of_model(model: &[u8]) -> Option<(Self, usize, String)> {
+        let class = crate::vex::classes_of(model).ok()?.shadow_occluder?;
         let tree = crate::vex::nodes(model).ok()?;
         let found: Vec<usize> = tree
             .iter()
             .enumerate()
-            .filter(|(_, node)| node.class_id == CLASS_OCCLUDER)
+            .filter(|(_, node)| node.class_id == class)
             .map(|(index, _)| index)
             .collect();
         let first = *found.first()?;
@@ -194,7 +208,8 @@ impl Occluder {
         ))
     }
 
-    /// Decodes a payload, or `None` if it does not close at `0x50 + 32n + 16m`.
+    /// Decodes a payload, or `None` if it does not close at `0x50 + 32n + 16m`, or `12m` for one
+    /// whose flags say its vertices carry no `w` ([`FLAG_VERTEX_W`]).
     ///
     /// The length check is the whole validation: it is the closure that
     /// identified the format, and every field inside is then carried as authored
@@ -208,7 +223,13 @@ impl Occluder {
         // `ByteOrder` accessors are safe below.
         let n = usize::from(order.u16(payload, 0));
         let m = usize::from(order.u16(payload, 2));
-        if payload.len() != HEADER_LEN + n * FACE_LEN + m * VERTEX_LEN {
+        let carries_w = order.u32(payload, 0x24) & FLAG_VERTEX_W != 0;
+        let (vertex_len, position) = if carries_w {
+            (VERTEX_LEN, 4)
+        } else {
+            (SHORT_VERTEX_LEN, 0)
+        };
+        if payload.len() != HEADER_LEN + n * FACE_LEN + m * vertex_len {
             return None;
         }
 
@@ -244,18 +265,15 @@ impl Occluder {
         let base = HEADER_LEN + n * FACE_LEN;
         let mut vertices = Vec::with_capacity(m);
         for vertex in 0..m {
-            let at = base + vertex * VERTEX_LEN;
-            vertices.push([
-                order.f32(payload, at + 4),
-                order.f32(payload, at + 8),
-                order.f32(payload, at + 12),
-            ]);
+            let at = base + vertex * vertex_len + position;
+            vertices.push([0, 4, 8].map(|axis| order.f32(payload, at + axis)));
         }
 
         Some(Self {
             bounds,
             faces,
             vertices,
+            darkness: DEFAULT_DARKNESS,
         })
     }
 
@@ -334,6 +352,7 @@ impl Occluder {
             bounds,
             faces,
             vertices,
+            darkness: DEFAULT_DARKNESS,
         })
     }
 
@@ -525,6 +544,7 @@ impl Occluder {
                 .iter()
                 .map(|v| if *v == [0.0; 3] { *v } else { point(*v) })
                 .collect(),
+            darkness: self.darkness,
         }
     }
 

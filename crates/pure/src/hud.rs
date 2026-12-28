@@ -117,7 +117,16 @@ const BASE: oag_title::HudLayouts = oag_title::HudLayouts {
     zone_battle: layouts::TIME_TRIAL,
     split: None,
     split_layout: Some(r"Data\XML\SplitHud_Pure.toml"),
-    player_tags: None,
+    player_tags: Some(oag_title::player_tags::PlayerTags {
+        layout: r"Data\XML\MPTag_HUD.xml",
+        law: oag_title::player_tags::TagLaw {
+            near: Some([10.0, 20.0]),
+            full_to: 200.0,
+            gone_at: 300.0,
+            end_scale: 0.5,
+            name_chars: Some(3),
+        },
+    }),
     skins: &[],
 };
 

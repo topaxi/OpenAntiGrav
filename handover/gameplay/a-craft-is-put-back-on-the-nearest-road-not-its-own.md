@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048, pulse, pure, hd, omega]
-updated: 2026-12-24
+updated: 2026-12-27
 summary: "player_step's track sample, last_on_track and segment still take the nearest sample of the whole track, which on 2048's bridge can be another road"
 ---
 
@@ -21,6 +21,14 @@ kill and the rest of `RaceSim::facing_back`'s readers ask the tracked road since
 - `Ship::segment`, which nothing reads.
 - The other `spline.nearest` readers in `crates/raceplay/src` (spawns, camera light, effects) ask
   about a point near a craft, not whose road it is; not audited.
+
+- The driver side is separate and done (`docs/gameplay/ai.md`, "A craft put down on a
+  route"): `RaceSim::route_under` names the route under a position. It asks only which arm a
+  given position is on, so it does not answer this thread. It leaves every ring position alone,
+  so a ring stretch over or under another ring stretch still takes the ring's nearest sample.
+- After a craft is moved far, `Standing::course_index` can keep matching a road near the old
+  place for a couple of seconds (seen in a test that teleports a craft; not looked for in a
+  race).
 
 ## Next Steps
 
