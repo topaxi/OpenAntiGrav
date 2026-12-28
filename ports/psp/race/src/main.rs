@@ -80,6 +80,7 @@ mod report;
 #[path = "../../physics/src/rows.rs"]
 #[allow(dead_code)]
 mod rows;
+mod saver;
 mod scene;
 mod script;
 mod settings;
@@ -1351,7 +1352,7 @@ fn race(
             pausing.close();
             music::hold();
             screen.reset_buffers();
-            keeper.drop_race(report);
+            keeper.drop_race();
             return true;
         }
         let at = now();
@@ -1448,6 +1449,7 @@ fn race(
         weight.vertices += painter.draw(&session.field, !board, overlay);
         panel::Panel::draw(&mut panel, &session.field);
         pausing.draw();
+        saver::paint(true, &[], &session.field.hud.strings);
         here[6] = lap_of(&mut from);
         // A stretch without the processor, to see that a late list still comes out whole.
         if slow && world_tick(&session) % 600 < quick.max(1) as u64 * 4 {

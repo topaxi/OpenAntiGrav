@@ -29,6 +29,7 @@ use n3ds_drive::report;
 use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::variants::Variants;
+use n3ds_drive::saving;
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_raceplay::flow::{self, Command, Flow, Press, Step};
@@ -70,6 +71,7 @@ mod panel;
 mod picks;
 mod racebox;
 mod records;
+mod saver;
 mod scene;
 mod session;
 mod shadow;
@@ -639,6 +641,7 @@ fn run(
     let test_records = std::fs::metadata("romfs:/testrecords").is_ok();
     let (mut keeper, kept_lines) = records::Keeper::open(testing, test_records);
     report.extend(kept_lines);
+    saver::begin(offer.title());
     // A test build made with an `unlockall` file locks nothing, as `--unlock-all` does.
     oag_raceplay::campaign::unlock::set_unlock_all(std::fs::metadata("romfs:/unlockall").is_ok());
     let (locks, unread) = Locks::read("disc", offer.title());
@@ -889,6 +892,9 @@ fn run(
         let at = now();
         hid.scan_input();
         let down = hid.keys_down();
+        for line in saver::frame() {
+            link.line(&line);
+        }
         let finished = race
             .as_ref()
             .is_some_and(|race| race.session.field.race.core.results().is_some());
@@ -900,9 +906,7 @@ fn run(
             && let Some(Loaded { session, .. }) = &mut race
             && session.field.race.core.sim.finished()
         {
-            for line in keeper.file(&mut session.field) {
-                link.line(&line);
-            }
+            keeper.file(&mut session.field);
         }
         let disc_screens = finished::has(disc.as_ref(), pages.as_ref());
         let mut command = None;
@@ -917,12 +921,29 @@ fn run(
         let mut begun = false;
         let mut relanguaged = None;
         let mut cell_race = None;
-        if let Some(screens) = &mut campaign {
+        // A failed save is asked about in the menus only: a race shows the line.
+        let asking = match (&menu, &disc) {
+            (Some(shown_menu), Some(shell)) => {
+                let (back, help) = if leaves {
+                    (Button::Triangle, Button::Circle)
+                } else {
+                    (Button::Circle, Button::Triangle)
+                };
+                saver::ask(
+                    !shown_menu.naming().is_open() && shown_menu.reading().is_none(),
+                    oag_ui::roles::Roles { back, help },
+                    &shell.strings,
+                    &mut menu_input,
+                    menu_held(hid.keys_held(), leaves),
+                )
+            }
+            _ => false,
+        };
+        if asking {
+        } else if let Some(screens) = &mut campaign {
             if down.contains(KeyPad::START) {
                 if let Some(screens) = campaign.take() {
-                    for line in screens.close(&mut keeper, &mut menu_pages) {
-                        link.line(&line);
-                    }
+                    screens.close(&mut keeper, &mut menu_pages);
                 }
                 break;
             }
@@ -962,9 +983,7 @@ fn run(
             {
                 // The screens go with their ship, which the last picture may still read.
                 screen.settle();
-                for line in screens.close(&mut keeper, &mut menu_pages) {
-                    link.line(&line);
-                }
+                screens.close(&mut keeper, &mut menu_pages);
             }
             if let Asked::Race {
                 cell,
@@ -1385,9 +1404,7 @@ fn run(
                 .as_ref()
                 .is_some_and(|race| race.session.field.race.intro_to_play());
             if let Some(Loaded { session, .. }) = &mut race {
-                for line in keeper.file(&mut session.field) {
-                    link.line(&line);
-                }
+                keeper.file(&mut session.field);
             }
             if !keeps_race {
                 board = None;
@@ -1602,7 +1619,7 @@ fn run(
 
         let Some(Loaded { session, world }) = &mut race else {
             let before = now();
-            let listed = match (&campaign, &mut menu, &mut disc) {
+            let mut listed = match (&campaign, &mut menu, &mut disc) {
                 (Some(screens), _, Some(shell)) => screens.list(shell),
                 (None, Some(shown_menu), Some(shell)) => match &racebox {
                     Some(pages_up) => pages_up.list(shell),
@@ -1610,6 +1627,13 @@ fn run(
                 },
                 _ => None,
             };
+            if let (Some(list), Some(shell)) = (&mut listed, &disc) {
+                list.extend(saver::question(&shell.skin));
+            }
+            if let Some(shell) = &disc {
+                let footer = listed.as_deref().map(saving::footer_of).unwrap_or_default();
+                saver::lay(false, &footer, &shell.strings);
+            }
             if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
                 pages.lay(shell, list, options.screen_scale(offer.title()));
             }
@@ -1749,10 +1773,25 @@ fn run(
             overlay.as_ref(),
             menu.is_some() || learning || board.is_some(),
         );
+        if menu.is_some()
+            && let (Some(list), Some(shell)) = (&mut listed, &disc)
+        {
+            list.extend(saver::question(&shell.skin));
+        }
         world.page_up = listed.is_some();
         if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
             pages.lay(shell, list, options.screen_scale(offer.title()));
         }
+        let racing = menu.is_none() && campaign.is_none() && racebox.is_none();
+        let footer = match &listed {
+            Some(list) if !racing => saving::footer_of(list),
+            _ => Vec::new(),
+        };
+        let words = match &disc {
+            Some(shell) if !racing => &shell.strings,
+            _ => strings,
+        };
+        saver::lay(racing, &footer, words);
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
@@ -1924,7 +1963,7 @@ fn run(
         && !in_pass
         && let Some(Loaded { session, .. }) = &mut race
     {
-        report.extend(keeper.file(&mut session.field));
+        keeper.file(&mut session.field);
     }
     // The same for a row changed on a page the program was closed from.
     if let Some(changed) = menu.as_mut().and_then(|menu| menu.flush_options())
@@ -1932,7 +1971,7 @@ fn run(
     {
         picks::keep(&last_pick, &changed);
     }
-    for line in keeper.settle() {
+    for line in saver::flush() {
         link.line(&line);
         report.push(line);
     }
@@ -1964,7 +2003,10 @@ fn start(
         },
     };
     std::env::set_current_dir(&root).ok();
-    run(apt, hid, link, screen, &root, started)
+    let ran = run(apt, hid, link, screen, &root, started);
+    // A race that ends the program on an error leaves no write behind.
+    saver::flush();
+    ran
 }
 
 fn main() {

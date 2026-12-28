@@ -4,10 +4,12 @@
 
 use oag_raceplay::front::options::Options;
 use oag_raceplay::front::{Kept, Offer, Pick};
+use n3ds_drive::saving::File;
 use oag_records::copies;
 use oag_ui_screens::player::{Player, Section};
 
 use crate::records::SETTINGS;
+use crate::saver;
 
 /// Whether `text` is a settings file.
 pub fn reads(text: &str) -> Result<(), String> {
@@ -16,9 +18,12 @@ pub fn reads(text: &str) -> Result<(), String> {
         .ok_or_else(|| "not a settings file".to_owned())
 }
 
-/// The file's text; empty for a card that holds none or does not give it.
+/// The file's text, as handed to the writing thread or as the card holds it; empty for a card
+/// that holds none or does not give it.
 fn text() -> String {
-    copies::text(&mut { SETTINGS }).map_or_else(|_| String::new(), |(text, _)| text)
+    saver::latest(File::Settings).unwrap_or_else(|| {
+        copies::text(&mut { SETTINGS }).map_or_else(|_| String::new(), |(text, _)| text)
+    })
 }
 
 /// What the menu opens on: what the card kept, else the data's first entries.
@@ -45,7 +50,7 @@ pub fn keep_player(player: &Player) {
         player: player.clone(),
     };
     if let Some(text) = oag_raceplay::front::merged(&text(), &section) {
-        copies::save(&mut { SETTINGS }, &text).ok();
+        saver::push(File::Settings, text);
     }
 }
 
@@ -57,6 +62,6 @@ pub fn keep(pick: &Pick, options: &Options) {
     pick.store(&mut kept.race, &mut kept.ai);
     kept.options = options.clone();
     if let Some(text) = kept.text_over(&previous) {
-        copies::save(&mut { SETTINGS }, &text).ok();
+        saver::push(File::Settings, text);
     }
 }

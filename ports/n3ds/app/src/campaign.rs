@@ -240,12 +240,11 @@ impl Screens {
     }
 
     /// Writes the rung and cursor left, and gives `pages` the menu's back.
-    pub fn close(mut self, keeper: &mut Keeper, pages: &mut Option<Pages>) -> Vec<String> {
+    pub fn close(mut self, keeper: &mut Keeper, pages: &mut Option<Pages>) {
         self.leave_team(pages);
         let campaign = &mut self.campaign;
-        let lines = keeper.change(|store| campaign.keep(store));
+        keeper.change(|store| campaign.keep(store));
         *pages = self.menu_pages.take();
-        lines
     }
 
     pub fn list(&self, shell: &mut Shell) -> Option<Vec<Draw>> {

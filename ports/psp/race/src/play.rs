@@ -15,9 +15,10 @@ use psp::sys::{CtrlButtons, SceCtrlLatch};
 use crate::music;
 use crate::pause::Pausing;
 use crate::power::{self, Power};
+use crate::saver;
 use crate::{
-    Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, free, front, gu, has_word,
-    hulls_of, iso, launcher, now, pad, race, recorded, scene, script, sight, weapons,
+    Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, free, front, gu, has_word, hulls_of, iso,
+    launcher, now, pad, race, recorded, scene, script, sight, weapons,
 };
 
 /// The menu until a race is picked, then that race, and the menu again. Returns when the
@@ -88,6 +89,7 @@ pub(crate) fn menu(report: &mut Report) {
         after.1
     ));
     report.save();
+    saver::begin(&source, front.title());
     match music::open(&source) {
         Ok(line) => report.say(line),
         Err(why) => report.say(format!("no music: {why}")),
@@ -201,6 +203,9 @@ fn show(report: &mut Report, front: &mut front::Front, idle: &mut u32) -> Option
         for line in front.take_lines() {
             report.say(line);
         }
+        for line in saver::frame() {
+            report.say(line);
+        }
         if let Some(picked) = picked {
             break Some(picked);
         }
@@ -262,6 +267,7 @@ fn present(screen: &mut gu::Gpu, front: &mut front::Front) {
     screen.begin_frame(0xff00_0000, Mat4::IDENTITY, Mat4::IDENTITY);
     front.draw();
     front.draw_craft(screen);
+    front.paint_notice();
     if screen.deferred {
         screen.submit_paced(1);
     } else {

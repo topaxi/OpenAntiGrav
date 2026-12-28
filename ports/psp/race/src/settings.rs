@@ -10,9 +10,11 @@ use oag_records::copies;
 use oag_ui_screens::player::Player;
 use serde::{Deserialize, Serialize};
 
+use n3ds_drive::saving::File;
+
 use crate::power::Power;
 use crate::records::{SETTINGS, Stick};
-use crate::report;
+use crate::{report, saver};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Settings {
@@ -50,13 +52,13 @@ impl Settings {
         .into();
     }
 
-    /// Writes the choices to the card. A card that takes nothing leaves them for this run
-    /// alone.
+    /// Hands the choices to the writing thread. A card that takes nothing leaves them for
+    /// this run alone, and says so.
     pub fn keep(&self) {
         let Some(text) = oag_raceplay::front::merged(&text(), self) else {
             return;
         };
-        copies::save(&mut card(), &text).ok();
+        saver::push(File::Settings, text);
     }
 }
 
@@ -67,7 +69,11 @@ fn card() -> Stick {
     }
 }
 
-/// The file's text; empty for a card that holds none or does not give it.
+/// The file's text, as handed to the writing thread where it has not taken it; empty for a card
+/// that holds none or does not give it.
 fn text() -> String {
+    if let Some(held) = saver::latest(File::Settings) {
+        return held;
+    }
     copies::text(&mut card()).map_or_else(|_| String::new(), |(text, _)| text)
 }

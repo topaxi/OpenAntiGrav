@@ -243,6 +243,11 @@ race finishes or is left, with a second copy `records.toml.new`; delete both to 
 (`docs/architecture/persistence.md`, "A port's records file"). The testing build, the autopilot's
 own lap and the figures pass write none.
 
+A slow save shows the game's save icon and a failed one says `SAVE FAILED`, by the desktop's
+rules (`docs/ui/save-notice.md`, "The consoles"). For a test, a file named `save` in the RomFS
+root takes `saveslow=<ms>`, `savefail` or `savefail=records|settings`, and `savecut=main:<bytes>`
+or `savecut=new:<bytes>`, which stops the writing thread half way through a copy.
+
 ## Picture for speed
 
 The console may give up faithfulness to the original's picture for performance. Each such change

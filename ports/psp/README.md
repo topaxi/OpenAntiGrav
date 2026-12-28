@@ -223,6 +223,13 @@ in turn, eight craft on the autopilot, everything drawn on every lap, figures in
 `result-menu.txt`, then the menu. `quick.txt` is then renamed to `quick-done.txt`, so the next
 start is a player's, on the launcher.
 
+Records and settings are written on a thread of their own, one write at a time, under the
+desktop's save notice (`docs/ui/save-notice.md`, "The consoles"). For a test `quick.txt` takes
+`saveslow=<ms>` (each write waits that long first), `savefail` or
+`savefail=records|settings` (the next such write fails, once), and `savecut=main:<bytes>` or
+`savecut=new:<bytes>` (that much of that copy is written and the writing thread then stops for
+good, so the program can be ended in the middle of a save).
+
 The program opens on the desktop's launcher when the card's `ISO` folder holds two PSP games it
 can race (Wipeout Pulse and Pure), and on that game's own menu when it holds one. A run nobody
 attends names the game with `image=<part of the file name>`, and takes the first one without it;

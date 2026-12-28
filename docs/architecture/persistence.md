@@ -569,7 +569,12 @@ On load, and again before each save:
 | unsealed, parses, not a start of `.new` | any | main: a file copied in from a desktop, sealed at the next save |
 | does not parse and is none of the above (a hand edit of a sealed file included) | any | main moved to `records.toml.invalid`; `.new` if it is sealed and parses, else nothing |
 
-If the move to `.invalid` fails, nothing is written that run. To reset a port's records, delete
+**A copy that cannot be written or opened.** Where the restore fails (a full card), the other copy cannot be opened, or the move to `.invalid` fails beside a
+whole `.new`, the whole copy is still what is loaded, and nothing is written until the pair can be
+left as a save needs it: the save says why. `copies/tests.rs` fills the card and cuts the power at
+every byte of the two writes, then loads and saves again.
+
+If the move to `.invalid` fails and there is no whole `.new`, nothing is written that run. To reset a port's records, delete
 **both** files: with only the main one deleted, `.new` brings them back.
 
 A cut file can still parse, with fewer rows, so `parse` alone cannot tell a whole copy from a
@@ -581,7 +586,11 @@ after about 2 s it exits regardless. The 3DS files after its main loop ends (HOM
 joins the writer before exit.
 
 **Checked on emulators only** (PPSSPP and Azahar): two saves in a row, and a main file cut at
-100 bytes restored on the next start. On PPSSPP the exit path was run by the program calling its
+100 bytes restored on the next start. On PPSSPP the program was also ended inside a settings save
+(`savecut`, `docs/ui/save-notice.md`) with the second copy cut at 100 bytes, the main file cut
+at 100 bytes and the main file cut to nothing: each next start loaded a whole file (the old value
+in the first case, the new one in the other two). Records go through the same `copies::save`; a
+cut in a records save was not run on an emulator. On PPSSPP the exit path was run by the program calling its
 own callback, so the real HOME button and the callback's registration are untried. The real
 consoles, the 3DS's HOME and power button, and a full card are unverified.
 

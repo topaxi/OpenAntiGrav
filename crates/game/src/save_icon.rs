@@ -4,17 +4,8 @@
 //! and copied into the overlay's, which is what draws it.
 
 use oag_hud::sprite::{DecodedImage, Sheet};
-use oag_title::save_icon::{SaveArt, Spot, Stick};
-use oag_ui::frontend::Draw;
-use oag_ui::save_notice::{self, Source};
-use oag_ui_screens::shell::sprites::read_front_end_texture;
-
-/// The sheet entry of the icon for everything but a ghost.
-pub(crate) const PROFILE: &str = oag_ui::save_notice::SHEET_ICON;
-/// The sheet entry of the icon over a race, where its colour is not the menu's.
-const RACE: &str = "save-icon/race";
-/// The sheet entry of a ghost's icon, where the disc tells them apart.
-pub(crate) const GHOST: &str = "save-icon/ghost";
+use oag_title::save_icon::{SaveArt, Stick};
+use oag_ui_screens::save_picture::{self, GHOST, PROFILE, RACE, copied, crop, image, picture};
 
 const OWN: &str = include_str!("../../../assets/ui/save/icon.svg");
 const BACKING: &str = include_str!("../../../assets/ui/save/backing.svg");
@@ -74,37 +65,13 @@ fn stick(
     race_tint: [u8; 3],
     report: &mut Vec<String>,
 ) -> Vec<DecodedImage> {
-    let read = match from {
-        Stick::Program(known) => archives.program_picture(known),
-        Stick::Disc(name) => picture(archives, name, report),
-    };
-    match read {
-        Ok((rgba, width, height)) => {
-            let tinted = |src, tint| image(src, multiplied(&rgba, tint), width, height);
-            let mut images = vec![tinted(PROFILE, menu_tint)];
-            if race_tint != menu_tint {
-                images.push(tinted(RACE, race_tint));
-            }
-            images
-        }
+    match save_picture::stick(archives, from, report) {
+        Ok(picture) => save_picture::tinted(&picture, menu_tint, race_tint),
         Err(why) => {
             report.push(format!("save icon: {why}, so the engine's own is drawn"));
             vec![svg(PROFILE, OWN, SIDE)]
         }
     }
-}
-
-/// `rgba` with its colour multiplied by `tint`, its opacity kept.
-fn multiplied(rgba: &[u8], tint: [u8; 3]) -> Vec<u8> {
-    let channel = |value: u8, by: u8| ((u16::from(value) * u16::from(by) + 127) / 255) as u8;
-    let [r, g, b] = tint;
-    rgba.as_chunks::<4>()
-        .0
-        .iter()
-        .flat_map(|&[red, green, blue, alpha]| {
-            [channel(red, r), channel(green, g), channel(blue, b), alpha]
-        })
-        .collect()
 }
 
 /// The icon's entries for the overlay's sheet: `disc`'s where the front end's sheet holds them,
@@ -118,66 +85,6 @@ pub(crate) fn overlay_images(disc: Option<&Sheet>) -> Vec<DecodedImage> {
         images.push(svg(PROFILE, OWN, SIDE));
     }
     images
-}
-
-/// The icon for `source` at `spot` in a `grid` of square units, from the overlay's `sheet`;
-/// `racing` takes the race's colour.
-pub(crate) fn draw(
-    sheet: &Sheet,
-    source: Source,
-    racing: bool,
-    grid: (f32, f32),
-    spot: Spot,
-    alpha: f32,
-) -> Option<Draw> {
-    let ghost = (source == Source::Ghost)
-        .then(|| sheet.get(GHOST))
-        .flatten();
-    let placed = ghost
-        .or_else(|| racing.then(|| sheet.get(RACE)).flatten())
-        .or_else(|| sheet.get(PROFILE))?;
-    let (width, height) = (placed.width as f32, placed.height as f32);
-    Some(save_notice::draw_icon(
-        save_notice::icon_rect(grid, width / height, spot),
-        placed.sheet_rect([0.0, 0.0, width, height]),
-        alpha,
-    ))
-}
-
-/// The pixels of `name` on the disc, top row first.
-fn picture(
-    archives: &mut oag_assets::Archives,
-    name: &str,
-    report: &mut Vec<String>,
-) -> Result<(Vec<u8>, u32, u32), String> {
-    let (held, blob) =
-        read_front_end_texture(archives, name).map_err(|why| format!("{name}: {why}"))?;
-    let sheet = Sheet::build(&[(held.clone(), blob)], report);
-    let image = copied(&sheet, &held).ok_or_else(|| format!("{held} did not decode"))?;
-    Ok((image.rgba, image.width, image.height))
-}
-
-fn copied(sheet: &Sheet, src: &str) -> Option<DecodedImage> {
-    let placed = sheet.get(src)?;
-    let cell = [placed.x, placed.y, placed.width, placed.height];
-    let (rgba, width, height) = crop(&sheet.rgba, sheet.width, sheet.height, cell)?;
-    Some(image(src, rgba, width, height))
-}
-
-fn crop(
-    rgba: &[u8],
-    width: u32,
-    height: u32,
-    [x, y, wide, high]: [u32; 4],
-) -> Option<(Vec<u8>, u32, u32)> {
-    if wide == 0 || high == 0 || x + wide > width || y + high > height {
-        return None;
-    }
-    let row = |at: u32| {
-        let start = (at as usize * width as usize + x as usize) * 4;
-        &rgba[start..start + wide as usize * 4]
-    };
-    Some(((y..y + high).flat_map(row).copied().collect(), wide, high))
 }
 
 /// The picture cut to what it shows, so its height is its drawing's.
@@ -245,50 +152,10 @@ fn svg(src: &str, source: &str, height: u32) -> DecodedImage {
     image(src, rgba, width, height)
 }
 
-fn image(src: &str, rgba: Vec<u8>, width: u32, height: u32) -> DecodedImage {
-    DecodedImage {
-        src: src.to_string(),
-        width,
-        height,
-        rgba,
-        quad_extent: None,
-        quad_centre: None,
-        blend: None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use oag_title::save_icon::ProgramPicture;
-
-    #[test]
-    fn a_race_takes_its_own_colour_through_to_the_draw() {
-        let entry = |src| image(src, vec![255; 4 * 4 * 4], 4, 4);
-        let front = Sheet::build_with(&[], vec![entry(PROFILE), entry(RACE)], &mut Vec::new());
-        let sheet = Sheet::build_with(&[], overlay_images(Some(&front)), &mut Vec::new());
-        let sampled = |racing| {
-            let drawn = draw(
-                &sheet,
-                Source::Records,
-                racing,
-                (960.0, 544.0),
-                Spot::PSP,
-                1.0,
-            );
-            let Some(Draw::Sprite { uv, .. }) = drawn else {
-                panic!("a picture: {drawn:?}");
-            };
-            uv
-        };
-        let of = |src: &str| {
-            let placed = sheet.get(src).expect(src);
-            let (width, height) = (placed.width as f32, placed.height as f32);
-            placed.sheet_rect([0.0, 0.0, width, height])
-        };
-        assert_eq!(sampled(false), of(PROFILE));
-        assert_eq!(sampled(true), of(RACE));
-    }
 
     /// Pure's picture with a check that no disc's bytes pass.
     static REFUSED: ProgramPicture = ProgramPicture {

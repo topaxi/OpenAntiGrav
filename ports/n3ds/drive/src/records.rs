@@ -104,6 +104,27 @@ impl Records {
         }
     }
 
+    /// [`Records::open`], or the records of `held`, the text handed to the writing thread
+    /// which the card may not hold yet.
+    pub fn open_or(held: Option<String>, card: &mut impl Card) -> (Self, Vec<String>) {
+        match held.and_then(|text| oag_records::parse(&text).ok()) {
+            Some((store, _)) => (
+                Self {
+                    store,
+                    locked: false,
+                },
+                Vec::new(),
+            ),
+            None => Self::open(card),
+        }
+    }
+
+    /// Whether the card gave no records, so nothing is written this run.
+    #[must_use]
+    pub fn locked(&self) -> bool {
+        self.locked
+    }
+
     /// Gives `field`'s HUD the player's own best to chase, as the desktop does at a load.
     pub fn chase(&self, field: &mut Field) {
         let row = self.store.get(&field.filing.key);
@@ -134,6 +155,12 @@ impl Records {
             return None;
         }
         self.store.to_text().ok()
+    }
+
+    /// Whether [`Records::file`] has yet to file `field`'s race.
+    #[must_use]
+    pub fn owes(&self, field: &Field) -> bool {
+        !field.filing.filed && !field.filing.unattended
     }
 
     /// Files `field`'s race, once: called at its finish and where the player leaves it. The
