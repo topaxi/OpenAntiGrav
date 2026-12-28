@@ -1317,6 +1317,8 @@ impl Race {
             #[cfg(feature = "view")]
             replay: replay::ReplayState::requested(request, active_mods, race_mods),
             quiet: false,
+            #[cfg(all(feature = "camera", feature = "hud"))]
+            rear_markers_on: false,
             edges: Default::default(),
             #[cfg(feature = "fx")]
             leach_chains: Default::default(),
