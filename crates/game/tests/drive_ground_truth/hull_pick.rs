@@ -140,6 +140,11 @@ fn a_hull_picked_on_ship_select_is_raced_and_recorded() {
             watched.stderr().contains(&plume),
             "the playback did not load {plume}"
         );
+        // The loader names a file it could not read too.
+        for name in [&hull, &plume] {
+            let missing = format!("{name} not in the archive set");
+            assert!(!watched.stderr().contains(&missing), "{missing}");
+        }
     }
 }
 

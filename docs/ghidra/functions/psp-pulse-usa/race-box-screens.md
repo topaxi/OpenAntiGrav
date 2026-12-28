@@ -638,8 +638,10 @@ leaves from the loaded hull's `Ship Muzzle` locator, scaled by the craft's 0.75 
 from the team's `ship.vex` locator, eight base teams): PSP discs at most **2.85** (Triakis
 `zone01`; 2.13 world units), Concept at most 1.73. The PS2 EU disc matches except Goteki,
 whose `ship.vex` authors its muzzle at z -0.73, so its `zone01` starts 7.75 model units (5.8
-world) further forward. One seeded eight-craft race of 3600 ticks with no Plasma fired gave
-the same state hash on all three hulls; a fired Plasma does not (tests
+world) further forward. In a single-player race the opponents follow the player's hull
+(`load/opponent_paint.rs`, `field_hull`), so this moves the whole field's bolts. One seeded
+eight-craft race of 3600 ticks gave the same state hash on all three hulls; whether a Plasma
+was fired in it was not checked. A fired Plasma starts at a different point per hull (tests
 `replay_hull_plasma_ground_truth`).
 
 **Where the original takes the point from.** `Plasma_Init` (`0x0885bd18`) seeds the bolt's

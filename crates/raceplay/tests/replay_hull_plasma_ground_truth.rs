@@ -54,8 +54,8 @@ fn bolt_from_the_craft(race: &race::Race) -> Option<Vec3> {
     Some(body.orientation.inverse() * (bolt.position - body.position))
 }
 
-/// Ticks to [`ARMED`], hands the player a Plasma and fires it; `arm` is that hand-over,
-/// outside the inputs, so a replay has to repeat it.
+/// Hands the player a Plasma, to be fired by the inputs. It happens outside them, so a replay
+/// has to repeat it.
 fn arm(race: &mut race::Race) {
     race.core.sim.world.ships[0].pickup.weapon = Some(Weapon::Plasma);
 }
