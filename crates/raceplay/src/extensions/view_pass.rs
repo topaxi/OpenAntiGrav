@@ -56,6 +56,54 @@ pub(super) fn is_output(command: &Command) -> bool {
     }
 }
 
+/// Whether a picture-only module (`simulation = false`) may send `command`: it can change
+/// what is seen and nothing else
+/// (`docs/architecture/wasm-extensions/determinism-and-state.md`, "Picture-only modules").
+/// Wider than [`is_output`] by the three race-wide sky commands, which nothing simulated
+/// reads. A sound is no picture. Exhaustive, so a new command is refused or admitted on
+/// purpose.
+pub(super) fn is_picture(command: &Command) -> bool {
+    match command {
+        Command::SetWeather { .. } | Command::SetSun { .. } | Command::GradeSky { .. } => true,
+        Command::FireEffect { .. }
+        | Command::FireModEffect { .. }
+        | Command::FireModEffectAt { .. }
+        | Command::StopModEffect { .. }
+        | Command::ScreenFill { .. }
+        | Command::FovOffset { .. }
+        | Command::DrawBeam { .. }
+        | Command::SetShaderParam { .. }
+        | Command::PortalView { .. }
+        | Command::HudTint { .. }
+        | Command::HudShake { .. }
+        | Command::HudBarExtra { .. }
+        | Command::HudText { .. }
+        | Command::HudIcon { .. }
+        | Command::RaiseWarning { .. }
+        | Command::PickupLook { .. } => true,
+        Command::ScaleThrust { .. }
+        | Command::ShieldDelta { .. }
+        | Command::GivePickup { .. }
+        | Command::ClearPickup { .. }
+        | Command::PickupRoll { .. }
+        | Command::ScalePad { .. }
+        | Command::ScaleSlotPads { .. }
+        | Command::PlayCue { .. }
+        | Command::GiveShield { .. }
+        | Command::HoldShield { .. }
+        | Command::ClearShield { .. }
+        | Command::PreferRoute { .. }
+        | Command::Emit { .. }
+        | Command::Transit { .. }
+        | Command::ScaleSpeed { .. }
+        | Command::FireModEffectAhead { .. }
+        | Command::PlayModSound { .. }
+        | Command::ProbeClearance { .. }
+        | Command::BlastPush { .. }
+        | Command::Stun { .. } => false,
+    }
+}
+
 /// The commands a call returned, split into those that act on the race and those that are drawn.
 pub(super) fn split(commands: Vec<Command>) -> (Vec<Command>, Vec<Command>) {
     commands

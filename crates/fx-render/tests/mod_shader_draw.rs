@@ -122,6 +122,7 @@ fn frame<'a>(
 ) -> Frame<'a> {
     Frame {
         view_projection: IDENTITY,
+        fog: Default::default(),
         time: 2.0,
         draw_alpha: 1.0,
         cut: false,

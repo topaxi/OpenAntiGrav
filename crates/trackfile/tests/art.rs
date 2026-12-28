@@ -32,6 +32,7 @@ fn quad(name: &str, texture: Option<usize>) -> ArtMesh {
         transform: None,
         pad: None,
         pad_index: None,
+        shader: None,
     }
 }
 
@@ -39,6 +40,7 @@ pub(crate) fn art() -> Art {
     let mut kerb = quad("kerb", Some(0));
     kerb.material.alpha_ref = Some(0);
     kerb.layer = 0x4a00_0000;
+    kerb.shader = Some("hologram".to_string());
     Art {
         meshes: vec![kerb, quad("bare", None)],
         textures: vec![

@@ -28,6 +28,9 @@ struct Uniforms {
     cut: f32,
     lens: [f32; 2],
     pad_lens: [f32; 2],
+    fog_colour: [f32; 4],
+    fog_range: [f32; 4],
+    fog_eye: [f32; 4],
 }
 
 const IDENTITY: [[f32; 4]; 4] = [
@@ -78,6 +81,22 @@ pub struct Frame<'a> {
     /// The scalars each shader was sent, by its place, over the defaults of its header; a
     /// `None` keeps the default and a place past the end keeps them all.
     pub params: &'a [[Option<f32>; MAX_PARAMS]],
+    /// The scene's fog, which a track surface takes as the circuit round it does.
+    pub fog: Fog,
+}
+
+/// The scene's distance fog as a track surface takes it. The default is none.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Fog {
+    pub colour: [f32; 3],
+    pub enabled: f32,
+    pub near: f32,
+    pub far: f32,
+    pub density: f32,
+    pub curve: f32,
+    pub eye: [f32; 3],
+    /// The lit programs' output scale, which halves HD's fog colour with its lit colour.
+    pub output_scale: f32,
 }
 
 /// What the last upload left to draw, as a value: a split screen records its views at once, so
@@ -88,6 +107,8 @@ pub struct Drawn {
     fill: Option<usize>,
     /// The fill's shader is a backdrop's (`fill = "backdrop"`).
     backdrop: bool,
+    /// The track surfaces are drawn in this view.
+    mesh: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -104,6 +125,7 @@ struct Built {
 pub struct Drawer {
     built: Vec<Option<Built>>,
     vertices: wgpu::Buffer,
+    pub(super) surfaces: std::sync::Arc<[super::surface::Surface]>,
 }
 
 impl Drawer {
@@ -150,6 +172,16 @@ impl Drawer {
         }
     }
 
+    /// The track's surfaces, over the material the circuit drew for them.
+    pub fn draw_mesh(&self, pass: &mut wgpu::RenderPass<'_>, drawn: &Drawn) {
+        if !drawn.mesh {
+            return;
+        }
+        for surface in self.surfaces.iter() {
+            surface.draw(pass);
+        }
+    }
+
     /// Whether the last upload left a backdrop to draw.
     #[must_use]
     pub fn has_backdrop(drawn: &Drawn) -> bool {
@@ -159,9 +191,9 @@ impl Drawer {
 
 /// One shader's state beside its pipelines.
 #[derive(Debug)]
-struct Slot {
-    uniforms: wgpu::Buffer,
-    mod_texture: wgpu::TextureView,
+pub(super) struct Slot {
+    pub(super) uniforms: wgpu::Buffer,
+    pub(super) mod_texture: wgpu::TextureView,
     defaults: [f32; MAX_PARAMS],
     backdrop: bool,
 }
@@ -169,52 +201,36 @@ struct Slot {
 /// Every shader of a race. A place that did not build draws nothing.
 #[derive(Debug)]
 pub struct Stage {
-    drawer: Drawer,
-    slots: Vec<Option<Slot>>,
-    layout: wgpu::BindGroupLayout,
-    sampler: wgpu::Sampler,
+    pub(super) drawer: Drawer,
+    pub(super) slots: Vec<Option<Slot>>,
+    pub(super) layout: wgpu::BindGroupLayout,
+    pub(super) sampler: wgpu::Sampler,
     /// The 1x1 transparent black an engine texture slot holds with nothing bound.
-    fallback: wgpu::TextureView,
+    pub(super) fallback: wgpu::TextureView,
+    /// The 1x1 opaque white a surface texture slot holds with nothing bound.
+    pub(super) white: wgpu::TextureView,
+    /// Each shader's module, kept for the pipeline a track surface takes.
+    pub(super) modules: Vec<Option<(wgpu::ShaderModule, Blend)>>,
+    pub(super) store: oag_display::scene_store::SceneStore,
+    pub(super) format: wgpu::TextureFormat,
+    pub(super) sample_count: u32,
+    pub(super) velocity: Velocity,
     drawn: Drawn,
-    failures: Vec<String>,
+    pub(super) failures: Vec<String>,
 }
 
 fn one_pixel(device: &wgpu::Device, queue: &wgpu::Queue, rgba: [u8; 4]) -> wgpu::TextureView {
     texture(device, queue, (1, 1, &rgba))
 }
 
-fn texture(
+pub(super) fn texture(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     (width, height, rgba): (u32, u32, &[u8]),
 ) -> wgpu::TextureView {
-    let size = wgpu::Extent3d {
-        width,
-        height,
-        depth_or_array_layers: 1,
-    };
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("mod shader texture"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-    queue.write_texture(
-        texture.as_image_copy(),
-        rgba,
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(width * 4),
-            rows_per_image: None,
-        },
-        size,
-    );
-    texture.create_view(&wgpu::TextureViewDescriptor::default())
+    let size = (width, height);
+    oag_gpu::texture::upload_rgba8(device, queue, "mod shader texture", size, rgba)
+        .create_view(&Default::default())
 }
 
 fn binding_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -226,11 +242,12 @@ fn binding_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             Binding::texture(1),
             Binding::texture(2),
             Binding::sampler(3),
+            Binding::texture(4),
         ],
     )
 }
 
-fn state(blend: Blend) -> oag_mesh::mesh::Blend {
+pub(super) fn state(blend: Blend) -> oag_mesh::mesh::Blend {
     match blend {
         Blend::Alpha => oag_fx::psys::BLEND_ALPHA_OVER,
         Blend::Add => oag_fx::psys::BLEND,
@@ -328,9 +345,15 @@ impl Stage {
             address_mode_v: wgpu::AddressMode::Repeat,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
+            // A track surface's own texture is filtered as the material under it is (mips and
+            // the default anisotropy); every other texture here has one level.
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 16,
             ..Default::default()
         });
         let fallback = one_pixel(device, queue, [0; 4]);
+        let white = one_pixel(device, queue, [255; 4]);
+        let mut modules = Vec::with_capacity(shaders.len());
         let target = PassShape {
             device,
             format,
@@ -344,6 +367,7 @@ impl Stage {
             let Some(shader) = shader else {
                 built.push(None);
                 slots.push(None);
+                modules.push(None);
                 continue;
             };
             let made = oag_gpu::shader_file::scoped(device, || {
@@ -351,20 +375,22 @@ impl Stage {
                     label: Some("mod shader"),
                     source: wgpu::ShaderSource::Wgsl(shader.compiled.wgsl.as_str().into()),
                 });
-                pipelines(
+                let made = pipelines(
                     target,
                     store,
                     &pipeline_layout,
                     &module,
                     shader.compiled.blend,
-                )
+                );
+                (made, module)
             });
-            let [surface, fill, backdrop, fringe] = match made {
+            let ([surface, fill, backdrop, fringe], module) = match made {
                 Ok(pair) => pair,
                 Err(why) => {
                     failures.push(format!("shader {place} left out: {why}; draws nothing"));
                     built.push(None);
                     slots.push(None);
+                    modules.push(None);
                     continue;
                 }
             };
@@ -384,7 +410,8 @@ impl Stage {
                 defaults: shader.compiled.defaults,
                 backdrop: shader.compiled.backdrop,
             };
-            let bind_group = bind(device, &layout, &sampler, &slot, &fallback);
+            let bind_group = bind(device, &layout, &sampler, &slot, &fallback, &white);
+            modules.push(Some((module, shader.compiled.blend)));
             built.push(Some(Built {
                 surface,
                 fill,
@@ -401,11 +428,21 @@ impl Stage {
             mapped_at_creation: false,
         });
         Self {
-            drawer: Drawer { built, vertices },
+            drawer: Drawer {
+                built,
+                vertices,
+                surfaces: std::sync::Arc::default(),
+            },
             slots,
             layout,
             sampler,
             fallback,
+            white,
+            modules,
+            store,
+            format,
+            sample_count,
+            velocity,
             drawn: Drawn::default(),
             failures,
         }
@@ -424,7 +461,14 @@ impl Stage {
         let engine = view.unwrap_or(&self.fallback);
         for (built, slot) in self.drawer.built.iter_mut().zip(&self.slots) {
             if let (Some(built), Some(slot)) = (built, slot) {
-                built.bind_group = bind(device, &self.layout, &self.sampler, slot, engine);
+                built.bind_group = bind(
+                    device,
+                    &self.layout,
+                    &self.sampler,
+                    slot,
+                    engine,
+                    &self.white,
+                );
             }
         }
     }
@@ -451,10 +495,14 @@ impl Stage {
             .fill
             .and_then(|place| self.slots.get(place)?.as_ref())
             .is_some_and(|slot| slot.backdrop);
+        drawn.mesh = !self.drawer.surfaces.is_empty();
         let colour = frame.fill.map_or([0.0; 4], |fill| fill.colour);
         for (place, slot) in self.slots.iter().enumerate() {
             let Some(slot) = slot else { continue };
-            if drawn.fill != Some(place) && !drawn.runs.iter().any(|(shader, _)| *shader == place) {
+            if drawn.fill != Some(place)
+                && !drawn.runs.iter().any(|(shader, _)| *shader == place)
+                && !self.drawer.surfaces.iter().any(|s| s.shader == place)
+            {
                 continue;
             }
             let sent = frame.params.get(place).copied().unwrap_or_default();
@@ -470,10 +518,33 @@ impl Stage {
                 cut: f32::from(u8::from(frame.cut)),
                 lens: frame.lens,
                 pad_lens: [0.0; 2],
+                fog_colour: [
+                    frame.fog.colour[0],
+                    frame.fog.colour[1],
+                    frame.fog.colour[2],
+                    frame.fog.enabled,
+                ],
+                fog_range: [
+                    frame.fog.near,
+                    frame.fog.far,
+                    frame.fog.density,
+                    frame.fog.curve,
+                ],
+                fog_eye: [
+                    frame.fog.eye[0],
+                    frame.fog.eye[1],
+                    frame.fog.eye[2],
+                    frame.fog.output_scale,
+                ],
             };
             queue.write_buffer(&slot.uniforms, 0, bytemuck::bytes_of(&uniforms));
         }
         self.drawn = drawn;
+    }
+
+    /// Leaves the track's surfaces out of the last upload's draws.
+    pub fn hide_track_surfaces(&mut self) {
+        self.drawn.mesh = false;
     }
 
     /// What the last upload left to draw.
@@ -489,12 +560,13 @@ impl Stage {
     }
 }
 
-fn bind(
+pub(super) fn bind(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     sampler: &wgpu::Sampler,
     slot: &Slot,
     engine: &wgpu::TextureView,
+    surface: &wgpu::TextureView,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("mod shader"),
@@ -515,6 +587,10 @@ fn bind(
             wgpu::BindGroupEntry {
                 binding: 3,
                 resource: wgpu::BindingResource::Sampler(sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::TextureView(surface),
             },
         ],
     })

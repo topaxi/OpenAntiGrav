@@ -44,6 +44,7 @@ struct ModInput {
     between: f32,          // how far short of this tick the frame is drawn, ticks: -1..0
 }
 fn mod_texture(uv: vec2<f32>) -> vec4<f32>      // the header's PNG, opaque white with none
+fn surface_texture(uv: vec2<f32>) -> vec4<f32>  // a track surface's own material texture; opaque white on anything else
 fn engine_texture(uv: vec2<f32>) -> vec4<f32>   // the engine's picture for this view, gamma-authored and opaque; transparent black with none, and for a point behind its camera
 fn engine_texture_bound() -> bool               // whether this view has one
 fn camera_cut() -> bool                         // whether this tick cut the camera: no blend with the tick before
@@ -81,8 +82,10 @@ and the frame between two ticks then shows the value between them, as the camera
 are drawn (`oag_raceplay::between_ticks`). `fx/wormhole.wgsl` of `oag.slipstream` reads its tick
 count this way.
 
-Both textures sample at level 0 with a repeating linear sampler, so they may be read anywhere,
-inside an `if` too. `mod_fragment` returns straight alpha in gamma space, like every colour a mod
+The mod's and the engine's textures sample at level 0 with a repeating linear sampler, so they may
+be read anywhere, inside an `if` too. `surface_texture` is filtered with the material's own mips
+and anisotropy, at the mip level of where the surface is on screen (the derivatives are taken before
+`mod_fragment` runs, so it may be read anywhere as well). `mod_fragment` returns straight alpha in gamma space, like every colour a mod
 hands the engine: the engine converts it to whatever the title's scene target holds
 (`oag_shaders::target`), so one file looks alike on Pulse's 8-bit gamma target and HD's encoded scene (8-bit by default, `graphics.scene_precision`).
 A value is clamped to 0..1 on an 8-bit target; on a linear float target (Omega's, 2048's) only
@@ -94,7 +97,7 @@ does (`mod_shader.wesl`, `scene_rgb`).
 It writes colour only: no depth, no glow mask, no velocity, as a particle does.
 
 `uv` by surface: an effect's quad, its corners; a beam, `x` along it from `slot` to `to` and `y`
-across; a fill, the view.
+across; a fill, the view; a track surface, the mesh's own texture coordinates.
 
 ### Where it draws
 
@@ -104,6 +107,7 @@ across; a fill, the view.
 | A screen fill | `screen_fill_shaded(&craft, rgba, shader)` (`screen-fill` with `arg` the place plus one) | `rgba` | After the flash, over the world, under the HUD. The slot's view alone |
 | A backdrop | the same call, through a shader whose header says `fill = "backdrop"` | `rgba` | After the circuit and the shadows, before the crafts. See below |
 | A beam | `draw_beam(&craft, to, rgba, half_width, Some(shader))` (`draw-beam`) | `rgba` | Depth tested, with the effects. Nothing while either craft is out of the world |
+| A track surface | `oag_shader = "<name>"` on an art mesh of a track file in the mod ([`track-file.md`](../../formats/track-file.md)) | the vertex colour | Over the material, after the circuit and the pads, before the shadows. See "A track surface" |
 
 **`mod_fragment` runs once per pixel of an ordinary draw and twice per pixel of a backdrop fill.**
 The module has three fragment entries, each calling it: `fs_main` for a surface, a particle, a
@@ -135,6 +139,92 @@ Every one of these is re-sent each tick it should hold.
 
 The ribbon is `oag_fx_render::mod_shader::ribbon`, straight and facing the eye, not `oag_fx::beam::build`
 or `leach_strip`: those carry a recovered weapon's wobble, trail and state.
+
+## MOD SHADERS
+
+GRAPHICS, `MOD SHADERS`, ON or OFF (`[graphics] mod_shaders`, on by default, applies live). It
+covers every mod shader, not only a track's.
+
+The row is on the page only while a mod that is on declares a shader (`[shaders]`), whether a
+track surface, a module's fill or beam, or an effect draws through it; with none there is nothing
+to switch (`oag_game::mods::offer_shader_row`). It comes and goes with the MODS list without a
+restart, and the stored value is kept while it is hidden. The built-in `oag.extras` declares no
+shader, so it does not count. What the switch does:
+
+| With it OFF | What shows |
+| --- | --- |
+| A track surface | its own material |
+| A `screen-fill` through a shader, a backdrop included | nothing; never the flat colour in its place |
+| A `draw-beam` through a shader | the flat ribbon in the beam's colour |
+| An effect's emitters that name a shader | nothing: they have no picture of their own |
+| `portal-view` | no secondary view is drawn, since only a shader reads it |
+
+A module's `screen-fill` with no shader, its flat beams and its other draws are the engine's and
+stay. The pipelines are built either way, so switching back needs no rebuild and no program list
+changes. A craft flown through a portal under a backdrop fill is framed as with it on, over no
+fill. Tests: `tests::extension_shaders::with_mod_shaders_off_no_mod_shader_draws`,
+`tests::track_shaders`.
+
+## A track surface
+
+A mesh of a track file's art names a shader of the mod that holds the track file. It needs no
+module and no `[extension]`: a mod of one track and one `[shaders]` entry is enough. The example is
+`oag.hologram` in the mod examples.
+
+- **The material stays.** The mesh is drawn as any art mesh, and the shader is drawn a second time
+  over it, depth tested with a bias toward the eye and writing no depth. `blend = "alpha"` with
+  alpha below 1 lets the material show through; `"add"` lights it.
+- **Every way it can fail leaves the material alone**, with one line in the loader report saying
+  why: no mod holds the track file, the mod is switched off, `[shaders]` has no such name, the file
+  is refused, or the device refuses the pipeline.
+- **The player can switch the shaders alone off**: see "MOD SHADERS" below. Switching the mod off
+  (MODS, ENABLED) takes its tracks out of the CUSTOM list with it
+  (`custom_tracks::Scan::set_mod_files`).
+- **It is picture only.** A shader makes no mod race-changing or MODDED, is no part of a network
+  room's mod list or of a track mod's content hash, and the race's state hash is the same with it
+  drawn, off or broken (`track_shader_ground_truth`,
+  `race_mods::mounting::tests::a_shader_changes_no_race_and_no_content_hash`).
+- **What it reads:** `input.uv` (the mesh's coordinates), `input.world`, `input.colour` (the vertex
+  colour, the baked light), `input.time`, `surface_texture`, the header's `mod_texture` and
+  `[[param]]` defaults. No module sets a track surface's scalars, and no view's `engine_texture`
+  is bound for it.
+- **As its neighbours:** the scene's distance fog (a zone grade or a fog volume; a track file
+  authors none of its own) is applied with each view's eye
+  (`tests::track_shaders::a_track_surface_takes_the_scenes_fog`), and a single-sided material stays
+  single sided. It writes colour only, no glow mask, so it does not bloom as the material would.
+- **A lit mesh (`oag_lit`) does not match**: the shader sees the baked vertex colour, not the scene's
+  lights. Unlit meshes match: with a shader returning `surface_texture(input.uv) * input.colour`,
+  the frame against the plain material differed by more than 32 levels of 255 on 12 pixels of
+  522,240 (max 43) on Pulse PSP EU, and on 3 (max 42), 0 (29) and 21 (52) with an HD, 2048 and
+  Omega craft host, whose scene encodings differ; the circuit is the hologram one, borrowed from
+  Pulse, in all four (2026-12-28).
+- **Opaque and cut-out materials only** (`oag_blend`). A cut-out material's holes are the shader's
+  too (its `oag_alpha_ref`, 0 when absent). A see-through material (`alpha`, `additive`,
+  `unblended`) is left out with a report line: a shader over it writes no depth and would not sort
+  with what is behind it. Open. The shader's own `blend` composites over the material only, so a
+  craft behind a shaded wall is hidden by the material and one in front draws over it.
+- **The blob shadow falls on it** (the surfaces draw before it). A shadow-map shadow, which the
+  material takes inside its own shader, does not.
+- **Views:** every split-screen view draws it with its own camera and fog (4-player, Pulse PSP EU,
+  2026-12-28). A portal view draws no mod shader. There is no planar reflection to draw it in: a
+  track file authors no mirror.
+- **Not on:** moving (animated) meshes, pad plates (left out with a report line), and a mesh whose
+  texture does not resolve (the mesh is not drawn at all).
+- **No flicker against its material:** with a solid-colour shader the wall had no gap but what
+  stands in front of it, near and from a lap's distance, on consecutive ticks, MSAA off and 4x
+  (1920x1088, 2026-12-28).
+- **A bad value stays on its surface.** The output is clamped to 0..65504 (alpha 0..1), so a
+  divide by zero or a huge value paints the surface white or leaves the material; no pixel below
+  the wall changed and no bloom spread on any of the four hosts (RADV, 2026-12-28). A shader that
+  is very slow is not bounded beyond "A shader that hangs the GPU".
+- **Cost.** A track with no `oag_shader` builds no surface pipeline, bind group or buffer and draws
+  nothing extra. Pipelines and vertex buffers are built with the stage, on the loading screen's
+  build thread beside the mod's other shader pipelines, not on a race frame. On the hologram circuit the wall and sign (about a quarter of a
+  1920x1080 view) took the scene pass from 113.7 to 119.0 us (GPU timestamps, three alternating runs of 600 frames,
+  `OAG_RENDER_GPU_BENCH`, a debug build, 2026-12-28).
+
+The stage knows no title; it takes the scene's fog, format and output scale. 2048 and Omega:
+**checked, applies** (the pass-through comparison above).
 
 ## What is refused
 

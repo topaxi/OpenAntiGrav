@@ -847,10 +847,14 @@ impl Renderer {
                 segments.push((self.quads.len() as u32, rect));
             }
             // By index, not `y` - a label shares its row's `y`.
-            let bounds = clip
-                .filter(|(at, ..)| *at == index)
-                .or_else(|| clips.iter().copied().find(|(at, ..)| *at == index))
+            let single = clip.filter(|(at, ..)| *at == index);
+            // A marquee's clip fades the edges its text runs past; `clip`'s does not.
+            let marquee = single
+                .is_none()
+                .then(|| clips.iter().copied().find(|(at, ..)| *at == index))
+                .flatten()
                 .map(|(_, l, r)| (l, r));
+            let bounds = single.map(|(_, l, r)| (l, r)).or(marquee);
             // What the draw is under a page transition's or a stretch's wrapper.
             let kind = unwrapped(draw);
             let quads_before = self.quads.len();
@@ -896,8 +900,14 @@ impl Renderer {
                     video_rect = *rect;
                 }
                 _ => {
-                    if !faces!(self).push(&mut self.quads, draw, bounds) {
+                    let fade = marquee
+                        .filter(|_| matches!(kind, Draw::Text { .. } | Draw::FacedText { .. }));
+                    let whole = if fade.is_some() { None } else { bounds };
+                    if !faces!(self).push(&mut self.quads, draw, whole) {
                         continue;
+                    }
+                    if let Some(window) = fade {
+                        oag_ui::quads::fade::cut_and_fade(&mut self.quads, quads_before, window);
                     }
                     if let Draw::Sprite { rect, .. } = kind
                         && warp.as_ref().is_some_and(|w| w.columned(*rect))
@@ -1260,6 +1270,8 @@ mod glow_tests;
 mod inset_tests;
 #[cfg(test)]
 mod magnify_tests;
+#[cfg(test)]
+mod marquee_tests;
 #[cfg(test)]
 mod prompt_tests;
 #[cfg(test)]

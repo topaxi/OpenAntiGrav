@@ -45,6 +45,10 @@ pub fn restrict_to(sources: Vec<Source>, recorded: &[ModUse]) -> Vec<Source> {
     sources
         .into_iter()
         .filter_map(|mut source| {
+            // No part of a race's identity: it runs here as it would anywhere.
+            if matches!(source.scope, super::Scope::Picture(_)) {
+                return Some(source);
+            }
             let entry = recorded
                 .iter()
                 .find(|m| m.id == source.mod_id && m.module == source.module)?;

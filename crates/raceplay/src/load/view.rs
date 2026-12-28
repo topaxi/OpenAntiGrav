@@ -886,8 +886,14 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         &mut report,
     );
     let mods = mod_assets::ModAssets::new(&extension_sources, craft_title, options);
-    let (mod_shaders, mod_effects) =
+    let (mut mod_shaders, mod_effects) =
         mods.shaders_and_effects(&mut archives, &mut effects, &mut report);
+    mod_shaders.add_track(
+        std::mem::take(&mut foreign_art.surfaces),
+        options.foreign_track.as_deref(),
+        &options.mods_off,
+        &mut report,
+    );
     let vr_fx = audio::circuit_vr_fx(&mut archives, &track, options.mode);
     let ps2_trail = title.looks.ps2_trail.applies(archives.layout.platform);
     let handles = trail_hits::gate(

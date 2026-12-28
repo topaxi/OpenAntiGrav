@@ -284,6 +284,36 @@ fn a_track_module_names_its_module_and_its_track_file() {
 }
 
 #[test]
+fn only_a_track_module_may_say_it_changes_the_picture_alone_and_it_has_no_pickup() {
+    let picture = format!(
+        "{MANIFEST_TEXT}\n[extension]\nsimulation = false\napi = 1\n[extension.track]\nmodule = \"ext/rain.wasm\"\ntrack = \"a.track.toml\"\n"
+    );
+    let parsed = Manifest::parse(&picture, &|_| true).unwrap();
+    assert!(!parsed.extension.unwrap().simulation);
+    let refused = |text: &str, why: &str| {
+        let error = Manifest::parse(text, &|_| true).unwrap_err().to_string();
+        assert!(error.contains(why), "{error}");
+    };
+    refused(
+        &picture.replace("api = 1\n", "api = 1\ndrives_ai_pickup = true\n"),
+        "no pickup",
+    );
+    refused(
+        &format!(
+            "{picture}[pickup]\nicon = {{ title = \"turbo\" }}\ncolour = {{ title = \"turbo\" }}\n"
+        ),
+        "hands out no pickup",
+    );
+    refused(
+        &picture.replace(
+            "[extension.track]",
+            "[extension.rules]\nmodule = \"a.wasm\"\n[extension.track]",
+        ),
+        "simulation = true",
+    );
+}
+
+#[test]
 fn a_manifest_carries_icons_that_are_pngs_or_svgs_in_the_mod() {
     let text = format!("{MANIFEST_TEXT}\n[icons]\nbadge = \"ui/badge.png\"\n");
     let parsed = Manifest::parse(&text, &|path| path == "ui/badge.png").unwrap();
