@@ -29,12 +29,12 @@ No validation error or warning is logged. The store operation decides it: the tw
 was not run. **A split screen at 4x is still black on this device**, because its
 later views load what the earlier ones stored.
 
-A Galaxy S24 (Xclipse 940) and the workstation's Radeon draw the stored path
+A Galaxy S24 (Xclipse 940) and the workstation's GPU draw the stored path
 correctly. One Mali device was measured.
 
 ## Pixels
 
-On the RX 7800 XT, `--race --autopilot --seed 1 --ticks 600 --size 960x544` captures of
+On the workstation's default GPU (the captures do not log the adapter), `--race --autopilot --seed 1 --ticks 600 --size 960x544` captures of
 Pulse PSP, Pure PSP and HD/Fury at MSAA off, 2x and 4x with one and four views are
 byte-identical before the change, after it, and with the transient usage forced on
 (54 captures, compared by file hash between builds of one commit;
