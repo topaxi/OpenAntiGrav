@@ -74,6 +74,7 @@ impl SimSetup {
             row_teams: Vec::new(),
             sight: Sighting::default(),
             collision: CollisionWorld::new(),
+            movers: Default::default(),
             handling: Handling::ZERO,
             opponent_handling: Vec::new(),
             armament: oag_weapons::armament::CraftArmament::default(),

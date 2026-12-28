@@ -74,13 +74,29 @@ impl KeyTrack<4> {
         let (i, j, f) = self.at(seconds);
         Some(slerp(*self.values.get(i)?, *self.values.get(j)?, f))
     }
+
+    /// The rotation at clock `seconds`, blended linearly along the shorter arc and brought back
+    /// to unit length.
+    #[must_use]
+    pub fn nlerp(&self, seconds: f32) -> Option<[f32; 4]> {
+        let (i, j, f) = self.at(seconds);
+        let (a, b) = (*self.values.get(i)?, *self.values.get(j)?);
+        let side = if dot(a, b) < 0.0 { -1.0 } else { 1.0 };
+        let blend: [f32; 4] = std::array::from_fn(|k| a[k] + (b[k] * side - a[k]) * f);
+        let length = dot(blend, blend).sqrt();
+        Some(blend.map(|c| c / length))
+    }
+}
+
+fn dot(a: [f32; 4], b: [f32; 4]) -> f32 {
+    a.iter().zip(b).map(|(a, b)| a * b).sum()
 }
 
 /// `a` to `b` by `f` on the unit sphere, the shorter way; a near-parallel pair
 /// blends linearly and renormalises.
 #[must_use]
 pub fn slerp(a: [f32; 4], b: [f32; 4], f: f32) -> [f32; 4] {
-    let mut dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    let mut dot = dot(a, b);
     let b = if dot < 0.0 {
         dot = -dot;
         b.map(|c| -c)
@@ -114,10 +130,25 @@ pub struct Keyed {
     pub rotation_keys: Option<KeyTrack<4>>,
     /// Scale keys.
     pub scale_keys: Option<KeyTrack<3>>,
-    /// The channel (`oag_ext_abi::channel_key`) that starts the tracks: they hold their
-    /// first key until it fires, then play from the moment it did. `None` plays from
-    /// the clock's zero.
-    pub on: Option<Start>,
+    /// What the tracks take their clock from. `None` plays from the scene clock's zero.
+    pub on: Option<Cue>,
+}
+
+/// What an animation takes its clock from, where that is not the scene's own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Cue {
+    /// A channel: the tracks hold their first key until it fires, then play from the moment it
+    /// did.
+    Channel(Start),
+    /// The race, which moves collision by the same animation: the picture is where a craft
+    /// meets it. Turns blend as the simulation's do.
+    Mover {
+        /// `oag_ext_abi::channel_key` of the animation's name.
+        animation: u32,
+        /// The length it repeats after where no race runs it, in a viewer; `None` stands at its
+        /// first key there.
+        alone: Option<f32>,
+    },
 }
 
 /// What starts a channel-driven animation: a channel, and optionally the one value
@@ -136,7 +167,10 @@ impl Keyed {
     pub fn rotation_at(&self, seconds: f32) -> [f32; 4] {
         self.rotation_keys
             .as_ref()
-            .and_then(|k| k.slerp(seconds))
+            .and_then(|k| match self.on {
+                Some(Cue::Mover { .. }) => k.nlerp(seconds),
+                _ => k.slerp(seconds),
+            })
             .unwrap_or(self.rotation)
     }
 
@@ -144,10 +178,14 @@ impl Keyed {
     /// fired (`started`): the world clock itself for a node no channel starts, else the
     /// time since its channel fired (with its value, if it names one), `0` before it has.
     #[must_use]
-    pub fn clock(&self, seconds: f32, started: &dyn Fn(Start) -> Option<f32>) -> f32 {
+    pub fn clock(&self, seconds: f32, started: &dyn Fn(Cue) -> Option<f32>) -> f32 {
+        let since = |cue| started(cue).map(|at| (seconds - at).max(0.0));
         match self.on {
             None => seconds,
-            Some(start) => started(start).map_or(0.0, |at| (seconds - at).max(0.0)),
+            Some(cue @ Cue::Channel(_)) => since(cue).unwrap_or(0.0),
+            Some(cue @ Cue::Mover { alone, .. }) => {
+                since(cue).unwrap_or_else(|| alone.map_or(0.0, |length| seconds.rem_euclid(length)))
+            }
         }
     }
 
@@ -210,16 +248,30 @@ mod tests {
             scale_keys: None,
             on,
         };
-        let any = |channel| Start {
-            channel,
-            value: None,
+        let any = |channel| {
+            Cue::Channel(Start {
+                channel,
+                value: None,
+            })
         };
-        let only = |channel, value| Start {
-            channel,
-            value: Some(value),
+        let only = |channel, value| {
+            Cue::Channel(Start {
+                channel,
+                value: Some(value),
+            })
         };
-        let fired_at =
-            |s: Start| (s.channel == 7 && s.value.is_none_or(|v| v == 2.0)).then_some(10.0);
+        let fired_at = |cue: Cue| match cue {
+            Cue::Channel(s) => (s.channel == 7 && s.value.is_none_or(|v| v == 2.0)).then_some(10.0),
+            Cue::Mover { animation, .. } => (animation == 9).then_some(10.0),
+        };
+        let mover = |animation, alone| Some(Cue::Mover { animation, alone });
+        assert_eq!(node(mover(9, Some(2.0))).clock(13.0, &fired_at), 3.0);
+        assert_eq!(
+            node(mover(8, Some(2.0))).clock(13.0, &fired_at),
+            1.0,
+            "no race moves it: round and round"
+        );
+        assert_eq!(node(mover(8, None)).clock(13.0, &fired_at), 0.0);
         assert_eq!(node(None).clock(11.0, &fired_at), 11.0);
         assert_eq!(node(Some(any(7))).clock(11.0, &fired_at), 1.0);
         assert_eq!(

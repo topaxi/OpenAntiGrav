@@ -141,16 +141,17 @@ impl Breadcrumbs {
         if grounded != 1.0 {
             return;
         }
-        if flags & NO_CRUMB_FLAG == 0 {
-            let away = position - self.newest();
-            if away.x.abs() > CRUMB_SPACING
-                || away.y.abs() > CRUMB_SPACING
-                || away.z.abs() > CRUMB_SPACING
-            {
-                self.push(position);
-            }
+        if flags & NO_CRUMB_FLAG == 0 && self.due(position) {
+            self.push(position);
         }
         self.grounded_speed = speed;
+    }
+
+    /// Whether `position` is far enough from the newest crumb for another.
+    #[must_use]
+    pub(crate) fn due(&self, position: Vec3) -> bool {
+        let away = position - self.newest();
+        away.x.abs() > CRUMB_SPACING || away.y.abs() > CRUMB_SPACING || away.z.abs() > CRUMB_SPACING
     }
 
     /// `FUN_0883ef30`: the oldest crumb, and every newer one forgotten (the

@@ -28,6 +28,7 @@ mod mixed_room;
 mod mod_identity;
 mod mod_share;
 mod module_race_ground_truth;
+mod moving_parts;
 mod name_held;
 mod net_ground_truth;
 mod online;

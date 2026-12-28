@@ -9,6 +9,7 @@
 #   blender_motion.reexport.* that imported and exported again
 #   blender_pads.*          the loop with pad sets, a mode table and a plate on each pad
 #   blender_pads.reexport.* that imported and exported again
+#   blender_moving.*        the example with collision that moves (moving_parts.py)
 #   oval.reexport.*         the committed oval, imported by the add-on and exported again
 #   Detonator_Pulse/hull*.glb the own hulls of the official mod oag.detonator-pulse, imported
 #                           and exported again (compared, never rewritten); skipped with a
@@ -49,6 +50,7 @@ run effect assets/mods/examples/energy-turbo/fx/discharge.toml "$out"
 run reexport "$out/blender_loop.track.toml" "$out"
 run motion "$out"
 run reexport "$out/blender_motion.track.toml" "$out"
+run moving "$out"
 run reexport "$fixtures/oval.track.toml" "$out"
 
 status=0
@@ -58,6 +60,7 @@ for f in blender_loop.track.toml blender_loop.glb blender_checker.png \
   blender_motion.reexport.track.toml blender_motion.reexport.glb \
   blender_pads.track.toml blender_pads.glb \
   blender_pads.reexport.track.toml blender_pads.reexport.glb \
+  blender_moving.track.toml blender_moving.glb \
   oval.reexport.track.toml oval.reexport.glb; do
   if [ "${1:-}" = "--update" ]; then
     cp "$out/$f" "$fixtures/$f"

@@ -47,7 +47,6 @@ fn the_patch_answers_as_the_world_does_to_the_bit() {
     for (index, (y, surface)) in surfaces.into_iter().enumerate() {
         world.push(quad(y, surface, index as u32));
     }
-    let world = Arc::new(world);
     let bounds = Aabb::from_segment(Vec3::splat(-8.0), Vec3::splat(8.0));
     let mut patch = FloorPatch::default();
     patch.gather(&world, &bounds);
@@ -78,7 +77,7 @@ fn a_patch_forgets_the_last_circuit() {
     let circuit = |y| {
         let mut world = CollisionWorld::new();
         world.push(quad(y, Surface::Floor, 0));
-        Arc::new(world)
+        world
     };
     let bounds = Aabb::from_segment(Vec3::splat(-8.0), Vec3::splat(8.0));
     let ray = Ray::new(Vec3::Y, -Vec3::Y, 3.0);
@@ -87,5 +86,37 @@ fn a_patch_forgets_the_last_circuit() {
     for (world, height) in [(&first, 0.0), (&second, -1.0), (&first, 0.0)] {
         patch.gather(world, &bounds);
         assert_eq!(patch.nearest_floor(ray).map(|at| at.y), Some(height));
+    }
+}
+
+/// A lift under a craft is the same circuit on every tick, so the patch may keep nothing of it.
+#[cfg(feature = "moving-parts")]
+#[test]
+fn a_patch_follows_a_floor_that_moves() {
+    use oag_core::math::Quat;
+    use oag_physics::collide::moving::{Keys, Part, Path, Start};
+
+    let rising = Path::new(Keys {
+        at: Vec3::ZERO,
+        turn: Quat::IDENTITY,
+        moves: vec![(0.0, Vec3::ZERO), (1.0, Vec3::Y * 6.0)],
+        turns: Vec::new(),
+        seconds: 1.0,
+        repeats: false,
+    });
+    let mut world = CollisionWorld::new();
+    world.push(quad(-3.0, Surface::Floor, 0));
+    let lift = Part::new(quad(0.0, Surface::Floor, 0), rising, Start::Clock);
+    let mut world = world.with_parts(vec![lift]);
+    let mut patch = FloorPatch::default();
+    let ray = Ray::new(Vec3::new(1.0, 7.0, 1.0), Vec3::NEG_Y, 12.0);
+    let bounds = Aabb::from_segment(Vec3::splat(-12.0), Vec3::splat(12.0));
+    for tick in [0, 30, 60, 10] {
+        world.move_parts_to(tick, &[]);
+        patch.gather(&world, &bounds);
+        let got = patch.nearest_floor(ray).expect("over the lift");
+        let want = asked_of_the_world(&world, ray).expect("over the lift");
+        assert!((want.y - tick as f32 / 10.0).abs() < 0.001, "{want:?}");
+        assert!(got.distance(want) < 0.001, "tick {tick}: {got:?} {want:?}");
     }
 }

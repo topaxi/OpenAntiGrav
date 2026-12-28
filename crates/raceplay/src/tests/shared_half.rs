@@ -110,7 +110,7 @@ fn the_text_of_a_snapshot_reads_the_shared_half() {
     let mut order = race.snapshot_sim();
     Arc::make_mut(&mut order.ai_order)[0] ^= 1;
     let mut collision = race.snapshot_sim();
-    collision.collision = Arc::new(CollisionWorld::new());
+    collision.collision = CollisionWorld::new();
     let mut class = race.snapshot_sim();
     class.class = "ANOTHER".into();
     let mut weapons = race.snapshot_sim();

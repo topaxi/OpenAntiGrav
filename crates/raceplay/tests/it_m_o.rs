@@ -24,6 +24,8 @@ mod menu_disabled_and_restart;
 mod mine_ground_truth;
 mod missile_endings_sweep;
 mod missile_ground_truth;
+#[cfg(feature = "moving-parts")]
+mod moving_parts_ground_truth;
 mod name_voice_ground_truth;
 mod novice_jump_ground_truth;
 mod novice_respawn_ground_truth;

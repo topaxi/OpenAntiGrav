@@ -46,6 +46,13 @@ def _actions(obj):
     return out
 
 
+def owner(obj):
+    """The object whose keyframes move `obj`: itself or its nearest ancestor with some."""
+    while obj.parent is not None and (obj.animation_data is None or obj.animation_data.action is None):
+        obj = obj.parent
+    return obj
+
+
 def candidates(objs):
     """The objects whose chain carries an action, with the last frame it reaches."""
     out = {}
@@ -167,6 +174,11 @@ def on_value(obj):
     return value
 
 
+def clock(obj):
+    """(name, repeat, on, on_value) of the animation the settings on `obj` describe."""
+    return anim_name(obj), obj.oag_loop, obj.oag_on.strip() or None, on_value(obj)
+
+
 def build(groups):
     """Animations from [(name, repeat, [Channel], on, on_value)] in first-seen order, merged by name."""
     out, by_name = [], {}
@@ -190,36 +202,89 @@ def build(groups):
 RATES = (24, 25, 30, 48, 50, 60, 120)
 
 
-def fit_fps(art):
-    """The first common frame rate every key time of `art` lands on a whole frame at, else None."""
-    times = [t for a in art.animations for c in a.channels for t in c.times]
+def fit_fps(times):
+    """The first common frame rate every key time lands on a whole frame at, else None."""
     for fps in RATES:
         if all(abs(t * fps - round(t * fps)) < 1e-3 for t in times):
             return fps
     return None
 
 
-def apply(context, art, objs, sun_obj):
-    """Keyframes on the imported objects (`objs[n]` is art mesh n's) for `art`'s motion.
-
-    The scene takes the frame rate the keys land on whole frames at, so an export samples
-    them where they are; a file whose keys fit no common rate keeps the scene's."""
-    scene = context.scene
-    if not art.animations:
+def set_rate(scene, track):
+    """The frame rate the file's keys land on whole frames at, so an export samples them where they
+    are; a file whose keys fit no common rate keeps the scene's. And frames enough for them."""
+    art = [] if track.art is None else track.art.animations
+    times = [t for a in art for c in a.channels for t in c.times]
+    times += [k[0] for m in track.movers for p in m.parts for k in (*p.moves, *p.turns)]
+    if not times:
         return
-    fps = fit_fps(art)
+    fps = fit_fps(times)
     if fps is not None:
         scene.render.fps, scene.render.fps_base = fps, 1.0
     fps = scene.render.fps / scene.render.fps_base
-    last = max(t for a in art.animations for c in a.channels for t in c.times)
-    scene.frame_end = max(scene.frame_end, scene.frame_start + int(math.ceil(last * fps)))
-    interp = {}
+    scene.frame_end = max(scene.frame_end, scene.frame_start + int(math.ceil(max(times) * fps)))
+
+
+class Keyed:
+    """Puts a file's keys on imported objects."""
+
+    PROPS = {"translation": "location", "rotation": "rotation_quaternion", "scale": "scale"}
+
+    def __init__(self, scene):
+        self.scene = scene
+        self.fps = scene.render.fps / scene.render.fps_base
+        self.blends = {}
+        self.objects = {}
+
+    def rest(self, obj, trs):
+        obj.rotation_mode = "QUATERNION"
+        obj.location, obj.rotation_quaternion, obj.scale = to_blender_trs(trs)
+
+    def settings(self, obj, anim):
+        obj["oag_anim"] = anim.name
+        obj.oag_loop = anim.repeat
+        obj.oag_on = anim.on or ""
+        obj.oag_on_value = "" if anim.on_value is None else repr(anim.on_value)
+
+    def keys(self, obj, path, times, values, interpolation="LINEAR"):
+        obj.rotation_mode = "QUATERNION"
+        prop = self.PROPS[path]
+        for t, v in zip(times, values):
+            if path == "translation":
+                value = to_blender_trs((v, (0, 0, 0, 1), (1, 1, 1)))[0]
+            elif path == "rotation":
+                value = to_blender_trs(((0, 0, 0), v, (1, 1, 1)))[1]
+            else:
+                value = to_blender_trs(((0, 0, 0), (0, 0, 0, 1), v))[2]
+            setattr(obj, prop, value)
+            frame = self.scene.frame_start + t * self.fps
+            # An f32 time a hair off a whole frame lands on it, so a re-export samples the key.
+            if abs(frame - round(frame)) < 1e-4:
+                frame = round(frame)
+            obj.keyframe_insert(prop, frame=frame)
+        self.blends[(obj.name, prop)] = "CONSTANT" if interpolation == "STEP" else "LINEAR"
+        self.objects[obj.name] = obj
+
+    def finish(self):
+        # Keys come in as Bezier whatever the preference says: set each curve's blend as the file's.
+        for obj in self.objects.values():
+            ad = obj.animation_data
+            for fc in anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot).fcurves:
+                kind = self.blends.get((obj.name, fc.data_path))
+                if kind is not None:
+                    for k in fc.keyframe_points:
+                        k.interpolation = kind
+        self.scene.frame_set(self.scene.frame_start)
+
+
+def apply(context, art, objs, sun_obj):
+    """Keyframes on the imported objects (`objs[n]` is art mesh n's) for `art`'s motion."""
+    if not art.animations:
+        return
+    keyed = Keyed(context.scene)
     for n, m in enumerate(art.meshes):
         if m.transform is not None:
-            loc, rot, sc = to_blender_trs(m.transform)
-            o = objs[n]
-            o.rotation_mode = "QUATERNION"
-            o.location, o.rotation_quaternion, o.scale = loc, rot, sc
+            keyed.rest(objs[n], m.transform)
     if art.sun_rotation is not None and sun_obj is not None:
         sun_obj.rotation_mode = "QUATERNION"
         sun_obj.rotation_quaternion = to_blender_trs(((0, 0, 0), art.sun_rotation, (1, 1, 1)))[1]
@@ -230,32 +295,6 @@ def apply(context, art, objs, sun_obj):
             o = sun_obj if ch.target == "sun" else objs[ch.target]
             if o is None:
                 continue
-            o["oag_anim"] = anim.name
-            o.oag_loop = anim.repeat
-            o.oag_on = anim.on or ""
-            o.oag_on_value = "" if anim.on_value is None else repr(anim.on_value)
-            o.rotation_mode = "QUATERNION"
-            prop = {"translation": "location", "rotation": "rotation_quaternion", "scale": "scale"}[ch.path]
-            for t, v in zip(ch.times, ch.values):
-                if ch.path == "translation":
-                    value = to_blender_trs((v, (0, 0, 0, 1), (1, 1, 1)))[0]
-                elif ch.path == "rotation":
-                    value = to_blender_trs(((0, 0, 0), v, (1, 1, 1)))[1]
-                else:
-                    value = to_blender_trs(((0, 0, 0), (0, 0, 0, 1), v))[2]
-                setattr(o, prop, value)
-                frame = scene.frame_start + t * fps
-                # An f32 time a hair off a whole frame lands on it, so a re-export samples the key.
-                if abs(frame - round(frame)) < 1e-4:
-                    frame = round(frame)
-                o.keyframe_insert(prop, frame=frame)
-            interp[(o.name, prop)] = "CONSTANT" if ch.interpolation == "STEP" else "LINEAR"
-    # Keys come in as Bezier whatever the preference says: set each curve's blend as the file's.
-    for o in {o for o in [*objs, sun_obj] if o is not None and o.animation_data is not None}:
-        ad = o.animation_data
-        for fc in anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot).fcurves:
-            kind = interp.get((o.name, fc.data_path))
-            if kind is not None:
-                for k in fc.keyframe_points:
-                    k.interpolation = kind
-    scene.frame_set(scene.frame_start)
+            keyed.settings(o, anim)
+            keyed.keys(o, ch.path, ch.times, ch.values, ch.interpolation)
+    keyed.finish()

@@ -220,6 +220,7 @@ pub fn oval() -> Track {
         host: None,
         titles: Vec::new(),
         air_seconds: None,
+        trapped: crate::Trapped::default(),
         ai: AiTrack {
             version: SHORT_POINT_VERSION,
             paths: vec![Path {
@@ -240,6 +241,7 @@ pub fn oval() -> Track {
             forward: f,
         },
         nodes,
+        movers: Vec::new(),
         speedup_pads: vec![pad_at(n / 4)],
         weapon_pads: vec![pad_at(n * 3 / 4)],
         pads: crate::PadRules::default(),

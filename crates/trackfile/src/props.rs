@@ -191,7 +191,7 @@ pub(crate) fn check(track: &Track) -> Result<(), Error> {
     Ok(())
 }
 
-fn check_channel(what: &str, field: &str, name: &str) -> Result<(), Error> {
+pub(crate) fn check_channel(what: &str, field: &str, name: &str) -> Result<(), Error> {
     oag_ext_abi::check_channel(name).map_err(|why| {
         refuse(
             what,
