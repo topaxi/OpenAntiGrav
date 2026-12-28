@@ -31,13 +31,14 @@ impl Frontend {
     /// Takes the notice out of the chain, for a player who asked not to see it again and for
     /// a run nobody answers. Has no effect on a chain that opens on it.
     pub fn skip_save_notice(&mut self) {
-        let Some(notice) = self.save_notice.take() else {
+        let Some(screen) = self.save_notice.map(|notice| notice.what.screen) else {
             return;
         };
-        let start = self.steps.first().map(|step| step.state);
-        if start != Some(notice.what.screen) {
-            self.steps.retain(|step| step.state != notice.what.screen);
+        if self.steps.first().is_some_and(|step| step.state == screen) {
+            return;
         }
+        self.save_notice = None;
+        self.steps.retain(|step| step.state != screen);
     }
 
     /// The answer the player gave since it was last taken.

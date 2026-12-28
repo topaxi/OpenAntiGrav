@@ -1141,9 +1141,11 @@ impl Front {
             return;
         };
         let list = warning.list(&self.strings, self.skin.space().size);
-        let ticks = warning.ticks();
+        let icon = warning.paints_icon().then(|| warning.ticks());
         self.paint_scaled(&list, 1.0);
-        saver::paint_boot_icon(ticks);
+        if let Some(ticks) = icon {
+            saver::paint_boot_icon(ticks);
+        }
     }
 
     fn paint(&mut self, list: &[Draw]) {

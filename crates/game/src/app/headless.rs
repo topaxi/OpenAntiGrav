@@ -44,6 +44,10 @@ pub(crate) fn run_windowless(
 ) -> Result<()> {
     let mut loaded = boot::load(options)?;
     log::info!("{}: {}", loaded.title.name, options.source);
+    // Nobody answers a capture, so the save notice is left out unless asked for.
+    if !cli.diagnostics.boot_notice {
+        loaded.frontend.skip_save_notice();
+    }
     if cli.overlay {
         loaded.frontend.set_overlay(true);
     }

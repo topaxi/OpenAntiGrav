@@ -169,6 +169,8 @@ scaled to the screen; [`oag_ui::storage_warning`](../../crates/ui/src/storage_wa
 it, under our own wording (`OAG_STORAGE_*`, one string per sentence). SCREEN SIZE does not move
 it.
 
+The consoles paint the boot notice's icon at Pure's place only, so their Pulse notice shows none.
+
 ### Where Pulse authors it
 
 | What | Evidence | Confidence |

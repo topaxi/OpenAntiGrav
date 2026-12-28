@@ -38,6 +38,12 @@ impl BootWarning {
         self.ticks
     }
 
+    /// Whether the icon stands where the consoles' savers paint it, which is Pure's place.
+    #[must_use]
+    pub fn paints_icon(&self) -> bool {
+        self.page.icon() == oag_ui::storage_warning::ICON
+    }
+
     /// The whole screen but the icon, on a grid `size` units big.
     #[must_use]
     pub fn list(&self, strings: &StringTable, size: (f32, f32)) -> Vec<Draw> {

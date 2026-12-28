@@ -163,6 +163,12 @@ pub struct Page {
 }
 
 impl Page {
+    /// Where the icon goes, on the 480x272 grid.
+    #[must_use]
+    pub fn icon(&self) -> [f32; 4] {
+        self.layout.icon
+    }
+
     /// The screen out of `screens` where `boot` shows it, over a screen `size` units big.
     #[must_use]
     pub fn read(

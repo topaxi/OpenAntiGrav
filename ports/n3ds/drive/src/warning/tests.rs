@@ -70,3 +70,9 @@ fn cross_takes_ok_and_right_then_cross_asks_not_again() {
         Some(Answer::DontShowAgain)
     );
 }
+
+#[test]
+fn the_savers_icon_is_left_out_where_it_would_stand_on_the_dialog() {
+    assert!(up(oag_pure::frontend::BOOT_PROFILE).paints_icon());
+    assert!(!up(oag_pulse::frontend::BOOT_PROFILE).paints_icon());
+}
