@@ -92,6 +92,7 @@ mod mine_branch;
 mod prototype_abilities;
 
 mod bomb_effects;
+mod cannon_release;
 mod colour_walk_2048;
 mod craft_blast_carry;
 #[cfg(feature = "extensions")]
@@ -123,7 +124,6 @@ mod hd_sprite;
 mod hd_wreck;
 mod headless;
 mod held_buttons;
-mod cannon_release;
 mod held_fire;
 mod hit_sparks;
 mod incoming_warnings;
