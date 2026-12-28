@@ -348,14 +348,13 @@ impl World {
                     .draw_moving(screen, &solid, &|model| rows(view * model), &mut cards);
                 // Before the sky and the blended circuit: the hulls are solid, and glass
                 // in front of one is drawn over it.
-                let rig = self.circuit.moving().and_then(|m| m.rig);
                 for &slot in &seen.craft {
                     let has_wreck = self.wrecks.get(slot).is_some_and(Option::is_some);
                     let Some(at) = self.model_of(session, slot) else {
                         continue;
                     };
                     let craft = craft::Craft {
-                        rig: rig.as_ref(),
+                        rig: session.field.lights.as_ref(),
                         race: &session.field.race,
                         slot,
                         before: session.before[slot],

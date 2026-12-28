@@ -283,11 +283,27 @@ not drawn with weapons off. At the start of 16_Track that is 18 draws and 262 tr
 Rockets in flight and laid Mines and Bombs are drawn as models where the race says they stand
 (`drive`'s race asks `oag_raceplay`'s `weapon_poses`; `app/src/weapons.rs` draws), moving on the
 race's clock and lit by the stand-in light the desktop lights a Pulse weapon with. `convert`
-packs them with `--weapon`: a hull whose moving parts go into a `.move` file. Not drawn: their
-flares, smoke and blasts, and Cannon rounds. A test folder's `fly` file is
-`<ticks> [hold] [back] [fire] [fire@<tick>] [absorb@<tick>] [wreck@<tick>]
-[give=<weapon>]` (`app/src/race.rs`, `fly_test`). Its `mode` file names the race it opens on by the MODE
+packs them with `--weapon`: a hull whose moving parts go into a `.move` file. A Cannon round is
+its own model, its bolt streak and its muzzle flash (`oag_raceplay::cannon_quads`,
+`app/src/flame.rs`), and its wall sparks are a particle effect. Flares, smoke, blasts, the
+LeachBeam's beam and the shield's shell are drawn too. Not drawn: the hull's absorb and LeachBeam
+overlay, the hull's shine pass, the boost plume, the missile lock reticle and the Quake's road
+ripple. A test folder's `fly` file is
+`<ticks> [hold] [back] [fire] [fire-held] [fire@<tick>] [absorb@<tick>] [wreck@<tick>]
+[give=<weapon>] [arm=<slot>:<weapon>]` (`app/src/race.rs`, `fly_test`). A Cannon fires only while
+the trigger is held, so it takes `hold fire-held` and no autopilot; `arm=` gives another craft the
+weapon again and again. Its `mode` file names the race it opens on by the MODE
 row's word (`single_race` flies eight craft).
+
+## Craft lights
+
+Craft are lit by `oag_raceplay::craft_light`, the desktop's and the PSP's rule, read from the
+disc's track file: the circuit's ambient and directional lights, the tunnel scale under the
+craft and its point and spot lamps, in the vertex shader's four lights (`app/src/light.rs`).
+
+Measured on a New 3DS, 2026-12-28 (16_Track, eight craft, 900 ticks at one tick a picture, the build
+before the lamps against the one with them, one run each): picture time 17.6 and 17.7 ms with one
+eye, 28.6 and 28.6 ms with both; processor and GPU within 0.1 ms. The lamps cost nothing measurable.
 
 ## Billboards
 

@@ -1,10 +1,10 @@
-//! The circuit's own lights (`oag_mesh_render::mesh_render::HullLights`): carried to the
+//! The circuit's own lights (`oag_mesh::hull_lights::HullLights`): carried to the
 //! console for its craft, and laid into the circuit's colourless vertices here, where the
 //! desktop's shader lays them each frame.
 
 use oag_console_pack::moving::Rig;
 use oag_mesh::mesh::Model;
-use oag_mesh_render::mesh_render::{HullLights, mark_rig_vertices};
+use oag_mesh::hull_lights::{HullLights, mark_rig_vertices};
 
 /// Textures the desktop keeps off the rig (`oag_raceplay`'s `RIG_HELD_BACK`, private).
 const HELD_BACK: &[&str] = &["camflash", "cameraflash"];

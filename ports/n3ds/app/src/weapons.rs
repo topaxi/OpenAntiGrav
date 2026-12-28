@@ -1,5 +1,5 @@
-//! The Rockets in flight and the Mines and Bombs laid, as models of their own where the
-//! race says they stand (`oag_raceplay`'s `weapon_poses`), moving on the race's clock.
+//! The Rockets and Cannon rounds in flight and the Mines and Bombs laid, as models of their
+//! own where the race says they stand (`oag_raceplay`'s `weapon_poses`), moving on the race's clock.
 
 use oag_console_pack as pack;
 use oag_core::math::{Mat4, Vec3};
@@ -11,7 +11,7 @@ use crate::moving::Moving;
 use crate::scene::{Scene, Textures};
 
 /// In the order of the models [`Weapons::seen`] asks the race for.
-const KINDS: [&str; 3] = ["rocket", "mine", "bomb"];
+const KINDS: [&str; 4] = ["rocket", "mine", "bomb", "cannon"];
 
 /// The desktop's stand-in light, which is what a Pulse weapon is drawn under there
 /// (`mesh-render`'s `shade.wesl`): the ambient, then each direction and its strength.
@@ -61,6 +61,7 @@ impl Weapons {
             race.rocket_model_matrices(),
             race.mine_model_matrices(),
             race.bomb_model_matrices(),
+            race.cannon_round_model_matrices(),
         ];
         let mut seen = Vec::new();
         for (kind, (models, scene)) in placed.into_iter().zip(&self.kinds).enumerate() {

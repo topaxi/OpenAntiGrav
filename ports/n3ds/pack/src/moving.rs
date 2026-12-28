@@ -82,8 +82,9 @@ pub struct Card {
 }
 
 /// The circuit's own lights as the craft are drawn under them
-/// (`oag_mesh_render::mesh_render::HullLights`), at the bare colour bytes: a light that is
-/// not there is black.
+/// (`oag_mesh::hull_lights::HullLights`), at the bare colour bytes: a light that is
+/// not there is black. Written by the converter; the console lights its craft from the
+/// disc's track instead (`oag_raceplay::craft_light`).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Rig {
     pub ambient: [f32; 3],

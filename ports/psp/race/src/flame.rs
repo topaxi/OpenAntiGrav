@@ -340,6 +340,9 @@ impl Flame {
             {
                 effects.set_beam(texture);
             }
+            if weapons && let Some(effects) = &mut flame.effects {
+                effects.set_cannon(craft_fx::cannon_art(&mut disc.archives, &mut said));
+            }
             if flame.effects.is_some() {
                 grid.arm(race, &mut disc.archives, disc.title, &art, weapons);
             }

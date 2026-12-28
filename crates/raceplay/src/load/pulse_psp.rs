@@ -12,8 +12,6 @@
 //! `docs/rendering/glow-mask.md`.
 
 #[cfg(feature = "view")]
-use oag_mesh_render::mesh_render;
-
 #[cfg(feature = "view")]
 use super::Loaded;
 
@@ -98,36 +96,36 @@ const RIG_HELD_BACK: &[&str] = &["camflash", "cameraflash"];
 #[cfg(feature = "view")]
 /// Lights the hulls with the circuit's own light nodes, built at the bare
 /// colour bytes: the craft's own scale is applied in the shader. See
-/// `oag_mesh_render::mesh_render::HullLights`. With `shine_lit` the same nodes also
-/// colour the hull's extra pass (`oag_mesh_render::mesh_render::HullPassColour`).
+/// `oag_mesh::hull_lights::HullLights`. With `shine_lit` the same nodes also
+/// colour the hull's extra pass (`oag_mesh::hull_lights::HullPassColour`).
 fn light_hulls(
     loaded: &mut Loaded,
     track_blob: &[u8],
     nodes: &[oag_vex::vex::Node],
     shine_lit: bool,
 ) {
-    match mesh_render::HullLights::from_track(track_blob, nodes, 256) {
-        Some(hull) => {
+    match crate::craft_light::HullRig::from_track(track_blob, nodes) {
+        Some(rig) => {
             loaded.report.push(format!(
                 "hull lights: the circuit's own, ambient {:?}, diffuse {:?}",
-                hull.ambient, hull.diffuse
+                rig.lights.ambient, rig.lights.diffuse
             ));
-            let directionals = hull.direction.iter().filter(|d| d[3] > 0.5).count();
-            loaded.view.hull_points =
-                mesh_render::HullPointLights::from_track(track_blob, nodes, directionals);
+            let directionals = rig.directionals();
+            loaded.view.hull_points = rig.points;
             loaded.report.push(format!(
                 "hull point lights: {} wopoint/wospot nodes, {} free slot(s) after {directionals} directional(s)",
                 loaded.view.hull_points.len(),
                 4 - directionals.min(4),
             ));
-            loaded.light.hull = hull;
-            let marked = mesh_render::mark_rig_vertices(&mut loaded.track_model, RIG_HELD_BACK);
+            loaded.light.hull = rig.lights;
+            let marked =
+                oag_mesh::hull_lights::mark_rig_vertices(&mut loaded.track_model, RIG_HELD_BACK);
             loaded.report.push(format!(
                 "track rig: {marked} colourless vertices with normals lit by the circuit's own light list, as the original's lit batches are"
             ));
             if shine_lit {
                 loaded.view.hull_points.pass =
-                    mesh_render::HullPassColour::from_track(track_blob, nodes);
+                    oag_mesh::hull_lights::HullPassColour::from_track(track_blob, nodes);
                 loaded.report.push(
                     "hull shine: drawn in the circuit's accumulated light colour, per craft".into(),
                 );

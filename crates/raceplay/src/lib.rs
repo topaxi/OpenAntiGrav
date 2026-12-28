@@ -190,6 +190,8 @@ mod bomb_blast;
 mod breadcrumbs;
 mod camera;
 pub mod campaign;
+#[cfg(feature = "fx")]
+pub mod cannon_quads;
 pub mod catalogue;
 #[cfg(feature = "view")]
 pub mod catch_up;
@@ -243,6 +245,8 @@ pub mod countdown;
 pub mod craft_edges;
 #[cfg(feature = "view")]
 mod craft_flash;
+#[cfg(feature = "craft-light")]
+pub mod craft_light;
 mod cues;
 #[cfg(feature = "view")]
 mod damage_fx;

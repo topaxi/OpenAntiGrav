@@ -29,6 +29,8 @@ pub struct Effects {
     pub spark: Option<Arc<psys::Effect>>,
     /// The LeachBeam ribbon's texture.
     pub beam: Option<FlareTexture>,
+    /// The Cannon's bolt streak and muzzle flash textures.
+    pub cannon: [Option<FlareTexture>; 2],
     /// Whether strips are built screen-parallel, as a PSP source's are.
     pub psp_strips: bool,
 }
@@ -169,6 +171,11 @@ pub fn load(
     let beam = weapons
         .then(|| craft_fx::leach_beam_art(archives, report))
         .flatten();
+    let cannon = if weapons {
+        craft_fx::cannon_art(archives, report)
+    } else {
+        [None, None]
+    };
     let exhaust = craft_fx::exhaust_art(archives, title, report);
     Effects {
         flare: exhaust.flare,
@@ -177,6 +184,7 @@ pub fn load(
         sheet: sheet(&art),
         spark: art.spark.clone(),
         beam,
+        cannon,
         psp_strips: art.psp_strips,
     }
 }

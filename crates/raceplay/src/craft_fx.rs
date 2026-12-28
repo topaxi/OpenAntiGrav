@@ -359,6 +359,33 @@ pub fn leach_beam_art(
     crate::assets::leach_beam_texture(archives, false, true, report)
 }
 
+/// The Cannon's bolt streak and muzzle flash textures out of `archives` (Pulse's), with what
+/// was read or missing added to `report`.
+pub fn cannon_art(
+    archives: &mut oag_assets::Archives,
+    report: &mut Vec<String>,
+) -> [Option<FlareTexture>; 2] {
+    [
+        (crate::CANNON_BOLT_TEXTURE_ENTRY, "the cannon bolt streak"),
+        (
+            crate::CANNON_MUZZLE_FLASH_TEXTURE_ENTRY,
+            "the cannon muzzle flash",
+        ),
+    ]
+    .map(
+        |(entry, what)| match crate::assets::exhaust_texture(archives, entry) {
+            Ok((texture, note)) => {
+                report.push(format!("{note} - {what}'s own texture"));
+                Some(texture)
+            }
+            Err(why) => {
+                report.push(format!("{why} - {what} draws nothing"));
+                None
+            }
+        },
+    )
+}
+
 impl Race {
     fn wall(&self) -> &WallSpark {
         #[cfg(feature = "view")]

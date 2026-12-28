@@ -8,6 +8,7 @@ use oag_mesh::craft_shadow::{
     Cast, FADE_REACH, HullScratch, Placement, hull_corners, hull_triangles_with,
 };
 use oag_mesh::mesh::GpuVertex;
+use oag_raceplay::craft_light::HullRig;
 use oag_raceplay::craft_shadow::CastScratch;
 use oag_raceplay::tournament::Progress;
 use oag_raceplay::{Options, Race, ViewSetup};
@@ -220,6 +221,8 @@ pub struct Field {
     pub teams: Vec<String>,
     /// Each grid slot's authored shadow hull, where its ship model carries one.
     hulls: Vec<Option<Occluder>>,
+    /// The circuit's lights as a craft reads them; `None` where it authors none.
+    pub lights: Option<HullRig>,
     /// The disc's HUD for this race.
     pub hud: oag_hud::Assets,
     /// The track panel over the flight; `None` once it has faded, and where the title and
@@ -261,6 +264,8 @@ pub struct Field {
     scored: Option<Progress>,
     /// A test's `--give`: the person's pickup slot is filled with this whenever it is empty.
     pub give: Option<oag_tables::weapons::Weapon>,
+    /// A test's `arm=` words: the slots whose pickup is refilled like [`Self::give`]'s.
+    armed: Vec<(usize, oag_tables::weapons::Weapon)>,
     /// Whether the flight over the grid plays before the start: a player's race, or a test
     /// that asks for it. A test run on the autopilot starts on the grid.
     pub flyby: bool,
@@ -337,6 +342,15 @@ impl Field {
         race.set_hull_locators(disc.title, locators);
         let filing = crate::records::Filing::new(disc.title, choice, &circuit);
         let mut report = loaded.report;
+        let lights = HullRig::from_vex(&loaded.track_blob);
+        report.push(match &lights {
+            Some(rig) => format!(
+                "craft lights: {} directional(s), {} point and spot lights",
+                rig.directionals(),
+                rig.points.len()
+            ),
+            None => "craft lights: the circuit authors none".into(),
+        });
         let hud = oag_raceplay::race_hud(&mut disc.archives, disc.title, &options, &mut report);
         race.set_destroy_camera(
             disc.title,
@@ -373,6 +387,7 @@ impl Field {
             fov: Default::default(),
             hulls,
             slot_hulls,
+            lights,
             race,
             teams,
             report,
@@ -386,6 +401,7 @@ impl Field {
             skill_scale,
             scored: None,
             give: None,
+            armed: Vec::new(),
             flyby: false,
         })
     }
@@ -599,6 +615,20 @@ impl Field {
         crate::plans::save(path, key, &plans).map_err(|e| e.to_string())
     }
 
+    /// Arms one craft for a test run from the word `arm=<slot>:<weapon>`; a slot that is not
+    /// in the race is never filled. Any other word is ignored.
+    pub fn arm(&mut self, word: &str) {
+        let Some((slot, name)) = word.strip_prefix("arm=").and_then(|w| w.split_once(':')) else {
+            return;
+        };
+        let weapon = oag_tables::weapons::Weapon::ALL
+            .into_iter()
+            .find(|weapon| weapon.as_type().eq_ignore_ascii_case(name));
+        if let (Ok(slot), Some(weapon)) = (slot.parse(), weapon) {
+            self.armed.push((slot, weapon));
+        }
+    }
+
     /// Destroys the nearest craft ahead of the person, for a test run: what a depleted shield
     /// does, so the wreck's effects and washes play as in a race.
     pub fn wreck_ahead(&mut self) {
@@ -714,6 +744,12 @@ impl Field {
         if let Some(weapon) = self.give {
             let pickup = &mut self.race.core.sim.world.ships[slot].pickup;
             pickup.weapon.get_or_insert(weapon);
+        }
+        for &(armed, weapon) in &self.armed {
+            let world = &mut self.race.core.sim.world;
+            if armed < usize::from(world.ship_count) {
+                world.ships[armed].pickup.weapon.get_or_insert(weapon);
+            }
         }
         self.race.tick(&inputs);
         self.score_leg();
