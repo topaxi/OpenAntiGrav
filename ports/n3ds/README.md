@@ -296,6 +296,10 @@ Craft are lit by `oag_raceplay::craft_light`, the desktop's and the PSP's rule, 
 disc's track file: the circuit's ambient and directional lights, the tunnel scale under the
 craft and its point and spot lamps, in the vertex shader's four lights (`app/src/light.rs`).
 
+Measured on a New 3DS, 2026-12-28 (16_Track, eight craft, 900 ticks at one tick a picture, the build
+before the lamps against the one with them, one run each): picture time 17.6 and 17.7 ms with one
+eye, 28.6 and 28.6 ms with both; processor and GPU within 0.1 ms. The lamps cost nothing measurable.
+
 ## Billboards
 
 The circuit's boards show their adverts as the desktop draws them: the converter packs each
