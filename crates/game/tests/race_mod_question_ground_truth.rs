@@ -58,7 +58,12 @@ fn back_out_of_the_mods_question_declines_it_and_the_host_can_be_chosen_again() 
     let log = scratch.join("states.jsonl");
     let output = Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(&image)
-        .args(["--no-audio", "--no-soundtrack", "--no-effects", "--no-intro"])
+        .args([
+            "--no-audio",
+            "--no-soundtrack",
+            "--no-effects",
+            "--no-intro",
+        ])
         .args(["--drive", &script])
         .arg("--state-log")
         .arg(&log)
