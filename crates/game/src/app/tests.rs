@@ -5,7 +5,7 @@
 //! Its own file rather than a `#[cfg(test)]` block at the end of `app.rs`, and
 //! `app/tests.rs` rather than the `crates/game/tests/` beside it: an integration
 //! test sees only the library's public items, and `pose_from_trace`,
-//! `menu_playhead` and `parse_progress` are private to `oag_game::app`. This is
+//! `parse_progress` are private to `oag_game::app`. This is
 //! `crates/physics/src/airbrake.rs`'s arrangement - `#[cfg(test)] mod tests;` and
 //! a `tests.rs` in the module's own directory. See `scripts/check-file-size.py`,
 //! the rule as a gate.
@@ -212,55 +212,6 @@ fn a_shield_flash_pin_is_the_timer_and_the_blink_accumulator() {
     assert!(pose::parse_shield_flash("0.1335").is_err());
     assert!(pose::parse_shield_flash("x,0").is_err());
     assert!(pose::parse_shield_flash("-0.1,0").is_err());
-}
-
-/// One frame of the PSP's backdrop, to the nanosecond.
-const BACKDROP_FRAME: f64 = 1001.0 / 30_000.0;
-
-#[test]
-fn the_menus_open_on_the_playhead_the_front_end_was_running() {
-    // The bug this is here for: the boot sequence handed over a backdrop
-    // that was 400 frames into its loop and the menus started a new one at
-    // zero, so the picture jumped back to the start of the movie the instant
-    // START was pressed.
-    let mut running = frontend::Player::new(270, true, frontend::FRAME_RATE);
-    for _ in 0..400 {
-        running.update(BACKDROP_FRAME);
-    }
-    assert_eq!(running.position(), 400);
-
-    let opened = menu_playhead(Some(running), 270, frontend::FRAME_RATE);
-    assert_eq!(
-        opened.position(),
-        400,
-        "the menus continue the playback rather than restarting it"
-    );
-    assert_eq!(opened.frame(), 400 % 270, "and it is mid-loop, not at zero");
-    assert!(!opened.is_finished());
-}
-
-#[test]
-fn a_playhead_carried_across_keeps_running_from_where_it_was() {
-    // Not just the position at the handoff: the next frame after it has to
-    // be the next frame of the same playback, wrap included.
-    let mut running = frontend::Player::new(270, true, frontend::FRAME_RATE);
-    for _ in 0..269 {
-        running.update(BACKDROP_FRAME);
-    }
-    let mut opened = menu_playhead(Some(running), 270, frontend::FRAME_RATE);
-    opened.update(BACKDROP_FRAME);
-    assert_eq!(opened.position(), 270);
-    assert_eq!(opened.frame(), 0, "it wraps rather than ending");
-}
-
-#[test]
-fn with_nothing_to_carry_the_menus_start_the_loop_themselves() {
-    // Leaving a race: the stage that owned the playhead is gone, and
-    // `open_menus` restarts the feed to match this. See `menu_playhead`.
-    let fresh = menu_playhead(None, 270, frontend::FRAME_RATE);
-    assert_eq!(fresh.position(), 0);
-    assert_eq!(fresh.frames(), 270);
-    assert!(!fresh.is_finished(), "270 frames of loop are not an ending");
 }
 
 /// A `HeldFrame` distinguishable from any other by its index alone - the
