@@ -722,6 +722,8 @@ pub struct SimSetup {
     pub sight: Sighting,
     /// Every collidable triangle of the track.
     pub collision: CollisionWorld,
+    /// What moves of it. A race given moving parts without this has them stand still.
+    pub movers: crate::movers::Movers,
     /// The force law's parameter set for one team in one speed class.
     pub handling: Handling,
     /// Each grid slot's own tuning where it flies a different team's file than

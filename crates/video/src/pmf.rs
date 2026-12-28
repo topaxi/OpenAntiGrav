@@ -310,13 +310,80 @@ pub fn demux(data: &[u8]) -> Result<Demuxed> {
 #[must_use]
 pub fn demux_payload(payload: &[u8]) -> Demuxed {
     let mut out = Demuxed::default();
+    let (packs, stray_bytes) = walk(payload, |_, id, pes| {
+        if id == VIDEO_STREAM_ID {
+            out.video.extend_from_slice(pes);
+        } else {
+            out.audio.push(pes.to_vec());
+        }
+    });
+    out.packs = packs;
+    out.stray_bytes = stray_bytes;
+    out
+}
+
+/// A key picture (an H.264 IDR) of a film: where a decoder can start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyPicture {
+    /// Which picture it is, counting from zero.
+    pub frame: usize,
+    /// The pack that holds its first byte, as bytes from the start of the program stream.
+    pub offset: usize,
+}
+
+/// Calls `each` for every key picture of a program stream, in order.
+///
+/// Allocates nothing, so a thread that may not can ask. A picture begins at its access unit
+/// delimiter and is a key picture when it holds an IDR slice. A film ships no usable entry
+/// map to say the same (`docs/formats/pmf.md`, "Starting a film part way").
+pub fn key_pictures(payload: &[u8], mut each: impl FnMut(KeyPicture)) {
+    let mut zeros = 0_usize;
+    let mut header_next = false;
+    let mut pictures = 0_usize;
+    let mut at = 0_usize;
+    let mut told = None;
+    walk(payload, |pack, id, pes| {
+        if id != VIDEO_STREAM_ID {
+            return;
+        }
+        for &byte in pes {
+            if header_next {
+                header_next = false;
+                match byte & 0x1f {
+                    9 => {
+                        pictures += 1;
+                        at = pack;
+                    }
+                    5 if pictures > 0 && told != Some(pictures) => {
+                        told = Some(pictures);
+                        each(KeyPicture {
+                            frame: pictures - 1,
+                            offset: at,
+                        });
+                    }
+                    _ => {}
+                }
+            }
+            header_next = byte == 1 && zeros >= 2;
+            zeros = if byte == 0 { zeros + 1 } else { 0 };
+        }
+    });
+}
+
+/// Walks a program stream pack by pack, handing `packet` the offset of the pack each video or
+/// audio PES payload is in, its stream id and that payload. Returns the packs seen and the
+/// bytes that belonged to none ([`Demuxed::stray_bytes`]).
+fn walk<'a>(payload: &'a [u8], mut packet: impl FnMut(usize, u8, &'a [u8])) -> (usize, usize) {
+    let mut packs = 0;
+    let mut stray_bytes = 0;
+    let mut pack = 0;
     let mut at = 0usize;
 
     while at + 4 <= payload.len() {
         if payload[at..at + 3] != [0, 0, 1] {
             // Losing sync is not fatal: count the byte and keep looking, so a
             // truncated file still yields whatever it does contain.
-            out.stray_bytes += 1;
+            stray_bytes += 1;
             at += 1;
             continue;
         }
@@ -328,7 +395,8 @@ pub fn demux_payload(payload: &[u8]) -> Demuxed {
                 let Some(&stuffing) = payload.get(at + 13) else {
                     break;
                 };
-                out.packs += 1;
+                packs += 1;
+                pack = at;
                 at += 14 + usize::from(stuffing & 7);
             }
             // Program end.
@@ -345,18 +413,13 @@ pub fn demux_payload(payload: &[u8]) -> Demuxed {
                     break;
                 };
 
-                if id == VIDEO_STREAM_ID || id == AUDIO_STREAM_ID {
-                    // PES header: two flag bytes then a length, then that many
-                    // bytes of optional fields before the payload.
-                    if let Some(&extra) = body.get(2)
-                        && let Some(pes) = body.get(3 + usize::from(extra)..)
-                    {
-                        if id == VIDEO_STREAM_ID {
-                            out.video.extend_from_slice(pes);
-                        } else {
-                            out.audio.push(pes.to_vec());
-                        }
-                    }
+                // PES header: two flag bytes then a length, then that many
+                // bytes of optional fields before the payload.
+                if (id == VIDEO_STREAM_ID || id == AUDIO_STREAM_ID)
+                    && let Some(&extra) = body.get(2)
+                    && let Some(pes) = body.get(3 + usize::from(extra)..)
+                {
+                    packet(pack, id, pes);
                 }
 
                 at = body_at + len;
@@ -365,8 +428,8 @@ pub fn demux_payload(payload: &[u8]) -> Demuxed {
     }
 
     // A trailing partial start code is stray, same as any other lost byte.
-    out.stray_bytes += payload.len().saturating_sub(at);
-    out
+    stray_bytes += payload.len().saturating_sub(at);
+    (packs, stray_bytes)
 }
 
 /// Counts frames in an H.264 Annex B elementary stream.

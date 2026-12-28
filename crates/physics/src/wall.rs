@@ -105,6 +105,8 @@ mod impulse;
 pub use impulse::{
     NOSE_OFFSET, STUN_PER_CONTACT, apply_pending_impulse, nose_point, post_blast_impulse,
 };
+#[cfg(feature = "moving-parts")]
+pub(crate) mod moving;
 mod nearest;
 pub use nearest::HullContacts;
 
@@ -282,6 +284,11 @@ pub struct WallResponse {
     pub synced_position: Vec3,
     /// The orientation half of [`Self::synced_position`].
     pub synced_orientation: Quat,
+    /// The craft is caught between a part of the track that moves and something that will not
+    /// give way (`docs/physics/moving-collision.md`, "Caught"). The part goes on through it, so
+    /// whoever steps the craft takes it away in the same tick.
+    #[cfg(feature = "moving-parts")]
+    pub caught: bool,
 }
 
 /// The box support function: how far the hull reaches along `direction`.
@@ -400,6 +407,17 @@ pub fn resolve<R: Raycaster + ?Sized>(
         let friction = env
             .laws
             .contact_friction(combine_friction(SHIP_FRICTION, contact.surface.friction()));
+        #[cfg(feature = "moving-parts")]
+        let applied = match moving::against(raycaster, contact, &env.laws) {
+            Some((speed, laws)) => {
+                state.body.linear_velocity -= speed;
+                let applied = resolve_contact(&mut state.body, contact, friction, &laws);
+                state.body.linear_velocity += speed;
+                applied
+            }
+            None => resolve_contact(&mut state.body, contact, friction, &env.laws),
+        };
+        #[cfg(not(feature = "moving-parts"))]
         let applied = resolve_contact(&mut state.body, contact, friction, &env.laws);
         if applied.skipped {
             // Never applied, never recorded: the original's ring holds no such contact.

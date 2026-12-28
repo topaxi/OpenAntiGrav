@@ -46,6 +46,7 @@ mod family;
 mod foliage;
 mod frame;
 pub(crate) mod frame_timing;
+mod front_choices;
 mod hints;
 mod hosted_map;
 mod join;
@@ -739,7 +740,7 @@ pub(crate) struct Session {
     /// **It also outlives the boot sequence, and that is the whole reason there
     /// is one movie here rather than two.** The front end draws out of this same
     /// feed under `Show Logo` and hands its playhead to the menus when it ends -
-    /// see [`menu_playhead`] - so nothing is restarted on that path. A
+    /// see [`frontend::Player::carried_loop`] - so nothing is restarted on that path. A
     /// [`movie::Feed::restart`] is only for a menu stage with no playhead to
     /// continue.
     pub(crate) backdrop: Option<movie::Feed>,

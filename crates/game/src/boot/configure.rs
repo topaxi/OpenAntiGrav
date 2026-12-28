@@ -14,9 +14,12 @@ pub(super) fn apply(
         Vec<Tier>,
         Vec<TeamRating>,
     ),
-    (serial, title): (Option<&str>, &'static oag_title::Title),
+    (serial, title, platform): (Option<&str>, &'static oag_title::Title, oag_title::Platform),
 ) {
     frontend.set_menu_skin(menu_skin);
+    if let Some(notice) = title.front_end.and_then(|front| front.boot.storage_warning) {
+        frontend.set_save_notice(notice, platform == oag_title::Platform::Ps2);
+    }
     if !face_scales.is_empty() {
         frontend.set_face_scales(face_scales.to_vec(), line_height);
     }

@@ -22,3 +22,6 @@ workspace = true
 tick-span = []
 # A PSP build that has a `std`: the collision world stays `Sync` there too.
 psp-std = []
+# Colliders that move (`collide::moving`), which only a track file has. A build that opens none
+# leaves it off, and no query asks whether there are any.
+moving-parts = []

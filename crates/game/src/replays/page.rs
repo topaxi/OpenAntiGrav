@@ -167,7 +167,9 @@ impl Context<'_> {
         let mode = oag_race::Mode::from_recorded_name(&header.mode).unwrap_or_default();
         let entry = entry_of(header);
         (self.circuit)(mode, entry).unwrap_or_else(|| {
-            // The entry's own name when the source lists no such circuit.
+            // The entry's own name when the source lists no such circuit, and an own circuit's id
+            // while its file is unread or gone.
+            let entry = entry.strip_prefix("foreign:").unwrap_or(entry);
             entry
                 .rsplit(['\\', '/'])
                 .nth(1)

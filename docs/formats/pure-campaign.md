@@ -55,7 +55,7 @@ names does:
 
 | Row | Gates | Passes when |
 | --- | --- | --- |
-| `MedalCount="10"`, `25`, `40`, `60` | the four Classic circuits; the Classic league (10) and tournament (60) | the profile holds at least that many **golds** ([below](#medalcount-counts-golds); this build counts any medal) |
+| `MedalCount="10"`, `25`, `40`, `60` | the four Classic circuits; the Classic league (10) and tournament (60) | the profile holds at least that many **golds** ([below](#medalcount-counts-golds); this build counts golds only too) |
 | `MedalCount="70"` | the `Medievil` team | the same |
 | `Track="Zone 1" medal="bronze"`, and `Zone 2` silver, `Zone 3` gold | Zone 2, 3, 4 | the Zone event on that circuit holds that medal or better (the law reads more: [a `Track` row](../ghidra/functions/psp-pure-usa/campaign.md#a-track-row-0x088b4dcc)) |
 | `Track="Zone N" medal="Gold"`, N = 1..4 | the `Zone` team | all four |
@@ -74,8 +74,15 @@ the Team Selection screen drops a gated team the same way.
 
 The race page's own screens answer to the same rows (2026-12-15, `oag_game::unlock`). The
 circuit list is `Track Selection`'s (`PureCampaign::circuit_open`: the circuit's own rows and
-its leagues', at the class being raced) and the Zone list is `Zone Track Selection`'s; a
-locked circuit is absent. It lists the `Race` and the `Classic` circuits
+its leagues', at the class being raced) and the Zone list is `Zone Track Selection`'s.
+
+**A locked circuit is listed, dimmed, with one line on what opens it** (2026-12-28, a project
+decision: the original lists none it has not opened). Its name and preview are dimmed, the line
+is the unmet `<Unlock>` row's own values in `OAG_LOCK_*` words (`campaign::lock_line`; where
+several `MedalCount` rows are unmet, the highest), a confirm does nothing, and neither a stored
+pick nor Next Race stands on it. Pulse's Track Select does the same off `<Unlock Grid>` and the
+grid's `RequiredPoints`. HD, 2048 and Omega gate no circuit. The campaign's own selection
+screens below still list only what is open. It lists the `Race` and the `Classic` circuits
 (`RaceDefaults::circuit_kinds`), so a fully opened profile sees every one. The SPEED CLASS row
 offers only the classes [the class gate](#the-class-gate) opens, `VECTOR` included
 ([`menus.md`](../architecture/menus.md), "SPEED CLASS"), and a stored class that is not
@@ -433,6 +440,13 @@ so the cup flashes pale yellow when it faces the player and turns dark gold side
 authors the extra pass (the `0x2000` batches), and the desktop draws it through the same hull
 shine Team Selection uses. Compared at five angles against the original's frames, colour, flash
 and size match by eye. Confidence 85.
+
+Both console ports draw the cup too, over the same page, with a cleared depth and a clamped
+sampler: the PSP parses the model off the disc image when the page first shows it, the 3DS
+reads the pack the converter wrote for that medal. Both draw the second pass: the PSP through
+the GE's own environment mapping, the 3DS in its vertex shader, from the normals in the
+cup's `.craft` file. A 3DS folder converted before this has cups with no second pass. The
+flash was seen in PPSSPP and Azahar, not on the real consoles.
 
 ## Chosen, not measured
 

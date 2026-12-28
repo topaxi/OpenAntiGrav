@@ -277,9 +277,14 @@ the same way, between the same two ticks ([the timeline](../architecture/replay-
 
 | Kind | Code | Value | Writer |
 | --- | --- | --- | --- |
-| `pilot_assist` | 1 | the level's index in `Level::ALL` (off 0, normal 1, extreme 2) | `Race::change_pilot_assist`, called by the pause menu (`Session::apply_pause_setting`); one event per person-flown seat, each applied as the writer does, to every seat |
+| `pilot_assist` | 1 | the level's index in `Level::ALL` (off 0, normal 1, extreme 2) | `Race::change_pilot_assist`, called by the pause menu (`Session::apply_pause_setting`, and `Race::take_live_choices` as a race goes on); one event per person-flown seat, each applied as the writer does, to every seat |
 | `give` | 2 | the weapon's index in `Weapon::ALL`, 14 for a mod's `Extension` pickup | `Race::give_weapon`, the flag `--give`, from the session and from a capture alike (writes only an empty pickup slot, and records only a write) |
 | `controller` | 3 | `0` the opponent driver, `1` a person at this machine | `Race::set_controller`, called by `oag_game::split_screen::follow_devices` when a pad leaves or returns to a seat; applied idempotently. ADR-0087's fork hands a seat nobody took to the driver the same way |
+| `control_scheme` | 5 | the scheme's index in `ControlScheme::ALL` (veteran 0, novice 1) | `Race::change_control_scheme`, the SIDESHIFT row taken as a race goes on; one event per person-flown seat. It drops a gesture half made under the old scheme (the armed flick and the open double-tap windows) |
+
+The control scheme is in `RaceSim::rules_hash` and not in `state_hash`: a recording with its event
+dropped desyncs only where later inputs read differently under the two schemes
+(`tests::live_choices::a_sideshift_change_drops_the_half_made_gesture_and_plays_back`).
 
 A mid-race Pilot Assist change used to stop the recording (`Race::stop_recording`, removed); it is an
 event now, and the file reproduces: the pause-menu test sees `recorded_events` rise and the recording

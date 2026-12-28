@@ -26,7 +26,7 @@ import re
 import bpy
 from mathutils import Matrix, Vector
 
-from . import derive, f32, images, padfile, racing_line, scene_art, scene_pads, trackfile
+from . import derive, f32, images, padfile, racing_line, scene_art, scene_motion, scene_moving, scene_pads, trackfile
 from .model import (
     COLLISION_KINDS,
     HEADER_WORD,
@@ -42,6 +42,7 @@ from .model import (
     Track,
     Trigger,
 )
+from .movingfile import MovingError
 from .trackfile import MAX_VERTICES, TrackFileError
 
 LINE_KIND = "racing_line"
@@ -395,7 +396,8 @@ def _chunks(vertices, triangles, scalars):
     return out
 
 
-def collision_meshes(obj, depsgraph):
+def collision_meshes(obj, depsgraph, pose=None):
+    """`pose`: a moving object's, whose vertices stay in its own space (`scene_moving`)."""
     ev = obj.evaluated_get(depsgraph)
     me = ev.to_mesh()
     try:
@@ -404,11 +406,13 @@ def collision_meshes(obj, depsgraph):
             raise TrackFileError(f"{obj.name}: the mesh has no vertices")
         me.calc_loop_triangles()
         m = obj.matrix_world
-        ident = _is_identity(m)
+        ident = pose is not None or _is_identity(m)
         co = [
             to_format(_transform_point(m, ident, p))
             for p in _rows(_floats_from_vertices(me, n), 3)
         ]
+        if pose is not None:
+            co = scene_moving.scaled(co, scene_moving.scale_of(pose))
         nt = len(me.loop_triangles)
         buf = array.array("i", bytes(12 * nt))
         me.loop_triangles.foreach_get("vertices", buf)
@@ -441,6 +445,13 @@ def _junctions(scene, paths):
 
 def collect(context):
     """The `Track` the scene authors. Raises `TrackFileError`/`AuthoringError` by name."""
+    try:
+        return _collect(context)
+    except MovingError as e:
+        raise TrackFileError(str(e)) from e
+
+
+def _collect(context):
     scene = context.scene
     context.view_layer.update()
     depsgraph = context.evaluated_depsgraph_get()
@@ -448,6 +459,8 @@ def collect(context):
     for o in tagged:
         if _kind(o) not in KINDS:
             raise TrackFileError(f"{o.name}: unknown oag_kind {_kind(o)!r} (one of {', '.join(KINDS)})")
+    moving = scene_moving.sample(scene, tagged, _kind)
+    clocks = {scene_motion.owner(o) for o in moving}
     by = lambda kinds: [o for o in tagged if _kind(o) in kinds]
 
     splines = _order(by(("spline",)))
@@ -466,7 +479,7 @@ def collect(context):
     pads = {k: [_pad(o) for o in objs] for k, objs in pad_objects.items()}
     rules, warnings = scene_pads.collect_rules(scene), []
     art = scene_art.collect(
-        context, depsgraph, lambda plate: scene_pads.plate_index(scene, plate, pad_objects, warnings)
+        context, depsgraph, lambda plate: scene_pads.plate_index(scene, plate, pad_objects, warnings), clocks
     )
     for o, path in zip(splines, paths):
         if o.type == "CURVE" and o.oag_cover_light < 255:
@@ -485,7 +498,7 @@ def collect(context):
         else:
             solo.append([o])
     ordered = [groups[k] for k in sorted(groups)] + sorted(solo, key=lambda g: _natural(g[0].name))
-    nodes = []
+    nodes, parts = [], []
     for objs in ordered:
         objs = sorted(objs, key=lambda o: (o.get("oag_mesh", 0), _natural(o.name)))
         kinds = {_kind(o) for o in objs}
@@ -493,14 +506,20 @@ def collect(context):
             raise TrackFileError(f"objects of one oag_node disagree on oag_kind: {sorted(kinds)}")
         meshes = []
         for o in objs:
-            meshes += collision_meshes(o, depsgraph)
+            meshes += collision_meshes(o, depsgraph, moving.get(o))
         head = objs[0]
+        name = head.get("oag_name")
+        part = scene_moving.part_of(len(nodes), objs, moving)
+        if part is not None:
+            parts.append((head, part))
+            # What a message about it says, here and in the game.
+            name = name or head.name
         version = head.get("oag_version")
         nodes.append(
             CollisionNode(
                 kinds.pop(),
                 meshes,
-                head.get("oag_name"),
+                name,
                 HEADER_WORD if version is None else int(version),
             )
         )
@@ -530,6 +549,8 @@ def collect(context):
         scene.oag_track_air_seconds or None,
         warnings=warnings + padfile.warnings(rules, pads["weapon"]),
         previews=[n.strip() for n in scene.oag_track_previews.split(",") if n.strip()],
+        movers=scene_moving.movers(parts),
+        trapped=scene.oag_track_trapped,
     )
 
 
@@ -759,6 +780,8 @@ def populate(context, track, manifest_dir=".", host_folder=""):
     scene.oag_track_titles = ", ".join(track.titles)
     scene.oag_track_previews = ", ".join(track.previews)
     scene.oag_track_air_seconds = track.air_seconds or 0.0
+    scene.oag_track_trapped = track.trapped
+    scene_motion.set_rate(scene, track)
     scene.oag_track_channels = ", ".join(track.channels)
     scene.oag_track_notes = "\n".join(track.notes)
     scene["oag_point_version"] = track.point_version
@@ -782,9 +805,14 @@ def populate(context, track, manifest_dir=".", host_folder=""):
         make_trigger_object(context, trigger)
     for key, value in track.props.items():
         scene[MOD_PREFIX + key] = value
-    for n, node in enumerate(track.nodes):
-        for m, mesh in enumerate(node.meshes):
+    colliders = [
+        [
             make_collision_object(scene, node.kind, mesh, node, n, m, len(node.meshes) > 1)
+            for m, mesh in enumerate(node.meshes)
+        ]
+        for n, node in enumerate(track.nodes)
+    ]
+    scene_moving.apply(context, track, colliders)
     if track.art is not None:
         scene_art.populate(context, track.art, manifest_dir, pad_objects)
         if host_folder and track.host:

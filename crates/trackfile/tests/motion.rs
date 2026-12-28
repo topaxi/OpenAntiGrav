@@ -24,6 +24,7 @@ pub(crate) fn moving() -> Track {
             repeat: Repeat::Clamp,
             on: Some("test.gate/open".into()),
             on_value: Some(2.0),
+            moves_collision: false,
             channels: vec![
                 Channel {
                     target: Target::Mesh(1),
@@ -47,6 +48,7 @@ pub(crate) fn moving() -> Track {
             name: "day".into(),
             repeat: Repeat::Loop,
             on_value: None,
+            moves_collision: false,
             on: None,
             channels: vec![Channel {
                 target: Target::Sun,
@@ -146,7 +148,7 @@ fn motion_is_refused_by_name() {
 }
 
 /// `glb` with its JSON chunk rewritten by `edit`.
-fn rejson(glb: &[u8], edit: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
+pub(crate) fn rejson(glb: &[u8], edit: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
     let word = |at: usize| u32::from_le_bytes(glb[at..at + 4].try_into().unwrap()) as usize;
     let json_len = word(12);
     let mut doc: serde_json::Value = serde_json::from_slice(&glb[20..20 + json_len]).unwrap();
@@ -167,8 +169,8 @@ fn rejson(glb: &[u8], edit: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
     out
 }
 
-/// A reader meets glTF it did not write: a cubic spline, an animated collision
-/// node, a rest pose on an art node nothing moves.
+/// A reader meets glTF it did not write: a cubic spline, a pad that
+/// moves, a rest pose on an art node nothing moves.
 #[test]
 fn foreign_motion_is_refused_by_name_on_read() {
     let p = to_parts(&moving(), "t.glb").unwrap();
@@ -179,17 +181,21 @@ fn foreign_motion_is_refused_by_name_on_read() {
     });
     assert!(read(cubic).contains("CUBICSPLINE"));
 
-    let collision = rejson(&p.glb, |d| {
+    let pad = rejson(&p.glb, |d| {
         let at = d["nodes"]
             .as_array()
             .unwrap()
             .iter()
-            .position(|n| n["name"] == "oag/collision/0")
+            .position(|n| n["name"] == "oag/pads/speedup")
             .unwrap();
         d["animations"][0]["channels"][0]["target"]["node"] = at.into();
     });
-    let err = read(collision);
-    assert!(err.contains("only art meshes and the sun move"), "{err}");
+    let err = read(pad);
+    assert!(err.contains("oag/pads/speedup"), "{err}");
+    assert!(
+        err.contains("put the pad on road that stands still"),
+        "{err}"
+    );
 
     let still = rejson(&p.glb, |d| {
         d.as_object_mut().unwrap().remove("animations");

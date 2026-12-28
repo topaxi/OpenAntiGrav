@@ -210,7 +210,8 @@ this build already had changes appearance.
   (`race-box-screens.md`); that part is not wired (open).
 - **Lap record / Race record are this build's own store**, keyed the way
   the RECORDS page keys them - circuit, mode and the RACE page's class.
-- **The counter is `1 / 3` on a fresh profile**, as the original's: circuits gate since 2026-10-02
+- **The counter is `1 / 3` on a fresh profile in the original**: circuits gate since 2026-10-02.
+  The live screen here counts the locked circuits too (2026-12-28)
   ([menus.md](../architecture/menus.md#unlocks-pulses-circuits-and-craft-variants-gate)). A debug
   build unlocks everything and a mounted DLC pack adds circuits, which is what `1 / 11` on the
   compare page was.
@@ -416,8 +417,11 @@ stored as `race.skin`, which the launched race reads the way `--skin`
 does. A team that declares no skin - every HD and 2048 team - gets the
 title's *variant* axis on the same row instead, the RACE page's VARIANT.
 A skin is offered only when its `<Unlock>` rows pass (`oag_raceplay::campaign::unlock::loyalty_unlocked`, own-team OR any-team; absent when locked, as the original's list builder does), so a fresh profile's row holds `Classic` alone and its arrows are dimmed.
-Track Select, by contrast, hides circuits whose `<Unlock Grid>` is not met
-(`oag_raceplay::campaign::unlock`).
+Track Select lists a circuit whose unlock is not met, dimmed, with the line that opens it in the
+footer (the original hides it; a project decision, [`pure-campaign.md`](../formats/pure-campaign.md),
+"The race box"), and does not confirm it (`oag_raceplay::campaign::unlock`). A `--screen` still
+lists only the open circuits. Pulse's French "GAGNEZ 28 POINTS DANS GRILLE 10" is 361 px wide
+on the console's 480 px page and wraps its last word to a second ticker line.
 
 **The Loyalty block is drawn on Pulse** (2026-10-02): the title, the dim
 backing, the selected team's own running total beside it and the bar,

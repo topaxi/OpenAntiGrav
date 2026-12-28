@@ -567,3 +567,62 @@ fn pads_per_race_mode_imported_into_blender_and_exported_again_are_the_same() {
     assert!(b.unread.is_empty(), "{:?}", b.unread);
     assert_eq!(a.track, b.track);
 }
+
+/// The example with collision that moves (`scripts/blender/moving_parts.py`): the bridge, the lift
+/// with the wall that hangs on it, and the gate each move by an animation of their own, which
+/// their pictures share; the rest stands still. The lift slows down at its top, which Blender's
+/// own easing gives it. Dropping the add-on's sampling of colliders, a child's place on its
+/// parent, or the picture's place in its collider's animation fails here.
+#[test]
+fn what_moves_in_blender_moves_in_the_file() {
+    use oag_trackfile::art::motion::{Repeat, Target};
+    let l = load("blender_moving.track.toml");
+    assert!(l.unread.is_empty(), "{:?}", l.unread);
+    let t = &l.track;
+    let moved: Vec<(&str, Vec<&str>)> = t
+        .movers
+        .iter()
+        .map(|mover| {
+            let named = |part: &oag_trackfile::moving::Part| {
+                t.nodes[part.node].name.as_deref().expect("a name")
+            };
+            (mover.name.as_str(), mover.parts.iter().map(named).collect())
+        })
+        .collect();
+    assert_eq!(
+        moved,
+        [
+            ("bridge", vec!["bridge"]),
+            ("gate", vec!["gate"]),
+            ("lift", vec!["lift", "lift skirt"]),
+        ]
+    );
+    let art = t.art.as_ref().expect("art");
+    for mover in &t.movers {
+        assert_eq!(mover.repeat, Repeat::Loop);
+        assert!(mover.parts.iter().all(|part| part.carries));
+        let drawn = art.animations.iter().find(|a| a.name == mover.name);
+        let drawn = drawn.unwrap_or_else(|| panic!("{} has no picture", mover.name));
+        // The picture is where its collider is, at every key.
+        let picture = drawn
+            .channels
+            .iter()
+            .find_map(|ch| match (&ch.target, &ch.keys) {
+                (Target::Mesh(_), oag_trackfile::art::motion::Keys::Translation(keys)) => {
+                    Some(keys)
+                }
+                _ => None,
+            });
+        let collider: Vec<_> = mover.parts[0].moves.iter().map(|key| key.1).collect();
+        assert_eq!(picture, Some(&collider), "{}", mover.name);
+    }
+    let lift = &t.movers[2].parts[0];
+    let height = |second: f32| {
+        let at = lift.moves.partition_point(|key| key.0 <= second + 1e-4);
+        lift.moves[at - 1].1[1] - lift.moves[0].1[1]
+    };
+    assert_eq!((height(0.0), height(5.0)), (0.0, 24.0));
+    let speed = |second: f32| (height(second) - height(second - 0.1)) / 0.1;
+    assert!(speed(3.5) > 10.0, "{} halfway", speed(3.5));
+    assert!(speed(5.0) < 2.0, "{} at the top", speed(5.0));
+}

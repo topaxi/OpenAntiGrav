@@ -90,28 +90,36 @@ def write(b, art, nodes, mesh_nodes, push):
         nodes[sun_node]["rotation"] = list(art.sun_rotation)
     out = []
     for anim in art.animations:
-        samplers, channels = [], []
+        written = entry(anim)
         for ch in anim.channels:
             node = sun_node if ch.target == "sun" else mesh_nodes[ch.target]
-            times = list(ch.times)
-            inp = b.add(struct.pack(f"<{len(times)}f", *times), FLOAT, "SCALAR", len(times), 34962)
-            b.accessors[inp]["min"], b.accessors[inp]["max"] = [times[0]], [times[-1]]
-            out_acc = b.floats(ch.values, "VEC4" if ch.path == "rotation" else "VEC3")
-            samplers.append({"input": inp, "output": out_acc, "interpolation": ch.interpolation})
-            channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": ch.path}})
-        out.append(
-            {
-                "name": anim.name,
-                "channels": channels,
-                "samplers": samplers,
-                "extras": {
-                    "oag_loop": anim.repeat,
-                    **({"oag_on": anim.on} if anim.on else {}),
-                    **({"oag_on_value": anim.on_value} if anim.on and anim.on_value is not None else {}),
-                },
-            }
-        )
+            ty = "VEC4" if ch.path == "rotation" else "VEC3"
+            add_channel(b, written, node, ch.path, list(ch.times), ch.values, ty, ch.interpolation)
+        out.append(written)
     return out
+
+
+def entry(anim):
+    """A glTF animation with no channel yet, for an `Animation` or a `Mover`."""
+    return {
+        "name": anim.name,
+        "channels": [],
+        "samplers": [],
+        "extras": {
+            "oag_loop": anim.repeat,
+            **({"oag_on": anim.on} if anim.on else {}),
+            **({"oag_on_value": anim.on_value} if anim.on and anim.on_value is not None else {}),
+        },
+    }
+
+
+def add_channel(b, anim, node, path, times, values, ty, interpolation="LINEAR"):
+    """One channel and its sampler on the glTF animation `anim`."""
+    inp = b.add(struct.pack(f"<{len(times)}f", *times), FLOAT, "SCALAR", len(times), 34962)
+    b.accessors[inp]["min"], b.accessors[inp]["max"] = [times[0]], [times[-1]]
+    out_acc = b.floats(values, ty)
+    anim["samplers"].append({"input": inp, "output": out_acc, "interpolation": interpolation})
+    anim["channels"].append({"sampler": len(anim["samplers"]) - 1, "target": {"node": node, "path": path}})
 
 
 def trs_of(node):
@@ -126,7 +134,8 @@ def trs_of(node):
 
 
 def read(g, target_of):
-    """The document's animations; `target_of(node_index)` is a mesh index, "sun" or None."""
+    """The document's animations; `target_of(node_index)` is a mesh index, "sun",
+    `("collision", n)` or None."""
     out = []
     for a, anim in enumerate(g.doc.get("animations", [])):
         repeat = (anim.get("extras") or {}).get("oag_loop", "loop")
@@ -137,7 +146,7 @@ def read(g, target_of):
             what = f"animation {a} channel {c}"
             target = target_of(ch["target"]["node"])
             if target is None:
-                raise MotionError(f"{what}: only art meshes and the sun move")
+                raise MotionError(f"{what}: only art, the sun, and collision tagged floor or wall move")
             path = ch["target"]["path"]
             if path not in PATHS:
                 raise MotionError(f"{what}: path {path!r} is not read")

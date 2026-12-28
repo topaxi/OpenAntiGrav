@@ -2,6 +2,7 @@
 //! `settings.toml` and a port's own.
 
 mod ai;
+pub mod notices;
 mod race;
 
 pub use ai::Ai;

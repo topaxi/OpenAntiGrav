@@ -56,7 +56,7 @@ impl NodeAnims {
     pub fn sample_started(
         model: &Model,
         seconds: f32,
-        started: &dyn Fn(oag_mesh::mesh::Start) -> Option<f32>,
+        started: &dyn Fn(oag_mesh::mesh::Cue) -> Option<f32>,
     ) -> Self {
         let mut out = Self::default();
         for (slot, matrix) in model
@@ -78,7 +78,7 @@ impl NodeAnims {
     pub fn head_started(
         model: &Model,
         seconds: f32,
-        started: &dyn Fn(oag_mesh::mesh::Start) -> Option<f32>,
+        started: &dyn Fn(oag_mesh::mesh::Cue) -> Option<f32>,
     ) -> Vec<[f32; 16]> {
         let live = model
             .anim_nodes

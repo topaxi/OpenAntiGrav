@@ -13,7 +13,7 @@ use oag_ui::{menu, strings};
 use oag_ui_screens::marquee;
 
 use crate::app::hints;
-use crate::app::menu_stage::{Backdrop, MenuStage, menu_playhead};
+use crate::app::menu_stage::{Backdrop, MenuStage};
 use crate::app::run_context::Origin;
 use crate::app::stage::{Stage, StageKind};
 use crate::app::window::monitor_names;
@@ -170,7 +170,7 @@ impl Session {
         // frames. See `VideoFormat::of_feed`.
         //
         // **The playhead is carried over the front end's shoulder, not built
-        // fresh.** See `menu_playhead`: coming out of the boot sequence there is
+        // fresh.** See `Player::carried_loop`: coming out of the boot sequence there is
         // already one running, and rebuilding it at frame zero is what made the
         // picture jump back to the start of the loop the instant START was
         // pressed. The feed is only restarted when there is nothing to carry -
@@ -256,7 +256,7 @@ impl Session {
         // the START press. Seeding the planes here closes it, and `shown` is
         // seeded to match so the draw list names the frame that is really in
         // them. **Back from a race carries it too**, with the playhead, so the
-        // loop goes on from the frame it showed (`menu_playhead`).
+        // loop goes on from the frame it showed (`Player::carried_loop`).
         let seed = self.next_backdrop_picture();
         if let Some(held) = &seed {
             renderer.upload_frame(&self.gpu.queue, &held.picture)?;
@@ -348,7 +348,7 @@ impl Session {
             frontend_glow: shell.title.campaign.frontend_glow.is_some(),
             styled,
             backdrop: shape.map(|shape| Backdrop {
-                player: menu_playhead(carried, frames, shape.frame_rate),
+                player: oag_ui::frontend::Player::carried_loop(carried, frames, shape.frame_rate),
                 rect: shape.rect,
                 depth: shape.depth,
                 shown: seeded,

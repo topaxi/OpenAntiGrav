@@ -732,7 +732,7 @@ pub fn run(
                     }
                     None => None,
                 };
-                // The live screens' lists: locked circuits and teams are absent.
+                // Open circuits and teams only: a still draws no locked circuit.
                 let (tracks, teams) = crate::unlock::picker_lists(
                     kind,
                     archives.as_mut(),

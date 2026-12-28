@@ -55,6 +55,7 @@ impl Bvh {
 
     /// Calls `f` with the index of every triangle whose box overlaps `query`, in no
     /// particular order. The nodes lie in the order of the walk, which so needs no stack.
+    #[inline]
     pub(super) fn visit(&self, query: &Aabb, mut f: impl FnMut(u32)) {
         let mut index = 0;
         while let Some(node) = self.nodes.get(index) {

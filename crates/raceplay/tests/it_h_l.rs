@@ -75,6 +75,7 @@ mod leach_pool_ground_truth;
 mod leach_tube_ground_truth;
 mod lifecycle_events_ground_truth;
 mod livery_ground_truth;
+mod lock_lines_ground_truth;
 mod lock_sight_ground_truth;
 mod loop_floor_trace;
 

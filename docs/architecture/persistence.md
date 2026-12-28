@@ -586,7 +586,11 @@ after about 2 s it exits regardless. The 3DS files after its main loop ends (HOM
 joins the writer before exit.
 
 **Checked on emulators only** (PPSSPP and Azahar): two saves in a row, and a main file cut at
-100 bytes restored on the next start. On PPSSPP the exit path was run by the program calling its
+100 bytes restored on the next start. On PPSSPP the program was also ended inside a settings save
+(`savecut`, `docs/ui/save-notice.md`) with the second copy cut at 100 bytes, the main file cut
+at 100 bytes and the main file cut to nothing: each next start loaded a whole file (the old value
+in the first case, the new one in the other two). Records go through the same `copies::save`; a
+cut in a records save was not run on an emulator. On PPSSPP the exit path was run by the program calling its
 own callback, so the real HOME button and the callback's registration are untried. The real
 consoles, the 3DS's HOME and power button, and a full card are unverified.
 

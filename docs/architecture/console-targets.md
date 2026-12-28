@@ -107,6 +107,12 @@ desktop, the eye snaps on a respawn only when the simulation counts a jump.
 Not shared with the consoles: the flights a transit seat or the demo camera flies, and the lift a
 Quake wave gives the camera.
 
+## Collision that moves
+
+Only a track file has it, so a console leaves `oag-raceplay`'s `moving-parts` off: the moving half
+of a collision world and the check for one are then not compiled
+([moving-collision.md](../physics/moving-collision.md)).
+
 ## The toolchain and the skip
 
 `-Z build-std` needs a nightly with `rust-src`. The recipe uses the one

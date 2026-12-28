@@ -131,12 +131,15 @@ mod landed;
 mod leach_ball_draw;
 mod leach_beam;
 mod lineage_bars;
+mod live_choices;
 mod load;
 mod local_seat_fx;
 mod lock;
 mod message_cue;
 mod mode_override;
 mod models;
+#[cfg(feature = "moving-parts")]
+mod movers;
 mod multiplayer_time_trial;
 mod near_law;
 mod original_weapon_use;
@@ -375,6 +378,7 @@ fn setup(handling: Handling) -> SimSetup {
     // build its own `None` rather than assume this one is it.
     let course = Course::from_track(&ai, None);
     SimSetup {
+        movers: Default::default(),
         foreign: None,
         mode: Mode::TimeTrial,
         eliminator_kill_target: None,

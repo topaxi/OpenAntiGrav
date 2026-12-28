@@ -22,7 +22,8 @@ const WINDOW: usize = 120;
 const ROWS: &[(&str, &str)] = &[
     ("glass", "GLASS"),
     ("advert card", "ADVERT CARDS"),
-    ("led wall", "BIG SCREEN"),
+    ("portal view", "PORTAL"),
+    ("led wall", "PORTAL"),
     ("psys distort", "DISTORT"),
     ("psys soft", "SOFT PARTICLES"),
     ("shadow map", "SHADOW MAP"),
