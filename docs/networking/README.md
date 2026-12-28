@@ -1249,7 +1249,7 @@ what each title offers and what is refused: [cross-play.md](../gameplay/cross-pl
 A row whose only difference is race mods this machine lacks, or has another version of, can be chosen
 ([ADR-0118](../architecture/adr/0118-a-lan-host-sends-its-race-mods.md)). The joiner connects, asks for
 their whole-mod hashes and is offered each with its size; the question **GET THE HOST'S MODS?** names them
-and opens on NO. NO returns to the list with nothing sent or written. YES takes each in 128 KiB chunks
+and opens on NO. NO returns to the list with nothing sent or written, and so does BACK by the pad, Escape, the system Back or a right click. YES takes each in 128 KiB chunks
 (`oag_net::mod_share`), a thread of the joiner's doing the receiving and the checking, then says hello on
 the same link. A received mod is held in memory and goes with the connection and the race: nothing is
 written to disk, so another race asks and downloads again
