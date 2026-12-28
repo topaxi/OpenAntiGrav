@@ -5,7 +5,8 @@
 #
 # `just` calls it as `-cu LINE RECIPE [ARGS...]` (`set positional-arguments`). A test recipe
 # is not noted: its failure is the test run's own to end. A recipe that is a script of its
-# own (`#!`) never comes through here.
+# own (`#!`) never comes through here. A line with just's `-` prefix would be noted although
+# it may fail: `just check-gate-run` refuses one in a gate recipe.
 sh "$@"
 rc=$?
 case "${3:-}" in

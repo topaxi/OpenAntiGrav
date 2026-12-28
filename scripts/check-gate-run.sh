@@ -28,6 +28,31 @@ for gate in ("gate-affected", "check"):
     if extra:
         sys.exit(f"check-gate-run: gate-early runs what {gate} does not: {extra}")
 ' || exit 1
+# A recipe line with the `-` prefix may fail for `just`, but not for scripts/gate-shell.sh,
+# so no gate recipe may hold one. A recipe that is a script of its own is not read by line.
+may_fail='
+import json, sys
+recipes = json.load(sys.stdin)["recipes"]
+reached, todo = set(), sys.argv[1:]
+while todo:
+    name = todo.pop()
+    if name not in reached:
+        reached.add(name)
+        todo += [d["recipe"] for d in recipes[name]["dependencies"]]
+found = sorted(
+    name for name in reached if not recipes[name]["shebang"]
+    for line in recipes[name]["body"]
+    if line and isinstance(line[0], str) and line[0].lstrip().startswith(("-", "@-"))
+)
+if found:
+    sys.exit(f"check-gate-run: a line that may fail (`-`) ends a gate run: {found}")
+'
+just --dump --dump-format json | python3 -I -c "$may_fail" gate-affected check gate-early || exit 1
+mkdir "$tmp/may-fail"
+printf 'gate: inner\ninner:\n    @echo before\n    -false\n' >"$tmp/may-fail/justfile"
+just --justfile "$tmp/may-fail/justfile" --dump --dump-format json \
+    | python3 -I -c "$may_fail" gate 2>/dev/null \
+    && { echo "check-gate-run: a line that may fail was let through" >&2; exit 1; }
 trap 'rm -rf "$tmp"; kill $(jobs -p) 2>/dev/null' EXIT
 real_just=$(command -v just)
 mkdir "$tmp/bin"
