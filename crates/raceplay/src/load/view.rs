@@ -1424,6 +1424,16 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     if own_surfaces {
         water::attach_reflection(&mut loaded, options, &track);
     }
+    if vex_geometry {
+        loaded.view.scenery_fx.falls = water::falls(
+            &mut loaded.track_model,
+            options.water,
+            title,
+            &track,
+            loaded.visibility.as_mut(),
+            &mut loaded.report,
+        );
+    }
     caustic::attach(
         &mut loaded,
         &mut archives,

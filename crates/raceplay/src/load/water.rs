@@ -47,6 +47,31 @@ pub(super) fn apply(
     }
 }
 
+/// Under `enhanced`, takes the circuit's waterfalls out of `track_model` for the falls pass.
+/// Called after [`reflection`], so the mirrored circuit keeps them.
+pub(super) fn falls(
+    track_model: &mut Model,
+    law: Water,
+    title: &oag_title::Title,
+    track: &str,
+    visibility: Option<&mut crate::visibility::TrackVisibility>,
+    report: &mut Vec<String>,
+) -> Option<Box<mesh::vex_falls::Falls>> {
+    if law != Water::Enhanced {
+        return None;
+    }
+    let mut falls = mesh::vex_falls::take(track_model, title.water.falls_of(track)?)?;
+    if let Some(visibility) = visibility {
+        falls.adopt_sections(visibility.sections_mut());
+    }
+    report.push(format!(
+        "{track}: enhanced waterfalls, {} draw(s), {} vertex(es)",
+        falls.sheets.len(),
+        falls.vertices.len()
+    ));
+    Some(Box::new(falls))
+}
+
 /// The law a track file's water is drawn with: this engine's own water, unless the player's
 /// setting is `off`. A track of ours has no original water for `original` to mean, and none of
 /// another title's surfaces for a borrowed law.

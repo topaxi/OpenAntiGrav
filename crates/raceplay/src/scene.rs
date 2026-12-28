@@ -7,6 +7,7 @@
 
 use super::*;
 use log::{debug, warn};
+use sky_dome::SkyDome;
 
 mod absorb_overlay;
 mod absorb_shell;
@@ -22,6 +23,7 @@ mod craft_cull;
 mod detonator_look;
 mod draw_ids;
 pub(crate) mod early;
+mod falls;
 mod frame;
 mod frame_plan;
 mod ghost;
@@ -40,6 +42,7 @@ mod record;
 #[cfg(test)]
 mod recorder_tests;
 mod shockwaves;
+mod sky_dome;
 mod wake;
 #[cfg(test)]
 pub(crate) use record::{TRACK_STAGES, TrackStage, track_blended};
@@ -70,7 +73,7 @@ pub use frame::ViewSettings;
 use frame::{depth_texture, msaa_color_texture, transient_saves_memory};
 use motion::Attachments;
 pub(super) use scratch::Scratch;
-pub use viewports::{Encoding, Gpu, Placement, WindowEffects};
+pub use viewports::{Build, Encoding, Gpu, Placement, WindowEffects};
 
 /// Counts of the frame's camera-independent work, one each per frame that
 /// did it: a split screen's first view does it and later views must not.
@@ -346,6 +349,8 @@ pub struct Scene {
     sun_flare: std::cell::RefCell<Option<oag_fx_render::sun_flare::Pipeline>>,
     /// The wakes of 2048's own craft, where the race lays any ([`Self::attach_wakes`]).
     wakes: std::cell::RefCell<Option<oag_fx_render::exhaust::wake::Pipeline>>,
+    /// `enhanced` water's waterfalls, where the circuit has any ([`Self::attach_falls`]).
+    falls: std::cell::RefCell<Option<oag_fx_render::falls::Pipeline>>,
     /// The effects a track file places, where it does ([`Self::attach_bursts`]).
     bursts: std::cell::RefCell<Option<oag_fx_render::psys::soft::Pipeline>>,
     /// The LeachBeam's own ribbon, `None` on an undecoded texture - see `beam`.
@@ -1451,6 +1456,7 @@ impl Scene {
             lens_flare: std::cell::RefCell::new(None),
             sun_flare: std::cell::RefCell::new(None),
             wakes: std::cell::RefCell::new(None),
+            falls: std::cell::RefCell::new(None),
             bursts: std::cell::RefCell::new(None),
             beam,
             ribbons,
@@ -1488,12 +1494,4 @@ impl Scene {
         scene.share_uniform_blocks(device);
         Ok(scene)
     }
-}
-
-/// HD's Zone sky dome's per-frame state - see [`Scene::sky_dome`].
-#[derive(Debug)]
-struct SkyDome {
-    store: oag_display::scene_store::SceneStore,
-    /// The `(horizon, zenith)` pair the dome's vertices hold.
-    written: std::cell::Cell<Option<([f32; 3], [f32; 3])>>,
 }

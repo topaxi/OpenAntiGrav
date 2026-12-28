@@ -499,6 +499,114 @@ fn a_circuit_with_no_listed_sea_is_untouched() {
     assert!(!vex_water::is_tagged(&loaded.track_model));
 }
 
+/// The draws of each of `model`'s three lists, as the file names of their textures.
+fn drawn(model: &Model) -> [Vec<String>; 3] {
+    [
+        &model.draws,
+        &model.alpha_tested_draws,
+        &model.transparent_draws,
+    ]
+    .map(|list| {
+        let mut labels: Vec<String> = list
+            .iter()
+            .map(|d| stem(d.texture.and_then(|t| model.textures[t].as_ref())))
+            .collect();
+        labels.sort();
+        labels
+    })
+}
+
+fn stem(texture: Option<&std::sync::Arc<oag_mesh::mesh::ModelTexture>>) -> String {
+    let label = texture.map_or("", |t| t.label.as_str());
+    let file = label.rsplit(['\\', '/']).next().unwrap_or(label);
+    file.split('.').next().unwrap_or(file).to_ascii_lowercase()
+}
+
+/// `enhanced` builds falls on the circuit's listed textures alone: `original` and `off` build
+/// none and keep every draw, and what leaves the model under `enhanced` binds a listed name.
+/// `jets` says whether the circuit's falls are pipes' or walls' and seas'.
+fn check_falls(image: &str, class: &str, track: &str, title: &oag_title::Title, jets: bool) {
+    let names: Vec<String> = title
+        .water
+        .falls_of(track)
+        .expect("the circuit lists its falls")
+        .iter()
+        .map(|n| n.to_ascii_lowercase())
+        .collect();
+    let Some(original) = load(image, class, track, Water::Original) else {
+        return;
+    };
+    let off = load(image, class, track, Water::Off).expect("loaded above");
+    let enhanced = load(image, class, track, Water::Enhanced).expect("loaded above");
+    for (law, loaded) in [("original", &original), ("off", &off)] {
+        assert!(loaded.view.scenery_fx.falls.is_none(), "{track}: {law}");
+        assert_eq!(
+            drawn(&loaded.track_model),
+            drawn(&original.track_model),
+            "{track}: {law} keeps every draw"
+        );
+    }
+    let falls = enhanced
+        .view
+        .scenery_fx
+        .falls
+        .as_deref()
+        .expect("the circuit's falls are taken");
+    for sheet in &falls.sheets {
+        let name = stem(Some(&sheet.texture));
+        assert!(names.contains(&name), "{track}: a sheet of {name}");
+    }
+    for (before, after) in drawn(&original.track_model)
+        .into_iter()
+        .zip(drawn(&enhanced.track_model))
+    {
+        let mut left = after;
+        for label in before {
+            match left.iter().position(|l| *l == label) {
+                Some(at) => {
+                    left.swap_remove(at);
+                }
+                None => assert!(names.contains(&label), "{track}: {label} left the model"),
+            }
+        }
+        assert!(left.is_empty(), "{track}: draws appeared: {left:?}");
+    }
+    let tubes = falls
+        .vertices
+        .iter()
+        .any(|v| v.kind == oag_mesh::mesh::vex_falls::pipe::TUBE);
+    assert_eq!(tubes, jets, "{track}: jets");
+    assert!(falls.vertices.iter().all(|v| {
+        v.position
+            .iter()
+            .chain(&v.normal)
+            .chain(&v.frame)
+            .chain(&v.span)
+            .all(|x| x.is_finite())
+    }));
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn fort_gale_s_falls_are_built_under_enhanced_alone() {
+    let track = r"Data\Environments\14_Track\track.vex";
+    check_falls(PULSE, "VENOM", track, oag_pulse::TITLE, false);
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-ps2-eu.chd"]
+fn the_ps2_pressing_builds_fort_gale_s_falls() {
+    let track = r"Data\Environments\14_Track\track.vex";
+    check_falls("pulse-ps2-eu.chd", "VENOM", track, oag_pulse::TITLE, false);
+}
+
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn blue_ridge_s_pipes_are_built_as_jets() {
+    let track = r"Data\Environments\07_Blue_Ridge\track.vex";
+    check_falls(PURE, "VECTOR", track, oag_pure::TITLE, true);
+}
+
 /// What each listed surface's authored texture-offset track makes of its waves: the world
 /// velocity (`x`, `z`, units a second) per circuit and texture, `None` where the surface has no
 /// steady track (`docs/rendering/water.md`, "Enhanced: the water flows"). A river runs one way
