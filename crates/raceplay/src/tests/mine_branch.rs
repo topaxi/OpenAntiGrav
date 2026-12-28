@@ -116,7 +116,6 @@ fn a_forked_circuit_lays_mines_on_its_branch() {
 
 /// **Omega's placer walks the fork the same way** (`FUN_012a2300`, selectors at `0x012a2613`,
 /// `0x012a2691`, `0x012a2976`), and its re-shipped HD circuits with a split get branch mines.
-/// Omega's `zone_3` decodes to no triangles, so it is not among them.
 #[test]
 #[ignore = "needs data/images/omega-ps4-eu.pkg"]
 fn an_omega_forked_circuit_lays_mines_on_its_branch() {
@@ -126,6 +125,7 @@ fn an_omega_forked_circuit_lays_mines_on_its_branch() {
     for track in [
         r"Data\Environments\05_ubermall\track.vex",
         r"Data\Environments\15_anulpha_pass\track.vex",
+        r"Data\Environments\zone_3\track.vex",
     ] {
         let loaded = crate::load(&crate::Options {
             source: image.display().to_string(),

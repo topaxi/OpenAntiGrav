@@ -379,7 +379,26 @@ impl App {
             {
                 // The server's race: its AI, its seats, its start. No split.
                 let title = self.race_title.map_or("", |title| title.name);
-                net.join(&mut race_stage.race, title)?;
+                // Drawn before Ready, as the menus' build thread does: the first frame
+                // compiles for tens of seconds on a cold shader cache.
+                let extent = framebuffer.extent();
+                let drawn = crate::app::race_build::draw_first_frame(
+                    race_stage,
+                    &gpu,
+                    crate::app::race_stage::WarmUp {
+                        target: framebuffer.view(),
+                        target_size: framebuffer.allocation(),
+                        viewport: (0.0, 0.0, extent.0 as f32, extent.1 as f32),
+                        squeeze: 1.0,
+                        fov: self.settings.graphics.fov,
+                        cull: self.settings.graphics.frustum_culling,
+                        pvs_cull: self
+                            .pvs_culling
+                            .unwrap_or(self.settings.graphics.pvs_culling),
+                        anim_seconds: self.anim_seconds,
+                    },
+                );
+                net.join(&mut race_stage.race, title, drawn)?;
             } else if let Stage::Race(race_stage) = &mut staged {
                 let players = self.players;
                 // `--windows` / `--window-seats`: the people are dealt across windows, each cut

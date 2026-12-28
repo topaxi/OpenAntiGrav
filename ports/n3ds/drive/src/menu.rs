@@ -99,6 +99,7 @@ pub fn tree(
     definition.adapt_to_host(title, &support);
     definition.drop_unavailable_hud_style(title);
     definition.drop_unavailable_chase_camera(title);
+    definition.relabel_from_disc(strings);
     Ok(definition)
 }
 

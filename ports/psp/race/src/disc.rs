@@ -16,6 +16,7 @@ use oag_raceplay::craft_light::CraftLight;
 use oag_vex::vex;
 use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
 
+use crate::bands::Bands;
 use crate::scene::Weight;
 use crate::{camera, gu, lighting};
 
@@ -95,6 +96,9 @@ impl Far {
     }
 }
 
+/// A solid pad's first [`Piece::order`].
+const PADS: u8 = 2;
+
 /// Every section, and what is in none.
 pub const EVERYWHERE: u64 = u64::MAX;
 
@@ -129,7 +133,7 @@ struct Piece {
     card: bool,
     /// The airbrake flap it is part of, `0` the left one and `1` the right.
     flap: Option<u8>,
-    /// Opaque, then cut out, then blended; within one, by the mesh's layer.
+    /// Opaque, then cut out, then the pads, then blended; within one, by the mesh's layer.
     order: (u8, u32),
     /// The weapon pad it is part of, by its place among the file's, and where its
     /// vertices keep their colour.
@@ -162,6 +166,8 @@ struct Bounds {
     /// The animated node it hangs on, [`Bounds::STILL`] for none.
     node: u16,
     weapon_pad: bool,
+    /// Drawn after the circuit's shadows: a pad, or blended.
+    over: bool,
 }
 
 impl Bounds {
@@ -224,6 +230,8 @@ pub struct Circuit {
     pad_pieces: Vec<usize>,
     /// Whether the race hands weapons out, which is when its weapon pads are drawn.
     pads_shown: bool,
+    /// The circuit's own shadows, on a title that draws them.
+    bands: Bands,
     /// Each texture transform now: scale, then offset.
     uv: Vec<([f32; 2], [f32; 2])>,
 }
@@ -242,6 +250,13 @@ const LEVEL_NAMES: [MipmapLevel; 8] = [
     MipmapLevel::Level6,
     MipmapLevel::Level7,
 ];
+
+/// The visibility section of a node `governed` by one, as a bit; every bit for a node in none.
+fn section_bits(governed: Option<u8>, pvs: &oag_vex::pvs::TrackPvs) -> u64 {
+    governed
+        .filter(|&id| pvs.declares(id))
+        .map_or(u64::MAX, |id| 1 << id)
+}
 
 impl Circuit {
     /// Nothing, to let a loaded one's memory go.
@@ -272,7 +287,22 @@ impl Circuit {
             uv: Vec::new(),
             pad_pieces: Vec::new(),
             pads_shown: false,
+            bands: Bands::default(),
         }
+    }
+
+    /// Cuts the circuit's own shadows out of `data`, the file this circuit was read from,
+    /// and says what became of it.
+    pub fn lay_bands(&mut self, data: &[u8]) -> Result<std::string::String, std::string::String> {
+        let nodes = vex::nodes(data).map_err(|e| e.to_string())?;
+        let pvs = oag_vex::pvs::TrackPvs::from_nodes(data, &nodes).map_err(|e| e.to_string())?;
+        let governing =
+            oag_vex::pvs::governing_sections(data, &nodes).map_err(|e| e.to_string())?;
+        let (bands, said) = Bands::load(data, |node| {
+            section_bits(governing.get(node).copied().flatten(), &pvs)
+        });
+        self.bands = bands;
+        Ok(said)
     }
 
     /// Writes `rgba` over every vertex colour, for a model drawn in one tint.
@@ -398,6 +428,7 @@ impl Circuit {
                 // No file has as many nodes as `STILL`.
                 node: piece.node.map_or(Bounds::STILL, |node| node as u16),
                 weapon_pad: piece.pad.is_some(),
+                over: piece.order.0 >= PADS,
             });
             self.near.push(Near {
                 piece: at,
@@ -546,12 +577,8 @@ impl Circuit {
             let place = seat.map_or(place, |(hinge, _)| hinge * place);
             let transforms = vex::mesh_tex_transforms(payload);
             // A pad stands outside the visibility partition, as on the desktop.
-            let sections = governing
-                .get(index)
-                .copied()
-                .flatten()
-                .filter(|&id| !is_pad && pvs.declares(id))
-                .map_or(u64::MAX, |id| 1 << id);
+            let governed = governing.get(index).copied().flatten().filter(|_| !is_pad);
+            let sections = section_bits(governed, &pvs);
             let grown = place
                 .x_axis
                 .truncate()
@@ -645,11 +672,14 @@ impl Circuit {
                         flap: brake.map(|(side, _)| side as u8),
                         culled: batch.is_culled(),
                         writes_depth: !is_sky && blend == pack::Blend::Opaque,
+                        // The pads follow the solid scenery, so the circuit's shadows can
+                        // be drawn between the two.
                         order: (
                             match (blend, batch.is_alpha_tested()) {
+                                (pack::Blend::Opaque, _) if is_pad => PADS,
                                 (pack::Blend::Opaque, false) => 0,
                                 (pack::Blend::Opaque, true) => 1,
-                                _ => 2,
+                                _ => PADS + 1,
                             },
                             layer,
                         ),
@@ -699,6 +729,7 @@ impl Circuit {
             uv: Vec::new(),
             pad_pieces,
             pads_shown: false,
+            bands: Bands::default(),
         };
         circuit.animate(0.0, EVERYWHERE);
         Ok(circuit)
@@ -966,7 +997,13 @@ impl Circuit {
     ) {
         self.look(in_sight);
         let mut bound = None;
+        let mut shaded = false;
         for (at, bounds) in self.bounds.iter().enumerate() {
+            if bounds.over && !shaded {
+                shaded = true;
+                weight.dark += self.bands.draw(screen, view, tan, in_sight);
+                bound = None;
+            }
             if bounds.weapon_pad && !self.pads_shown {
                 continue;
             }
@@ -996,6 +1033,9 @@ impl Circuit {
             }
             // SAFETY: a list `record` wrote, which lives as long as `self`.
             unsafe { screen.call(self.lists.as_ptr().add(list as usize)) };
+        }
+        if !shaded {
+            weight.dark += self.bands.draw(screen, view, tan, in_sight);
         }
     }
 

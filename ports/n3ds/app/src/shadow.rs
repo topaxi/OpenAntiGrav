@@ -62,7 +62,9 @@ impl Shadows {
         self.count = self.vertices.len() as u32;
     }
 
-    /// Over the opaque road, in world space: blended, depth tested, depth not written.
+    /// Over the opaque road, in world space: blended, depth not written, and depth tested
+    /// [`oag_mesh::craft_shadow::DEPTH_PULL`] nearer (`docs/rendering/shadows.md`, "The drawn
+    /// road stands above the collision floor").
     pub fn draw(&self, screen: &mut gpu::Gpu) {
         if self.count == 0 {
             return;
@@ -75,6 +77,15 @@ impl Shadows {
         };
         screen.material(&material, false, false);
         screen.texture(None);
-        screen.draw(&self.buffers[self.next], 0, &self.indices, 0, self.count, None);
+        screen.pulled(true);
+        screen.draw(
+            &self.buffers[self.next],
+            0,
+            &self.indices,
+            0,
+            self.count,
+            None,
+        );
+        screen.pulled(false);
     }
 }

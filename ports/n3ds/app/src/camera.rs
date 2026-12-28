@@ -10,8 +10,8 @@ use oag_console_pack::PathPoint;
 
 /// The vertical field of view and the depth range. **Chosen**, for the picture only.
 pub const FOV_Y: f32 = 1.05;
-const NEAR: f32 = 1.0;
-const FAR: f32 = 4000.0;
+pub(crate) const NEAR: f32 = 1.0;
+pub(crate) const FAR: f32 = 4000.0;
 /// The top screen's width over its height.
 const ASPECT: f32 = 400.0 / 240.0;
 

@@ -683,6 +683,57 @@ impl Gpu {
         unsafe { sys::sceGuCallList(list.cast()) };
     }
 
+    /// Sets up [`Gpu::shade`]: black at `alpha` over what is drawn, depth tested, depth not
+    /// written, and fogless like the road under it.
+    pub fn begin_shade(&mut self, alpha: u8) {
+        // SAFETY: state calls inside a frame.
+        unsafe {
+            sys::sceGuDisable(GuState::Texture2D);
+            sys::sceGuDisable(GuState::AlphaTest);
+            sys::sceGuEnable(GuState::Blend);
+            sys::sceGuBlendFunc(
+                BlendOp::Add,
+                BlendFactor::SrcAlpha,
+                BlendFactor::OneMinusSrcAlpha,
+                0,
+                0,
+            );
+            sys::sceGuDepthMask(1);
+            sys::sceGuColor(u32::from(alpha) << 24);
+        }
+    }
+
+    /// `count` points of 16-bit positions that `place` puts in the world, three a triangle.
+    ///
+    /// # Safety
+    ///
+    /// `points` holds `count` of them, written back, and stays unchanged until the GE has drawn
+    /// the list. [`Gpu::begin_shade`] has run.
+    pub unsafe fn shade(&mut self, place: Mat4, points: *const [i16; 3], count: u32, culled: bool) {
+        // SAFETY: the caller's.
+        unsafe {
+            if culled {
+                sys::sceGuEnable(GuState::CullFace);
+            } else {
+                sys::sceGuDisable(GuState::CullFace);
+            }
+            sys::sceGuSetMatrix(MatrixMode::Model, &matrix(place));
+            sys::sceGuDrawArray(
+                GuPrimitive::Triangles,
+                VertexType::VERTEX_16BIT | VertexType::TRANSFORM_3D,
+                count as i32,
+                core::ptr::null(),
+                points.cast(),
+            );
+        }
+    }
+
+    /// Ends what [`Gpu::begin_shade`] set up.
+    pub fn end_shade(&mut self) {
+        // SAFETY: a state call inside a frame.
+        unsafe { sys::sceGuDepthMask(0) };
+    }
+
     /// Untextured world-space triangles, three points each, blended over what is drawn:
     /// depth tested, depth not written. Colours have red in the low byte.
     pub fn overlay_triangles(&mut self, points: impl ExactSizeIterator<Item = (u32, [f32; 3])>) {

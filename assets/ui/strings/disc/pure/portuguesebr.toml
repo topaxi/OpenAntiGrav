@@ -101,7 +101,7 @@ h_0855387f = { text = "Cartão", human = false }
 Championship = { text = "Ascensão", human = false }
 h_77029e8d = { text = "Escolha de classe", human = false }
 h_7b47b1f3 = { text = "Clássico", human = false }
-h_cd86acc3 = { text = "Fechar", human = false }
+h_cd86acc3 = { text = "Perto", human = false }
 h_1c5f792f = { text = "Gerenciador de comunicações", human = false }
 h_a183c9ef = { text = "Confirmar", human = false }
 h_5670abd2 = { text = "Confirmar exclusão", human = false }

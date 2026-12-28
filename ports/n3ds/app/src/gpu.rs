@@ -7,6 +7,9 @@ use std::mem::MaybeUninit;
 
 use citro3d_sys as c3d;
 use oag_console_pack as pack;
+use oag_mesh::craft_shadow::DEPTH_PULL;
+
+use crate::camera;
 
 mod overlap;
 use overlap::Overlap;
@@ -314,6 +317,7 @@ pub struct Gpu {
     matrix_at: i32,
     shift_at: i32,
     uvmap_at: i32,
+    pull_at: i32,
     /// Our own frames, once `overlapped` has taken the GPU over from citro3d's.
     overlap: Option<Overlap>,
     /// The benchmark's: targets of 16 bits of colour and of depth, made on first use, and
@@ -399,6 +403,11 @@ impl Gpu {
                     name.as_ptr(),
                 ));
             }
+            let name = CString::new("pull").ok()?;
+            let pull_at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
+                program.vertexShader,
+                name.as_ptr(),
+            ));
             let name = CString::new("uvmap").ok()?;
             let uvmap_at = i32::from(ctru_sys::shaderInstanceGetUniformLocation(
                 program.vertexShader,
@@ -410,6 +419,7 @@ impl Gpu {
                 matrix_at,
                 shift_at,
                 uvmap_at,
+                pull_at,
                 light_at,
                 env_at,
                 overlap: None,
@@ -621,6 +631,24 @@ impl Gpu {
         // SAFETY: a uniform write inside a frame.
         unsafe {
             c3d::C3D_FVUnifSet(ctru_sys::GPU_VERTEX_SHADER, self.uvmap_at, su, sv, u, v);
+        }
+    }
+
+    /// Whether the draws from here on are depth-tested nearer the eye than they stand, as
+    /// the craft shadows are.
+    pub fn pulled(&mut self, on: bool) {
+        let units = if on { DEPTH_PULL } else { 0.0 };
+        let constant = camera::NEAR * camera::FAR / (camera::NEAR - camera::FAR);
+        // SAFETY: a uniform write inside a frame.
+        unsafe {
+            c3d::C3D_FVUnifSet(
+                ctru_sys::GPU_VERTEX_SHADER,
+                self.pull_at,
+                units,
+                constant,
+                0.5,
+                0.0,
+            );
         }
     }
 

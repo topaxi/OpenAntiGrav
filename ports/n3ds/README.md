@@ -364,6 +364,24 @@ The picture may not change with it: `cargo run --release -p n3ds-check --bin hud
 the plain way, each draw by itself and the glow texel by texel, and stops at the first corner,
 page or colour that differs. It also lays out the pause list and the result table.
 
+## Seen on the console alone
+
+Some builds start on a real New 3DS with an empty upper screen: only the clear colour, race
+display included, with the usual draws and triangles counted and the GPU's time per picture down
+by more than half. Azahar draws every picture of the same builds.
+
+The cause is not established. Two builds showed it, one with the craft shadows' depth pull behind
+a shader bool and one from before the pull existed, so the bool is not the cause. The older build
+came up empty in five starts of five, each right after a build that drew, and had drawn earlier
+the same day after another build. That points at something a program leaves in the GPU for the
+next one, which is not proven. The build with the pull outside a bool drew in four starts of four.
+
+So a change to `app/shaders/` or to what the port sends the GPU at its start is not done until
+pictures of several starts have been taken on a real console, after different programs. A GPU
+time that falls by far more than the change explains is an empty picture until one shows
+otherwise. The GPU's registers are not to be read back with `GSPGPU_ReadHWRegs` over their whole
+range: a build that did froze the console.
+
 ## The GPU benchmark
 
 A test build whose RomFS has a `figures` file (ticks a pass, default one lap) flies the same race
