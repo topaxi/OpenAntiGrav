@@ -129,7 +129,8 @@ change was not seen. `PRERACE.WAD`, which `oag-wad` refuses, is a PS2 voice bank
 every entry of `Data.wad`, `FE.wad` and `FEData.wad` (2468 textures, whole pictures and rows) gave
 no match, and the raw bytes of all 82 files match in the two `BOOT.BIN` only. `BOOT.BIN` is a
 plain ELF on both pressings, `EBOOT.BIN` is encrypted. We read its palette and texels at offset
-2638352 (EU) or 2664976 (USA), 2112 bytes, and use them only when their CRC-32 matches
+2638352 (EU), 2664976 (USA, disc version 2.00) or 2639440 (USA, disc version 1.04), 2112 bytes, and
+use them only when their CRC-32 matches
 ([ADR-0136](../architecture/adr/0136-pictures-inside-a-program-are-read-from-the-players-disc.md)).
 
 ## The consoles
@@ -146,7 +147,9 @@ settings and records files are the two sources. Both keep two sealed copies
 ([persistence.md](../architecture/persistence.md), "A port's records file"), so a full card or a
 cut write leaves a whole file to load.
 
-Checked on PPSSPP and Azahar only. The real consoles are untried.
+Checked on PPSSPP and Azahar, and on a PSP-3000 (2026-12-28): a write held back for 6 s cost the
+race no step, and a write made to fail after the race asked its question on the menu. The icon
+itself was not caught in a picture there, and the real 3DS is untried.
 
 ## Testing a slow or failing save
 
