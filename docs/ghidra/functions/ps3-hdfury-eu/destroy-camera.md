@@ -171,6 +171,13 @@ reads; no live read on any of these.
 `hd_and_its_heirs_cut_to_a_latched_station_with_exact_rates`). HD's second writer
 (the function at `0x000cfe58`) stores the same finder's answer; its caller is unread.
 
+**Seen on our own frames** (headless time trial, `--autopilot --seed 1`, `--force-wreck T:0`, 90
+ticks on; the race state hash is the same before and after): HD Talon's Junction at `T = 1700`,
+2048's DLC Talon's Junction at `T = 2300` (nearest aim shows only the inside of a pipe), Omega Tech
+De Ra at `T = 800` and `1100` (nearest aim shows only scenery). 2048's own circuits author no
+`Camera` node, so there the change shows on the DLC's HD circuits only. Not compared with any of
+the three originals.
+
 ## Wired
 
 **2026-11-23 (`destroy-cameras-wire`).** `oag_title::destroyed::DestroyCamera` carries each title's law as data (`HD`, `VITA`, `OMEGA`, Pulse's `PULSE`); `oag_mesh::camera::destroy` has the station view's substeps, the hold view and `orbit`; `oag_raceplay::destroy_camera` runs the camera clock, the latch and the cut. Zone's orbit is `ZoneEnd::orbit_camera`.
