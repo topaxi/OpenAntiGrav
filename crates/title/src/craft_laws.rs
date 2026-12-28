@@ -123,6 +123,11 @@ pub struct CraftLaws {
     /// these two code literals, Wipeout HD's (`oag_physics::CameraLean`). `None`: Pulse's
     /// compiled-in gains (`oag_physics::CameraLean::PULSE`).
     pub tilt_camera_lean: Option<Sourced<TiltCameraLean>>,
+    /// The cockpit camera rolls by the lean times this literal, in place of the team's
+    /// `<InternalCamera headtilt>`: Wipeout HD's `0.5`, the same in Omega's and 2048's code
+    /// (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The tilt is applied twice, and the
+    /// look-around offset"). `None`: the file's own attribute.
+    pub cockpit_lean_tilt: Option<Sourced<f32>>,
 }
 
 /// Where Omega's craft update and integrator part from Pulse's and Wipeout HD's as read

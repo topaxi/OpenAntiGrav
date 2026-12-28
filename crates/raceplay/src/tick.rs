@@ -536,6 +536,14 @@ impl Race {
         // left mid-explosion for the lap counter to read. See
         // `crate::eliminator`.
         self.tick_destroyed_craft();
+        // Before the camera cuts, and on a quiet tick too: a replayed tick drives past
+        // stations as well.
+        #[cfg(feature = "view")]
+        {
+            let player = self.core.player_slot();
+            let aims = self.view.destroy_camera.aims();
+            self.core.sim.latch_camera_stations(player, aims);
+        }
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.advance_craft_flashes(&self.core);

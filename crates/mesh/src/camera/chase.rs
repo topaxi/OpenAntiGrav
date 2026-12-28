@@ -106,13 +106,15 @@
 //! which is why the agreement above is not evidence *for* it - the capture never
 //! reaches the branch.
 
+use crate::camera::pull_in::{PullIn, Sweep};
 use oag_core::math::{Mat4, Vec3, Vec4, camera};
 use oag_display::display::ChaseCamera;
 use oag_race::chase_rig::{
     ChaseParams, Target, aim_point, look_at_point, scaled_about, spring_anchor,
 };
 
-/// The external camera. Its only state is where the sprung eye currently is.
+/// The external camera: where the sprung eye is, and once [`Chase::advance_original`] has flown
+/// it how far from the craft it was last let out.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Chase {
     /// The sprung point, **before** `pos_height` is added.
@@ -123,6 +125,18 @@ pub struct Chase {
     /// into the spring on the next tick and re-introduce exactly the behaviour
     /// this reproduces away from.
     sprung: Vec3,
+    /// What [`Self::advance_original`] left; `None` under our own camera.
+    pulled: Option<Pulled>,
+}
+
+/// The original's last word on the rig's eye this frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Pulled {
+    pull: PullIn,
+    /// How far the craft was moved after the rig was posed on it.
+    pushed: Vec3,
+    /// Which lift the rig was posed with.
+    lift: ChaseCamera,
 }
 
 impl Chase {
@@ -134,6 +148,7 @@ impl Chase {
     pub fn snapped(target: Target, params: &ChaseParams) -> Self {
         Self {
             sprung: spring_anchor(target, params),
+            pulled: None,
         }
     }
 
@@ -145,23 +160,39 @@ impl Chase {
     /// because this type does not hold the target that would let it do so.
     #[must_use]
     pub fn at(sprung: Vec3) -> Self {
-        Self { sprung }
+        Self {
+            sprung,
+            pulled: None,
+        }
     }
 
-    /// Where the camera actually is: the sprung point, plus the rigid
+    /// Where the rig puts the eye: the sprung point, plus the rigid
     /// `pos_height` lift along the ship's up, shrunk toward the craft by
-    /// [`ChaseParams::craft_scale`] - the original's last two lines, in order.
+    /// [`ChaseParams::craft_scale`] - the original's last two lines, in order. The original's
+    /// pull-in is left out; [`Self::eye_with`] has it.
     #[must_use]
     pub fn eye(&self, target: Target, params: &ChaseParams) -> Vec3 {
-        self.eye_with(target, params, ChaseCamera::OpenAntiGrav)
+        self.rig_eye(target, params, ChaseCamera::OpenAntiGrav)
     }
 
-    /// [`Self::eye`] under either camera. **[`ChaseCamera::Original`] is the far block's law
-    /// only**: the lift is scaled by the world height of the craft's up axis, so pass it for
+    /// Where the camera is, lifted as `camera` asks and pulled in where
+    /// [`Self::advance_original`] flew it. **[`ChaseCamera::Original`]'s lift is the far block's
+    /// law only**: scaled by the world height of the craft's up axis, so pass it for
     /// `<ExternalCameraFar>` and nothing else (`camera.md`, "The far block's lift follows the
-    /// world height of the craft's up axis").
+    /// world height of the craft's up axis"). A pulled eye keeps the lift it was flown with.
     #[must_use]
     pub fn eye_with(&self, target: Target, params: &ChaseParams, camera: ChaseCamera) -> Vec3 {
+        match self.pulled {
+            Some(Pulled { pull, pushed, lift }) => {
+                let rig = self.rig_eye(posed_before(target, pushed), params, lift);
+                pull.eye(target.position, rig)
+            }
+            None => self.rig_eye(target, params, camera),
+        }
+    }
+
+    /// Where the rig alone puts the eye, before [`PullIn`].
+    fn rig_eye(&self, target: Target, params: &ChaseParams, camera: ChaseCamera) -> Vec3 {
         let lift = match camera {
             ChaseCamera::OpenAntiGrav => params.pos_height,
             ChaseCamera::Original => target.up.y * params.pos_height,
@@ -200,6 +231,52 @@ impl Chase {
     /// Pure enough to test without a window or a GPU: the only state is the
     /// sprung point.
     pub fn advance(&mut self, target: Target, params: &ChaseParams, dt: f32) {
+        self.pulled = None;
+        self.spring(target, params, dt);
+    }
+
+    /// The eye comes out of the cockpit view close to the craft, for [`Self::advance_original`]
+    /// to ease out from (`camera.md`, "The pull-in").
+    pub fn open_from_cockpit(&mut self, lift: ChaseCamera) {
+        self.pulled = Some(Pulled {
+            pull: PullIn::from_cockpit(),
+            pushed: Vec3::ZERO,
+            lift,
+        });
+    }
+
+    /// Drops the pull-in, for a camera that no longer flies [`Self::advance_original`].
+    pub fn release_pull(&mut self) {
+        self.pulled = None;
+    }
+
+    /// [`Self::advance`] in the original's order, for [`ChaseCamera::Original`]: the rig is posed
+    /// on the craft as its own step left it, lifted as `lift` asks, the collision cage then moves the craft by
+    /// `pushed`, and the eye is let out from where the craft ended up
+    /// (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The pull-in"). `target` is the craft
+    /// after the push; `met` answers what the sweep behind it runs into, a point and its normal.
+    pub fn advance_original(
+        &mut self,
+        target: Target,
+        pushed: Vec3,
+        params: &ChaseParams,
+        dt: f32,
+        lift: ChaseCamera,
+        met: impl FnOnce(&Sweep) -> Option<(Vec3, Vec3)>,
+    ) {
+        let posed = posed_before(target, pushed);
+        self.spring(posed, params, dt);
+        let rig = self.rig_eye(posed, params, lift);
+        let mut pull = self.pulled.map_or_else(
+            || PullIn::settled(target.position, rig),
+            |pulled| pulled.pull,
+        );
+        let sweep = Sweep::new(target.position, rig);
+        pull.advance(&sweep, met(&sweep));
+        self.pulled = Some(Pulled { pull, pushed, lift });
+    }
+
+    fn spring(&mut self, target: Target, params: &ChaseParams, dt: f32) {
         let look_at = aim_point(target, params);
         let anchor = spring_anchor(target, params);
         let error = anchor - self.sprung;
@@ -241,13 +318,30 @@ impl Chase {
     /// the up vector are the same for both, as the original's are.
     #[must_use]
     pub fn view_with(&self, target: Target, params: &ChaseParams, camera: ChaseCamera) -> Mat4 {
-        let eye = self.eye_with(target, params, camera);
-        let aim = look_at_point(target, params);
-        if params.view_sheared {
-            sheared_look_at(eye, aim, target.up)
-        } else {
-            camera::look_at(eye, aim, target.up)
+        if let Some(Pulled { pull, pushed, lift }) = self.pulled {
+            let posed = posed_before(target, pushed);
+            let rig = look_from(self.rig_eye(posed, params, lift), posed, params);
+            return pull.view(target.position, rig);
         }
+        look_from(self.eye_with(target, params, camera), target, params)
+    }
+}
+
+/// `target` before it was `pushed`.
+fn posed_before(target: Target, pushed: Vec3) -> Target {
+    Target {
+        position: target.position - pushed,
+        ..target
+    }
+}
+
+/// The view from `eye` at `target`'s rigid look-at point.
+fn look_from(eye: Vec3, target: Target, params: &ChaseParams) -> Mat4 {
+    let aim = look_at_point(target, params);
+    if params.view_sheared {
+        sheared_look_at(eye, aim, target.up)
+    } else {
+        camera::look_at(eye, aim, target.up)
     }
 }
 
