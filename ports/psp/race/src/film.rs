@@ -4,8 +4,9 @@
 //! The main thread allocates everything, takes the pictures and draws them; the film thread
 //! allocates nothing and makes every call into the video firmware, from the module's load to
 //! its unload, so that none of them can hold a page. A thread that stops beating is left
-//! behind with what it holds, and the menu keeps the still. A picture's buffer is written only while neither the newest one, the one
-//! the list being built samples, nor the one the queued list samples.
+//! behind with what it holds, and the menu keeps the still. A picture's buffer is written only
+//! while it is neither the newest one, the one the list being built samples, nor the one the
+//! queued list samples.
 
 use alloc::alloc::{Layout, alloc, dealloc};
 use alloc::boxed::Box;

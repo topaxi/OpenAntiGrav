@@ -108,6 +108,10 @@ python3 -I check-memory.py --program target/mipsel-sony-psp/release/psp-race.EBO
 ```
 
 A circuit's figure depends on the races before it, so another `quick.txt` gives other figures.
+A `load` figure is a peak several threads take part in: `07_Track`'s is 20,941,056 or 20,700,416 B
+from one build, by their timing alone, and its row holds the lower one. A third race loads with a
+higher peak than the same race alone (19,213,312 against 20,344,320 B free on `16_Track`) and
+keeps 0.34 MB of it.
 The last line says how far each circuit's program and race are from what a game gets on a
 PSP-1000 (25,165,824 B): the program, plus what was free at the start, less the lowest free. It
 fails nothing. The figures are the emulator's, not a console's.

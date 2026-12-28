@@ -4,8 +4,8 @@
 //!
 //! Its own file rather than a `#[cfg(test)]` block at the end of `app.rs`, and
 //! `app/tests.rs` rather than the `crates/game/tests/` beside it: an integration
-//! test sees only the library's public items, and `pose_from_trace`,
-//! `parse_progress` are private to `oag_game::app`. This is
+//! test sees only the library's public items, and `parse_progress` is private to
+//! `oag_game::app`. This is
 //! `crates/physics/src/airbrake.rs`'s arrangement - `#[cfg(test)] mod tests;` and
 //! a `tests.rs` in the module's own directory. See `scripts/check-file-size.py`,
 //! the rule as a gate.
