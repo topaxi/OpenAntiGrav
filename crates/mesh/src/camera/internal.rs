@@ -136,6 +136,15 @@ impl AimBob {
         self.offset += target.up * (self.swing.dot(target.up) * -0.04);
     }
 
+    /// [`Self::advance`] over `ticks` at once, of which only the last is known: the ones between
+    /// spring back undisturbed and the last takes the whole change of velocity.
+    pub fn advance_over(&mut self, ticks: u64, target: Target, velocity: Vec3, dt: f32) {
+        for _ in 1..ticks {
+            self.advance(target, self.velocity, dt);
+        }
+        self.advance(target, velocity, dt);
+    }
+
     /// What the aim point is moved by.
     #[must_use]
     pub fn offset(&self) -> Vec3 {

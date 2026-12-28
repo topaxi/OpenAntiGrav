@@ -863,3 +863,40 @@ fn the_aim_bob_is_even_between_two_ticks() {
         assert!(uneven < stride.length() * 0.05, "{aims:?}");
     }
 }
+
+/// Ticks a network client never drew are stepped over: the bob comes out near where drawing each
+/// would have put it, not at rest. One outlived by the gap is at rest.
+#[test]
+fn ticks_nobody_drew_do_not_put_the_aim_bob_to_rest() {
+    use oag_display::display::{CameraView, ChaseCamera};
+
+    let bob_after = |undrawn: usize, draw_all: bool| {
+        let mut race = crate::tests::race_with_a_grid();
+        race.set_camera_view(CameraView::Internal);
+        race.set_chase_camera(ChaseCamera::Original);
+        for _ in 0..3 {
+            race.tick(&PlayerInputs::none());
+        }
+        let body = &mut race.core.sim.world.ships[0].physics.body;
+        body.linear_velocity += body.up() * 60.0;
+        for _ in 0..3 {
+            race.tick(&PlayerInputs::none());
+        }
+        for _ in 0..undrawn {
+            if draw_all {
+                race.tick(&PlayerInputs::none());
+            } else {
+                race.tick_sim_only(&PlayerInputs::none());
+            }
+        }
+        race.tick(&PlayerInputs::none());
+        race.view.rig.bob_offset()
+    };
+    let (drawn, skipped) = (bob_after(4, true), bob_after(4, false));
+    assert!(drawn.length() > 0.1, "{drawn}");
+    assert!(
+        (drawn - skipped).length() < drawn.length() * 0.1,
+        "{drawn} against {skipped}"
+    );
+    assert_eq!(bob_after(80, false), Vec3::ZERO);
+}

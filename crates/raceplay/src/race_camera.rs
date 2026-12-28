@@ -158,9 +158,14 @@ struct FollowedBob {
     placements: u32,
 }
 
+/// The most ticks a bob is stepped over at once, a second: it has died away by then.
+const BOB_OUTLIVES: u64 = 60;
+
 impl FollowedBob {
-    /// One tick of `slot`'s craft. A craft put back on the track, another craft and a race put
-    /// back to another tick start at rest: none of them was pushed there.
+    /// `slot`'s craft, up to the tick it is at. A craft put back on the track, another craft and a
+    /// race put back to an earlier tick start at rest: none of them was pushed there. A network
+    /// client behind the server skips ticks (`docs/networking/README.md`), and those are stepped
+    /// over: a bob at rest in the middle of a turn jerks the picture.
     fn advance(&mut self, core: &SimRace, slot: usize, target: Target) {
         let (tick, placements) = (core.sim.world.tick, core.sim.placements_of(slot));
         let same = self.slot == slot && self.placements == placements;
@@ -168,8 +173,9 @@ impl FollowedBob {
             return;
         }
         let velocity = core.sim.world.ships[slot].physics.body.linear_velocity;
-        if same && self.tick + 1 == tick {
-            self.bob.advance(target, velocity, core.sim.dt);
+        let ticks = tick.checked_sub(self.tick);
+        if let Some(ticks) = ticks.filter(|ticks| same && *ticks <= BOB_OUTLIVES) {
+            self.bob.advance_over(ticks, target, velocity, core.sim.dt);
         } else {
             self.bob = internal::AimBob::at(velocity);
         }
