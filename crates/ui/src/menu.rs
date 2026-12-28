@@ -127,7 +127,10 @@ pub fn hud_style_choices(
     if title.hud.skins.is_empty() {
         return Vec::new();
     }
-    let off = strings.get("OAG_DISPLAY_HUD_STYLE_OFF").unwrap_or("OFF");
+    let off = value_words::word(strings, "off").unwrap_or_else(|| {
+        let own = strings.get("OAG_DISPLAY_HUD_STYLE_OFF");
+        own.unwrap_or("OFF").to_string()
+    });
     title
         .hud
         .skins
@@ -872,6 +875,7 @@ impl Menu {
     /// leave a seeded row silently showing whatever happened to be first, and
     /// the first nudge of it would persist that as the player's choice.
     pub fn supply(&mut self, source: ValueSource, values: &[Choice]) -> usize {
+        let values = &value_words::supplied(&self.definition.words, source, values);
         let mut filled = 0;
         self.unhide(source);
         for page in &mut self.definition.pages {
@@ -1317,6 +1321,7 @@ pub use jump::Spot;
 pub mod nav;
 mod pin;
 mod unavailable;
+pub mod value_words;
 pub use pin::{Pin, Shows};
 mod layers;
 pub mod music_list;

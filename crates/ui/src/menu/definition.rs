@@ -53,6 +53,8 @@ pub struct Definition {
     /// `settings` names. The MODS page's SETTINGS row opens it
     /// ([`super::Action::OpenModSettings`]), so it needs no row of its own to be reached.
     pub mod_settings: BTreeMap<String, String>,
+    /// The loading language's value words, for lists supplied after the parse.
+    pub words: BTreeMap<String, String>,
 }
 
 /// What went wrong loading a definition.
@@ -372,6 +374,7 @@ impl Definition {
             id: file.root.clone(),
         })?;
 
+        let words = super::value_words::translated(strings);
         let mut pages = Vec::with_capacity(file.pages.len());
         for page in &file.pages {
             let mut entries = Vec::with_capacity(page.entries.len());
@@ -410,6 +413,7 @@ impl Definition {
             pages,
             root,
             mod_settings: BTreeMap::new(),
+            words,
         };
         if let Some((page, row, of)) = unknown_query_of(&definition.pages) {
             return Err(Error::BadEntry {
@@ -833,7 +837,10 @@ fn resolve(
             Ok(Entry::Choice {
                 label,
                 setting: setting.clone(),
-                values: entry.values.iter().map(Choice::plain).collect(),
+                values: super::value_words::worded(
+                    &super::value_words::translated(strings),
+                    &entry.values.iter().map(Choice::plain).collect::<Vec<_>>(),
+                ),
                 source,
                 query,
                 default: entry.default.clone(),
