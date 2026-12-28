@@ -5,7 +5,7 @@
 use oag_core::math::{Mat4, Vec3};
 use oag_gameplay::{InputSnapshot, PlayerInputs};
 use oag_mesh::craft_shadow::{
-    Cast, FADE_REACH, HullScratch, Placement, hull_corners, hull_triangles_with,
+    Cast, HullScratch, Placement, Pull, hull_corners, hull_triangles_with,
 };
 use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::craft_light::HullRig;
@@ -221,6 +221,9 @@ pub struct Field {
     pub teams: Vec<String>,
     /// Each grid slot's authored shadow hull, where its ship model carries one.
     hulls: Vec<Option<Occluder>>,
+    /// The way every hull's shadow falls on this circuit
+    /// ([`oag_raceplay::craft_shadow::take_locator`]).
+    shadow_axis: Vec3,
     /// The circuit's lights as a craft reads them; `None` where it authors none.
     pub lights: Option<HullRig>,
     /// The disc's HUD for this race.
@@ -327,7 +330,7 @@ impl Field {
         let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
         let mut locators = Vec::with_capacity(teams.len());
-        let hulls = teams
+        let mut hulls: Vec<Option<Occluder>> = teams
             .iter()
             .zip(&slot_hulls)
             .map(|(team, hull)| {
@@ -339,9 +342,15 @@ impl Field {
                 Ok(Occluder::of_model(&model).map(|found| found.0))
             })
             .collect::<Result<_, String>>()?;
+        let mut report = loaded.report;
+        let shadow_axis =
+            oag_raceplay::craft_shadow::take_locator(&mut hulls, &loaded.track_blob, &mut report)
+                .map_or(
+                    Vec3::from_array(oag_pulse::shadow::WORLD_AXIS),
+                    Vec3::from_array,
+                );
         race.set_hull_locators(disc.title, locators);
         let filing = crate::records::Filing::new(disc.title, choice, &circuit);
-        let mut report = loaded.report;
         let lights = HullRig::from_vex(&loaded.track_blob);
         report.push(match &lights {
             Some(rig) => format!(
@@ -386,6 +395,7 @@ impl Field {
             screen_scale: 1.0,
             fov: Default::default(),
             hulls,
+            shadow_axis,
             slot_hulls,
             lights,
             race,
@@ -842,32 +852,22 @@ impl Field {
         Some(choice)
     }
 
-    /// A sphere that holds the shadow of the craft in `slot` wherever the road under it is, for
-    /// a view test: a craft just outside the picture can throw its shadow into it. `hull` is
-    /// the radius of a sphere about the craft that holds its hull.
+    /// [`oag_raceplay::RaceSim::hull_shadow_room`] along this circuit's shadow.
     pub fn shadow_room(&self, slot: usize, hull: f32) -> (Vec3, f32) {
-        let ship = &self.race.core.sim.world.ships[slot];
-        // The deepest road a shadow is drawn on, as `shadow_placements_of` looks for it.
-        let reach = FADE_REACH
-            * oag_physics::hover::target_height(
-                &ship.handling,
-                ship.physics.mag_lock_blend,
-                ship.physics.slowdown_timer,
-            );
-        let [x, y, z] = oag_pulse::shadow::WORLD_AXIS;
-        let slant = (x * x + z * z).sqrt() / y.abs();
-        let body = &ship.physics.body;
-        (
-            body.position - body.up() * (reach * 0.5),
-            hull + reach * 0.5 + slant * (hull + reach),
-        )
+        self.race
+            .core
+            .sim
+            .hull_shadow_room(self.shadow_axis, slot, hull)
     }
 
     /// Appends the shadow of every craft in `drawn` to `out` as triangles, in world space:
-    /// its hull cast along the original's axis and laid on the road, as the desktop's
+    /// its hull cast along the circuit's shadow and laid on the road, as the desktop's
     /// `original` tier. `model` places a slot's hull as it is drawn. Where `fitted` says no,
     /// the polygon stays on the plane under the craft instead of being laid on the road,
     /// which is what nearly all of the time goes on.
+    ///
+    /// The polygons are not yet pulled towards the eye ([`oag_mesh::craft_shadow::Pull`]):
+    /// the caller does it for each picture it draws them in.
     pub fn cast_shadows(
         &self,
         drawn: &[usize],
@@ -890,19 +890,20 @@ impl Field {
         }
     }
 
-    /// [`Self::cast_shadows`] with every polygon on the plane under its craft, each corner
-    /// handed to `corner` with how dark it is, for a renderer with a vertex of its own.
+    /// [`Self::cast_shadows`] with every polygon on the plane under its craft, pulled towards the
+    /// eye and handed to `corner` with how dark it is, for a renderer with a vertex of its own.
     pub fn cast_flat_shadows(
         &self,
         drawn: &[usize],
         model: impl Fn(usize) -> Mat4,
+        pull: Pull,
         scratch: &mut HullScratch,
         mut corner: impl FnMut(Vec3, f32),
     ) {
         for placement in self.shadow_placements(drawn) {
             if let Some(cast) = self.flat_cast(&placement, model(placement.silhouette)) {
                 let darkness = cast.darkness();
-                hull_corners(&cast, scratch, |at| corner(at, darkness));
+                hull_corners(&cast, scratch, |at| corner(pull.at(at), darkness));
             }
         }
     }
@@ -913,7 +914,8 @@ impl Field {
             return Vec::new();
         }
         let sim = &self.race.core.sim;
-        sim.shadow_placements_of(
+        sim.hull_placements_of(
+            self.shadow_axis,
             |slot| sim.world.ships[slot].physics.body,
             // The road under a craft whose shadow is not drawn need not be looked for.
             |slot| !drawn.contains(&slot) || self.race.port_wreck_gone(slot),
@@ -924,7 +926,7 @@ impl Field {
         Some(Cast {
             hull: self.hulls.get(placement.silhouette)?.as_ref()?,
             model,
-            axis: oag_pulse::shadow::WORLD_AXIS.into(),
+            axis: self.shadow_axis,
             contact: placement.contact,
             normal: placement.normal,
             strength: placement.strength,
