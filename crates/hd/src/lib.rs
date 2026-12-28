@@ -107,6 +107,7 @@ pub const TITLE: &Title = &Title {
     online_by_default: true,
     network_tournament: true,
     mounts_pure_dlc: false,
+    pressing_circuits: &[],
     race_pipelines: oag_title::recorded_pipelines!(include_str!("race_pipelines.tsv")),
     foreign_serials: FOREIGN_SERIALS,
     // **A watched order since 2026-09-05.** See `frontend::BOOT`'s provenance

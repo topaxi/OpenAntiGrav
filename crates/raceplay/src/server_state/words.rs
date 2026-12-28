@@ -129,6 +129,17 @@ impl<'a> In<'a> {
         }
     }
 
+    /// The seconds left on a shot or a charge: a number a race can hold, or infinity for a
+    /// charge with no fuse.
+    pub fn fuse(&mut self) -> Result<f32, StateError> {
+        let value = f32::from_bits(self.word()?);
+        if value == f32::INFINITY || (value.is_finite() && value.abs() <= LARGEST) {
+            Ok(value)
+        } else {
+            Err(StateError::Range("fuse"))
+        }
+    }
+
     /// A whole number below `end`.
     pub fn below(&mut self, end: usize, what: &'static str) -> Result<usize, StateError> {
         usize::try_from(self.word()?)

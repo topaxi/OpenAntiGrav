@@ -209,12 +209,17 @@ impl RaceSim {
     /// (Time Trial and Single Race on Talon's Junction), and a wreck
     /// that respawns under the panels, or a Zone session that restarts itself,
     /// would be an invention. See `docs/gameplay/after-the-finish.md`.
+    ///
+    /// With several people one crossing is enough: a person whose craft was destroyed does not
+    /// take the end of the race from those who finished it.
     #[must_use]
     pub fn runs_on_after_the_line(&self) -> bool {
+        let mut people = (0..oag_gameplay::MAX_PLAYERS)
+            .filter(|&slot| self.world.person_flown(slot))
+            .peekable();
         self.finished()
-            && (0..oag_gameplay::MAX_PLAYERS)
-                .filter(|&slot| self.world.person_flown(slot))
-                .all(|slot| self.world.ships[slot].standing.finished())
+            && (people.peek().is_none()
+                || people.any(|slot| self.world.ships[slot].standing.finished()))
     }
 }
 

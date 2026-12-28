@@ -378,9 +378,15 @@ fn write_ship(hasher: &mut StateHasher, ship: &Ship) {
     let oag_ai::weapon_ai::WeaponAi {
         held_ticks,
         wait_ticks,
+        trigger,
     } = weapon_ai;
     hasher.write_u32(*held_ticks);
     hasher.write_u32(*wait_ticks);
+    // Only while a fire holds the use button, which only an opponent whose title's weapon AI
+    // does so ever sets.
+    if *trigger != 0 {
+        hasher.write_u32(u32::from(*trigger));
+    }
     write_standing(hasher, standing);
     // Zero through every scenario the gate runs - none collects a pickup - so
     // this contributes a fixed run of four bytes per ship per tick and nothing
@@ -1122,6 +1128,23 @@ mod tests {
         // `is_some` byte would miss.
         world.ships[0].pickup.weapon = Some(Weapon::Shield);
         assert_ne!(with_rocket, hash_world(&world));
+    }
+
+    /// A held use button is state while it lasts, and a world that never held one hashes as it
+    /// always did (the committed references do not move).
+    #[test]
+    fn an_opponents_held_trigger_moves_the_hash_only_while_it_is_held() {
+        let mut world = World::new(1);
+        let before = hash_world(&world);
+        world.ships[1].weapon_ai.trigger = 0;
+        assert_eq!(before, hash_world(&world));
+        world.ships[1].weapon_ai.hold_trigger();
+        let held = hash_world(&world);
+        assert_ne!(before, held);
+        world.ships[1].weapon_ai.trigger -= 1;
+        assert_ne!(held, hash_world(&world));
+        world.ships[1].weapon_ai.trigger = 0;
+        assert_eq!(before, hash_world(&world));
     }
 
     /// A laid Detonator object is simulation state, and a world that never laid one hashes as it

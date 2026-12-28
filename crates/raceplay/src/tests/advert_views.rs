@@ -185,7 +185,7 @@ fn a_frame_with_a_mod_shader_still_encodes_only_the_cards_it_shows() {
     };
     let race = super::portal_view::race(&[]);
     let scene = scene(&gpu.0, &gpu.1, &race);
-    scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders());
+    scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders(), race.track_surfaces());
     assert!(scene.has_mod_shaders(), "the shader is attached");
     assert_eq!(
         one_view(&gpu, &scene, &race, true),

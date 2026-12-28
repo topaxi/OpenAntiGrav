@@ -173,6 +173,7 @@ fn an_aimed_weapon_with_nothing_in_the_path_opens_the_window_and_keeps_it() {
     let mut ai = WeaponAi {
         held_ticks: 100,
         wait_ticks: 0,
+        ..WeaponAi::default()
     };
     let mut s = situation();
     s.target_in_path = false;
@@ -188,6 +189,7 @@ fn a_target_inside_the_window_gets_the_top_rate_whatever_the_roll() {
     let mut ai = WeaponAi {
         held_ticks: 0,
         wait_ticks: 30,
+        ..WeaponAi::default()
     };
     let s = situation();
     // The fire roll fails and the hold is not met; the window alone fires.
@@ -196,6 +198,7 @@ fn a_target_inside_the_window_gets_the_top_rate_whatever_the_roll() {
     let mut ai = WeaponAi {
         held_ticks: 0,
         wait_ticks: 30,
+        ..WeaponAi::default()
     };
     assert_ne!(ai.decide(&s, 0.1, 1.0, 1.0), Decision::Fire);
 }
@@ -205,13 +208,15 @@ fn the_clocks_count_ticks_and_an_empty_slot_resets_the_hold() {
     let mut ai = WeaponAi {
         held_ticks: 10,
         wait_ticks: 1,
+        ..WeaponAi::default()
     };
     ai.tick(true);
     assert_eq!(
         ai,
         WeaponAi {
             held_ticks: 11,
-            wait_ticks: 0
+            wait_ticks: 0,
+            ..WeaponAi::default()
         }
     );
     ai.tick(false);
@@ -219,7 +224,8 @@ fn the_clocks_count_ticks_and_an_empty_slot_resets_the_hold() {
         ai,
         WeaponAi {
             held_ticks: 0,
-            wait_ticks: 0
+            wait_ticks: 0,
+            ..WeaponAi::default()
         }
     );
 }
@@ -265,6 +271,7 @@ fn a_failed_fire_roll_absorbs_on_the_absorb_roll_after_the_short_hold() {
     let mut ai = WeaponAi {
         held_ticks: ABSORB_HOLD_TICKS,
         wait_ticks: 0,
+        ..WeaponAi::default()
     };
     assert_eq!(ai.decide(&s, 1.0, 1.0, 0.0), Decision::Hold);
     ai.held_ticks += 1;
@@ -315,6 +322,7 @@ fn the_step_scale_halves_fire_absorb_and_the_early_out() {
     let mut ai = WeaponAi {
         held_ticks: 0,
         wait_ticks: 5,
+        ..WeaponAi::default()
     };
     assert_eq!(ai.decide(&s, 0.03, 1.0, 1.0), Decision::Hold);
     s.law.step_scale = 1.0;
@@ -478,4 +486,47 @@ fn a_mine_or_bomb_rolls_on_the_craft_behind_and_the_craft_ahead() {
 fn the_share_of_held_cannon_triggers_is_the_measured_one() {
     let held = (0..7000).filter(|&seed| cannon_trigger_held(seed)).count() as f32 / 7000.0;
     assert!((held - CANNON_HELD_SHARE).abs() < 0.02, "{held}");
+}
+
+#[test]
+fn a_passed_fire_holds_the_use_button_for_seven_tenths_of_a_second_and_decides_nothing_meanwhile() {
+    let mut ai = WeaponAi::default();
+    assert!(!ai.trigger_held());
+    assert!(
+        !ai.skips_for_held_trigger(true),
+        "nothing held, nothing to skip"
+    );
+    ai.hold_trigger();
+    assert!(ai.trigger_held(), "held on the tick of the fire");
+    let mut held = 1;
+    let mut skipped = 0;
+    while ai.skips_for_held_trigger(true) {
+        skipped += 1;
+        if ai.trigger_held() {
+            held += 1;
+        }
+    }
+    assert_eq!(skipped, usize::from(TRIGGER_TICKS));
+    assert_eq!(
+        held,
+        usize::from(TRIGGER_TICKS),
+        "the tick of the fire and the ones after it"
+    );
+    assert!(
+        (f32::from(TRIGGER_TICKS) / 60.0 - 0.7).abs() < 1.0 / 60.0,
+        "the original's 0.7 s"
+    );
+    assert!(!ai.trigger_held());
+}
+
+#[test]
+fn the_use_button_is_let_go_when_the_weapon_has_gone() {
+    let mut ai = WeaponAi::default();
+    ai.hold_trigger();
+    assert!(ai.skips_for_held_trigger(true));
+    assert!(ai.trigger_held());
+    // The pass that finds the slot empty lets go, and makes no decision either.
+    assert!(ai.skips_for_held_trigger(false));
+    assert!(!ai.trigger_held());
+    assert!(!ai.skips_for_held_trigger(true));
 }

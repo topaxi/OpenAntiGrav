@@ -18,10 +18,10 @@ use naga::{Block, Function, Handle, Module, Statement, TypeInner};
 const MAX_ARRAY_BYTES: u64 = 64 * 1024;
 
 /// The bindings the host declares, all of `@group(0)`.
-const HOST_BINDINGS: std::ops::RangeInclusive<u32> = 0..=3;
+const HOST_BINDINGS: std::ops::RangeInclusive<u32> = 0..=4;
 
 /// The host's entry points: a mod's would be unreachable.
-const HOST_ENTRY_POINTS: usize = 5;
+const HOST_ENTRY_POINTS: usize = 7;
 
 /// The most work one call of a function may be ([`work`]). The heaviest shader shipped
 /// (`oag.slipstream`'s tunnel) is under a sixteenth of it.

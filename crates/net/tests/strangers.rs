@@ -716,7 +716,10 @@ fn a_seats_reliable_messages_are_read_a_few_a_pass() {
     });
     host.poll();
     for _ in 0..100 {
-        mine.send_control(&Control::Ready { fingerprint: 0 });
+        mine.send_control(&Control::Ready {
+            fingerprint: 0,
+            follows: false,
+        });
     }
     // Every one of these is a mismatched start state, refused: the first pass may reach
     // only a few of them.

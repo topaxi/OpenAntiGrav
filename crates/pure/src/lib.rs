@@ -66,6 +66,7 @@ pub const TITLE: &Title = &Title {
     online_by_default: true,
     network_tournament: false,
     mounts_pure_dlc: true,
+    pressing_circuits: &pressings::CIRCUITS,
     race_pipelines: oag_title::recorded_pipelines!(include_str!("race_pipelines.tsv")),
     foreign_serials: FOREIGN_SERIALS,
     front_end: Some(FRONT_END),
@@ -628,6 +629,7 @@ pub mod hud;
 pub mod loading;
 pub mod main_menu;
 pub mod pause_menu;
+mod pressings;
 pub mod prompts;
 pub mod race;
 pub mod save_icon;
@@ -1023,6 +1025,7 @@ mod tests {
         let fire = TITLE.weapons.opponent_fire;
         assert_eq!(fire.origin, oag_title::Origin::Measured);
         assert_eq!(fire.value, oag_title::weapons::OpponentFire::PULSE);
+        assert!(!fire.value.cannon_held_by_decision);
     }
 
     /// The deny-list rules out, never in - the same asymmetry `oag_pulse`'s has.

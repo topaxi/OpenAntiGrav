@@ -178,7 +178,7 @@ fn bare_scene(gpu: &Gpu, race: &Race) -> Scene {
 
 fn scene_for(gpu: &Gpu, race: &Race) -> Scene {
     let scene = bare_scene(gpu, race);
-    scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders());
+    scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders(), race.track_surfaces());
     scene
 }
 
@@ -402,6 +402,17 @@ fn a_guest_asking_for_no_view_costs_no_extra_scene() {
     let scene = scene_for(&gpu, &race);
     assert_eq!(frames(&gpu, &scene, &mut race, 5), 0);
     assert!(!scene.has_portal_target(), "no target either");
+}
+
+#[test]
+fn with_mod_shaders_off_no_view_is_drawn_and_it_comes_back() {
+    let Some(gpu) = test_gpu() else { return };
+    let mut race = race(&[portal_view(0, pair(), ViewUpdate::Continuous, 0)]);
+    let scene = scene_for(&gpu, &race);
+    race.set_mod_shaders(false);
+    assert_eq!(frames(&gpu, &scene, &mut race, 3), 0);
+    race.set_mod_shaders(true);
+    assert_eq!(frames(&gpu, &scene, &mut race, 3), 3);
 }
 
 #[test]
@@ -665,7 +676,7 @@ fn chunked_scene(gpu: &Gpu, race: &Race, track: Model, sees: &[usize]) -> Scene 
         None,
         None,
     );
-    scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders());
+    scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders(), race.track_surfaces());
     let cell = race.core.sim.world.ships[0]
         .physics
         .body

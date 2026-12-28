@@ -115,6 +115,30 @@ impl RaceSim {
         hasher.finish()
     }
 
+    /// A fingerprint of what the simulation reads of the circuit: its collision, spline, lap
+    /// course and pads, each through its `Debug` text, which spells a float exactly. Two copies
+    /// of one circuit that agree here race alike; a client whose copy differs from the server's
+    /// follows the server's state (`docs/networking/online-lobby.md`, "Two pressings of a disc").
+    ///
+    /// Walks the whole circuit, so a caller takes it once, when the race is loaded.
+    #[must_use]
+    pub fn circuit_hash(&self) -> u64 {
+        use std::fmt::Write as _;
+        let mut text = HashText(oag_core::hash::StateHasher::new());
+        // The colliders, not the whole `CollisionWorld`: its broadphase is built by the first
+        // query, so its text depends on whether one has run.
+        let _ = write!(
+            text,
+            "{:?}{:?}{:?}{:?}{:?}",
+            self.collision.colliders(),
+            self.spline,
+            self.course,
+            self.speedup_pads,
+            self.weapon_pads,
+        );
+        text.0.finish()
+    }
+
     /// One 64-bit fingerprint of everything this race carries from tick to tick.
     ///
     /// [`oag_gameplay::hash::hash_world`] plus the pad state, which lives here
@@ -274,6 +298,18 @@ impl RaceSim {
         self.extensions.hash_into(&mut hasher);
 
         hasher.finish()
+    }
+}
+
+/// Feeds formatted text to a hasher without building the string.
+struct HashText(oag_core::hash::StateHasher);
+
+impl std::fmt::Write for HashText {
+    fn write_str(&mut self, text: &str) -> std::fmt::Result {
+        for byte in text.bytes() {
+            self.0.write_u8(byte);
+        }
+        Ok(())
     }
 }
 

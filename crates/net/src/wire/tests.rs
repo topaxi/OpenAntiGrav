@@ -58,6 +58,8 @@ fn every_control_message_round_trips() {
             seat: 1,
             params: params(),
             fingerprint: 0x0123_4567_89AB_CDEF,
+            circuit: 8,
+            rules: 9,
         },
         Control::Reject {
             reason: "full".into(),
@@ -65,7 +67,10 @@ fn every_control_message_round_trips() {
         Control::LacksContent {
             family: "hd-fury".into(),
         },
-        Control::Ready { fingerprint: 7 },
+        Control::Ready {
+            fingerprint: 7,
+            follows: true,
+        },
         Control::Start { lead_ticks: 6 },
         Control::Resend { from: 4000 },
         Control::Ticks(Confirmed {
@@ -115,6 +120,8 @@ fn a_fury_race_message_reaches_the_clients_options_with_its_target() {
                 ..params()
             },
             fingerprint: 7,
+            circuit: 8,
+            rules: 9,
         };
         let Ok(Control::Welcome { params, .. }) = Control::decode(&sent.encode()) else {
             panic!("not a welcome");
@@ -123,7 +130,9 @@ fn a_fury_race_message_reaches_the_clients_options_with_its_target() {
             Control::Welcome {
                 seat: 1,
                 params: params.clone(),
-                fingerprint: 7
+                fingerprint: 7,
+                circuit: 8,
+                rules: 9,
             },
             sent
         );
@@ -182,6 +191,8 @@ fn a_fury_race_message_reaches_the_clients_options_with_its_target() {
                 ..params()
             },
             fingerprint: 1,
+            circuit: 8,
+            rules: 9,
         };
         let Ok(Control::Welcome { params, .. }) = Control::decode(&message.encode()) else {
             panic!("not a welcome");
@@ -403,6 +414,8 @@ fn a_skin_that_is_no_folder_name_is_read_as_none() {
         seat: 0,
         params: sent,
         fingerprint: 1,
+        circuit: 8,
+        rules: 9,
     };
     let Ok(Control::Welcome { params: read, .. }) = Control::decode(&welcome.encode()) else {
         panic!("an over-long list is read, not refused");
@@ -424,6 +437,8 @@ fn noise_and_damaged_messages_are_refused_without_a_panic() {
             seat: 1,
             params: params.clone(),
             fingerprint: 7,
+            circuit: 8,
+            rules: 9,
         }
         .encode(),
         Control::Ticks(Confirmed {

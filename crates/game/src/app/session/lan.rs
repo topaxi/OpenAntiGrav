@@ -299,7 +299,12 @@ impl Session {
                 options.mode.name()
             );
         }
-        let mut params = lan_params(&title, &options, self.scheme, seed());
+        let mut params = lan_params(
+            &title,
+            &options,
+            self.scheme,
+            crate::race_seed::for_launch(None),
+        );
         if self.host_aids.laps > 0 {
             params.laps = self.host_aids.laps;
         }
@@ -972,14 +977,6 @@ impl Session {
 enum Rows {
     Seats(Vec<String>),
     Hosts(Vec<Found>),
-}
-
-/// A seed for the race, from the clock: it is outside the simulation, which only ever
-/// sees it as a number the host chose. **Chosen.**
-fn seed() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(1, |since| since.as_nanos() as u64 & 0xFFFF_FFFF)
 }
 
 /// The race a LAN host offers, from the pages' options: the title's own name (what a joiner's

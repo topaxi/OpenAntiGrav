@@ -355,12 +355,53 @@ carried!(RaceState {
     mode, laps_target,
     zone, zone_target, zone_timer, zone_dirty, lap_dirty, laps_cleared, perfect_laps,
 });
-carried!(Projectile {
-    kind, position, velocity, surface, owner, lifetime, age, target, bounces, launch_speed_kmh,
-    charge, effect,
-} keeps {
-    orientation,
-});
+/// Its fields one by one, not [`carried!`]: a charge laid with no fuse has an infinite
+/// `lifetime` (`oag_weapons::projectile::mine::NO_FUSE`), which no other number may.
+impl Carried for Projectile {
+    fn put(&self, out: &mut Out) {
+        let Self {
+            kind,
+            position,
+            velocity,
+            surface,
+            owner,
+            lifetime,
+            age,
+            target,
+            bounces,
+            launch_speed_kmh,
+            charge,
+            effect,
+            orientation: _,
+        } = self;
+        kind.put(out);
+        position.put(out);
+        velocity.put(out);
+        surface.put(out);
+        owner.put(out);
+        lifetime.put(out);
+        age.put(out);
+        target.put(out);
+        bounces.put(out);
+        launch_speed_kmh.put(out);
+        charge.put(out);
+        effect.put(out);
+    }
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+        self.kind.read(from)?;
+        self.position.read(from)?;
+        self.velocity.read(from)?;
+        self.surface.read(from)?;
+        self.owner.read(from)?;
+        self.lifetime = from.fuse()?;
+        self.age.read(from)?;
+        self.target.read(from)?;
+        self.bounces.read(from)?;
+        self.launch_speed_kmh.read(from)?;
+        self.charge.read(from)?;
+        self.effect.read(from)
+    }
+}
 carried!(Wave { owner, progress, direction, damage, slowdown_time, hit, age, fronts } keeps {});
 carried!(Fronts { lead, second } keeps {});
 carried!(Cursor { path, node, past } keeps {});
@@ -672,6 +713,24 @@ mod tests {
         assert_eq!(ours.state_hash(), hash);
         ours.world.tick += 1;
         assert!(ours.adopt_server_state(&state).is_err());
+    }
+
+    /// Pure's Bomb is laid with no fuse, an infinity no other number of a state may be.
+    #[test]
+    fn a_state_with_a_charge_that_has_no_fuse_is_taken() {
+        let mut ours = sim();
+        let laid = ours.world.projectiles.lay(
+            oag_tables::weapons::Weapon::Bomb,
+            oag_core::math::Vec3::ZERO,
+            0,
+            oag_weapons::projectile::mine::NO_FUSE,
+            oag_core::math::Quat::IDENTITY,
+        );
+        assert!(laid);
+        let state = ours.server_state();
+        let hash = ours.state_hash();
+        assert_eq!(ours.adopt_server_state(&state), Ok(()));
+        assert_eq!(ours.state_hash(), hash);
     }
 
     /// The bytes are a stranger's: whatever they hold, they are taken as a state in range or

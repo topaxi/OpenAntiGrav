@@ -33,8 +33,10 @@
 //! # The Cannon
 //!
 //! A decision to fire reaches a request bit nothing dispatches. The Cannon fires
-//! while the controls' held byte is non-zero, which nothing writes for an AI craft
-//! either: [`cannon_trigger_held`]. The absorb half of the decision works on it as on
+//! while the controls' held byte is non-zero. On Pulse nothing writes that byte for an AI
+//! craft: [`cannon_trigger_held`]. Omega's weapon AI writes it itself, holding it for
+//! [`TRIGGER_TICKS`] after a passed fire ([`Law::cannon_held_by_decision`],
+//! [`WeaponAi::hold_trigger`]). The absorb half of the decision works on the Cannon as on
 //! any other forward weapon.
 //!
 //! # The Shield
@@ -136,6 +138,12 @@ pub const HEAP_WORD_FIRE_STEP: i32 = 2;
 /// words' values, which follow the boot path, and are not ported.
 pub const HEAP_WORDS_FROM_SLOT: usize = 3;
 
+/// How long a passed fire holds the use button, ticks: the original's `0.7` s
+/// (`docs/ghidra/functions/ps4-omega-eu/opponent-cannon.md`). The pass that clears it is the
+/// forty-third or forty-second by the original's accumulated `f32` clock, so one tick of a
+/// burst, **chosen, not measured**.
+pub const TRIGGER_TICKS: u8 = 42;
+
 /// The share of opponents whose Cannon trigger reads held for a whole race.
 ///
 /// The controls record's fire-held byte (`+0x16`) is heap the game never writes for an AI
@@ -192,6 +200,9 @@ pub struct WeaponAi {
     /// Ticks left on the window an aimed weapon armed when its roll found no
     /// target (`+0x54`); `0` when none is open.
     pub wait_ticks: u32,
+    /// Ticks the use button stays held after a passed fire, `0` when it is up
+    /// ([`Law::cannon_held_by_decision`]).
+    pub trigger: u8,
 }
 
 /// A weapon's two `useAgainst*` multipliers, out of `WeaponAIstats.xml`.
@@ -250,6 +261,10 @@ pub struct Law {
     /// The first slot whose weapon-AI object reads `+0x44` and `+0x4c`
     /// non-zero ([`Situation::heap_words`]); every slot from here on does.
     pub heap_words_from_slot: usize,
+    /// The weapon AI holds the use button itself after a fire, and a Cannon fires off it:
+    /// [`WeaponAi::hold_trigger`]. Where it does not, the held byte is the one nothing writes
+    /// ([`cannon_trigger_held`]) (`docs/ghidra/functions/ps4-omega-eu/opponent-cannon.md`).
+    pub cannon_held_by_decision: bool,
 }
 
 impl Law {
@@ -260,6 +275,7 @@ impl Law {
         eliminator: EliminatorTerms::Pulse,
         use_scale: 1.0,
         heap_words_from_slot: HEAP_WORDS_FROM_SLOT,
+        cannon_held_by_decision: false,
     };
 
     /// Whether `slot`'s weapon-AI object reads its two heap words non-zero.
@@ -427,6 +443,28 @@ impl Situation {
 }
 
 impl WeaponAi {
+    /// Presses the use button for [`TRIGGER_TICKS`]: the weapon AI's fire exit sets the press
+    /// and the held byte together.
+    pub fn hold_trigger(&mut self) {
+        self.trigger = TRIGGER_TICKS;
+    }
+
+    /// Whether the use button is held this tick.
+    #[must_use]
+    pub fn trigger_held(&self) -> bool {
+        self.trigger > 0
+    }
+
+    /// The head of a pass while the button is held: counts it down, lets it go when the weapon
+    /// has gone, and says whether this pass makes no decision. Call it after [`Self::tick`].
+    pub fn skips_for_held_trigger(&mut self, holding: bool) -> bool {
+        if self.trigger == 0 {
+            return false;
+        }
+        self.trigger = if holding { self.trigger - 1 } else { 0 };
+        true
+    }
+
     /// Advances both clocks one tick; call it every tick, holding or not. The
     /// wait counts down first, as `+0x54` does at the top of `WeaponAi_Update`;
     /// an empty slot resets the held count.

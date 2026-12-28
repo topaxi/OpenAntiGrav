@@ -288,6 +288,50 @@ fn an_effect_naming_a_shader_lands_on_its_list_when_fired() {
     assert!(additive.is_empty() && alpha.is_empty());
 }
 
+/// The `MOD SHADERS` row off: the shaded fill is not drawn, a beam naming a shader is the flat
+/// ribbon, a shader's particles are gone; on again, each is back.
+#[test]
+fn with_mod_shaders_off_no_mod_shader_draws() {
+    use crate::extension_effects::{Fired, ModEffects};
+    let fill = Command::ScreenFill {
+        slot: slot(0),
+        rgba: Rgba::new(0, 255, 0, 255),
+        shader: ModName::new("a-good"),
+    };
+    let mut race = race(&[fill, beam(Some("a-good"))]);
+    race.view.handles = std::mem::take(&mut race.view.handles).with_own(ModEffects(vec![(
+        "test.shaders".to_string(),
+        vec![Some(own_effect())],
+    )]));
+    race.tick(&PlayerInputs::none());
+    let at = race.core.sim.world.ships[0].physics.body.position;
+    race.view.play_fired(
+        &race.core,
+        0,
+        &Fired::OwnAt {
+            mod_id: "test.shaders".to_string(),
+            index: 0,
+            at,
+            up: Vec3::Y,
+        },
+    );
+    race.tick(&PlayerInputs::none());
+    let eye = Vec3::new(0.0, 500.0, 0.0);
+    let drawn = |race: &crate::Race| {
+        let surfaces = race.mod_surfaces(Vec3::X, Vec3::Y, eye);
+        let places: Vec<usize> = surfaces.iter().map(|(place, _)| *place).collect();
+        (race.mod_fill().is_some(), places)
+    };
+    assert_eq!(drawn(&race), (true, vec![1]), "particle and beam, shaded");
+
+    race.set_mod_shaders(false);
+    assert_eq!(drawn(&race), (false, vec![0]), "the beam alone, flat");
+    assert_eq!(race.screen_wash(), None, "no flat wash in the fill's place");
+
+    race.set_mod_shaders(true);
+    assert_eq!(drawn(&race), (true, vec![1]));
+}
+
 /// `stop-mod-effect` ends the surfaces the mod placed for that slot, particle and all, and only
 /// those: another slot's and another effect's stand.
 #[test]
