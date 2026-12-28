@@ -1235,6 +1235,8 @@ impl Session {
                                 let early = self.race_ended_early(&why);
                                 if let Err(e) = self.open_menus() {
                                     log::error!("cannot reopen the menus: {e:#}");
+                                    // The window stays: count past the trigger, to say it once.
+                                    self.net_over_ticks = NET_OVER_TICKS;
                                 }
                                 self.say_race_ended(early);
                                 break;

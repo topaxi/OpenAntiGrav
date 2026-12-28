@@ -68,6 +68,9 @@ pub struct Options {
     /// Finds more of them on the load thread ([`crate::extensions::Finder`]); `None`
     /// looks for none.
     pub find_extensions: Option<crate::extensions::Finder>,
+    /// The mods the player switched off on the MODS page, by id: a track file's own mod in here
+    /// draws no shader on the track. The composition root fills it.
+    pub mods_off: std::collections::BTreeSet<String>,
     /// The simulation modules a recording ran (`Header::mods`), when this load rebuilds one:
     /// the race runs exactly these, with their recorded picks, and not the others the mods
     /// that are on offer. `None` is an ordinary race; `Some` of nothing is a recording of a

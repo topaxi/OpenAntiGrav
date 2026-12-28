@@ -266,6 +266,7 @@ pub struct Node {
 impl Node {
     /// An attribute by name, case-insensitively: the XML mixes `font="menu"` with
     /// `font="Menu"` and `color` with `Color`.
+    #[inline(never)]
     #[must_use]
     pub fn attr(&self, name: &str) -> Option<&str> {
         self.attrs
@@ -279,6 +280,7 @@ impl Node {
     /// `Values` is an **attribute carrier for its parent**, a format convention:
     /// `<Movie><Values src="..."/></Movie>` and `<Movie src="..."/>` both occur.
     /// The element's own attribute wins.
+    #[inline(never)]
     #[must_use]
     pub fn value(&self, name: &str) -> Option<&str> {
         self.attr(name).or_else(|| {
@@ -291,6 +293,7 @@ impl Node {
 
     /// A boolean attribute. True for `"true"` or `"1"`, as
     /// `Movie_ParseAttributes` has it.
+    #[inline(never)]
     #[must_use]
     pub fn flag(&self, name: &str) -> Option<bool> {
         self.value(name)

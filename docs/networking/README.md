@@ -1102,6 +1102,76 @@ are measured in ADR-0071's follow-up and "An analog stick, 2026-10-19" below): t
 Galaxy S24 (deferred), a recorded human analog hand, a client joining
 late, a real network.
 
+## Ready means drawable
+
+**Rule: a client says Ready only once its race has been drawn once** (`RaceStage::warm_up`, which
+submits one frame and waits for the GPU). The host starts when every seat is ready, then retires a
+seat silent for 8 s (`serve::SILENCE`) and gives its craft to the AI, and a client cannot send input
+while its frame thread compiles. A first frame on a cold shader cache takes well over 8 s.
+
+| Route | Who draws the first frame before Ready |
+| --- | --- |
+| Menus (LAN, online lobby, rejoin) | the race-build thread, behind the loading screen (`app::race_build`), before `NetPlay::begin_join` |
+| `--connect`, `--online` | `app::race_build::draw_first_frame` on the frame thread, before `NetPlay::join` |
+| `--screenshot --connect` | nothing: it shows no window |
+
+`NetPlay::join` takes the proof (`FirstFrame`), so a new windowed route cannot leave the frame out.
+The `--connect` window stays unpainted while it warms and then waits for the start.
+
+**The limits a loading seat runs into.** `oag-server` has none. A warm-up does not count against the
+client's 120 s after its own Ready (`START_TIMEOUT`).
+
+| Limit | Applies to | Past it |
+| --- | --- | --- |
+| 60 s, `race_proc::Limits::join_timeout` | arriving, loading and warming up, on a lobby's race server | with somebody else Ready, the late seat is told "the race has started" and our AI flies its craft; with nobody Ready, the race is not run |
+| 180 s, `lan::LOAD_TIMEOUT` | the same, on a LAN host | the race is ended for everyone ("a player did not load the race"); it does not start short |
+| 120 s, `HOST_LOAD_TIMEOUT` | a player-hosted online race coming up | the room is given up |
+| 60 s, `host::RELOAD_GRACE` | a seat rejoining mid-race, from reseat and again from Ready | the 8 s rule applies |
+| 10 s, `race_proc::LEFT_WHILE_LOADING` | a link that closed while loading; a slow load keeps its link | the start stops waiting for it |
+| 30 s, `host::SEAT_GRACE` and `HOSTED_QUIET_TIMEOUT` | a lost link mid-race; a silent player host once its race is up | the seat or the room is gone |
+
+The menus warm up on the race-build thread, so their frame loop goes on. A 2048 warm-up of 7.4 s fits
+every limit. **A machine four times slower than that needs about 30 s for it, plus its load**, inside a
+race server's 60 s only if the load stays under 30 s. Four times the 25 s that `ubermall` took on a
+loaded machine does not fit: that player would be left out of a lobby race as the table says. Nor
+does four times the 15.1 s the Pulse online join took: the warm-up alone is then the lobby race's
+whole 60 s join limit, and any load time puts that player past it. All of these warm-ups
+are lavapipe with caches off on a loaded machine.
+
+**Measured (2026-12-28, one machine, `oag-server` plus one windowed client on Xvfb, lavapipe, empty
+shader caches and `OAG_PIPELINE_CACHE=0`, Wipeout 2048, one run each, load average in brackets):**
+
+| `--connect` | Longest gap after Start | Seat |
+| --- | --- | --- |
+| without the warm-up [28] | 17.7 s | dropped, "no input for 8s" |
+| without the warm-up [62] | not timed | dropped, "no input for 8s" |
+| with it (warm-up 6.8 s) [11 to 19] | 0.18 s | kept for all 2,400 ticks |
+| with it (warm-up 6.7 s) [74] | not timed | kept for all 2,400 ticks |
+
+The same first frame on Pulse PSP EU took 3.6 s. The LAN menus (host and joiner, `--drive` made to
+draw every frame) warmed up before Ready (3.6 s Pulse, 7.4 s 2048) and their longest gap after Start
+was 0.69 s. A further 2048 menu run that stopped before Ready, at a higher load, warmed up in 14.3 s
+(host) and 15.0 s (joiner), so the warm-up's length varies widely; what matters is that it ends
+before Ready. A windowed menu run was not timed. Every title takes the same path.
+
+**Online, against a local lobby and race server** (`online_connect_ground_truth`'s menu join and
+`net_rejoin_ground_truth`'s kill and REJOIN RACE, Pulse, Mesa and pipeline caches off, every drive frame
+drawn, both passed with no seat dropped): the joiner warmed up in 15.1 s before Ready; the rejoiner
+in 11.0 s, mid-race, with a longest gap of 1.0 s after it while it caught up. A game hosted from the
+menus, joined and raced to the line (`a_game_hosted_from_the_menus_is_joined_raced_to_the_end_and_left_in_the_room`)
+passed cold, drawing only the frames `--drive` asks for. With every frame drawn at a load average
+near 88 it failed its own finish check: both games ran under 60 Hz and neither bot's craft finished,
+though no seat was dropped.
+
+**A circuit of rare pipelines.** The warm-up draws the race built from the server's own settings, so
+its circuit is the one compiled. 2048's `ubermall` asks for more pipelines that under half of the
+title's circuits ask for than any other (135 recorded lines, 100 of them its alone). A LAN host and
+joiner on it, cold, at a load average near 45: warm-up 25.6 s and 24.5 s before Ready, longest gap
+after Start 0.9 s over the first 14 s (30.5 s and 33.1 s at a load near 67, gaps not logged).
+Effects first seen later in a race are not covered by either figure.
+To rerun: `oag-server --people 1 --max-ticks 2400`, then `oag-game <source> --connect ... --net-bot
+--no-audio` with fresh `XDG_CACHE_HOME` and `MESA_SHADER_CACHE_DIR`.
+
 ## LAN play (2026-10-14)
 
 **Chosen, not measured**, except where a number is quoted. The lane was approved
@@ -1113,7 +1183,7 @@ client, trusted) and the transport of ADR-0070. Code: `oag-net` (`discovery`, `l
 
 Both machines run the same title and pressing (a different one is refused by name, except the pair
 under "Two titles in one room"; a different
-pressing of the same title is refused at the tick-0 hash), on one network where UDP broadcast and
+pressing of the same title races, following the host where its circuit data differs, [`online-lobby.md`](online-lobby.md), "Two pressings of a disc race together"), on one network where UDP broadcast and
 UDP/QUIC on ports 4434 and 4435 reach each other (a host firewall must allow them, **this lane
 changed no firewall**).
 
@@ -1226,7 +1296,8 @@ client lacks that image), **OtherVersion** (another protocol or build), **OtherC
 **Joinable**. A row reads `NAME   TITLE (people/max)`; a row that cannot be joined is dimmed, cannot be selected by a
 confirm or a click, and says why as the help line while the cursor is on it (`oag_game::lan_list`, strings
 `OAG_LAN_ROW_*`); a joinable row says its circuit there. A different pressing of one platform's title (EU against USA)
-is not told apart by the advert and is refused at the tick-0 hash.
+is not told apart by the advert; a seat whose circuit data differs follows the host
+([`online-lobby.md`](online-lobby.md), "Two pressings of a disc race together").
 
 ### Two titles in one room (2026-12-22)
 
@@ -1249,7 +1320,7 @@ what each title offers and what is refused: [cross-play.md](../gameplay/cross-pl
 A row whose only difference is race mods this machine lacks, or has another version of, can be chosen
 ([ADR-0118](../architecture/adr/0118-a-lan-host-sends-its-race-mods.md)). The joiner connects, asks for
 their whole-mod hashes and is offered each with its size; the question **GET THE HOST'S MODS?** names them
-and opens on NO. NO returns to the list with nothing sent or written. YES takes each in 128 KiB chunks
+and opens on NO. NO returns to the list with nothing sent or written, and so does BACK by the pad, Escape, the system Back or a right click. YES takes each in 128 KiB chunks
 (`oag_net::mod_share`), a thread of the joiner's doing the receiving and the checking, then says hello on
 the same link. A received mod is held in memory and goes with the connection and the race: nothing is
 written to disk, so another race asks and downloads again

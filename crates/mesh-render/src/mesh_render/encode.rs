@@ -367,6 +367,9 @@ const fn weapon_glow_number(glow: oag_rcs::gcn::WeaponGlow) -> f32 {
         WeaponGlow::Ramp(RampClock::Scene) => 7.0,
         WeaponGlow::PlasmaRing => 8.0,
         WeaponGlow::PlasmaHalo => 9.0,
+        WeaponGlow::MissileCore => 10.0,
+        WeaponGlow::MissileRays => 11.0,
+        WeaponGlow::MissileShock => 12.0,
     }
 }
 

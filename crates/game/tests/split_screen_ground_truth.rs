@@ -255,6 +255,53 @@ fn four_views_survive_a_multisample_resolve() {
     distinct_views("four, msaa", &four, &quads);
 }
 
+/// Only the last view of a multisampled split resolves, over the whole target, so what a
+/// view draws after its own pass (the borrowed boost zoom here) has to wait for it. Both
+/// craft are boosting at this seed and tick.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd and a GPU adapter"]
+fn every_view_of_a_multisampled_split_keeps_its_boost_zoom() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-usa.chd") else {
+        return;
+    };
+    let scratch = oag_testdata::scratch::dir("split-zoom");
+
+    let take = |name, msaa| {
+        let extra = ["--render-scale", "100", "--seed", "2"];
+        frame_with(&image, &scratch, name, Some(2), msaa, &extra)
+    };
+
+    let plain = take("plain", "4x");
+    let settings = scratch.join("config/oag");
+    std::fs::create_dir_all(&settings).expect("the settings directory");
+    std::fs::write(
+        settings.join("settings.toml"),
+        "[graphics]\nboost_zoom = true\n",
+    )
+    .expect("the settings file");
+    let zoomed = take("zoomed", "4x");
+    let aliased = take("aliased", "off");
+
+    let (w, h) = SIZE;
+    let half = (h - 2) / 2;
+    for (view, rect) in [(0, 0, w, half), (0, h - half, w, half)]
+        .into_iter()
+        .enumerate()
+    {
+        let ringed = pixels(&zoomed, rect);
+        let without = differing(&pixels(&plain, rect), &ringed);
+        assert!(
+            without > 0.2,
+            "view {view} has no zoom: {without:.2} of it changed with the setting"
+        );
+        let against_aliased = differing(&pixels(&aliased, rect), &ringed);
+        assert!(
+            against_aliased < 0.1,
+            "view {view}'s zoom is not the one MSAA off draws: {against_aliased:.2} of it differs"
+        );
+    }
+}
+
 /// FSR 3.1 over a split resolves each view from its own rectangle of the scene: two views at
 /// half scale, presented, each a picture of its own and the gap between them cleared. A chain
 /// that read its view from the target's corner instead (no input offset) would draw the top

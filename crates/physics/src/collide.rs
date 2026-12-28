@@ -8,7 +8,13 @@
 
 mod bvh;
 
+#[cfg(target_os = "psp")]
+use alloc::vec::Vec;
+#[cfg(any(not(target_os = "psp"), feature = "psp-std"))]
 use std::sync::OnceLock;
+// The PSP build without `std` has one thread; nothing there asks the world to be `Sync`.
+#[cfg(all(target_os = "psp", not(feature = "psp-std")))]
+use core::cell::OnceCell as OnceLock;
 
 use bvh::{Bvh, Indices};
 use oag_core::math::Vec3;
@@ -366,7 +372,7 @@ pub fn segment_triangle(
 /// 22 bits (`bits[0:11] = ((int)coord + 0x400) * 2`, `bits[12:21] = objectId`), which
 /// **quantises coordinates to 1 unit over roughly +/-1024 and caps ids at 1024 per list**,
 /// though the format's `u16` triangle count permits more.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct TriangleSoup {
     vertices: Vec<Vec3>,
     triangles: Vec<[u32; 3]>,
@@ -374,7 +380,33 @@ pub struct TriangleSoup {
     surface: Surface,
     collider: u32,
     bounds: Aabb,
-    broadphase: Bvh,
+    /// Built by the first query of this collider alone: a world walks one tree of its own
+    /// over every collider's triangles and never asks for it.
+    broadphase: OnceLock<Bvh>,
+}
+
+/// Without the tree: it follows from the rest and is there only once somebody asked, and the
+/// network's fingerprint of a circuit is taken from this text.
+impl core::fmt::Debug for TriangleSoup {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let Self {
+            vertices,
+            triangles,
+            vertex_scalars,
+            surface,
+            collider,
+            bounds,
+            broadphase: _,
+        } = self;
+        f.debug_struct("TriangleSoup")
+            .field("vertices", vertices)
+            .field("triangles", triangles)
+            .field("vertex_scalars", vertex_scalars)
+            .field("surface", surface)
+            .field("collider", collider)
+            .field("bounds", bounds)
+            .finish()
+    }
 }
 
 impl TriangleSoup {
@@ -405,17 +437,6 @@ impl TriangleSoup {
             bounds.expand(*vertex);
         }
 
-        let boxes = triangles
-            .iter()
-            .map(|tri| {
-                let mut b = Aabb::EMPTY;
-                for corner in tri {
-                    b.expand(vertices[*corner as usize]);
-                }
-                b
-            })
-            .collect();
-
         Self {
             vertices,
             triangles,
@@ -423,8 +444,24 @@ impl TriangleSoup {
             surface,
             collider,
             bounds,
-            broadphase: Bvh::build(boxes),
+            broadphase: OnceLock::new(),
         }
+    }
+
+    /// Each triangle's box, by triangle index.
+    fn triangle_boxes(&self) -> impl Iterator<Item = Aabb> + '_ {
+        self.triangles.iter().map(|tri| {
+            let mut b = Aabb::EMPTY;
+            for corner in tri {
+                b.expand(self.vertices[*corner as usize]);
+            }
+            b
+        })
+    }
+
+    fn tree(&self) -> &Bvh {
+        self.broadphase
+            .get_or_init(|| Bvh::build(self.triangle_boxes().collect()))
     }
 
     /// The surface tag every triangle in this collider carries.
@@ -532,7 +569,7 @@ impl Raycaster for TriangleSoup {
         // The scan's rule is "first strictly nearer in ascending index", which is the lowest
         // index among the equally near; the BVH visits in tree order, so say that outright.
         let mut nearest: Option<(f32, u32)> = None;
-        self.broadphase.visit(&segment, |index| {
+        self.tree().visit(&segment, |index| {
             let [a, b, c] = self.corners(index);
             let Some(hit) = segment_triangle(p0, p1, a, b, c) else {
                 return;
@@ -575,7 +612,7 @@ impl Raycaster for TriangleSoup {
             return 0;
         }
 
-        let candidates = Indices::overlapping(&self.broadphase, &segment);
+        let candidates = Indices::overlapping(self.tree(), &segment);
 
         let mut found = 0;
         for &index in candidates.as_slice() {
@@ -668,8 +705,8 @@ impl Flat {
         let mut first = Vec::with_capacity(colliders.len());
         for (index, soup) in colliders.iter().enumerate() {
             first.push(boxes.len() as u32);
-            boxes.extend_from_slice(soup.broadphase.boxes());
-            collider.extend(std::iter::repeat_n(index as u32, soup.triangles.len()));
+            boxes.extend(soup.triangle_boxes());
+            collider.extend(core::iter::repeat_n(index as u32, soup.triangles.len()));
         }
         let resets = colliders
             .iter()
@@ -681,7 +718,7 @@ impl Flat {
         let mut reset_items = Vec::new();
         for &index in &resets {
             let soup = &colliders[index as usize];
-            reset_boxes.extend_from_slice(soup.broadphase.boxes());
+            reset_boxes.extend(soup.triangle_boxes());
             reset_items.extend((0..soup.triangles.len() as u32).map(|triangle| (index, triangle)));
         }
         Self {

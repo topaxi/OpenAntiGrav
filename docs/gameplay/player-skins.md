@@ -176,9 +176,11 @@ redraws it.
 An active texture pack's pictures stand in for the disc's three drawings; a player's picture wins
 over both.
 
-The stat bars and texts belong to the team's slideshow, so the screen never drops it while a
-picture is painted (hundreds of milliseconds): a team change shows the disc's drawings at once and
-the painted ones when ready, a step through the looks keeps the last picture, and a paint for a
+The stat bars and texts belong to the team's slideshow, so a step through one
+team's looks keeps the last picture until the painted one is ready (hundreds of
+milliseconds). Another team's drawings and bars are never shown under the new
+name past 12 ticks (0.2 s): a team change shows the disc's drawings as soon as they are
+read and the painted ones when ready, and draws neither until then. A paint for a
 team the cursor has left does not delay the next one.
 
 ## Modes

@@ -90,9 +90,15 @@ impl Target {
         });
         let depth = frame::depth_texture(device, SIZE, sample_count);
         let velocity = motion::velocity_texture(device, SIZE, sample_count);
-        let msaa = frame::msaa_color_texture(device, format, SIZE, sample_count);
+        let msaa = frame::msaa_color_texture(
+            device,
+            format,
+            SIZE,
+            sample_count,
+            frame::transient_saves_memory(device),
+        );
         Self {
-            colour: colour.create_view(&wgpu::TextureViewDescriptor::default()),
+            colour: colour.create_view(&Default::default()),
             attachments: motion::Attachments::new(&depth, &velocity, msaa.as_ref()),
             snapshot: None,
         }
@@ -112,7 +118,8 @@ impl Scene {
         settings: &ViewSettings<'_>,
     ) {
         self.portal_engine.set(None);
-        if self.mod_shaders.borrow().is_none() {
+        // Only a mod's shader reads the picture.
+        if self.mod_shaders.borrow().is_none() || !race.mod_shaders_drawn() {
             return;
         }
         let drawing = race.view.viewed_slot(&race.core);

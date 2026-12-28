@@ -24,6 +24,7 @@
 use oag_mesh::mesh::BlendedView;
 
 use super::draw_ids::Drawables;
+use super::motion;
 use super::view_pass::{BEAMS, Draw, EffectsDrawn, ViewLists, ViewPass};
 use super::viewports::Layer;
 use super::*;
@@ -308,13 +309,17 @@ impl<'a> Recorder<'a> {
         // the target at the end of this one pass; everything else draws
         // straight into it, exactly as before this setting existed. See
         // `Scene::msaa_color`.
-        let (attachment_view, resolve_target) = match self.attachments.msaa.as_ref() {
-            Some(msaa_view) => (msaa_view, Some(handles.target)),
-            None => (handles.target, None),
-        };
         // A split-screen view after the first keeps what the earlier ones drew - see
         // `Scene::render_viewports`.
         let later = pass.layer == Layer::Next;
+        let split = matches!(pass.layer, Layer::First | Layer::Next);
+        let (attachment_view, resolve_target, store) = match self.attachments.msaa_for(split) {
+            Some(msaa) => {
+                let (resolve_target, store) = motion::msaa_ops(pass.resolves, handles.target);
+                (msaa, resolve_target, store)
+            }
+            None => (handles.target, None, Default::default()),
+        };
         let mut render = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("race"),
             color_attachments: &[
@@ -336,14 +341,10 @@ impl<'a> Recorder<'a> {
                         load: if later {
                             wgpu::LoadOp::Load
                         } else {
-                            wgpu::LoadOp::Clear(wgpu::Color {
-                                r: 0.0,
-                                g: 0.0,
-                                b: 0.0,
-                                a: 0.0,
-                            })
+                            // `Color`'s default is all four channels zero.
+                            wgpu::LoadOp::Clear(Default::default())
                         },
-                        store: wgpu::StoreOp::Store,
+                        store,
                     },
                 }),
                 // The velocity target, cleared to zero - nothing moved where
@@ -451,6 +452,13 @@ impl<'a> Recorder<'a> {
                     }
                 }
                 Draw::Shadow => handles.drawers.shadow.draw(&mut render, &pass.shadow_runs),
+                Draw::ModSurfaces => {
+                    if let (Some(stage), Some(drawn)) =
+                        (&handles.drawers.mod_shaders, &pass.effects.mod_shaders)
+                    {
+                        stage.draw_mesh(&mut render, drawn);
+                    }
+                }
                 Draw::Backdrop => {
                     if let (Some(stage), Some(drawn)) =
                         (&handles.drawers.mod_shaders, &pass.effects.mod_shaders)

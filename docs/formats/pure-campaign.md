@@ -388,6 +388,52 @@ rank 3), the **bronze recorded** in the store, and the chain read again with Bet
 Beta still unlisted; and the same walk to a Vineta K Venom time trial (111.78 s against the 111 s bronze
 limit: judged, no medal).
 
+### The cup on the results page
+
+Watched on the original on 2026-12-28 (PPSSPP, software renderer, `pure-psp-eu.chd`, a Venom
+single race on Vineta K, the finish forced at places 1, 2, 3 and 6 by writing the craft's
+progress).
+
+| What | Evidence | Confidence |
+| --- | --- | --- |
+| 1st shows the gold cup, 2nd the silver, 3rd the bronze, each inside the blue corner brackets; 6th shows neither cup nor brackets | four captures | 90 |
+| The cup appears about 1.4 s after the page opens: `TrophyPanel`'s `Delay="1.4"` | frames against the authored value | 85 |
+| It draws itself in a strand at a time: each of its three meshes scrolls its picture from `v` 0 to 3.0 over frames 10 to 100 of its own animation, and holds. The sampler has to clamp: with a repeating one the last frame equals the first and the logo stays half drawn | the `.vex` keys; ours with a clamped sampler matches the original's frames from empty to the whole logo | 80 |
+| It turns about its vertical axis, one turn in about 2.1 s (edge on every 1.05 s) | 110 frames of the original | 75 |
+
+### The cup's camera and size
+
+Read off the original's own GE frames on 2026-12-28 (PPSSPP, `pure-psp-usa.chd`, the gold
+cup, four moments of its turn; `scripts/psp-ge-dump.py`). The projection the cup draws under
+has `cot(fov_y / 2) = 1.5697`, a vertical field of view of 65 degrees at the page's 480/272
+aspect, with the widget's `nearZ`/`farZ` defaults 20 and 100; Pulse's `Team Selection` was
+measured at 1.0 radian. At one radian the cup is drawn 17 % too large. With 65 degrees ours
+measures the same width and height as the original at all four angles (76.5 x 60.6 units at
+56 degrees of turn), and its world-space bounds match the original's vertices. Confidence 95.
+
+| Turn, degrees | Original, units of 480x272 |
+| --- | --- |
+| 56.1 | 76.5 x 60.6 |
+| 107.7 | 39.6 x 61.6 |
+| 139.2 | 73.3 x 60.8 |
+| 165.0 | 83.4 x 62.2 |
+
+The page's `MedalBrackets` is one `<Image>` with seven colour-only child images, which go with
+the cup. Which way it turns is matched by eye. Time Trial and Zone cups were not watched: they
+follow the medal law above.
+
+A RACEBOX race shows the cup too, by the same targets the events use
+(`oag_tables::pure_campaign::unrecorded_cell`, `oag_raceplay::pure_pages::shown_medal`):
+places 1, 2 and 3 in a Single Race or Head2Head, the circuit's own times and `ZoneMedals`
+otherwise. It is for the page only: nothing is recorded, unlocked or counted toward loyalty.
+
+The original draws each of the cup's three meshes twice. The second pass is an environment map
+(`TEXMAPMODE` 2), additive, with the environment's two light axes set to the camera's X and Y,
+so the cup flashes pale yellow when it faces the player and turns dark gold side on. The model
+authors the extra pass (the `0x2000` batches), and the desktop draws it through the same hull
+shine Team Selection uses. Compared at five angles against the original's frames, colour, flash
+and size match by eye. Confidence 85.
+
 ## Chosen, not measured
 
 The medal word, its inks and the context line; what the screens omit (help line, art,

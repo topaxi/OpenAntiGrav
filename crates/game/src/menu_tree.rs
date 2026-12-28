@@ -164,7 +164,7 @@ pub fn finish_definition(
     // `FE_HELP_OPT`) - see `menu::Definition::help_from_disc`.
     definition.help_from_disc(title, strings);
     // A pinned row's word as the disc has it (SPEED CLASS's `Zone`).
-    definition.relabel_pins(strings);
+    definition.relabel_from_disc(strings);
     // `auto` in the player's language; the other values are the setting's own
     // spellings.
     definition.relabel_choice_from(

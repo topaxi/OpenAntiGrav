@@ -410,7 +410,13 @@ pub fn draw_list(
             out.push(fill(panel.x, panel.y, width, height, panel.color));
         }
     }
-    for rule in &layout.screen.fills {
+    // Without a medal the square goes with its cup.
+    for rule in layout
+        .screen
+        .fills
+        .iter()
+        .filter(|rule| model.medal.is_some() || rule.group.as_deref() != Some(MEDAL_BRACKETS))
+    {
         out.push(fill(
             rule.x,
             rule.y,
@@ -429,7 +435,13 @@ pub fn draw_list(
             .and_then(|name| cell(model, page, name))
             .or_else(|| text.string.clone());
         if let Some(words) = words {
-            out.push(text_draw(text, &words, layout));
+            let mut draw = text_draw(text, &words, layout);
+            if page == Page::AllPlayers
+                && let Draw::Text { x, .. } = &mut draw
+            {
+                *x = column_x(text.x, layout);
+            }
+            out.push(draw);
         }
     }
     if page == Page::EndTournament {
@@ -453,6 +465,20 @@ pub fn draw_list(
         out.extend(menu_draw(flow, layout, strings));
     }
     out
+}
+
+/// Where `All Player Results` draws its team names, on the authored grid.
+const NAME_COLUMN: f32 = 20.0;
+
+/// What every other column of that page moves right by. The menu face that stands in for
+/// `LTe50325.fnt` is wide enough that `AG SYSTEMS` reaches the time column at 90. Chosen, not
+/// measured.
+const COLUMN_SHIFT: f32 = 8.0;
+
+/// Where a text of `All Player Results` stands, in layout space.
+fn column_x(x: f32, layout: &Layout) -> f32 {
+    let shift = if x > NAME_COLUMN { COLUMN_SHIFT } else { 0.0 };
+    (x + shift) * layout.scale[0]
 }
 
 /// `End Tournament`'s `Congratulations` and `Medal` lines, whose three widgets all carry the same
@@ -578,6 +604,9 @@ pub fn pointer(flow: &mut Flow, pointer: &Pointer, targets: &[Target]) -> Option
     None
 }
 
+/// The widget the trophy's blue corner brackets are nested under.
+const MEDAL_BRACKETS: &str = "MedalBrackets";
+
 /// Whether the page carries the trophy the caller draws as a 3D pass.
 #[must_use]
 pub fn shows_trophy(page: Page) -> bool {
@@ -585,6 +614,63 @@ pub fn shows_trophy(page: Page) -> bool {
         page,
         Page::Results | Page::ZoneResults | Page::EndTournament
     )
+}
+
+/// Ticks a page is up before its cup shows: the `TrophyPanel` models' authored `Delay="1.4"`.
+pub const TROPHY_DELAY_TICKS: u32 = 84;
+
+/// Ticks of one turn of the cup about its vertical axis, 2.1 s
+/// (`docs/formats/pure-campaign.md`, "The cup on the results page").
+pub const TROPHY_TURN_TICKS: u32 = 126;
+
+/// The vertical field of view, radians, the cup's `<Mode3D>` draws with: 65 degrees, off the
+/// projection matrix of the original's own frame (`docs/formats/pure-campaign.md`, "The cup on
+/// the results page").
+pub const TROPHY_FOV_Y: f32 = 1.134_464;
+
+/// The cup as one frame draws it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TrophyPose {
+    /// The page's own `<Mode3D>` placement, turned.
+    pub model: oag_ui::screen::Model,
+    /// Seconds into the model's own draw-in, which holds once it is over.
+    pub seconds: f32,
+    /// The camera's vertical field of view, radians.
+    pub fov_y: f32,
+}
+
+/// Where `medal`'s cup stands on a page `ticks` old. `None` on a page with no cup and while
+/// the cup has not yet shown.
+#[must_use]
+pub fn trophy_pose(page: Page, medal: Medal, ticks: u32, layout: &Layout) -> Option<TrophyPose> {
+    if !shows_trophy(page) || ticks < TROPHY_DELAY_TICKS {
+        return None;
+    }
+    let name = match medal {
+        Medal::Gold => "gold_trophy",
+        Medal::Silver => "silver_trophy",
+        Medal::Bronze => "bronze_trophy",
+        _ => return None,
+    };
+    let mut model = layout
+        .screen
+        .models
+        .iter()
+        .find(|placed| placed.name.as_deref() == Some(name))?
+        .model
+        .clone();
+    let shown = ticks - TROPHY_DELAY_TICKS;
+    #[expect(clippy::cast_precision_loss, reason = "a few hundred ticks")]
+    let (turns, seconds) = (
+        (shown % TROPHY_TURN_TICKS) as f32 / TROPHY_TURN_TICKS as f32,
+        shown as f32 / 60.0,
+    );
+    model.rotation[1] += turns * std::f32::consts::TAU;
+    Some(TrophyPose {
+        model,
+        seconds,
+        fov_y: TROPHY_FOV_Y,
+    })
 }
 
 /// The words of a draw list, in order.

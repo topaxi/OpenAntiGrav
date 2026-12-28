@@ -236,7 +236,8 @@ pub const MAX_CHANNELS: usize = 32;
 /// here; the `.wasm` it names is opened only by the race that runs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Extension {
-    /// `simulation = true`: the mod changes the race, so the session is MODDED.
+    /// `simulation = true`: the mod changes the race, so the session is MODDED. `false`,
+    /// a track module's alone: the host holds it to picture commands.
     pub simulation: bool,
     /// The ABI major the modules were built against.
     pub api: u32,
@@ -571,8 +572,7 @@ struct ChannelsTable {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ExtensionTable {
-    #[serde(default)]
-    simulation: bool,
+    simulation: Option<bool>,
     api: u32,
     #[serde(default = "default_memory_pages")]
     memory_pages: u32,
@@ -667,6 +667,12 @@ impl Manifest {
             }
             None => (None, Vec::new(), Vec::new()),
         };
+        if pickup.is_some() && extension.as_ref().is_some_and(|e| !e.simulation) {
+            return Err(bad(
+                "pickup",
+                "a picture-only module (`simulation = false`) hands out no pickup".to_string(),
+            ));
+        }
         let campaign_medals = file
             .campaign_medals
             .map(|table| campaign_medals(table, &file.icons))
@@ -987,7 +993,7 @@ fn extension(e: ExtensionTable, has: &dyn Fn(&str) -> bool) -> Result<Extension,
     }
     let rules = e.rules.map(|r| Rules { module: r.module });
     if let Some(rules) = &rules {
-        if !e.simulation {
+        if e.simulation != Some(true) {
             return Err(bad_extension(
                 "extension.simulation",
                 format!(
@@ -1008,13 +1014,19 @@ fn extension(e: ExtensionTable, has: &dyn Fn(&str) -> bool) -> Result<Extension,
         track: t.track,
     });
     if let Some(track) = &track {
-        if !e.simulation {
+        if e.simulation.is_none() {
             return Err(bad_extension(
                 "extension.simulation",
                 format!(
-                    "{} is a simulation module; say `simulation = true`",
+                    "say `simulation = true` if {} changes the race, `false` if it only changes the picture",
                     track.module
                 ),
+            ));
+        }
+        if e.simulation == Some(false) && e.drives_ai_pickup {
+            return Err(bad_extension(
+                "extension.drives_ai_pickup",
+                "a picture-only module (`simulation = false`) has no pickup".to_string(),
             ));
         }
         for (key, name) in [
@@ -1027,7 +1039,7 @@ fn extension(e: ExtensionTable, has: &dyn Fn(&str) -> bool) -> Result<Extension,
         }
     }
     Ok(Extension {
-        simulation: e.simulation,
+        simulation: e.simulation == Some(true),
         api: e.api,
         memory_pages: e.memory_pages,
         state_bytes: e.state_bytes,

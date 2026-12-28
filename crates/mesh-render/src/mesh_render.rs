@@ -13,8 +13,6 @@ mod build_options;
 pub mod encode;
 mod foliage;
 mod glow_mask;
-mod hull_lights;
-mod hull_points;
 pub mod light_select;
 pub mod spot_table;
 mod spu_light;
@@ -31,11 +29,6 @@ pub use blend::{
 pub use build_options::BuildOptions;
 pub use foliage::{Foliage, Recipe as FoliageRecipe};
 pub use glow_mask::GlowMask;
-pub use hull_lights::{
-    HULL_LIGHTS, HullLights, HullPassColour, ge_byte, ge_channel, mark_rig_vertices,
-    pack_hull_scale,
-};
-pub use hull_points::{HULL_POINT_SLOTS, HullPoint, HullPointLights};
 use oag_mesh::tex_anims::TexAnims;
 pub use spu_light::{MAX_SPU_LIGHTS, RGBE_ROUND_TRIP, SpuLight, SpuLights};
 pub use stamp::Stamp;

@@ -104,7 +104,8 @@ type = "types.toml-schema-reference"
 type = "types.mod"
 
 # `[extension]`: WebAssembly modules (docs/architecture/wasm-extensions/README.md,
-# section 1.1). The loader checks that a rules module says `simulation = true` and
+# section 1.1). The loader checks that a rules module says `simulation = true`, that a
+# track module says `true` or `false` (picture-only, ADR-0137), and that each
 # names a file in the mod.
 [types.extension]
 type = "table"

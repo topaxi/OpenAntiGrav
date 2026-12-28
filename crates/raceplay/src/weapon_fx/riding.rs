@@ -5,6 +5,7 @@ use crate::SimRace;
 use crate::weapon_poses::missile_flare_anchors;
 use oag_core::math::Vec3;
 use oag_title::Trigger;
+use oag_weapons::projectile::Occupied;
 
 impl WeaponStage<'_> {
     /// Whether the title's Plasma head rides its owner's frame, so a charging bolt's head sits
@@ -51,14 +52,19 @@ impl WeaponStage<'_> {
     ///
     /// **Called after `projectile::step`**, so a flare is anchored where its
     /// weapon ended the tick.
+    ///
+    /// `visit` is every slot with a projectile or a rider ([`Riders::holds`]), walked in slot
+    /// order: any other has nothing to attach, move or let go.
     pub(crate) fn advance_projectile_flares(
         &mut self,
         core: &SimRace,
         riders: Riders<'_>,
         from: &FlaresFrom,
+        visit: Occupied,
     ) {
         let head_rides_owner = self.head_rides_owner();
-        for (slot, projectile) in core.sim.world.projectiles.slots.iter().enumerate() {
+        for slot in visit.slots() {
+            let projectile = &core.sim.world.projectiles.slots[slot];
             let name = self.flare_due(
                 projectile,
                 &mut riders.head[slot],

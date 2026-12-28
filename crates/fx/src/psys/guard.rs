@@ -26,11 +26,9 @@
 //! there. Until the Quake's own quad is measured, templates elsewhere keep every triangle.
 
 use oag_core::math::Vec3;
-use oag_mesh::mesh::GpuVertex;
 
-use super::between_ticks::shift_of;
 use super::near::NearEye;
-use super::{Effect, EmitterSpec, Particle};
+use super::{Effect, EmitterSpec, Kept, Particle, Quad};
 
 /// Pixels from the screen centre a vertex may sit and still be drawn.
 const LIMIT_PX: f32 = 2048.0;
@@ -137,50 +135,39 @@ pub(super) fn depth_law(
     })
 }
 
-/// The GE's drop, on the quads one particle appended to `out` from `start`: six vertices, two
-/// triangles each. A dropped triangle is collapsed onto a vertex of its neighbour, so the list
-/// keeps six a quad and holds no vertex out of range; a quad that loses both is removed.
-pub(super) fn drop_triangles(
+/// The GE's drop: the triangles of `quad` it draws, or `None` where it draws neither. A dropped
+/// one is collapsed onto a corner of its neighbour, so no vertex out of range is handed on.
+#[inline]
+pub(super) fn kept(
     effect: &Effect,
     spec: &EmitterSpec,
     eye: Option<NearEye>,
     (right, up): (Vec3, Vec3),
-    out: &mut Vec<GpuVertex>,
-    start: usize,
-) {
+    quad: &Quad,
+) -> Option<Kept> {
     let Some(eye) = eye.filter(|_| effect.psp_clip) else {
-        return;
+        return Some(Kept::Both);
     };
     if spec.template && effect.name != TEMPLATE_GUARDED {
-        return;
+        return Some(Kept::Both);
     }
+    kept_by(&eye, (right, up), quad)
+}
+
+fn kept_by(eye: &NearEye, (right, up): (Vec3, Vec3), quad: &Quad) -> Option<Kept> {
     let view = GuardBand {
         eye: eye.eye,
         right,
         up,
         forward: eye.forward,
     };
-    let drawn = |v: &GpuVertex| Vec3::from(v.position) + shift_of(v) * (eye.draw_alpha - 1.0);
-    let mut at = start;
-    while at + 6 <= out.len() {
-        let first = view.drops(out[at..at + 3].iter().map(drawn));
-        let second = view.drops(out[at + 3..at + 6].iter().map(drawn));
-        match (first, second) {
-            (true, true) => {
-                out.drain(at..at + 6);
-                continue;
-            }
-            (true, false) => {
-                let kept = out[at + 3];
-                out[at..at + 3].fill(kept);
-            }
-            (false, true) => {
-                let kept = out[at];
-                out[at + 3..at + 6].fill(kept);
-            }
-            (false, false) => {}
-        }
-        at += 6;
+    let past = eye.draw_alpha - 1.0;
+    let out: [bool; 4] = std::array::from_fn(|i| view.drops([quad.at[i] + quad.shift[i] * past]));
+    match (out[0] || out[1] || out[2], out[1] || out[2] || out[3]) {
+        (true, true) => None,
+        (true, false) => Some(Kept::Second),
+        (false, true) => Some(Kept::First),
+        (false, false) => Some(Kept::Both),
     }
 }
 

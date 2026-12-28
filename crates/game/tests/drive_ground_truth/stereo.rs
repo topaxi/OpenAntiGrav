@@ -170,6 +170,8 @@ fn the_missile_sight_is_drawn_at_depth_in_the_capture_and_the_window() {
         .args([
             "--no-audio",
             "--no-soundtrack",
+            "--seed",
+            "2",
             "--give",
             "missile",
             "--drive",
@@ -191,7 +193,9 @@ fn the_missile_sight_is_drawn_at_depth_in_the_capture_and_the_window() {
     let ring = (290, 245, 80, 90);
     let moved = red_centre(&window, ring).expect("a ring")
         - red_centre(&window, (ring.0 + half, ring.1, ring.2, ring.3)).expect("a ring");
-    assert!((-27.0..-10.0).contains(&moved), "window: {moved} half px");
+    // The far field's 52 px of 1280 is 29.25 half pixels here, and the marked craft is near it. A
+    // ring that shrank with the HUD's safe area would move a tenth less.
+    assert!((-29.5..-27.5).contains(&moved), "window: {moved} half px");
     let lap = (60, 75, 80, 100);
     let by = shift((&window, &window), lap, (half, 0));
     assert_eq!(by, 0, "window: the lap counter moved");

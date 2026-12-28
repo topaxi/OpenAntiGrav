@@ -139,6 +139,8 @@ pub(crate) struct RaceLoadingArgs<'a> {
     pub(crate) backdrop: loading::LoadBackdrop,
     /// What the race is, for the title's tip rules.
     pub(crate) tip: Option<loading::TipRace>,
+    /// [`LoadingStage::from_event`].
+    pub(crate) from_event: bool,
 }
 
 impl Stage {
@@ -249,6 +251,7 @@ impl Stage {
             shell: Some(shell),
             media,
             race: None,
+            from_event: false,
             build: None,
             built_race: None,
             music: None,
@@ -290,10 +293,13 @@ impl Stage {
             track,
             backdrop,
             tip,
+            from_event,
         } = args;
         // The mode icon's clip, where the title maps one for this mode: the
         // renderer's planes are sized from its header, and the clip itself is
         // opened on a thread of its own (`crate::clip::Player`).
+        // A campaign event's mode is not the launch options' (`from_event`).
+        let mode = mode.filter(|_| !from_event);
         let clip = loading::icon::clip(assets, mode);
         // The track's own picture goes under the title's sheet when it supplies one.
         let own_sheet = track.and_then(|track| track.sheet(assets));
@@ -328,6 +334,9 @@ impl Stage {
             title_font.map(|_| "Title"),
         );
         screen.cover_race_load();
+        if from_event {
+            screen.unname_mode();
+        }
         screen.set_safe_area(safe_area);
         screen.set_backdrop(backdrop, assets, sheet, draw);
         if let Some(track) = track {
@@ -353,6 +362,7 @@ impl Stage {
             shell: None,
             media: None,
             race: Some(worker),
+            from_event,
             build: None,
             built_race: None,
             music,
@@ -719,7 +729,12 @@ impl Stage {
         scene.attach_wakes(gpu.device(), gpu.format(), wakes);
         let bursts = !view.scenery_fx.bursts.effects.is_empty();
         scene.attach_bursts(gpu.device(), gpu.format(), bursts);
-        scene.attach_mod_shaders(gpu.device(), gpu.queue(), view.handles.shaders().list());
+        scene.attach_mod_shaders(
+            gpu.device(),
+            gpu.queue(),
+            view.handles.shaders().list(),
+            view.handles.shaders().surfaces(),
+        );
         // Time Trial and Speed Lap race a ghost - see `crate::ghosts`.
         scene.prepare_ghost(
             gpu.device(),

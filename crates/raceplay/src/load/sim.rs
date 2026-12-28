@@ -595,6 +595,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let camera_setup = {
         let (far, close, internal, backward) = super::cameras::resolve(
             craft_title,
+            craft_of(&mut craft, &mut archives).layout.platform,
             &stats,
             &stats_name,
             options,
@@ -603,7 +604,19 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             zone_handling.is_some(),
             &mut report,
         );
+        let pre_race = super::intro::rule(title, &archives).filter(|_| !options.ribbon);
+        let intro = super::intro::read(&mut archives, &track, options.mode, pre_race, &mut report);
+        let intro_voice =
+            super::intro::read_voice(&mut archives, title, &track, pre_race, &mut report);
         crate::race_camera::CameraSetup {
+            intro,
+            intro_voice,
+            hud_waits_for_go: title
+                .race
+                .hud_waits_for_go
+                .value
+                .contains(&options.mode.name()),
+            look_back_hides_hud: title.race.look_back_hides_hud.value,
             rigs: crate::race_camera::Rigs {
                 far,
                 close,
@@ -1071,6 +1084,8 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
 /// `archives`: the rule the MODE row offers modes by (`crate::catalogue::modes::mode_offered`), applied to a
 /// race asked for by flag, by a stale setting or by a campaign cell, so none races a half-built
 /// mode. Detonator on Pulse is the case: its data is a mod's (ADR-0100).
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 fn refuse_a_mode_without_its_data(
     mode: oag_race::Mode,
     title: &oag_title::Title,
@@ -1105,6 +1120,8 @@ fn refuse_a_mode_without_its_data(
 /// trigger list and of everything indexed by it, as the original clears its visible and active
 /// bits (`docs/gameplay/pickups.md`, "2048's pad sets"). `props`, a track file's per-pad
 /// properties, is indexed by pad, so it is filtered with them; empty means none.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 fn arm_pad_sets(
     pads: Vec<oag_vex::pads::PadVolume>,
     props: &mut Vec<oag_trackfile::props::Props>,
@@ -1127,6 +1144,8 @@ fn arm_pad_sets(
 
 /// The tuning our driver's levels degrade from in a race of `title`: the default with the
 /// enabled mods' `[ai-aim]` on it (`docs/tools/mods.md`, "AI aim"), each value reported.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 fn ai_measured(
     layering: &oag_source::layers::Layering,
     title: &oag_title::Title,

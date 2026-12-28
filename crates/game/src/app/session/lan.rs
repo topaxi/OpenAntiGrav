@@ -299,7 +299,12 @@ impl Session {
                 options.mode.name()
             );
         }
-        let mut params = lan_params(&title, &options, self.scheme, seed());
+        let mut params = lan_params(
+            &title,
+            &options,
+            self.scheme,
+            crate::race_seed::for_launch(None),
+        );
         if self.host_aids.laps > 0 {
             params.laps = self.host_aids.laps;
         }
@@ -762,10 +767,18 @@ impl Session {
                     return;
                 }
             }
-            // The question holds the input while it is up (`Screen::yields_to_prompt`), so
-            // nothing steps here until it is answered.
+            // The question holds the input while it is up (`Screen::yields_to_prompt`), so this
+            // steps only once it is gone. Escape and the system Back take a prompt down
+            // without answering it, and that is a no.
             step @ Step::Asking { .. } => {
                 self.lan = Some(Lan { step });
+                if self
+                    .stack
+                    .menus()
+                    .is_none_or(|stage| stage.prompt.is_none())
+                {
+                    self.lan_mods_answered(false);
+                }
                 return;
             }
             Step::Receiving {
@@ -964,14 +977,6 @@ impl Session {
 enum Rows {
     Seats(Vec<String>),
     Hosts(Vec<Found>),
-}
-
-/// A seed for the race, from the clock: it is outside the simulation, which only ever
-/// sees it as a number the host chose. **Chosen.**
-fn seed() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(1, |since| since.as_nanos() as u64 & 0xFFFF_FFFF)
 }
 
 /// The race a LAN host offers, from the pages' options: the title's own name (what a joiner's

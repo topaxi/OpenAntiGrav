@@ -73,19 +73,29 @@ impl RaceView {
         // the spring would sweep the eye across the gap.
         let slot = self.chase_slot(core);
         let step = self.camera_step(core, slot);
-        self.rig.advance(target, core.sim.jumps[slot], step);
+        self.rig.advance(core, slot, target, step);
         // The split-screen views' own cameras, view-side: a no-op with one view.
         self.advance_viewpoints(core);
         // After the chase camera and before the eye is read: behind the end-race panels the
         // spectator director's pose replaces it. A no-op until the player has finished.
-        self.advance_finish_camera(core);
+        let destroyed = self.destroy_camera_now().copied();
+        if let Some(director) = &mut self.rig.director {
+            director.advance(
+                core,
+                destroyed,
+                self.spectates_from_start,
+                &mut self.camera_override,
+            );
+        }
         self.advance_big_screen(core);
         // After the camera, so the flash's falloff measures from this tick's eye.
         let eye = self.camera_position(core);
         if let Some(flash) = &mut self.screen_flash {
             flash.advance(core.sim.dt, eye);
         }
-        self.advance_cockpit_hit(core);
+        if let Some(hit) = &mut self.rig.cockpit_hit {
+            hit.advance(core.sim.dt);
+        }
     }
 
     /// Each craft's drawn state after this tick's camera: the hull shake, the exhaust, the trail

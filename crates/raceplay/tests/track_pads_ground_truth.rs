@@ -180,6 +180,7 @@ fn plate(pad: PadPlate, index: u32) -> ArtMesh {
         pad: Some(pad),
         pad_index: Some(index),
         section: None,
+        shader: None,
     }
 }
 

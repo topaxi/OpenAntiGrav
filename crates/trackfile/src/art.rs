@@ -102,6 +102,10 @@ pub struct ArtMesh {
     /// The section it stands in, of [`Art::sections`], or none for a mesh that is always
     /// drawn. `oag_section`.
     pub section: Option<u8>,
+    /// A shader of the mod that holds the track file (`[shaders]` in `oag-mod.toml`), drawn
+    /// over the mesh's own material. `oag_shader`. A shader that cannot be drawn leaves the
+    /// material as it is (`docs/architecture/wasm-extensions/mod-shaders.md`, "A track surface").
+    pub shader: Option<String>,
 }
 
 /// Which pad a plate mesh shows (`oag_pad`). Purely visual: what a pad does is

@@ -124,7 +124,7 @@ impl crate::Race {
     pub fn ship_flown_in_view(&self, slot: usize) -> bool {
         matches!(self.view.transit_seats.get(slot), Some(Some(_)))
             && self.view.viewed_slot(&self.core) == slot
-            && self.mod_fill().is_some_and(|fill| {
+            && self.mod_fill_sent().is_some_and(|fill| {
                 self.mod_shaders()
                     .get(fill.shader)
                     .and_then(Option::as_ref)

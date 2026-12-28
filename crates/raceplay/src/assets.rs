@@ -38,7 +38,7 @@ pub const FLARE_TEXTURE: &str = r"Data\Tex\EngineFlare\grabbedEngineFlare128x64x
 /// needs to know which disc it is reading.
 pub const NOISE_TEXTURE: &str = r"Data\Tex\engineFlare\Engine_noise.mip";
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// The LeachBeam ribbon's own texture, a literal in the executable - found
 /// by its spelling, "lee**ch**" on disc rather than "leach", which is why
 /// the earlier `(?i)leach` search over `.rodata` missed it.
@@ -54,7 +54,7 @@ pub const NOISE_TEXTURE: &str = r"Data\Tex\engineFlare\Engine_noise.mip";
 /// earlier search missed it too.
 pub const LEACHBEAM_TEXTURE: &str = r"Data\Weapons\Textures\pulse_leechbeam1_ADD.mip";
 
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 /// Decodes [`LEACHBEAM_TEXTURE`] out of the archive set, or reports why it did
 /// not - the same "absence is reported, not fatal" rule every optional asset
 /// in this module follows. No per-title axis the way [`flare_texture`]'s
@@ -831,6 +831,8 @@ pub(super) fn zone_handling_note(mode: Mode, team: &str) -> Option<String> {
 /// Read on every mode for the reason `load_weapons` is: a broken file is a
 /// line on every run. A title that names no such file gets a line too, because
 /// its opponents fire on this project's own rule rather than the original's.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn load_weapon_ai(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
@@ -855,7 +857,9 @@ pub(super) fn load_weapon_ai(
                 "Pulse's decision terms"
             } else if terms == oag_title::weapons::OpponentFire::HD {
                 "HD's decision terms (step scale, AllWeapons, Eliminator scales)"
-            } else if terms == oag_title::weapons::OpponentFire::OMEGA {
+            } else if terms == oag_title::weapons::OpponentFire::OMEGA
+                || terms == oag_title::weapons::OpponentFire::VITA_2048
+            {
                 "Omega's decision terms (HD's, a missing Eliminator row unscaled)"
             } else {
                 "its own decision terms"
@@ -875,6 +879,8 @@ pub(super) fn load_weapon_ai(
 /// The weapon table a race of `mode` on `track` reads ([`oag_title::Title::weapon_tables`]). A named
 /// table that is missing or does not parse leaves the race with none, and a report line says so:
 /// another family's would race on the wrong numbers.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn load_weapons(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,

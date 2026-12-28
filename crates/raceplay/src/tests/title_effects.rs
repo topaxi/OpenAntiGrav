@@ -498,8 +498,7 @@ fn a_trigger_resolves_to_the_effect_its_titles_table_names() {
 
 #[test]
 fn the_absorb_burst_is_each_titles_own() {
-    let burst = |t: &Title| absorb::absorb_burst_for(t);
-    use crate::absorb;
+    let burst = |t: &Title| crate::weapon_fx::absorb::absorb_burst_for(t);
     assert_eq!(
         burst(oag_pulse::TITLE),
         Some(Burst::Sequential {
@@ -739,5 +738,42 @@ fn pulse_culls_a_circuits_batches_by_their_own_bit_and_nothing_else_does() {
         oag_omega::TITLE,
     ] {
         assert!(!psp(other) && !ps2(other), "{}", other.name);
+    }
+}
+
+/// The PSP cockpit turns its up through a transposed basis on Pulse and Pure; the PS2 inverts
+/// it, and so do the later titles (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The tilt is
+/// applied twice, and the look-around offset").
+#[test]
+fn the_cockpit_up_goes_through_the_transpose_on_the_psp_pair_alone() {
+    let on = |t: &Title, p| t.looks.cockpit_up_through_transpose.applies(p);
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+        assert!(on(title, Platform::Psp), "{}", title.name);
+        assert!(!on(title, Platform::Ps2), "{}", title.name);
+    }
+    for title in [oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+        for platform in [Platform::Psp, Platform::Ps2] {
+            assert!(!on(title, platform), "{}", title.name);
+        }
+        assert!(
+            !title
+                .looks
+                .cockpit_up_through_transpose
+                .applies_everywhere()
+        );
+    }
+}
+
+/// Pulse, on both of its builds, and Pure bob the cockpit's aim; the later titles were not read.
+#[test]
+fn pulse_and_pure_alone_bob_the_cockpits_aim() {
+    let on = |t: &Title, p| t.looks.cockpit_aim_bob.applies(p);
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+        assert!(on(title, Platform::Psp), "{}", title.name);
+        assert!(on(title, Platform::Ps2), "{}", title.name);
+    }
+    for title in [oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+        assert!(!title.looks.cockpit_aim_bob.applies_everywhere());
+        assert!(!on(title, Platform::Psp), "{}", title.name);
     }
 }

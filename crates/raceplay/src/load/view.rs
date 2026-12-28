@@ -118,6 +118,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     oag_assets::load_trace::phase("cameras");
     let (chase, chase_close, internal, backward) = cameras::resolve(
         craft_title,
+        craft_of(&mut craft, &mut archives).layout.platform,
         &stats,
         &stats_name,
         options,
@@ -853,7 +854,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     // carrying eight sets nothing reads.
     oag_assets::load_trace::phase("effects library");
     let collision_fx = liveries[0].collision_fx.clone();
-    let absorb_burst = super::absorb::absorb_burst_for(craft_title);
+    let absorb_burst = crate::weapon_fx::absorb::absorb_burst_for(craft_title);
     let absorb_anchors = super::absorb::anchors(absorb_burst, &liveries);
     let mut effects = psys::Library::new();
     // A biased sheet is sampled down every sprite's levels, whoever's sprite it is.
@@ -865,7 +866,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .looks
             .circuit_weather
             .applies(archives.layout.platform);
-
     seams.mark(Seam::Effects, &report);
     effect_library::load(
         effect_library::Sources {
@@ -876,6 +876,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             track: &track,
             vex_geometry,
             mode: options.mode,
+            scenery: true,
         },
         &mut effects,
         &mut report,
@@ -894,8 +895,14 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         &mut report,
     );
     let mods = mod_assets::ModAssets::new(&extension_sources, craft_title, options);
-    let (mod_shaders, mod_effects) =
+    let (mut mod_shaders, mod_effects) =
         mods.shaders_and_effects(&mut archives, &mut effects, &mut report);
+    mod_shaders.add_track(
+        std::mem::take(&mut foreign_art.surfaces),
+        options.foreign_track.as_deref(),
+        &options.mods_off,
+        &mut report,
+    );
     let vr_fx = audio::circuit_vr_fx(&mut archives, &track, options.mode);
     let ps2_trail = title.looks.ps2_trail.applies(archives.layout.platform);
     let handles = trail_hits::gate(
@@ -1101,7 +1108,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
 
     seams.mark(Seam::Flyby, &report);
     let cockpit_hit_noise =
-        weapon_models::load_cockpit_hit(craft_of(&mut craft, &mut archives), wm, &mut report);
+        crate::cockpit_hit::load_noise(craft_of(&mut craft, &mut archives), title, &mut report);
     let destroy_stations = if foreign_art.cameras.is_empty() {
         super::destroy_camera::stations(
             circuit_fx,
@@ -1112,7 +1119,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     } else {
         std::mem::take(&mut foreign_art.cameras)
     };
-    let intro_camera = intro::read(&mut archives, &track, options, pre_race, &mut report);
+    let intro_camera = intro::read(&mut archives, &track, options.mode, pre_race, &mut report);
     let intro_voice = intro::read_voice(&mut archives, title, &track, pre_race, &mut report);
 
     seams.mark(Seam::Finish, &report);
@@ -1262,12 +1269,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .first()
             .and_then(|livery| livery.ship_debris.clone()),
         ship_debris_spec: craft_title.destroyed.value.ship_debris,
-        // Pulse's ship shockwave goes with its blast; HD's is thrown on a different edge and its
-        // shockwave is unread.
-        wreck_shockwave: craft_title
-            .effect_on(oag_title::Trigger::WreckExplosion)
-            .is_some()
-            && craft_title.destroyed.value.blast_at == oag_title::destroyed::BlastAt::DwellEnd,
+        wreck_shockwave: super::wreck_fx::shockwave(craft_title),
         wreck_blast_carry: craft_title
             .effects
             .wreck_blast_carry
@@ -1290,7 +1292,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         nozzle_axes: liveries.iter().map(|livery| livery.nozzle_axis).collect(),
         engine_lights: engine_light::per_slot(&liveries, title, &track),
         spu_vertex_lights,
-        hull_points: oag_mesh_render::mesh_render::HullPointLights::none(),
+        hull_points: oag_mesh::hull_points::HullPointLights::none(),
         hull_ambient_fixed: false,
         spark_anchors: liveries
             .iter()

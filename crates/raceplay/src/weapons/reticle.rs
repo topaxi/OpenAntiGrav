@@ -55,9 +55,9 @@ impl Race {
             .view
             .body_between(&self.core, usize::from(target))
             .position;
-        let drawn = self
-            .view
-            .project_for_sight(&self.core, world, sight.screen());
+        let drawn =
+            self.view
+                .project_for_sight(&self.core, world, sight.screen(), sight::DRAW_RANGE);
         // Range and behind-camera are the mono camera's to decide, so both eyes show the
         // reticle or neither.
         let seen = drawn.and_then(|mono| match eye {
@@ -217,7 +217,7 @@ impl RaceView {
         let screen = self.sight.screen();
         let projected = target.and_then(|slot| {
             let world = core.sim.world.ships[slot as usize].physics.body.position;
-            self.project_for_sight(core, world, screen)
+            self.project_for_sight(core, world, screen, sight::DRAW_RANGE)
         });
         self.sight_aim = target.zip(projected);
         // The lock is the simulation's ([`RaceSim::advance_locks`]); this reticle
@@ -258,7 +258,7 @@ impl RaceView {
             self.set_viewpoint(core, slot);
             let projected = target.and_then(|target| {
                 let world = core.sim.world.ships[target as usize].physics.body.position;
-                self.project_for_sight(core, world, screen)
+                self.project_for_sight(core, world, screen, sight::DRAW_RANGE)
             });
             self.reset_viewpoint();
             let dt = core.sim.dt;
@@ -286,18 +286,19 @@ impl RaceView {
     /// because Wipeout HD authors its HUD in 1920x1080 and the PSP titles in
     /// 480x272.
     ///
-    /// The far plane is irrelevant here - the reticle's own 250-unit range test
-    /// runs in eye space, before the projection - so this takes a value large
-    /// enough never to clip a craft the sight would otherwise draw.
+    /// `range` is the eye-space reach of the mark being placed ([`sight::project`]). The far
+    /// plane is irrelevant here, the range test running before the projection, so this takes a
+    /// value large enough never to clip a craft a mark would otherwise sit on.
     pub(crate) fn project_for_sight(
         &self,
         core: &SimRace,
         world: Vec3,
         screen: [f32; 2],
+        range: f32,
     ) -> Option<sight::Projected> {
         let view = self.view(core);
         let projection = self.projection(core, screen[0] / screen[1], SIGHT_FAR, self.sight_fov);
-        sight::project(view, projection * view, world, screen)
+        sight::project(view, projection * view, world, screen, range)
     }
 
     /// Where `world` lands on `screen` through stereo eye `eye` of the camera being drawn, or

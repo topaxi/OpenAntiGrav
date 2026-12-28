@@ -142,3 +142,26 @@ fn a_line_break_starts_a_line_and_a_newline_is_a_blank() {
         ["one two. three?"]
     );
 }
+
+/// A line's width is carried from word to word, not measured anew: it is the whole line's own
+/// measure to the bit, on every pen, wherever the line is cut.
+#[test]
+fn a_run_that_grows_is_as_wide_as_the_text_measured_whole() {
+    let atlas = Atlas::build();
+    let text = "Actuating the left/right airbrake, 100% \u{1F600} through (a) corner";
+    for pens in [Pens::Advance, Pens::Snapped, Pens::Bearing] {
+        for scale in [0.7, 1.0, 1.3] {
+            let mut run = Run::new(&atlas, scale, pens);
+            let mut whole = String::new();
+            for part in text.split_inclusive(' ') {
+                run = run.with(part);
+                whole.push_str(part);
+                assert_eq!(
+                    run.width().to_bits(),
+                    run_width(&atlas, &whole, scale, pens).to_bits(),
+                    "{whole:?} on {pens:?} at {scale}"
+                );
+            }
+        }
+    }
+}

@@ -38,7 +38,7 @@
 //!   ([`mark_rig_vertices`], `docs/ghidra/functions/psp-pulse-usa/scene-light.md`, "Which
 //!   models take the rig").
 //! - The slots the directionals leave are the circuit's `wopoint`/`wospot` lights,
-//!   chosen per craft: see [`super::HullPointLights`]. They reach the grid hull on Tech
+//!   chosen per craft: see [`crate::hull_points::HullPointLights`]. They reach the grid hull on Tech
 //!   de Ra, The Amphiseum and Fort Gale, and none does on Talon's Junction.
 
 use oag_vex::{lighting, vex};
@@ -143,8 +143,8 @@ impl HullLights {
 /// vertex of a batch with no normals draws unlit (`lit` 0.0, set where the model is built)
 /// and is not touched here (`docs/ghidra/functions/psp-pulse-usa/scene-light.md`, "Which
 /// models take the rig").
-pub fn mark_rig_vertices(model: &mut oag_mesh::mesh::Model, held_back: &[&str]) -> usize {
-    let held = |draw: &oag_mesh::mesh::DrawCall| {
+pub fn mark_rig_vertices(model: &mut crate::mesh::Model, held_back: &[&str]) -> usize {
+    let held = |draw: &crate::mesh::DrawCall| {
         draw.texture
             .and_then(|t| model.textures.get(t))
             .and_then(Option::as_ref)
@@ -244,7 +244,7 @@ impl HullPassColour {
 
     /// The pass's colour, `0..=1`, for a craft under the `ambient` and
     /// `directional` scale bytes, with `points` the point and spot lights'
-    /// share ([`super::HullPointLights::accumulated`]).
+    /// share ([`crate::hull_points::HullPointLights::accumulated`]).
     #[must_use]
     pub fn at(&self, [ambient, directional]: [u8; 2], points: [f32; 3]) -> [f32; 3] {
         let mut sum = self.ambient.map(|c| c * f32::from(ambient));

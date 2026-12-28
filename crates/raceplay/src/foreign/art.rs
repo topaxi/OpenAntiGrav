@@ -17,10 +17,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use oag_assets::Archives;
+use oag_mesh::hull_lights::{HULL_LIGHTS, HullLights, ge_byte};
 use oag_mesh::mesh::{
     self, AnimTrack, Bounds, DrawCall, GpuVertex, Model, ModelTexture, TextureSlots,
 };
-use oag_mesh_render::mesh_render::{HULL_LIGHTS, HullLights, ge_byte};
 use oag_trackfile::art::{
     Art, ArtMaterial, ArtMesh, Blend, LensFlare, Light, PadPlate, ShadowRole, Sun, TextureSource,
 };
@@ -32,6 +32,7 @@ mod big_screen;
 pub mod colour;
 pub mod host_export;
 pub mod motion;
+pub mod surfaces;
 mod visibility;
 
 pub use big_screen::hang as hang_screen;
@@ -73,6 +74,8 @@ pub struct Extras {
     pub sections: Option<oag_vex::pvs::TrackPvs>,
     /// Whether these come from a track file's art section (default: not).
     pub from_art: bool,
+    /// The meshes a mod's shader is drawn over ([`surfaces`]).
+    pub surfaces: Vec<surfaces::Surface>,
 }
 
 /// A host circuit's texture table: one name and one decoded slot per
@@ -1020,6 +1023,7 @@ pub fn extras(
     report_plates(art, armed, report);
     Extras {
         sections: visibility::table(art),
+        surfaces: Vec::new(),
         from_art: true,
         cameras: big_screen::cameras(art, report),
         effects: art.effects.clone(),
@@ -1110,7 +1114,7 @@ pub fn weapon_pads(
 }
 
 /// The GE light list Pulse and Pure on the PSP light a hull with
-/// (`oag_mesh_render::mesh_render::HullLights`), from the track's light: the ambient,
+/// (`oag_mesh::hull_lights::HullLights`), from the track's light: the ambient,
 /// then the sun as directional 0 and the directional `[[art.light]]` rows after
 /// it, four at most. Each colour is linear times its intensity, converted to
 /// the gamma byte and clipped (`colour::gamma_byte`), and built at the bare
@@ -1251,6 +1255,7 @@ pub fn from_model(model: &Model, entry: &str, names: &[Option<String>]) -> Art {
             pad: None,
             pad_index: None,
             section: None,
+            shader: None,
         });
     }
     let textures = (0..model.textures.len())

@@ -22,7 +22,7 @@ worth of debt converted in one pass - but they stay declared rather than
 removed, so the mechanism (and a future regression) still has somewhere to
 be checked against.
 
-Three things are checked, offline and without a Ghidra bridge or a built
+Four things are checked, offline and without a Ghidra bridge or a built
 binary:
 
 1. **Every row's `label` and every page's `title` in `assets/ui/menu.toml`
@@ -46,6 +46,11 @@ binary:
    maintainer could translate with confidence, and the rest named under its
    own `[untranslated]`.
 
+4. **Every value a `choice` row spells out** (in `menu.toml` and the built-in
+   mods' menus) is a number or resolution, a word in `value_words::WORDS`
+   (whose English text is that spelling, so English never changes), or a name
+   listed in `VALUE_NAMES`. `BASELINE_VALUES` freezes what is left.
+
 `STRING_CONSUMERS` is deliberately a short, hand-maintained list rather than
 a scan of every `.rs` file in the tree: this project's own env vars
 (`OAG_REQUIRE_GAME_DATA`, `OAG_SWEEP_LOOK`, `OAG_IMAGE`, ...) share the same
@@ -60,8 +65,12 @@ from __future__ import annotations
 
 import re
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from oag_tmp import temp_root
 
 ROOT = Path(__file__).resolve().parent.parent
 MENU_TOML = ROOT / "assets/ui/menu.toml"
@@ -150,10 +159,98 @@ STRING_CONSUMERS = [
 
 ID_LITERAL = re.compile(r'"(OAG_[A-Z0-9_]+)"')
 
+VALUE_WORDS_RS = ROOT / "crates/ui/src/menu/value_words.rs"
+VALUE_WORD = re.compile(r'\(\s*"([^"]+)",\s*"(OAG_VALUE_[A-Z0-9_]+)",\s*&\[')
+
+# Values that are names or identifiers and read the same in every language:
+# products and file formats, hardware, and the units of the frame-time overlay.
+VALUE_NAMES = {
+    "fxaa", "smaa", "fsr1", "fsr3", "astc", "fps", "dev", "openantigrav", "ultra",
+    "psp", "ps2", "ps3", "ps4", "hd", "2048", "omega",
+    # PERFORMANCE OVERLAY's own benchmark preset, shown as `YOUR SETTINGS`
+    # by the string the live menu relabels it with.
+    "settings",
+    # Relabelled where it is offered (`app/session/pacing.rs`).
+    "refresh_rate",
+}
+
+# Pre-existing raw values allowed to stay. Empty; kept so a regression has
+# somewhere to be checked against.
+BASELINE_VALUES: set[tuple[str, str]] = set()
+
+NUMBER = re.compile(r"[0-9]+(\.[0-9]+)?|[0-9]+x[0-9]+|[0-9]+x")
+
+
+def value_words() -> dict[str, str]:
+    """`value_words::WORDS` as value -> id."""
+    text = VALUE_WORDS_RS.read_text(encoding="utf-8")
+    return dict(VALUE_WORD.findall(text))
+
+
+def check_values(menus: list[dict], english: dict[str, str]) -> list[str]:
+    words = value_words()
+    problems = [
+        f"{VALUE_WORDS_RS.name}: {id_} is {english.get(id_)!r} in english.toml, "
+        f"not the value {value!r} it words"
+        for value, id_ in words.items()
+        if english.get(id_) != value
+    ]
+    if not words:
+        problems.append(f"no words read out of {VALUE_WORDS_RS.name}")
+    for menu in menus:
+        for page in menu.get("page", []):
+            for entry in page.get("entry", []):
+                if entry.get("kind") != "choice":
+                    continue
+                for value in entry.get("values", []):
+                    if (
+                        value in words
+                        or value in VALUE_NAMES
+                        or NUMBER.fullmatch(value)
+                        or (entry.get("setting"), value) in BASELINE_VALUES
+                    ):
+                        continue
+                    problems.append(f"{entry.get('setting')!r} value {value!r}")
+    return problems
+
 
 def load_menu() -> dict:
     with MENU_TOML.open("rb") as handle:
         return tomllib.load(handle)
+
+
+def untranslated_problems(name: str, data: dict) -> list[str]:
+    """What sits under `[untranslated]` beside `ids`: TOML gives every line after
+    the header to that table, so a translation added at the end of a file, or a
+    misspelt `ids`, would otherwise be read by nothing and reported by nothing."""
+    return [
+        f"{name}: {key!r} sits under [untranslated], which holds only `ids` - a "
+        "translation belongs under [strings]"
+        for key in data.get("untranslated", {})
+        if key != "ids"
+    ]
+
+
+def self_check() -> int:
+    """The language files `load_strings` must refuse, and the one it must not."""
+    appended = 'OAG_B = { text = "x", human = false }'
+    cases = [
+        ('[untranslated]\nids = ["OAG_A"]', 0),
+        (f'[strings]\n[untranslated]\nids = ["OAG_A"]\n{appended}', 1),
+        ('[untranslated]\nid = ["OAG_A"]', 1),
+    ]
+    failed = []
+    with tempfile.TemporaryDirectory(dir=temp_root()) as scratch:
+        path = Path(scratch) / "case.toml"
+        for text, expected in cases:
+            path.write_text(text)
+            problems: list[str] = []
+            load_strings(path, problems)
+            if len(problems) != expected:
+                failed.append(text)
+    for text in failed:
+        print(f"self-check failed on:\n{text}")
+    return 1 if failed else 0
 
 
 def load_strings(
@@ -170,6 +267,7 @@ def load_strings(
     """
     with path.open("rb") as handle:
         data = tomllib.load(handle)
+    problems.extend(untranslated_problems(path.name, data))
     texts: dict[str, str] = {}
     machine = 0
     for id_, entry in data.get("strings", {}).items():
@@ -392,7 +490,7 @@ def main() -> int:
         f"{key!r}" for key in BASELINE_SUBTITLES if key not in seen_subtitles
     ]
 
-    all_ids = menu_ids | ids_from_consumers()
+    all_ids = menu_ids | ids_from_consumers() | set(value_words().values())
 
     base_path = STRINGS_DIR / f"{BASE_LANGUAGE}.toml"
     shape_problems: list[str] = []
@@ -459,6 +557,20 @@ def main() -> int:
                     "project file, not a title's disc-keyed one"
                 )
 
+    raw_values = check_values(
+        [menu]
+        + [
+            tomllib.loads(path.read_text(encoding="utf-8"))
+            for path in sorted((ROOT / "assets/mods").glob("*/menu.toml"))
+        ],
+        base_strings,
+    )
+    report(
+        "choice value(s) a translated menu would show in English:",
+        raw_values,
+        "Word it in crates/ui/src/menu/value_words.rs (WORDS, with an OAG_VALUE_* "
+        "text in every language file), or, where it is a name, add it to VALUE_NAMES.",
+    )
     report(
         "string file entries of the wrong shape:",
         shape_problems,
@@ -553,6 +665,7 @@ def main() -> int:
             missing_in_base,
             other_language_problems,
             shape_problems,
+            raw_values,
         ]
     )
     if failed:
@@ -571,4 +684,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-check"]:
+        sys.exit(self_check())
     sys.exit(main())

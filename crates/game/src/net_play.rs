@@ -30,6 +30,8 @@ use std::cell::{Cell, RefCell};
 use anyhow::{Result, anyhow};
 use oag_gameplay::InputSnapshot;
 use oag_net::client::{Client, Phase, Stats, Welcome};
+
+use crate::app::race_build::FirstFrame;
 use oag_net::redial::{Dialer, Identity, Redial};
 use oag_net::stats::{Collector, NetStats};
 use oag_net::venue::Venue;
@@ -533,13 +535,14 @@ impl NetPlay {
 
     /// Makes `race` this machine's copy of the server's (the fixed settings and
     /// this seat), proves it starts in the server's state, says it is ready, and
-    /// waits for the start. Blocks until every seat has loaded.
+    /// waits for the start. Blocks until every seat has loaded, so the caller draws the race
+    /// first ([`FirstFrame`]): the host hands a silent seat's craft to the AI.
     ///
     /// # Errors
     ///
     /// A different title, a different start state (different content or options),
     /// or no start within two minutes.
-    pub fn join(&self, race: &mut Race, title: &str) -> Result<()> {
+    pub(crate) fn join(&self, race: &mut Race, title: &str, _drawn: FirstFrame) -> Result<()> {
         self.begin_join(race, title)?;
         let asked = Instant::now();
         loop {
@@ -652,10 +655,11 @@ impl NetPlay {
         self.log_second(race);
         if self.over().is_some() && !self.board_printed.replace(true) {
             print_board(race);
-            // A mixed room's hashes are of this copy, so no other machine's compare to them.
+            // A client that took the server's states hashes its own copy, so no other
+            // machine's recording compares to it.
             self.fingerprint.set(
                 race.recorded()
-                    .filter(|_| !self.mixed())
+                    .filter(|_| !self.client.borrow().follows())
                     .map(|run| run.fingerprint()),
             );
             if let Some(fingerprint) = self.fingerprint.get() {

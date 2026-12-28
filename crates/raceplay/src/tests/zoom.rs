@@ -180,7 +180,11 @@ fn zoom_peaks_on_a_pad(watched: Watched, ticks: u32) -> (f32, f32) {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         };
-        race.view.finish_camera = Some(FinishCamera::new(vec![station], 0.5, SPECTATOR_SEED));
+        race.view.rig.director = Some(Box::new(FinishCamera::new(
+            vec![station],
+            0.5,
+            SPECTATOR_SEED,
+        )));
     }
     match watched {
         Watched::Chase => {}

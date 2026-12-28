@@ -486,11 +486,8 @@ impl RaceView {
         if !self.rig.rigs.backward.hides_absorb {
             return Vec::new();
         }
-        self.absorb_bursts
-            .iter()
-            .filter(|burst| self.looks_back_at_own(core, burst.slot()))
-            .filter_map(crate::absorb::PendingAbsorb::playing)
-            .collect()
+        self.absorb
+            .playing_on(|slot| self.looks_back_at_own(core, slot))
     }
 
     /// The backward rig on the extra seat in `slot`'s craft while it looks back, rigid and
@@ -630,6 +627,7 @@ impl RaceView {
             let target = self.followed(core, slot);
             let step = self.camera_step(core, slot);
             let ride = self.wave_ride(core, slot);
+            let pushed = self.rig.take_push(core, slot);
             let Some(cam) = self.viewpoints.cams[slot].as_mut() else {
                 continue;
             };
@@ -637,7 +635,15 @@ impl RaceView {
                 cam.chase = Chase::snapped(target, &params);
                 cam.respawns = respawns;
             } else {
-                cam.chase.advance(target, &params, step);
+                crate::race_camera::step_chase(
+                    &mut cam.chase,
+                    target,
+                    pushed,
+                    &params,
+                    (camera == oag_display::display::ChaseCamera::Original).then_some(camera),
+                    core,
+                    step,
+                );
             }
             if kicks {
                 cam.boost_kick = crate::step_boost_kick(cam.boost_kick, boosting, dt);

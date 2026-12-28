@@ -957,6 +957,7 @@ pub(crate) fn race_launch(
                 renderer: settings.graphics.renderer.clone(),
                 fov: settings.graphics.fov,
                 frustum_culling: settings.graphics.frustum_culling,
+                mod_shaders: settings.graphics.mod_shaders,
                 pvs_culling: cli.render.pvs.unwrap_or(settings.graphics.pvs_culling),
                 anim_seconds: cli.anim_seconds,
                 boost_fov_kick: settings.graphics.boost_fov_kick,

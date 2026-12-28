@@ -149,64 +149,6 @@ pub fn boost_entry_name(
     ))
 }
 
-/// The shield shells a craft can draw, best first.
-///
-/// **Two names rather than one, because the two discs disagree and neither is a
-/// guess.** Pulse authors a per-team `Data\Ships\<Team>\shipshield.vex` and its
-/// `ShipShield_Construct` (`0x0885db38`) assembles exactly that; Pure ships no
-/// per-team shell at all and carries only `Data\Weapons\shield.vex`, which is
-/// byte-identical in tree and texture. Both were checked by hashing the names
-/// against each disc's own `Data.wad` directory. So the first entry is the
-/// recovered Pulse path and the second is what a source without it falls back
-/// to.
-///
-/// **The fallback is a title gap, not a rendering choice**, and the caller says
-/// so in its report: Pure's own loader has not been read, so using the shared
-/// model there is this project's reading of which model Pure must mean, not a
-/// recovered one. Recording it that way is what keeps the pressure on to read
-/// Pure's executable rather than letting a working picture close the question.
-///
-/// **The prefix is a per-build fact.** The PSP build assembles `shipshield`
-/// from the `FE_TeamModel` config key; the PS2 build passes the literal
-/// `extra`, so its shell is `extrashield.vex` - a different model with a
-/// different texture (`pulse_shield_extra_ADD`, not `shipshield.vex`'s
-/// `grid_GLOW` lattice). See [`ships::PS2_SHIELD`].
-///
-/// **`team_model` is the player's own hull stem, and it reaches every craft's
-/// shell.** `ShipShield_Construct` reads the `FE_TeamModel` registry value
-/// itself - the same value `Ship_LoadModel` builds the player's `%s\%s.vex`
-/// hull from, `extra` for the Concept model - and formats it into `%s\%sshield.vex`
-/// with the *constructed craft's* team directory, so a Concept player raises
-/// `extrashield.vex` on the PSP, and so does every opponent beside them. `None`
-/// (or the baseline `Ship`) is the literal default, `shipshield`. See
-/// `docs/ghidra/functions/psp-pulse-usa/shield-pickup.md`, "The PSP's shell
-/// follows the Concept model".
-///
-/// **No mode switch**, unlike [`boost_entry_name`]: no `Zoneshield.vex` exists
-/// on either disc, and the original's own format string takes its prefix from a
-/// config key rather than from the game mode. See
-/// `docs/ghidra/functions/psp-pulse-usa/shield-pickup.md`.
-#[must_use]
-pub fn shield_entry_names(
-    ship_dir: &str,
-    team: &str,
-    platform: oag_assets::Platform,
-    team_model: Option<&str>,
-) -> [String; 2] {
-    let stem = if platform == oag_assets::Platform::Ps2 {
-        ships::PS2_SHIELD.to_string()
-    } else {
-        match team_model {
-            Some(model) if !model.eq_ignore_ascii_case(ships::HULL) => format!("{model}shield"),
-            _ => ships::SHIELD.to_string(),
-        }
-    };
-    [
-        oag_title::race::entry_name_in(ship_dir, team, &stem),
-        oag_pulse::race::SHARED_SHIELD.to_string(),
-    ]
-}
-
 /// Reads and decodes a model's external PS2 texture set, from the archive
 /// entry directly before it.
 ///

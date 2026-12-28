@@ -37,6 +37,8 @@ pub(crate) struct PureRuntime {
     space: oag_display::space::Space,
     trophies: Vec<(oag_tables::race_campaign::Medal, crate::preview::Preview)>,
     since_finish: u32,
+    /// Ticks the page on screen has been up, which the cup's arrival counts from.
+    on_page: u32,
 }
 
 /// The part of the pages that does not depend on how the race went: the screens, the renderer
@@ -84,7 +86,16 @@ impl PurePrep {
         let trophies = trophies
             .into_iter()
             .filter_map(|trophy| {
-                match crate::preview::Preview::new(device, queue, format, anisotropy, trophy.mesh) {
+                let built = crate::endrace::pure_cup_preview(
+                    &crate::team_hull::Target {
+                        device,
+                        queue,
+                        format,
+                    },
+                    anisotropy,
+                    trophy.mesh,
+                );
+                match built {
                     Ok(preview) => Some((trophy.medal, preview)),
                     Err(error) => {
                         log::warn!("{error:#} - the trophy draws nothing");
@@ -126,6 +137,7 @@ impl PureRuntime {
             space,
             trophies,
             since_finish: 0,
+            on_page: 0,
         }
     }
 
@@ -171,6 +183,7 @@ impl PureRuntime {
     /// One tick: the clock a confirm is held back by.
     pub(crate) fn tick(&mut self) {
         self.since_finish = self.since_finish.saturating_add(1);
+        self.on_page = self.on_page.saturating_add(1);
     }
 
     fn takes_confirm(&self) -> bool {
@@ -182,7 +195,16 @@ impl PureRuntime {
         if press == Press::Confirm && !self.takes_confirm() {
             return None;
         }
-        self.flow.press(press)
+        let page = self.flow.page();
+        let choice = self.flow.press(press);
+        self.restart_page_clock(page);
+        choice
+    }
+
+    fn restart_page_clock(&mut self, was: pure::Page) {
+        if self.flow.page() != was {
+            self.on_page = 0;
+        }
     }
 
     /// A tick of pointer input: a hover or a click on a menu row, a click on a page with none.
@@ -192,7 +214,10 @@ impl PureRuntime {
         }
         let layout = self.screens.layout(self.flow.page());
         let targets = pure::targets(&self.flow, layout);
-        pure::pointer(&mut self.flow, pointer, &targets)
+        let page = self.flow.page();
+        let choice = pure::pointer(&mut self.flow, pointer, &targets);
+        self.restart_page_clock(page);
+        choice
     }
 
     pub(crate) fn draw(
@@ -215,37 +240,35 @@ impl PureRuntime {
         );
         self.renderer
             .overlay(device, queue, encoder, view, &list, viewport);
-        if !pure::shows_trophy(page) {
-            return;
-        }
         let Some(medal) = self.model.medal else {
+            return;
+        };
+        let Some(pose) = pure::trophy_pose(page, medal, self.on_page, layout) else {
             return;
         };
         let Some((_, preview)) = self.trophies.iter_mut().find(|(held, _)| *held == medal) else {
             return;
         };
-        let name = match medal {
-            oag_tables::race_campaign::Medal::Gold => "gold_trophy",
-            oag_tables::race_campaign::Medal::Silver => "silver_trophy",
-            _ => "bronze_trophy",
-        };
-        if let Some(placement) = layout
-            .screen
-            .models
-            .iter()
-            .find(|placed| placed.name.as_deref() == Some(name))
-        {
-            preview.draw_mode3d(
-                device,
-                queue,
-                encoder,
-                view,
-                viewport,
-                target_size,
+        let Some((view_projection, place)) =
+            oag_raceplay::ship_select::show::mode3d_view_projection_fov(
+                &pose.model,
                 self.space,
-                &placement.model,
-                0.0,
-            );
-        }
+                pose.fov_y,
+            )
+        else {
+            return;
+        };
+        preview.draw_matrices(
+            device,
+            queue,
+            encoder,
+            view,
+            viewport,
+            target_size,
+            self.space,
+            view_projection,
+            place,
+            pose.seconds,
+        );
     }
 }

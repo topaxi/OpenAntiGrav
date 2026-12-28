@@ -88,10 +88,7 @@ impl Bursts {
 
     /// The light of the burst that plays at `seconds`, as the hull's rig takes a placed one.
     #[cfg(feature = "view")]
-    pub(super) fn light(
-        &self,
-        seconds: f32,
-    ) -> Option<oag_mesh_render::mesh_render::HullPointLights> {
+    pub(super) fn light(&self, seconds: f32) -> Option<oag_mesh::hull_points::HullPointLights> {
         use oag_vex::world_lights::{PlacedLight, WorldLight};
         let directionals = self.setup.directionals?;
         let lit: Vec<PlacedLight> = self
@@ -111,6 +108,6 @@ impl Bursts {
             })
             .collect();
         (!lit.is_empty())
-            .then(|| oag_mesh_render::mesh_render::HullPointLights::from_lights(lit, directionals))
+            .then(|| oag_mesh::hull_points::HullPointLights::from_lights(lit, directionals))
     }
 }

@@ -323,6 +323,10 @@ pub struct Fill {
     /// Widget name, when it has one - `Infogradient` on the selection
     /// screens' info panel, which is how a reader finds the panel's rect.
     pub name: Option<String>,
+    /// The `name` of the nearest named `<Image>` this fill came from, which may be its own: how
+    /// the colour-only images nested under one `<Image name="MedalBrackets">` are hidden
+    /// together.
+    pub group: Option<String>,
     /// Left edge. Absent in the XML means zero, as it does for [`Image`].
     pub x: f32,
     /// Top edge.
@@ -371,6 +375,19 @@ pub struct Fill {
     pub reveal: Vec<RevealKey>,
     /// Seconds this fill takes to fade in - see [`Text::transition`].
     pub transition: f32,
+}
+
+impl Fill {
+    /// The box over a screen `size` units big: an omitted width or height takes the screen's.
+    #[must_use]
+    pub fn rect(&self, size: (f32, f32)) -> [f32; 4] {
+        [
+            self.x,
+            self.y,
+            self.width.unwrap_or(size.0),
+            self.height.unwrap_or(size.1),
+        ]
+    }
 }
 
 /// A `Menu` widget: a named, selectable list, and where/how its rows draw.
@@ -758,6 +775,7 @@ impl Screens {
         fallback_images: &[(&str, &str)],
     ) {
         let first_bracket = screen.brackets.len();
+        let first_fill = screen.fills.len();
         self.collect_widget(
             screen,
             child,
@@ -766,6 +784,13 @@ impl Screens {
             transition,
             fallback_images,
         );
+        if let Some(name) = child.attr("name")
+            && child.name.eq_ignore_ascii_case("Image")
+        {
+            for fill in &mut screen.fills[first_fill..] {
+                fill.group.get_or_insert_with(|| name.to_string());
+            }
+        }
         if let Some(name) = child.attr("name") {
             for bracket in &mut screen.brackets[first_bracket..] {
                 bracket.group.get_or_insert_with(|| name.to_string());

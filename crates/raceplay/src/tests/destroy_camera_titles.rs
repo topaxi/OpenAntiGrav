@@ -35,7 +35,7 @@ fn decoy_station() -> Station {
 fn race_of(destroyed: DestroyedCraft) -> Race {
     let mut race = race_with_a_grid();
     race.core.sim.destroyed = destroyed;
-    race.view.destroy_camera =
+    race.view.rig.destroy =
         DestroyCamera::new(vec![far_station(), decoy_station(), near_station()], 0.4);
     race.core.sim.world.ships[0].physics.body.position = Vec3::new(8.0, 0.0, 3.0);
     race
@@ -144,16 +144,16 @@ fn hd_looks_near_the_wreck_not_at_it_and_pulse_looks_at_it() {
 }
 
 /// Row D8: a wreck that leaves the station's aim behind by 60 units is picked up by a station
-/// whose aim is near it, as a cut; Pulse keeps the station it cut to.
+/// whose aim is near it, as a cut. Pulse's `Camera_RepickNearSubject` does the same.
 #[test]
-fn hd_moves_to_a_station_near_a_wreck_that_left_its_aim_and_pulse_stays() {
+fn every_title_moves_to_a_station_near_a_wreck_that_left_its_aim() {
     let far = Vec3::new(-245.0, 0.0, 250.0);
-    for (destroyed, moves) in [
-        (DestroyedCraft::HD, true),
-        (DestroyedCraft::HD_VITA, true),
-        (DestroyedCraft::HD_BLOWUP, true),
-        (DestroyedCraft::PULSE, false),
-        (DestroyedCraft::PURE, false),
+    for destroyed in [
+        DestroyedCraft::HD,
+        DestroyedCraft::HD_VITA,
+        DestroyedCraft::HD_BLOWUP,
+        DestroyedCraft::PULSE,
+        DestroyedCraft::PURE,
     ] {
         let mut race = race_of(destroyed);
         set_player(&mut race, CraftState::Destroyed);
@@ -162,16 +162,11 @@ fn hd_moves_to_a_station_near_a_wreck_that_left_its_aim_and_pulse_stays() {
         race.core.sim.world.ships[0].physics.body.position = far;
         set_player(&mut race, CraftState::Destroyed);
         let now = race.view.destroy_camera_now().expect("cut");
-        if moves {
-            assert!((now.eye - far_station().eye).length() < 1e-3, "{now:?}");
-            assert_eq!(race.view.camera_cuts(&race.core), cuts.wrapping_add(1));
-            // The random factors are not applied on a move (row D8).
-            assert_eq!(now.fov_rate, 0.06);
-            assert_eq!(now.focus_rate, 0.4);
-        } else {
-            assert!((now.eye - near_station().eye).length() < 1e-3);
-            assert_eq!(race.view.camera_cuts(&race.core), cuts);
-        }
+        assert!((now.eye - far_station().eye).length() < 1e-3, "{now:?}");
+        assert_eq!(race.view.camera_cuts(&race.core), cuts.wrapping_add(1));
+        // The random factors are not applied on a move (row D8).
+        assert_eq!(now.fov_rate, 0.06);
+        assert_eq!(now.focus_rate, 0.4);
     }
 }
 
@@ -277,7 +272,7 @@ fn hd_zone_race_at(speed: f32) -> Race {
 /// [`hd_zone_race_at`] with another title's destroyed-craft sequence.
 fn zone_race_at(destroyed: DestroyedCraft, speed: f32) -> Race {
     let mut race = super::zone_end::zone_race(destroyed);
-    race.view.destroy_camera = DestroyCamera::new(vec![near_station()], 0.4);
+    race.view.rig.destroy = DestroyCamera::new(vec![near_station()], 0.4);
     race.core.sim.world.ships[0].handling.dimensions = oag_physics::params::Dimensions {
         width: 5.5,
         height: 3.5,
@@ -428,7 +423,7 @@ fn a_seek_to_a_zone_end_starts_the_orbit_from_a_settled_chase_rig() {
 #[test]
 fn pulse_zone_has_no_orbit() {
     let mut race = super::zone_end::zone_race(DestroyedCraft::PULSE);
-    race.view.destroy_camera = DestroyCamera::new(vec![near_station()], 0.4);
+    race.view.rig.destroy = DestroyCamera::new(vec![near_station()], 0.4);
     set_player(&mut race, CraftState::Destroyed);
     assert_eq!(
         race.view.destroy_camera_now().expect("station").basis,
@@ -442,7 +437,7 @@ fn pulse_zone_has_no_orbit() {
 fn a_circuit_without_stations_holds_where_the_title_holds() {
     let chase = |destroyed| {
         let mut race = race_of(destroyed);
-        race.view.destroy_camera = DestroyCamera::new(Vec::new(), 0.4);
+        race.view.rig.destroy = DestroyCamera::new(Vec::new(), 0.4);
         let chase_eye = eye(&race);
         set_player(&mut race, CraftState::Destroyed);
         (race, chase_eye)

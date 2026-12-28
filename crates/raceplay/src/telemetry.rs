@@ -226,7 +226,7 @@ impl Race {
             ..sim
         };
         hud.flash.show(&mut readout);
-        if self.view.look_back_hides_hud && readout.looking_back {
+        if self.rig().look_back_hides_hud && readout.looking_back {
             readout.hud_bare = true;
             readout.sight = None;
             readout.now_playing = None;

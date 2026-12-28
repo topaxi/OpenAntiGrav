@@ -189,7 +189,10 @@ mod blast_models;
 mod bomb_blast;
 mod breadcrumbs;
 mod camera;
+mod camera_latch;
 pub mod campaign;
+#[cfg(feature = "fx")]
+pub mod cannon_quads;
 pub mod catalogue;
 #[cfg(feature = "view")]
 pub mod catch_up;
@@ -204,6 +207,8 @@ pub mod front;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
 mod pinned;
+#[cfg(feature = "fx")]
+pub mod port_arming;
 #[cfg(feature = "camera")]
 pub mod race_camera;
 mod repeat_falls;
@@ -224,8 +229,14 @@ pub const VIEW: bool = cfg!(feature = "view");
 mod ammo_gauge;
 #[cfg(feature = "view")]
 pub mod big_screen;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 mod cockpit_hit;
+#[cfg(feature = "camera")]
+pub use cockpit_hit::load_noise as load_cockpit_hit_noise;
+#[cfg(feature = "camera")]
+pub use load::load_flight;
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
+pub use load::load_panel as load_track_panel;
 #[cfg(feature = "view")]
 mod contact_fx;
 #[cfg(feature = "fx")]
@@ -237,6 +248,8 @@ pub mod countdown;
 pub mod craft_edges;
 #[cfg(feature = "view")]
 mod craft_flash;
+#[cfg(feature = "craft-light")]
+pub mod craft_light;
 mod cues;
 #[cfg(feature = "view")]
 mod damage_fx;
@@ -245,7 +258,7 @@ mod demo;
 mod demo_follow;
 #[cfg(feature = "view")]
 pub mod demo_overlay;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 mod destroy_camera;
 mod destroyed_cues;
 mod detonator;
@@ -281,7 +294,7 @@ pub mod extensions;
 mod field;
 #[cfg(feature = "view")]
 mod field_sparks;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 pub mod finish_camera;
 mod finished_thrust;
 #[cfg(feature = "view")]
@@ -324,8 +337,9 @@ pub mod hull_gather;
 mod hull_shake;
 #[cfg(feature = "hud")]
 mod incoming_warnings;
-#[cfg(feature = "view")]
+#[cfg(feature = "camera")]
 pub mod intro_camera;
+mod landed;
 pub mod lap_messages;
 pub mod launch_hover;
 #[cfg(feature = "view")]
@@ -392,11 +406,11 @@ pub mod pure_pages;
 pub mod race_mods;
 #[cfg(feature = "hud")]
 mod readout;
-#[cfg(feature = "view")]
+#[cfg(all(feature = "camera", feature = "hud"))]
 mod rear_markers;
 mod reconcile;
 pub mod replay;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod repulser_field;
 mod respawn;
 mod results;
@@ -453,7 +467,7 @@ mod texture_sink;
 mod tick;
 pub mod timeline;
 pub mod tournament;
-#[cfg(feature = "view")]
+#[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 pub mod track_panel;
 pub mod track_race;
 pub mod transit;
@@ -477,7 +491,7 @@ mod weapon_light;
 mod weapons;
 #[cfg(feature = "view")]
 pub mod wingtip;
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 mod wreck_fx;
 mod wrong_way_kill;
 pub use wrong_way_kill::WRONG_WAY_DOT;
@@ -502,7 +516,6 @@ mod zone_growing;
 pub mod zone_waves;
 
 #[cfg(feature = "view")]
-pub use absorb::absorb_burst_for;
 #[cfg(feature = "view")]
 pub use blast_models::PlasmaBlastModels;
 #[cfg(feature = "view")]
@@ -520,7 +533,7 @@ pub use handles::EffectHandles;
 pub use held_buttons::HeldButtons;
 pub use hit_shake::HitShakeRules;
 #[cfg(feature = "view")]
-pub use hit_sparks::{ContactSeed, HIT_SPARK_SEVERITY};
+pub use hit_sparks::ContactSeed;
 #[cfg(feature = "view")]
 pub use hud::{hud_layout, hud_model_texture, splice_assist_indicator};
 #[cfg(feature = "view")]
@@ -581,6 +594,8 @@ pub use viewpoint::WindowViews;
 #[cfg(feature = "view")]
 pub use visibility::TrackVisibility;
 #[cfg(feature = "view")]
+pub use weapon_fx::sparks::HIT_SPARK_SEVERITY;
+#[cfg(feature = "view")]
 pub use worker::{LoadProgress, LoadWorker, PlansAhead};
 
 // `pub`, not `pub(crate)`: the selection screens' previews are built by the
@@ -609,8 +624,10 @@ use drawable::{Drawable, SceneBlocks, SceneKind, Staging, UniformBlocks, Uploads
 pub(crate) use held_buttons::key_for_button;
 #[cfg(feature = "view")]
 use hud::load_hud;
+#[cfg(feature = "fx")]
+use hull_pose::model_matrix_of;
 #[cfg(feature = "view")]
-use hull_pose::{model_matrix_of, shaken_model_matrix_of};
+use hull_pose::shaken_model_matrix_of;
 use spawn::{grid_poses, grid_ranks, grid_row, spawn_pose, start_position_of};
 use spline::{ai_order, racing_line};
 #[cfg(feature = "view")]
@@ -1016,6 +1033,9 @@ pub struct Race {
     /// half's state: it is the caller's statement that this tick is a replay
     /// whose picture and sound already happened. Read through [`Race::draws`].
     quiet: bool,
+    /// [`Race::set_rear_markers`].
+    #[cfg(all(feature = "camera", feature = "hud"))]
+    rear_markers_on: bool,
     /// The previous tick's side of each cue edge ([`sound_edges`]).
     edges: sound_edges::CueEdges,
     /// Each craft's `WrongWay` warning, moved on by drawn ticks: its cue, the HUD widget and the

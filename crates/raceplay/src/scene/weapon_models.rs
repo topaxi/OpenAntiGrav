@@ -286,9 +286,9 @@ impl super::Scene {
         queue: &Uploads<'_>,
         view_projection: Mat4,
         weapon_scene: &mesh_render::Scene,
-    ) -> [bool; blast_models::PLASMA_BLAST_SLOTS] {
+    ) -> [bool; crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS] {
         let draws = race.plasma_blast_draws(race.view.view(&race.core).inverse());
-        let mut active = [false; blast_models::PLASMA_BLAST_SLOTS];
+        let mut active = [false; crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS];
         for (slot, draw) in draws.iter().enumerate() {
             let Some(draw) = draw else { continue };
             active[slot] = true;
@@ -337,8 +337,8 @@ impl super::Scene {
         queue: &Uploads<'_>,
         view_projection: Mat4,
         weapon_scene: &mesh_render::Scene,
-    ) -> [bool; blast_models::PLASMA_BLAST_SLOTS] {
-        let mut active = [false; blast_models::PLASMA_BLAST_SLOTS];
+    ) -> [bool; crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS] {
+        let mut active = [false; crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS];
         for (slot, draw) in race
             .disruptor_halo_draws(race.view.view(&race.core).inverse())
             .into_iter()
@@ -607,9 +607,9 @@ impl super::Scene {
         written
     }
 
-    /// Writes each live HD Missile explosion: its placement, and the one clock
-    /// its keyed nodes (`sphere` and `bloom` scale 1 to 18 over a second) and
-    /// its three materials' `UV_offset`/`Shockwave_scalar` all run on, the
+    /// Writes each live HD Missile explosion: its placement, and the one clock its keyed
+    /// nodes (`sphere`, `bloom` and `rays` scale 1 to 18, most of it in the first quarter
+    /// second) and its three materials' `UV_offset`/`Shockwave_scalar` all run on, the
     /// blast's age.
     fn write_hd_missile_blasts(
         &self,

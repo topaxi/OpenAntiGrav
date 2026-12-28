@@ -183,10 +183,7 @@ impl SceneryFx {
     /// The light a track file's burst throws at `seconds`, while one plays.
     #[cfg(feature = "view")]
     #[must_use]
-    pub fn burst_light(
-        &self,
-        seconds: f32,
-    ) -> Option<oag_mesh_render::mesh_render::HullPointLights> {
+    pub fn burst_light(&self, seconds: f32) -> Option<oag_mesh::hull_points::HullPointLights> {
         self.bursts.light(seconds)
     }
 

@@ -205,6 +205,11 @@ pub struct OpponentFire {
     /// What an authored Eliminator does when the title's file has no
     /// `<EliminatorAIStats>` row.
     pub eliminator_without_row: MissingEliminatorRow,
+    /// Whether the title's weapon AI writes the controls' held byte itself, for seven tenths
+    /// of a second after a passed fire, which a Cannon fires off. `false` where nothing writes
+    /// it for an AI craft and it reads whatever the heap held
+    /// (`docs/ghidra/functions/ps4-omega-eu/opponent-cannon.md`).
+    pub cannon_held_by_decision: bool,
 }
 
 /// What the decision reads for an Eliminator when `WeaponAIstats.xml` has no
@@ -228,6 +233,7 @@ impl OpponentFire {
         all_weapons: false,
         authored_eliminator: false,
         eliminator_without_row: MissingEliminatorRow::PulseScale,
+        cannon_held_by_decision: false,
     };
     /// `WeaponAi_DecideFireOrAbsorb` on HD (`0x000f9a18`), with `dt = 1/60`.
     pub const HD: Self = Self {
@@ -235,13 +241,24 @@ impl OpponentFire {
         all_weapons: true,
         authored_eliminator: true,
         eliminator_without_row: MissingEliminatorRow::PulseScale,
+        // HD's pass holds its use byte too (`+0x1a`, `weapon-ai-fire.md`); not wired.
+        cannon_held_by_decision: false,
     };
     /// `WeaponAi_Update` on Omega (`0x01321000`): HD's terms, but a missing
     /// Eliminator row leaves the scales at the loader's `1.0`. 2048's loader
     /// (`0x811d75c6`) has the same defaults.
     pub const OMEGA: Self = Self {
         eliminator_without_row: MissingEliminatorRow::Unscaled,
+        // The pass head clears and the fire exit sets `ctrl+0x22` (`0x0134b1ea`, `0x0134bd65`),
+        // for the `0.7` s at `0x0186035c`; the Cannon fires off it (`0x01315e8b`).
+        cannon_held_by_decision: true,
         ..Self::HD
+    };
+    /// `WeaponAi_DecideFireOrAbsorb` on 2048 (`0x811d59b0`): Omega's terms, but its weapon AI's
+    /// pass head was not read, so its Cannon keeps the heap's share.
+    pub const VITA_2048: Self = Self {
+        cannon_held_by_decision: false,
+        ..Self::OMEGA
     };
 }
 

@@ -366,6 +366,8 @@ impl Race {
             eliminator_route,
         );
         self.core.sim.cage_reset[slot] = cage.reset;
+        #[cfg(feature = "camera")]
+        self.note_cage_push(slot, cage.escape);
         #[cfg(feature = "fx")]
         {
             self.cage_sparks(slot, &cage, self.draws());
@@ -432,6 +434,8 @@ impl RaceSim {
 impl Race {
     /// The player's off-track, airborne and reset-zone rescue for slot `slot`,
     /// after the tick's craft have all moved.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
     pub(super) fn rescue_player(&mut self, slot: usize, step: &PlayerStep) {
         self.core.sim.respawn_cooldown[slot] =
             self.core.sim.respawn_cooldown[slot].saturating_sub(1);

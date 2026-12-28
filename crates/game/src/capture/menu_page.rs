@@ -270,7 +270,7 @@ pub(super) fn menu_page(
     definition.rename_campaign_row(title, strings);
     definition.rename_multiplayer_row(title, strings);
     definition.help_from_disc(title, strings);
-    definition.relabel_pins(strings);
+    definition.relabel_from_disc(strings);
     definition.relabel_choice_from(
         "audio.spatial_audio",
         "auto",
@@ -485,6 +485,7 @@ pub(super) fn menu_page(
     crate::settings::supply_reset(&mut model, title, platform, strings);
     crate::screen::offer_strength_row(&mut model, &screen_filters);
     crate::water_setting::offer_reflection_row(&mut model, title);
+    crate::mods::offer_shader_row(&mut model, &mods);
     // The AI PILOTS page's own three sources. Read off the player's real
     // pilot directory rather than invented, for the reason the circuits above
     // are read off the disc: a `PILOT` row showing nothing and one showing

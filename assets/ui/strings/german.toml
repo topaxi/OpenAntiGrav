@@ -282,6 +282,7 @@ OAG_GRAPHICS_MINIMUM_RESOLUTION = { text = "MINDESTAUFLÖSUNG", human = false }
 OAG_GRAPHICS_RECONSTRUCTION = { text = "REKONSTRUKTION", human = false }
 OAG_GRAPHICS_UPSCALER_SHARPNESS = { text = "UPSCALER-SCHÄRFE", human = false }
 OAG_GRAPHICS_MSAA = { text = "MSAA", human = false }
+OAG_GRAPHICS_MOD_SHADERS = { text = "MOD-SHADER", human = false }
 OAG_GRAPHICS_MOTION_BLUR = { text = "BEWEGUNGSUNSCHÄRFE", human = false }
 OAG_GRAPHICS_MOTION_BLUR_RESOLUTION = { text = "UNSCHÄRFEAUFLÖSUNG", human = false }
 OAG_GRAPHICS_SHADOWS = { text = "SCHATTEN", human = false }
@@ -305,7 +306,7 @@ OAG_GRAPHICS_SCREEN_FILTER_STRENGTH = { text = "FILTERSTÄRKE", human = false }
 OAG_GRAPHICS_ANISOTROPIC_FILTERING = { text = "ANISOTROPE FILTERUNG", human = false }
 OAG_GRAPHICS_CAMERA_VIEW = { text = "KAMERAANSICHT", human = false }
 OAG_GRAPHICS_CHASE_CAMERA = { text = "VERFOLGERKAMERA", human = false }
-OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE = { text = "ORIGINAL sinkt in Loopings und Steilkurven hinter das Schiff. Nur in der Fernansicht.", human = false }
+OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE = { text = "ORIGINAL sinkt in Loopings und Steilkurven hinter das Schiff.", human = false }
 OAG_GRAPHICS_FIELD_OF_VIEW = { text = "SICHTFELD", human = false }
 OAG_GRAPHICS_BOOST_FOV_KICK = { text = "SICHTFELD-RUCK BEI BOOST", human = false }
 OAG_GRAPHICS_BOOST_ZOOM = { text = "BOOST-ZOOM", human = false }
@@ -784,6 +785,68 @@ OAG_MENU_CAMPAIGN_EDITOR_SUBTITLE = { text = "Erstelle deine eigene Kampagne", h
 OAG_TIP_SHIP_SKIN_BODY = { text = "Erstelle eigene Schiffs-Skins mit dem Pulse Ship Skin Editor von thp (thp.io/2021/shipedit) oder male selbst ein PNG und nimm sie mit ins Spiel!", human = false }
 OAG_TIP_MODS_TITLE = { text = "MODS", human = false }
 OAG_TIP_MODS_BODY = { text = "Hol mehr aus dem Spiel heraus, mit Mods aus der Community. Du findest sie auf openantigrav.pages.dev/mods!", human = false }
+OAG_VALUE_OFF = { text = "AUS", human = false }
+OAG_VALUE_ON = { text = "AN", human = false }
+OAG_VALUE_LOW = { text = "NIEDRIG", human = false }
+OAG_VALUE_MEDIUM = { text = "MITTEL", human = false }
+OAG_VALUE_HIGH = { text = "HOCH", human = false }
+OAG_VALUE_AUTO = { text = "AUTO", human = false }
+OAG_VALUE_DEFAULT = { text = "STANDARD", human = false }
+OAG_VALUE_RANDOM = { text = "ZUFALL", human = false }
+OAG_VALUE_NORMAL = { text = "NORMAL", human = false }
+OAG_VALUE_INTERNAL = { text = "INTERN", human = false }
+OAG_VALUE_CLOSE = { text = "NAH", human = false }
+OAG_VALUE_FAR = { text = "WEIT", human = false }
+OAG_VALUE_SEQUENTIAL = { text = "IN FOLGE", human = false }
+OAG_VALUE_NOVICE = { text = "ANFÄNGER", human = false }
+OAG_VALUE_VETERAN = { text = "VETERAN", human = false }
+OAG_VALUE_EASY = { text = "LEICHT", human = false }
+OAG_VALUE_EXTREME = { text = "EXTREM", human = false }
+OAG_VALUE_SKILLED = { text = "GEÜBT", human = false }
+OAG_VALUE_ELITE = { text = "ELITE", human = false }
+OAG_VALUE_ACE = { text = "ASS", human = false }
+OAG_VALUE_SMOOTH = { text = "FLÜSSIG", human = false }
+OAG_VALUE_UNLIMITED = { text = "UNBEGRENZT", human = false }
+OAG_VALUE_WINDOWED = { text = "FENSTER", human = false }
+OAG_VALUE_BORDERLESS = { text = "RAHMENLOS", human = false }
+OAG_VALUE_NATIVE = { text = "NATIV", human = false }
+OAG_VALUE_FIT = { text = "ANPASSEN", human = false }
+OAG_VALUE_WIDE = { text = "BREIT", human = false }
+OAG_VALUE_FREE = { text = "FREI", human = false }
+OAG_VALUE_CONCAVE = { text = "KONKAV", human = false }
+OAG_VALUE_FLAT = { text = "FLACH", human = false }
+OAG_VALUE_ORIGINAL = { text = "ORIGINAL", human = false }
+OAG_VALUE_SIDE_BY_SIDE = { text = "NEBENEINANDER", human = false }
+OAG_VALUE_TOP_BOTTOM = { text = "ÜBEREINANDER", human = false }
+OAG_VALUE_FRAME_PACKED = { text = "FRAME-PACKING", human = false }
+OAG_VALUE_ANAGLYPH = { text = "ANAGLYPH", human = false }
+OAG_VALUE_SWAPPED = { text = "VERTAUSCHT", human = false }
+OAG_VALUE_FULL = { text = "VOLL", human = false }
+OAG_VALUE_HALF = { text = "HALB", human = false }
+OAG_VALUE_QUARTER = { text = "VIERTEL", human = false }
+OAG_VALUE_BLOB = { text = "FLECK", human = false }
+OAG_VALUE_MAPPED = { text = "SCHATTENKARTE", human = false }
+OAG_VALUE_FLOAT = { text = "GLEITKOMMA", human = false }
+OAG_VALUE_SIMPLIFIED = { text = "VEREINFACHT", human = false }
+OAG_VALUE_ENHANCED = { text = "VERBESSERT", human = false }
+OAG_VALUE_REDUCED = { text = "REDUZIERT", human = false }
+OAG_VALUE_CENTRED = { text = "ZENTRIERT", human = false }
+OAG_VALUE_MAXIMUM = { text = "MAXIMAL", human = false }
+OAG_VALUE_HALF_RATE = { text = "HALBE RATE", human = false }
+OAG_VALUE_HALF_RES = { text = "HALBE AUFL.", human = false }
+OAG_VALUE_OVER_FLOORS = { text = "ÜBER BODEN", human = false }
+OAG_VALUE_DEPTH = { text = "TIEFE", human = false }
+OAG_VALUE_PACING = { text = "BILDTAKT", human = false }
+OAG_VALUE_REAR_CUE = { text = "HECKSIGNAL", human = false }
+OAG_VALUE_HEADPHONES = { text = "KOPFHÖRER", human = false }
+OAG_VALUE_AIRBRAKES = { text = "LUFTBREMSEN", human = false }
+OAG_VALUE_THRUST_BRAKE = { text = "SCHUB/BREMSE", human = false }
+OAG_VALUE_NONE = { text = "KEINE", human = false }
+OAG_VALUE_CIRCLE = { text = "KREIS", human = false }
+OAG_VALUE_TRIANGLE = { text = "DREIECK", human = false }
+OAG_VALUE_STANDARD = { text = "STANDARD", human = false }
+OAG_VALUE_PERFORMANCE = { text = "LEISTUNG", human = false }
+OAG_VALUE_BATTERY = { text = "AKKU", human = false }
 
 [untranslated]
 ids = [

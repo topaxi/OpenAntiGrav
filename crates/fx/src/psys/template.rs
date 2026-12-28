@@ -42,6 +42,7 @@
 use oag_core::math::Vec3;
 use oag_pob::{self as pob, Channel, ChannelMode};
 
+use super::bounds::Bounds;
 use super::roll::Rotation;
 use super::{ColourScale, Effect, EmitterSpec, Particle, System};
 
@@ -132,6 +133,7 @@ impl System {
     /// (`docs/ghidra/functions/psp-pulse-usa/plasma.md`, "the arcs' size follows the charge").
     pub fn set_draws_live_severity(&mut self, live: bool) {
         self.live_severity = live;
+        self.bounds = Bounds::Unknown;
     }
 
     /// The severity a particle's drawn size is multiplied by: a sprite

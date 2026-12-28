@@ -237,13 +237,7 @@ impl Pipeline {
         // no filter of its own and inherits whatever the frame left; the
         // sheet's padding and the half-texel inset in `Atlas::cell` are what
         // keep a cell from reading its neighbour.
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("psys sprite sheet"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = crate::texture::clamped_sampler(device, "psys sprite sheet");
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("psys uniforms"),
             layout: &layout,

@@ -15,6 +15,7 @@ use oag_fx::exhaust::{TrailHead, TrailLaw};
 use oag_fx::psys::Cull;
 use oag_gameplay::input::Button;
 use oag_gameplay::{InputSnapshot, PlayerInputs};
+use oag_raceplay::craft_edges::CraftModel;
 use oag_raceplay::{Options, Race, craft_fx, craft_fx::SparkArt};
 use sha2::{Digest as _, Sha256};
 use std::collections::BTreeSet;
@@ -291,20 +292,56 @@ fn armed(options: &Options) -> Race {
         options.mode,
         &mut Vec::new(),
     );
-    let (mut race, _) = started(options);
+    let (mut race, teams) = started(options);
     #[cfg(feature = "view")]
-    let _ = (art, &mut race);
+    let _ = (art, teams, &mut race);
     #[cfg(not(feature = "view"))]
     {
-        race.set_weapon_effects(disc.title, &art.library);
+        race.set_weapon_effects(disc.title, &art.library, oag_fx::psys::MAX_INSTANCES);
         let palette = disc
             .title
             .looks
             .shield_palette
             .on(disc.archives.layout.platform);
         race.set_shields(oag_raceplay::weapon_fx::shield::palette_of(palette), &[]);
+        set_anchors(&mut disc, &mut race, &teams);
+        race.set_screen_flash(disc.title, disc.archives.layout.platform);
+        let wrecks = teams
+            .iter()
+            .map(|team| {
+                let blob = disc
+                    .archives
+                    .read_name(&format!(r"Data\Ships\{team}\shipwreck.vex"))
+                    .expect("wreck");
+                oag_mesh::locators::collision_fx_locators(&blob)
+            })
+            .collect();
+        race.set_wreck_locators(disc.title, wrecks);
     }
     race
+}
+
+/// The hulls' `Ship Collision Fx` locators, as a port hands them over.
+#[cfg(not(feature = "view"))]
+fn set_anchors(disc: &mut oag_source::title::Opened, race: &mut Race, teams: &[String]) {
+    let anchors: Vec<_> = teams
+        .iter()
+        .map(|team| {
+            let blob = disc
+                .archives
+                .read_name(&format!(r"Data\Ships\{team}\Ship.vex"))
+                .expect("hull");
+            oag_mesh::locators::collision_fx_locators(&blob)
+        })
+        .collect();
+    race.set_hull_locators(
+        disc.title,
+        anchors
+            .iter()
+            .map(|slot| slot.iter().map(|anchor| anchor.position).collect())
+            .collect(),
+    );
+    race.set_effect_anchors(disc.title, anchors);
 }
 
 /// Every flare instance riding a projectile this tick: which effect, where, its frame and its
@@ -379,6 +416,17 @@ const BLAST_DIGEST: &str = "23a53144de601966a3aa1592194686216d915a0c29b29a265bc2
 
 /// Every explosion, wall burst and Bomb smoke ring effect this tick claimed, and every Bomb
 /// blast model pose, fed to `digest`.
+/// Whether this picture has a screen wash. A port feeds it the eye; the desktop's own camera is it.
+fn washed(race: &mut Race) -> bool {
+    #[cfg(not(feature = "view"))]
+    {
+        let player = race.core.player_slot();
+        let eye = race.core.sim.world.ships[player].physics.body.position;
+        race.set_effect_camera_eye(eye);
+    }
+    race.screen_flash_colour().is_some()
+}
+
 fn feed_blasts(
     race: &Race,
     claims: &mut u64,
@@ -440,10 +488,13 @@ fn a_pulse_races_explosions_stand_where_they_do_with_and_without_the_view() {
     let mut digest = Sha256::new();
     let mut seen = std::collections::BTreeMap::new();
     let mut claims = race.stage().claimed_after(u64::MAX).0;
+    let mut washes = 0;
     for _ in 0..WEAPON_TICKS {
         race.tick(&PlayerInputs::none());
+        washes += usize::from(washed(&mut race));
         feed_blasts(&race, &mut claims, &mut digest, &mut seen);
     }
+    assert!(washes > 0, "no detonation or wreck washed the screen");
     for kind in [
         "WO_ROCKET_EXPLO",
         "WO_ROCKET_EXPLO_TRACK",
@@ -465,6 +516,72 @@ fn a_pulse_races_explosions_stand_where_they_do_with_and_without_the_view() {
         "state hash {:?}, {seen:?}",
         race.core.sim.state_hash()
     );
+}
+
+const WRECK_DIGEST: &str = "eb2bf9af66093244a418d2ab800521090ae8d907d13ac24f7bd9f719186c44a0";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_wrecks_throw_the_same_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let others: Vec<usize> = (0..usize::from(race.core.sim.world.ship_count))
+        .filter(|&slot| slot != player)
+        .collect();
+    let mut digest = Sha256::new();
+    let mut claims = race.stage().claimed_after(u64::MAX).0;
+    let mut seen = std::collections::BTreeMap::new();
+    for tick in 0..800 {
+        match tick {
+            300 => race.core.sim.force_destroy(others[0]),
+            360 => race.core.sim.force_destroy(others[1]),
+            _ => {}
+        }
+        race.tick(&PlayerInputs::none());
+        let (now, claimed) = race.stage().claimed_after(claims);
+        claims = now;
+        for (name, at, up) in claimed {
+            if !name.starts_with("WO_SHIP_") || name.contains("COLL_SPARK") {
+                continue;
+            }
+            *seen.entry(name.to_string()).or_insert(0_usize) += 1;
+            digest.update(name.as_bytes());
+            for value in at.to_array().into_iter().chain(up.to_array()) {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+        for draw in race
+            .bomb_blast_draws_seen_from(Vec3::ZERO)
+            .into_iter()
+            .flatten()
+            .filter(|draw| draw.shockwave_visible)
+        {
+            *seen.entry("shockwave".to_string()).or_insert(0) += 1;
+            for value in draw.shockwave_matrix.to_cols_array() {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    for kind in [
+        "WO_SHIP_FXNODE_EXPLO",
+        "WO_SHIP_DEATH_SPARKS",
+        "WO_SHIP_EXPLOSION",
+        "shockwave",
+    ] {
+        assert!(seen.contains_key(kind), "no {kind}: {seen:?}");
+    }
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(digest, WRECK_DIGEST, "{seen:?}");
 }
 
 const BOUNCE_DIGEST: &str = "3140a736a02d063afc73d9684246a275d34e4840185d6afcb6f97780e796ffba";
@@ -643,6 +760,112 @@ fn a_pulse_races_boost_phase_and_absorb_window_are_the_same_with_and_without_the
     );
 }
 
+const PLASMA_DIGEST: &str = "8440267808dbd9179e38e35f33ad3ef356439165a75de300a5079225337b1b4d";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_plasma_blast_stands_where_it_does_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let camera = oag_core::math::Mat4::IDENTITY;
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut blasts = 0;
+    for tick in 0..WEAPON_TICKS {
+        let press = tick % 600 == 500;
+        if press {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::Plasma);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Square.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        for draw in race.plasma_blast_draws(camera).into_iter().flatten() {
+            blasts += 1;
+            for value in draw
+                .matrices
+                .iter()
+                .flat_map(|matrix| matrix.to_cols_array())
+                .chain(draw.tints)
+                .chain([draw.clock])
+            {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    assert!(blasts > 0, "no Plasma blast");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        PLASMA_DIGEST,
+        "{blasts} draws, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+const ABSORB_DIGEST: &str = "efbe539bc06cb7aa3fcef29358f660cfe313556e1199b0a926efde1672f47de0";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_races_absorb_bursts_stand_where_they_do_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut claims = race.stage().claimed_after(u64::MAX).0;
+    let mut bursts = 0;
+    for tick in 0..TICKS {
+        let press = tick % 300 == 250;
+        if press {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::Rocket);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Circle.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        let (now, claimed) = race.stage().claimed_after(claims);
+        claims = now;
+        for (name, at, _) in claimed {
+            if !name.contains("WEAPON_ABSORB") {
+                continue;
+            }
+            bursts += 1;
+            digest.update(tick.to_le_bytes());
+            for value in at.to_array() {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    assert!(bursts > 0, "no absorb burst");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        ABSORB_DIGEST,
+        "{bursts} instances, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
 /// The craft effects' state: every exhaust and the player's spark vertices.
 fn effects_of(race: &Race, art: &SparkArt) -> (String, String, u32) {
     let exhausts = (0..race.core.sim.world.ship_count as usize)
@@ -774,6 +997,411 @@ fn a_pulse_races_exhaust_is_the_same_vertices_with_and_without_the_view() {
         digest,
         EXHAUST_DIGEST,
         "state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+/// Where a race's stage stands this tick, without the places of its sprites on the sheet.
+fn stage_shape(race: &Race) -> String {
+    let (mut additive, mut alpha_over) = (Vec::new(), Vec::new());
+    race.stage()
+        .extend_vertices(&mut additive, &mut alpha_over, Vec3::X, Vec3::Y, Cull::NONE);
+    additive
+        .iter()
+        .chain(&alpha_over)
+        .map(|v| format!("{:?}{:?}", v.position, v.colour))
+        .collect()
+}
+
+/// A console draws a race's effects from a sheet of its own size, loading only what the craft
+/// can throw.
+#[cfg(not(feature = "view"))]
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_consoles_art_places_every_sprite_on_512_and_plays_as_the_full_load() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut disc =
+        oag_source::title::open_source(&options.source, Vec::new(), Vec::new()).expect("opening");
+    let track = options.track.clone().expect("a track");
+    let art = craft_fx::console_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        (options.mode, true),
+        512,
+        &mut Vec::new(),
+    );
+    let full = craft_fx::spark_art(
+        &mut disc.archives,
+        disc.title,
+        &track,
+        true,
+        options.mode,
+        &mut Vec::new(),
+    );
+    assert!(art.spark.is_some() && art.psp_strips);
+    let pixels = art.library.sheet().pixels().expect("a sheet");
+    let wide = full.library.sheet().pixels().expect("a sheet");
+    let at = |u: f32, v: f32, side: usize| {
+        let (x, y) = ((u * side as f32) as usize, (v * side as f32) as usize);
+        (y * side + x) * 4
+    };
+    for name in art.library.names() {
+        assert!(!name.contains("RAIN") && !name.contains("SNOW"), "{name}");
+        let there = full.library.get(name).expect("the full load has it");
+        for (spec, other) in art
+            .library
+            .get(name)
+            .expect("named")
+            .emitters
+            .iter()
+            .zip(&there.emitters)
+        {
+            assert!(spec.sprite.is_none(), "{name} {}", spec.name);
+            let [u0, v0, u1, v1] = spec.sheet_rect.expect("placed");
+            let [a0, b0, ..] = other.sheet_rect.expect("placed");
+            assert!(u1 <= 1.0 && v1 <= 1.0 && u0 >= 0.0 && v0 >= 0.0);
+            let here = at(u0, v0, 512);
+            let want = at(a0, b0, oag_fx::psys::sprite::SHEET_SIZE as usize);
+            assert_eq!(
+                pixels[here..here + 4],
+                wide[want..want + 4],
+                "{name} {}",
+                spec.name
+            );
+        }
+    }
+
+    let mut played = 0;
+    let (mut race, teams) = started(&options);
+    race.set_weapon_effects(disc.title, &art.library, oag_fx::psys::MAX_INSTANCES);
+    set_anchors(&mut disc, &mut race, &teams);
+    let mut desktop = armed(&options);
+    for tick in 0..3600 {
+        race.tick(&PlayerInputs::none());
+        desktop.tick(&PlayerInputs::none());
+        let shape = stage_shape(&race);
+        assert_eq!(shape, stage_shape(&desktop), "tick {tick}");
+        played += usize::from(!shape.is_empty());
+    }
+    assert!(played > 100, "{played} ticks with particles");
+}
+
+const QUAKE_DIGEST: &str = "47a585e0d13691d3a2711676879553eea89be57dfbc49d3b6ebd4f28b93ea56c";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_quake_fire_rides_the_road_where_it_does_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut fires = 0;
+    for tick in 0..WEAPON_TICKS {
+        let press = tick % 900 == 500;
+        if press {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::Quake);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Square.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        for playing in race.quake_handles_for_tests().into_iter().flatten() {
+            let stage = race.stage();
+            let (Some(at), Some(up)) = (stage.anchor_of(playing), stage.up_of(playing)) else {
+                continue;
+            };
+            fires += 1;
+            for value in at.to_array().into_iter().chain(up.to_array()) {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    assert!(fires > 0, "no Quake fire");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        QUAKE_DIGEST,
+        "{fires} fire ticks, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_weapon_hit_throws_the_same_sparks_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    let player = race.core.player_slot();
+    let mut digest = Sha256::new();
+    let mut hits = 0;
+    for tick in 0..600 {
+        if tick % 120 == 100 {
+            race.force_weapon_hit(player);
+            hits += 1;
+        }
+        race.tick(&PlayerInputs::none());
+        digest.update(stage_shape(&race).as_bytes());
+    }
+    assert_eq!(hits, 5);
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        SPARKS_DIGEST,
+        "state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+const SPARKS_DIGEST: &str = "2288275d344ad33d60ec77047818540a944cffd5aaa7f5c8563c9e1f895aab77";
+
+const REPULSOR_DIGEST: &str = "af2e2adbb4359fc2def60c0de2b2fbc9ea8b84b982ae33bebd1ad135119e8c20";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_repulsor_looks_the_same_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut rings = 0;
+    let mut instances = 0;
+    let mut washes = 0;
+    for tick in 0..1800 {
+        let press = tick % 600 == 500;
+        if press {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::Repulser);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Square.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        washes += usize::from(washed(&mut race));
+        for (matrix, alpha, age) in race.repulsor_field_draws().into_iter().flatten() {
+            rings += 1;
+            for value in matrix.to_cols_array().into_iter().chain([alpha, age]) {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+        let stage = race.stage();
+        for playing in race
+            .repulsor_handles_for_tests()
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            if let (Some(at), Some(up)) = (stage.anchor_of(playing), stage.up_of(playing)) {
+                instances += 1;
+                for value in at.to_array().into_iter().chain(up.to_array()) {
+                    digest.update(value.to_bits().to_le_bytes());
+                }
+            }
+        }
+    }
+    assert!(
+        rings > 0 && instances > 0,
+        "{rings} rings, {instances} instances"
+    );
+    assert!(washes > 0, "no wave washed the screen");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        REPULSOR_DIGEST,
+        "{rings} ring ticks, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+const LEECH_DIGEST: &str = "edf416704d9c70a9da53798b623b3e3eac3cb99ee70451a20bd15b8dc777f44c";
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_leech_beam_looks_the_same_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    race.core.sim.set_autopilot(true);
+    let player = race.core.player_slot();
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut ribbons = 0;
+    for tick in 0..3600 {
+        let press = tick % 600 == 500;
+        if tick % 600 == 400 {
+            race.core.sim.world.ships[player].pickup.weapon =
+                Some(oag_tables::weapons::Weapon::LeachBeam);
+        }
+        held.buttons
+            .begin_frame(if press { Button::Square.bit() } else { 0 });
+        race.tick(&PlayerInputs::single(held));
+        let right = oag_core::math::Vec3::X;
+        let up = oag_core::math::Vec3::Y;
+        let ribbon = race.leach_ribbon_vertices(right, up);
+        ribbons += usize::from(!ribbon.is_empty());
+        for vertex in ribbon {
+            for value in vertex
+                .position
+                .into_iter()
+                .chain(vertex.colour)
+                .chain(vertex.texcoord)
+            {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+        let stage = race.stage();
+        for playing in race.leach_handles_for_tests().into_iter().flatten() {
+            if let (Some(at), Some(up)) = (stage.anchor_of(playing), stage.up_of(playing)) {
+                for value in at.to_array().into_iter().chain(up.to_array()) {
+                    digest.update(value.to_bits().to_le_bytes());
+                }
+            }
+        }
+    }
+    assert!(ribbons > 0, "no beam locked");
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        LEECH_DIGEST,
+        "{ribbons} ribbon ticks, state hash {:?}",
+        race.core.sim.state_hash()
+    );
+}
+
+/// What a port draws for a destroyed craft: its hull through the explosion, then the wreck,
+/// then nothing once the big blast has squashed it. A craft with no wreck packed keeps its hull.
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_craft_becomes_its_wreck_and_the_big_blast_takes_it_away() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut race = armed(&options(image.display().to_string()));
+    race.core.sim.set_autopilot(true);
+    let slot = (race.core.player_slot() + 1) % usize::from(race.core.sim.world.ship_count);
+    let mut shown: Vec<CraftModel> = Vec::new();
+    for tick in 0..400 {
+        if tick == 10 {
+            race.core.sim.force_destroy(slot);
+        }
+        race.tick(&PlayerInputs::none());
+        assert_eq!(race.craft_model(slot, false), CraftModel::Hull);
+        let model = race.craft_model(slot, true);
+        let dressing = race.craft_dressing(slot, true);
+        let wreck = model != CraftModel::Hull;
+        assert_eq!(dressing.flare, !wreck, "a wreck has no engine flare");
+        assert!(dressing.ribbon, "a wreck keeps its trail");
+        assert!(dressing.shield, "a wreck keeps a raised shield's shell");
+        assert_eq!(dressing.flaps, !wreck, "a wreck has no flaps");
+        if shown.last() != Some(&model) {
+            shown.push(model);
+        }
+    }
+    assert_eq!(
+        shown,
+        [CraftModel::Hull, CraftModel::Wreck, CraftModel::Gone]
+    );
+}
+
+/// Past the countdown, long enough for both magazines to be fired off.
+const CANNON_TICKS: u64 = 1_200;
+
+const CANNON_DIGEST: &str = "13be8b9aab3075f9150b10924e184af2a00d93e5d055a3ed365ff9cdebc2a37c";
+
+/// Both quads of every Cannon round of this tick, fed to `digest`. Returns the vertex counts.
+fn feed_cannon(race: &Race, digest: &mut Sha256) -> [usize; 2] {
+    let (mut bolt, mut flash) = (Vec::new(), Vec::new());
+    race.port_cannon_quads(Vec3::X, Vec3::Y, |_| true, &mut bolt, &mut flash);
+    for vertex in bolt.iter().chain(&flash) {
+        for value in vertex
+            .position
+            .iter()
+            .chain(&vertex.colour)
+            .chain(&vertex.texcoord)
+        {
+            digest.update(value.to_bits().to_le_bytes());
+        }
+    }
+    [bolt.len(), flash.len()]
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_cannons_rounds_are_the_same_quads_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut seen = [0; 2];
+    for tick in 0..CANNON_TICKS {
+        if tick % 300 == 0 {
+            for slot in [race.core.player_slot(), 1] {
+                race.core.sim.world.ships[slot].pickup.weapon =
+                    Some(oag_tables::weapons::Weapon::Cannon);
+            }
+        }
+        held.buttons
+            .begin_frame(Button::Cross.bit() | Button::Square.bit());
+        race.tick(&PlayerInputs::single(held));
+        for (total, now) in seen.iter_mut().zip(feed_cannon(&race, &mut digest)) {
+            *total += now;
+        }
+    }
+    assert!(
+        seen.iter().all(|&n| n > 0),
+        "bolt, flash vertices: {seen:?}"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        CANNON_DIGEST,
+        "state hash {:?}, vertices {seen:?}",
         race.core.sim.state_hash()
     );
 }

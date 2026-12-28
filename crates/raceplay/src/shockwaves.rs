@@ -343,7 +343,7 @@ impl RaceView {
                 }
                 Rides::Craft(slot) => ring.at = self.drawn_position(core, slot),
                 Rides::Absorb { slot, node } => {
-                    if let Some(&local) = self.absorb_anchors.get(slot).and_then(|a| a.get(node)) {
+                    if let Some(local) = self.absorb.anchor(slot, node) {
                         let craft = model_matrix_of(&core.sim.world.ships[slot]);
                         ring.at = craft.transform_point3(local);
                     }

@@ -16,6 +16,9 @@
 //! 4. the gloss batches' ordinary pass, added, `EQUAL`, not written;
 //! 5. the extra pass of a transparent gloss batch (the canopy), added, `GREATER`, not written;
 //! 6. the transparent batches, blended, `GREATER`, not written.
+//!
+//! Steps 5 and 6 are drawn `GEQUAL` here, so the glass wins its ties: at the original's 480x272
+//! a lost tie only dims the canopy, at a large size it opens and closes whole triangles.
 
 use oag_mesh::mesh::{DrawCall, Model};
 use oag_mesh_render::mesh_render::stepped::{Recipe, Role, Steps};

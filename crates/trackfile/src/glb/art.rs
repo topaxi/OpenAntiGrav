@@ -78,6 +78,9 @@ pub(super) fn write(
         if let Some(section) = m.section {
             extras["oag_section"] = json!(section);
         }
+        if let Some(shader) = &m.shader {
+            extras["oag_shader"] = json!(shader);
+        }
         nodes.push(push(
             &format!("{PREFIX}{n}"),
             vec![json!({ "attributes": attrs, "indices": indices, "mode": TRIANGLES })],
@@ -263,5 +266,14 @@ pub(super) fn read(index: usize, node: &gltf::Node<'_>, blob: &[u8]) -> Result<A
         pad,
         pad_index,
         section,
+        shader: extras
+            .get("oag_shader")
+            .map(|v| {
+                v.as_str()
+                    .filter(|name| !name.is_empty())
+                    .map(str::to_string)
+                    .ok_or_else(|| Error::accessor(&record, "oag_shader", "not a name"))
+            })
+            .transpose()?,
     })
 }

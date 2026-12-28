@@ -44,6 +44,9 @@ pub(crate) struct LoadingStage {
     /// twice - see [`Session::finish_loading`], which branches on exactly this
     /// pair and is the only reader that has to care.
     pub(crate) race: Option<race::LoadWorker>,
+    /// [`Self::race`] reads a campaign event by name, whose mode only the event's own
+    /// data says until the race is up.
+    pub(crate) from_event: bool,
     /// The race scene being built from what [`Self::race`] landed, on a
     /// thread of its own - see [`crate::app::race_build`]. `Some` from the frame
     /// the load lands until the frame the build does, when its result moves

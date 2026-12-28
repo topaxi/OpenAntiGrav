@@ -65,7 +65,7 @@ pub(crate) fn wave_sections(
 
 /// Where the wave's screen flash starts: the edge point of the front whose road midpoint is
 /// nearest `eye`. Each entry is a front's `(midpoint, edge)`.
-#[cfg(feature = "view")]
+#[cfg(feature = "fx")]
 pub(crate) fn nearest_flash(fronts: [Option<(Vec3, Vec3)>; 2], eye: Vec3) -> Option<Vec3> {
     fronts
         .into_iter()

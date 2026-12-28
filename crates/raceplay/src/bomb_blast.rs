@@ -1,7 +1,6 @@
 use super::*;
 use crate::weapon_fx::bomb::{
     BOMB_BLAST_SLOTS, BlastKind, BombBlast, BombBlastDraw, GASEOUS_SCALE, HEMISPHERE_SCALE,
-    SHIP_SHOCKWAVE_ALPHA, SHIP_SHOCKWAVE_SCALE,
 };
 
 /// The two `.vex` files the blast's own detonation loads, grouped into one
@@ -194,7 +193,7 @@ impl RaceView {
     /// Starts a render-side blast at `position`, oriented by `orientation` -
     /// dropped silently if all [`BOMB_BLAST_SLOTS`] are already live, the
     /// same "no evicting a running effect" rule
-    /// [`crate::RaceView::spawn_plasma_blast_model`] takes.
+    /// [`crate::weapon_fx::plasma::PlasmaBlasts::spawn`] takes.
     ///
     /// Called from [`crate::RaceView::ignite_blast`] for every Bomb detonation.
     pub(crate) fn spawn_bomb_blast_model(&mut self, position: Vec3, orientation: Quat) {
@@ -217,18 +216,7 @@ impl RaceView {
     /// effect's dropped one) with the craft's up as `dir` - see this module's doc comment.
     /// Dropped silently when every slot is live, like [`Self::spawn_bomb_blast_model`].
     pub(crate) fn spawn_ship_shockwave(&mut self, position: Vec3, up: Vec3) {
-        let Some(slot) = self.bomb_blasts.iter().position(Option::is_none) else {
-            return;
-        };
-        self.bomb_blasts[slot] = Some(BombBlast {
-            kind: BlastKind::ShipExplosion,
-            position,
-            dir: up.try_normalize().unwrap_or(Vec3::Y),
-            age: 0.0,
-            hemisphere_scale: HEMISPHERE_SCALE.start,
-            shockwave_scale: SHIP_SHOCKWAVE_SCALE.start,
-            shockwave_alpha: SHIP_SHOCKWAVE_ALPHA.start,
-        });
+        crate::weapon_fx::bomb::spawn_ship_shockwave(&mut self.bomb_blasts, position, up);
     }
 
     /// Starts a destroyed craft's gaseous flash at `position` (`ShipGaseousFlash_Construct`).

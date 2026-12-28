@@ -218,6 +218,7 @@ mod tests {
             pad: None,
             pad_index: None,
             section: None,
+            shader: None,
         }
     }
 

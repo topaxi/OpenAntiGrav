@@ -1550,8 +1550,18 @@ label = "CHASE CAMERA"
 string_id = "OAG_GRAPHICS_CHASE_CAMERA"
 setting = "graphics.chase_camera"
 values = ["openantigrav", "original"]
-subtitle = "ORIGINAL sinks behind the ship in loops and on steep banks. Far view only."
+subtitle = "ORIGINAL sinks behind the ship in loops and on steep banks."
 subtitle_string_id = "OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE"
+
+# Whether the mods' shaders draw: a track's surface shaders, and the fills and beams a
+# mod's module or effects ask of its own. Off, every surface keeps its own material and the
+# circuit stays playable. Applies live.
+[[page.entry]]
+kind = "choice"
+label = "MOD SHADERS"
+string_id = "OAG_GRAPHICS_MOD_SHADERS"
+setting = "graphics.mod_shaders"
+values = ["on", "off"]
 
 # Everything on this page that is not the original's picture or a performance
 # control: the rows that change how the game looks beyond what the disc drew, and

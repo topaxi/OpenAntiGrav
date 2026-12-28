@@ -15,6 +15,8 @@ use oag_tables::handling;
 use oag_title::craft_laws::CraftLaws;
 
 /// Fills `handling` from the title's compiled-in laws wherever `class` authors nothing.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn apply(
     handling: &mut oag_physics::Handling,
     stats: &handling::Stats,
@@ -98,6 +100,7 @@ mod tests {
             code_start_boost: None,
             tilt_steer_lean: None,
             tilt_camera_lean: None,
+            cockpit_lean_tilt: None,
             pitch_gate: Sourced::chosen(true),
             eliminator_wrong_way_kill: Sourced::chosen(true),
             sideshift_grid_gate: Sourced::chosen(true),

@@ -12,8 +12,8 @@
 //! - **The clock.** One second, the age `p` linear over it (confidence 85),
 //!   the entry freed on the first update with `age > 1.0`
 //!   (`MissileExplosion_Update`, `0x00154a78`). The model's own keys (`sphere`,
-//!   `bloom` and `rays` scaled 1 to 18 over 60 frames) run on that age, and so do
-//!   the `UV_offset` and `Shockwave_scalar` the three materials read.
+//!   `bloom` and `rays` scaled 1 to 18, three quarters of it by 0.17 s) run on that
+//!   age, and so do the `UV_offset` and `Shockwave_scalar` the three materials read.
 //! - **The pool.** Sixteen entries, taken while the count is below sixteen.
 //! - **The streaks.** Each entry starts the title's count of `ThickLine_bighalo` streaks
 //!   (HD 16, 2048 and Omega 10) from a pool of twenty shared by all blasts (HD

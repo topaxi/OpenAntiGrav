@@ -9,6 +9,10 @@ struct Fake {
     invalid: Option<Vec<u8>>,
     budget: Option<usize>,
     dead: bool,
+    /// Bytes the card still has room for: a write beyond it is short, and the card lives on.
+    room: Option<usize>,
+    /// The copy that cannot be opened at all, for reading or writing.
+    shut: Option<Slot>,
 }
 
 impl Fake {
@@ -34,12 +38,21 @@ impl Card for Fake {
         if self.dead {
             return Err("dead".into());
         }
+        if self.shut == Some(which) {
+            return Err("cannot open".into());
+        }
         Ok(self.file(which).clone())
     }
 
     fn write(&mut self, which: Slot, bytes: &[u8]) -> bool {
-        if self.dead {
+        if self.dead || self.shut == Some(which) {
             return false;
+        }
+        if let Some(room) = &mut self.room {
+            let taken = (*room).min(bytes.len());
+            *room -= taken;
+            *self.file(which) = Some(bytes[..taken].to_vec());
+            return taken == bytes.len();
         }
         let taken = self
             .budget
@@ -103,7 +116,9 @@ fn small(mark: u32) -> String {
 fn standing(card: &Fake) -> Option<String> {
     let mut booted = card.rebooted(None);
     let mut notes = Vec::new();
-    let bytes = settle(&mut booted, &mut notes).expect("settles")?;
+    let found = settle(&mut booted, &mut notes).expect("settles");
+    assert_eq!(found.locked, None);
+    let bytes = found.kept?;
     assert_eq!(booted.main.as_ref(), Some(&bytes));
     let text = String::from_utf8(bytes).expect("text");
     Some(text.strip_prefix(HEAD)?.strip_suffix(&TAIL[1..])?.into())
@@ -262,5 +277,87 @@ fn a_cut_save_never_loses_an_earned_medal() {
             matches!(kept, Some(Medal::Bronze | Medal::Gold)),
             "cut at {cut}: {kept:?}"
         );
+    }
+}
+
+/// `open` of `card` as it is, its room and shut copy kept, as a text.
+fn loaded(card: &mut Fake) -> String {
+    let (store, _) = open(card).expect("loads");
+    store.to_text().expect("writes")
+}
+
+/// A save of `newer` over `older` on a card with room for `room` more bytes.
+fn filled(older: &str, newer: &str, room: usize) -> Fake {
+    let mut card = Fake::default();
+    save(&mut card, older).expect("saves");
+    card.room = Some(room);
+    let _ = save(&mut card, newer);
+    card
+}
+
+/// A card that fills up at any byte of the two writes: the next load is the old or the new
+/// records whole, with the card still full or with room again, and the save after that works.
+#[test]
+fn a_full_card_never_loses_the_kept_records() {
+    let (older, newer, last) = (text(3_000), text(2_000), text(1_000));
+    let whole = 2 * seal(&newer).len();
+    for room in 0..=whole {
+        let mut card = filled(&older, &newer, room);
+        // Still full: nothing more can be written.
+        card.room = Some(0);
+        let found = loaded(&mut card);
+        assert!(found == older || found == newer, "room {room}: {found}");
+        assert!(save(&mut card, &last).is_err(), "room {room}: said");
+        assert_eq!(loaded(&mut card), found, "room {room}: kept");
+        card.room = None;
+        save(&mut card, &last).expect("saves with room again");
+        assert_eq!(loaded(&mut card), last, "room {room}");
+    }
+}
+
+/// Power lost at any byte, and the card full or one copy unopenable at the next start: what is
+/// loaded is still the old or the new records whole.
+#[test]
+fn a_cut_then_a_card_that_takes_nothing_still_loads() {
+    let (older, newer) = (text(3_000), text(2_000));
+    let whole = 2 * seal(&newer).len();
+    let mut first = Fake::default();
+    save(&mut first, &older).expect("saves");
+    for cut in 0..=whole {
+        let mut one = first.rebooted(Some(cut));
+        let _ = save(&mut one, &newer);
+        let full = Fake {
+            room: Some(0),
+            ..one.rebooted(None)
+        };
+        let found = loaded(&mut full.clone());
+        assert!(found == older || found == newer, "cut at {cut}: {found}");
+        let mut refused = one.rebooted(None);
+        for shut in [Slot::Main, Slot::Second] {
+            refused.shut = Some(shut);
+            if let Ok((store, _)) = open(&mut refused.clone()) {
+                let found = store.to_text().expect("writes");
+                assert!(
+                    found == older || found == newer,
+                    "cut at {cut}, {shut:?} shut: {found}"
+                );
+            }
+        }
+    }
+}
+
+/// A card that refuses to open a copy loses nothing that was readable before.
+#[test]
+fn a_copy_that_cannot_be_opened_leaves_the_other_to_be_read() {
+    for shut in [Slot::Main, Slot::Second] {
+        let mut card = Fake::default();
+        save(&mut card, &text(3_000)).expect("saves");
+        card.shut = Some(shut);
+        assert_eq!(loaded(&mut card), text(3_000), "{shut:?}");
+        assert!(save(&mut card, &text(2_000)).is_err(), "{shut:?}: said");
+        card.shut = None;
+        assert_eq!(loaded(&mut card), text(3_000), "{shut:?}: nothing lost");
+        save(&mut card, &text(2_000)).expect("saves again");
+        assert_eq!(loaded(&mut card), text(2_000));
     }
 }

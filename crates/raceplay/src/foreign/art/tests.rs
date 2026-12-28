@@ -31,6 +31,7 @@ fn quad(at: f32, texture: Option<usize>, blend: Blend, lit: bool) -> ArtMesh {
         pad: None,
         pad_index: None,
         section: None,
+        shader: None,
     }
 }
 

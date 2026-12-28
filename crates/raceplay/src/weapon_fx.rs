@@ -8,22 +8,31 @@
 //! stage that a port does not.
 
 use oag_core::Rng;
-use oag_core::math::{Quat, Vec3};
+use oag_core::math::{Mat4, Quat, Vec3};
 use oag_fx::psys;
 use oag_gameplay::MAX_SHIPS;
-use oag_weapons::projectile::MAX_PROJECTILES;
+use oag_weapons::projectile::{MAX_PROJECTILES, Occupied};
 
 use crate::handles::EffectHandles;
 use crate::{Race, SimRace};
 
+pub mod absorb;
 pub(crate) mod blast;
 pub mod bomb;
 mod flares;
+pub(crate) mod flash;
 mod glow;
+pub(crate) mod leach;
+#[cfg(not(feature = "view"))]
+pub mod placed;
+pub mod plasma;
 #[cfg(not(feature = "view"))]
 pub(crate) mod port;
+pub(crate) mod quake;
+pub(crate) mod repulsor;
 mod riding;
 pub mod shield;
+pub(crate) mod sparks;
 
 pub(crate) use flares::*;
 pub(crate) use glow::up_of;
@@ -59,7 +68,7 @@ pub(crate) struct WeaponStage<'a> {
 pub(crate) struct BeforeProjectileStep {
     /// The slots in use. What the rest holds of a free one is `Projectile::default()`'s, as the
     /// slot itself does: whatever ends a projectile resets its slot.
-    pub(crate) flying: oag_weapons::projectile::Occupied,
+    pub(crate) flying: Occupied,
     /// Each slot's bounce count, for the bounce burst and the two bounce cues: a bounce never
     /// stops a projectile, so it never reaches `impacts` and the only way to see one is to
     /// compare this counter before and after.
@@ -98,6 +107,23 @@ pub(crate) struct Riders<'a> {
     pub(crate) faded_mine: &'a mut [Option<psys::Playing>; MAX_PROJECTILES],
 }
 
+impl Riders<'_> {
+    /// Whether `slot` still holds an instance, of a projectile that may be gone.
+    pub(crate) fn holds(&self, slot: usize) -> bool {
+        self.head[slot].is_some() || self.orbit[slot].is_some() || self.faded_mine[slot].is_some()
+    }
+
+    /// The slots [`Self::holds`] answers for.
+    #[cfg(feature = "view")]
+    pub(crate) fn held(&self) -> Occupied {
+        let mut held = Occupied::default();
+        for slot in 0..MAX_PROJECTILES {
+            held.set(slot, self.holds(slot));
+        }
+        held
+    }
+}
+
 /// What a flare's place takes from the picture rather than the simulation.
 pub(crate) struct FlaresFrom {
     /// Each craft's `Ship Muzzle` locator in world space, filled for the owners of a charging
@@ -108,13 +134,15 @@ pub(crate) struct FlaresFrom {
     pub(crate) own_hull_hidden: bool,
 }
 
-/// The owners of a charging bolt, whose muzzle [`FlaresFrom::muzzles`] takes.
-pub(crate) fn charging_owners(core: &SimRace) -> impl Iterator<Item = usize> + '_ {
+/// The owners of a charging bolt in `flying`, whose muzzle [`FlaresFrom::muzzles`] takes.
+pub(crate) fn charging_owners(
+    core: &SimRace,
+    flying: Occupied,
+) -> impl Iterator<Item = usize> + '_ {
     core.sim
         .world
         .projectiles
-        .slots
-        .iter()
+        .among(flying)
         .filter(|p| p.kind == Some(oag_tables::weapons::Weapon::Plasma) && p.charge > 0.0)
         .map(|p| usize::from(p.owner))
 }
@@ -174,5 +202,73 @@ impl Race {
             .zip(orbit)
             .map(|(&head, &orbit)| [head, orbit])
             .collect()
+    }
+
+    /// The Quake fire's handles, one a front, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn quake_handles_for_tests(&self) -> [Option<psys::Playing>; 2] {
+        #[cfg(feature = "view")]
+        return self.view.quake_effect;
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.quake_handles();
+    }
+
+    /// Each Repulsor's field model this tick: matrix, alpha and age.
+    #[must_use]
+    pub fn repulsor_field_draws(
+        &self,
+    ) -> [Option<(Mat4, f32, f32)>; oag_weapons::projectile::repulser::POOL_SIZE] {
+        #[cfg(feature = "view")]
+        return self.repulser_field_draws();
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.repulsor_draws(&self.core);
+    }
+
+    /// Each Repulsor pool slot's effect instances, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn repulsor_handles_for_tests(
+        &self,
+    ) -> [[Option<psys::Playing>; 4]; oag_weapons::projectile::repulser::POOL_SIZE] {
+        #[cfg(feature = "view")]
+        return self.view.repulsors.effects;
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.repulsor_handles();
+    }
+
+    /// Every locked LeachBeam's ribbon for this picture, one triangle strip, widened along the
+    /// camera's `right` and `up` - see [`oag_fx::beam::build`].
+    #[must_use]
+    pub fn leach_ribbon_vertices(&self, right: Vec3, up: Vec3) -> Vec<oag_mesh::mesh::GpuVertex> {
+        #[cfg(feature = "view")]
+        return self.leach_beam_ribbon_vertices(right, up);
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.leach_vertices(&self.core, right, up);
+    }
+
+    /// Each grid slot's charge effect, then each beam's energy effect, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn leach_handles_for_tests(&self) -> Vec<Option<psys::Playing>> {
+        #[cfg(feature = "view")]
+        let leeches = &self.view.leeches;
+        #[cfg(not(feature = "view"))]
+        let leeches = self.fx.weapons.leeches();
+        leeches
+            .charge
+            .iter()
+            .chain(&leeches.energy)
+            .copied()
+            .collect()
+    }
+
+    /// The screen wash this picture, if one runs: rgba, added over the picture.
+    #[must_use]
+    pub fn screen_flash_colour(&self) -> Option<[f32; 4]> {
+        #[cfg(feature = "view")]
+        return self.view.screen_flash.as_ref().and_then(|f| f.colour());
+        #[cfg(not(feature = "view"))]
+        return self.fx.weapons.flash_colour();
     }
 }

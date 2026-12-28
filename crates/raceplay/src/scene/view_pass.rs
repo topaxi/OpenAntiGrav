@@ -36,6 +36,10 @@ pub(super) enum Draw {
     Spikes { slot: u8, boost: bool },
     /// The blob and hull shadows, [`ViewPass::shadow_runs`].
     Shadow,
+    /// The track file's surfaces a mod's shader draws over their material
+    /// ([`oag_fx_render::mod_shader::Drawer::draw_mesh`]): after the circuit and before
+    /// the shadows, which fall on them.
+    ModSurfaces,
     /// A mod's backdrop fill ([`oag_fx_render::mod_shader::Drawer::draw_backdrop`]): over the world
     /// drawn so far and before the crafts, hiding what is drawn after it where it stands.
     Backdrop,
@@ -129,6 +133,9 @@ pub(super) const BEAMS: usize = 9;
 /// own GPU objects.
 pub(super) struct ViewPass {
     pub(super) layer: Layer,
+    /// Whether this view's pass resolves the multisampled target
+    /// (`motion::msaa_ops`): every one but the earlier views of a split.
+    pub(super) resolves: bool,
     pub(super) block: ViewBlock,
     pub(super) viewport: (f32, f32, f32, f32),
     /// Where the camera is: the depth prepass's order is sorted from it.

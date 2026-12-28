@@ -60,6 +60,7 @@ pub(super) fn set_shift(vertex: &mut GpuVertex, shift: Vec3) {
 }
 
 /// The move [`set_shift`] wrote.
+#[cfg(test)]
 pub(super) fn shift_of(vertex: &GpuVertex) -> Vec3 {
     Vec3::new(
         vertex.lightmap_texcoord[0],
@@ -82,12 +83,15 @@ impl System {
     /// started from; the race runs it on every pool at the start of every tick
     /// path, so a pool that tick path does not advance has no stale move.
     ///
-    /// Live particles only: a spawn sets its own `before`.
+    /// Live particles only: a spawn sets its own `before`. A pool held still since it last
+    /// moved is left alone.
     pub fn hold_still(&mut self) {
-        if self.live == 0 {
+        if !std::mem::take(&mut self.moved) || self.live == 0 {
             return;
         }
-        for particle in self.particles.iter_mut().filter(|p| p.alive()) {
+        let mut walk = self.live_walk();
+        while let Some(slot) = walk.next(&self.particles) {
+            let particle = &mut self.particles[slot];
             particle.before = particle.position;
         }
     }

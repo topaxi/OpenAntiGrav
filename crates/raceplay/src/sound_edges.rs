@@ -136,6 +136,10 @@ impl Race {
                     self.view.shield[slot].activate();
                     self.view.play_absorb_feedback(slot, false);
                 }
+                #[cfg(all(feature = "fx", not(feature = "view")))]
+                if !self.quiet {
+                    self.fx.weapons.schedule_absorb(slot);
+                }
             }
         }
     }
@@ -272,6 +276,7 @@ impl Race {
     /// The race on screen was moved back to `tick`, to be played on from there. From the
     /// race's start (or a frame with no ticks played into it) no warning is up; later the ticks played before the frame outlast the
     /// delay, and the warnings follow them.
+    #[cfg(feature = "view")]
     pub(crate) fn rewound_to(&mut self, tick: u64) {
         if tick == 0 {
             self.wrong_way = Default::default();

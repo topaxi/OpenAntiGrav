@@ -514,6 +514,9 @@ impl Session {
                     parked.race.set_scenery_sort(render_profile.scenery_sort);
                     parked.race.set_trail_length(render_profile.trail_length);
                     parked.race.set_weather(render_profile.weather);
+                    parked
+                        .race
+                        .set_mod_shaders(self.settings.graphics.mod_shaders);
                     // The pause screen's GHOST list takes hold under the menus.
                     if let Some(shell) = &self.shell {
                         parked
@@ -623,6 +626,9 @@ impl Session {
                 stage.race.set_scenery_sort(render_profile.scenery_sort);
                 stage.race.set_trail_length(render_profile.trail_length);
                 stage.race.set_weather(render_profile.weather);
+                stage
+                    .race
+                    .set_mod_shaders(self.settings.graphics.mod_shaders);
                 // And the DYNAMIC HUD row, for the same reason.
                 stage
                     .race

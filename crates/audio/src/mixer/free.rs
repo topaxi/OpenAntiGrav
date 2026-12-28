@@ -27,27 +27,43 @@ impl Drop for Sound {
 }
 
 /// How many bytes one step of a free gives back. **Chosen, not measured.**
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+#[cfg(not(any(
+    target_arch = "wasm32",
+    target_os = "android",
+    target_os = "horizon",
+    target_os = "psp"
+)))]
 const GIVE_BACK_STEP_BYTES: usize = 256 * 1024;
 
 /// Hands `samples` to the process's background worker, which is not waited for: a thread started
 /// here would be a thread started in the middle of a race (`docs/architecture/music-threads.md`,
 /// "A song change starts no thread"). A worker that cannot take them frees them where they stand;
-/// in the browser a worker costs more than the free, so they do too. Android's allocator copies a
-/// block to shrink it, so there the worker frees the song whole.
+/// in the browser a worker costs more than the free, so they do too. A New 3DS and a PSP return no
+/// pages to a kernel, so there a free is cheap where it stands and a worker is a stack for nothing.
+/// Android's allocator copies a block to shrink it, so there the worker frees the song whole.
 fn free_elsewhere(samples: Vec<i16>) {
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    #[cfg(not(any(
+        target_arch = "wasm32",
+        target_os = "android",
+        target_os = "horizon",
+        target_os = "psp"
+    )))]
     oag_thread::background().detach(move || give_back_in_steps(samples));
     #[cfg(target_os = "android")]
     oag_thread::background().detach(move || drop(samples));
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_arch = "wasm32", target_os = "horizon", target_os = "psp"))]
     drop(samples);
 }
 
 /// Gives `samples` back [`GIVE_BACK_STEP_BYTES`] at a time, the tail first, with a yield between
 /// the steps. A shrink of a mapped allocation unmaps just that tail, so no step holds the memory
 /// map for longer than a piece takes.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+#[cfg(not(any(
+    target_arch = "wasm32",
+    target_os = "android",
+    target_os = "horizon",
+    target_os = "psp"
+)))]
 fn give_back_in_steps(mut samples: Vec<i16>) {
     let step = GIVE_BACK_STEP_BYTES / std::mem::size_of::<i16>();
     while samples.len() > step {

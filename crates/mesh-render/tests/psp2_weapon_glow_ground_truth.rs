@@ -77,6 +77,32 @@ const BODIES: &[(&str, &[Glow])] = &[
     ),
 ];
 
+/// The Missile's explosion, whose constructor names `Data/Weapons2048` where every body above is
+/// read from `Data/weapons`.
+const MISSILE_BLAST: (&str, &[Glow]) = (
+    "hd_missile_explosion",
+    &[
+        ("hd_missile_explosion_core_glow", 0x4183_d535_e294_8199, 10),
+        (
+            "hd_missile_explosion_lightrays_glow",
+            0x9bf5_59e1_dffd_a48d,
+            11,
+        ),
+        (
+            "hd_missile_explosion_shockwaves_glow",
+            0x9f87_a713_51bf_173d,
+            12,
+        ),
+    ],
+);
+
+/// Every body with its folder under `Data/`.
+fn bodies() -> impl Iterator<Item = (&'static str, &'static str, &'static [Glow])> {
+    let blast = [("weapons2048", MISSILE_BLAST.0, MISSILE_BLAST.1)];
+    let weapons = BODIES.iter().map(|&(body, rows)| ("weapons", body, rows));
+    weapons.chain(blast)
+}
+
 fn open() -> Option<Vec<Archive>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/extracted");
     let open: Vec<_> = OMEGA
@@ -106,8 +132,8 @@ fn each_omega_glow_body_draws_its_own_programs() {
     let Some(mut open) = open() else { return };
     let mut read = |p: &str| open.iter_mut().find_map(|a| a.read_path(p).ok());
     let mut got = Vec::new();
-    for &(body, _) in BODIES {
-        let path = format!("Data/weapons/{body}.rcsmodel");
+    for (folder, body, _) in bodies() {
+        let path = format!("Data/{folder}/{body}.rcsmodel");
         let blob = read(&path).unwrap_or_else(|| panic!("{path} ships"));
         let (model, report) = psp2::build(&path, &blob, None, &mut |p| read(p)).expect("builds");
         assert_eq!(
@@ -140,7 +166,7 @@ fn each_omega_glow_body_draws_its_own_programs() {
             }
             at += count;
         }
-        let rows: Vec<_> = rows
+        let rows: BTreeSet<_> = rows
             .into_iter()
             .map(|(material, program)| {
                 let name = &decoded.materials[material].name;
@@ -152,11 +178,10 @@ fn each_omega_glow_body_draws_its_own_programs() {
             .collect();
         got.push((body, rows));
     }
-    let want: Vec<_> = BODIES
-        .iter()
-        .map(|&(body, rows)| {
+    let want: Vec<_> = bodies()
+        .map(|(_, body, rows)| {
             let rows = rows.iter().map(|&(m, h, p)| (m.to_string(), h, p));
-            (body, rows.collect::<Vec<_>>())
+            (body, rows.collect::<BTreeSet<_>>())
         })
         .collect();
     assert_eq!(got, want, "{got:#x?}");

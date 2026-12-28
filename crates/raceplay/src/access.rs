@@ -216,6 +216,20 @@ impl Race {
     }
 
     #[cfg(feature = "view")]
+    /// The player's `[graphics] mod_shaders` row. Render-only and idempotent like
+    /// [`Self::set_weather`], so the frame loop sets it every frame and it applies live.
+    pub fn set_mod_shaders(&mut self, drawn: bool) {
+        self.view.handles.shaders_mut().set_drawn(drawn);
+    }
+
+    #[cfg(feature = "view")]
+    /// Whether the mods' shaders draw.
+    #[must_use]
+    pub fn mod_shaders_drawn(&self) -> bool {
+        self.view.handles.shaders().drawn()
+    }
+
+    #[cfg(feature = "view")]
     /// The wet road the scene uniform carries, `0.0..=1.0`: the circuit's rain
     /// (see [`crate::scenery_fx::weather::wetness`]) under the enhanced weather
     /// setting, and exactly `0.0` at `original`, whatever the weather.
@@ -1100,17 +1114,19 @@ impl RaceView {
     #[must_use]
     pub fn camera_cuts(&self, core: &SimRace) -> u32 {
         let spectator = self
-            .finish_camera
-            .as_ref()
+            .rig
+            .director
+            .as_deref()
             .map_or(0, finish_camera::FinishCamera::cuts);
         let intro = self
+            .rig
             .intro
             .as_ref()
             .map_or(0, intro_camera::IntroCamera::cuts);
         let photo = self.photo.as_ref().map_or(0, photo::Photo::cuts);
         core.sim
             .placements_of(0)
-            .wrapping_add(self.destroy_camera.cuts)
+            .wrapping_add(self.rig.destroy.cuts)
             .wrapping_add(spectator)
             .wrapping_add(intro)
             .wrapping_add(photo)

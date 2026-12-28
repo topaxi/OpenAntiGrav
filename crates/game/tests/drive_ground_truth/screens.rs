@@ -721,6 +721,68 @@ fn a_pulse_craft_turned_underside_shows_no_patches() {
     }
 }
 
+/// Pulse's Ship Select craft keeps its cockpit glass over the sway and its livery from behind.
+/// The glass ties the cockpit in the original's 480 depth steps and dropped out triangle by
+/// triangle; the back is all but black in the file, and a flat grey hid the paint
+/// (`docs/ui/selection-screens.md`, "The glass keeps its ties" and "The player's turn of the
+/// craft on Pulse").
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU adapter"]
+fn a_pulse_craft_keeps_its_glass_at_rest_and_its_livery_from_behind() {
+    let Some(image) = super::pulse() else {
+        return;
+    };
+    let shots = oag_testdata::scratch::dir("ship-glass");
+    let shot = |name: &str| shots.join(format!("{name}.png"));
+    let rests = ["rest0", "rest1", "rest2", "rest3"];
+    let sway: String = rests
+        .iter()
+        .map(|name| format!("ticks 6; screenshot {}; ", shot(name).display()))
+        .collect();
+    let script = format!(
+        "boot; until stage=menu within 3000; select racebox; press cross; until page=race; \
+         select launch_race; press cross; until screen.id=track-select; ticks 30; \
+         press cross; until screen.id=ship-select; \
+         until screen.preview=Assegai within 200000; ticks 300; \
+         {sway}rstick 1 0 135; ticks 3; screenshot {}",
+        shot("behind").display(),
+    );
+    without_mods(&image, "screens-ship-glass", &script);
+    // The share of a box, given in fractions of the screen, that `is` holds for.
+    let share = |name: &str, [left, top, right, bottom]: [f32; 4], is: fn([i32; 3]) -> bool| {
+        let shot =
+            oag_texture::replacer::decode_png(&std::fs::read(shot(name)).expect("a screenshot"))
+                .expect("a PNG");
+        let (width, height) = (shot.width as f32, shot.height as f32);
+        let (mut seen, mut all) = (0_u32, 0_u32);
+        for y in (top * height) as usize..(bottom * height) as usize {
+            for x in (left * width) as usize..(right * width) as usize {
+                let at = (y * shot.width as usize + x) * 4;
+                seen += u32::from(is([0, 1, 2].map(|c| i32::from(shot.rgba[at + c]))));
+                all += 1;
+            }
+        }
+        seen as f32 / all as f32
+    };
+    let glass = rests.map(|name| {
+        share(name, [0.17, 0.25, 0.275, 0.39], |[r, g, b]| {
+            g > r + 12 && (g - b).abs() < 26 && g > 35
+        })
+    });
+    // Blue paint as a part of what is drawn of the craft: its size on screen follows the sway.
+    let behind = [0.03, 0.2, 0.5, 0.8];
+    let craft = share("behind", behind, |[r, g, b]| r > 14 && r + g + b > 90);
+    let paint = share("behind", behind, |[r, g, b]| {
+        r > 14 && r + g + b > 90 && b > r + 20 && b > 35
+    }) / craft;
+    eprintln!("glass {glass:?}, paint from behind {paint}");
+    assert!(
+        glass.iter().all(|&share| share > 0.13),
+        "the cockpit glass drops out: {glass:?}"
+    );
+    assert!(paint > 0.28, "no livery from behind: {paint}");
+}
+
 /// 2048's `VIEW CONFIG` opens our bindings page over the parked front end, and Back from it
 /// returns to `OptionsControls`, from where the options tick and Back still lead where they did.
 #[test]

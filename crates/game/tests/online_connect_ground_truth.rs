@@ -341,9 +341,11 @@ fn a_2048_room_names_the_players_ship() {
 }
 
 /// Walks HOST GAME's notice with yes, then CREATE GAME's pages; the room is offered at the end.
+/// Weapons are off, so no draw of the race destroys a craft a test wants at the finish.
 const HOST_PAGES: &str = "select online_host; press cross; expect screen.id=hostnotice; \
                           press right; press cross; until page=race within 600; \
-                          set race.mode=single_race; select launch_race; press cross; \
+                          set race.mode=single_race; set race.weapons=Off; \
+                          select launch_race; press cross; \
                           until screen=picker within 600; ticks 30; press cross";
 
 /// `who`'s profile hosts on a port nothing else holds, on the default lobby under its own name.

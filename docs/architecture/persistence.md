@@ -569,7 +569,12 @@ On load, and again before each save:
 | unsealed, parses, not a start of `.new` | any | main: a file copied in from a desktop, sealed at the next save |
 | does not parse and is none of the above (a hand edit of a sealed file included) | any | main moved to `records.toml.invalid`; `.new` if it is sealed and parses, else nothing |
 
-If the move to `.invalid` fails, nothing is written that run. To reset a port's records, delete
+**A copy that cannot be written or opened.** Where the restore fails (a full card), the other copy cannot be opened, or the move to `.invalid` fails beside a
+whole `.new`, the whole copy is still what is loaded, and nothing is written until the pair can be
+left as a save needs it: the save says why. `copies/tests.rs` fills the card and cuts the power at
+every byte of the two writes, then loads and saves again.
+
+If the move to `.invalid` fails and there is no whole `.new`, nothing is written that run. To reset a port's records, delete
 **both** files: with only the main one deleted, `.new` brings them back.
 
 A cut file can still parse, with fewer rows, so `parse` alone cannot tell a whole copy from a

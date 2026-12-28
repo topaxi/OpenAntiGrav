@@ -303,6 +303,11 @@ pub(super) struct Attachments {
     pub(super) velocity: wgpu::TextureView,
     /// `None` at sample count 1, matching [`Scene::msaa_color`].
     pub(super) msaa: Option<wgpu::TextureView>,
+    /// The stored twin of a transient [`Self::msaa`], for a split screen, whose
+    /// later views load what the earlier ones drew. Made on the first split.
+    kept: std::sync::OnceLock<wgpu::TextureView>,
+    /// What [`Self::msaa`] was made from, when it is transient.
+    transient: Option<wgpu::Texture>,
 }
 
 impl Attachments {
@@ -312,10 +317,58 @@ impl Attachments {
         msaa: Option<&wgpu::Texture>,
     ) -> Self {
         Self {
-            depth: depth.create_view(&wgpu::TextureViewDescriptor::default()),
-            velocity: velocity.create_view(&wgpu::TextureViewDescriptor::default()),
-            msaa: msaa.map(|texture| texture.create_view(&wgpu::TextureViewDescriptor::default())),
+            depth: depth.create_view(&Default::default()),
+            velocity: velocity.create_view(&Default::default()),
+            msaa: msaa.map(|texture| texture.create_view(&Default::default())),
+            kept: std::sync::OnceLock::new(),
+            transient: msaa
+                .filter(|texture| {
+                    texture
+                        .usage()
+                        .contains(wgpu::TextureUsages::TRANSIENT_ATTACHMENT)
+                })
+                .cloned(),
         }
+    }
+
+    /// Makes the stored twin of a transient MSAA target, before a split records.
+    pub(super) fn keep_msaa(&self, device: &wgpu::Device) {
+        let Some(texture) = &self.transient else {
+            return;
+        };
+        self.kept.get_or_init(|| {
+            super::frame::msaa_color_texture(
+                device,
+                texture.format(),
+                (texture.width(), texture.height()),
+                texture.sample_count(),
+                false,
+            )
+            .expect("a transient target is multisampled")
+            .create_view(&Default::default())
+        });
+    }
+
+    /// The multisampled view a scene pass draws into: for a split, one whose
+    /// samples a later view can load.
+    pub(super) fn msaa_for(&self, split: bool) -> Option<&wgpu::TextureView> {
+        let msaa = self.msaa.as_ref()?;
+        Some(match self.kept.get() {
+            Some(kept) if split => kept,
+            _ => msaa,
+        })
+    }
+}
+
+/// What a multisampled colour pass does with its samples: it resolves them or it
+/// stores them, never both, because a Mali-G78 draws such a pass black
+/// (`docs/rendering/msaa-store.md`). Every view but the last of a split stores;
+/// the last, and a whole picture, resolves.
+pub(super) fn msaa_ops<T>(resolves: bool, target: T) -> (Option<T>, wgpu::StoreOp) {
+    if resolves {
+        (Some(target), wgpu::StoreOp::Discard)
+    } else {
+        (None, wgpu::StoreOp::Store)
     }
 }
 

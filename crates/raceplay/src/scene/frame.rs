@@ -267,6 +267,9 @@ impl Scene {
             match pass {
                 // The wakes bend the resolved scene, and the sun flare draws over it, ahead
                 // of every post pass and the HUD.
+                // A multisampled split draws these after its last view resolves
+                // (`Self::draw_split_effects`).
+                FinishPass::OverScene | FinishPass::BoostZoom if self.effects_after.get() => {}
                 FinishPass::OverScene => {
                     // Asked before they encode, which takes the flare.
                     finished.encoded |= self.lens_flare_placed()
@@ -1071,7 +1074,12 @@ impl Scene {
             // shows none on a running original (`scene::wreck`). The ribbon always.
             if !race.hd_trail_active()
                 && !race.engine_flare_effect()
-                && !self.is_wrecked(race, slot)
+                && crate::craft_edges::dressing(
+                    self.wrecks.hull(slot).is_some(),
+                    &race.core.sim,
+                    slot,
+                )
+                .flare
             {
                 super::scratch::queue_flare(
                     ribbon_first,
@@ -1193,6 +1201,7 @@ impl Scene {
         let (effects, drawers) = self.effects_drawn();
         let pass = ViewPass {
             layer: self.layer.get(),
+            resolves: self.view_resolves.get(),
             block,
             viewport,
             eye: race.view.camera_position(&race.core),
@@ -1234,6 +1243,6 @@ mod particles;
 mod prepare;
 mod road;
 mod shadow;
-pub(super) use attachments::{depth_texture, msaa_color_texture};
+pub(super) use attachments::{depth_texture, msaa_color_texture, transient_saves_memory};
 pub(super) use hull_cache::HullCache;
 pub(super) use shadow::{ShadowGathered, ShadowRank};

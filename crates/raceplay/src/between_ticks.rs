@@ -591,7 +591,7 @@ impl Race {
     /// step the flyby leaves it as it was.
     #[must_use]
     pub fn flyby_seconds(&self) -> f32 {
-        let Some(intro) = &self.view.intro else {
+        let Some(intro) = &self.view.rig.intro else {
             return 0.0;
         };
         let ticks = intro.ticks();
@@ -739,7 +739,7 @@ impl RaceView {
     /// moves them: the first thing every tick path does.
     pub(super) fn capture_poses(&mut self, core: &SimRace) {
         self.poses.alpha = 1.0;
-        self.poses.intro_ticks = self.intro.as_ref().map_or(0, |intro| intro.ticks());
+        self.poses.intro_ticks = self.rig.intro.as_ref().map_or(0, |intro| intro.ticks());
         self.hold_particles_still();
         self.keep_big_screen_shot();
         self.poses.generations = PoseGenerations {

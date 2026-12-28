@@ -24,6 +24,7 @@ fn geometry(length: u32) -> Geometry {
         cells: (0..length)
             .map(|i| Fill {
                 name: Some("BGgradient".to_string()),
+                group: None,
                 x: 46.0 + 30.0 * i as f32,
                 y: 88.0,
                 width: Some(28.0),

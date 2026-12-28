@@ -34,6 +34,7 @@ mod online;
 mod online_crossplay_ground_truth;
 mod pki;
 mod player_host;
+mod pressings_ground_truth;
 mod punch;
 mod race_slots;
 mod redial;

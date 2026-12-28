@@ -68,10 +68,9 @@
 
 use oag_core::math::Vec3;
 
-use super::between_ticks::set_shift;
 use super::guard::GuardBand;
-use super::{Effect, EmitterSpec, Particle, quad, sprite};
-use oag_mesh::mesh::GpuVertex;
+use super::sink::CAPPED;
+use super::{Effect, EmitterSpec, Particle, Quad, quad};
 
 impl Effect {
     /// Draws every streak with the procedural profile again and keeps every
@@ -312,59 +311,44 @@ fn at_one_depth(view: &GuardBand, draw: StreakDraw, particle: &Particle) -> (Vec
     (onto(position, dp), onto(origin, dor))
 }
 
-/// `psys.wesl`'s `normal.x` for a class-7 bar: sample the sheet, and fold
-/// the along-coordinate into the capped `v`.
-const CAPPED: f32 = 2.0;
-
 /// The least share of a capped bar a cap may claim: `psys.wesl` divides by it,
 /// and a record may author aspect 0.
 const MIN_CAP_SHARE: f32 = 1e-4;
 
-/// Appends one streak particle's six vertices to `out`, each carrying its
-/// tick move for the vertex shader ([`super::between_ticks`]).
+/// How far each corner of a streak's quad moves this tick, for the vertex shader
+/// ([`super::between_ticks`]).
 ///
 /// The head moves with the particle. The tail is the previous tick's position
 /// and moves the same way, except under `from_spawn`, where it is the spawn
-/// point and stays put; a vertex between the two ends takes its share of each
-/// by where it lies along the streak.
-pub(super) fn extend(
-    out: &mut Vec<GpuVertex>,
-    spec: &EmitterSpec,
-    particle: &Particle,
-    half: f32,
-    rgba: [f32; 4],
-    (right, up): (Vec3, Vec3),
-    view: Option<&GuardBand>,
-) {
-    let start = out.len();
-    extend_at_tick(out, spec, particle, half, rgba, (right, up), view);
+/// point and stays put; a corner between the two ends takes its share of each.
+#[inline]
+pub(super) fn moves(spec: &EmitterSpec, particle: &Particle, corners: &[Vec3; 4]) -> [Vec3; 4] {
     let head = particle.shift();
     let from_spawn = matches!(spec.render, super::Render::Streak { from_spawn: true });
+    if !from_spawn {
+        return [head; 4];
+    }
     let along = particle.position - particle.origin;
     let length2 = along.length_squared();
-    for vertex in &mut out[start..] {
-        let shift = if from_spawn && length2 > 1e-12 {
-            let at = (Vec3::from(vertex.position) - particle.origin).dot(along) / length2;
+    corners.map(|corner| {
+        if length2 > 1e-12 {
+            let at = (corner - particle.origin).dot(along) / length2;
             head * at.clamp(0.0, 1.0)
-        } else if from_spawn {
-            Vec3::ZERO
         } else {
-            head
-        };
-        set_shift(vertex, shift);
-    }
+            Vec3::ZERO
+        }
+    })
 }
 
-/// [`extend`]'s six vertices at the tick, with no move.
-fn extend_at_tick(
-    out: &mut Vec<GpuVertex>,
+/// One streak particle's quad at the tick, with no move.
+pub(super) fn quad_of(
     spec: &EmitterSpec,
     particle: &Particle,
     half: f32,
     rgba: [f32; 4],
     (right, up): (Vec3, Vec3),
     view: Option<&GuardBand>,
-) {
+) -> Quad {
     let [r, g, b, alpha] = rgba;
     let colour = [r, g, b];
     let back = right.cross(up);
@@ -372,7 +356,7 @@ fn extend_at_tick(
         .sheet_rect
         .filter(|_| spec.streak != StreakDraw::Procedural);
     let Some(rect) = rect else {
-        match spec.streak {
+        return match spec.streak {
             // HD's bar with no sprite placed: the bar's corners, shaded with
             // the procedural profile.
             StreakDraw::FarBar { aspect } => {
@@ -380,7 +364,7 @@ fn extend_at_tick(
                     strip_frame(spec, particle, half, (right, up), view);
                 let reach = half * aspect;
                 let half_span = (origin - position).length() * 0.5 + reach;
-                out.extend_from_slice(&quad(
+                quad(
                     (position + origin) * 0.5,
                     dir * half_span,
                     perp,
@@ -391,45 +375,45 @@ fn extend_at_tick(
                     },
                     colour,
                     alpha,
-                ));
+                )
             }
-            _ => out.extend_from_slice(&procedural(particle, half, colour, alpha, right, up, back)),
-        }
-        return;
+            _ => procedural(particle, half, colour, alpha, right, up, back),
+        };
     };
     let (position, origin, dir, perp) = strip_frame(spec, particle, half, (right, up), view);
     let cap = dir * half;
     let length = (origin - position).length();
     let cell = spec.atlas.cell(rect, particle.frame);
-    let corner = |at: Vec3, u: f32, v: f32| GpuVertex {
-        position: at.to_array(),
-        normal: [0.0, 0.0, 0.0],
-        colour: [colour[0], colour[1], colour[2], alpha],
-        texcoord: [u, v],
-        ..bytemuck::Zeroable::zeroed()
+    let strip = |at: [Vec3; 4], normal: [f32; 3], lit: f32| Quad {
+        at,
+        uv: [[1.0, 0.0], [0.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+        colour: rgba,
+        normal,
+        lit,
+        shift: [Vec3::ZERO; 4],
     };
     if let StreakDraw::Bar { aspect } | StreakDraw::FarBar { aspect } = spec.streak {
         let cap = cap * aspect;
-        let mut strip = [
-            corner(position - cap - perp, 1.0, 0.0),
-            corner(position - cap + perp, 0.0, 0.0),
-            corner(origin + cap - perp, 1.0, 1.0),
-            corner(origin + cap + perp, 0.0, 1.0),
+        let at = [
+            position - cap - perp,
+            position - cap + perp,
+            origin + cap - perp,
+            origin + cap + perp,
         ];
-        sprite::map_to_cell(&mut strip, cell);
-        out.extend_from_slice(&[strip[0], strip[1], strip[2], strip[1], strip[3], strip[2]]);
-        return;
+        let mut quad = strip(at, [0.0; 3], 0.0);
+        quad.map_to_cell(cell);
+        return quad;
     }
     if spec.streak == StreakDraw::Wedge {
-        let mut strip = [
-            corner(position - cap - perp, 1.0, 0.0),
-            corner(position - cap + perp, 0.0, 0.0),
-            corner(position + cap - perp, 1.0, 1.0),
-            corner(origin + cap + perp, 0.0, 1.0),
+        let at = [
+            position - cap - perp,
+            position - cap + perp,
+            position + cap - perp,
+            origin + cap + perp,
         ];
-        sprite::map_to_cell(&mut strip, cell);
-        out.extend_from_slice(&[strip[0], strip[1], strip[2], strip[1], strip[3], strip[2]]);
-        return;
+        let mut quad = strip(at, [0.0; 3], 0.0);
+        quad.map_to_cell(cell);
+        return quad;
     }
     // Class 7: `u` is final, `v` carries the along-coordinate `0..1` from
     // the cap past the position to the cap past the origin, and the cell's
@@ -447,16 +431,17 @@ fn extend_at_tick(
     } else {
         0.5
     };
-    let bar = |at: Vec3, u: f32, s: f32| GpuVertex {
-        normal: [CAPPED, cell[1], cell[3]],
-        lit: share,
-        ..corner(at, cell[0] + (cell[2] - cell[0]) * u, s)
-    };
-    let a0 = bar(position - cap - perp, 1.0, 0.0);
-    let a1 = bar(position - cap + perp, 0.0, 0.0);
-    let b0 = bar(origin + cap - perp, 1.0, 1.0);
-    let b1 = bar(origin + cap + perp, 0.0, 1.0);
-    out.extend_from_slice(&[a0, a1, b0, a1, b1, b0]);
+    let at = [
+        position - cap - perp,
+        position - cap + perp,
+        origin + cap - perp,
+        origin + cap + perp,
+    ];
+    let mut bar = strip(at, [CAPPED, cell[1], cell[3]], share);
+    for uv in &mut bar.uv {
+        uv[0] = cell[0] + (cell[2] - cell[0]) * uv[0];
+    }
+    bar
 }
 
 /// A strip's two ends and its frame: `(position, origin, dir, perp)`, the ends
@@ -499,7 +484,7 @@ fn procedural(
     right: Vec3,
     up: Vec3,
     back: Vec3,
-) -> [GpuVertex; 6] {
+) -> Quad {
     let centre = (particle.position + particle.origin) * 0.5;
     let along = particle.position - particle.origin;
     let length = along.length();

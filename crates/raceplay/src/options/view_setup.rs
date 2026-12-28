@@ -59,7 +59,7 @@ pub struct ViewSetup {
     ///
     /// A title fact, not a per-craft one - every shield on one source shares
     /// a palette. Resolved from `craft_title`, the same title
-    /// [`oag_livery::entry::shield_entry_names`] and [`oag_livery::entry::boost_entry_name`]
+    /// [`oag_pulse::race::shield_entry_names`] and [`oag_livery::entry::boost_entry_name`]
     /// already key their own per-title path off, so a race whose craft model
     /// comes from HD draws HD's own colours rather than Pulse's borrowed
     /// ones. See [`oag_fx::shield::Palette`]'s own doc comment for what
@@ -249,8 +249,8 @@ pub struct ViewSetup {
     pub spu_vertex_lights: bool,
     /// The circuit's `wopoint`/`wospot` lights and how many hull light slots its
     /// directionals leave them - Pulse's hull lights only, empty everywhere else.
-    /// See [`mesh_render::HullPointLights`] and [`Race::ship_hull_points`].
-    pub hull_points: mesh_render::HullPointLights,
+    /// See [`oag_mesh::hull_points::HullPointLights`] and [`Race::ship_hull_points`].
+    pub hull_points: oag_mesh::hull_points::HullPointLights,
     /// Whether the hull's ambient is fixed at the PS2's `0.5` floor (`127/255`) rather
     /// than scaled by the spline's ambient byte (`FUN_001dd260`,
     /// `docs/ghidra/functions/ps2-pulse-eu/hull-lights.md`).
@@ -500,6 +500,8 @@ impl ViewSetup {
                 height: 0.0,
                 length: 0.0,
                 pitch: 0.0,
+                up_through_transpose: false,
+                aim_bob: false,
             },
             backward: oag_mesh::camera::backward::BackwardParams {
                 fov: 0.0,
@@ -514,7 +516,7 @@ impl ViewSetup {
             nozzle_axes: Vec::new(),
             engine_lights: Vec::new(),
             spu_vertex_lights: true,
-            hull_points: oag_mesh_render::mesh_render::HullPointLights::none(),
+            hull_points: oag_mesh::hull_points::HullPointLights::none(),
             hull_ambient_fixed: false,
             spark_anchors: Vec::new(),
             collision_fx: Vec::new(),

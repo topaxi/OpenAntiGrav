@@ -7,12 +7,12 @@
 //! and each stretch says why it sits where it does. A pool that holds no drawable at an id is
 //! skipped by the recorder, so a title without a plume or a wreck needs no case here.
 
-use super::blast_models::PLASMA_BLAST_SLOTS;
 use super::draw_ids::{DrawId, Pool};
 use super::frame::craft::{cockpit_shield_visible, shell_visible, spike_boost_visible};
 use super::view_pass::{Draw, DrawList};
 use super::weapon_models::BlastsActive;
 use super::*;
+use crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS;
 use oag_gameplay::MAX_SHIPS;
 
 /// What the scene's pools hold, as far as a view's decisions read it.
@@ -67,7 +67,11 @@ pub(super) struct ViewFacts<'a> {
 impl Roster {
     /// Whether `slot` shows its wreck instead of its hull.
     pub(super) fn is_wrecked(&self, race: &Race, slot: usize) -> bool {
-        super::wreck::wrecked(self.wreck.get(slot).copied().unwrap_or(false), race, slot)
+        crate::craft_edges::wrecked(
+            self.wreck.get(slot).copied().unwrap_or(false),
+            &race.core.sim,
+            slot,
+        )
     }
 
     fn hull_skipped(&self, race: &Race, slot: usize) -> bool {
@@ -114,6 +118,11 @@ pub(super) fn plan_draws(facts: &ViewFacts<'_>) -> DrawList {
     draws.culled(DrawId::only(Pool::WeaponPads));
     // With the track and before the hulls: scenery a craft passes under.
     draws.culled(DrawId::only(Pool::Gantry));
+    // A track file's shaded surfaces lie on the circuit's own, so they go with it: before the
+    // shadow, which then darkens them as it does the material.
+    if !race.track_surfaces().is_empty() {
+        draws.push(Draw::ModSurfaces);
+    }
     // After the track and the pads, before the hulls: the road's depth has
     // to be in the buffer for the quad to be occluded by the geometry in
     // front of it, and the hulls are opaque and write depth, so a craft

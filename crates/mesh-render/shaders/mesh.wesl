@@ -15,6 +15,7 @@ import package::quake::{quake_lifted};
 import package::refraction::{opaque_colour};
 import package::shade::{lit_texel};
 import package::shadow::{shadowed};
+import package::texture_lod::{MATERIAL_ALBEDO, material_sample};
 import package::spu_light::{light_select_mask, spu_light_sum};
 import package::zone::{zone_fin};
 import package::types::{BlendMrtOutput, MrtOutput, VertexInput, VertexOutput};
@@ -99,7 +100,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     // carried to the fragment as the vertex colour the texel is modulated by.
     // The material is white, so nothing else multiplies it. It replaces both
     // the stand-in rig and the grey an uncoloured vertex otherwise carries,
-    // which is why `lit` is cleared. See `mesh_render::HullLights` and
+    // which is why `lit` is cleared. See `oag_mesh::hull_lights::HullLights` and
     // docs/ghidra/functions/psp-pulse-usa/scene-light.md.
     // `w` is 1.0 in the craft's scene (every lit vertex takes the rig) and 2.0 in the track's
     // (only a vertex marked `lit` 2.0 does).
@@ -220,11 +221,16 @@ fn opaque_out(in: VertexOutput) -> vec4<f32> {
     // exactly. `fs_main_blend` below is the one that actually reads it.
     var rgb = target_out(opaque_colour(in, lit));
     // **A turned selection craft's floor** (`Light::viewer_fill`): the Ship Select hull
-    // authors an all but black underside, so surfaces facing the viewer never read darker than
-    // this grey. Opaque draws alone, so the plume's black quads stay clear.
+    // authors an all but black back and underside, so surfaces facing the viewer never read
+    // darker than their own picture under this light. Grey joins in only where the picture is
+    // near black itself, or it would cover the livery and the engine. Opaque draws alone, so
+    // the plume's black quads stay clear.
     if viewer_floor > 0.5 && scene.light.viewer_fill.w > 0.0 {
         let towards = max(dot(normalize(in.normal), scene.light.viewer_fill.xyz), 0.0);
-        rgb = max(rgb, vec3<f32>(scene.light.viewer_fill.w * towards));
+        let picture = material_sample(MATERIAL_ALBEDO, in.texcoord).rgb;
+        let brightest = max(picture.r, max(picture.g, picture.b));
+        let seen = picture * 2.0 + 0.5 * saturate(1.0 - 3.0 * brightest);
+        rgb = max(rgb, scene.light.viewer_fill.w * towards * seen);
     }
     return vec4<f32>(rgb, stamped_alpha(in, shaded.a));
 }

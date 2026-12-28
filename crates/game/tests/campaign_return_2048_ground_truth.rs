@@ -222,6 +222,61 @@ fn the_end_pages_exit_returns_to_the_map_on_the_raced_event() {
     assert!(ended.contains("Touch(Confirm)"), "{log}");
 }
 
+/// The map's first event is a race, whatever the RACE page's mode is (a fresh profile's is
+/// Time Trial): the state log names the mode the race runs.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_state_log_names_the_mode_of_the_event_raced() {
+    let Some(source) = vita() else { return };
+    Profile::new("campaign-mode-named").drive_logged(
+        &source,
+        false,
+        &format!(
+            "{TO_MAP}
+             press cross; until event_card=0 within 600; press cross
+             until stage=loading
+             expect race.mode!=time_trial
+             until stage=race within 6000
+             expect race.mode=single_race"
+        ),
+    );
+}
+
+/// Omega's loading screen over the same event draws no mode picture: the one it has is the
+/// RACE page's mode (Time Trial's stopwatch), and the event is a race.
+#[test]
+#[ignore = "needs data/extracted/ps4"]
+fn omegas_load_of_a_2048_event_draws_no_mode_picture() {
+    let Some(source) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    let profile = Profile::new("campaign-mode-picture");
+    let shot = profile.0.join("loading.png");
+    profile.drive_logged(
+        &source,
+        false,
+        &format!(
+            "boot; select campaign; press cross; until screen=campaign within 3000; ticks 60
+             press cross; until frontend=newFEshell within 1200; ticks 30
+             press cross; until event_card=0 within 900; press cross
+             until stage=loading within 900; ticks 30; draw; screenshot {}",
+            shot.display()
+        ),
+    );
+    let bytes = std::fs::read(&shot).expect("the screenshot");
+    let image = oag_texture::replacer::decode_png(&bytes).expect("a PNG");
+    // The mode icon's panel, inside its brackets.
+    let at = |share: f32, of: u32| (share * of as f32) as u32;
+    let inked = (at(0.68, image.height)..at(0.86, image.height))
+        .flat_map(|y| (at(0.80, image.width)..at(0.90, image.width)).map(move |x| (x, y)))
+        .filter(|(x, y)| {
+            let pixel = &image.rgba[((y * image.width + x) * 4) as usize..][..3];
+            pixel[0] > 180 && pixel[1] < 80 && pixel[2] < 80
+        })
+        .count();
+    assert_eq!(inked, 0, "the panel draws a mode picture");
+}
+
 /// An event that carries the profile over rank 1 (30,000 XP) opens a craft, so the exit lands
 /// on its unlock card, and the card's tick on the map. Fails if the profile is not kept from
 /// before the race or the cards are not shown.

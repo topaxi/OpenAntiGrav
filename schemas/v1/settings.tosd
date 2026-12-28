@@ -160,6 +160,10 @@ optional = true
 type = "string"
 optional = true
 
+[types.graphics.mod_shaders]
+type = "boolean"
+optional = true
+
 [types.graphics.frustum_culling]
 type = "boolean"
 optional = true

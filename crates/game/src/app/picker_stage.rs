@@ -41,6 +41,21 @@ const OPENING_WAIT: Duration = Duration::from_millis(8);
 /// read, so a read of a few milliseconds swaps without a blink. Chosen.
 const STALE_TICKS: u32 = 3;
 
+/// [`STALE_TICKS`] on a screen that draws stills and stat bars ([`read::paints_stills`]), where
+/// hiding the last picture blanks the bars too: 0.2 s, so a phone or a slow disc does not blink
+/// them at every team step.
+const STILLS_STALE_TICKS: u32 = 12;
+
+/// Whether a picture `stale` ticks behind the cursor has had its time on screen.
+fn past_hold(stale: u32, stills: bool) -> bool {
+    stale
+        > if stills {
+            STILLS_STALE_TICKS
+        } else {
+            STALE_TICKS
+        }
+}
+
 /// Where an entry's preview mesh is on the disc.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PreviewSource {
@@ -439,11 +454,14 @@ impl PickerStage {
         };
     }
 
-    /// Whether what is built is another selection's picture that has had its [`STALE_TICKS`]:
-    /// it is not drawn under this one's name.
+    /// Whether what is built is another selection's picture that has had its time
+    /// ([`past_hold`]): it is not drawn under this one's name.
     fn outdated(&self) -> bool {
         self.built_for != self.requested
-            && self.stale > STALE_TICKS
+            && past_hold(
+                self.stale,
+                read::paints_stills(&self.previews, self.model.kind()),
+            )
             && self.selection_hides_the_last()
             && !self.holds_last_picture()
     }
@@ -455,10 +473,12 @@ impl PickerStage {
             .is_some_and(PreviewSource::hides_the_last)
     }
 
-    /// Whether the last picture stays until the next is ready, however long that takes: a craft
-    /// screen that paints a player's look, whose stat bars are part of the slideshow.
+    /// Whether the last picture stays until the next is ready, however long that takes: a step
+    /// through one team's looks on a craft screen that paints a player's, whose stat bars are
+    /// part of the slideshow (`docs/gameplay/player-skins.md`, "Pure's Ship Select").
     fn holds_last_picture(&self) -> bool {
         read::paints_stills(&self.previews, self.model.kind())
+            && same_entry(self.built_for.as_ref(), self.requested.as_ref())
     }
 
     fn finish(&mut self, pending: Pending) {
@@ -631,7 +651,8 @@ impl PickerStage {
             .as_ref()
             .filter(|_| (self.preview.is_some() || self.slideshow.is_some()) && !self.outdated())
             .filter(|_| {
-                !self.holds_last_picture() || (self.built_for == self.requested && !self.owes_paint)
+                !read::paints_stills(&self.previews, self.model.kind())
+                    || (self.built_for == self.requested && !self.owes_paint)
             })
             .and_then(|(index, _)| self.model.entries().get(*index))
             .map_or_else(|| "none".to_string(), |entry| entry.id.clone())
@@ -1087,9 +1108,35 @@ pub(crate) fn finish_preview(
     })
 }
 
+/// Whether two `(entry, livery)` keys are looks of one entry.
+fn same_entry(
+    built: Option<&(usize, Option<String>)>,
+    asked: Option<&(usize, Option<String>)>,
+) -> bool {
+    matches!((built, asked), (Some((built, _)), Some((asked, _))) if built == asked)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{PreviewSource, livery_of};
+    use super::{PreviewSource, livery_of, past_hold, same_entry};
+
+    #[test]
+    fn another_teams_stills_stand_for_twelve_ticks_and_a_hull_for_three() {
+        assert!(!past_hold(12, true));
+        assert!(past_hold(13, true));
+        assert!(!past_hold(3, false));
+        assert!(past_hold(4, false));
+    }
+
+    #[test]
+    fn a_look_of_the_same_team_is_held_and_another_team_is_not() {
+        let feisar_disc = (0, None);
+        let feisar_loud = (0, Some("user:Loud".to_string()));
+        let auricom = (1, None);
+        assert!(same_entry(Some(&feisar_disc), Some(&feisar_loud)));
+        assert!(!same_entry(Some(&feisar_loud), Some(&auricom)));
+        assert!(!same_entry(None, Some(&auricom)));
+    }
 
     /// Pulse's name, and no fallthrough to Pure's - Pure's `Team Selection`
     /// draws a `FEData.wad` sprite, not this hull. See [`PreviewSource::entry_name`].

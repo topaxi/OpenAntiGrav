@@ -184,6 +184,7 @@ class ArtMesh:
     water: bool | float = False  # the engine's own water, by texture: True, or units per wave tile
     scroll: tuple = None  # (u, v) texture widths a second the texture slides by
     section: int = None  # the `Section` it stands in; None is always drawn
+    shader: str = None  # a key of the mod's [shaders], drawn over the material; oag_shader
 
 
 PAD_PLATES = ("speedup", "weapon")

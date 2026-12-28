@@ -97,6 +97,9 @@ front = ["dep:oag-ui"]
 # Where each craft's shadow falls (`src/craft_shadow.rs`): `view`'s, and a port's that draws
 # with its own renderer. Not the server's (`check-dependency-rules.py`, rule 6).
 craft-shadow = ["dep:oag-mesh"]
+# What a craft is lit by (`src/craft_light.rs`): `view`'s, and a port's that lights with its
+# own hardware. Not the server's, which draws nothing.
+craft-light = ["dep:oag-mesh"]
 # The speed plans written out and read back, for a port whose processor takes seconds to
 # learn them (`src/speed_plan/baked.rs`).
 baked-plans = ["dep:postcard", "oag-ai/serde"]
@@ -126,6 +129,7 @@ view = [
     "ship-select",
     "sound",
     "fx",
+    "craft-light",
     "craft-shadow",
     "gantry-clock",
     "hud",
@@ -166,6 +170,7 @@ perf-probe = ["view", "oag-render/perf-probe"]
 workspace = true
 
 [dev-dependencies]
+bytemuck = { workspace = true, features = ["derive"] }
 oag-tools.workspace = true
 # The written-out plans' test (`baked-plans`, which no desktop build turns on).
 oag-raceplay = { path = ".", default-features = false, features = ["baked-plans", "front"] }

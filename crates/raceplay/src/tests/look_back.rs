@@ -89,7 +89,7 @@ fn looking_back_hides_the_own_hull_and_the_huds_where_the_title_says() {
     assert!(race.hud_bare());
     let readout = race.readout_for(race.core.player_slot());
     assert!(readout.hud_bare && readout.sight.is_none());
-    race.view.look_back_hides_hud = false;
+    race.view.rig.look_back_hides_hud = false;
     assert!(!race.hud_bare());
 }
 
@@ -99,7 +99,7 @@ fn looking_back_hides_the_own_hull_and_the_huds_where_the_title_says() {
 fn looking_back_does_not_take_the_race_off_the_glass() {
     let mut race = race();
     flown(&mut race, 30);
-    race.view.look_back_hides_hud = true;
+    race.view.rig.look_back_hides_hud = true;
     race.set_look_back(true);
     assert!(race.hud_shown());
 }
@@ -202,7 +202,7 @@ fn the_look_back_hud_marks_the_craft_behind() {
     let mut race = super::local_seat_fx::local_people(2, false);
     assert!(race.core.sim.course.is_some(), "the fixture lays a course");
     // The HD family's look back keeps its HUD and always marks, whatever the head count.
-    race.view.look_back_hides_hud = false;
+    race.view.rig.look_back_hides_hud = false;
     let place = |race: &mut Race, slot: usize, x: f32, progress: f32| {
         let ship = &mut race.core.sim.world.ships[slot];
         ship.physics.body.position = Vec3::new(x, 0.0, 0.0);
@@ -335,9 +335,9 @@ fn absorbing(title: &oag_title::Title, slot: usize) -> Race {
     race.view
         .handles
         .insert(oag_title::Trigger::ShieldAbsorb, effect);
-    race.view.absorb_burst = crate::absorb::absorb_burst_for(title);
+    race.view.absorb.burst = crate::weapon_fx::absorb::absorb_burst_for(title);
     let pair = [Vec3::new(1.0, 0.0, 0.0), Vec3::new(-1.0, 0.0, 0.0)];
-    race.view.absorb_anchors = vec![pair.repeat(3), pair.repeat(3)];
+    race.view.absorb.anchors = vec![pair.repeat(3), pair.repeat(3)];
     race.view.play_absorb_feedback(slot, true);
     for _ in 0..5 {
         race.tick(&PlayerInputs::default());
@@ -414,4 +414,50 @@ fn a_look_back_from_the_craft_draws_no_magstrip_arcs_on_it() {
     race.view.set_viewpoint(&race.core, 1);
     assert_eq!(drawn(&race), 0, "the craft's own look-back");
     race.view.reset_viewpoint();
+}
+
+/// A craft past the reticle's 250 units still has its look-back marker, faded by distance
+/// (`oag_hud::reverse_view`, gone at 750), and at 750 there is none.
+#[test]
+fn a_look_back_marker_reaches_past_the_reticle_range() {
+    let mut race = super::local_seat_fx::local_people(2, false);
+    race.view.rig.look_back_hides_hud = false;
+    let place = |race: &mut Race, slot: usize, x: f32| {
+        let ship = &mut race.core.sim.world.ships[slot];
+        ship.physics.body.position = Vec3::new(x, 0.0, 0.0);
+        ship.physics.body.orientation =
+            oag_core::math::Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
+    };
+    place(&mut race, 0, 100.0);
+    race.core.sim.world.ships[0].standing.progress = Some(100.0);
+    race.core.sim.world.ships[1].standing.progress = Some(60.0);
+    race.set_look_back(true);
+    let marker = |race: &mut Race, behind: f32| {
+        place(race, 1, 100.0 - behind);
+        race.rear_markers_for(0).into_iter().find(|m| m.slot == 1)
+    };
+    let found = marker(&mut race, 400.0).expect("a craft 400 units back is marked");
+    assert!((380.0..420.0).contains(&found.distance), "{found:?}");
+    let alpha = oag_hud::reverse_view::alpha(found.distance);
+    assert!(
+        (alpha - (1.0 - found.distance / 750.0)).abs() < 1e-6,
+        "{alpha}"
+    );
+    assert!(marker(&mut race, 760.0).is_none(), "gone past 750");
+}
+
+/// A name tag reaches as far as its title's law, not the reticle's 250: Pure's fades to 300.
+#[test]
+fn a_name_tag_reaches_as_far_as_its_law() {
+    let mut race = super::local_seat_fx::local_people(2, false);
+    let law = oag_pure::TITLE.hud.player_tags.expect("Pure's tags").law;
+    race.set_player_tags(true);
+    race.set_player_tag_law(Some(law));
+    race.view.huds[0].tag_fade = [1.0; oag_gameplay::MAX_SHIPS];
+    let tagged = |race: &mut Race, ahead: f32| {
+        race.core.sim.world.ships[1].physics.body.position = Vec3::new(ahead, 0.0, 0.0);
+        race.player_tags_for(0).iter().any(|tag| tag.name == "P2")
+    };
+    assert!(tagged(&mut race, 270.0), "270 is inside Pure's reach");
+    assert!(!tagged(&mut race, 320.0), "gone past 300");
 }

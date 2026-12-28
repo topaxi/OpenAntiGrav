@@ -23,6 +23,7 @@
 use oag_core::Rng;
 use oag_core::math::Vec3;
 
+use super::bounds::Bounds;
 use super::{Effect, System};
 
 /// A frame in the world: a position and the directions of its three axes,
@@ -169,6 +170,7 @@ impl System {
             particle.position = position;
             particle.origin = origin;
         }
+        self.bounds = Bounds::Unknown;
     }
 
     /// Moves every live particle (and its streak end) by `shift` of its own position: a
@@ -182,6 +184,7 @@ impl System {
                 particle.before += by;
             }
         }
+        self.bounds = Bounds::Unknown;
     }
 
     /// Where every live particle is in field coordinates; see [`Self::world_positions`].
@@ -212,6 +215,7 @@ impl System {
     #[must_use]
     pub fn in_world(&self, anchor: &Anchor, depth: f32) -> Self {
         let mut world = self.clone();
+        world.bounds = Bounds::Unknown;
         for particle in &mut world.particles {
             if particle.alive() {
                 particle.position = anchor.to_world(particle.position, depth);

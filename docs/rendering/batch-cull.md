@@ -99,8 +99,8 @@ race livery's hull and wreck. Debris, shields, plumes, pads and shadows are unto
 in the 480 steps the original draws Ship Select in (`preview/stepped_hull.rs`). The original never turns
 this craft (the right stick is ours), so a turned craft is drawn at float depth, and the authored rest pose
 stays the stepped one: the tie is in the original's own picture there, kept for that reason, and the
-inner-wing glints it makes are absent while the craft is turned. A turned craft's dark underside also
-takes a grey floor ([selection-screens.md](../ui/selection-screens.md), "The player's turn of the craft
+inner-wing glints it makes are absent while the craft is turned. A turned craft's dark faces are
+also lit from the viewer ([selection-screens.md](../ui/selection-screens.md), "The player's turn of the craft
 on Pulse").
 Turned underside, Assegai, Qirex and Feisar, pixels above 25 % grey in the craft's box: 14,769 to 26,115
 before, 1,629 to 4,120 after. At rest the cull moves 44 pixels of a 960x544 Ship Select still.

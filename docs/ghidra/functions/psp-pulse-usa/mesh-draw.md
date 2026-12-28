@@ -2668,7 +2668,7 @@ colours summing below 1.02 on a channel to leave it unsaturated. Metropia's grid
 points that author about half scale; De Konstruct and Outpost 7 author dim rigs. A craft in a
 tunnel that authors `127` loses about half the sheen with the rest of its light.
 
-**Wired.** `oag_mesh_render::mesh_render::HullPassColour` (the terms off the circuit's nodes),
+**Wired.** `oag_mesh::hull_lights::HullPassColour` (the terms off the circuit's nodes),
 `HullPointLights::accumulated` (the chosen point and spot lights' share), `Race::ship_shine_colour`
 (per craft, under its spline bytes) and `oag_render::shine::write`, which multiplies the pass's
 white vertices by it. Behind `Looks::hull_shine_lit`.

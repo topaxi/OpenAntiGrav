@@ -176,6 +176,8 @@ def write_nodes(b, art, push):
             extras["oag_pad_index"] = m.pad_index
         if m.section is not None:
             extras["oag_section"] = m.section
+        if m.shader:
+            extras["oag_shader"] = m.shader
         out.append(push(f"{PREFIX}{n}", [{"attributes": attrs, "indices": indices, "mode": 4}], extras))
     return out
 
@@ -337,6 +339,7 @@ def read_node(g, node, float_kind):
         water=e.get("oag_water", False),
         scroll=None if e.get("oag_scroll") is None else tuple(float(r) for r in e["oag_scroll"]),
         section=e.get("oag_section"),
+        shader=e.get("oag_shader"),
     )
 
 

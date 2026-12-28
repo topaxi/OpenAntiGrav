@@ -477,6 +477,7 @@ pub const BOOT_PROFILE: &oag_title::BootProfile = &oag_title::BootProfile {
     menu_backdrop: None,
     menu_scene: false,
     picker_backdrop_parent: Some(states::INTRO_SCREEN),
+    storage_warning: Some(states::MEMORY_STICK_WARNING),
     picker_from_loaded_faces: false,
     fallback_globals: FALLBACK_GLOBALS,
     colour_template: None,
@@ -486,6 +487,12 @@ pub const BOOT_PROFILE: &oag_title::BootProfile = &oag_title::BootProfile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_storage_warning_is_a_screen_of_the_boot_chain() {
+        let state = BOOT_PROFILE.storage_warning.expect("Pure warns");
+        assert!(BOOT_PROFILE.step(state).is_some());
+    }
 
     /// The fact an earlier pass got wrong, pinned as a compiled assertion.
     ///

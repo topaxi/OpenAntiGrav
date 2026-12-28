@@ -255,6 +255,34 @@ A mod's code is part of what re-simulates, so a replay must name it:
   engines is unproven, and a host-local fault (README 4.2) desyncs a replay that
   another machine does not fault, reported by hash.
 
+## Picture-only modules
+
+A track module whose manifest says `simulation = false` (ADR-0137). It runs as any module does,
+and the host takes from its reply only commands that change what is seen
+(`extensions/view_pass.rs::is_picture`, an exhaustive match): `fire-effect`, `fire-mod-effect`
+(`-at` too), `stop-mod-effect`, `screen-fill`, `fov-offset`, `draw-beam`, `set-shader-param`,
+`portal-view`, the `hud-*` commands, `raise-warning`, `pickup-look`, `set-weather`, `set-sun` and
+`grade-sky`. Any other command, the two sounds and `emit` included, faults the module at the one
+gate every reply passes (`on.rs::refusal`) and nothing of that reply is applied. So the guarantee
+does not rest on the manifest's word: the word only takes commands away.
+
+What else could have reached the race, and why it does not:
+
+| Path | Closed by |
+| --- | --- |
+| Its state blob, random stream and faults | left out of the hash (`on/hash.rs`); kept and cloned with a snapshot as any module's |
+| `[pickup]`, `[[pickup.odds]]`, `drives_ai_pickup` (tables, no command) | the manifest refuses them, and `prepare` passes none for it whatever a `Source` says |
+| A simulation module's place, pickup kind or room under the module cap | picture-only modules come after every simulation module and are counted apart |
+| A replay's module list | it is in no header; `restrict_to` keeps it in a rebuild that lists none |
+| Ghosts, records, the MODDED flag | `RaceSim::is_modded` counts simulation modules only |
+| Network races | a network race flies no custom track (`net_play.rs`'s race options set `foreign_track: None`), so no track module runs in one |
+
+Its mod may still change a race by other means (its track file, a campaign, `[weapon-stats]`,
+`[ai-aim]`, a `fallback/` entry), and is a race mod for those as before. What a picture-only module
+reads is what any module reads, so it may show a player more than the title's HUD does (a gap, a
+craft behind, a view round a corner): that is picture, and it is not marked. Tests:
+`tests::extension_picture`, `hillside_rain_ground_truth`.
+
 ## Network play
 
 [ADR-0070](../adr/0070-the-network-transport-is-webtransport.md) and

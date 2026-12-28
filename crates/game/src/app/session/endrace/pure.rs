@@ -9,7 +9,7 @@ use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::stage::Stage;
 use crate::endrace::own::OwnRun;
 use oag_gameplay::input::Button;
-use oag_raceplay::pure_pages::{Facts, model};
+use oag_raceplay::pure_pages::{Facts, model, shown_medal};
 use oag_ui_screens::endrace::pure::{Choice, Press};
 
 use super::super::Session;
@@ -55,6 +55,20 @@ impl Session {
         let roster = stage.race.core.slot_teams().to_vec();
         let observation = stage.observation();
         let teams = shell.team_details.clone();
+        let medal = shown_medal(
+            stage.run.campaign_cell.is_some().then(|| {
+                observation
+                    .campaign_medal
+                    .map(crate::app::race_stage::endrace::to_campaign_medal)
+            }),
+            &stage.race.core,
+            title,
+            stage
+                .kept
+                .as_ref()
+                .and_then(|kept| kept.track_stats.as_ref()),
+            &stage.result_key.class,
+        );
         let facts = Facts {
             board: board.as_ref(),
             roster: &roster,
@@ -62,9 +76,7 @@ impl Session {
             laps: &laps,
             zone: zone.clone(),
             tournament: stage.run.tournament.as_ref(),
-            medal: observation
-                .campaign_medal
-                .map(crate::app::race_stage::endrace::to_campaign_medal),
+            medal,
         };
         let strings = shell.strings.clone();
         let words = model(&facts, title, &strings);

@@ -186,6 +186,9 @@ pub struct Title {
     /// pack the engine cannot read is news to its player. Only Pure's own: the scan is
     /// title-agnostic and finds the same zips for every start.
     pub mounts_pure_dlc: bool,
+    /// `(track entry, RaceSim::circuit_hash)` of each copy of a circuit whose releases differ
+    /// (`docs/networking/online-lobby.md`, "Two pressings of a disc race together").
+    pub pressing_circuits: &'static [(&'static str, u64)],
     /// The render pipelines this title's races ask for, recorded from its circuits and compiled
     /// while the player is in the menus (`docs/architecture/load-time.md`, "A race's shaders
     /// compile while the player is in the menus"). `None` compiles nothing early.
