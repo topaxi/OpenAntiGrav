@@ -53,7 +53,15 @@ about 500 of 1,175,040 pixels, peak 0.1), so HD is not compared byte for byte th
 
 ## Cost
 
-No frame-time gain is claimed. The S21 timing pair that was taken ran at thermal
-status 1 and with "2x", which is MSAA off there, so it says nothing.
-`dumpsys meminfo` does not count the image on this device; `dumpsys gpu --gpumem`
-reports a total per process.
+On the S21, `dumpsys gpu --gpumem` for the game's process in a live Pulse race,
+median of three runs of three reads each (bytes, MB = 10^6):
+
+| | release 0.5.0 | resolve or store |
+| --- | --- | --- |
+| 4x | 529 MB | 490 MB |
+| off (two runs for 0.5.0, one for the change) | about 458 MB | about 454 MB |
+
+The 39 MB is about one 4x colour target at the screen's size: the transient target
+is never backed by memory. `dumpsys meminfo` does not count it on this device. No
+frame-time gain is claimed or measured: no timing was taken in a cool enough state.
+The S24, the workstation's GPUs and Nobby's have no memory or time figure.
