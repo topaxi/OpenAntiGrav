@@ -402,7 +402,7 @@ pub mod pure_pages;
 pub mod race_mods;
 #[cfg(feature = "hud")]
 mod readout;
-#[cfg(feature = "view")]
+#[cfg(all(feature = "camera", feature = "hud"))]
 mod rear_markers;
 mod reconcile;
 pub mod replay;
@@ -1029,6 +1029,9 @@ pub struct Race {
     /// half's state: it is the caller's statement that this tick is a replay
     /// whose picture and sound already happened. Read through [`Race::draws`].
     quiet: bool,
+    /// [`Race::set_rear_markers`].
+    #[cfg(all(feature = "camera", feature = "hud"))]
+    rear_markers_on: bool,
     /// The previous tick's side of each cue edge ([`sound_edges`]).
     edges: sound_edges::CueEdges,
     /// Each craft's `WrongWay` warning, moved on by drawn ticks: its cue, the HUD widget and the

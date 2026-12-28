@@ -29,3 +29,11 @@ pub struct SimRace {
     #[cfg(feature = "hud")]
     pub(crate) incoming: Vec<oag_hud::incoming::Look>,
 }
+
+impl SimRace {
+    /// Whether this is one person's race against the computer, here and not over a network.
+    #[cfg(all(feature = "camera", feature = "hud"))]
+    pub(crate) fn single_player(&self) -> bool {
+        self.sim.people <= 1 && self.outcome.seat.is_none()
+    }
+}

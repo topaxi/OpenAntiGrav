@@ -423,15 +423,43 @@ impl Field {
             self.record.as_ref(),
         );
         readout.looking_back = self.looking_back;
+        if self.looking_back {
+            readout.rear_markers = self.rear_markers();
+        }
         readout
+    }
+
+    /// Where each craft behind the person's own lands on the HUD's grid, through the camera
+    /// at that grid's shape. A narrower screen keeps the horizontal field
+    /// (`oag_mesh::camera::fit_vertical_fov`), so the grid's fit onto the 3DS's 400x240
+    /// lands each marker on its craft there too.
+    #[inline(never)]
+    fn rear_markers(&self) -> Vec<oag_hud::reverse_view::RearMarker> {
+        let (width, height) = self.hud.space.size;
+        let aspect = width / height;
+        let picture = self.race.camera_picture(self.fov, aspect);
+        let projected =
+            oag_mesh::camera::projection(picture.fov, aspect, 1.0, 4000.0) * picture.view;
+        let slot = self.race.core.player_slot();
+        self.race.rear_markers_over(slot, |target| {
+            let at = self.race.core.sim.world.ships[target].physics.body.position;
+            oag_race::sight::project(picture.view, projected, at, [width, height])
+        })
+    }
+
+    /// Takes the DISPLAY rows that apply to this race while it runs.
+    pub fn follow_display(&mut self, display: &oag_raceplay::front::options::Display) {
+        self.race.set_rear_markers(display.rear_markers);
     }
 
     /// What the HUD draws this tick, or `None` where the disc authored none that loaded.
     #[must_use]
     pub fn hud_frame(&self) -> Option<oag_hud::Frame> {
-        if !self.race.hud_shown() || self.race.hud_bare() {
+        if !self.race.hud_shown() {
             return None;
         }
+        // Bare: the look back of a title that hides its HUD, which keeps the markers alone.
+        let bare = self.race.hud_bare();
         let hud = &self.hud;
         let layout = hud.layout.as_ref()?;
         let cx = oag_hud::Context {
@@ -456,7 +484,9 @@ impl Field {
             let list = oag_hud::draw_list(&cx, &self.readout());
             oag_hud::safe_area::safe_area_frame(list, self.screen_scale, hud.space.size)
         };
-        self.append_start_word(&mut frame, &cx);
+        if !bare {
+            self.append_start_word(&mut frame, &cx);
+        }
         Some(frame)
     }
 

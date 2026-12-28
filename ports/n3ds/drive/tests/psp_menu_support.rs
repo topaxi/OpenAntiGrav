@@ -49,6 +49,7 @@ fn the_psp_would_show_these_rows() {
             "extras: LICENCES",
             "extras: BACK",
             "display: SCREEN SIZE",
+            "display: REAR MARKERS",
             "display: BACK",
             "graphics: CAMERA VIEW",
             "graphics: CHASE CAMERA",
