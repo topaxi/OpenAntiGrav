@@ -72,7 +72,24 @@ fn cross_takes_ok_and_right_then_cross_asks_not_again() {
 }
 
 #[test]
-fn the_savers_icon_is_left_out_where_it_would_stand_on_the_dialog() {
-    assert!(up(oag_pure::frontend::BOOT_PROFILE).paints_icon());
-    assert!(!up(oag_pulse::frontend::BOOT_PROFILE).paints_icon());
+fn the_savers_put_the_icon_where_each_notice_does() {
+    assert_eq!(
+        up(oag_pure::frontend::BOOT_PROFILE).icon(),
+        oag_ui::storage_warning::ICON
+    );
+    assert_eq!(
+        up(oag_pulse::frontend::BOOT_PROFILE).icon(),
+        [107.0, 104.0, 32.0, 32.0]
+    );
+}
+
+#[test]
+fn a_dismissal_is_read_back_and_the_rest_of_the_file_is_kept() {
+    let key = oag_ui::storage_warning::dismiss_key("Wipeout Pulse");
+    let file = "[player]\nname = \"Ace\"\n";
+    assert!(!dismissed_in(file, &key));
+    let written = with_dismissed(file, key.clone()).expect("written");
+    assert!(dismissed_in(&written, &key));
+    assert!(written.contains("name = \"Ace\""));
+    assert!(!dismissed_in(&written, "save-notice:Wipeout Pure"));
 }

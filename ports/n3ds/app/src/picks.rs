@@ -57,15 +57,12 @@ pub fn keep_player(player: &Player) {
 
 /// Whether the player asked not to see the notice `key` again.
 pub fn dismissed(key: &str) -> bool {
-    NoticeSection::read(&text()).notices.dismissed.contains(key)
+    n3ds_drive::warning::dismissed_in(&text(), key)
 }
 
 /// Writes to the card that the notice `key` is not wanted again.
 pub fn dismiss(key: String) {
-    let previous = text();
-    let mut section = NoticeSection::read(&previous);
-    section.notices.dismissed.insert(key);
-    if let Some(text) = oag_raceplay::front::merged(&previous, &section) {
+    if let Some(text) = n3ds_drive::warning::with_dismissed(&text(), key) {
         saver::push(File::Settings, text);
     }
 }

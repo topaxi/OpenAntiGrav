@@ -335,12 +335,8 @@ impl Frontend {
     /// screen, and 2048's own title screen already takes any face button.
     pub(super) fn update_show_logo(&mut self, input: &mut Input) {
         if let Some(button) = take_press_start(input) {
-            self.notes.push(format!(
-                "{button:?} pressed on {}, firing {}",
-                states::SHOW_LOGO,
-                states::LAUNCH_GAME
-            ));
-            self.machine.fire(states::LAUNCH_GAME);
+            // The next screen of the chain, else the menus.
+            self.advance(&format!("{button:?} pressed on {}", states::SHOW_LOGO));
             self.navs.push(Nav::Accept);
         }
     }

@@ -163,12 +163,6 @@ pub struct Page {
 }
 
 impl Page {
-    /// Where the icon goes, on the 480x272 grid.
-    #[must_use]
-    pub fn icon(&self) -> [f32; 4] {
-        self.layout.icon
-    }
-
     /// The screen out of `screens` where `boot` shows it, over a screen `size` units big.
     #[must_use]
     pub fn read(
@@ -201,7 +195,6 @@ impl Page {
             size,
             &self.layout,
             selected,
-            true,
             &mut list,
         );
         list
@@ -232,7 +225,6 @@ pub fn draw(
     size: (f32, f32),
     layout: &NoticeLayout,
     selected: usize,
-    icon: bool,
     out: &mut Vec<Draw>,
 ) {
     let global = |name: &str| {
@@ -274,13 +266,8 @@ pub fn draw(
     } else {
         sentences.join(&LINE_BREAK.to_string())
     };
-    let body_x = match layout.panel {
-        Some([panel_x, _, panel_width, _]) if !icon => {
-            panel_x + (panel_width - layout.body_width) * 0.5
-        }
-        _ => layout.body[0],
-    };
-    let [x, y, width, _] = scaled([body_x, layout.body[1], layout.body_width, 0.0], size);
+    let [x, y, width, _] =
+        scaled([layout.body[0], layout.body[1], layout.body_width, 0.0], size);
     out.push(Draw::Text {
         x,
         y,

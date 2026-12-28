@@ -323,8 +323,17 @@ fn pulses_save_notice_is_remembered() {
         &image,
         "RemoveMemoryStickWarning",
         "until frontend=LogoFMV within 600; press start; until frontend=\"Language Selection\" \
-         within 600; press cross;",
+         within 600; press cross; until frontend=\"Show Logo\" within 600; press start;",
     );
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_playstation_2s_save_notice_comes_first_and_is_remembered() {
+    let Some(image) = oag_testdata::image("pulse-ps2-eu.chd") else {
+        return;
+    };
+    the_save_notice_is_remembered("pulse-ps2-save", &image, "RemoveMemoryStickWarning", "");
 }
 
 #[test]

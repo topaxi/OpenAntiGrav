@@ -574,8 +574,7 @@ fn lay_notice(
     strings: &StringTable,
 ) {
     match warning {
-        Some(up) if up.paints_icon() => saver::lay_boot_icon(up.ticks()),
-        Some(_) => {}
+        Some(up) => saver::lay_boot_icon(up.icon(), up.ticks()),
         None => saver::lay(racing, footer, strings),
     }
 }

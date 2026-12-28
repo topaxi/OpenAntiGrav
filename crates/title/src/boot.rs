@@ -37,6 +37,17 @@ pub struct SaveNotice {
     pub screen: &'static str,
     /// Where it stands, on a 480x272 grid.
     pub layout: NoticeLayout,
+    /// What the PlayStation 2 pressing changes, where it differs.
+    pub ps2: Option<Ps2Notice>,
+}
+
+/// Where the PlayStation 2's pressing puts a notice that its own disc authors no layout for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ps2Notice {
+    /// The chain step the notice stands directly ahead of.
+    pub ahead_of: &'static str,
+    /// The top of the text, on the 480x272 grid.
+    pub body_top: f32,
 }
 
 /// Where a [`SaveNotice`] puts its parts, in a 480x272 grid (a larger grid scales it).
@@ -63,6 +74,7 @@ pub struct NoticeLayout {
 // The layouts are compile-time constants and never NaN.
 impl Eq for NoticeLayout {}
 impl Eq for SaveNotice {}
+impl Eq for Ps2Notice {}
 
 /// One step of a boot sequence: a screen, and the movie it plays there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

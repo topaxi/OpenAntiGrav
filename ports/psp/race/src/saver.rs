@@ -238,11 +238,11 @@ pub fn paint(racing: bool, footer: &[[f32; 4]], strings: &StringTable) {
 }
 
 /// The boot notice's icon `ticks` after it came up.
-pub fn paint_boot_icon(ticks: u32) {
+pub fn paint_boot_icon(rect: [f32; 4], ticks: u32) {
     let Some(notice) = &mut saver().notice else {
         return;
     };
-    let list: Vec<Draw> = notice.saving.boot_icon(ticks).into_iter().collect();
+    let list: Vec<Draw> = notice.saving.boot_icon(rect, ticks).into_iter().collect();
     submit(notice, &list);
 }
 

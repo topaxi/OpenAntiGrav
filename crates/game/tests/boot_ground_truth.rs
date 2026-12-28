@@ -299,14 +299,9 @@ fn the_sequence_runs_from_boot_to_launch_game() {
     frontend.update(dt, &mut input, None);
     assert_eq!(frontend.chosen(), Some("English"));
 
-    // The picker's exit is the save notice, which OK leaves for `Show Logo`
-    // (`docs/ui/save-notice.md`, "Boot notice"): the disc's own boot puts the Pulse logo and
-    // PRESS START between the front end and everything after it, and this build skips the
-    // other Memory Stick screens the disc has on either side of it.
-    assert!(frontend.on_save_notice());
+    // The picker's exit is `Show Logo`, the Pulse logo and PRESS START, which the disc's own
+    // boot puts between the front end and everything after it.
     input.begin_frame(0);
-    frontend.update(dt, &mut input, None);
-    input.begin_frame(Button::Cross.bit());
     frontend.update(dt, &mut input, None);
     assert!(
         frontend.machine().is(states::SHOW_LOGO),
@@ -330,7 +325,14 @@ fn the_sequence_runs_from_boot_to_launch_game() {
         "and it has no timeout"
     );
 
+    // START raises the save notice (`docs/ui/save-notice.md`, "Boot notice"), which OK leaves
+    // for the menus; this build skips the other Memory Stick screens the disc has.
     input.begin_frame(Button::Start.bit());
+    frontend.update(dt, &mut input, None);
+    assert!(frontend.on_save_notice());
+    input.begin_frame(0);
+    frontend.update(dt, &mut input, None);
+    input.begin_frame(Button::Cross.bit());
     frontend.update(dt, &mut input, None);
     assert!(frontend.is_finished());
     assert!(frontend.machine().is(states::LAUNCH_GAME));
@@ -341,8 +343,8 @@ fn the_sequence_runs_from_boot_to_launch_game() {
             states::LOGO_FMV,
             states::LOGO_FMV_REDIRECT,
             states::LANGUAGE_SELECTION,
-            states::REMOVE_MEMORY_STICK_WARNING,
             states::SHOW_LOGO,
+            states::REMOVE_MEMORY_STICK_WARNING,
             states::LAUNCH_GAME,
         ]
     );

@@ -66,30 +66,6 @@ fn a_dismissal_is_kept_per_title() {
 }
 
 #[test]
-fn a_notice_without_an_icon_centres_its_text_in_the_box() {
-    let text_x = |icon| {
-        let mut out = Vec::new();
-        draw(
-            &HashMap::new(),
-            &StringTable::default(),
-            (480.0, 272.0),
-            &LAYOUT,
-            0,
-            icon,
-            &mut out,
-        );
-        out.iter()
-            .find_map(|draw| match draw {
-                Draw::Text { x, .. } => Some(*x),
-                _ => None,
-            })
-            .expect("text")
-    };
-    assert_eq!(text_x(true), 155.0);
-    assert_eq!(text_x(false), 127.5);
-}
-
-#[test]
 fn a_flowed_notice_has_no_line_break_of_its_own() {
     let mut out = Vec::new();
     draw(
@@ -98,7 +74,6 @@ fn a_flowed_notice_has_no_line_break_of_its_own() {
         (480.0, 272.0),
         &LAYOUT,
         0,
-        true,
         &mut out,
     );
     assert!(out.iter().any(|draw| matches!(

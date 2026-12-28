@@ -441,6 +441,7 @@ pub const MENU_SKIN: &oag_title::MenuSkin = &oag_title::MenuSkin {
 /// (`docs/ui/save-notice.md`, "Boot notice").
 const SAVE_NOTICE: oag_title::SaveNotice = oag_title::SaveNotice {
     screen: states::MEMORY_STICK_WARNING,
+    ps2: None,
     layout: oag_title::NoticeLayout {
         panel: None,
         rules: Some([10.0, 240.0]),

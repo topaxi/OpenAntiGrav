@@ -15,12 +15,9 @@ impl Frontend {
             self.space.size,
             &notice.what.layout,
             notice.choice.selected(),
-            notice.icon,
             out,
         );
-        if notice.icon {
-            self.draw_storage_warning_icon(notice.what.layout.icon, out);
-        }
+        self.draw_storage_warning_icon(notice.what.layout.icon, out);
     }
 
     /// The save icon in `rect`, pulsing; nothing where the sheet holds no icon.
