@@ -131,8 +131,8 @@ impl Race {
         }
     }
 
-    /// Whether the glide covers the AI's craft as well as people's. Off where this copy
-    /// simulates them as the server does.
+    /// Whether the glide covers the AI's craft as well as people's: on for a client that takes
+    /// the server's state, off where this copy simulates them as the server does.
     pub fn set_correction_every_craft(&mut self, on: bool) {
         self.view.correction_every_craft = on;
     }

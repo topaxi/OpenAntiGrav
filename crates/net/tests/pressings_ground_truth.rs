@@ -278,14 +278,14 @@ fn seen(sim: &RaceSim) -> String {
 /// The jumps one client drew, a craft a frame: how far each moved from where its own speed
 /// would have carried it.
 #[derive(Default)]
-struct Jumps {
+pub(crate) struct Jumps {
     before: Option<[oag_core::math::Vec3; MAX_SHIPS]>,
-    own: Vec<f32>,
-    others: Vec<f32>,
+    pub(crate) own: Vec<f32>,
+    pub(crate) others: Vec<f32>,
 }
 
 impl Jumps {
-    fn frame(&mut self, race: &Race, seat: usize) {
+    pub(crate) fn frame(&mut self, race: &Race, seat: usize) {
         let ships = &race.core.sim.world.ships;
         let drawn: [_; MAX_SHIPS] = std::array::from_fn(|slot| {
             ships[slot].physics.body.position + race.correction_offset_of(slot)
@@ -305,7 +305,7 @@ impl Jumps {
     }
 
     /// The median, the 99th percentile and the largest, and how many are over one unit.
-    fn told(mut jumps: Vec<f32>) -> String {
+    pub(crate) fn told(mut jumps: Vec<f32>) -> String {
         jumps.sort_by(f32::total_cmp);
         let at = |share: f32| jumps[((jumps.len() - 1) as f32 * share) as usize];
         format!(
