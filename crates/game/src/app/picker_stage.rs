@@ -874,8 +874,6 @@ pub(crate) struct PreviewTarget<'a> {
     pub(crate) anisotropy: Anisotropy,
 }
 
-/// The livery folders a ship source paints its hull from: the selected variant's where it names
-/// one, else the mode's own craft's (whose fixed row holds no variant id).
 /// `file` in the directory of the archive entry `entry`.
 fn beside(entry: &str, file: &str) -> String {
     let directory = entry
@@ -884,6 +882,8 @@ fn beside(entry: &str, file: &str) -> String {
     format!(r"{directory}\{file}")
 }
 
+/// The livery folders a ship source paints its hull from: the selected variant's where it names
+/// one, else the mode's own craft's (whose fixed row holds no variant id).
 fn livery_of<'a>(
     source: &'a PreviewSource,
     variant: Option<&str>,
