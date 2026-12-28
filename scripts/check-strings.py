@@ -60,8 +60,12 @@ from __future__ import annotations
 
 import re
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from oag_tmp import temp_root
 
 ROOT = Path(__file__).resolve().parent.parent
 MENU_TOML = ROOT / "assets/ui/menu.toml"
@@ -169,18 +173,22 @@ def untranslated_problems(name: str, data: dict) -> list[str]:
 
 
 def self_check() -> int:
-    """The cases `untranslated_problems` must name, and the one it must not."""
+    """The language files `load_strings` must refuse, and the one it must not."""
     appended = 'OAG_B = { text = "x", human = false }'
     cases = [
         ('[untranslated]\nids = ["OAG_A"]', 0),
         (f'[strings]\n[untranslated]\nids = ["OAG_A"]\n{appended}', 1),
         ('[untranslated]\nid = ["OAG_A"]', 1),
     ]
-    failed = [
-        text
-        for text, expected in cases
-        if len(untranslated_problems("case", tomllib.loads(text))) != expected
-    ]
+    failed = []
+    with tempfile.TemporaryDirectory(dir=temp_root()) as scratch:
+        path = Path(scratch) / "case.toml"
+        for text, expected in cases:
+            path.write_text(text)
+            problems: list[str] = []
+            load_strings(path, problems)
+            if len(problems) != expected:
+                failed.append(text)
     for text in failed:
         print(f"self-check failed on:\n{text}")
     return 1 if failed else 0
