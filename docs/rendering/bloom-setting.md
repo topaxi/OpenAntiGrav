@@ -106,7 +106,7 @@ value through the launch file (`docs/tools/android.md`, "A run without touch"), 
 runs:
 
 ```sh
-F=/sdcard/Android/data/org.openantigrav.game/files
+F=/sdcard/Android/data/org.openantigrav.game.dev/files
 printf '%s\n' $F/data/oag/images/hdfury-ps3-eu-dec.iso --race --autopilot --frame-log --seed 1 \
     --track 'Data\Environments\01_Vineta_K\track.vex' --mode single_race --script 120:quit \
     --no-audio --no-intro --render-scale 25 --reflection-resolution quarter --bloom off > args

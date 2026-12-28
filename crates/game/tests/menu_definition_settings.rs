@@ -1453,22 +1453,23 @@ fn the_ghost_rows_are_offered_only_where_the_options_list_them() {
             count("display.ghost_ship_visible"),
             count("display.auto_load_ghost"),
             count("display.multiplayer_tags"),
+            count("display.rear_markers"),
         )
     };
     for (title, offered) in [
-        (oag_pulse::TITLE, (1, 1, 1)),
-        (oag_pure::TITLE, (0, 0, 0)),
-        (oag_hd::TITLE, (1, 0, 0)),
+        (oag_pulse::TITLE, (1, 1, 1, 1)),
+        (oag_pure::TITLE, (0, 0, 1, 1)),
+        (oag_hd::TITLE, (1, 0, 0, 0)),
         // Omega's pause screen authors the `FE_GHOST` list (the ghost ship's visibility), as HD's
         // does; its own options page was not read for the row.
-        (oag_omega::TITLE, (1, 0, 0)),
-        (oag_2048::TITLE, (0, 0, 0)),
+        (oag_omega::TITLE, (1, 0, 0, 0)),
+        (oag_2048::TITLE, (0, 0, 0, 0)),
     ] {
         let mut definition = built_in();
         assert_eq!(
             rows(&definition),
-            (1, 1, 1),
-            "the definition ships all three rows"
+            (1, 1, 1, 1),
+            "the definition ships all four rows"
         );
         definition.drop_unavailable_game_options(title);
         assert_eq!(rows(&definition), offered, "{}", title.name);

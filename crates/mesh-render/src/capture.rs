@@ -442,7 +442,6 @@ fn capture_on(
             // deciding whether an empty model is worth capturing at all belongs to
             // the caller, not here.
             if !model.vertices.is_empty() && !model.indices.is_empty() {
-                pass.set_pipeline(&pipeline);
                 pass.set_bind_group(0, &bind_group, &[0]);
                 // Group 2 never changes within a pass and survives `set_pipeline`, so it
                 // is bound once here rather than per draw call. The capture path leaves
@@ -467,28 +466,27 @@ fn capture_on(
                     &texture_binds[if slot < texture_binds.len() { slot } else { 0 }]
                 };
 
-                for draw in &model.draws {
-                    pass.set_bind_group(1, bind(draw), &[]);
-                    cursor.draw(&mut pass, &draw.range);
-                }
-
                 // Cutout draws want `fs_main_alpha_test`, not a hardcoded alpha of
                 // 1.0; transparent draws are blended and last so opaque and cutout
                 // depth is already resolved (`crate::exhaust::Pipeline` pairs an
                 // opaque and a blended pipeline the same way).
-                crate::mesh_render::draw_cutout_then_transparent(
+                crate::mesh_render::draw_model(
                     &mut pass,
                     &mut cursor,
                     model,
-                    crate::mesh_render::CutoutPipelines {
-                        default: &alpha_test_pipeline,
-                        by_reference: &cutout_pipelines,
-                    },
-                    crate::mesh_render::TransparentPipelines {
-                        alpha_over: &blend_pipeline,
-                        additive: &additive_pipeline,
-                        unblended: &unblended_pipeline,
-                        authored: &authored_pipelines,
+                    crate::mesh_render::ModelPipelines {
+                        opaque: &pipeline,
+                        cutouts: crate::mesh_render::CutoutPipelines {
+                            default: &alpha_test_pipeline,
+                            by_reference: &cutout_pipelines,
+                        },
+                        transparent: crate::mesh_render::TransparentPipelines {
+                            alpha_over: &blend_pipeline,
+                            additive: &additive_pipeline,
+                            unblended: &unblended_pipeline,
+                            authored: &authored_pipelines,
+                        },
+                        culled: None,
                     },
                     bind,
                 );

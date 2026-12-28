@@ -122,19 +122,23 @@ pub struct TrackPass {
     /// white. Its vertices are the batches' own, re-indexed.
     pub model: Model,
     /// For each of `model.draws`, the index of the circuit draw it redraws in
-    /// the circuit's own [`Model::draws`] - the key its section mask, its
+    /// the circuit's own [`Model::draws`] and, past that list's end, in its
+    /// [`Model::transparent_draws`] - the key its section mask, its
     /// level-of-detail child and its frustum bound are looked up by.
     pub sources: Vec<usize>,
-    /// Shine batches left undrawn because they sit outside the opaque list,
-    /// whose pipeline this pass does not have.
+    /// Shine batches left undrawn because they sit in the cutout list, whose
+    /// discard this pass does not have.
     pub skipped: usize,
 }
 
 /// The extra pass of a circuit, `None` when it authors no drawable batch.
 ///
-/// **Opaque batches only.** A batch in the cutout or blended list would need
-/// that list's pipeline; it is counted in [`TrackPass::skipped`] so the loader
-/// report can say what was left out, rather than drawing a guess. An animated
+/// **Opaque and blended batches.** The original draws a blended batch's environment pass
+/// additively ahead of the batch, which then lies over it by its own alpha, so drawing the
+/// pass before the blended list is its order too
+/// (`docs/ghidra/functions/psp-pure-usa/hull-shine.md`, "Blended batches"). A batch in the
+/// cutout list would need that list's discard; it is counted in [`TrackPass::skipped`] so the
+/// loader report can say what was left out, rather than drawing a guess. An animated
 /// node's batch is kept with its `xform` and the model's [`Model::anim_nodes`],
 /// so the vertex shader places it as it places the circuit's own, and
 /// [`write_view`] turns its normal by the same node matrix.
@@ -150,6 +154,7 @@ pub fn build_track(track: &Model) -> Option<TrackPass> {
         let source = track
             .draws
             .iter()
+            .chain(&track.transparent_draws)
             .position(|d| d.range == shine.range && d.node == shine.node);
         let Some(source) = source else {
             skipped += 1;

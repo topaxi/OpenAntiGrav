@@ -246,6 +246,7 @@ impl Session {
         self.begin_race_intro(&mut race_stage);
         self.keep_menu_backdrop();
         self.controls.silence_motors();
+        oag_thread::load_program_ahead();
         self.resume_race_music();
         let music = self.audio.race_music_fetch(
             &self.music_discs,

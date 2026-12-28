@@ -3,8 +3,8 @@
 use n3ds_drive::field::Field;
 use oag_console_pack as pack;
 use oag_core::math::Mat4;
-use oag_mesh::craft_shadow::HullScratch;
 use oag_mesh::mesh::GpuVertex;
+use oag_raceplay::craft_shadow::CastScratch;
 
 use crate::gpu;
 
@@ -20,7 +20,7 @@ pub struct Shadows {
     count: u32,
     vertices: Vec<GpuVertex>,
     bytes: Vec<u8>,
-    scratch: HullScratch,
+    scratch: CastScratch,
 }
 
 impl Shadows {
@@ -34,7 +34,7 @@ impl Shadows {
             count: 0,
             vertices: Vec::with_capacity(MOST),
             bytes: Vec::with_capacity(empty.len()),
-            scratch: HullScratch::default(),
+            scratch: CastScratch::default(),
         })
     }
 

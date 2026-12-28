@@ -43,4 +43,7 @@ Confidence **80**. The multiplayer race constructor `0x088154a0` attaches the ra
 bit of the race HUD alone, and the tag update tests no look-back state. So the tags stay on, as in Pulse
 ([look-back.md](../psp-pulse-usa/look-back.md), "The multiplayer tags stay on").
 
-**Ours:** no tags are wired for Pure (`oag_title::HudLayouts::player_tags` is `None`).
+**Ours:** wired (`oag_title::HudLayouts::player_tags`, layout and `TagLaw`; `oag_hud::player_tags`), in a
+split-screen or network race. A `MULTIPLAYER TAGS` row is offered on Pure too, on by default: the original has no
+switch. A player with no name stored is `P1` to `P4` here, since three letters of `Player N` read the same for
+all (ours). Tested by `player_tags_ground_truth::pures_two_people_are_tagged_with_three_letters_of_their_name`.

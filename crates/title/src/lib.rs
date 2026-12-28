@@ -68,6 +68,7 @@ pub mod pause_menu;
 pub mod photo;
 pub mod pickup_roster;
 pub mod player_skin;
+pub mod player_tags;
 pub mod pre_race;
 pub mod pressing;
 pub mod profile;
@@ -1028,6 +1029,9 @@ pub struct ShipControl {
     /// back to the middle of that frame, because the screen has no fit of its own
     /// ([`FrontEnd::ship_preview_fit`]) to do it (Pulse's).
     pub keeps_in_frame: bool,
+    /// The darkest grey an opaque surface facing the viewer reads as on a turned craft, reached
+    /// at a quarter turn (`oag_mesh::turned_craft`); `0.0` where the title's own lights serve.
+    pub turned_floor: f32,
 }
 
 impl ShipControl {

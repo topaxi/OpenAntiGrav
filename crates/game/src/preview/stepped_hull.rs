@@ -74,6 +74,8 @@ impl Order {
         let hull_recipe = hull_built.stepped.as_ref()?;
         let shine_recipe = shine_built.stepped.as_ref()?;
         let glossed = |draw: &DrawCall| shine.draws.iter().any(|s| s.range == draw.range);
+        // The opaque roles cull like their batch: the extra pass is the same batch drawn again.
+        let culls = |draw: &DrawCall| hull.per_batch_cull && draw.culled;
         let cutouts = hull
             .alpha_tested_draws
             .iter()
@@ -89,9 +91,9 @@ impl Order {
             .iter()
             .map(|draw| {
                 if glossed(draw) {
-                    (at(hull_recipe, Role::AddOnEqual, false), true)
+                    (at(hull_recipe, Role::AddOnEqual, culls(draw)), true)
                 } else {
-                    (at(hull_recipe, Role::Opaque, false), false)
+                    (at(hull_recipe, Role::Opaque, culls(draw)), false)
                 }
             })
             .collect();
@@ -106,9 +108,9 @@ impl Order {
             .map(|draw| {
                 if hull.transparent_draws.iter().any(|t| t.range == draw.range) {
                     let role = Role::Over(oag_render::shine::BLEND);
-                    (at(shine_recipe, role, false), Twin::Transparent)
+                    (at(shine_recipe, role, culls(draw)), Twin::Transparent)
                 } else {
-                    (at(shine_recipe, Role::Replace, false), Twin::Opaque)
+                    (at(shine_recipe, Role::Replace, culls(draw)), Twin::Opaque)
                 }
             })
             .collect();

@@ -27,7 +27,7 @@ fn entries(hud: &HudLayouts, out: &mut BTreeSet<&'static str>) {
         hud.detonator,
         hud.zone_battle,
     ]);
-    out.extend(hud.player_tags);
+    out.extend(hud.player_tags.map(|tags| tags.layout));
     if let Some(split) = hud.split {
         out.extend(split.arcade);
         out.extend(split.elimination);

@@ -65,7 +65,7 @@ pub use cutout::CutoutPipelines;
 pub use geometry::{Cursor, Geometry};
 mod draw_groups;
 mod reach;
-pub use draw_groups::draw_cutout_then_transparent;
+pub use draw_groups::{CulledTwins, ModelPipelines, draw_model};
 
 mod target;
 pub use target::{fragment_options, is_linear_target, linear_constants};

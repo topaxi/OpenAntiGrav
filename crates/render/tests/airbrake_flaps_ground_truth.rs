@@ -53,11 +53,56 @@ fn images() -> Vec<PathBuf> {
         .collect()
 }
 
+/// The hull files a craft is drawn from: race, Ship Select, Concept, Zone and the wrecks.
+const HULL_FILES: [&str; 7] = [
+    "Ship",
+    "ship_FE",
+    "extra",
+    "extra_FE",
+    "Zone",
+    "shipwreck",
+    "zonewreck",
+];
+
+/// Which hull batches author a single-sided draw (`docs/rendering/batch-cull.md`, "Hulls"),
+/// printed as `culled/all` per list. On PSP every team's race, Ship Select and Zone hull has
+/// some and no wreck has an opaque one; PS2's hulls author far fewer.
+fn check_batch_culling(image: &std::path::Path, archives: &mut oag_assets::Archives) {
+    let psp = !image.display().to_string().contains("ps2");
+    for team in TEAMS {
+        for file in HULL_FILES {
+            let name = format!(r"Data\Ships\{team}\{file}.vex");
+            let Ok(blob) = archives.read_name(&name) else {
+                continue;
+            };
+            let model = mesh::build(&name, &blob).expect("decoding a hull");
+            let count =
+                |draws: &[mesh::DrawCall]| (draws.iter().filter(|d| d.culled).count(), draws.len());
+            let (opaque, cutout, blended) = (
+                count(&model.draws),
+                count(&model.alpha_tested_draws),
+                count(&model.transparent_draws),
+            );
+            println!(
+                "{team} {file}: opaque {}/{} cutout {}/{} blended {}/{}",
+                opaque.0, opaque.1, cutout.0, cutout.1, blended.0, blended.1
+            );
+            if psp && matches!(file, "Ship" | "ship_FE" | "Zone") {
+                assert!(opaque.0 > 0, "{team} {file}: no single-sided batch");
+            }
+            if psp && file.ends_with("wreck") {
+                assert_eq!(opaque.0, 0, "{team} {file}");
+            }
+        }
+    }
+}
+
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn every_team_has_two_hinged_airbrake_flaps() {
     for image in images() {
         let mut archives = oag_pulse::open(&image.display().to_string()).expect("opening archives");
+        check_batch_culling(&image, &mut archives);
 
         let mut missing = Vec::new();
         let mut same_side = Vec::new();

@@ -41,7 +41,8 @@
 //!   (`shadowShape`, `shadow_lodShape`, `shadow_agsShape`, `shadow_mineShape`);
 //!   10 sit at track coordinates, unnamed: a craft's shadow hull and a track-side
 //!   occluder are different features.
-//! - **Wipeout Pure authors none**, so its shadow tier is honest absence.
+//! - **Wipeout Pure authors both the hull and the `shadow` locator**, under its own class ids
+//!   (`0x375`, `0x37d`): searched for Pulse's ids it reads as authoring none.
 //!
 //! # The records are a convex hull: `n` planes and `m` vertices
 //!
@@ -142,10 +143,8 @@ const PULSE_VERSIONS: [u32; 1] = [6];
 
 /// The two Pure ships: version 4, with 15 version-3 files among them.
 ///
-/// **Both are searched for Pulse's own class ids, soundly**: the exporter's 22
-/// class names are one contiguous run in `BOOT.BIN`, identical on both titles,
-/// ids consecutive along it ([`pure-status.md`](../../../docs/formats/pure-status.md));
-/// Pure's version-3 files share version 4's class-ID space.
+/// Both read their class ids off [`vex::classes_of`]: Pure's numbering is not Pulse's
+/// ([`pure-status.md`](../../../docs/formats/pure-status.md)).
 const PURE_VERSIONS: [u32; 2] = [3, 4];
 
 /// Version-6 `.vex` files on the Pulse PSP disc.
@@ -493,9 +492,39 @@ fn the_three_classes_that_sound_like_shadow_are_authored_zero_times() {
     }
 }
 
+/// Pure's `Dynamic Shadow Occluder` nodes across the disc.
+const PURE_OCCLUDERS: usize = 133;
+
+/// How many of [`PURE_OCCLUDERS`] store a vertex without its `w`. All are craft; no circuit has
+/// one.
+const PURE_SHORT_OCCLUDERS: usize = 23;
+
+/// Pure's craft models (a `Ship Muzzle` or an `EngineFlare` node in the file), each with a hull
+/// for near and one for far, and the most faces and vertices one of those has.
+const PURE_CRAFT: usize = 29;
+const PURE_LARGEST_CRAFT_HULL: (usize, usize) = (116, 112);
+
+/// Hulls standing still, hulls that move and the darkness, per circuit in file order: Sol 2,
+/// Sebenco Climb, Citta Nuova, Chenghou Project, Modesto Heights and Vineta K.
+const PURE_CIRCUITS: [(usize, usize, f32); 6] = [
+    (9, 0, 0.34),
+    (5, 0, 0.30),
+    (10, 0, 0.38),
+    (19, 1, 0.40),
+    (1, 1, 0.38),
+    (4, 0, 0.38),
+];
+
+/// Pure's `shadow` locators: one a circuit that says which way its shadow falls.
+const PURE_LOCATORS: usize = 4;
+
+/// Pure authors both classes, under its own class ids, and every hull decodes, craft and circuit.
+/// **A zero here is a search for another title's ids**, not a disc without shadows.
+///
+/// `TrackShadow` is read on Sol 2, whose nine free-standing hulls throw the band across the road.
 #[test]
 #[ignore = "needs data/images/pure-psp-eu.chd; run with `just test-data`"]
-fn wipeout_pure_authors_no_shadow_class_at_all() {
+fn wipeout_pure_authors_hulls_and_locators_under_its_own_class_ids() {
     let Some(path) = image("pure-psp-eu.chd") else {
         return;
     };
@@ -503,15 +532,98 @@ fn wipeout_pure_authors_no_shadow_class_at_all() {
     let files = vex_files(&mut disc, &PURE_VERSIONS);
     assert_eq!(files.len(), PURE_VEX_FILES, "Pure .vex files walked");
 
-    for (class_id, name) in INERT_CLASSES
-        .into_iter()
-        .chain([(CLASS_OCCLUDER, "Dynamic Shadow Occluder")])
-    {
-        let count: usize = files
-            .iter()
-            .map(|file| vex::nodes_by_class(&file.tree, class_id).count())
-            .sum();
-        assert_eq!(count, 0, "{name} {class_id:#05x} is authored {count} times");
+    let (mut hulls, mut locators, mut short) = (0, 0, 0);
+    let (mut craft, mut largest) = (0, (0, 0));
+    let mut circuits = Vec::new();
+    for file in &files {
+        let classes = vex::classes_of(&file.bytes).expect("a known version");
+        let of =
+            |class: Option<u32>| class.map_or(0, |c| vex::nodes_by_class(&file.tree, c).count());
+        hulls += of(classes.shadow_occluder);
+        locators += of(classes.shadow);
+        for node in vex::nodes_by_class(&file.tree, classes.shadow_occluder.unwrap_or(u32::MAX)) {
+            let payload = &file.bytes[node.payload()];
+            short += usize::from(u16_at(payload, 0x24) & 4 == 0);
+            assert!(
+                oag_vex::shadow_occluder::Occluder::parse(payload, oag_bytes::ByteOrder::Little)
+                    .is_some(),
+                "{} {:?}",
+                file.label,
+                node.name
+            );
+        }
+        if of(classes.ship_muzzle) + of(classes.engine_flare) > 0 {
+            let (hull, count, _) = oag_vex::shadow_occluder::Occluder::of_model(&file.bytes)
+                .unwrap_or_else(|| panic!("{}: a craft with no hull", file.label));
+            assert_eq!(count, 2, "{}", file.label);
+            craft += 1;
+            largest = largest.max((hull.faces.len(), hull.vertices.len()));
+        }
+        if vex::nodes_by_class(&file.tree, classes.wo_track.unwrap_or(u32::MAX))
+            .next()
+            .is_some()
+            && let Some(shadow) = oag_vex::track_shadow::TrackShadow::of_model(&file.bytes)
+        {
+            assert_eq!(shadow.unread, 0, "{}", file.label);
+            circuits.push((file.label.clone(), shadow));
+        }
+    }
+    let table: Vec<_> = circuits
+        .iter()
+        .map(|(_, s)| (s.hulls.len(), s.moving, s.light.darkness))
+        .collect();
+    assert_eq!(
+        (hulls, locators, short),
+        (PURE_OCCLUDERS, PURE_LOCATORS, PURE_SHORT_OCCLUDERS),
+    );
+    assert_eq!((craft, largest), (PURE_CRAFT, PURE_LARGEST_CRAFT_HULL));
+    assert_eq!(table, PURE_CIRCUITS);
+
+    // Sol 2 is the one circuit with nine hulls standing still.
+    let (label, sol) = circuits
+        .iter()
+        .find(|(_, s)| s.hulls.len() == 9)
+        .expect("Sol 2");
+    assert_eq!(sol.light.darkness, 0.34, "{label}");
+    for (axis, want) in [0.3118_f32, -0.9059, 0.2865].into_iter().enumerate() {
+        assert!(
+            (sol.light.direction[axis] - want).abs() < 1e-4,
+            "{:?}",
+            sol.light.direction
+        );
+    }
+}
+
+/// A blended batch's environment pass is **added** on both PSP titles: `Mesh_SetBatchDrawState`
+/// replaces what is behind only for a batch with `header_flags & 0x10`, and none of these has it,
+/// nor the alpha weight
+/// (`docs/ghidra/functions/psp-pure-usa/hull-shine.md`, "Blended batches").
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd and pulse-psp-usa.chd; run with `just test-data`"]
+fn no_blended_batch_asks_its_environment_pass_to_replace() {
+    for (name, versions, want) in [
+        ("pure-psp-eu.chd", &PURE_VERSIONS[..], (58, 0, 0)),
+        ("pulse-psp-usa.chd", &PULSE_VERSIONS[..], (395, 0, 0)),
+    ] {
+        let Some(path) = image(name) else { continue };
+        let mut disc = DiscImage::open(&path).expect("open");
+        let (mut blended, mut replacing, mut weighted) = (0, 0, 0);
+        for file in vex_files(&mut disc, versions) {
+            let classes = vex::classes_of(&file.bytes).expect("a known version");
+            for node in vex::nodes_by_class(&file.tree, classes.mesh.unwrap_or(u32::MAX)) {
+                let payload = &file.bytes[node.payload()];
+                let batches =
+                    (0..2).flat_map(|l| vex::mesh_batches(payload, l).unwrap_or_default());
+                for batch in batches {
+                    if batch.pass_mask & 0x2000 != 0 && batch.is_transparent() {
+                        blended += 1;
+                        replacing += usize::from(batch.header_flags & 0x10 != 0);
+                        weighted += usize::from(batch.weights_extra_pass_by_alpha());
+                    }
+                }
+            }
+        }
+        assert_eq!((blended, replacing, weighted), want, "{name}");
     }
 }
 

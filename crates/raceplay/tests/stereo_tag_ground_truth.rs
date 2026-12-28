@@ -34,6 +34,7 @@ fn two_people_with_a_tag() -> Option<(race::Race, PlayerTag)> {
     // Two people fly, as `oag_game::split_screen::apply` seats them.
     race.core.sim.world.controllers[..2].fill(Controller::Local);
     race.set_player_tags(true);
+    race.set_player_tag_law(oag_pulse::TITLE.hud.player_tags.map(|tags| tags.law));
     for _ in 0..600 {
         race.tick(&PlayerInputs::none());
         if let Some(tag) = race.readout_for(0).player_tags.first().cloned() {

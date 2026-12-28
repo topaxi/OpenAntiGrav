@@ -166,6 +166,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         options.shadow_resolution,
         &mut report,
     );
+    super::shadow::take_circuit_light(&mut shadows, &track_blob, &mut report);
     shadows.occlusion_clear =
         super::shadow::occlusion_clear(&mut archives, title, &track, options.mode, &mut report);
     // Every weapon's own body, per title; a Detonator race's mine and bomb are its own
@@ -319,6 +320,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         title.looks.material_lod_levels(),
     );
     let platform = archives.layout.platform;
+    geometry::cull_hulls(&mut liveries, title.looks, platform);
     let craft_pipelines = (!title.looks.hull_lights.applies(platform)
         && !title.looks.psp_glow_mask.applies(platform)
         && !pulse_ps2::is_pulse_ps2(title, &archives))
@@ -488,6 +490,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             ps2_track_textures = Some(external);
         }
         water::apply(&mut track_model, options.water, title, &track, &mut report);
+        track_shadow::apply(
+            &mut track_model,
+            &track_blob,
+            (title, archives.layout.platform),
+            &mut report,
+        );
         geometry::with_batch_cull(track_model, title.looks, archives.layout.platform)
     };
     environment::settle_spots(&mut archives, &track, &mut track_model, &mut report);
@@ -1368,7 +1376,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         cannon_quad_textures,
         ghost_static,
         shadows: crate::shadow::Assets {
-            ship_axis: ship_shadow_axis,
+            ship_axis: ship_shadow_axis.or(shadows.ship_axis),
             ..shadows
         },
         // Overwritten by `load_event` on the one path that has an event

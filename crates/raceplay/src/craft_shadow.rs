@@ -12,10 +12,12 @@ use oag_mesh::craft_shadow::{
     Cast, FADE_REACH, HullScratch, Placement, conform_to_floor_with, fade, hull_triangles_with,
 };
 use oag_mesh::mesh::GpuVertex;
-use oag_physics::collide::{Aabb, Ray, Raycaster, Region, Surface};
+use oag_physics::collide::{Aabb, Ray, RaycastHit, Raycaster, Surface};
 use oag_vex::shadow_occluder::Occluder;
 
 use crate::RaceSim;
+
+mod floor;
 
 /// How many hits one downward cast may return.
 ///
@@ -26,11 +28,28 @@ use crate::RaceSim;
 /// the road never approaches it.
 const MAX_HITS: usize = 4;
 
+/// How far past the ground's own height the original throws a craft's shadow, in units
+/// (`docs/ghidra/functions/psp-pure-usa/shadow-occluder.md`, "The law").
+const THROW_PAST: f32 = 10.0;
+
 /// How far from a point the cast of [`RaceSim::floor_above`] can reach.
 const FLOOR_SPAN: f32 = 2.0;
 
+/// What [`RaceSim::cast_hull`] works in, kept from hull to hull and tick to tick.
+#[derive(Debug, Default)]
+pub struct CastScratch {
+    /// The projected hull's part, for a caller that leaves the shadow on its plane.
+    pub hull: HullScratch,
+    floor: floor::FloorPatch,
+}
+
+/// The cast that asks how far the road stands above `at` along the unit `normal`.
+fn floor_ray(at: Vec3, normal: Vec3) -> Ray {
+    Ray::new(at + normal, -normal, 3.0)
+}
+
 impl RaceSim {
-    /// `Race::shadow_placements` with the craft's body read through `body`
+    /// The `blob` tier's placements. `Race::shadow_placements` with the craft's body read through `body`
     /// instead of the draw alpha: `ship_tick_body` for the placements of this tick
     /// exactly, which is what a cache of the hull gather is built from.
     #[must_use]
@@ -68,23 +87,7 @@ impl RaceSim {
             // gravity, the same choice `hover::probe` documents: it is what
             // makes a magstrip and an inverted section work at all.
             let ray = Ray::new(body.position, -up, reach);
-            // `None` for the skip: no craft is a collider in this world - the
-            // ships are stepped against the track's own geometry and each
-            // other through `oag_physics::pair`, not through the raycaster -
-            // so there is no self-hit to avoid. See `race::tick`, which leaves
-            // `Environment::self_collider` at its default for the same reason.
-            let mut hits = [None; MAX_HITS];
-            let found = self.collision.raycast_all(ray, None, false, &mut hits);
-            // Nearest *hoverable* hit, not nearest hit. `raycast_all` returns
-            // storage order rather than a distance sort - deliberately, see
-            // its own docs - so the minimum is taken here.
-            let Some(hit) = hits
-                .iter()
-                .flatten()
-                .take(found)
-                .filter(|hit| hit.surface.is_hoverable())
-                .min_by(|a, b| a.distance.total_cmp(&b.distance))
-            else {
+            let Some(hit) = self.nearest_floor(ray) else {
                 continue;
             };
             debug_assert!(matches!(hit.surface, Surface::Floor | Surface::MagFloor));
@@ -113,6 +116,68 @@ impl RaceSim {
         out
     }
 
+    /// Where each craft's authored hull throws its shadow along the world direction `axis`: the
+    /// first hoverable surface that way, which is the road under the craft on level ground, what
+    /// lies below a wall it flies on, and nothing inside a loop.
+    ///
+    /// **At full strength whatever the height**, as the original draws it: its volume ends
+    /// [`THROW_PAST`] beyond the craft's height over the road and has no fade
+    /// (`docs/ghidra/functions/psp-pure-usa/shadow-occluder.md`, "The craft's hull"). That height
+    /// is taken as the craft's ride height, **chosen, not measured** for a craft in the air.
+    #[must_use]
+    pub fn hull_placements_of(
+        &self,
+        axis: Vec3,
+        body: impl Fn(usize) -> oag_physics::Body,
+        wreck_gone: impl Fn(usize) -> bool,
+    ) -> Vec<Placement> {
+        let along = axis.normalize_or_zero();
+        if along.y >= 0.0 {
+            return Vec::new();
+        }
+        (0..self.world.ship_count as usize)
+            .filter(|&slot| self.world.ships[slot].in_world() && !wreck_gone(slot))
+            .filter_map(|slot| {
+                let handling = &self.world.ships[slot].handling;
+                let physics = &self.world.ships[slot].physics;
+                let body = body(slot);
+                let ride = oag_physics::hover::target_height(
+                    handling,
+                    physics.mag_lock_blend,
+                    physics.slowdown_timer,
+                );
+                let hit = self.nearest_floor(Ray::new(
+                    body.position,
+                    along,
+                    (ride + THROW_PAST) / -along.y,
+                ))?;
+                Some(Placement {
+                    contact: hit.point,
+                    normal: hit.normal,
+                    forward: body.forward(),
+                    half_length: handling.dimensions.length * 0.5,
+                    half_width: handling.dimensions.width * 0.5,
+                    strength: 1.0,
+                    silhouette: slot,
+                })
+            })
+            .collect()
+    }
+
+    /// The nearest hoverable surface along `ray`: a wall in front of it is seen past.
+    fn nearest_floor(&self, ray: Ray) -> Option<RaycastHit> {
+        // `None` for the skip: no craft is a collider in this world, so there is no self-hit
+        // to avoid.
+        let mut hits = [None; MAX_HITS];
+        let found = self.collision.raycast_all(ray, None, false, &mut hits);
+        // `raycast_all` returns storage order, not a distance sort.
+        hits.into_iter()
+            .flatten()
+            .take(found)
+            .filter(|hit| hit.surface.is_hoverable())
+            .min_by(|a, b| a.distance.total_cmp(&b.distance))
+    }
+
     /// How far the circuit's own nearest hoverable floor stands above `at`,
     /// measured along `normal` - negative when it lies below.
     ///
@@ -121,31 +186,13 @@ impl RaceSim {
     /// anything positive is the road in front of it.
     #[must_use]
     pub fn floor_above(&self, at: Vec3, normal: Vec3) -> Option<f32> {
-        self.floor_above_in(None, at, normal)
-    }
-
-    /// [`Self::floor_above`], with the collision walk already taken for a `region` the cast
-    /// lies in.
-    fn floor_above_in(&self, region: Option<&Region>, at: Vec3, normal: Vec3) -> Option<f32> {
         let n = normal.normalize_or_zero();
-        let ray = Ray::new(at + n, -n, 3.0);
-        let mut hits = [None; MAX_HITS];
-        let found = match region {
-            Some(region) => self
-                .collision
-                .raycast_all_in(region, ray, None, false, &mut hits),
-            None => self.collision.raycast_all(ray, None, false, &mut hits),
-        };
-        hits.iter()
-            .flatten()
-            .take(found)
-            .filter(|hit| hit.surface.is_hoverable())
-            .min_by(|a, b| a.distance.total_cmp(&b.distance))
+        self.nearest_floor(floor_ray(at, n))
             .map(|hit| (hit.point - at).dot(n))
     }
 
     /// One placed craft's authored hull, cast from the craft at `model` along `axis` and laid
-    /// on the road under it, appended to `out`.
+    /// on the road there, appended to `out`. `placement` is one of [`Self::hull_placements_of`]'s.
     pub fn cast_hull(
         &self,
         hull: &Occluder,
@@ -153,8 +200,12 @@ impl RaceSim {
         axis: Vec3,
         placement: &Placement,
         out: &mut Vec<GpuVertex>,
-        scratch: &mut HullScratch,
+        scratch: &mut CastScratch,
     ) {
+        let CastScratch {
+            hull: scratch,
+            floor,
+        } = scratch;
         let first = out.len();
         hull_triangles_with(
             &Cast {
@@ -175,11 +226,15 @@ impl RaceSim {
             bounds.expand(at - Vec3::splat(FLOOR_SPAN));
             bounds.expand(at + Vec3::splat(FLOOR_SPAN));
         }
-        let region = self.collision.region(&bounds);
+        floor.gather(&self.collision, &bounds);
         conform_to_floor_with(
             out,
             first,
-            |at, normal| self.floor_above_in(Some(&region), at, normal),
+            |at, normal| {
+                let n = normal.normalize_or_zero();
+                let met = floor.nearest_floor(floor_ray(at, n))?;
+                Some((met - at).dot(n))
+            },
             scratch,
         );
     }

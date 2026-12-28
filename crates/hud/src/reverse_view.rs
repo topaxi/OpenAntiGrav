@@ -13,6 +13,7 @@
 //! `docs/ghidra/functions/psp-pulse-usa/look-back.md`, "Other titles".
 
 use crate::draw::{Context, Frame};
+use crate::sprite::DecodedImage;
 use crate::{Readout, Sprite, VertAlign};
 use oag_ui::frontend::Draw;
 
@@ -33,7 +34,7 @@ pub struct RearMarker {
     pub screen: [f32; 2],
     /// Its distance from the camera, world units.
     pub distance: f32,
-    /// Whether it holds a weapon (the icon is shown).
+    /// Whether it holds a weapon, which shows the icon. Never which one.
     pub armed: bool,
 }
 
@@ -84,6 +85,7 @@ pub fn frame(cx: &Context<'_>, readout: &Readout) -> Frame {
             continue;
         }
         let Some(boxed) = sprite_named(cx, &format!("ReverseShipPos{}", marker.slot)) else {
+            bracket_marker(&mut frame, cx, marker, alpha);
             continue;
         };
         let [x, y] = marker.screen;
@@ -165,6 +167,186 @@ pub fn frame(cx: &Context<'_>, readout: &Readout) -> Frame {
         list.push(draw);
     }
     frame
+}
+
+/// Half the side of the bracket box, the icon's side and the gap beside the box, in the
+/// PSP's 480x272 grid.
+const BOX_HALF: f32 = 11.0;
+const ICON_SIDE: f32 = 16.0;
+const GAP: f32 = 3.0;
+/// The bracket marker's white, a little see-through.
+const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 0.75];
+/// Pulse's empty pickup slot, the hexagon under every `<Type>Icon`.
+const EMPTY_SLOT: &str = "PickupBackground";
+
+/// The marker on a title with no `ReverseHUD`: its own lock-on brackets as the box, the
+/// distance over it, and its own empty pickup slot under it while the craft holds a weapon.
+/// **Ours**: these titles' originals draw none.
+fn bracket_marker(frame: &mut Frame, cx: &Context<'_>, marker: &RearMarker, alpha: f32) {
+    let oag_title::hud::Sights::Brackets { brackets, .. } = cx.art.sights else {
+        return;
+    };
+    let color = [WHITE[0], WHITE[1], WHITE[2], WHITE[3] * alpha];
+    let [x, y] = marker.screen;
+    let corners = [
+        [x - BOX_HALF, y - BOX_HALF],
+        [x + BOX_HALF, y - BOX_HALF],
+        [x - BOX_HALF, y + BOX_HALF],
+        [x + BOX_HALF, y + BOX_HALF],
+    ];
+    // The box's blend class, which Pulse's hexagon takes too: the same white over the same road.
+    let mut blend = None;
+    for (i, name) in brackets.iter().enumerate() {
+        let Some(placed) = model_art(cx, name) else {
+            continue;
+        };
+        let [w, h] = placed.quad_extent.unwrap_or([8.0, 8.0]);
+        frame.sprites.push(Draw::BlendedSprite {
+            rect: [corners[i][0] - w * 0.5, corners[i][1] - h * 0.5, w, h],
+            uv: uv_of(placed),
+            color,
+            rotation: oag_race::sight::BRACKET_ROTATIONS[i],
+            blend: placed.blend,
+        });
+        blend = placed.blend;
+    }
+    if marker.armed {
+        // Under the box: beside it, a rival's marker can stand on either side.
+        let slot = [
+            x - ICON_SIDE * 0.5,
+            y + BOX_HALF + GAP,
+            ICON_SIDE,
+            ICON_SIDE,
+        ];
+        armed_icon(frame, cx, slot, color, blend);
+    }
+    let Some(label) = cx.tag_label else {
+        return;
+    };
+    let sitting = crate::Label {
+        x,
+        y: y - BOX_HALF - GAP,
+        vertalign: VertAlign::Bottom,
+        ..label.clone()
+    };
+    let line_height = match label.font {
+        crate::Font::Small => cx.small_line_height,
+        crate::Font::Default => cx.default_line_height,
+        crate::Font::Skin => cx.skin_line_height,
+        crate::Font::Hud => cx.hud_line_height,
+    };
+    let mut border = crate::draw::outline_colour(cx, label.border.unwrap_or(cx.default_border));
+    border[3] *= alpha;
+    let draw = Draw::Text {
+        x: sitting.x,
+        y: crate::text_rules::top_edge(cx.art, &sitting, line_height),
+        scale: label.scale * 0.8,
+        color: crate::draw::lit_colour(cx, color),
+        border: Some(border),
+        align: label.align,
+        text: distance_text(marker.distance),
+        wrap_width: None,
+    };
+    let shadow = crate::draw::text_shadow(cx, &draw);
+    let list = match label.font {
+        crate::Font::Small => &mut frame.small_text,
+        crate::Font::Default => &mut frame.default_text,
+        crate::Font::Skin => &mut frame.skin_text,
+        crate::Font::Hud => &mut frame.hud_text,
+    };
+    list.extend(shadow);
+    list.push(draw);
+}
+
+fn model_art(cx: &Context<'_>, name: &str) -> Option<crate::sprite::Placed> {
+    cx.layout
+        .models
+        .iter()
+        .find(|model| model.name == name)
+        .and_then(|model| cx.sheet.get(&model.src))
+}
+
+fn uv_of(placed: crate::sprite::Placed) -> [f32; 4] {
+    [
+        placed.x as f32,
+        placed.y as f32,
+        placed.width as f32,
+        placed.height as f32,
+    ]
+}
+
+/// Where the sheet holds `src`'s shape in white.
+fn mask_src(src: &str) -> String {
+    format!("{src}#white")
+}
+
+/// `rgba`'s alpha as a white shape, its most opaque texel full. A dark translucent slot
+/// picture (Pure's) cannot be tinted white.
+#[must_use]
+pub fn white_mask(src: &str, width: u32, height: u32, rgba: &[u8]) -> DecodedImage {
+    let texels = rgba.as_chunks::<4>().0;
+    let peak = u32::from(texels.iter().map(|p| p[3]).max().unwrap_or(0).max(1));
+    let rgba = texels
+        .iter()
+        .flat_map(|p| {
+            let alpha = u32::from(p[3]) * 255 / peak;
+            [255, 255, 255, u8::try_from(alpha).unwrap_or(u8::MAX)]
+        })
+        .collect();
+    DecodedImage {
+        src: mask_src(src),
+        width,
+        height,
+        rgba,
+        quad_extent: None,
+        quad_centre: None,
+        blend: None,
+    }
+}
+
+/// The title's own empty pickup slot fitted into `slot`: the grid model behind Pure's icons,
+/// or Pulse's [`EMPTY_SLOT`] sprite. It says that a craft is armed and not with what.
+fn armed_icon(
+    frame: &mut Frame,
+    cx: &Context<'_>,
+    slot: [f32; 4],
+    color: [f32; 4],
+    blend: Option<oag_vex::vex::BlendClass>,
+) {
+    let (uv, rect, blend) = if let Some(name) = cx.art.pickup_icon_backdrop_model {
+        let Some(placed) = cx
+            .layout
+            .models
+            .iter()
+            .find(|model| model.name == name)
+            .and_then(|model| cx.sheet.get(&mask_src(&model.src)))
+        else {
+            return;
+        };
+        // As wide as the slot, at the picture's own shape, and source-over.
+        let [x, y, side, _] = slot;
+        let height = side * placed.height as f32 / placed.width.max(1) as f32;
+        (
+            uv_of(placed),
+            [x, y + (side - height) * 0.5, side, height],
+            None,
+        )
+    } else {
+        let Some(sprite) = sprite_named(cx, EMPTY_SLOT) else {
+            return;
+        };
+        let Some(placed) = cx.sheet.get(&sprite.src) else {
+            return;
+        };
+        (placed.sheet_rect(sprite.uv), slot, blend)
+    };
+    frame.sprites.push(Draw::BlendedSprite {
+        rect,
+        uv,
+        color,
+        rotation: 0.0,
+        blend,
+    });
 }
 
 #[cfg(test)]

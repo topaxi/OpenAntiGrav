@@ -142,9 +142,10 @@ pub const TITLE: &Title = &Title {
     music: Some(MUSIC),
     launcher_card: None,
     cursor: include_str!("../../../assets/cursors/pure.svg"),
-    // Pure authors none of the seven shadow classes (`docs/formats/pure-status.md`): nothing is the right picture.
-    original_shadows: oag_title::shadow::OriginalShadows::Absent,
-    // Nothing draws it: `original_shadows` is `Absent`.
+    // Every craft authors a shadow hull (`docs/rendering/shadows.md`, "Pure's craft"). A
+    // circuit's own hulls are `Looks::circuit_shadow_hulls`.
+    original_shadows: oag_title::shadow::OriginalShadows::Built,
+    // Nothing draws it: a Pure craft casts its hull and takes no map.
     hull_shade: oag_title::shadow::HullShade::RoadMaskTimesSelf,
     occlusion_clear: oag_title::shadow::OcclusionClear::BLACK,
     occlusion_box: oag_title::shadow::OcclusionBox::Square,

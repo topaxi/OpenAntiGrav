@@ -162,6 +162,11 @@ pub struct Classes {
     pub sea: Option<u32>,
     /// The picture a `sea` pass reads, carried in the node's own payload.
     pub blob: Option<u32>,
+    /// A hull that casts a shadow volume ([`crate::shadow_occluder`]).
+    pub shadow_occluder: Option<u32>,
+    /// The `shadow` locator: a circuit's shadow direction and darkness
+    /// ([`crate::track_shadow`]).
+    pub shadow: Option<u32>,
 }
 
 /// The table used by every file Pulse ships except one; recovered in full (see
@@ -211,6 +216,8 @@ pub const V6: Classes = Classes {
     cloud_group: Some(crate::cloud::CLASS_CLOUD_GROUP),
     sea: None,
     blob: None,
+    shadow_occluder: Some(0x3c3),
+    shadow: Some(0x3cb),
 };
 
 /// The table Pure's 156 version-4 files use, and Pulse's one legacy
@@ -372,6 +379,8 @@ pub const V4: Classes = Classes {
     cloud_group: Some(0x38b),
     sea: Some(0x388),
     blob: Some(0x392),
+    shadow_occluder: Some(0x375),
+    shadow: Some(0x37d),
 };
 
 /// The table Pure's 15 version-3 files use. Nothing is recovered; version 3 also
@@ -416,6 +425,8 @@ pub const V3: Classes = Classes {
     cloud_group: None,
     sea: None,
     blob: None,
+    shadow_occluder: None,
+    shadow: None,
 };
 
 /// The class table for a file's version word, or `None` for a version this

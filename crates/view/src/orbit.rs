@@ -588,7 +588,6 @@ impl Scene {
         // geometry skips every command below and the frame is the clear
         // colour alone. Matches the guard in `mesh_render::capture_from`.
         if !self.model.vertices.is_empty() && !self.model.indices.is_empty() {
-            pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.bind_group, &[0]);
             // The asset viewer never fogs: it shows what is on the disc, and fog
             // is a property of the race the asset sits in, not of the asset.
@@ -597,35 +596,29 @@ impl Scene {
             let mut cursor = self.geometry.cursor(&mut pass);
             pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
 
-            // One draw per material run. Slot 0 is the white fallback, so a
-            // texture index of n binds slot n + 1. Matches `mesh_render::capture_from`.
-            for draw in &self.model.draws {
-                let slot = draw.texture.map_or(0, |t| t + 1);
-                pass.set_bind_group(
-                    1,
-                    &self.texture_binds[slot.min(self.texture_binds.len() - 1)],
-                    &[],
-                );
-                cursor.draw(&mut pass, &draw.range);
-            }
-
             // Cutout then transparent batches, selected per draw call
             // exactly as the game does: the viewer is only useful as a
             // reference if it renders the same way.
-            mesh_render::draw_cutout_then_transparent(
+            mesh_render::draw_model(
                 &mut pass,
                 &mut cursor,
                 &self.model,
-                mesh_render::CutoutPipelines {
-                    default: &self.alpha_test_pipeline,
-                    by_reference: &self.cutout_pipelines,
+                mesh_render::ModelPipelines {
+                    opaque: &self.pipeline,
+                    cutouts: mesh_render::CutoutPipelines {
+                        default: &self.alpha_test_pipeline,
+                        by_reference: &self.cutout_pipelines,
+                    },
+                    transparent: mesh_render::TransparentPipelines {
+                        alpha_over: &self.blend_pipeline,
+                        additive: &self.additive_pipeline,
+                        unblended: &self.unblended_pipeline,
+                        authored: &self.authored_pipelines,
+                    },
+                    culled: None,
                 },
-                mesh_render::TransparentPipelines {
-                    alpha_over: &self.blend_pipeline,
-                    additive: &self.additive_pipeline,
-                    unblended: &self.unblended_pipeline,
-                    authored: &self.authored_pipelines,
-                },
+                // One draw per material run. Slot 0 is the white fallback, so a
+                // texture index of n binds slot n + 1. Matches `mesh_render::capture_from`.
                 |draw| {
                     let slot = draw.texture.map_or(0, |t| t + 1);
                     &self.texture_binds[slot.min(self.texture_binds.len() - 1)]

@@ -289,7 +289,7 @@ impl RaceSim {
     }
 
     /// Slot `slot`'s driver at sample `at` of route line `route` (`k + 1`).
-    fn seat_on_route_line(&mut self, slot: usize, route: u16, at: usize) {
+    pub(super) fn seat_on_route_line(&mut self, slot: usize, route: u16, at: usize) {
         let ship = &mut self.world.ships[slot];
         ship.driver.index = u32::try_from(at).unwrap_or(0);
         ship.driver.branching =

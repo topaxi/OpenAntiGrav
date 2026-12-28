@@ -9,6 +9,7 @@ use oag_mesh::craft_shadow::{
 };
 use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::craft_light::HullRig;
+use oag_raceplay::craft_shadow::CastScratch;
 use oag_raceplay::tournament::Progress;
 use oag_raceplay::{Options, Race, ViewSetup};
 use oag_vex::shadow_occluder::Occluder;
@@ -425,7 +426,7 @@ impl Field {
     /// What the HUD draws this tick, or `None` where the disc authored none that loaded.
     #[must_use]
     pub fn hud_frame(&self) -> Option<oag_hud::Frame> {
-        if !self.race.hud_shown() {
+        if !self.race.hud_shown() || self.race.hud_bare() {
             return None;
         }
         let hud = &self.hud;
@@ -822,7 +823,7 @@ impl Field {
         fitted: impl Fn(usize) -> bool,
         model: impl Fn(usize) -> Mat4,
         out: &mut Vec<GpuVertex>,
-        scratch: &mut HullScratch,
+        scratch: &mut CastScratch,
     ) {
         let sim = &self.race.core.sim;
         for placement in self.shadow_placements(drawn) {
@@ -833,7 +834,7 @@ impl Field {
             if fitted(slot) {
                 sim.cast_hull(cast.hull, cast.model, cast.axis, &placement, out, scratch);
             } else {
-                hull_triangles_with(&cast, out, scratch);
+                hull_triangles_with(&cast, out, &mut scratch.hull);
             }
         }
     }

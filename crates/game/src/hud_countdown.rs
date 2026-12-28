@@ -12,7 +12,7 @@ use oag_mesh::mesh::{GpuVertex, Model};
 use oag_mesh::tex_anims::TexAnims;
 use oag_mesh_render::mesh_render::{
     Anisotropy, BuildOptions, Built, DEPTH_FORMAT, NodeAnims, ShadowReceiver, UNIFORMS_SIZE, build,
-    draw_cutout_then_transparent, write_uniforms_raw,
+    draw_model, write_uniforms_raw,
 };
 
 use oag_hud::start_countdown::place::{self, Anchor};
@@ -180,6 +180,9 @@ impl Countdown {
         widget: &oag_hud::Model,
         pass: CountdownPass,
     ) -> anyhow::Result<Self> {
+        // In a scope, so the pipelines are recorded and compiled ahead of the race in the menus.
+        let scope = oag_mesh_render::mesh_render::BuildCacheScope::open();
+        scope.draws_to_window();
         let built = build(
             device,
             queue,
@@ -354,20 +357,13 @@ impl Countdown {
             }]
         };
 
-        // Walking all three lists, in the same order `capture.rs` does, so a future
-        // asset that *does* author an opaque batch draws correctly rather
-        // than silently through the wrong pipeline.
-        pass.set_pipeline(&self.built.pipeline);
-        for draw in &self.model.draws {
-            pass.set_bind_group(1, bind(draw), &[]);
-            cursor.draw(&mut pass, &draw.range);
-        }
-        draw_cutout_then_transparent(
+        // Walking all three lists, so a future asset that *does* author an opaque batch
+        // draws correctly rather than silently through the wrong pipeline.
+        draw_model(
             &mut pass,
             &mut cursor,
             &self.model,
-            self.built.cutout_set(),
-            self.built.transparent_set(),
+            self.built.pipelines(),
             bind,
         );
     }

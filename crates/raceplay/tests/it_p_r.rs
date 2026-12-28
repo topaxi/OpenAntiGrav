@@ -59,6 +59,7 @@ mod race_layering_ground_truth;
 mod race_load_read_memo_ground_truth;
 mod race_voices_2048_ground_truth;
 mod ram_ground_truth;
+mod rear_markers_ground_truth;
 mod rebalance_ground_truth;
 mod recommit_board;
 mod reflection_resolution_ground_truth;

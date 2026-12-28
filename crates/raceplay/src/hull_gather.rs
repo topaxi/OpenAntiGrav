@@ -31,7 +31,7 @@ pub struct HullGather {
 /// the cache has let go of, refilled as the next one.
 #[derive(Debug, Default)]
 pub struct GatherScratch {
-    hull: oag_mesh::craft_shadow::HullScratch,
+    hull: crate::craft_shadow::CastScratch,
     spare: Option<HullGather>,
 }
 
@@ -68,7 +68,8 @@ impl HullGather {
         slots.clear();
         vertices.clear();
         if hulls.iter().any(Option::is_some) {
-            let placements = race.core.sim.shadow_placements_of(
+            let placements = race.core.sim.hull_placements_of(
+                axis,
                 |slot| race.view.ship_tick_body(&race.core, slot),
                 |slot| race.view.wreck_gone(slot),
             );
@@ -103,7 +104,11 @@ impl HullGather {
         if !hulls.iter().any(Option::is_some) {
             return Vec::new();
         }
-        let placements = race.shadow_placements();
+        let placements = race.core.sim.hull_placements_of(
+            axis,
+            |slot| race.view.body_between(&race.core, slot),
+            |slot| race.view.wreck_gone(slot),
+        );
         let mut vertices = Vec::new();
         project(
             race,
@@ -114,7 +119,7 @@ impl HullGather {
             Gathered {
                 vertices: &mut vertices,
                 slots: &mut Vec::new(),
-                scratch: &mut oag_mesh::craft_shadow::HullScratch::default(),
+                scratch: &mut crate::craft_shadow::CastScratch::default(),
             },
         );
         vertices
@@ -187,7 +192,7 @@ fn lerp(a: &GpuVertex, b: &GpuVertex, alpha: f32) -> GpuVertex {
 struct Gathered<'a> {
     vertices: &'a mut Vec<GpuVertex>,
     slots: &'a mut Vec<(usize, Range<usize>)>,
-    scratch: &'a mut oag_mesh::craft_shadow::HullScratch,
+    scratch: &'a mut crate::craft_shadow::CastScratch,
 }
 
 /// Projects each placed craft's authored hull onto the surface under it, with the

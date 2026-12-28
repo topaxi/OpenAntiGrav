@@ -101,6 +101,7 @@ lacks setting:display.ghost_ship_visible no ghosts are recorded yet
 lacks setting:display.monitor fixed hardware: no display or graphics settings
 lacks setting:display.multiplayer_tags no network
 lacks setting:display.pause_on_focus_loss fixed hardware: no display or graphics settings
+lacks setting:display.rear_markers not ported yet
 lacks setting:display.vsync fixed hardware: no display or graphics settings
 lacks setting:display.window_mode fixed hardware: no display or graphics settings
 lacks setting:display.window_size fixed hardware: no display or graphics settings

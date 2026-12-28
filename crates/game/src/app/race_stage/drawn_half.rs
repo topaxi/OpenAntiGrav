@@ -97,7 +97,7 @@ pub(crate) fn arm(race: &mut race::Race, arm: &Arm<'_>) -> oag_replay::Header {
         }
     }
     race.set_ghost_visible(settings.display.ghost_ship_shown(title));
-    race.set_player_tags(settings.display.multiplayer_tags_shown(title));
+    race.set_tags(settings.display.tag_settings(title));
     crate::split_screen::name_first_seat(race, &settings.player, &title.profile);
     let replay_header = super::ghost::header_for(result_key, team, seed, launch.to_table());
     super::ghost::arm(

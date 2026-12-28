@@ -117,6 +117,19 @@ separate boots and agreed. Confidence 95 for a row with a live start, 85 for a
 row read off the disc alone: the mechanism (title, then `Reversed`, then file)
 is measured on five entries covering both orders.
 
+### What differs between the forward and the reversed file
+
+Compared on 2026-12-27, Pulse PSP EU: the triangles of each circuit's `track.vex` against its
+`track_reversed.vex`, matched by position. The reversed file is a whole second model, not a flag:
+
+- **The road itself differs on four circuits**: Basilico (`01`), Metropia (`02`), Vertica (`06`) and
+  The Amphiseum (`09`). Confidence 90.
+- **On the others the road is the same** and only what a direction needs changes: arrows, the start and signs.
+  Fort Gale (`14`) also has an extra framed group of pieces in the reversed file. Confidence 85.
+- **Laser fences** (`Lazerfence_ADD_GLOW.tga`) stand at the junctions, a different one in each file.
+  That a fence closes the arm this direction does not race is read from where they stand, not from
+  code. Confidence 65.
+
 ### Not every circuit has the zone pair, and the entry says which do
 
 `availableInZone="true"` above is **load-correctness, not menu decoration**: a

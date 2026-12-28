@@ -246,12 +246,12 @@ impl super::super::Scene {
         // falling back to a blob: a tier that silently becomes another tier is
         // how a missing feature stops being noticed. See
         // `oag_mesh::craft_shadow::hull_triangles`, and
-        // `oag_pulse::shadow::WORLD_AXIS` for the direction.
+        // `Self::hull_axis` for the direction.
         if shadows == oag_display::display::Shadows::Original {
             // The quads are not drawn at all: the two tiers are alternatives,
             // not layers.
-            let axis = Vec3::from_array(oag_pulse::shadow::WORLD_AXIS);
-            into.cached = self.original_hulls(race, axis, &mut into.hulls);
+            into.cached =
+                self.original_hulls(race, hull_axis(self.ship_shadow_axis), &mut into.hulls);
             return;
         }
         if shadows == oag_display::display::Shadows::Blob {
@@ -783,7 +783,11 @@ impl super::super::Scene {
     pub(crate) fn mapped_fit_for(&self, race: &Race, slot: usize) -> oag_render::shadow::map::Fit {
         mapped_fit(
             race.view.ship_model_matrix_of(&race.core, slot),
-            mapped_light(&self.light, race.scenery_fx().sun(self.anim_clock.get())),
+            mapped_light(
+                &self.light,
+                race.scenery_fx().sun(self.anim_clock.get()),
+                self.ship_shadow_axis,
+            ),
             self.shadow_resolution.depth_size(),
         )
     }
@@ -796,7 +800,11 @@ impl super::super::Scene {
     ) -> oag_render::shadow::map::Fit {
         mapped_far_fit(
             race.view.ship_model_matrix_of(&race.core, slot),
-            mapped_light(&self.light, race.scenery_fx().sun(self.anim_clock.get())),
+            mapped_light(
+                &self.light,
+                race.scenery_fx().sun(self.anim_clock.get()),
+                self.ship_shadow_axis,
+            ),
             self.shadow_resolution.depth_size(),
         )
     }
@@ -987,7 +995,7 @@ fn mapped_fit(
 /// **A track file's own sun first**, when it authors one that casts
 /// (ADR-0076, `SceneryFx::sun`). Then **the circuit's own sun where there is one**, which on Wipeout HD there is;
 /// **the direction that title's own shadows are cast along** where there is
-/// not, which on Pulse is `oag_pulse::shadow::WORLD_AXIS` - so switching
+/// not ([`hull_axis`]) - so switching
 /// between `original` and `mapped` changes what is shadowed and not where the
 /// light is.
 ///
@@ -996,7 +1004,11 @@ fn mapped_fit(
 /// it, where the craft itself hides it. That is what the first capture of this
 /// tier showed - a frame with shadows on the scenery and nothing under the
 /// ship.
-fn mapped_light(light: &oag_mesh_render::mesh_render::Light, track_sun: Option<[f32; 3]>) -> Vec3 {
+fn mapped_light(
+    light: &oag_mesh_render::mesh_render::Light,
+    track_sun: Option<[f32; 3]>,
+    ship_axis: Option<[f32; 3]>,
+) -> Vec3 {
     if let Some(sun) = track_sun {
         return Vec3::from_array(sun);
     }
@@ -1005,7 +1017,15 @@ fn mapped_light(light: &oag_mesh_render::mesh_render::Light, track_sun: Option<[
     }
     // The axis points *along* the shadow; the fit wants the direction towards
     // the light.
-    -Vec3::from_array(oag_pulse::shadow::WORLD_AXIS)
+    -hull_axis(ship_axis)
+}
+
+/// The direction the craft's authored hulls are thrown: away from the light the circuit's
+/// `ship_axis` names ([`crate::shadow::Assets::ship_axis`]), else Pulse's and Pure's constant.
+fn hull_axis(ship_axis: Option<[f32; 3]>) -> Vec3 {
+    ship_axis.map_or(Vec3::from_array(oag_pulse::shadow::WORLD_AXIS), |towards| {
+        -Vec3::from_array(towards)
+    })
 }
 
 /// The far layer's fit: [`mapped_fit`]'s lead and snap, at the far layer's
@@ -1326,9 +1346,12 @@ mod tests {
     fn a_track_files_sun_points_the_mapped_light() {
         let stand_in = oag_mesh_render::mesh_render::Light::stand_in();
         let sun = [0.6, 0.8, 0.0];
-        assert_eq!(mapped_light(&stand_in, Some(sun)), Vec3::from_array(sun));
         assert_eq!(
-            mapped_light(&stand_in, None),
+            mapped_light(&stand_in, Some(sun), None),
+            Vec3::from_array(sun)
+        );
+        assert_eq!(
+            mapped_light(&stand_in, None, None),
             -Vec3::from_array(oag_pulse::shadow::WORLD_AXIS)
         );
     }
