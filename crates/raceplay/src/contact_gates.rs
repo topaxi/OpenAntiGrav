@@ -160,6 +160,10 @@ impl Race {
         }
         #[cfg(not(feature = "view"))]
         {
+            #[cfg(feature = "camera")]
+            if draw {
+                self.shake_on_hits(hits);
+            }
             if draw && self.draws() {
                 self.fx
                     .weapons

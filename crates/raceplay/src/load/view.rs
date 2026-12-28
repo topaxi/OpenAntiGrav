@@ -856,7 +856,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .looks
             .circuit_weather
             .applies(archives.layout.platform);
-
     seams.mark(Seam::Effects, &report);
     effect_library::load(
         effect_library::Sources {
@@ -1096,14 +1095,14 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
 
     seams.mark(Seam::Flyby, &report);
     let cockpit_hit_noise =
-        weapon_models::load_cockpit_hit(craft_of(&mut craft, &mut archives), wm, &mut report);
+        crate::cockpit_hit::load_noise(craft_of(&mut craft, &mut archives), title, &mut report);
     let destroy_stations = super::destroy_camera::stations(
         circuit_fx,
         &title.destroyed.value.camera,
         &track_blob,
         &mut report,
     );
-    let intro_camera = intro::read(&mut archives, &track, options, pre_race, &mut report);
+    let intro_camera = intro::read(&mut archives, &track, options.mode, pre_race, &mut report);
     let intro_voice = intro::read_voice(&mut archives, title, &track, pre_race, &mut report);
 
     seams.mark(Seam::Finish, &report);

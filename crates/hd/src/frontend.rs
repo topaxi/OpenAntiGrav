@@ -365,6 +365,7 @@ pub const BOOT: &oag_title::BootProfile = &oag_title::BootProfile {
     menu_backdrop: None,
     menu_scene: false,
     picker_backdrop_parent: None,
+    storage_warning: None,
     picker_from_loaded_faces: true,
     fallback_globals: &[],
     // Its skins are baked per archive: no template block to overwrite from.

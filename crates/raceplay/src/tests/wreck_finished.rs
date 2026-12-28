@@ -40,7 +40,7 @@ fn a_race_ready_for_a_wreck(mode: Mode) -> Race {
     let effect = oag_fx::psys::Effect::parse(&blob, oag_fx::psys::ColourScale::Full)
         .expect("the hand-laid effect parses");
     race.view.handles.insert(Trigger::WreckExplosion, effect);
-    race.view.destroy_camera = crate::destroy_camera::DestroyCamera::new(
+    race.view.rig.destroy = crate::destroy_camera::DestroyCamera::new(
         vec![oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
@@ -150,7 +150,11 @@ fn the_director_takes_over_from_the_destroy_camera_after_a_single_race_wreck() {
         eye: Vec3::new(400.0, 30.0, 0.0),
         aim: Vec3::new(10.0, 0.0, 0.0),
     };
-    race.view.finish_camera = Some(FinishCamera::new(vec![station], 0.4, SPECTATOR_SEED));
+    race.view.rig.director = Some(Box::new(FinishCamera::new(
+        vec![station],
+        0.4,
+        SPECTATOR_SEED,
+    )));
     for _ in 0..WRECK_HANDOFF_TICKS - 1 {
         race.tick_finished();
     }
@@ -200,7 +204,7 @@ fn the_eliminators_wait_holds_the_destroy_camera_through_the_explosion() {
     let effect = oag_fx::psys::Effect::parse(&blob, oag_fx::psys::ColourScale::Full)
         .expect("the hand-laid effect parses");
     race.view.handles.insert(Trigger::WreckExplosion, effect);
-    race.view.destroy_camera = crate::destroy_camera::DestroyCamera::new(
+    race.view.rig.destroy = crate::destroy_camera::DestroyCamera::new(
         vec![oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
@@ -299,22 +303,23 @@ fn a_station_camera_is_masked_by_the_section_of_the_craft_it_draws() {
         "the wreck's own section"
     );
     // The director draws whichever craft it was handed: a live opponent after a cut.
-    race.view.finish_camera = Some(crate::finish_camera::FinishCamera::new(
+    race.view.rig.director = Some(Box::new(crate::finish_camera::FinishCamera::new(
         vec![oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         }],
         0.4,
         crate::finish_camera::SPECTATOR_SEED,
-    ));
+    )));
     for _ in 0..crate::finish_camera::WRECK_HANDOFF_TICKS + 2 {
         race.tick_finished();
     }
     let slot = race
         .view
-        .finish_camera
+        .rig
+        .director
         .as_ref()
-        .and_then(crate::finish_camera::FinishCamera::drawn_slot)
+        .and_then(|d| d.drawn_slot())
         .expect("the director has started");
     assert_eq!(
         race.view.station_camera_section(&race.core),
@@ -329,14 +334,14 @@ fn a_station_camera_is_masked_by_the_section_of_the_craft_it_draws() {
 fn the_director_starts_240_ticks_after_the_wreck_call() {
     use crate::finish_camera::{FinishCamera, SPECTATOR_SEED};
     let mut race = a_race_ready_for_a_wreck(Mode::SingleRace);
-    race.view.finish_camera = Some(FinishCamera::new(
+    race.view.rig.director = Some(Box::new(FinishCamera::new(
         vec![oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         }],
         0.4,
         SPECTATOR_SEED,
-    ));
+    )));
     race.core.sim.force_destroy(0);
     let called = race.core.sim.world.tick;
     for _ in 0..600 {
@@ -359,14 +364,14 @@ fn the_director_starts_240_ticks_after_the_wreck_call() {
 #[test]
 fn photo_mode_over_the_directors_camera_is_not_masked_by_the_directors_station() {
     let mut race = a_race_the_wreck_ended();
-    race.view.finish_camera = Some(crate::finish_camera::FinishCamera::new(
+    race.view.rig.director = Some(Box::new(crate::finish_camera::FinishCamera::new(
         vec![oag_mesh::camera::destroy::Station {
             eye: Vec3::new(400.0, 30.0, 0.0),
             aim: Vec3::new(10.0, 0.0, 0.0),
         }],
         0.4,
         crate::finish_camera::SPECTATOR_SEED,
-    ));
+    )));
     for _ in 0..crate::finish_camera::WRECK_HANDOFF_TICKS + 2 {
         race.tick_finished();
     }

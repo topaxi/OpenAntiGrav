@@ -1114,17 +1114,19 @@ impl RaceView {
     #[must_use]
     pub fn camera_cuts(&self, core: &SimRace) -> u32 {
         let spectator = self
-            .finish_camera
-            .as_ref()
+            .rig
+            .director
+            .as_deref()
             .map_or(0, finish_camera::FinishCamera::cuts);
         let intro = self
+            .rig
             .intro
             .as_ref()
             .map_or(0, intro_camera::IntroCamera::cuts);
         let photo = self.photo.as_ref().map_or(0, photo::Photo::cuts);
         core.sim
             .placements_of(0)
-            .wrapping_add(self.destroy_camera.cuts)
+            .wrapping_add(self.rig.destroy.cuts)
             .wrapping_add(spectator)
             .wrapping_add(intro)
             .wrapping_add(photo)

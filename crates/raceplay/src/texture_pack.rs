@@ -40,6 +40,8 @@ impl std::fmt::Debug for Finder {
 /// serial the pack's `[games]` names; another platform is the [`Finder`]'s to leave out, and
 /// another serial draws the disc's own textures. Asked for and not usable is an absence in
 /// the report.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub fn engage(
     finder: Option<&Finder>,
     title: &Title,

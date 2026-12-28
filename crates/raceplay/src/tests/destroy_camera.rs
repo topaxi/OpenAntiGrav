@@ -17,7 +17,7 @@ fn station() -> Station {
 
 fn with_a_station() -> Race {
     let mut race = race_with_a_grid();
-    race.view.destroy_camera = DestroyCamera::new(vec![station()], 0.4);
+    race.view.rig.destroy = DestroyCamera::new(vec![station()], 0.4);
     race
 }
 

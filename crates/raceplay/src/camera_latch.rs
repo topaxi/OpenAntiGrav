@@ -5,7 +5,7 @@
 //! it through a rewind, a replay seek and a network correction. It needs only the stations'
 //! aim points, so a build that draws with its own renderer can latch without the `view` half.
 
-#![cfg_attr(not(feature = "view"), allow(dead_code))]
+#![cfg_attr(not(feature = "camera"), allow(dead_code))]
 
 use std::num::NonZeroU8;
 

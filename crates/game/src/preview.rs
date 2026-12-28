@@ -544,8 +544,14 @@ impl Preview {
         })
     }
 
-    /// Gives a craft its extra pass, where its model authors one: the glass and the gloss the
-    /// original's `Team Selection` draws over it ([`hull_shine`]). Built for the format this
+    /// Whether [`Self::with_hull_shine`] found an extra pass to draw.
+    #[must_use]
+    pub fn draws_shine(&self) -> bool {
+        self.shine.is_some()
+    }
+
+    /// Gives a model its extra pass, where it authors one: the glass and gloss the original's
+    /// `Team Selection` draws over a craft, or a medal cup's flash ([`hull_shine`]). Built for the format this
     /// preview was. With `steps`, the craft is drawn in the original's order into those depth
     /// steps ([`stepped_hull`]).
     ///

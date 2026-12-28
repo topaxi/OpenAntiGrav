@@ -14,6 +14,8 @@ use super::*;
 ///
 /// A missing or unparsable file leaves `stats` as it was and says why in `report`: a Zone race
 /// that cannot read the file is a race on the team's cameras, not one that fails to load.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn overlay(
     stats: oag_tables::handling::Stats,
     craft_title: &oag_title::Title,

@@ -972,7 +972,7 @@ fn fields_of(text: &str) -> Vec<(String, String)> {
 /// The fields a blurred shot may leave other than it found them: the camera side, which the shot
 /// repositions on the race it ends at (`Race::photo_repose`), and the reticle that follows it.
 /// Every other field of the view is a particle, effect or configuration, and holds.
-const MOVED_BY_THE_SHOT: [&str; 4] = ["rig.chase", "poses", "destroy_camera", "sight"];
+const MOVED_BY_THE_SHOT: [&str; 4] = ["rig.chase", "poses", "rig.destroy", "sight"];
 
 /// Fails if a blurred shot leaves any field of the view but the camera's other than it found it,
 /// with a handle into the stage held in `projectile_flare` as the case that crosses the ticks the

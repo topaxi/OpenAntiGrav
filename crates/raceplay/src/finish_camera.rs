@@ -33,6 +33,7 @@
 //!   view; the sign of that draw was read, not seen.
 
 use super::*;
+use oag_core::Rng;
 
 use oag_mesh::camera::craft_view;
 use oag_mesh::camera::destroy::{self, Destroy, Station};
@@ -204,7 +205,20 @@ impl FinishCamera {
         }
     }
 
+    /// The director of a race on `stations`, `None` with none, or on a title whose destroy
+    /// camera reads its stations without `circuit_effects`: the end-of-race spectator is
+    /// Pulse's.
+    pub(crate) fn for_title(
+        stations: &[Station],
+        smoothing: f32,
+        law: &oag_title::destroyed::DestroyCamera,
+    ) -> Option<Box<Self>> {
+        (!stations.is_empty() && !law.stations_without_circuit_effects)
+            .then(|| Box::new(Self::new(stations.to_vec(), smoothing, SPECTATOR_SEED)))
+    }
+
     /// The same director on a stream seeded from `seed`, so each race cuts differently.
+    #[cfg(feature = "view")]
     pub(super) fn reseed(&mut self, seed: u64) {
         self.rng = Rng::new(seed ^ SPECTATOR_SEED);
     }
@@ -544,6 +558,7 @@ impl RaceSim {
     }
 }
 
+#[cfg(feature = "view")]
 impl Race {
     /// A d-pad press on `Race End Photo`: up and down step the spectator camera's mode, left
     /// and right the craft it watches (see [`FinishCamera::cycle`]). Only after a line finish,
@@ -560,7 +575,7 @@ impl Race {
         }
         let slots = usize::from(self.core.sim.world.ship_count);
         let live = self.core.sim.spectator_subjects();
-        let Some(director) = self.view.finish_camera.as_mut() else {
+        let Some(director) = self.view.rig.director.as_deref_mut() else {
             return false;
         };
         match button {
@@ -576,9 +591,10 @@ impl Race {
     #[must_use]
     pub fn spectator_mode(&self) -> Option<ViewMode> {
         self.view
-            .finish_camera
+            .rig
+            .director
             .as_ref()
-            .and_then(FinishCamera::mode)
+            .and_then(|director| director.mode())
     }
 }
 
@@ -586,19 +602,25 @@ mod photo_controls;
 #[cfg(test)]
 mod tests;
 
-#[cfg(feature = "view")]
-impl RaceView {
-    /// Steps the post-race camera one tick and imposes its pose, once the player's craft
-    /// has crossed the line and the world is running on behind the panels.
+impl FinishCamera {
+    /// Steps the post-race camera one tick and imposes its pose in `imposed_pose`, once the
+    /// player's craft has crossed the line and the world is running on behind the panels.
+    /// `destroyed` is the destroy camera where it has the picture.
     ///
-    /// An attract demo's director runs from the first tick, on the player's craft, with no
-    /// finish to wait for ([`Race::fly_as_demo`]).
-    pub(super) fn advance_finish_camera(&mut self, core: &SimRace) {
-        if self.spectates_from_start {
-            self.step_director(core, START_TICKS, None);
+    /// With `from_start` (an attract demo, [`Race::fly_as_demo`]) the director runs from the
+    /// first tick, on the player's craft, with no finish to wait for.
+    pub(crate) fn advance(
+        &mut self,
+        core: &SimRace,
+        destroyed: Option<Destroy>,
+        from_start: bool,
+        imposed_pose: &mut Option<CameraOverride>,
+    ) {
+        if from_start {
+            self.drive(core, START_TICKS, None, imposed_pose);
             return;
         }
-        if self.finish_camera.is_none() || !core.runs_on_after_the_end() {
+        if !core.runs_on_after_the_end() {
             return;
         }
         let player = core.player_slot();
@@ -612,7 +634,7 @@ impl RaceView {
             },
         };
         let wreck = (core.sim.world.ships[player].standing.finish_tick.is_none())
-            .then(|| self.destroy_camera_now().copied())
+            .then_some(destroyed)
             .flatten()
             .map(|destroyed| {
                 let body = &core.sim.world.ships[player].physics.body;
@@ -632,21 +654,25 @@ impl RaceView {
             .tick
             .saturating_sub(finish)
             .saturating_sub(delay);
-        self.step_director(core, since, wreck);
+        self.drive(core, since, wreck, imposed_pose);
     }
 
-    /// One tick of the director, `since` ticks into its life, imposing its pose.
-    fn step_director(&mut self, core: &SimRace, since: u64, wreck: Option<Wreck>) {
-        let player = core.player_slot();
-        let live = core.sim.spectator_subjects();
-        let Some(director) = self.finish_camera.as_mut() else {
-            return;
-        };
-        if self.camera_override.is_some() && !director.imposed {
+    /// One tick of the director, `since` ticks into its life. A pose someone else imposed
+    /// stays.
+    fn drive(
+        &mut self,
+        core: &SimRace,
+        since: u64,
+        wreck: Option<Wreck>,
+        imposed_pose: &mut Option<CameraOverride>,
+    ) {
+        if imposed_pose.is_some() && !self.imposed {
             return;
         }
-        let pose = director.step(since, &live, player, wreck);
-        director.imposed = pose.is_some();
-        self.camera_override = pose;
+        let player = core.player_slot();
+        let live = core.sim.spectator_subjects();
+        let pose = self.step(since, &live, player, wreck);
+        self.imposed = pose.is_some();
+        *imposed_pose = pose;
     }
 }

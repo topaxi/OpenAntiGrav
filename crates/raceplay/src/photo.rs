@@ -1016,9 +1016,10 @@ impl Race {
         }
         let track = self
             .view
-            .finish_camera
+            .rig
+            .director
             .as_ref()
-            .is_some_and(finish_camera::FinishCamera::has_nodes);
+            .is_some_and(|director| director.has_nodes());
         let restore = self.view.camera_override;
         let subject = self.core.player_slot();
         // The first frame is the one the pause left: the lens it opens on is the camera on
