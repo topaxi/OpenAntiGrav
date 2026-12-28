@@ -22,8 +22,9 @@ Where the adapter says a transient attachment saves memory
 A view's flares, wakes and borrowed boost zoom draw into the resolved target. Under MSAA
 a split has no resolved picture until its last view, and that resolve covers the whole
 target, so with a multisampled split all views draw these after the last one, in view
-order (`Scene::draw_split_effects`). Depth is loaded across the views, so each still
-reads its own. MSAA off keeps them behind each view's pass.
+order (`Scene::draw_split_effects`). The wakes and flares then read the depth target
+after every view has drawn: a later view loads it instead of clearing it, and every view
+stores it (on a tile GPU too), so view 1's occlusion is still its own. MSAA off keeps them behind each view's pass.
 
 Without this, on main, every view but the last lost them at 4x, and with them drawn per
 view under one resolve the zoom's history, which the first view fills for all of them,
@@ -31,11 +32,27 @@ read an unresolved picture and darkened the last view.
 
 Measured on the workstation at tick 600, per view against main: at MSAA off no differing
 pixel (Pulse, HD/Fury and 2048, 2 and 4 views). At 4x, Pulse (boost zoom on) and 2048
-change in every view but the last, which is identical to main. HD/Fury shows no
-difference at that tick, so its flares and wakes in a split are not exercised here. The
+change in every view but the last, which is identical to main. HD/Fury places no
+wake and no flare in either view at ticks 600, 900 and 1300, so none of its effects are
+exercised here. The
 five recording paths (`OAG_SPLIT_RECORDING`) give one picture for a four-view Pulse race.
 `split_screen_ground_truth::every_view_of_a_multisampled_split_keeps_its_boost_zoom`
 holds it.
+
+What reaches the frame target between two views, read from the frame plan
+(`frame_plan::plan_split`) and each pass it lists:
+
+| Pass of a split view | Frame target | With MSAA |
+| --- | --- | --- |
+| Shadow maps, advert cards, behind-the-glass or mirror, probe blend | own targets | unaffected |
+| Portal (big screen) | own target, ahead of the views | unaffected |
+| Scene pass, mod fragment shaders and engine textures in it | attaches it | loads; the last view resolves |
+| Wakes, lens flare, sun flare | writes, some read it | after the last view |
+| Borrowed boost zoom (`graphics.boost_zoom`) | reads and writes | after the last view |
+| Motion blur, any level | told off per view | runs over all views after the last |
+
+Post chains, bloom, photo controls (not in a split's plan) and the stereo output come
+after the views. A split draws no HD boost zoom at all (`Scene::run_split_post`).
 
 ## A Mali-G78 draws a pass that stores and resolves as black
 

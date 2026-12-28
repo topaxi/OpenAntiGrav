@@ -255,11 +255,6 @@ fn four_views_survive_a_multisample_resolve() {
     distinct_views("four, msaa", &four, &quads);
 }
 
-/// FSR 3.1 over a split resolves each view from its own rectangle of the scene: two views at
-/// half scale, presented, each a picture of its own and the gap between them cleared. A chain
-/// that read its view from the target's corner instead (no input offset) would draw the top
-/// view twice. The rectangles are the scene's (480 x 272, the layout's 2 pixel gap) mapped onto
-/// the presented frame, the gap with them.
 /// Only the last view of a multisampled split resolves, over the whole target, so what a
 /// view draws after its own pass (the borrowed boost zoom here) has to wait for it. Both
 /// craft are boosting at this seed and tick.
@@ -307,6 +302,11 @@ fn every_view_of_a_multisampled_split_keeps_its_boost_zoom() {
     }
 }
 
+/// FSR 3.1 over a split resolves each view from its own rectangle of the scene: two views at
+/// half scale, presented, each a picture of its own and the gap between them cleared. A chain
+/// that read its view from the target's corner instead (no input offset) would draw the top
+/// view twice. The rectangles are the scene's (480 x 272, the layout's 2 pixel gap) mapped onto
+/// the presented frame, the gap with them.
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd and a GPU adapter"]
 fn fsr3_resolves_each_view_from_its_own_rectangle() {

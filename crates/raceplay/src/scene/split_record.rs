@@ -473,6 +473,10 @@ impl Scene {
     /// them. Under MSAA only the last view resolves, and that resolve covers the whole
     /// target: anything drawn into it earlier is lost, and the zoom's history, which the
     /// first view fills, would read a picture that is not there yet.
+    ///
+    /// The flares and wakes read the depth target after every view has drawn: a later view
+    /// loads it, never clears it, and every view stores it (a tile GPU included), so each
+    /// view's own depth is still there.
     pub(super) fn draw_split_effects(
         &self,
         gpu: Gpu<'_>,
