@@ -60,6 +60,8 @@ pub(crate) struct World {
 pub(crate) struct Over<'a> {
     pub(crate) pages: Option<&'a mut menu_gpu::Pages>,
     pub(crate) ship: Option<&'a mut ship::Ship>,
+    /// A model over the pages and the race behind them, in screen space.
+    pub(crate) cup: Option<&'a mut ship::Ship>,
 }
 
 pub(crate) struct Seen {
@@ -287,7 +289,11 @@ impl World {
         slider: f32,
         over: Over<'_>,
     ) {
-        let Over { mut pages, ship } = over;
+        let Over {
+            mut pages,
+            ship,
+            mut cup,
+        } = over;
         let Picture {
             view,
             fov,
@@ -407,6 +413,9 @@ impl World {
                     && let Some(pages) = &mut pages
                 {
                     pages.draw(screen);
+                }
+                if let Some(cup) = &mut cup {
+                    cup.draw(screen);
                 }
             });
             recorded = (!self.twice).then_some(span);

@@ -34,6 +34,11 @@ pub(crate) struct Filing {
 }
 
 impl Filing {
+    /// The speed class the race was flown at.
+    pub(crate) fn class(&self) -> &str {
+        &self.class
+    }
+
     /// Whether the race is a campaign cell's, so its end screens have `EndRace Rewards`.
     pub(crate) fn campaign(&self) -> bool {
         self.cell.is_some()

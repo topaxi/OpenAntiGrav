@@ -168,6 +168,7 @@ pub struct Front {
     campaign: Option<Box<CampaignPages>>,
     /// The ship turning on `Team Selection`.
     craft: Option<Box<craft::CraftPages>>,
+    cup: Option<Box<craft::Cup>>,
     /// The campaign opens on the next frame, its wait on the page already.
     opening: bool,
     /// A confirmed cell whose `Team Selection` opens on the next frame, its wait on the page.
@@ -332,6 +333,7 @@ impl Front {
             screen: Screen::default(),
             campaign: None,
             craft: None,
+            cup: None,
             opening: false,
             resume_campaign: None,
             choosing: None,
@@ -469,7 +471,13 @@ impl Front {
             .title()
             .pause_menu
             .and_then(|table| self.pause_screens.for_mode(table, mode));
-        let (pause, taken) = Pause::open(menu, &mut self.settings.options, view, now, self.offer.title());
+        let (pause, taken) = Pause::open(
+            menu,
+            &mut self.settings.options,
+            view,
+            now,
+            self.offer.title(),
+        );
         if taken {
             self.keep_view_row();
         }

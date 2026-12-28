@@ -17,6 +17,9 @@ pub struct Ship {
     /// How far the page's grid reaches of the screen's width and height.
     fit: (f32, f32),
     from: u64,
+    /// Drawn over a finished race: the model's own depth, squashed to the nearest slice of the
+    /// buffer, which the race's is behind.
+    over: bool,
 }
 
 impl Ship {
@@ -47,7 +50,30 @@ impl Ship {
             place,
             fit: (grid.0 * fit.scale / 400.0, grid.1 * fit.scale / 240.0),
             from: now(),
+            over: false,
         })
+    }
+
+    /// The converted model of a results page's cup, its textures held at their edge and drawn
+    /// over the race.
+    pub fn cup(
+        pack_name: &str,
+        view_projection: Mat4,
+        place: Mat4,
+        grid: (f32, f32),
+    ) -> Result<Self, String> {
+        let mut ship = Self::read(pack_name, view_projection, place, grid)?;
+        ship.scene.clamp_textures();
+        ship.over = true;
+        Ok(ship)
+    }
+
+    /// Where the model stands and how far it has drawn in, set by the caller each frame in
+    /// place of its own clock.
+    pub fn pose(&mut self, view_projection: Mat4, place: Mat4, seconds: f32) {
+        self.view_projection = view_projection;
+        self.place = place;
+        self.from = now() - (f64::from(seconds) * f64::from(ctru_sys::SYSCLOCK_ARM11)) as u64;
     }
 
     /// Over the page just drawn into an eye.
@@ -56,6 +82,7 @@ impl Ship {
         self.scene.animate(seconds as f32);
         let (wide, tall) = self.fit;
         let view = self.view_projection * self.place;
+        let (scale, shift) = if self.over { (0.01, -0.99) } else { (1.0, 0.0) };
         // The camera's clip space (y up, depth 0 to 1) as the PICA200 takes it: the screen
         // turned a quarter, depth -1 near and 0 far.
         let rows = |part: Mat4| {
@@ -63,7 +90,7 @@ impl Ship {
             [
                 (y * tall).to_array(),
                 (-x * wide).to_array(),
-                (z - w).to_array(),
+                ((z - w) * scale + w * shift).to_array(),
                 w.to_array(),
             ]
         };

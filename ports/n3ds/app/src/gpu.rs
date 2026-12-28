@@ -131,6 +131,13 @@ impl Texture {
         unsafe { c3d::C3D_TexSetWrap(&mut *self.0, ctru_sys::GPU_REPEAT, ctru_sys::GPU_REPEAT) };
     }
 
+    /// Holds the picture's edge where texture coordinates run past it, in place of repeating it.
+    pub fn clamp(&mut self) {
+        let edge = ctru_sys::GPU_CLAMP_TO_EDGE;
+        // SAFETY: a setting of an initialised texture.
+        unsafe { c3d::C3D_TexSetWrap(&mut *self.0, edge, edge) };
+    }
+
     /// In linear memory, or with `vram` in video memory; `None` when it does not fit there.
     pub fn new(source: &pack::PicaTexture<'_>, vram: bool) -> Option<Self> {
         let format = match source.format {

@@ -464,9 +464,12 @@ fn main() -> Result<()> {
         }
         // A race of Pure's ends on pages of its own, which the console reads as it starts.
         if let Some(source) = &worded.pure_pages {
-            source
+            let pages = source
                 .read(image, title, &worded.strings)
                 .map_err(|e| anyhow!("the disc's results pages: {e}"))?;
+            for (name, entry) in pages.cup_entries() {
+                crafts.insert(name, (entry, None));
+            }
         }
     }
     // The RACE page's locks read on the console what they read here.
@@ -661,7 +664,13 @@ fn main() -> Result<()> {
     }
     // A Cannon round's model, for a title whose round flies as one.
     if let Some(entry) = models.cannon {
-        pack(out, image, entry, PathBuf::from("weapon-cannon.pack"), &["--weapon"])?;
+        pack(
+            out,
+            image,
+            entry,
+            PathBuf::from("weapon-cannon.pack"),
+            &["--weapon"],
+        )?;
     }
 
     // The blasts' and the shields' models, each left out where the disc has none.

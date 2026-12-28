@@ -12,11 +12,19 @@ use oag_raceplay::front::{Offer, Pick};
 use oag_ui::frontend::Draw;
 use oag_ui_screens::endrace::pure::next_circuit;
 
+use crate::ship::Ship;
 use crate::{machine, menu_gpu, ms, now};
 
 pub enum Finished {
     Table(Board),
-    Pure(Box<Pages>),
+    Pure(Box<Pages>, Option<Box<CupModel>>),
+}
+
+/// The converted model of the cup a page of Pure's shows.
+pub struct CupModel {
+    entry: String,
+    /// `None` when its files did not read.
+    ship: Option<Ship>,
 }
 
 /// Pure's pages off the disc, read as the program starts its first race and kept, so that no
@@ -55,7 +63,10 @@ pub fn has(shell: Option<&Shell>, pages: Option<&Rc<Loaded>>) -> bool {
 impl Finished {
     pub fn of(field: &Field, shell: &Shell, pages: Option<&Rc<Loaded>>) -> Self {
         match pages {
-            Some(loaded) => Self::Pure(Box::new(Pages::of(field, loaded.clone(), &shell.strings))),
+            Some(loaded) => Self::Pure(
+                Box::new(Pages::of(field, loaded.clone(), &shell.strings)),
+                None,
+            ),
             None => Self::Table(Board::of(field)),
         }
     }
@@ -70,11 +81,47 @@ impl Finished {
     ) -> Chosen {
         match self {
             Self::Table(board) => board.press(input, start),
-            Self::Pure(pages) => {
+            Self::Pure(pages, _) => {
                 pages.refresh(field, &shell.strings);
                 pages.press(input, start, field.race.core.sim.world.tick)
             }
         }
+    }
+
+    /// The cup the page shows at race tick `tick`, over a page of `grid`: its model is read
+    /// the first time the page shows it, with the screen up and the finish done.
+    pub fn cup(
+        &mut self,
+        tick: u64,
+        grid: (f32, f32),
+        say: &mut dyn FnMut(&str),
+    ) -> Option<&mut Ship> {
+        let Self::Pure(pages, model) = self else {
+            return None;
+        };
+        let cup = pages.cup(tick)?;
+        if model.as_ref().is_none_or(|model| model.entry != cup.entry) {
+            let pack = n3ds_drive::pure_results::cup_pack(&cup.entry);
+            let ship = Ship::cup(&pack, cup.view_projection, cup.place, grid);
+            if let Err(error) = &ship {
+                say(&format!("no cup: {error}"));
+            }
+            for line in machine::memory() {
+                say(&line);
+            }
+            *model = Some(Box::new(CupModel {
+                entry: cup.entry,
+                ship: ship.ok(),
+            }));
+        }
+        let ship = model.as_mut()?.ship.as_mut()?;
+        ship.pose(cup.view_projection, cup.place, cup.seconds);
+        Some(ship)
+    }
+
+    /// Whether a model is held that the GPU may still be reading.
+    pub fn holds_a_model(&self) -> bool {
+        matches!(self, Self::Pure(_, Some(_)))
     }
 
     /// `seconds` passed with the screen up.
@@ -87,7 +134,7 @@ impl Finished {
     pub fn list(&self, shell: &mut Shell) -> Option<Vec<Draw>> {
         match self {
             Self::Table(board) => menu_gpu::board_page(board, shell),
-            Self::Pure(pages) => Some(pages.list(&shell.strings)),
+            Self::Pure(pages, _) => Some(pages.list(&shell.strings)),
         }
     }
 }

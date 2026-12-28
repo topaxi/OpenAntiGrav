@@ -723,8 +723,8 @@ fn run(
         report.extend(audio.load(session));
         apply_options(&options, session, &mut audio);
         if flyby {
-                session.field.play_flyby();
-            }
+            session.field.play_flyby();
+        }
         if let Some(ticks) = mix {
             report.push(audio.mix_test(session, ticks)?);
         }
@@ -1323,6 +1323,9 @@ fn run(
                 }
             }
         } else {
+            if board.as_ref().is_some_and(Finished::holds_a_model) {
+                screen.settle();
+            }
             board = None;
         }
         if let Some((changed, trail)) = relanguaged {
@@ -1696,11 +1699,12 @@ fn run(
         let shadowed = ms((now() - casting) as f64);
         let flaming = now();
         let wrecks = &world.wrecks;
-        world
-            .flame
-            .lay(&session.field.race, &session.camera(), &seen.craft, |slot| {
-                wrecks.get(slot).is_some_and(Option::is_some)
-            });
+        world.flame.lay(
+            &session.field.race,
+            &session.camera(),
+            &seen.craft,
+            |slot| wrecks.get(slot).is_some_and(Option::is_some),
+        );
         world.hit_static.lay(&session.field.race);
         panel::Panel::lay(&mut world.panel, &session.field);
         let flamed = ms((now() - flaming) as f64);
@@ -1756,9 +1760,18 @@ fn run(
         frame.hud = ms((now() - laying) as f64) as f32;
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
+        let cup = match (&mut board, &disc) {
+            (Some(shown), Some(shell)) => shown.cup(
+                session.field.race.core.sim.world.tick,
+                shell.skin.space().size,
+                &mut |line| link.line(line),
+            ),
+            _ => None,
+        };
         let over = Over {
             pages: menu_pages.as_mut(),
             ship: turned(&mut campaign, &mut racebox),
+            cup,
         };
         world.draw(&mut screen, session, &seen, slider, over);
         let (processing, drawing, _) = screen.end_frame(true);

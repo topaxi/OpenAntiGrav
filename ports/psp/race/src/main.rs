@@ -1435,6 +1435,7 @@ fn race(
         weight.vertices += painter.draw(&session.field, !board, overlay);
         panel::Panel::draw(&mut panel, &session.field);
         pausing.draw();
+        pausing.draw_cup(&mut screen);
         here[6] = lap_of(&mut from);
         // A stretch without the processor, to see that a late list still comes out whole.
         if slow && world_tick(&session) % 600 < quick.max(1) as u64 * 4 {

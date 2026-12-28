@@ -787,6 +787,30 @@ impl Gpu {
         unsafe { sys::sceGuEnable(GuState::DepthTest) };
     }
 
+    /// Empties the depth buffer, for a model drawn over a finished picture that still has to
+    /// test its own parts against each other.
+    pub fn clear_depth(&mut self) {
+        // SAFETY: state calls inside a frame.
+        unsafe {
+            sys::sceGuClearDepth(0);
+            sys::sceGuClear(ClearBuffer::DEPTH_BUFFER_BIT);
+        }
+    }
+
+    /// Whether texture coordinates past the picture's edge repeat it, the default, or hold its
+    /// edge.
+    pub fn repeat_textures(&mut self, repeat: bool) {
+        let mode = || {
+            if repeat {
+                sys::GuTexWrapMode::Repeat
+            } else {
+                sys::GuTexWrapMode::Clamp
+            }
+        };
+        // SAFETY: a state call inside a frame.
+        unsafe { sys::sceGuTexWrap(mode(), mode()) };
+    }
+
     /// The camera's matrices.
     pub fn matrices(&mut self, projection: Mat4, view: Mat4) {
         // SAFETY: state calls inside a frame.
