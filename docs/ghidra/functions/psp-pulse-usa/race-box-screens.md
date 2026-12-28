@@ -630,13 +630,32 @@ row for it, since the unlock test passes a stem with no `<Unlock>` rows.
 **Implemented** (`oag_raceplay::ship_select::livery_row::offered_hulls`, desktop, PSP and 3DS): the
 row lists `Classic`, the opened skins and the opened hulls (the consoles fly no skin). A hull pick
 is `race.variant`, held with no skin; a team step resets both. A network room's row holds no hull,
-since the room's messages carry none. The hull is not a look alone: a Plasma bolt starts at the
-hull's `Ship Muzzle` locator, which differs between hulls (Qirex `ship` z 4.73, `extra` 6.45,
-`zone01` 7.02). One seeded eight-craft race of 3600 ticks gave the same state hash on all three.
+since the room's messages carry none.
 
-Open: the original draws its boost flame from the picked hull (`ExhaustFlare_Init` `0x08905308`
-formats `%s\%sboost.vex` with `FE_TeamModel`), and this engine draws `shipboost.vex` for every
-hull. `extraboost.vex` and `zone01boost.vex` ship.
+**A hull also moves the point a Plasma bolt starts from**, not only what is drawn: the bolt
+leaves from the loaded hull's `Ship Muzzle` locator, scaled by the craft's 0.75 rows
+(`oag_weapons::projectile::plasma::muzzle`). Measured in the hull files (model units, distance
+from the team's `ship.vex` locator, eight base teams): PSP discs at most **2.85** (Triakis
+`zone01`; 2.13 world units), Concept at most 1.73. The PS2 EU disc matches except Goteki,
+whose `ship.vex` authors its muzzle at z -0.73, so its `zone01` starts 7.75 model units (5.8
+world) further forward. One seeded eight-craft race of 3600 ticks with no Plasma fired gave
+the same state hash on all three hulls; a fired Plasma does not (tests
+`replay_hull_plasma_ground_truth`).
+
+**Where the original takes the point from.** `Plasma_Init` (`0x0885bd18`) seeds the bolt's
+matrix from the craft's weapon node, which is the hull's authored `Ship Muzzle` locator
+(confidence 85, probed on Assegai's default hull only, `plasma.md`, "The head sits on the
+craft's weapon node"). That the original reads the **picked** hull's locator is **unread**:
+it follows from the node coming out of the hull file the craft loads, and no Concept or Zone
+craft has been probed.
+
+**Two machines cannot differ.** A network race's options carry `hull_variant: None` for every
+seat (`oag_net::race`, `oag_game::net_play`), its room row offers no hull, and the field never
+takes the host's pick there (`load/opponent_paint.rs`, `follows`, `!options.network`). Split
+screen is one machine; each seat holds its own pick, and the replay header records each.
+
+The boost plume follows the picked hull too (`exhaust.md`, "The plume follows the picked
+hull").
 
 ## `LeftLayer`'s own `transition` attribute is a fade duration
 
