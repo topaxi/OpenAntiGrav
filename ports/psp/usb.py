@@ -71,6 +71,9 @@ def put(pad, bits):
 
 def start(name, path, *words):
     data = finished(pathlib.Path(path))
+    if TEST_MARK not in data:
+        sys.exit(f"{path}: a player's build takes no words and hangs the PSP over USB; "
+                 "build it with `./build-race.sh --features test-words`")
     listed = modules()
     for module in (PROGRAM, MIXER):
         if module in listed:

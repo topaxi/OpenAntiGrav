@@ -19,9 +19,6 @@ use crate::gpu;
 use crate::menu_gpu::Pages;
 use crate::records::Sd;
 
-/// A test file: the words that make a save slow or fail.
-const WORDS: &str = "romfs:/save";
-
 struct Saver {
     queue: Queue,
     rigged: Rigged,
@@ -51,7 +48,8 @@ fn with<T>(run: impl FnOnce(&mut Saver) -> T) -> T {
 pub fn open(records: Sd) {
     with(|saver| {
         saver.records = records;
-        let text = std::fs::read_to_string(WORDS).unwrap_or_default();
+        // The `save` test file: the words that make a save slow or fail.
+        let text = n3ds_drive::words::ROMFS.read("save").unwrap_or_default();
         for word in text.split_whitespace() {
             saver.rigged.take(word);
         }

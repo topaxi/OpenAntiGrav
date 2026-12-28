@@ -42,6 +42,7 @@ pub mod ui;
 pub mod variants;
 #[cfg(feature = "sound")]
 pub mod voices;
+pub mod words;
 
 pub use oag_core::buttons::{Button, Input};
 pub use oag_gameplay::InputSnapshot;

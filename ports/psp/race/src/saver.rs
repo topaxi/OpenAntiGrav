@@ -100,8 +100,7 @@ fn saver() -> &'static mut Saver {
     let mut at = SAVER.load(Ordering::Relaxed);
     if at.is_null() {
         let mut rigged = Rigged::default();
-        let text = std::fs::read_to_string("quick.txt").unwrap_or_default();
-        for word in text.split_whitespace() {
+        for word in n3ds_drive::words::quick().iter() {
             rigged.take(word);
         }
         at = Box::into_raw(Box::new(Saver {

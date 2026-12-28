@@ -5,6 +5,9 @@ set -e
 [ $# = 2 ] || { sed -n '2,3s/^# //p' "$0" >&2; exit 1; }
 eboot=$(realpath "$1")
 folder=$(realpath "$2")
+# `n3ds_drive::words::MARK`: a player's build would leave `quick.txt` unread.
+grep -aq 'test words: taken' "$eboot" ||
+    { echo "$eboot: build it with ./build-race.sh --features test-words" >&2; exit 1; }
 cd "$(dirname "$0")"
 target=$(realpath ..)/target/tools
 (cd model && cargo build --release --target-dir "$target")
