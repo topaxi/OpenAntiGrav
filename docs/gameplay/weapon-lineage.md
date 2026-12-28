@@ -216,7 +216,8 @@ Notes on the cells the code does not explain by itself:
   (`0x01368610`) formats `Data/Weapons/%s` when `DAT_01f999e4 < 0x17` and
   `Data/Weapons2048/%s` otherwise, and every mode this project launches on Omega is
   below `0x17`, so one table is right for every race there is, a 2048-era circuit
-  included. The glowing bodies draw by Omega's own GCN programs
+  included. One body is read from `Data/Weapons2048` below `0x17` too, the Missile's explosion
+  ([weapons.md](../ghidra/functions/ps4-omega-eu/weapons.md#the-missile-explosions-folder)). The glowing bodies draw by Omega's own GCN programs
   (`docs/rendering/hd-unlit-programs.md`, "The weapon glows on Omega"), pinned by
   `oag-raceplay`'s `omega_weapon_bodies_ground_truth`.
 - **`ghost_static`**: `none` on HD is a measurement (no `staticglow` string in

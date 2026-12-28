@@ -120,8 +120,8 @@ Evidence, each following the same shape `game-boot.md`'s
 - **`MissileManager_Construct`** (`0x013574d0`): tag
   `Backend\Weapons\MissileManager.cpp`. Same shape, a pool of **16** missile
   objects (`FUN_013506f0`), plus one `SortRoot.cpp`-tagged explosion effect
-  object that loads `HD_missile_explosion.vex`/`.rcsmodel` through the same
-  `Data/Weapons` vs `Data/Weapons2048` runtime switch `Rocket_Construct` uses.
+  object that loads `HD_missile_explosion.vex`/`.rcsmodel`, in the 1.07 executable from
+  `Data/Weapons2048` alone ("The Missile explosion's folder" below).
 - **`EMPManager_Construct`** (`0x0133df00`): tag
   `Backend\Weapons\EMPManager.cpp`. Allocates one nested object tagged
   `Backend\Weapons\EMP.cpp` - **a source file not previously named on any
@@ -527,6 +527,26 @@ three even between the two closest-related ISAs here. The `.cpp` debug-tag
 technique `README.md` already established for `MagstripWake_Construct` is
 what actually transferred every name on this page, and should stay the
 default for any future cross-binary work rather than the fuzzy tools.
+
+## The Missile explosion's folder
+
+2026-12-27, 1.07 executable. Two format strings sit side by side (`0x018793d6` `Data/Weapons/%s`, `0x018793e6`
+`Data/Weapons2048/%s`), and `Rocket_Construct` (`0x01396150` there) picks between them by the mode word
+(`0x0201280c`; `cmp, 0x16; ja` at `0x013961d5`). The explosion's builder, `0x0137ed90`, has no such pair: behind
+the mode compare at `0x0137ee17` it formats `Data/Weapons2048/%s` at `0x0137ee24` for `HD_missile_explosion.vex` and at
+`0x0137ef63` for the `.rcsmodel`, and names no `Data/Weapons/%s`. So an HD-lineage mode, which reads every
+other body from `Data/Weapons`, reads this one from `Data/Weapons2048`. Confidence **96** (the strings and
+their one reference each, static).
+
+The two files differ. The one in `Data/Weapons2048` is 211,749 bytes and carries the sphere (the core), the bloom disc,
+the rays and the rings, the four keyed nodes of HD's own model
+([missile-explosion.md](../ps3-hdfury-eu/missile-explosion.md)). The one in `Data/Weapons` is 35,047 bytes and
+holds the rays and the rings alone. Recorded pipelines of the original agree: of 20,711 pipeline stores, 24 bind the
+`Weapons2048` rays programs and none the other folder's (95).
+
+Wired as `oag_omega::weapons::WEAPON_MODELS.missile_blast_hd`. **HD: checked, differs**: its `MissileManager` loads
+`Data\Weapons\HD_missile_explosion.vex` (`0x00154cf0`), which on that disc holds all four. **2048: checked, differs**:
+its constructor does not build the model in its own events (`0x811f6e82`).
 
 ## Next Steps
 
