@@ -6,6 +6,7 @@
 import oag_shaders::target::{decode, encode, encoded_out, linear_out, square_decode, target_in};
 import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, material_row, program_in, scene, shadow_sampler, sky_probe_tex};
 import package::fog::{fogged, plus_after_fog};
+import package::modes::{MODE_ICE_GLASS};
 import package::pure_sea::{is_enhanced_pure_sea, is_pure_sea, pure_sea, sea_fogged};
 import package::shade::{env_probe_uv};
 import package::shadow::{shadowed};
@@ -69,7 +70,7 @@ fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
     // Omega's `rt_icetunnel` (`Program::IceGlass`, mode 10) weights the grab by the vertex
     // colour's red (carried in `colour.a`) instead, and pushes the sample point
     // `Refraction * a` along the normal (`weight.w`) rather than one unit.
-    let ice = program_in(weight.z, 10u, 10u);
+    let ice = program_in(weight.z, MODE_ICE_GLASS, MODE_ICE_GLASS);
     let alpha_weight = select(select(1.0, shaded.a, weight.y > 0.5), in.colour.a, ice);
     let w = tint.rgb * weight.x * alpha_weight;
     let reach = select(1.0, weight.w * in.colour.a, ice);

@@ -4,6 +4,7 @@
 
 import oag_shaders::target::{decode, linear_out};
 import package::bindings::{emissive_scale, emissive_tint, material_row, program_in, scene};
+import package::modes::{MODE_WATER};
 import package::texture_lod::{MATERIAL_ALBEDO, MATERIAL_PAD_MASK, MATERIAL_WAVE_MAP, material_sample, material_sample_grad};
 import package::types::{VertexOutput};
 
@@ -34,7 +35,7 @@ const GLINT_EDGE: f32 = 0.5 / 64.0;
 fn is_pure_sea(slots: u32) -> bool {
     let entry = material_row(slots);
     let row = emissive_scale(entry);
-    return entry != 0u && program_in(row.z, 17u, 17u) && row.w > 10.5 && row.w < 11.5;
+    return entry != 0u && program_in(row.z, MODE_WATER, MODE_WATER) && row.w > 10.5 && row.w < 11.5;
 }
 
 // Whether the vertex's entry is the open sea drawn as enhanced water (kind 5 with the header's
@@ -42,7 +43,7 @@ fn is_pure_sea(slots: u32) -> bool {
 fn is_enhanced_pure_sea(slots: u32) -> bool {
     let entry = material_row(slots);
     let row = emissive_scale(entry);
-    return entry != 0u && program_in(row.z, 17u, 17u) && row.w > 4.5 && row.w < 5.5 && row.y > 0.5;
+    return entry != 0u && program_in(row.z, MODE_WATER, MODE_WATER) && row.w > 4.5 && row.w < 5.5 && row.y > 0.5;
 }
 
 // The sea's own fog over a lit colour in the target's domain.

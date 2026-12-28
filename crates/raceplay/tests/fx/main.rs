@@ -1340,3 +1340,68 @@ fn a_pulse_craft_becomes_its_wreck_and_the_big_blast_takes_it_away() {
         [CraftModel::Hull, CraftModel::Wreck, CraftModel::Gone]
     );
 }
+
+/// Past the countdown, long enough for both magazines to be fired off.
+const CANNON_TICKS: u64 = 1_200;
+
+const CANNON_DIGEST: &str = "13be8b9aab3075f9150b10924e184af2a00d93e5d055a3ed365ff9cdebc2a37c";
+
+/// Both quads of every Cannon round of this tick, fed to `digest`. Returns the vertex counts.
+fn feed_cannon(race: &Race, digest: &mut Sha256) -> [usize; 2] {
+    let (mut bolt, mut flash) = (Vec::new(), Vec::new());
+    race.port_cannon_quads(Vec3::X, Vec3::Y, |_| true, &mut bolt, &mut flash);
+    for vertex in bolt.iter().chain(&flash) {
+        for value in vertex
+            .position
+            .iter()
+            .chain(&vertex.colour)
+            .chain(&vertex.texcoord)
+        {
+            digest.update(value.to_bits().to_le_bytes());
+        }
+    }
+    [bolt.len(), flash.len()]
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn a_pulse_cannons_rounds_are_the_same_quads_with_and_without_the_view() {
+    let Some(image) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let mut options = options(image.display().to_string());
+    options.weapons_override = None;
+    let mut race = armed(&options);
+    let mut held = InputSnapshot::new();
+    let mut digest = Sha256::new();
+    let mut seen = [0; 2];
+    for tick in 0..CANNON_TICKS {
+        if tick % 300 == 0 {
+            for slot in [race.core.player_slot(), 1] {
+                race.core.sim.world.ships[slot].pickup.weapon =
+                    Some(oag_tables::weapons::Weapon::Cannon);
+            }
+        }
+        held.buttons
+            .begin_frame(Button::Cross.bit() | Button::Square.bit());
+        race.tick(&PlayerInputs::single(held));
+        for (total, now) in seen.iter_mut().zip(feed_cannon(&race, &mut digest)) {
+            *total += now;
+        }
+    }
+    assert!(
+        seen.iter().all(|&n| n > 0),
+        "bolt, flash vertices: {seen:?}"
+    );
+    let digest: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        CANNON_DIGEST,
+        "state hash {:?}, vertices {seen:?}",
+        race.core.sim.state_hash()
+    );
+}

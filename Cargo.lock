@@ -2975,6 +2975,7 @@ dependencies = [
  "oag-disc",
  "oag-formats",
  "oag-pulse",
+ "oag-pure",
  "oag-tables",
  "oag-testdata",
  "oag-texture",

@@ -2,6 +2,7 @@
 
 import package::bindings::{emissive_scale, emissive_tint, material_row, program_in, scene};
 import package::hull_normal::{hull_normal};
+import package::modes::{MODE_WATER};
 import package::texture_lod::{MATERIAL_PAD_MASK, material_sample};
 
 // The entry's family, `program[1]`: 1 the sea, 2 Amphiseum's pool, 3 `water_test_2`,
@@ -10,7 +11,7 @@ import package::texture_lod::{MATERIAL_PAD_MASK, material_sample};
 // (`mesh::rcs::psp2::water`); 0 where the entry is not a water entry.
 fn water_kind(entry: u32, row_scale: vec4<f32>) -> f32 {
     // Kind 11 is Pure's open sea, which `pure_sea.wesl` draws without the lit path.
-    if entry != 0u && program_in(row_scale.z, 17u, 17u) && (row_scale.w < 10.5 || row_scale.w > 11.5) {
+    if entry != 0u && program_in(row_scale.z, MODE_WATER, MODE_WATER) && (row_scale.w < 10.5 || row_scale.w > 11.5) {
         return row_scale.w;
     }
     return 0.0;
@@ -115,7 +116,7 @@ fn enhanced_water(
 fn is_enhanced_water(slots: u32) -> bool {
     let entry = material_row(slots);
     let row = emissive_scale(entry);
-    return entry != 0u && program_in(row.z, 17u, 17u) && row.w > 4.5 && row.w < 5.5;
+    return entry != 0u && program_in(row.z, MODE_WATER, MODE_WATER) && row.w > 4.5 && row.w < 5.5;
 }
 
 // **`enhanced` water from below** (`docs/rendering/water.md`, "Enhanced: from below"): chosen,

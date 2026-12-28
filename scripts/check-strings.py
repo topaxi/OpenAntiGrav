@@ -103,6 +103,7 @@ BASELINE_SUBTITLES: set[tuple[str, str]] = set()
 # site is what was copied in, so the two must be kept in step by hand until
 # either file gains its own generated manifest.
 STRING_CONSUMERS = [
+    "crates/ui/src/frontend/draw/storage_warning.rs",
     "crates/ui-screens/src/shell/launcher.rs",
     "crates/ui-screens/src/shell/launcher/cards.rs",
     "crates/ui-screens/src/shell/launcher/package.rs",

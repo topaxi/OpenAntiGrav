@@ -13,8 +13,8 @@ use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::port_arming::EffectModel;
 use oag_raceplay::weapon_fx::placed::models::{self, Which};
 use oag_raceplay::weapon_fx::placed::{self, Camera, Quads};
-use oag_raceplay::{Race, craft_fx};
-use psp::sys::{self, GuPrimitive};
+use oag_raceplay::{Race, cannon_quads, craft_fx};
+use psp::sys::{self, GuPrimitive, GuTexWrapMode};
 
 use crate::flame::{Mix, Picture, Point, add_as, add_with, colour};
 use crate::scene::Weight;
@@ -160,6 +160,9 @@ pub struct Effects {
     beam: Option<Picture>,
     psp_strips: bool,
     quads: Quads,
+    /// The Cannon's bolt and muzzle flash textures, and the quads of this picture's rounds.
+    cannon: [Option<Picture>; 2],
+    rounds: [Vec<GpuVertex>; 2],
 }
 
 /// The rows the GE is given: the placed ones, as a power of two.
@@ -184,12 +187,53 @@ impl Effects {
             beam: None,
             psp_strips: art.psp_strips,
             quads: Quads::with_room(LIST_QUADS),
+            cannon: [None, None],
+            rounds: [Vec::new(), Vec::new()],
         })
     }
 
     /// The LeachBeam ribbon's texture, drawn once it is here.
     pub fn set_beam(&mut self, texture: oag_fx::exhaust::FlareTexture) {
         self.beam = Some(Picture::of(texture.width, texture.height, &texture.rgba));
+    }
+
+    /// The Cannon's rounds drawn once their textures are here.
+    pub fn set_cannon(&mut self, textures: [Option<oag_fx::exhaust::FlareTexture>; 2]) {
+        self.cannon = textures.map(|t| t.map(|t| Picture::of(t.width, t.height, &t.rgba)));
+    }
+
+    /// Each Cannon round's bolt streak, then the muzzle flashes, added to what is drawn.
+    fn draw_cannon(&mut self, race: &Race, camera: &Camera, weight: &mut Weight) {
+        let [bolt, flash] = &mut self.rounds;
+        bolt.clear();
+        flash.clear();
+        let sees = cannon_quads::in_view(camera.cone());
+        race.port_cannon_quads(camera.right(), camera.up(), sees, bolt, flash);
+        for (picture, list) in self.cannon.iter().zip(&self.rounds) {
+            let Some(picture) = picture else {
+                continue;
+            };
+            if list.is_empty() {
+                continue;
+            }
+            weight.draws += 1;
+            weight.vertices += list.len() as u32;
+            // SAFETY: inside the frame; the block holds every vertex.
+            unsafe {
+                picture.bind();
+                // The quads' coordinates run to the texture's edges.
+                sys::sceGuTexWrap(GuTexWrapMode::Clamp, GuTexWrapMode::Clamp);
+                add_with(Mix::Add, list.len(), |block| {
+                    for (i, vertex) in list.iter().enumerate() {
+                        block.add(i).write(Point {
+                            uv: vertex.texcoord,
+                            colour: colour(vertex.colour),
+                            at: vertex.position,
+                        });
+                    }
+                });
+            }
+        }
     }
 
     /// The LeachBeams' ribbons as one triangle strip, added to what is drawn
@@ -275,6 +319,7 @@ impl Effects {
             }
         }
         self.draw_beam(race, right, up, weight);
+        self.draw_cannon(race, camera, weight);
         weight.fx_submit += crate::micros().wrapping_sub(from);
         weight.fx_quads += (MOST_QUADS - room) as u32;
     }

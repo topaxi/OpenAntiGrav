@@ -352,7 +352,7 @@ fn one_race(
     while race(
         &mut report_race,
         &mut picture,
-        !has_word("autopilot") && script::races().is_empty(),
+        !has_word("autopilot") && (script::races().is_empty() || script::Script::read().hold),
         &course,
         pausing,
     ) {

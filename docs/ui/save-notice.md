@@ -1,0 +1,153 @@
+# The save notice
+
+While a save is slow, a small icon pulses in the top right corner; a save that fails says so and
+can be tried again.
+
+## What the originals show
+
+Read from the discs' own UI XML and string tables, so the confidence in the table is in what the
+files say, not in how they look on screen. What the originals were seen drawing as their icon is
+under "The icon".
+
+| Title | Where | What | Confidence |
+| --- | --- | --- | --- |
+| Pulse PSP | Pause and front-end `SaveSettingsProperly` screens | A screen titled `MSC_SAVING_PROFILE`; no input; a redirect ends it when the write ends | 85 |
+| Pulse PSP | Race end, `Race End Save` | A screen with no text widget, only redirects | 85 |
+| Pulse PSP | Save failed or card changed | Dialog `MSC_MSG_AUTOSAVE3`/`4` with `FE_CONTINUE`; autosave is then off, with no retry | 85 |
+| Pulse PSP | Memory Stick access | The icon is `Data.wad` entry `0x075EFED6`, seen on the boot notice and the profile save dialog. The HUD model `Data\HUD\memory_stick_anim.vex` was not on either | 85 |
+| Pulse PS2 | Memory card access | No icon on the autosave warning, card check, format, profile save or "SAVE OK" screens. The silent autosave was not seen | 80 |
+| Pulse PS2 | Pause save | `MSC_SAVING_PROFILE` and `MC_AUTOSAVING` | 85 |
+| Pulse PS2 | Strings | `TRC_SAVING`, `TRC_SAVE_OK`, `TRC_SAVE_PROF_AGAIN` and others read `Not Used`; `MC_SAVE_FAIL_RETRY` is "Save failed, retry?" | 90 |
+| Pure | Race end | Lines "Autosaving profile", "Profile autosaved", "Autosaving ghost ship", "Ghost ship saved" | 85 |
+| HD/Fury, Omega | Pause and race end | As Pulse's screens | 80 |
+| 2048, Omega | Strings | `MSC_PROFILE_AUTOSAVING`, `TRC_SAVE_PROF_AGAIN`, `TRC_SAVE_GHOST_AGAIN`; no screen in the read XML places them | 60 |
+
+No XML read authors a duration or a place for any of it.
+
+2048 draws a picture of its own while a profile save is queued: `ICON_SAVE`, 64x64 at x 800, y 8
+on 960x544, pulsing, with no words
+([`save-icon.md`](../ghidra/functions/vita-2048-eu-v104/save-icon.md), confidence 90). It is the
+one place and motion read from any of the games. Omega loads the same art and no draw of it was
+found (checked, differs). HD/Fury ships two pictures, a profile and a ghost ship going to the hard
+drive (`Data/FE/Images/saveIcons.gtf`, `_fury` under Fury), and places them on its `Save Warning`
+and `Save Photo Icon` screens (85); whether an ordinary save draws them is not established.
+
+2048 and Omega carry the same ids, so one [`SaveWords`](../../crates/title/src/save_words.rs) table
+serves them and HD/Fury (checked, applies; ported).
+
+## What the engine does
+
+The model is [`oag_ui::save_notice`](../../crates/ui/src/save_notice.rs): plain state over ticks,
+with no thread, clock or file, so another build's writer can feed it. It answers a box and an
+alpha for the icon, and each host supplies the picture.
+
+- A save still running after 30 ticks (0.5 s) raises the icon. It stays at least 60 ticks. A
+  shorter save shows nothing, and nothing says that a save finished. These times are chosen, not
+  measured.
+- The icon is raised by the records, ghost, settings and automatic replay writers.
+- A failure of those, of the race music's place, of a pilot file or of KEEP shows at once, however
+  fast it was.
+- A failure is asked about, with two answers, once the menus are on top with no other prompt open,
+  never while something is driven. Trying again writes the same data; the other answer and Escape
+  leave it. A failure at quit is only logged.
+- While something is driven, a failure reads `SAVE FAILED` on a tab at the top edge, centred, low
+  enough to clear the split screen pickup icon. In the menus it stands flush in the lower right
+  corner, directly above a footer hint or the menu ticker where one reaches it.
+- The disc's words are used for the question where the booted title has them (the table above);
+  settings, replay, pilot and KEEP failures have no disc wording, and a title with none reads the
+  project's own `OAG_SAVE_*` strings.
+- Icon and words are part of the live window's overlay, so a headless capture never carries them.
+- Writes on the frame thread (settings changed in a menu) cannot show a running icon, only a
+  failure. A web build writes inline, so it shows failures only.
+- The campaign editor and photo mode keep their own messages.
+
+## The icon
+
+The PSP originals draw their own Memory Stick (below), and Pure and Pulse on the PSP draw it as
+measured. HD/Fury, 2048, Omega and Pulse on the PS2 share one size and motion, taken from 2048's
+draw: 64/544 of the picture's height, pulsing between 16 and 255 of alpha over 96 pulse frames at
+30 a second, starting opaque. The picture is 2048's 960x544 shape fitted into the window, so a 4:3
+window puts it inside the band the menus and HUD stand in. In split screen it is drawn once, not
+per view.
+
+For those four the top edge is 8/544 down and the right edge 96/960 in, except where that covers
+something. These moves are chosen, not measured, from stills of the menus and a race of each game:
+
+| Title | Where | Move | Clears |
+| --- | --- | --- | --- |
+| Pulse PS2 | Race | top 72/544 | the record time |
+| HD/Fury | Race | top 100/544 | the record panel |
+| Omega | Menus | right 8/960 | the line under the page title and the tab row |
+| Omega | Race | top 76/544 | the record panel |
+
+Each title's picture and places are [`SaveIcon`](../../crates/title/src/save_icon.rs) data:
+
+| Title | Picture |
+| --- | --- |
+| Pure | The Memory Stick in its program, read from the player's disc (below), RGB(17, 172, 208), 32x32 at (432, 60) of 480x272, the PSP's pulse |
+| Pulse PSP | The Memory Stick of its `Data.wad`, entry `0x075EFED6`: RGB(51, 166, 185) over the menus, RGB(16, 172, 208) over a race (read from video), the same place and pulse, no backing |
+| Pulse PS2 | The texture of `memory_stick_anim.vex`, its clear shape drawn white on a dark round backing. The inversion is chosen, not measured (below) |
+| HD/Fury | The disc's `saveIcons` profile cell, the ghost cell for a ghost, the `_fury` sheet under Fury |
+| 2048, Omega | The disc's `ICON_SAVE` |
+
+A picture that does not read leaves our drawing in its place. Our icon shows only for a save
+slower than about half a second, and for a failure always.
+
+### What the PSP originals draw (measured in PPSSPP, confidence 85)
+
+Filmed and GE-dumped on `pure-psp-eu`, `pure-psp-usa`, `pulse-psp-eu` and `pulse-psp-usa`.
+
+- Both games draw the same 64x64 4-bit picture with a 16-entry RGBA palette, white with a grey
+  edge, with no backing of its own.
+- Pure tints it RGB(17, 172, 208). On the boot notice it is a 64x64 quad at (192, 162) of
+  480x272. While the card is busy it is 32x32 at (432, 60): the data save at boot, the system
+  save dialogs, and "AUTOSAVING PROFILE" after a race.
+- Its alpha runs 255 down to 15 and back in steps of 20 at 30 a second, a cycle of 0.8 s (30 s
+  filmed, 16 cycles).
+- Pulse draws it RGB(51, 166, 185) on the boot notice (32x32 at (107, 104)) and in the profile
+  save dialog, and RGB(16, 172, 208) on the after-race autosave screen, with the same pulse. The
+  blue is sampled from a video of the USA pressing, not dumped, and its confidence is 65. Its own `Data.wad` holds the picture at
+  entry `0x075EFED6` (name not recovered). `memory_stick_anim.vex` was not on the notice or the
+  dialog.
+
+Our Pure draws the same icon on its boot notice, at the original's (192, 162, 64x64) and with
+the same pulse, under our own wording: one string per sentence (`OAG_STORAGE_*`), wrapped inside
+the disc's 15-unit margin, and the disc's own `Press X2 to Continue` for the prompt.
+
+**The PlayStation 2's Pulse is not measured.** Its disc ships no entry `0x075EFED6` and no
+picture with those pixels. It ships `data/hud/textures/memstick` (128x128, a white Memory Stick
+with a label window, also on the PSP), and its `MC_AUTOSAVING` string speaks of a "memory card
+(PS2)", so either stick may be the wrong picture there.
+
+A PCSX2 run of the EU pressing on a fresh memory card (2026-12-28, 100 frames at 2 a second)
+showed the autosave warning, the card check, the format, the profile save and "SAVE OK": every
+one is text only, with no icon (confidence 80). The silent autosave after a race or an options
+change was not seen. `PRERACE.WAD`, which `oag-wad` refuses, is a PS2 voice bank
+([ps2-voice.md](../formats/ps2-voice.md)), not an archive. Ours keeps the model's texture.
+
+**Pure's picture is in no file of the disc's archives.** Over the EU pressing, decoded texels of
+every entry of `Data.wad`, `FE.wad` and `FEData.wad` (2468 textures, whole pictures and rows) gave
+no match, and the raw bytes of all 82 files match in the two `BOOT.BIN` only. `BOOT.BIN` is a
+plain ELF on both pressings, `EBOOT.BIN` is encrypted. We read its palette and texels at offset
+2638352 (EU) or 2664976 (USA), 2112 bytes, and use them only when their CRC-32 matches
+([ADR-0136](../architecture/adr/0136-pictures-inside-a-program-are-read-from-the-players-disc.md)).
+
+## Testing a slow or failing save
+
+A debug build reads three variables; a release build ignores them.
+
+| Variable | Effect |
+| --- | --- |
+| `OAG_TEST_SAVE_FAIL=settings,records` | The first write of each named source fails |
+| `OAG_TEST_SAVE_DELAY_MS=900` | Every writer waits before it writes |
+| `OAG_TEST_SAVE_STUCK=records` | The source reads as being written for good |
+
+## Open
+
+- The retry of a pilot file, of KEEP and of the race music's place has no test.
+- A console build draws the icon and the line with `save_notice::icon_rect`, `bounds` and `draw`;
+  none does yet.
+- Whether an ordinary HD/Fury save draws its icon, and where: a run of the original under RPCS3
+  reached no screen while its shader cache compiled. To settle it, copy the shader cache of an
+  earlier HD run into a fresh profile, change an option, leave the page and grab the frames; about
+  20 minutes on an idle machine.

@@ -108,6 +108,7 @@ pub(crate) mod race_again;
 mod reconnect;
 pub(crate) mod replays;
 mod rumble;
+mod save_notice;
 mod screens;
 mod seat_assign;
 mod shot_open;
@@ -431,7 +432,7 @@ pub(crate) struct Session {
     /// once: the chooser's own until a disc is picked, the title's after.
     pub(crate) cursor_sheet: oag_hud::sprite::Sheet,
     /// Which title `cursor_sheet` was built for; `None` is the chooser's.
-    pub(crate) cursor_title: Option<&'static str>,
+    pub(crate) cursor_title: Option<(&'static str, usize)>,
     /// Set whenever the loop is about to stall on a load, so the frame that
     /// carries it is dropped from [`Session::meter`] rather than measured.
     ///
@@ -473,6 +474,7 @@ pub(crate) struct Session {
     /// The line over the screen that says why a dropped screenshot did not open
     /// (`session::shot_open`).
     pub(crate) notice: Option<shot_open::Notice>,
+    pub(crate) saves: save_notice::State,
     /// Whether this run has a player to answer a boot notice: every run but a scripted or
     /// timed one, unless `--boot-notice` asks (`session::boot_notice`).
     pub(crate) boot_notice_answerable: bool,

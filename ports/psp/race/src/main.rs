@@ -1204,6 +1204,9 @@ fn race(
     if script.forced.cockpit {
         session.look_from(oag_display::display::CameraView::Internal);
     }
+    for word in &script.arm {
+        session.field.arm(word);
+    }
     // Only a race the person starts and drives is theirs to keep.
     let counts = manual && quick == 0 && !script.drives();
     let mut keeper = records::Keeper::begin(report, &mut session.field, counts);

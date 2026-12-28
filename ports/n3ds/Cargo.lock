@@ -2902,9 +2902,11 @@ name = "oag-thread"
 version = "0.6.0"
 dependencies = [
  "js-sys",
+ "libc",
  "log",
  "rustix 1.1.7",
  "wasm-bindgen",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

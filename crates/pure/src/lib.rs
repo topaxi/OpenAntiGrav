@@ -378,6 +378,16 @@ pub const TITLE: &Title = &Title {
     // (`docs/formats/pure-campaign.md`).
     main_menu: main_menu::MAIN_MENU,
     pause_menu: Some(pause_menu::PAUSE_MENU),
+    // Pure keys its strings by their English wording, and its disc has no retry question
+    // (`docs/ui/save-notice.md`).
+    save_words: &oag_title::save_words::SaveWords::NONE,
+    save_icon: &oag_title::save_icon::SaveIcon {
+        art: save_icon::ART,
+        menu: oag_title::save_icon::Spot::PSP,
+        race: oag_title::save_icon::Spot::PSP,
+        pulse: oag_title::save_icon::Pulse::PSP,
+        ps2: None,
+    },
     campaign: &oag_title::Campaign {
         dialect: oag_title::CampaignDialect::Pure,
         definition_entry: None,
@@ -620,6 +630,7 @@ pub mod main_menu;
 pub mod pause_menu;
 pub mod prompts;
 pub mod race;
+pub mod save_icon;
 
 /// Name hashes for `Data.wad` entries whose names are not recovered.
 ///
