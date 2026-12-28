@@ -25,7 +25,11 @@ pub const WORDS: &[(&str, &str, &[&str])] = &[
     ("internal", "OAG_VALUE_INTERNAL", &["OPT_INT", "Internal"]),
     ("close", "OAG_VALUE_CLOSE", &["OPT_CLOSE", "Close"]),
     ("far", "OAG_VALUE_FAR", &["OPT_FAR", "Far"]),
-    ("sequential", "OAG_VALUE_SEQUENTIAL", &["OPT_SEQ", "Sequential"]),
+    (
+        "sequential",
+        "OAG_VALUE_SEQUENTIAL",
+        &["OPT_SEQ", "Sequential"],
+    ),
     ("novice", "OAG_VALUE_NOVICE", &["OPT_CTRL_NOV"]),
     ("veteran", "OAG_VALUE_VETERAN", &["OPT_CTRL_VET", "Veteran"]),
     ("easy", "OAG_VALUE_EASY", &["Easy"]),

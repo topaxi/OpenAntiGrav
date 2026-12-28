@@ -100,7 +100,10 @@ fn a_supplied_list_of_our_words_is_worded_and_a_list_of_names_is_not() {
     let off = [Choice::plain("off")];
     let mut menu = Menu::new(built("German"));
     let words = menu.definition.words.clone();
-    assert_eq!(supplied(&words, ValueSource::MsaaLevels, &off)[0].label, "AUS");
+    assert_eq!(
+        supplied(&words, ValueSource::MsaaLevels, &off)[0].label,
+        "AUS"
+    );
     assert_eq!(supplied(&words, ValueSource::Teams, &off)[0].label, "off");
     menu.supply(ValueSource::MsaaLevels, &off);
     assert_eq!(rows(&menu.definition)["graphics.msaa"].1, ["AUS"]);
