@@ -289,7 +289,8 @@ Tournament cell runs leg by leg with Next Race; quitting or switching off betwee
 as on the desktop.
 
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
-circuit, speed class or team the records have not opened is absent, and a pick that has become
+circuit the records have not opened is listed with the line on what opens it and is not started,
+a speed class or team is absent, and a pick that has become
 locked falls back to the first open one. A disc whose campaign does not read locks nothing and
 says so in the result file. VARIANT lists what the desktop lists for a Pulse team, Normal and
 Concept once that team's loyalty has earned it, both read off the disc.

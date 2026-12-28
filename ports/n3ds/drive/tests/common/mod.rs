@@ -126,7 +126,7 @@ pub fn every_setting_row_does_something(definition: &Definition, own: &[&str]) {
             || pick.change(
                 &mut menu,
                 oag_pulse::TITLE,
-                &offer.circuits,
+                (&offer.circuits, &Default::default()),
                 &setting,
                 String::new(),
             );

@@ -7,6 +7,7 @@ use oag_title::Title;
 use oag_ui::language::StringTable;
 use oag_ui_screens::picker::{Details, Entry, Kind, Layout, Picker};
 
+use crate::campaign::lock_line::lock_line;
 use crate::campaign::unlock::{Gate, Raced};
 use crate::catalogue::{self, Track};
 
@@ -45,6 +46,8 @@ pub struct TrackPage<'a> {
     pub mode: Mode,
     /// The speed class as a setting holds it.
     pub class: &'a str,
+    /// The words a locked circuit's line is written in.
+    pub strings: &'a StringTable,
 }
 
 impl<'a> TrackPage<'a> {
@@ -64,26 +67,28 @@ impl<'a> TrackPage<'a> {
         }
     }
 
-    /// The circuits of `offered` (this mode's list, each with its label) that the profile
-    /// has opened, in the screen's order, and how many columns a two-direction grid has.
+    /// The line under `track` where the profile has not opened it.
+    #[must_use]
+    pub fn locked_line(&self, track: &Track) -> Option<String> {
+        self.gate
+            .lock(track, self.records, self.campaign_title, self.raced())
+            .map(|lock| lock_line(&lock, self.strings))
+    }
+
+    /// The circuits of `offered` (this mode's list, each with its label) in the screen's
+    /// order, locked ones among them ([`Self::locked_line`]), and how many columns a
+    /// two-direction grid has.
     #[must_use]
     pub fn listed(&self, offered: &[(Track, String)]) -> (Vec<(Track, String)>, usize) {
-        let open: Vec<_> = offered
-            .iter()
-            .filter(|(track, _)| {
-                self.gate
-                    .offers(track, self.records, self.campaign_title, self.raced())
-            })
-            .cloned()
-            .collect();
         if self.layout.hd_track.is_some() {
-            catalogue::direction_rows(self.title, self.mode, &open)
+            catalogue::direction_rows(self.title, self.mode, offered)
         } else {
-            (open, 0)
+            (offered.to_vec(), 0)
         }
     }
 
-    /// The screen over [`Self::listed`], standing on circuit `selected`.
+    /// The screen over [`Self::listed`], standing on circuit `selected`, or on the first open
+    /// one where the profile has not opened `selected`.
     #[must_use]
     pub fn picker(&self, listed: &[(Track, String)], columns: usize, selected: &str) -> Picker {
         let entries = listed
@@ -104,7 +109,28 @@ impl<'a> TrackPage<'a> {
             .iter()
             .map(|(track, _)| refused_hint(self.title, track, self.raced()))
             .collect();
-        let model = Picker::new(Kind::Track, entries, Some(selected), None).with_refused(refused);
+        let reasons: Vec<_> = listed
+            .iter()
+            .map(|(track, _)| self.locked_line(track))
+            .collect();
+        let locked = |id: &str| {
+            listed
+                .iter()
+                .zip(&reasons)
+                .any(|((track, _), line)| track.id == id && line.is_some())
+        };
+        let selected = if locked(selected) {
+            listed
+                .iter()
+                .zip(&reasons)
+                .find(|(_, line)| line.is_none())
+                .map_or(selected, |((track, _), _)| track.id.as_str())
+        } else {
+            selected
+        };
+        let model = Picker::new(Kind::Track, entries, Some(selected), None)
+            .with_refused(refused)
+            .with_reasons(reasons);
         // HD's circuits step left/right - see `Picker::with_entries_across`.
         if self.layout.hd_track.is_some() {
             model.with_rows(columns)

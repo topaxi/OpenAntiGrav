@@ -19,7 +19,14 @@ fn converted(name: &str, title: &'static Title) -> Option<(Vec<String>, Vec<Stri
     let (locks, unread) = Locks::read(&source, title);
     assert_eq!(unread, None);
     let fresh = locks.offer(&full, &Store::default(), "VENOM");
-    let open = ids(&fresh.circuits.race);
+    let opened = |offer: &Offer| -> Vec<String> {
+        offer
+            .circuits
+            .open(oag_race::Mode::SingleRace)
+            .map(|item| item.id.clone())
+            .collect()
+    };
+    let open = opened(&fresh);
     let locked = ids(&full.circuits.race)
         .into_iter()
         .find(|id| !open.contains(id))
@@ -41,7 +48,7 @@ fn converted(name: &str, title: &'static Title) -> Option<(Vec<String>, Vec<Stri
     let (locks, unread) = Locks::read(disc.to_str().expect("a path"), title);
     assert_eq!(unread, None, "a converted folder must hold the campaign");
     let shown = locks.offer(&held, &Store::default(), "VENOM");
-    Some((ids(&shown.circuits.race), open))
+    Some((opened(&shown), open))
 }
 
 /// Red if the converter stops packing the open circuits, or the reads the locks need.

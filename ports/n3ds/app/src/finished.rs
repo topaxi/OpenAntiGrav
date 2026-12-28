@@ -139,12 +139,11 @@ impl Finished {
     }
 }
 
-/// `pick` on the circuit `Next Race` runs: the one after it in the folder, or the first.
+/// `pick` on the circuit `Next Race` runs: the open one after it in the folder, or the first.
 pub fn next(offer: &Offer, pick: &Pick) -> Pick {
     let circuits: Vec<String> = offer
         .circuits
-        .of(pick.mode())
-        .iter()
+        .open(pick.mode())
         .map(|c| c.id.clone())
         .collect();
     let mut next = pick.clone();

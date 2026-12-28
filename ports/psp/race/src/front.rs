@@ -618,7 +618,7 @@ impl Front {
                         self.pick.change(
                             &mut self.menu,
                             self.offer.title(),
-                            &self.shown.circuits,
+                            (&self.shown.circuits, &self.strings),
                             &setting,
                             value,
                         );
@@ -643,7 +643,10 @@ impl Front {
                     self.naming
                         .edit(Named::Tag, self.offer.title(), &self.strings);
                 }
-                MenuEvent::Fired(_) | MenuEvent::Launch(_) => {
+                // START on a locked circuit does nothing: its row says why.
+                MenuEvent::Fired(_) | MenuEvent::Launch(_)
+                    if self.shown.circuits.lock(&self.pick.circuit).is_none() =>
+                {
                     return self.start_racebox();
                 }
                 _ => {}
@@ -1071,8 +1074,7 @@ impl Front {
         let circuits: Vec<String> = self
             .shown
             .circuits
-            .of(mode)
-            .iter()
+            .open(mode)
             .map(|c| c.entry.clone())
             .collect();
         oag_ui_screens::endrace::pure::next_circuit(&circuits, Some(current)).cloned()

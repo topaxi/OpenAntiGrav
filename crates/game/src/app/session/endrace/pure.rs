@@ -158,19 +158,28 @@ impl Session {
     }
 
     /// `Next Race` after a Single Race: the next circuit of the list the CIRCUIT row shows
-    /// (`next_circuit`), raced as the finished race was (same mode, class and craft). A
+    /// (`next_circuit`), past the ones the profile has not opened, raced as the finished race
+    /// was (same mode, class and craft). A
     /// campaign event's medal belongs to its
     /// own circuit, so the next race carries no cell and judges nothing.
     fn next_single_race(&mut self) {
         let Some(mode) = self.race_options.as_ref().map(|options| options.mode) else {
             return;
         };
+        let gate = self.unlock_gate();
+        let class = self.pending_race().class;
         let Some(shell) = self.shell.as_ref() else {
             return;
+        };
+        let campaign_title = oag_records::campaign_title(shell.title, shell.platform);
+        let raced = oag_raceplay::campaign::unlock::Raced {
+            mode,
+            class: class.trim(),
         };
         let after: Vec<String> = shell
             .tracks_for(mode)
             .iter()
+            .filter(|(track, _)| gate.offers(track, &self.records, &campaign_title, raced))
             .map(|(track, _)| track.entry_name())
             .collect();
         if after.is_empty() {

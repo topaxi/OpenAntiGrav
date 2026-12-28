@@ -4,7 +4,7 @@ use n3ds_drive::disc_offer;
 use n3ds_drive::locks::{Locks, fitted, nothing_to_race};
 use n3ds_drive::menu::{SUPPORT, hide_racebox, tree};
 use n3ds_drive::records::Records;
-use oag_raceplay::campaign::unlock::{Gate, Raced};
+use oag_raceplay::campaign::unlock::{Gate, Lock, Raced};
 use oag_raceplay::front::{Item, Offer, Pick};
 use oag_records::copies::{Card, Slot};
 use oag_records::{Difficulty, Medal, Store};
@@ -23,7 +23,16 @@ fn disc(name: &str, title: &'static Title) -> Option<(Offer, Locks, String)> {
     Some((offer, locks, source))
 }
 
-/// What the desktop's own gate lists on Track Select.
+/// The circuits of `offer`'s list for a single race that START may race.
+fn open(offer: &Offer) -> Vec<&str> {
+    offer
+        .circuits
+        .open(oag_race::Mode::SingleRace)
+        .map(|item| item.id.as_str())
+        .collect()
+}
+
+/// What the desktop's own gate opens on Track Select.
 fn desktop(source: &str, title: &'static Title, records: &Store) -> Vec<String> {
     let mut archives = oag_assets::Archives::open(source, title).expect("disc");
     let documents = oag_raceplay::catalogue::documents(&mut archives, &[title.plugin_definition]);
@@ -71,14 +80,23 @@ fn a_pulse_profile_is_offered_the_desktops_circuits() {
     let mut records = Store::default();
     let shown = locks.offer(&full, &records, "VENOM");
     assert_eq!(full.circuits.race.len(), 24);
+    assert_eq!(shown.circuits.race, full.circuits.race);
+    assert_eq!(open(&shown), ["16_Track", "03_Track", "18_Track"]);
+    assert_eq!(open(&shown), desktop(&source, title, &records));
     assert_eq!(
-        ids(&shown.circuits.race),
-        ["16_Track", "03_Track", "18_Track"]
+        shown.circuits.lock("32_Track"),
+        Some(&Lock::Points {
+            grid: "grid0".into(),
+            points: 12
+        })
     );
-    assert_eq!(ids(&shown.circuits.race), desktop(&source, title, &records));
-    let zone = ids(&shown.circuits.zone);
+    let zone: Vec<_> = shown
+        .circuits
+        .open(oag_race::Mode::Zone)
+        .map(|item| item.id.as_str())
+        .collect();
     assert!(
-        !zone.is_empty() && zone.iter().all(|id| ids(&shown.circuits.race).contains(id)),
+        !zone.is_empty() && zone.iter().all(|id| open(&shown).contains(id)),
         "{zone:?}"
     );
     assert_eq!(shown.teams.len(), full.teams.len());
@@ -102,17 +120,17 @@ fn a_pulse_profile_is_offered_the_desktops_circuits() {
         );
     }
     let shown = locks.offer(&full, &records, "VENOM");
-    assert_eq!(ids(&shown.circuits.race), desktop(&source, title, &records));
+    assert_eq!(open(&shown), desktop(&source, title, &records));
     for opened in ["32_Track", "10_Track"] {
-        assert!(ids(&shown.circuits.race).contains(&opened), "{opened}");
+        assert!(open(&shown).contains(&opened), "{opened}");
     }
-    assert!(!ids(&shown.circuits.race).contains(&"19_Track"));
+    assert!(!open(&shown).contains(&"19_Track"));
 
     let fresh = locks.offer(&full, &Store::default(), "VENOM");
     for held in [None, Some(b"not a records file".to_vec())] {
         let (read, _) = Records::open(&mut OneFile(held));
         let shown = locks.offer(&full, read.store(), "VENOM");
-        assert_eq!(shown.circuits.race, fresh.circuits.race);
+        assert_eq!(shown.circuits.locked, fresh.circuits.locked);
     }
     let kept = Pick {
         circuit: "07_Track".into(),
@@ -132,9 +150,10 @@ fn a_pure_profile_is_offered_vector_and_venom() {
     let records = Store::default();
     let shown = locks.offer(&full, &records, "PHANTOM");
     assert_eq!(ids(&shown.classes), ["VECTOR", "VENOM"]);
-    assert_eq!(ids(&shown.circuits.race), desktop(&source, title, &records));
+    assert_eq!(shown.circuits.race, full.circuits.race);
+    assert_eq!(open(&shown), desktop(&source, title, &records));
     assert_eq!(full.circuits.race.len(), 12);
-    assert_eq!(shown.circuits.race.len(), 4);
+    assert_eq!(open(&shown).len(), 4);
     let teams = ids(&shown.teams);
     assert_eq!(teams.len(), full.teams.len() - 2, "{teams:?}");
     assert!(
@@ -147,7 +166,7 @@ fn a_pure_profile_is_offered_vector_and_venom() {
         class: "PHANTOM".into(),
         circuit: ids(&full.circuits.race)
             .into_iter()
-            .find(|id| !ids(&shown.circuits.race).contains(id))
+            .find(|id| !open(&shown).contains(id))
             .expect("a locked circuit")
             .into(),
         ..full.first()
@@ -155,7 +174,10 @@ fn a_pure_profile_is_offered_vector_and_venom() {
     let fell = fitted(&kept, &shown);
     assert_eq!(fell.class, "VECTOR");
     assert_eq!(fell.team, shown.teams[0].id);
-    assert_eq!(fell.circuit, shown.circuits.of(fell.mode())[0].id);
+    assert_eq!(
+        Some(&fell.circuit),
+        shown.circuits.open(fell.mode()).next().map(|item| &item.id)
+    );
 }
 
 /// Red if data whose campaign will not read starts locking, or refusing, where the desktop

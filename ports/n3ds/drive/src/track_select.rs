@@ -19,7 +19,9 @@ use oag_records::Store;
 use oag_title::Title;
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
-use oag_ui_screens::campaign::footer::{NavigationLegend, Prompts};
+use oag_ui_screens::campaign::footer::{
+    NavigationLegend, Prompts, TickerLayout, description_draws,
+};
 use oag_ui_screens::picker::slideshow::{
     CARD_FADE_SECONDS, STEP_FADE_SECONDS, Slideshow, fade_draw,
 };
@@ -99,6 +101,7 @@ pub struct TrackSelect {
     layout: Layout,
     sprites: oag_hud::sprite::Sheet,
     nav_legend: Option<NavigationLegend>,
+    ticker: Option<TickerLayout>,
     title: &'static Title,
     zone: bool,
     circuits: Vec<(Track, String)>,
@@ -176,6 +179,7 @@ impl TrackSelect {
             campaign_title,
             mode,
             class,
+            strings,
         };
         let (listed, columns) = page.listed(&locks.circuits(circuits));
         if listed.is_empty() {
@@ -200,6 +204,7 @@ impl TrackSelect {
                 layout: screen.layout,
                 sprites: screen.sprites,
                 nav_legend: screen.nav_legend,
+                ticker: screen.ticker,
                 title,
                 zone: mode == Mode::Zone,
                 circuits: listed,
@@ -429,7 +434,8 @@ impl TrackSelect {
             && let Some((_, Some(slideshow))) = &self.shown
         {
             let seconds = self.picker.since_selection();
-            let alpha = (seconds / CARD_FADE_SECONDS).clamp(0.0, 1.0);
+            let alpha = (seconds / CARD_FADE_SECONDS).clamp(0.0, 1.0)
+                * self.picker.entry_alpha(self.picker.index());
             layers.body.extend(
                 slideshow
                     .draws_fading(seconds, STEP_FADE_SECONDS, &placed)
@@ -441,6 +447,10 @@ impl TrackSelect {
             .body
             .extend(help_layer(&self.picker, &self.layout, &placed, help));
         let mut list = layers.flatten();
+        if let (Some(ticker), Some(line)) = (&self.ticker, self.picker.unavailable()) {
+            let measure = |text: &str, scale: f32| measure(text) * scale;
+            list.extend(description_draws(ticker, line, None, &measure));
+        }
         if let Some(legend) = &self.nav_legend {
             let shown = Prompts::of(self.layout.screen.navigation_buttons, Prompts::back(true));
             list.extend(legend.draw_prompts(&self.layout.faces, shown));

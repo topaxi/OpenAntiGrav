@@ -17,8 +17,9 @@ fn press(page: &mut TrackSelect, button: Button) -> Outcome {
     page.update(&mut input)
 }
 
-/// Every circuit the desktop's Track Select lists: what its boot loads, cut by its gate.
-fn desktop(source: &str, records: &Store, mode: Mode) -> Vec<String> {
+/// Every circuit the desktop's Track Select lists, what its boot loads, and those its gate
+/// opens.
+fn desktop(source: &str, records: &Store, mode: Mode) -> (Vec<String>, Vec<String>) {
     let title = oag_pulse::TITLE;
     let mut archives = oag_assets::Archives::open(source, title).expect("the disc");
     let documents = oag_raceplay::catalogue::documents(&mut archives, &[title.plugin_definition]);
@@ -40,11 +41,13 @@ fn desktop(source: &str, records: &Store, mode: Mode) -> Vec<String> {
         mode,
         class: "venom",
     };
-    Gate::read(title, &mut archives)
+    let listed = tracks.iter().map(|track| track.id.clone()).collect();
+    let open = Gate::read(title, &mut archives)
         .offered(&tracks, records, &campaign, raced)
         .into_iter()
         .map(|track| track.id)
-        .collect()
+        .collect();
+    (listed, open)
 }
 
 /// Gold on every cell of every grid.
@@ -108,7 +111,7 @@ fn the_page_lists_the_desktops_circuits_and_reads_each() {
     for records in [&Store::default(), &earned] {
         for mode in [Mode::SingleRace, Mode::TimeTrial, Mode::Zone] {
             let mut page = open(records, mode, "");
-            let wanted = desktop(source, records, mode);
+            let (wanted, opened) = desktop(source, records, mode);
             assert_eq!(page.listed().collect::<Vec<_>>(), wanted, "{mode:?}");
             let mut seen = Vec::new();
             for _ in 0..wanted.len() {
@@ -122,6 +125,16 @@ fn the_page_lists_the_desktops_circuits_and_reads_each() {
                 panic!("Cross picks an open circuit");
             };
             assert_eq!(picked, wanted[0]);
+            if let Some(locked) = wanted.iter().position(|id| !opened.contains(id)) {
+                for _ in 0..locked {
+                    press(&mut page, Button::Down);
+                }
+                assert_eq!(page.selected(), Some(wanted[locked].as_str()));
+                assert!(
+                    matches!(press(&mut page, Button::Cross), Outcome::Stay),
+                    "a locked circuit is not picked"
+                );
+            }
         }
     }
 

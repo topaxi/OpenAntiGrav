@@ -282,6 +282,12 @@ OAG_RACE_START = { text = "START", human = false }
 # title a `titles_available` row offers.
 OAG_RACE_NO_DRIVER = { text = "NO OPPONENTS: NO DRIVER FOR THIS CLASS", human = false }
 OAG_RACE_SOL_CLASS = { text = "SOL NEEDS SPEED CLASS A", human = true }
+OAG_LOCK_POINTS = { text = "EARN %d POINTS IN %s", human = false }
+OAG_LOCK_GOLDS = { text = "WIN %d GOLD MEDALS", human = false }
+OAG_LOCK_TOURNAMENT = { text = "WIN A MEDAL IN THE %s TOURNAMENT AT %s", human = false }
+OAG_LOCK_BRONZE = { text = "WIN BRONZE ON %s", human = false }
+OAG_LOCK_SILVER = { text = "WIN SILVER ON %s", human = false }
+OAG_LOCK_GOLD = { text = "WIN GOLD ON %s", human = false }
 OAG_CUSTOM_TRACKS = { text = "CUSTOM", human = false }
 OAG_CUSTOM_TRACKS_CHECKING = { text = "still checking this file", human = false }
 OAG_REMIX_CHECKING_DISC = { text = "checking the disc", human = false }
