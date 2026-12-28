@@ -473,6 +473,7 @@ pub mod sky_cube;
 pub mod sky_paraboloid;
 pub mod sun_occlusion;
 pub mod track_shadow;
+pub mod vex_falls;
 pub mod vex_sea;
 pub mod vex_water;
 pub mod water_normal;
@@ -1369,7 +1370,7 @@ pub mod glow;
 mod merge;
 pub use debug_tint::{Unit as DebugTintUnit, requested as debug_tint_requested};
 mod order;
-pub use order::{BlendedOrder, BlendedView, LIST_B_LAYER, flare_key};
+pub use order::{BlendedOrder, BlendedView, LIST_B_LAYER, draw_key, flare_key};
 pub mod render_state;
 pub use merge::merge;
 

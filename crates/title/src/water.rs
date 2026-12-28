@@ -16,6 +16,9 @@ pub struct Circuit {
     /// sea. Each is confirmed on a frame (`docs/rendering/water.md`, "Enhanced"); a name that
     /// is only a census match is not listed.
     pub textures: &'static [&'static str],
+    /// Embedded texture names of the batches that are waterfalls, drawn as falling water
+    /// under `enhanced`.
+    pub falls: &'static [&'static str],
 }
 
 /// The fog an underwater circuit's flagged batches take in place of the circuit's own, a linear
@@ -70,6 +73,16 @@ impl Water {
         !self.enhanced.is_empty()
     }
 
+    /// The waterfall textures of the circuit `track` belongs to.
+    #[must_use]
+    pub fn falls_of(self, track: &str) -> Option<&'static [&'static str]> {
+        self.enhanced
+            .iter()
+            .find(|circuit| in_directory(track, circuit.directory))
+            .map(|circuit| circuit.falls)
+            .filter(|falls| !falls.is_empty())
+    }
+
     /// The water textures of the circuit `track` (a `track.vex` entry name, either path
     /// separator) belongs to, or `None` where the title lists none for it.
     #[must_use]
@@ -78,6 +91,7 @@ impl Water {
             .iter()
             .find(|circuit| in_directory(track, circuit.directory))
             .map(|circuit| circuit.textures)
+            .filter(|textures| !textures.is_empty())
     }
 }
 
@@ -97,6 +111,7 @@ mod tests {
         enhanced: &[Circuit {
             directory: "03_Track",
             textures: &["NewSeaTest"],
+            falls: &[],
         }],
         underwater_fog: None,
         culled_seas: &["01_Vineta_K"],
