@@ -391,10 +391,10 @@ impl Race {
         let ship = &self.core.sim.world.ships[slot];
         let height = rig_spawn_height(&ship.handling, None, &ship.physics.hover_rig);
         let pose = Pose::from_sample(sample, lateral, height);
-        // Never into something that moves there: the oldest crumb is clear of all of it.
+        // Never into something that moves there.
         if self.core.sim.in_the_way(pose.position) {
             let crumb = self.core.sim.breadcrumbs[slot].take_oldest();
-            let clear = crate::breadcrumbs::relocate(&self.core.sim.spline, crumb, 0.0);
+            let clear = self.core.sim.relocate_clear(crumb, 0.0);
             let pose = clear.map_or(pose, |clear| clear.pose);
             self.put_back(slot, pose, Vec3::ZERO);
             return;
@@ -429,6 +429,29 @@ impl Race {
 }
 
 impl RaceSim {
+    /// [`crate::breadcrumbs::relocate`], further back along the line where something moves at that
+    /// place. No crumb is laid there, but the first is the grid's, which a part may cross.
+    fn relocate_clear(&self, crumb: Vec3, speed: f32) -> Option<crate::breadcrumbs::Relocation> {
+        const STEP: f32 = 20.0;
+        let first = crate::breadcrumbs::relocate(&self.spline, crumb, speed)?;
+        let (mut placed, mut step) = (first, STEP);
+        for _ in 0..64 {
+            let position = placed.pose.position;
+            if !self.in_the_way(position) {
+                return Some(placed);
+            }
+            let back = position - placed.pose.orientation * Vec3::NEG_Z * step;
+            placed = crate::breadcrumbs::relocate(&self.spline, back, speed)?;
+            // The same sample again: its neighbour is further off than that.
+            step = if placed.pose.position == position {
+                step + STEP
+            } else {
+                STEP
+            };
+        }
+        Some(first)
+    }
+
     /// The lateral offset of the lane band's edge nearer to craft `slot`, at `sample`, its line's
     /// `index`; `None` where the racing line is clear.
     fn clear_of_the_band(&self, slot: usize, index: usize, sample: &Sample) -> Option<f32> {
@@ -547,7 +570,7 @@ impl Race {
             return;
         }
         let dt = self.core.sim.dt;
-        match crate::breadcrumbs::relocate(&self.core.sim.spline, crumb, speed) {
+        match self.core.sim.relocate_clear(crumb, speed) {
             Some(placed) => {
                 let staggered = crate::breadcrumbs::stagger(placed, repeats, dt);
                 let relocation =

@@ -270,7 +270,21 @@ fn caught_race(trapped: Trapped, mode: Mode) -> Race {
 /// for as long as it moves.
 #[test]
 fn a_caught_craft_is_put_back_clear_of_what_caught_it() {
+    put_back_clear(caught_race(Trapped::PutBack, Mode::SingleRace));
+}
+
+/// And where its only crumb is in the gate's way, as one from a grid slot there would be.
+#[test]
+fn a_craft_caught_on_its_grid_slot_is_put_back_clear_too() {
     let mut race = caught_race(Trapped::PutBack, Mode::SingleRace);
+    let sim = &mut race.core.sim;
+    let position = sim.world.ships[0].physics.body.position;
+    assert!(sim.in_the_way(position));
+    sim.breadcrumbs[0].start_from(position);
+    put_back_clear(race);
+}
+
+fn put_back_clear(mut race: Race) {
     let mut caught = None;
     for tick in 0..120 {
         run(&mut race, 1);

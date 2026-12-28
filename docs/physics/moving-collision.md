@@ -136,7 +136,8 @@ its hashes and its fingerprint are what they were.
 | either, in a Time Trial or a Speed Lap | Put back. The run goes on and the lap counts |
 
 **Put back where nothing moves.** A crumb is laid only where no part ever gets to, with 12 units to
-spare, and a respawn onto the line goes to a crumb instead if its place is in some part's way.
+spare, and a respawn onto the line goes to a crumb instead if its place is in some part's way. The first
+crumb is the grid slot: where a part crosses that, the craft goes further back along the line.
 
 **Over a moving floor** the distance reset and the rescue from beneath the line wait: a craft on a
 lift is far from its line and not lost.
