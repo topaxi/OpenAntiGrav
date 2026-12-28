@@ -432,6 +432,33 @@ impl RaceSim {
 }
 
 impl RaceSim {
+    /// Seats craft `slot`'s driver on the line of the road under `position`.
+    pub(super) fn seat_driver(&mut self, slot: usize, position: Vec3) {
+        // **The driver has to be told where it has been put.** `Driver::drive`
+        // locates a craft in a 48-sample window around its last index, so a
+        // teleport of more than that leaves the driver steering at the piece of
+        // track the craft fell off - the same failure the grid had when
+        // `Driver::index` started at zero, except mid-race and invisible,
+        // because a craft that recovered and then drove into the scenery reads
+        // as bad driving rather than as a lost index.
+        // On another arm of a fork the ring's nearest sample is another road, so the
+        // driver is seated on that arm's line (`docs/gameplay/ai.md`, "A craft put
+        // down on a route").
+        if let Some((route, at)) = self.route_under(position) {
+            self.seat_on_route_line(slot, route, at);
+        } else {
+            let index = self
+                .racing_line
+                .nearest(position, 0, self.racing_line.len());
+            let driver = &mut self.world.ships[slot].driver;
+            driver.index = index as u32;
+            // Put back on the ring, so off any route. See `oag_ai::branch::Branching::on_ring`.
+            driver.branching = driver.branching.on_ring();
+        }
+    }
+}
+
+impl RaceSim {
     /// After this tick's step: lay a crumb where the craft now is and latch
     /// its speed, on the terms [`crate::breadcrumbs::Breadcrumbs::lay`] reads.
     /// `flags` is the spline record the craft was located on this tick, `None`
@@ -555,26 +582,7 @@ impl Race {
     /// ([`Self::put_back`]) or a jump (`crate::transit`): the driver told where it now
     /// is, the dwells restarted and the trails cut.
     pub(super) fn reseat(&mut self, slot: usize, position: Vec3) {
-        // **The driver has to be told where it has been put.** `Driver::drive`
-        // locates a craft in a 48-sample window around its last index, so a
-        // teleport of more than that leaves the driver steering at the piece of
-        // track the craft fell off - the same failure the grid had when
-        // `Driver::index` started at zero, except mid-race and invisible,
-        // because a craft that recovered and then drove into the scenery reads
-        // as bad driving rather than as a lost index.
-        // On another arm of a fork the ring's nearest sample is another road, so the
-        // driver is seated on that arm's line (`docs/gameplay/ai.md`, "A craft put
-        // down on a route").
-        if let Some((route, at)) = self.core.sim.route_under(position) {
-            self.core.sim.seat_on_route_line(slot, route, at);
-        } else {
-            let sim = &mut self.core.sim;
-            let index = sim.racing_line.nearest(position, 0, sim.racing_line.len());
-            let driver = &mut sim.world.ships[slot].driver;
-            driver.index = index as u32;
-            // Put back on the ring, so off any route. See `oag_ai::branch::Branching::on_ring`.
-            driver.branching = driver.branching.on_ring();
-        }
+        self.core.sim.seat_driver(slot, position);
         let ship = &mut self.core.sim.world.ships[slot];
         // And the ring carrying its contact push starts again from where it is
         // put. See `oag_ai::ContactLane`.

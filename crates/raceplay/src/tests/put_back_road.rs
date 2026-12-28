@@ -127,7 +127,7 @@ fn the_ring_stays_the_ring(name: &str, sim: &RaceSim) {
 }
 
 /// A single race on `entry`, ready to start as often as wanted, each past the countdown.
-fn circuit(name: &str, image: &str, entry: &str) -> impl Fn() -> Race {
+pub(super) fn circuit(name: &str, image: &str, entry: &str) -> impl Fn() -> Race {
     let setup = crate::load(&crate::Options {
         source: image.to_string(),
         class: "VENOM".to_string(),
@@ -284,7 +284,7 @@ const SWING: f32 = 80.0;
 
 /// Our own oval with its second stretch forked: an arm swinging [`SWING`] out to the side of
 /// the ring, with its own floor, and no wall along either road of the fork.
-fn forked_oval() -> oag_trackfile::Track {
+pub(super) fn forked_oval() -> oag_trackfile::Track {
     let mut track = oag_trackfile::fixture::oval();
     let ring = track.ai.paths[0].points.clone();
     let max_spacing = track.ai.paths[0].max_spacing;
