@@ -205,6 +205,7 @@ class ArtMesh:
     transform: tuple = None
     pad: str = None  # "speedup" or "weapon": a pad plate, drawn with the host's pad models
     pad_index: int = None  # which pad of that kind the plate shows, its position in the list
+    shader: str = None  # a key of the mod's [shaders], drawn over the material; oag_shader
 
 
 PAD_PLATES = ("speedup", "weapon")

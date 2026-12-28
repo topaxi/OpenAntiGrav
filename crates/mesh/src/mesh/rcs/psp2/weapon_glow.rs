@@ -85,14 +85,14 @@ impl Plan {
     }
 
     /// `(colour, sun_mask)` of a vertex whose program reads baked colours: the Bomb's and the
-    /// Plasma's rings take `VertexColour1.rgb` and `VertexColour2.a`, the Plasma's halo
-    /// `VertexColour1.rgb * VertexColour1.a`.
+    /// Plasma's and the Missile's rings take `VertexColour1.rgb` and `VertexColour2.a`, the
+    /// Plasma's halo `VertexColour1.rgb * VertexColour1.a`, the Missile's core `VertexColour1`.
     pub(super) fn vertex(&self, submesh: &SubMesh, i: usize) -> Option<([f32; 4], f32)> {
         let (glow, _) = self.of(submesh.material)?;
         let unit = |c: &[u8; 4]| c.map(|v| f32::from(v) / 255.0);
         let first = || submesh.colours.get(i).map(unit);
         match glow {
-            WeaponGlow::BombShock | WeaponGlow::PlasmaRing => {
+            WeaponGlow::BombShock | WeaponGlow::PlasmaRing | WeaponGlow::MissileShock => {
                 let [r, g, b, _] = first()?;
                 let [.., a] = submesh.ps4_vertex_colour2.get(i).map(unit)?;
                 Some(([r, g, b, 1.0], a))
@@ -100,6 +100,10 @@ impl Plan {
             WeaponGlow::PlasmaHalo => {
                 let [r, g, b, a] = first()?;
                 Some(([r * a, g * a, b * a, 1.0], 1.0))
+            }
+            WeaponGlow::MissileCore => {
+                let [r, g, b, a] = first()?;
+                Some(([r, g, b, 1.0], a))
             }
             _ => None,
         }

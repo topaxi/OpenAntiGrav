@@ -22,9 +22,6 @@
 //! original's moving on to another craft after ten seconds, read in
 //! `FUN_0887fd3c`, is not ported.
 //!
-//! The player's own shakes at the explosions (`Camera_ArmShake(0.3, 0.4)` at
-//! state 5 and `(0.8, 0.6)` at state 6) are not ported.
-//!
 //! # HD, 2048 and Omega
 //!
 //! The title's [`oag_title::destroyed::DestroyCamera`] says how the same view moves
@@ -51,6 +48,7 @@
 //!   is read (row W8), 2048's pick `0x812199c0` is not, and 2048 takes Omega's.
 
 use super::*;
+use oag_core::Rng;
 use oag_mesh::camera::destroy::{self, Destroy, Ease, Station, orbit::Orbit, wobble::Wobble};
 
 /// The seed for the starting field's draw. Distinct from the other streams.
@@ -63,12 +61,12 @@ const WOBBLE_SEED: u64 = 0x3_0b_b1_e5;
 /// The destroy camera's own state: the stations, and the camera once it has
 /// taken over.
 #[derive(Debug, Clone)]
-pub(super) struct DestroyCamera {
+pub(crate) struct DestroyCamera {
     stations: Vec<Station>,
     focus_rate: f32,
     rng: Rng,
-    active: Option<Destroy>,
-    held: bool,
+    pub(crate) active: Option<Destroy>,
+    pub(crate) held: bool,
     wobble: Wobble,
     /// Seconds the camera has lived, what the wobble is sampled at.
     age: f32,
@@ -83,7 +81,7 @@ pub(super) struct DestroyCamera {
     orbit: Option<Orbit>,
     /// How many times the camera has taken over or let go - see
     /// [`crate::RaceView::camera_cuts`].
-    pub(super) cuts: u32,
+    pub(crate) cuts: u32,
 }
 
 impl Default for DestroyCamera {
@@ -94,7 +92,8 @@ impl Default for DestroyCamera {
 
 impl DestroyCamera {
     /// Forgets the cut, so the next tick the player is out cuts again from where the chase rig is.
-    pub(super) fn restart(&mut self) {
+    #[cfg(feature = "view")]
+    pub(crate) fn restart(&mut self) {
         self.active = None;
         self.orbit = None;
         self.hold_eye = None;
@@ -107,7 +106,7 @@ impl DestroyCamera {
         self.stations.iter().map(|station| station.aim)
     }
 
-    pub(super) fn new(stations: Vec<Station>, focus_rate: f32) -> Self {
+    pub(crate) fn new(stations: Vec<Station>, focus_rate: f32) -> Self {
         Self {
             stations,
             focus_rate,
@@ -128,7 +127,7 @@ impl DestroyCamera {
 /// Every authored `Camera` in a circuit as a [`Station`], or none off a source whose
 /// `circuit_effects` rule is not read (`circuit_fx`, the loader's flag) unless the title's
 /// destroy camera reads them anyway ([`oag_title::destroyed::DestroyCamera`]).
-pub(super) fn stations(
+pub(crate) fn stations(
     circuit_fx: bool,
     law: &oag_title::destroyed::DestroyCamera,
     track_blob: &[u8],
@@ -158,7 +157,7 @@ pub(super) fn stations(
 
 /// The camera's focus rate for a class name: Venom `0.4`, Flash `0.5`, Rapier
 /// and Phantom `0.6` (`FUN_0887f9bc`; only Venom's was seen running).
-pub(super) fn focus_rate(class: &str) -> f32 {
+pub(crate) fn focus_rate(class: &str) -> f32 {
     let index = oag_tables::handling::SpeedClass::census(class).map_or(0, |class| class.index());
     destroy::FOCUS_RATE_BY_CLASS[index]
 }
@@ -168,30 +167,32 @@ impl RaceView {
     /// The camera, while it has the picture.
     #[must_use]
     pub(super) fn destroy_camera_now(&self) -> Option<&Destroy> {
-        self.destroy_camera.active.as_ref()
+        self.rig.destroy.active.as_ref()
     }
-}
 
-#[cfg(feature = "view")]
-impl RaceView {
     /// Whether the close orbit round the player's wreck has the picture.
     #[must_use]
     pub fn orbiting(&self) -> bool {
-        self.destroy_camera.orbit.is_some()
+        self.rig.destroy.orbit.is_some()
     }
 
     /// The player's craft is in state 6: the camera stops following it.
     pub(super) fn hold_destroy_camera(&mut self) {
-        self.destroy_camera.held = true;
+        self.rig.destroy.held = true;
+    }
+
+    /// [`DestroyCamera::advance`] with the chase view's eye, which the hold view stands at.
+    pub(super) fn advance_destroy_camera(&mut self, core: &SimRace) {
+        let eye = self.followed_view(core).inverse().w_axis.truncate();
+        self.rig.destroy.advance(core, eye);
     }
 }
 
-#[cfg(feature = "view")]
-impl RaceView {
+impl DestroyCamera {
     /// Takes the camera over when the player's craft is destroyed, moves it
     /// while the wreck is out of the race and lets it go when the craft is
     /// racing again. Once a tick, after the craft's state has settled.
-    pub(super) fn advance_destroy_camera(&mut self, core: &SimRace) {
+    pub(crate) fn advance(&mut self, core: &SimRace, chase_eye: Vec3) {
         let player = core.player_slot();
         let ship = &core.sim.world.ships[player];
         let state = ship.physics.craft_state;
@@ -205,7 +206,7 @@ impl RaceView {
             oag_physics::CraftState::Destroyed | oag_physics::CraftState::Eliminated
         );
         let mut cuts = 0;
-        let camera = &mut self.destroy_camera;
+        let camera = self;
         camera.clock += dt;
         camera.age += dt;
         let handback_due = law
@@ -245,11 +246,9 @@ impl RaceView {
             camera.active = None;
             cuts += 1;
             if law.holds_the_wreck {
-                let eye = self.tick_view_unshaken(core).inverse().w_axis.truncate();
-                self.destroy_camera.hold_eye = Some(eye);
+                camera.hold_eye = Some(chase_eye);
             }
         }
-        let camera = &mut self.destroy_camera;
         let exact = camera.exact_ease(&law);
         if let Some(eye) = camera.hold_eye {
             camera.active = Some(Destroy::hold(
@@ -301,10 +300,9 @@ impl RaceView {
                         // hold mode 8 (`0x013832f0`) from there (row W8).
                         camera.released = true;
                         cuts += 1;
-                        let chase = self.tick_view_unshaken(core).inverse().w_axis.truncate();
-                        self.destroy_camera.hold_eye = Some(chase);
-                        self.destroy_camera.active = Some(Destroy::hold(
-                            chase,
+                        camera.hold_eye = Some(chase_eye);
+                        camera.active = Some(Destroy::hold(
+                            chase_eye,
                             subject,
                             ship.physics.body.linear_velocity,
                         ));
@@ -312,13 +310,12 @@ impl RaceView {
                 }
             }
         }
-        self.destroy_camera.cuts = self.destroy_camera.cuts.wrapping_add(cuts);
+        camera.cuts = camera.cuts.wrapping_add(cuts);
     }
 }
 
 impl DestroyCamera {
     /// The class's focus rate and the field's, with no random factor.
-    #[cfg(feature = "view")]
     fn exact_ease(&self, law: &oag_title::destroyed::DestroyCamera) -> Ease {
         let mut ease = Ease::per_frame(self.focus_rate);
         ease.substeps_per_second = law.substeps_per_second;
@@ -327,7 +324,6 @@ impl DestroyCamera {
 
     /// The rates a cut is made with: the class's focus rate and the field's, each scaled by the
     /// title's random factor where it has one (row D4).
-    #[cfg(feature = "view")]
     fn ease(&mut self, law: &oag_title::destroyed::DestroyCamera) -> Ease {
         let mut ease = self.exact_ease(law);
         if let Some(factors) = law.rate_factors {
@@ -336,5 +332,34 @@ impl DestroyCamera {
             ease.focus_rate *= draw(factors.focus);
         }
         ease
+    }
+}
+
+/// What a port calls after loading its circuit; the desktop's start does the same itself.
+impl Race {
+    /// Gives the camera the circuit's authored stations for the player's wreck and the
+    /// spectator after the finish.
+    pub fn set_destroy_camera(
+        &mut self,
+        title: &oag_title::Title,
+        platform: oag_disc::Platform,
+        track_blob: &[u8],
+        class: &str,
+        report: &mut Vec<String>,
+    ) {
+        let circuit_effects = title.looks.circuit_effects.applies(platform);
+        let stations = crate::destroy_camera::stations(
+            circuit_effects,
+            &title.destroyed.value.camera,
+            track_blob,
+            report,
+        );
+        let focus_rate = crate::destroy_camera::focus_rate(class);
+        self.rig_mut().director = crate::finish_camera::FinishCamera::for_title(
+            &stations,
+            focus_rate,
+            &title.destroyed.value.camera,
+        );
+        self.rig_mut().destroy = crate::destroy_camera::DestroyCamera::new(stations, focus_rate);
     }
 }

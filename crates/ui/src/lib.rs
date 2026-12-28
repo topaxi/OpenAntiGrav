@@ -29,5 +29,6 @@ pub mod save_notice;
 pub mod scene_backdrop;
 pub mod screen;
 pub mod state_machine;
+pub mod storage_warning;
 pub mod strings;
 pub mod xml;

@@ -439,7 +439,8 @@ impl Race {
     pub(crate) fn advance_wall_sparks(&mut self, slot: usize, evaluated: &oag_physics::Evaluated) {
         let ship = &self.core.sim.world.ships[slot];
         self.fx.wall.sparks.hold_still();
-        self.fx.wall.advance(
+        #[cfg_attr(not(feature = "camera"), allow(unused_variables))]
+        let struck = self.fx.wall.advance(
             self.fx.spark.as_deref(),
             &self.fx.collision_fx,
             ship,
@@ -450,6 +451,10 @@ impl Race {
                 pair: self.fx.pair_contacts[slot],
             },
         );
+        #[cfg(feature = "camera")]
+        if let Some(struck) = struck {
+            self.shake_on_contact(slot, struck);
+        }
     }
 
     fn exhausts(&self) -> &Exhausts {

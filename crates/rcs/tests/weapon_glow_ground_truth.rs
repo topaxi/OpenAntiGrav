@@ -14,7 +14,7 @@ const ARCHIVES: [&str; 3] = [
     "ps4/omega-eu-patch/uroot/data08.psarc",
 ];
 
-const NAMED: [(&str, WeaponGlow); 10] = [
+const NAMED: [(&str, WeaponGlow); 12] = [
     ("hd_bomb_halo", WeaponGlow::BombHalo),
     ("hd_bombfire_bloomring", WeaponGlow::Ramp(RampClock::Model)),
     ("hd_bombfire_glow", WeaponGlow::BombFire),
@@ -23,12 +23,24 @@ const NAMED: [(&str, WeaponGlow); 10] = [
     ("hd_leachbeam_bloomring", WeaponGlow::Ramp(RampClock::Scene)),
     ("hd_plasmahalo_glow", WeaponGlow::PlasmaHalo),
     ("hd_plasmaring_glow", WeaponGlow::PlasmaRing),
+    ("hd_missile_explosion_core_glow", WeaponGlow::MissileCore),
+    (
+        "hd_missile_explosion_shockwaves_glow",
+        WeaponGlow::MissileShock,
+    ),
     ("leechbeam_halo", WeaponGlow::Ramp(RampClock::Scene)),
     ("plasmasphere_subtractive_glow", WeaponGlow::PlasmaHead),
 ];
 
+/// The Missile explosion's rays, which the patch took the colour out of in this folder: the
+/// unpatched file alone holds the program the `Data/Weapons2048` one keeps.
+const UNPATCHED_RAYS: (&str, WeaponGlow) = (
+    "hd_missile_explosion_lightrays_glow",
+    WeaponGlow::MissileRays,
+);
+
 /// Walks every material of the weapons directories, so a program that is *like* a glow (the
-/// Missile explosion's, the Mine's, the lit plasma sphere's) is checked as refused.
+/// Mine's, the lit plasma sphere's) is checked as refused.
 #[test]
 #[ignore = "needs data/extracted/ps4"]
 fn each_omega_weapon_glow_material_reads_as_its_own_program_and_no_other_does() {
@@ -65,8 +77,48 @@ fn each_omega_weapon_glow_material_reads_as_its_own_program_and_no_other_does() 
                 read.insert(stem, glow);
             }
         }
-        let want: BTreeMap<String, WeaponGlow> =
-            NAMED.iter().map(|(n, g)| ((*n).to_string(), *g)).collect();
+        let rays = (!rel.contains("patch")).then_some(UNPATCHED_RAYS);
+        let want: BTreeMap<String, WeaponGlow> = NAMED
+            .into_iter()
+            .chain(rays)
+            .map(|(name, glow)| (name.to_string(), glow))
+            .collect();
         assert_eq!(read, want, "{rel}, {} materials", names.len());
     }
+}
+
+/// The Missile explosion's three materials as `Data/Weapons2048` ships them, the folder its
+/// constructor names: the rays keep the colour the other folder's lost to the patch.
+#[test]
+#[ignore = "needs data/extracted/ps4"]
+fn the_missile_explosion_of_the_2048_folder_reads_as_its_own_programs() {
+    let rel = "ps4/omega-eu-patch/uroot/data08.psarc";
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/extracted");
+    let Ok(mut archive) = Archive::open_file(&root.join(rel)) else {
+        assert!(
+            std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+            "OAG_REQUIRE_GAME_DATA is set but {rel} is missing"
+        );
+        println!("skipping: {rel} not present");
+        return;
+    };
+    let mut read = |folder: &str, part: &str| {
+        let wanted =
+            format!("data/{folder}/Materials/HD_Missile_Explosion_{part}_GLOW.rcsmaterial");
+        let name = archive
+            .paths()
+            .iter()
+            .find(|p| p.eq_ignore_ascii_case(&wanted))
+            .cloned()
+            .unwrap_or_else(|| panic!("{wanted} ships"));
+        weapon_glow(&archive.read_path(&name).expect("entry"))
+    };
+    for (part, glow) in [
+        ("Core", WeaponGlow::MissileCore),
+        ("Lightrays", WeaponGlow::MissileRays),
+        ("Shockwaves", WeaponGlow::MissileShock),
+    ] {
+        assert_eq!(read("Weapons2048", part), Some(glow), "{part}");
+    }
+    assert_eq!(read("Weapons", "Lightrays"), None, "the colourless rays");
 }

@@ -22,17 +22,7 @@ fn bind_texture(
 ) -> wgpu::BindGroup {
     let texture = crate::texture::upload(image, device, queue, label);
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-        label: Some(label),
-        address_mode_u: wgpu::AddressMode::ClampToEdge,
-        address_mode_v: wgpu::AddressMode::ClampToEdge,
-        address_mode_w: wgpu::AddressMode::ClampToEdge,
-        mag_filter: wgpu::FilterMode::Linear,
-        min_filter: wgpu::FilterMode::Linear,
-        // Between levels where the image binds a chain.
-        mipmap_filter: wgpu::MipmapFilterMode::Linear,
-        ..Default::default()
-    });
+    let sampler = crate::texture::clamped_sampler(device, label);
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
         layout,

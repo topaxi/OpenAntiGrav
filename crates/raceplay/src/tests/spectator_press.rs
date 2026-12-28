@@ -22,7 +22,7 @@ fn a_finished_race_with_a_running_director() -> Race {
         orientation: oag_core::math::Quat::IDENTITY,
     };
     director.step(START_TICKS, &[me], 0, None);
-    race.view.finish_camera = Some(director);
+    race.view.rig.director = Some(Box::new(director));
     race
 }
 
@@ -44,11 +44,7 @@ fn up_and_down_step_the_directors_mode_after_a_line_finish() {
 fn right_watches_the_next_slot() {
     let mut race = a_finished_race_with_a_running_director();
     assert!(race.spectator_press(Button::Right));
-    let watched = race
-        .view
-        .finish_camera
-        .as_ref()
-        .and_then(FinishCamera::subject);
+    let watched = race.view.rig.director.as_ref().and_then(|d| d.subject());
     assert_eq!(watched, Some(1));
 }
 

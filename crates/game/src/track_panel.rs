@@ -89,38 +89,14 @@ impl Overlay {
         if !progress.visible() {
             return;
         }
-        let mut lists = self.assets.draw_lists(progress);
-        // **Chosen, not measured** (the original ran at one aspect): on a window taller than the
-        // authored shape the top bar is flush to the top edge and the bottom bar to the bottom
-        // edge, each moved by the rows the window shows beyond the grid, as the front end's
-        // chrome is (`oag_ui::bands`). Wider, or equal, nothing moves.
-        let (_, _, w, h) = viewport;
-        let extra = oag_ui::bands::extra_rows(oag_display::space::Space::PSP, viewport);
-        // Wider than authored: the bars repeat outward to the window's edges instead.
-        let visible_width = oag_ui_screens::track_panel::SCREEN_HEIGHT * w / h.max(1.0);
-        lists.extend_width((visible_width - 480.0) * 0.5);
-        let split = |keep: bool| -> Vec<oag_ui::frontend::Draw> {
-            let by = if keep { extra } else { -extra };
-            lists
-                .frame
-                .iter()
-                .zip(&lists.frame_bottom)
-                .filter(|(_, bottom)| **bottom == keep)
-                .map(|(d, _)| {
-                    let mut d = d.clone();
-                    d.shift_y(by);
-                    d
-                })
-                .collect()
-        };
+        let oag_ui_screens::track_panel::Anchored {
+            top,
+            bottom: lower,
+            body,
+            right,
+        } = self.assets.draw_lists(progress).anchored(viewport);
         // The name is the top list's last draw; both texts are clipped to the wipe.
-        let top = split(false);
-        let lower = split(true);
         let name = top.len().saturating_sub(1);
-        let mut body = lists.body.clone();
-        for draw in &mut body {
-            draw.shift_y(extra);
-        }
         self.frame.render_with(
             wgpu::LoadOp::Load,
             device,
@@ -129,7 +105,7 @@ impl Overlay {
             view,
             &top,
             viewport,
-            Some((name, 0.0, lists.right)),
+            Some((name, 0.0, right)),
         );
         self.bottom.render_with(
             wgpu::LoadOp::Load,
@@ -149,7 +125,7 @@ impl Overlay {
             view,
             &body,
             viewport,
-            Some((0, 0.0, lists.right)),
+            Some((0, 0.0, right)),
         );
     }
 }

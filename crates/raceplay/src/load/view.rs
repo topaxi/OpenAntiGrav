@@ -856,7 +856,6 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             .looks
             .circuit_weather
             .applies(archives.layout.platform);
-
     seams.mark(Seam::Effects, &report);
     effect_library::load(
         effect_library::Sources {
@@ -886,8 +885,14 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         &mut report,
     );
     let mods = mod_assets::ModAssets::new(&extension_sources, craft_title, options);
-    let (mod_shaders, mod_effects) =
+    let (mut mod_shaders, mod_effects) =
         mods.shaders_and_effects(&mut archives, &mut effects, &mut report);
+    mod_shaders.add_track(
+        std::mem::take(&mut foreign_art.surfaces),
+        options.foreign_track.as_deref(),
+        &options.mods_off,
+        &mut report,
+    );
     let vr_fx = audio::circuit_vr_fx(&mut archives, &track, options.mode);
     let ps2_trail = title.looks.ps2_trail.applies(archives.layout.platform);
     let handles = trail_hits::gate(
@@ -1090,14 +1095,14 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
 
     seams.mark(Seam::Flyby, &report);
     let cockpit_hit_noise =
-        weapon_models::load_cockpit_hit(craft_of(&mut craft, &mut archives), wm, &mut report);
+        crate::cockpit_hit::load_noise(craft_of(&mut craft, &mut archives), title, &mut report);
     let destroy_stations = super::destroy_camera::stations(
         circuit_fx,
         &title.destroyed.value.camera,
         &track_blob,
         &mut report,
     );
-    let intro_camera = intro::read(&mut archives, &track, options, pre_race, &mut report);
+    let intro_camera = intro::read(&mut archives, &track, options.mode, pre_race, &mut report);
     let intro_voice = intro::read_voice(&mut archives, title, &track, pre_race, &mut report);
 
     seams.mark(Seam::Finish, &report);

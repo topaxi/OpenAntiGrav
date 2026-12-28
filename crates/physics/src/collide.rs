@@ -408,7 +408,7 @@ pub fn segment_triangle(
 /// 22 bits (`bits[0:11] = ((int)coord + 0x400) * 2`, `bits[12:21] = objectId`), which
 /// **quantises coordinates to 1 unit over roughly +/-1024 and caps ids at 1024 per list**,
 /// though the format's `u16` triangle count permits more.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct TriangleSoup {
     vertices: Vec<Vec3>,
     triangles: Vec<[u32; 3]>,
@@ -419,6 +419,30 @@ pub struct TriangleSoup {
     /// Built by the first query of this collider alone: a world walks one tree of its own
     /// over every collider's triangles and never asks for it.
     broadphase: OnceLock<Bvh>,
+}
+
+/// Without the tree: it follows from the rest and is there only once somebody asked, and the
+/// network's fingerprint of a circuit is taken from this text.
+impl core::fmt::Debug for TriangleSoup {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let Self {
+            vertices,
+            triangles,
+            vertex_scalars,
+            surface,
+            collider,
+            bounds,
+            broadphase: _,
+        } = self;
+        f.debug_struct("TriangleSoup")
+            .field("vertices", vertices)
+            .field("triangles", triangles)
+            .field("vertex_scalars", vertex_scalars)
+            .field("surface", surface)
+            .field("collider", collider)
+            .field("bounds", bounds)
+            .finish()
+    }
 }
 
 impl TriangleSoup {

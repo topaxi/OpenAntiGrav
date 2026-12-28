@@ -133,15 +133,7 @@ impl Pipeline {
         // Linear magnify, mipmap-linear minify over the atlas's own levels (a version-4 `.vex`
         // authors them too). The level is the sampler's own choice: chosen, not measured (the
         // original samples four mips).
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("lens flare"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = crate::texture::clamped_sampler(device, "lens flare");
         Some(Self {
             pipeline,
             layout,

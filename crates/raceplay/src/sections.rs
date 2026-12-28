@@ -56,7 +56,7 @@ impl RaceSim {
     }
 
     /// The section of the craft in `slot`, or [`UNPLACED`] where it cannot be told.
-    #[cfg(feature = "view")]
+    #[cfg(feature = "camera")]
     pub(super) fn section_of_slot(&self, slot: usize) -> u8 {
         let ship = &self.world.ships[slot];
         let Some(index) = self.located_sample(ship) else {

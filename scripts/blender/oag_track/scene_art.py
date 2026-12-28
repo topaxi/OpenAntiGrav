@@ -239,6 +239,7 @@ def art_meshes(obj, depsgraph, textures, local=False):
                     alpha_ref=ref,
                     layer=int(obj.oag_layer),
                     pad=None if obj.oag_pad == "none" else obj.oag_pad,
+                    shader=obj.oag_shader.strip() or None,
                 )
             )
         return out
@@ -514,6 +515,7 @@ def populate(context, art, manifest_dir, pad_objects):
         obj.oag_layer = a.layer
         obj.oag_lit = a.lit
         obj.oag_pad = a.pad or "none"
+        obj.oag_shader = a.shader or ""
         _link(scene, obj)
         if a.pad_index is not None:
             scene_pads.link_plate(obj, pad_objects[a.pad][a.pad_index])

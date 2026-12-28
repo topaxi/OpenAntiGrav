@@ -10,12 +10,10 @@ use oag_mesh::camera::backward::{self, BackwardParams};
 use oag_mesh::camera::chase::Chase;
 use oag_mesh::camera::internal::{self, InternalParams};
 use oag_mesh::camera::shake::Shake;
-#[cfg(feature = "view")]
 use oag_mesh::camera::shake::Side;
 use oag_physics::cage::Containment as _;
 use oag_race::chase_rig::{ChaseParams, Target};
 
-#[cfg(feature = "view")]
 use crate::wall_sparks::Struck;
 use crate::{FOV_GUARD_DEG, SHAKE_SEED};
 use crate::{Race, SimRace};
@@ -35,12 +33,23 @@ pub struct Rigs {
 
 /// What a race with no view loads for its camera and flaps.
 #[cfg(not(feature = "view"))]
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct CameraSetup {
     /// The rigs the camera flies.
     pub rigs: Rigs,
     /// `<AirbrakeGraphics>`, the player's team's, which the whole field flies.
     pub airbrakes: oag_gameplay::AirbrakeGraphics,
+    /// The pre-race flyby and the voice-over it starts, where the title and circuit have one.
+    pub intro: Option<(
+        oag_vex::grid_camera::GridCamera,
+        &'static oag_title::pre_race::PreRace,
+    )>,
+    /// The archive entry of the flyby's voice-over.
+    pub intro_voice: Option<String>,
+    /// `oag_title::RaceDefaults::hud_waits_for_go`.
+    pub hud_waits_for_go: bool,
+    /// `oag_title::RaceDefaults::look_back_hides_hud`.
+    pub look_back_hides_hud: bool,
 }
 
 #[cfg(not(feature = "view"))]
@@ -78,6 +87,10 @@ impl CameraSetup {
                 up_speed: 0.0,
                 down_speed: 0.0,
             },
+            intro: None,
+            intro_voice: None,
+            hud_waits_for_go: false,
+            look_back_hides_hud: false,
         }
     }
 }
@@ -137,6 +150,13 @@ pub struct RaceCamera {
     pub(crate) look_back_cuts: [u32; oag_gameplay::MAX_SHIPS],
     /// The impact shake of the player's own camera; a split seat keeps its own.
     pub(crate) shake: Shake,
+    /// The spectator that takes over behind the end-race panels ([`crate::finish_camera`]).
+    pub(crate) director: Option<Box<crate::finish_camera::FinishCamera>>,
+    /// The camera on the player's wreck ([`crate::destroy_camera`]).
+    pub(crate) destroy: crate::destroy_camera::DestroyCamera,
+    /// The static a weapon hit throws over the cockpit view, `None` where the title draws
+    /// none ([`crate::cockpit_hit`]).
+    pub(crate) cockpit_hit: Option<Box<crate::cockpit_hit::CockpitHit>>,
     /// The shake's phase draw, not `world.rng`: a camera changes no race.
     #[cfg_attr(not(feature = "view"), allow(dead_code))]
     pub(crate) shake_rng: Rng,
@@ -144,6 +164,16 @@ pub struct RaceCamera {
     pub(crate) boost_kick: f32,
     /// How strong the kick is, `[graphics] boost_fov_kick`.
     pub(crate) boost_fov_kick: BoostFovKick,
+    /// The pre-race flyby, where the circuit has one.
+    pub(crate) intro: Option<crate::intro_camera::IntroCamera>,
+    /// The pose the flyby imposes this tick. The desktop holds its own, with every other
+    /// override.
+    #[cfg(not(feature = "view"))]
+    pub(crate) imposed_pose: Option<crate::CameraOverride>,
+    /// Whether the HUD is held until the race is released.
+    pub(crate) hud_waits_for_go: bool,
+    /// Whether looking back takes the HUD off.
+    pub(crate) look_back_hides_hud: bool,
     /// This tick's cage pushes, by slot.
     pushes: [CagePush; oag_gameplay::MAX_SHIPS],
     bob: FollowedBob,
@@ -202,6 +232,14 @@ impl RaceCamera {
             shake_rng: Rng::new(SHAKE_SEED),
             boost_kick: 0.0,
             boost_fov_kick: BoostFovKick::default(),
+            intro: None,
+            #[cfg(not(feature = "view"))]
+            imposed_pose: None,
+            cockpit_hit: None,
+            director: None,
+            destroy: Default::default(),
+            hud_waits_for_go: false,
+            look_back_hides_hud: false,
             pushes: [CagePush::default(); oag_gameplay::MAX_SHIPS],
             bob: FollowedBob::default(),
         }
@@ -375,7 +413,6 @@ impl RaceCamera {
         self.shake.apply(base)
     }
 
-    #[cfg(feature = "view")]
     /// Arms the shake with a wall or craft hit's struck contact.
     pub(crate) fn arm_struck(&mut self, struck: Struck) {
         arm_struck(&mut self.shake, &mut self.shake_rng, struck);
@@ -519,7 +556,6 @@ pub(crate) fn ridden_view(view: Mat4, ride: Vec3) -> Mat4 {
     }
 }
 
-#[cfg(feature = "view")]
 /// Arms `shake` with a struck contact: `mode = 3` (ahead) against `mode = 1` (elsewhere) is a dot
 /// product of the contact point with the craft's forward
 /// (`docs/ghidra/functions/ps2-pulse-eu/collision-shake.md`).
@@ -530,6 +566,29 @@ pub(crate) fn arm_struck(shake: &mut Shake, rng: &mut Rng, struck: Struck) {
         Side::Elsewhere
     };
     shake.arm(struck.severity, side, rng);
+}
+
+/// `FUN_0883e064`'s `Camera_ArmShake(0.3, 0.4, camera, 3)` at state 5:
+/// (magnitude, duration in seconds, side).
+const STATE_5_SHAKE: (f32, f32, Side) = (0.3, 0.4, Side::Ahead);
+
+/// `FUN_088407b0`'s `Camera_ArmShake(0.8, 0.6, camera, 1)` at state 6.
+const STATE_6_SHAKE: (f32, f32, Side) = (0.8, 0.6, Side::Elsewhere);
+
+/// What a person's own craft's state edges do to its camera's shake: the entry to state 4
+/// cancels a running one (`Ship_SetState` case 4 zeroes its duration), and the two
+/// explosions arm one.
+pub(crate) fn shake_for_edges(shake: &mut Shake, rng: &mut Rng, edges: crate::craft_edges::Edges) {
+    if edges.wrecked {
+        shake.cancel();
+    }
+    let armed = [
+        (edges.out_of_race, STATE_5_SHAKE),
+        (edges.blew_up, STATE_6_SHAKE),
+    ];
+    for (magnitude, duration, side) in armed.iter().filter(|a| a.0).map(|a| a.1) {
+        shake.arm_with(magnitude, duration, side, rng);
+    }
 }
 
 /// The camera a race's picture is taken through, shake included.
@@ -545,6 +604,30 @@ pub struct Picture {
 
 /// What every build asks of the race's own camera.
 impl Race {
+    pub(crate) fn rig_mut(&mut self) -> &mut RaceCamera {
+        #[cfg(feature = "view")]
+        {
+            &mut self.view.rig
+        }
+        #[cfg(not(feature = "view"))]
+        {
+            &mut self.camera
+        }
+    }
+
+    /// The pose standing in for the chase camera: the desktop's override, which photo mode
+    /// and the finish director share, or a console's flyby.
+    pub(crate) fn imposed(&mut self) -> &mut Option<crate::CameraOverride> {
+        #[cfg(feature = "view")]
+        {
+            &mut self.view.camera_override
+        }
+        #[cfg(not(feature = "view"))]
+        {
+            &mut self.camera.imposed_pose
+        }
+    }
+
     /// Keeps how far the collision cage moved `slot`'s craft in the tick being stepped, unless
     /// the tick is not drawn ([`Self::tick_sim_only`]): no camera would read it.
     pub(crate) fn note_cage_push(&mut self, slot: usize, by: Vec3) {
@@ -557,14 +640,10 @@ impl Race {
             tick: self.core.sim.world.tick + 1,
             placements: self.core.sim.placements_of(slot),
         };
-        #[cfg(feature = "view")]
-        let camera = &mut self.view.rig;
-        #[cfg(not(feature = "view"))]
-        let camera = &mut self.camera;
-        camera.pushes[slot] = push;
+        self.rig_mut().pushes[slot] = push;
     }
 
-    fn rig(&self) -> &RaceCamera {
+    pub(crate) fn rig(&self) -> &RaceCamera {
         #[cfg(feature = "view")]
         {
             &self.view.rig
@@ -579,13 +658,61 @@ impl Race {
     #[must_use]
     pub fn looking_back(&self) -> bool {
         let slot = self.core.player_slot();
-        self.rig().look_back[slot] && !self.core.sim.world.race[slot].finished
+        self.rig().look_back[slot]
+            && !self.core.sim.world.race[slot].finished
+            && self.rig().destroy.active.is_none()
     }
 
-    /// Whether the player's own hull is drawn.
+    /// Whether the player's own hull is drawn, by the desktop's `draws_own_ship`: the flight
+    /// over the grid shows it, and otherwise the picked view decides, wherever the camera is.
     #[must_use]
     pub fn draws_own_ship(&self) -> bool {
-        !self.looking_back() && self.rig().picked().draws_own_ship()
+        self.flying_grid() || (!self.looking_back() && self.rig().picked().draws_own_ship())
+    }
+
+    /// Whether the flight over the grid is on screen.
+    #[must_use]
+    pub fn flying_grid(&self) -> bool {
+        self.rig()
+            .intro
+            .as_ref()
+            .is_some_and(crate::intro_camera::IntroCamera::playing)
+    }
+
+    /// Whether the camera stands away from the craft: over the grid, on the player's wreck, or
+    /// behind the end-race panels. The draws are then masked by [`Self::off_craft_section`] alone.
+    #[must_use]
+    pub fn off_craft_camera(&self) -> bool {
+        self.flying_grid() || self.rig().destroy.active.is_some() || self.spectated().is_some()
+    }
+
+    /// The craft the end-race spectator draws, while its pose is the picture.
+    #[must_use]
+    pub fn spectated(&self) -> Option<usize> {
+        let director = self.rig().director.as_deref()?;
+        director
+            .is_imposed()
+            .then(|| director.drawn_slot())
+            .flatten()
+    }
+
+    /// The one section such a camera draws by, the camera at `eye`: its own over the grid, the
+    /// wreck's on an authored station, which stands too far from the craft to be told from the
+    /// craft's spline window. `None` for every other camera.
+    #[must_use]
+    pub fn off_craft_section(&self, eye: oag_core::math::Vec3) -> Option<u8> {
+        if self.flying_grid() {
+            let (_, sample, _) = self.core.sim.spline.nearest(eye)?;
+            return Some(sample.section_id);
+        }
+        if let Some(slot) = self.spectated() {
+            return Some(self.core.sim.section_of_slot(slot));
+        }
+        self.rig()
+            .destroy
+            .active
+            .is_some()
+            .then(|| self.core.sim.section_of_slot(self.core.player_slot()))
     }
 
     /// The camera this tick leaves, on a window `aspect` wide, the player's field of view
@@ -601,13 +728,23 @@ impl Race {
             steer_lean: ship.steer_lean,
             camera_lean: ship.camera_lean,
         };
-        let view = self
-            .rig()
-            .shaken(self.rig().view(followed, looking_back, Lifts::default()));
+        #[cfg(not(feature = "view"))]
+        let imposed = self.camera.imposed_pose;
+        #[cfg(feature = "view")]
+        let imposed: Option<crate::CameraOverride> = None;
+        let destroyed = self.rig().destroy.active.filter(|_| imposed.is_none());
+        let view = match (&imposed, &destroyed) {
+            (Some(pose), _) => pose.view(),
+            (None, Some(destroyed)) => self.rig().shaken(destroyed.view()),
+            (None, None) => {
+                self.rig()
+                    .shaken(self.rig().view(followed, looking_back, Lifts::default()))
+            }
+        };
         let fov = self.rig().vertical_fov(&FovTerms {
             looking_back,
-            authored_deg: None,
-            destroyed_deg: None,
+            authored_deg: imposed.and_then(|pose| pose.fov_deg),
+            destroyed_deg: destroyed.map(|destroyed| destroyed.fov),
             forward_speed: ship.body.forward().dot(ship.body.linear_velocity),
             offset_deg: 0.0,
             boost_kick: None,
@@ -627,6 +764,8 @@ impl Race {
 mod port {
     use crate::Race;
     use oag_display::display::{BoostFovKick, CameraView, ChaseCamera};
+    use oag_tables::weapons::HitShake;
+    use oag_weapons::projectile::WeaponHit;
 
     impl Race {
         /// The view in force.
@@ -662,6 +801,66 @@ mod port {
             self.camera.set_look_back(self.core.player_slot(), held);
         }
 
+        /// Whether a shake is running, for tests.
+        #[doc(hidden)]
+        #[must_use]
+        pub fn shaking_for_tests(&self) -> bool {
+            self.camera.shake.active()
+        }
+
+        /// One tick of the player's shake, before anything this tick can arm it: the
+        /// desktop's order (`Race::tick`).
+        #[inline(never)]
+        pub(crate) fn step_port_shake(&mut self) {
+            let slot = self.core.player_slot();
+            let scale = self.core.sim.hit_shake.craft_scale[slot];
+            self.camera.shake.set_craft_scale(scale);
+            self.camera.shake.advance(self.core.sim.dt);
+        }
+
+        /// The shake of the player's own craft's explosions.
+        #[inline(never)]
+        pub(crate) fn shake_on_blast(&mut self, edges: crate::craft_edges::Edges) {
+            let camera = &mut self.camera;
+            // The craft is in state 6: the wreck's camera stops following it.
+            camera.destroy.held |= edges.blew_up;
+            super::shake_for_edges(&mut camera.shake, &mut camera.shake_rng, edges);
+        }
+
+        /// Arms the shake with `slot`'s wall or craft contact, the player's alone.
+        #[inline(never)]
+        pub(crate) fn shake_on_contact(&mut self, slot: usize, struck: super::Struck) {
+            if slot == self.core.player_slot() {
+                self.camera.arm_struck(struck);
+            }
+        }
+
+        /// Arms the shake with a weapon hit that landed on the player.
+        #[inline(never)]
+        pub(crate) fn shake_on_hits(&mut self, hits: &[WeaponHit]) {
+            let slot = self.core.player_slot();
+            if hits.get(slot).is_some_and(|hit| hit.landed)
+                && let Some(static_) = &mut self.camera.cockpit_hit
+            {
+                static_.arm();
+            }
+            if let Some(hit) = hits.get(slot).filter(|hit| hit.landed)
+                && let Some(HitShake { amount, seconds }) = self
+                    .core
+                    .sim
+                    .hit_shake
+                    .shake(self.core.sim.weapon_stats(), hit.weapon)
+            {
+                let camera = &mut self.camera;
+                camera.shake.arm_with(
+                    amount,
+                    seconds,
+                    super::Side::Elsewhere,
+                    &mut camera.shake_rng,
+                );
+            }
+        }
+
         /// One tick of the camera and the flaps, after the step.
         #[inline(never)]
         pub(crate) fn advance_port_camera(&mut self) {
@@ -671,7 +870,41 @@ mod port {
                 .advance(&self.core, slot, target, self.core.sim.dt);
             let boosting = self.core.ship().physics.pad_timer > 0.0;
             self.camera.step_boost_kick(boosting, self.core.sim.dt);
+            self.advance_port_wreck_camera();
+            self.advance_port_director();
+            if let Some(hit) = &mut self.camera.cockpit_hit {
+                hit.advance(self.core.sim.dt);
+            }
             self.fx.advance_flaps(&self.core);
+        }
+
+        /// The camera on the player's wreck, with the chase view's eye for its hold.
+        #[inline(never)]
+        fn advance_port_wreck_camera(&mut self) {
+            let slot = self.core.player_slot();
+            let ship = &self.core.ship().physics;
+            let followed = crate::race_camera::Followed {
+                target: crate::camera::target_of(self.core.ship()),
+                roll_phase: ship.roll_phase,
+                steer_lean: ship.steer_lean,
+                camera_lean: ship.camera_lean,
+            };
+            let looking_back =
+                self.camera.look_back[slot] && !self.core.sim.world.race[slot].finished;
+            let chase = self
+                .camera
+                .view(followed, looking_back, super::Lifts::default());
+            let eye = chase.inverse().w_axis.truncate();
+            self.camera.destroy.advance(&self.core, eye);
+        }
+
+        /// The spectator behind the end-race panels, over the wreck's camera.
+        #[inline(never)]
+        fn advance_port_director(&mut self) {
+            let destroyed = self.camera.destroy.active;
+            if let Some(director) = &mut self.camera.director {
+                director.advance(&self.core, destroyed, false, &mut self.camera.imposed_pose);
+            }
         }
 
         /// How far `slot`'s flaps have swung, left then right, on `0..=100`.

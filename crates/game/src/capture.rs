@@ -544,6 +544,7 @@ pub fn run(
                 renderer: options.settings.graphics.renderer.clone(),
                 fov: options.settings.graphics.fov,
                 frustum_culling: options.settings.graphics.frustum_culling,
+                mod_shaders: options.settings.graphics.mod_shaders,
                 pvs_culling: options.settings.graphics.pvs_culling,
                 anim_seconds: options.anim_seconds,
                 camera_jitter: options.camera_jitter,
@@ -561,8 +562,7 @@ pub fn run(
                 hud_scale: options.settings.graphics.hud_scale,
                 hud_safe_area: options.settings.graphics.hud_safe_area,
                 dynamic_hud: options.settings.display.dynamic_hud,
-                // The front-end capture path races nothing.
-                ghost_visible: true,
+                ghost_visible: true, // The front-end capture path races nothing.
                 tags: Default::default(),
                 player: oag_ui_screens::player::Player::default(),
                 shadows: render_profile.shadows,

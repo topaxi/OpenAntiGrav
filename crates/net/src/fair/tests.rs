@@ -62,13 +62,15 @@ fn proof(
     records: Vec<TickRecord>,
 ) -> Proof {
     let hash = params_hash(params);
-    let mut chain = Chain::new(&hash, fingerprint);
+    let circuit = race(params).core.sim.circuit_hash();
+    let mut chain = Chain::new(&hash, fingerprint, circuit);
     for record in &records {
         chain.push(record);
     }
     Proof {
         claim: Claim::Desync,
         fingerprint,
+        circuit,
         checkpoint: Checkpoint::sign(key, &hash, &chain),
         records,
     }
@@ -160,23 +162,23 @@ fn the_lobby_reproduces_an_honest_host_and_proves_an_altered_state() {
     let p = params(11);
     let (fingerprint, records) = honest(&p, 240);
     let fair = proof(&key, &p, fingerprint, records.clone());
-    let verdict = judge(&mut race(&p), &fair, later());
+    let verdict = judge(&mut race(&p), &p, &fair, later());
     assert!(matches!(verdict, Verdict::Dismissed(_)), "{verdict:?}");
     let mut cheated = records;
     for record in &mut cheated[180..] {
         record.hash ^= 1;
     }
     let caught = proof(&key, &p, fingerprint, cheated);
-    match judge(&mut race(&p), &caught, later()) {
+    match judge(&mut race(&p), &p, &caught, later()) {
         Verdict::Proven(why) => assert!(why.contains("after tick 180"), "{why}"),
         other => panic!("not proven: {other:?}"),
     }
-    let elsewhere = judge(&mut race(&params(12)), &caught, later());
+    let elsewhere = judge(&mut race(&params(12)), &p, &caught, later());
     assert!(
         matches!(elsewhere, Verdict::NotCheckable(_)),
         "another start state is never a ban: {elsewhere:?}"
     );
-    let late = judge(&mut race(&p), &caught, Instant::now());
+    let late = judge(&mut race(&p), &p, &caught, Instant::now());
     assert!(
         matches!(late, Verdict::NotCheckable(_)),
         "out of time: {late:?}"
@@ -243,7 +245,7 @@ fn a_game_back_from_its_record_signs_for_the_race_it_is_welcomed_to() {
         watch.check_welcome(&p).is_ok(),
         "no race issued: nothing to refuse"
     );
-    watch.start(1, 7);
+    watch.start(1, 7, 8);
     let inputs = [held(0, 1)];
     let signature = watch.sign(0, &inputs).expect("signed with the key");
     let datagram = Datagram::Inputs {
@@ -274,8 +276,9 @@ fn a_watch_refuses_another_race_and_reports_an_input_it_never_sent_once_a_checkp
     assert!(watch.check_welcome(&p).is_ok());
     assert!(watch.check_welcome(&params(10)).is_err());
     let (fingerprint, mut records) = honest(&p, 120);
-    watch.start(1, fingerprint);
-    let mut chain = Chain::new(&hash, fingerprint);
+    let circuit = race(&p).core.sim.circuit_hash();
+    watch.start(1, fingerprint, circuit);
+    let mut chain = Chain::new(&hash, fingerprint, circuit);
     for (tick, record) in records.iter_mut().enumerate() {
         let tick = u32::try_from(tick).expect("tick");
         let _ = watch.sign(tick, &[record.inputs[1]]);

@@ -216,6 +216,14 @@ impl RaceSim {
     pub(crate) fn opponent_decides(&mut self, slot: usize, field: &oag_ai::Field) -> Decision {
         let weapon = self.world.ships[slot].pickup.weapon;
         self.world.ships[slot].weapon_ai.tick(weapon.is_some());
+        // A button the last fire is still holding makes the pass decide nothing.
+        if self.fire_terms.cannon_held_by_decision
+            && self.world.ships[slot]
+                .weapon_ai
+                .skips_for_held_trigger(weapon.is_some())
+        {
+            return Decision::Hold;
+        }
         let Some(weapon) = weapon else {
             return Decision::Hold;
         };
@@ -265,8 +273,14 @@ impl RaceSim {
         let driver = ship.driver;
         match ship.weapon_ai.decide_for(&driver, &situation) {
             // The request reaches a bit nothing dispatches: a Cannon fires off its held
-            // trigger alone (`Self::cannon_trigger_held`).
-            Decision::Fire if weapon == Weapon::Cannon => Decision::Hold,
+            // trigger alone (`Self::cannon_trigger_held`), which a title whose weapon AI
+            // writes the held byte has the fire set.
+            Decision::Fire if weapon == Weapon::Cannon => {
+                if situation.law.cannon_held_by_decision {
+                    ship.weapon_ai.hold_trigger();
+                }
+                Decision::Hold
+            }
             decision => decision,
         }
     }
@@ -279,10 +293,20 @@ impl RaceSim {
     }
 
     /// Whether opponent `slot`'s Cannon trigger is held under the original's law, `None`
-    /// where this project's own rule decides (`oag_ai::Driver::holds_fire`).
+    /// where this project's own rule decides (`oag_ai::Driver::holds_fire`). Where the title's
+    /// weapon AI writes the held byte it is the fire's own hold
+    /// ([`oag_ai::weapon_ai::WeaponAi::hold_trigger`]), else the heap's share for the craft's
+    /// seed (`oag_ai::weapon_ai::cannon_trigger_held`).
     pub(crate) fn cannon_trigger_held(&self, slot: usize) -> Option<bool> {
-        self.original_law_spends_all()
-            .then(|| oag_ai::weapon_ai::cannon_trigger_held(self.world.ships[slot].driver.seed))
+        if !self.original_law_spends_all() {
+            return None;
+        }
+        let ship = &self.world.ships[slot];
+        Some(if self.fire_terms.cannon_held_by_decision {
+            ship.weapon_ai.trigger_held()
+        } else {
+            oag_ai::weapon_ai::cannon_trigger_held(ship.driver.seed)
+        })
     }
 
     /// [`FireLaw::Ours`]: `oag_ai::Driver::wants_to_fire_as`, for [`flight_of`] `weapon`.
@@ -456,6 +480,7 @@ pub(crate) fn fire_terms(
     use oag_tables::race_campaign::Difficulty;
     let mut law = Law::PULSE;
     law.step_scale = terms.step_scale;
+    law.cannon_held_by_decision = terms.cannon_held_by_decision;
     let Some(stats) = stats else {
         return law;
     };
@@ -583,6 +608,20 @@ mod tests {
             Weapon::Repulser,
         ] {
             assert_eq!(flight_of(straight), Flight::Straight, "{straight:?}");
+        }
+    }
+
+    /// Only a title whose weapon AI writes the held byte hands the law the Cannon's decision
+    /// trigger.
+    #[test]
+    fn the_cannon_trigger_follows_the_titles_weapon_ai() {
+        assert!(no_row(OpponentFire::OMEGA).cannon_held_by_decision);
+        for terms in [
+            OpponentFire::PULSE,
+            OpponentFire::HD,
+            OpponentFire::VITA_2048,
+        ] {
+            assert!(!no_row(terms).cannon_held_by_decision);
         }
     }
 

@@ -167,6 +167,7 @@ A scene with no art mesh, no Sun lamp and no sky writes no art section: the file
 | Alpha clip: a Math node set to **Greater Than** feeding the Principled BSDF's Alpha (Blender 4.2+), or the *Alpha Clip* blend mode on older versions | `oag_alpha_ref` = threshold x 255. Blender 5.2 silently turns `blend_method = 'CLIP'` into Hashed, so the node is the way |
 | Material backface culling | `oag_culled` |
 | Object *Shadow* (`oag_shadow`), *Layer* (`oag_layer`), *Lit* (`oag_lit`) | the same extras |
+| Object *Shader* (`oag_shader`): a `[shaders]` name of the mod holding the track | `oag_shader`, drawn over the material; empty is none |
 | Object *Pad plate* (`oag_pad`: `none`, `speedup`, `weapon`) | `oag_pad`: drawn with the host's pad models, so a weapon plate hides where weapons are off |
 | **Place Pad Plates** (on a spline's panel, `bpy.ops.oag.add_pad_plates(material="", lift=0.3)`) | a plate object per pad Empty: a quad `lift` above the pad's origin over its box's lateral and forward extent, `oag_pad` the pad's kind, `oag_shadow` `receive`, the given material (else untextured, its baked colour a chosen blue for speed and amber for weapon). Run again, it replaces the plates it placed (`oag_plate_of`). Each is linked to its pad ([Pads per race mode](#pads-per-race-mode)) |
 | The scene's *Sun* (`oag_sun`), else the only Sun lamp | `[art.sun]`: world +Z is the direction towards it, the lamp colour, *Intensity* (`oag_intensity`, default 1), the angle as `angular_diameter` in degrees, the shadow switch as `shadows` |

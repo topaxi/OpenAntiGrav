@@ -89,7 +89,7 @@ fn looking_back_hides_the_own_hull_and_the_huds_where_the_title_says() {
     assert!(race.hud_bare());
     let readout = race.readout_for(race.core.player_slot());
     assert!(readout.hud_bare && readout.sight.is_none());
-    race.view.look_back_hides_hud = false;
+    race.view.rig.look_back_hides_hud = false;
     assert!(!race.hud_bare());
 }
 
@@ -99,7 +99,7 @@ fn looking_back_hides_the_own_hull_and_the_huds_where_the_title_says() {
 fn looking_back_does_not_take_the_race_off_the_glass() {
     let mut race = race();
     flown(&mut race, 30);
-    race.view.look_back_hides_hud = true;
+    race.view.rig.look_back_hides_hud = true;
     race.set_look_back(true);
     assert!(race.hud_shown());
 }
@@ -202,7 +202,7 @@ fn the_look_back_hud_marks_the_craft_behind() {
     let mut race = super::local_seat_fx::local_people(2, false);
     assert!(race.core.sim.course.is_some(), "the fixture lays a course");
     // The HD family's look back keeps its HUD and always marks, whatever the head count.
-    race.view.look_back_hides_hud = false;
+    race.view.rig.look_back_hides_hud = false;
     let place = |race: &mut Race, slot: usize, x: f32, progress: f32| {
         let ship = &mut race.core.sim.world.ships[slot];
         ship.physics.body.position = Vec3::new(x, 0.0, 0.0);
@@ -421,7 +421,7 @@ fn a_look_back_from_the_craft_draws_no_magstrip_arcs_on_it() {
 #[test]
 fn a_look_back_marker_reaches_past_the_reticle_range() {
     let mut race = super::local_seat_fx::local_people(2, false);
-    race.view.look_back_hides_hud = false;
+    race.view.rig.look_back_hides_hud = false;
     let place = |race: &mut Race, slot: usize, x: f32| {
         let ship = &mut race.core.sim.world.ships[slot];
         ship.physics.body.position = Vec3::new(x, 0.0, 0.0);

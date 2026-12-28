@@ -134,6 +134,9 @@ pub struct Listing {
     pub texture_pack: bool,
     /// Whether the mod replaces pictures ([`changes_pictures`]).
     pub pictures: bool,
+    /// Whether the mod declares a shader of its own (`[shaders]`), which is what MOD SHADERS
+    /// switches.
+    pub shaders: bool,
     /// Why it is not in the game, when it is not.
     pub error: Option<String>,
     /// What of it is left out while the mod itself is in, as detail lines (label,
@@ -460,6 +463,16 @@ pub fn restore(
     model.restore_trail(trail)
 }
 
+/// Takes MOD SHADERS off its page while no mod that is on declares a shader: there is nothing
+/// to switch. The stored setting is not touched. Called once the menu is seeded (a parked row is
+/// not seeded).
+pub fn offer_shader_row(model: &mut oag_ui::menu::Menu, listing: &[Listing]) {
+    let drawn = listing
+        .iter()
+        .any(|entry| entry.shaders && entry.enabled == Some(true) && entry.error.is_none());
+    model.offer_choice("graphics.mod_shaders", drawn);
+}
+
 /// Supplies and seeds the ENABLED row for whichever mod the MOD row holds.
 pub fn resupply_switch(model: &mut oag_ui::menu::Menu, listing: &[Listing], strings: &StringTable) {
     let Some(mod_) = selected(model, listing) else {
@@ -618,6 +631,7 @@ impl Listing {
             default_enabled: m.default_enabled,
             texture_pack: m.texture_pack.is_some(),
             pictures: changes_pictures(module),
+            shaders: !m.shaders.is_empty(),
             error,
             problems: Vec::new(),
             publishes: m
@@ -644,6 +658,7 @@ impl Listing {
             default_enabled: true,
             texture_pack: false,
             pictures: false,
+            shaders: false,
             error: Some(failed.cause().to_string()),
             problems: Vec::new(),
             publishes: Vec::new(),

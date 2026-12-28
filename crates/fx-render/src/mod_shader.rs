@@ -17,9 +17,11 @@
 mod check;
 mod pipeline;
 mod ribbon;
+mod surface;
 
-pub use pipeline::{Drawer, Drawn, Fill, Frame, Shader, Stage};
+pub use pipeline::{Drawer, Drawn, Fill, Fog, Frame, Shader, Stage};
 pub use ribbon::ribbon;
+pub use surface::TrackSurface;
 
 use serde::Deserialize;
 

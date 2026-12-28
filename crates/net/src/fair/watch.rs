@@ -42,6 +42,7 @@ pub struct Watch {
     signer: Option<Arc<PlayerKey>>,
     seat: u8,
     fingerprint: u64,
+    circuit: u64,
     chain: Chain,
     /// Every confirmed record from tick 0, kept only when the host signs checkpoints.
     records: Vec<TickRecord>,
@@ -75,7 +76,8 @@ impl Watch {
             signer,
             seat: 0,
             fingerprint: 0,
-            chain: Chain::new(&params, 0),
+            circuit: 0,
+            chain: Chain::new(&params, 0, 0),
             records: Vec::new(),
             kept: BTreeMap::new(),
             pending: BTreeMap::new(),
@@ -99,7 +101,7 @@ impl Watch {
         self.lie_from = Some(tick);
     }
 
-    fn player_hosted(&self) -> bool {
+    pub(crate) fn player_hosted(&self) -> bool {
         self.host != [0; 32]
     }
 
@@ -124,11 +126,13 @@ impl Watch {
         ))
     }
 
-    /// The race starts: this client flies `seat` from the tick-0 state `fingerprint`.
-    pub fn start(&mut self, seat: usize, fingerprint: u64) {
+    /// The race starts: this client flies `seat` from the host's tick-0 state `fingerprint`,
+    /// on the host's copy of the circuit (`circuit`).
+    pub fn start(&mut self, seat: usize, fingerprint: u64, circuit: u64) {
         self.seat = u8::try_from(seat).unwrap_or(u8::MAX);
         self.fingerprint = fingerprint;
-        self.chain = Chain::new(&self.params, fingerprint);
+        self.circuit = circuit;
+        self.chain = Chain::new(&self.params, fingerprint, circuit);
     }
 
     /// This client's signature over an input datagram, and notes the inputs as sent.
@@ -249,6 +253,7 @@ impl Watch {
         self.report = Some(Proof {
             claim,
             fingerprint: self.fingerprint,
+            circuit: self.circuit,
             checkpoint,
             records,
         });

@@ -152,12 +152,18 @@ impl Race {
     /// [`RaceSim::update_standings`] reads a lap off any of them, so a craft
     /// that respawns this tick is placed where it is *put*, not where the
     /// explosion left it.
+    // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
+    #[inline(never)]
     pub(super) fn tick_destroyed_craft(&mut self) {
         self.destroyed_craft_pass();
         // After the pass, whichever way it ends: the washes read the states it leaves.
         #[cfg(all(feature = "fx", not(feature = "view")))]
         if !self.quiet {
-            self.fx.weapons.advance_destroyed(&self.core);
+            let edges = self.fx.weapons.advance_destroyed(&self.core);
+            #[cfg(feature = "camera")]
+            self.shake_on_blast(edges);
+            #[cfg(not(feature = "camera"))]
+            let _ = edges;
         }
     }
 

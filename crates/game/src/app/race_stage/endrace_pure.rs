@@ -86,7 +86,16 @@ impl PurePrep {
         let trophies = trophies
             .into_iter()
             .filter_map(|trophy| {
-                match crate::preview::Preview::new(device, queue, format, anisotropy, trophy.mesh) {
+                let built = crate::endrace::pure_cup_preview(
+                    &crate::team_hull::Target {
+                        device,
+                        queue,
+                        format,
+                    },
+                    anisotropy,
+                    trophy.mesh,
+                );
+                match built {
                     Ok(preview) => Some((trophy.medal, preview)),
                     Err(error) => {
                         log::warn!("{error:#} - the trophy draws nothing");
@@ -240,7 +249,16 @@ impl PureRuntime {
         let Some((_, preview)) = self.trophies.iter_mut().find(|(held, _)| *held == medal) else {
             return;
         };
-        preview.draw_mode3d(
+        let Some((view_projection, place)) =
+            oag_raceplay::ship_select::show::mode3d_view_projection_fov(
+                &pose.model,
+                self.space,
+                pose.fov_y,
+            )
+        else {
+            return;
+        };
+        preview.draw_matrices(
             device,
             queue,
             encoder,
@@ -248,7 +266,8 @@ impl PureRuntime {
             viewport,
             target_size,
             self.space,
-            &pose.model,
+            view_projection,
+            place,
             pose.seconds,
         );
     }

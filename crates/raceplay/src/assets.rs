@@ -831,6 +831,8 @@ pub(super) fn zone_handling_note(mode: Mode, team: &str) -> Option<String> {
 /// Read on every mode for the reason `load_weapons` is: a broken file is a
 /// line on every run. A title that names no such file gets a line too, because
 /// its opponents fire on this project's own rule rather than the original's.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn load_weapon_ai(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
@@ -855,7 +857,9 @@ pub(super) fn load_weapon_ai(
                 "Pulse's decision terms"
             } else if terms == oag_title::weapons::OpponentFire::HD {
                 "HD's decision terms (step scale, AllWeapons, Eliminator scales)"
-            } else if terms == oag_title::weapons::OpponentFire::OMEGA {
+            } else if terms == oag_title::weapons::OpponentFire::OMEGA
+                || terms == oag_title::weapons::OpponentFire::VITA_2048
+            {
                 "Omega's decision terms (HD's, a missing Eliminator row unscaled)"
             } else {
                 "its own decision terms"
@@ -875,6 +879,8 @@ pub(super) fn load_weapon_ai(
 /// The weapon table a race of `mode` on `track` reads ([`oag_title::Title::weapon_tables`]). A named
 /// table that is missing or does not parse leaves the race with none, and a report line says so:
 /// another family's would race on the wrong numbers.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(super) fn load_weapons(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,

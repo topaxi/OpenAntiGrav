@@ -52,6 +52,8 @@ pub struct RaceView {
     pub(super) correction: [Vec3; MAX_SHIPS],
     /// Whether a correction glides or is drawn where it lands.
     pub(super) correction_smoothing: bool,
+    /// Whether the glide covers the AI's craft too, for a copy that takes the server's state.
+    pub(super) correction_every_craft: bool,
     /// Each craft's drawn-hull shake, made on its first drawn tick; see [`super::hull_shake`].
     pub(super) hull_shake: [Option<super::hull_shake::Shake>; MAX_SHIPS],
     /// The title's shake law, `None` for a title without one.
@@ -90,11 +92,6 @@ pub struct RaceView {
     pub(super) fov_override: Option<f32>,
     /// The HUD's race state imposed on the primary readout. See [`crate::CaptureHud`].
     pub(super) capture_hud: Option<crate::CaptureHud>,
-    /// Whether the HUD stays hidden until the race is released
-    /// (`oag_title::RaceDefaults::hud_waits_for_go`).
-    pub(super) hud_waits_for_go: bool,
-    /// Whether looking back takes the HUD off (`oag_title::RaceDefaults::look_back_hides_hud`).
-    pub(super) look_back_hides_hud: bool,
     /// The song-name marquee ([`crate::now_playing`]), when the title authors one.
     pub(super) now_playing: Option<crate::now_playing::View>,
     /// Seconds added to the world meshes' animation clock. See [`crate::Options::world_clock_offset`].
@@ -103,12 +100,6 @@ pub struct RaceView {
     pub(super) gantry_seconds: Option<f32>,
     /// See [`crate::Options::flame_seconds`].
     pub(super) flame_seconds: Option<f32>,
-    /// The circuit's pre-race flyby, `None` where it has none or a pose was imposed. See
-    /// [`super::intro_camera`].
-    pub(super) intro: Option<super::intro_camera::IntroCamera>,
-    /// The spectator director that flies the camera behind the end-race panels, `None` on a
-    /// title it was not read for. See [`super::finish_camera`].
-    pub(super) finish_camera: Option<super::finish_camera::FinishCamera>,
     /// Whether the director runs from the race's first tick, not after the player's finish: an
     /// attract demo's camera ([`super::Race::fly_as_demo`]).
     pub(super) spectates_from_start: bool,
@@ -195,21 +186,11 @@ pub struct RaceView {
     /// The explosion and sparks a craft throws as it goes out - see
     /// `race::wreck_fx`.
     pub(super) wreck_fx: super::wreck_fx::WreckFx,
-    /// The camera the player is cut to when their craft goes out - see
-    /// `race::destroy_camera`.
-    pub(super) destroy_camera: super::destroy_camera::DestroyCamera,
     /// The absorb bursts: the title's shape, each hull's locators
     /// (`ViewSetup::absorb_burst`, `absorb_anchors`) and the instances playing.
     pub(super) absorb: crate::weapon_fx::absorb::AbsorbBursts,
     /// The hit sparks a landed weapon hit throws - see `race::hit_sparks`.
     pub(super) hit_sparks: super::hit_sparks::HitSparks,
-    /// The static a weapon hit throws over the cockpit view, on a title that
-    /// draws one - see `race::cockpit_hit`.
-    ///
-    /// Boxed: a race is copied about on the stack more times than a test thread's 2 MiB
-    /// allows for another hundred bytes (`correction::smoothing_changes_the_picture_and_not_the_hash`
-    /// overflowed at its edge).
-    pub(super) cockpit_hit: Option<Box<super::cockpit_hit::CockpitHit>>,
     /// HD's damage smoke after a weapon hit - see `race::damage_fx`.
     pub(super) damage_fx: super::damage_fx::DamageFx,
     /// Seconds since each craft's last pickup absorb, `None` once past the

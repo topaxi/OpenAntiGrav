@@ -31,7 +31,7 @@ fn race_with(destroyed: DestroyedCraft) -> Race {
     let mut race = race_with_a_grid();
     race.core.sim.destroyed = destroyed;
     let at = player_at(&race);
-    race.view.destroy_camera = DestroyCamera::new(vec![passed(at), nearest(at)], 0.4);
+    race.view.rig.destroy = DestroyCamera::new(vec![passed(at), nearest(at)], 0.4);
     race
 }
 
@@ -41,7 +41,7 @@ fn place(race: &mut Race, slot: usize, at: Vec3) {
 
 fn latch(race: &mut Race) {
     let player = race.core.player_slot();
-    let aims = race.view.destroy_camera.aims();
+    let aims = race.view.rig.destroy.aims();
     race.core.sim.latch_camera_stations(player, aims);
 }
 
@@ -143,7 +143,7 @@ fn a_second_seat_latches_its_own_station_and_the_hash_does_not_see_it() {
     let mut race = race_with_a_grid();
     race.core.sim.world.controllers[1] = oag_gameplay::Controller::Local;
     let second = race.core.sim.world.ships[1].physics.body.position;
-    race.view.destroy_camera = DestroyCamera::new(vec![passed(second)], 0.4);
+    race.view.rig.destroy = DestroyCamera::new(vec![passed(second)], 0.4);
     let mut bare = race.core.sim.clone();
     latch(&mut race);
     assert_eq!(latched(&race, 1), Some(0));
@@ -182,7 +182,7 @@ fn a_rewind_to_before_a_station_was_passed_cuts_to_the_one_held_then() {
     let mut race = race_with(DestroyedCraft::PULSE);
     let start = player_at(&race);
     let later = start + Vec3::new(500.0, 0.0, 0.0);
-    race.view.destroy_camera = DestroyCamera::new(vec![passed(start), passed(later)], 0.4);
+    race.view.rig.destroy = DestroyCamera::new(vec![passed(start), passed(later)], 0.4);
     latch(&mut race);
     let held = race.snapshot_sim();
     place(&mut race, 0, later);
@@ -203,7 +203,7 @@ fn the_first_station_in_reach_is_latched_and_the_radius_is_strict() {
         eye: at,
         aim: at + Vec3::new(x, 0.0, 0.0),
     };
-    race.view.destroy_camera =
+    race.view.rig.destroy =
         DestroyCamera::new(vec![station(60.0), station(59.0), station(1.0)], 0.4);
     latch(&mut race);
     assert_eq!(latched(&race, 0), Some(1));

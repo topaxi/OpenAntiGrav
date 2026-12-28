@@ -182,7 +182,12 @@ impl Race {
             .map(|(placed, hits)| ((placed.entry, placed.lane), hits))
             .collect();
         let mut poses = crate::drawable::lock(&self.view.bomb_poses);
-        let flyby = self.view.intro.as_ref().map_or(0, |intro| intro.ticks());
+        let flyby = self
+            .view
+            .rig
+            .intro
+            .as_ref()
+            .map_or(0, |intro| intro.ticks());
         poses.advance(
             &laid,
             band_level(levels, BAND),

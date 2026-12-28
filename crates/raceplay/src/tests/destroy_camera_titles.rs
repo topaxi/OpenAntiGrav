@@ -35,7 +35,7 @@ fn decoy_station() -> Station {
 fn race_of(destroyed: DestroyedCraft) -> Race {
     let mut race = race_with_a_grid();
     race.core.sim.destroyed = destroyed;
-    race.view.destroy_camera =
+    race.view.rig.destroy =
         DestroyCamera::new(vec![far_station(), decoy_station(), near_station()], 0.4);
     race.core.sim.world.ships[0].physics.body.position = Vec3::new(8.0, 0.0, 3.0);
     race
@@ -272,7 +272,7 @@ fn hd_zone_race_at(speed: f32) -> Race {
 /// [`hd_zone_race_at`] with another title's destroyed-craft sequence.
 fn zone_race_at(destroyed: DestroyedCraft, speed: f32) -> Race {
     let mut race = super::zone_end::zone_race(destroyed);
-    race.view.destroy_camera = DestroyCamera::new(vec![near_station()], 0.4);
+    race.view.rig.destroy = DestroyCamera::new(vec![near_station()], 0.4);
     race.core.sim.world.ships[0].handling.dimensions = oag_physics::params::Dimensions {
         width: 5.5,
         height: 3.5,
@@ -423,7 +423,7 @@ fn a_seek_to_a_zone_end_starts_the_orbit_from_a_settled_chase_rig() {
 #[test]
 fn pulse_zone_has_no_orbit() {
     let mut race = super::zone_end::zone_race(DestroyedCraft::PULSE);
-    race.view.destroy_camera = DestroyCamera::new(vec![near_station()], 0.4);
+    race.view.rig.destroy = DestroyCamera::new(vec![near_station()], 0.4);
     set_player(&mut race, CraftState::Destroyed);
     assert_eq!(
         race.view.destroy_camera_now().expect("station").basis,
@@ -437,7 +437,7 @@ fn pulse_zone_has_no_orbit() {
 fn a_circuit_without_stations_holds_where_the_title_holds() {
     let chase = |destroyed| {
         let mut race = race_of(destroyed);
-        race.view.destroy_camera = DestroyCamera::new(Vec::new(), 0.4);
+        race.view.rig.destroy = DestroyCamera::new(Vec::new(), 0.4);
         let chase_eye = eye(&race);
         set_player(&mut race, CraftState::Destroyed);
         (race, chase_eye)

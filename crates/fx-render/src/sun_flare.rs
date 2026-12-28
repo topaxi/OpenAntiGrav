@@ -324,15 +324,7 @@ impl Pipeline {
                 multisampled: false,
             },
         );
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("sun flare"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = crate::texture::clamped_sampler(device, "sun flare");
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("sun flare"),
             size: (VERTICES * VERTEX_BYTES) as u64,

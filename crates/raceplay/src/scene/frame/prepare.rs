@@ -76,21 +76,11 @@ impl Scene {
         // frame rather than folded in at load because the stage is a *runtime*
         // selection in the original, cross-faded against the stage before it
         // over the hundred frames after a step (`ZoneGrade::follow`).
-        let authored_fog = self
-            .zone_grade
-            .as_ref()
-            .map_or(self.authored_fog, |grade| grade.fog(self.authored_fog));
+        let fog = self.fog_at(eye);
         let light = self
             .zone_grade
             .as_ref()
             .map_or(self.light, |grade| grade.light(self.light));
-        let mut eye_fog = authored_fog.unwrap_or_else(mesh_render::Fog::off);
-        // The specular term reads the eye out of the fog block - it is the one
-        // slot in bind group 2 that carries a position - so it is kept current
-        // even when the fog itself is static or off.
-        eye_fog.camera = eye.to_array();
-        let fog = oag_vex::fog::sample(&self.fog_volumes, eye.to_array())
-            .map_or(eye_fog, |p| mesh_render::Fog::new(&p, eye.to_array()));
         // The circuit's own light rig where it authors one - Wipeout HD does,
         // in `track.envsettings` - and `mesh.wgsl`'s stand-in where it does
         // not, which is every title whose rig has not been recovered.

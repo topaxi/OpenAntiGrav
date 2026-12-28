@@ -34,8 +34,8 @@ use alloc::vec::Vec;
 use oag_core::hash::StateHasher;
 use oag_core::math::Vec3;
 
-/// Our own fixed timestep. ADR-0007.
-const TICK: f32 = 1.0 / 60.0;
+/// Our own fixed timestep (ADR-0007), public for a harness that steps a row itself.
+pub const TICK: f32 = 1.0 / 60.0;
 
 /// Which committed input script a reference row runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

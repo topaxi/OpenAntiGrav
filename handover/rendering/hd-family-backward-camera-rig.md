@@ -1,20 +1,21 @@
 ---
 status: re-first
 titles: [hd, omega, 2048]
-updated: 2026-12-17
-summary: "HD family look-back: HD draws no ReverseHUD markers; own contact sparks still drawn; trail and wingtips unread"
+updated: 2026-12-27
+summary: "HD family look-back: markers unplaced against the original; own contact sparks still drawn; trail and wingtips unread"
 categories: [rendering]
 ---
 
 # The HD family's look-back view
+
+The `ReverseHUD` markers draw on all three titles (headless autopilot races with a craft behind,
+2026-12-27: HD tick 1500, Omega 700, 2048 5060 to 5400); a view with nobody behind draws none.
 
 The rig and what it hides are wired: `docs/ghidra/functions/psp-pulse-usa/look-back.md`, "The rig's
 per-title terms".
 
 ## Open
 
-- **HD draws no `ReverseHUD` markers**: `rear_markers` is filled, but the race's HUD layout has no
-  `ReverseShipPos*` sprite (headless HD race, tick 500, two craft behind). Omega and 2048 not probed.
 - Own craft's contact sparks while looking back (or from the cockpit): HD returns early
   (`ps3-hdfury-eu/collision-cues.md`, `0x002d97a0`), ours draws them. The `1.9` smoke term is not carried
   either (`particle-triggers.md`, "`+0x5f42` and `+0x5f43` are the player's view flags").
@@ -27,4 +28,4 @@ per-title terms".
 
 ## Next Steps
 
-1. Find why HD's layout lacks `HUD_reverse_view.xml`'s widgets (`oag_hud::reverse_view`).
+1. Compare the markers' placement with a frame of the running HD with a craft behind.

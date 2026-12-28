@@ -135,7 +135,7 @@ fn the_hud_gate_is_the_same_split_or_not() {
 #[test]
 fn one_player_looking_back_leaves_the_other_views_their_hud() {
     let mut race = race_with_a_grid();
-    race.view.look_back_hides_hud = true;
+    race.view.rig.look_back_hides_hud = true;
     race.set_viewport_count(2);
     race.set_look_back(true);
     assert!(race.hud_shown());
@@ -190,7 +190,7 @@ fn the_cut_is_one_answer_for_every_view_rectangle_and_is_not_simulation() {
 fn a_mode_held_until_go_draws_no_hud_before_the_release() {
     use oag_race::COUNTDOWN_TICKS;
     let mut race = race_with_a_grid();
-    race.view.hud_waits_for_go = true;
+    race.view.rig.hud_waits_for_go = true;
     for (tick, shown) in [
         (0, false),
         (COUNTDOWN_TICKS - 1, false),
@@ -223,7 +223,7 @@ fn a_mode_held_until_go_draws_no_hud_before_the_release() {
         "an imposed HUD state is a frame with the HUD on screen"
     );
     race.view.capture_hud = None;
-    race.view.hud_waits_for_go = false;
+    race.view.rig.hud_waits_for_go = false;
     assert!(race.hud_shown(), "a mode not held draws it on the grid");
 }
 

@@ -740,7 +740,9 @@ mod tests {
         // +64: `CraftArmament::shield_life_time`, 8 bytes per ship.
         // +64: `Ship::weapon_shield`, the Shield a weapon raised, 8 bytes per ship.
         // +64: `ShipState::clip`, what Omega's opening clip carries between steps, 8 bytes per ship.
-        const LIMIT: usize = 28_056;
+        // +64: `WeaponAi::trigger`, how long a fire still holds an opponent's use button, 8 bytes
+        // per ship.
+        const LIMIT: usize = 28_120;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,

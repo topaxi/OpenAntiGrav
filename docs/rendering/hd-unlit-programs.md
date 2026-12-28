@@ -641,6 +641,14 @@ the model's `AlphaAnim`, `Shockwave_scalar`, `UV_offset`, `V_Anim`. Fog follows;
 | `hd_leachbeam_bloomring`, `leechbeam_halo` | `T(u, t)` |
 | `hd_plasmaring_glow` | `c = T(uv + 0.15 T(u, 4v + 0.04U).a + 0.1U)`; `(c VC1.rgb, sum(c) VC2.a)` |
 | `hd_plasmahalo_glow` | `c = T(2u + 0.1U, v + 0.14U + 0.1 T(u, v + 0.4U).a)`; `(c VC1.rgb VC1.a, 0.33333 sum(c))` |
+| `hd_missile_explosion_core_glow` | `c = T(u, v + 0.5U)`, the scroll in the vertex program; `(2 c.rgb VC1.rgb, 4 c.a VC1.a)` |
+| `hd_missile_explosion_lightrays_glow`, `Data/Weapons2048` | `c = T(u, U)`, `f = sat(0.9 - 0.9 rim^5)^5`; `(2 c.rgb f, c.a)` |
+| `hd_missile_explosion_shockwaves_glow` | `m = T(u, 4v + 0.04S).a`, `d = 0.45S - v - 0.05m`; `(T(u + m, d) VC1.rgb, sum(T(d, d)) VC2.a (1 - S))` |
+
+**The Missile's explosion is read from `Data/Weapons2048`**
+([weapons.md](../ghidra/functions/ps4-omega-eu/weapons.md#the-missile-explosions-folder)), and its rays are
+another program there than in `Data/Weapons`, where the patch took the colour out: `(0, T(u, U).a)`, read and
+refused. The 2048 folder's rays (`data08`, `@0xf04`, 97 instructions) read confidence 93, static.
 
 **Wired.** `oag_rcs::gcn::weapon_glow` names the program from its constants, taps and literals;
 `oag_mesh::mesh::rcs::psp2`'s `weapon_glow` files one glow-table entry per material
@@ -663,7 +671,7 @@ compiles the programs out of every model without such a row
 unlit base program (`@0xfa4`) is `f = 2 rim^(2U)`, `c = T(uv + 0.2 T(u, 4v + 0.04U).a + 0.4U)`,
 `(c constantAmbientColour f (0.481952, 0.166872, 0.875138), f (1 - 0.585U) sum(c))`, but the file also
 holds lit variants and which one a race binds for a weapon is unread. It still draws generically, a
-violet film at the blast's edge. The same holds for the Missile explosion's three programs.
+violet film at the blast's edge.
 
 **2048: checked, applies, not wired**: none of these bodies is in its own events
 ([weapon-models.md](../ghidra/functions/vita-2048-eu-v104/weapon-models.md#the-bodies-only-an-hd-lineage-mode-builds)).

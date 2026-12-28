@@ -623,6 +623,11 @@ pub const TROPHY_DELAY_TICKS: u32 = 84;
 /// (`docs/formats/pure-campaign.md`, "The cup on the results page").
 pub const TROPHY_TURN_TICKS: u32 = 126;
 
+/// The vertical field of view, radians, the cup's `<Mode3D>` draws with: 65 degrees, off the
+/// projection matrix of the original's own frame (`docs/formats/pure-campaign.md`, "The cup on
+/// the results page").
+pub const TROPHY_FOV_Y: f32 = 1.134_464;
+
 /// The cup as one frame draws it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrophyPose {
@@ -630,6 +635,8 @@ pub struct TrophyPose {
     pub model: oag_ui::screen::Model,
     /// Seconds into the model's own draw-in, which holds once it is over.
     pub seconds: f32,
+    /// The camera's vertical field of view, radians.
+    pub fov_y: f32,
 }
 
 /// Where `medal`'s cup stands on a page `ticks` old. `None` on a page with no cup and while
@@ -659,7 +666,11 @@ pub fn trophy_pose(page: Page, medal: Medal, ticks: u32, layout: &Layout) -> Opt
         shown as f32 / 60.0,
     );
     model.rotation[1] += turns * std::f32::consts::TAU;
-    Some(TrophyPose { model, seconds })
+    Some(TrophyPose {
+        model,
+        seconds,
+        fov_y: TROPHY_FOV_Y,
+    })
 }
 
 /// The words of a draw list, in order.

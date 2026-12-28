@@ -61,6 +61,8 @@ fn chosen(options: &crate::Options, title: &oag_title::Title, report: &mut Vec<S
 }
 
 /// The race's rule and target, once, at load.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
 pub(crate) fn of(
     options: &crate::Options,
     title: &oag_title::Title,

@@ -105,6 +105,10 @@ pub struct Welcome {
     pub params: RaceParams,
     /// The tick-0 hash to reproduce.
     pub fingerprint: u64,
+    /// The server's `RaceSim::circuit_hash`.
+    pub circuit: u64,
+    /// The server's `RaceSim::rules_hash`, reproduced instead where the circuits differ.
+    pub rules: u64,
 }
 
 /// Where the client is.
@@ -222,6 +226,9 @@ pub struct Client {
     phase: Phase,
     silence: silence::Silence,
     welcome: Option<Welcome>,
+    /// This machine's copy of the circuit differs from the server's, so it takes the
+    /// server's states ([`Self::follows`]).
+    other_circuit: bool,
     room: Option<crate::wire::online::Snapshot>,
     /// The confirmed state, `None` while it is swapped into the race.
     confirmed: Option<RaceSim>,
@@ -347,6 +354,7 @@ impl Client {
             phase: Phase::Joining,
             silence: Default::default(),
             welcome: None,
+            other_circuit: false,
             room: None,
             confirmed: None,
             confirmed_tick: 0,
@@ -503,6 +511,8 @@ impl Client {
                     seat,
                     params,
                     fingerprint,
+                    circuit,
+                    rules,
                 } => {
                     #[cfg(not(target_arch = "wasm32"))]
                     if let Some(Err(reason)) = self
@@ -521,6 +531,8 @@ impl Client {
                         seat: usize::from(seat),
                         params,
                         fingerprint,
+                        circuit,
+                        rules,
                     };
                     self.welcome = Some(welcome.clone());
                     self.phase = Phase::Loading;
@@ -551,34 +563,61 @@ impl Client {
             .welcome
             .clone()
             .ok_or_else(|| anyhow::anyhow!("ready before the welcome"))?;
-        let ours = crate::race::fingerprint(race, &welcome.params);
-        if ours != welcome.fingerprint {
-            let reason = format!(
-                "this race starts at state {ours:#018x} and the server's at {:#018x}: \
-                 different content or options",
-                welcome.fingerprint
-            );
+        // A mixed room adopts the server's state whatever the circuits say.
+        // A follower reports nothing, so a player host is followed only to a copy a release has.
+        self.other_circuit = !crate::race::mixed(&welcome.params)
+            && race.core.sim.circuit_hash() != welcome.circuit
+            && (!self.player_hosted()
+                || crate::race::known_circuit(&welcome.params, welcome.circuit));
+        let (ours, theirs) = if self.other_circuit {
+            (race.core.sim.rules_hash(), welcome.rules)
+        } else {
+            (
+                crate::race::fingerprint(race, &welcome.params),
+                welcome.fingerprint,
+            )
+        };
+        let refusal = if self.other_circuit && !welcome.params.mods.is_empty() {
+            // The sent state carries none of a module's own.
+            Some(self.other_pressing().to_string())
+        } else {
+            (ours != theirs).then(|| {
+                format!(
+                    "this race starts at state {ours:#018x} and the server's at {theirs:#018x}: \
+                     different content or options"
+                )
+            })
+        };
+        if let Some(reason) = refusal {
             self.link.send_control(&Control::End {
                 reason: reason.clone(),
                 board: Board::default(),
             });
             return Err(anyhow::anyhow!(reason));
         }
+        if self.other_circuit {
+            log::info!(
+                "net: this copy of the circuit differs from the server's: following its state"
+            );
+        }
         // The first tick would learn the plans, and the server races on meanwhile: here the others
         // still wait for this machine. The host does the same (`Host::new`).
         race.core.ensure_speed_plans();
         let people = usize::from(welcome.params.people);
         race.set_seat(Some(welcome.seat));
+        race.set_correction_every_craft(self.follows());
         self.confirmed = Some(race.snapshot_sim());
         self.confirmed_tick = u32::try_from(race.core.sim.world.tick).unwrap_or(0);
         self.confirmed_edges = vec![Input::new(); people];
         self.remote_last = vec![Held::default(); people];
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(watch) = &mut self.watch {
-            watch.start(welcome.seat, ours);
+            watch.start(welcome.seat, welcome.fingerprint, welcome.circuit);
         }
-        self.link
-            .send_control(&Control::Ready { fingerprint: ours });
+        self.link.send_control(&Control::Ready {
+            fingerprint: ours,
+            follows: self.other_circuit,
+        });
         self.phase = Phase::Ready;
         Ok(())
     }
@@ -616,9 +655,15 @@ impl Client {
                     log::info!("net: the race starts (server lead {lead_ticks} ticks)");
                     self.phase = Phase::Racing;
                 }
-                Ok(Control::Welcome { fingerprint, .. }) if self.phase == Phase::Reconnecting => {
+                Ok(Control::Welcome {
+                    fingerprint, rules, ..
+                }) if self.phase == Phase::Reconnecting => {
                     // The same race: say so, and the server answers with the start.
-                    self.link.send_control(&Control::Ready { fingerprint });
+                    let follows = self.other_circuit;
+                    self.link.send_control(&Control::Ready {
+                        fingerprint: if follows { rules } else { fingerprint },
+                        follows,
+                    });
                 }
                 Ok(Control::Ticks(confirmed)) => self.stash(confirmed),
                 Ok(Control::State(state)) => self.states.hear(state, self.confirmed_tick),
@@ -884,7 +929,7 @@ impl Client {
             self.ask_for_gap(start);
             return;
         }
-        let mixed = self.mixed();
+        let mixed = self.follows();
         let until = if mixed {
             // Only as far as a state says where everybody is; the next one is a tick away,
             // unless the records stop short of every state that is here.
@@ -1029,11 +1074,36 @@ impl Client {
         }
     }
 
-    /// Whether this is a race of a mixed room.
-    fn mixed(&self) -> bool {
-        self.welcome
-            .as_ref()
-            .is_some_and(|welcome| crate::race::mixed(&welcome.params))
+    /// Whether this client takes the server's state every tick: in a mixed room, and where its
+    /// copy of the circuit differs from the server's.
+    #[must_use]
+    pub fn follows(&self) -> bool {
+        self.other_circuit
+            || self
+                .welcome
+                .as_ref()
+                .is_some_and(|welcome| crate::race::mixed(&welcome.params))
+    }
+
+    /// Whether an online lobby issued this race to a player host.
+    fn player_hosted(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.watch.as_ref().is_some_and(|w| w.player_hosted());
+        #[cfg(target_arch = "wasm32")]
+        return false;
+    }
+
+    /// The refusal a lobby gives for another pressing, naming who runs this race.
+    fn other_pressing(&self) -> &'static str {
+        #[cfg(not(target_arch = "wasm32"))]
+        let server = self.watch.as_ref().is_some_and(|w| !w.player_hosted());
+        #[cfg(target_arch = "wasm32")]
+        let server = false;
+        if server {
+            sentences::PRESSING_SERVER
+        } else {
+            sentences::PRESSING_HOST
+        }
     }
 
     /// The tick the confirmed state can reach on the records that are here without a gap.

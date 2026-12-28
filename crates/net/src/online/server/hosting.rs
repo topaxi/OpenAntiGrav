@@ -288,7 +288,9 @@ impl Server {
         // The lobby draws the seed, so the host cannot pick one that suits it (ADR-0092, "The
         // anti-cheat path", item 1).
         let mut params = launch.params;
-        params.seed = random_seed();
+        if self.draws_seeds {
+            params.seed = random_seed();
+        }
         self.rooms.drawn(room, &mut params);
         let job = RaceJob {
             params,

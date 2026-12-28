@@ -36,6 +36,16 @@ fn a_downward_ray_hits_a_floor_below_it() {
     assert_eq!(hit.collider, 0);
 }
 
+/// A circuit's fingerprint is taken from this text, before or after anybody asked the collider.
+#[test]
+fn a_colliders_text_is_the_same_before_and_after_a_query() {
+    let soup = floor(0.0, Surface::Floor, 0);
+    let before = format!("{soup:?}");
+    let ray = Ray::new(Vec3::new(0.0, 10.0, 0.0), Vec3::NEG_Y, 20.0);
+    assert!(soup.raycast(ray, None, false).is_some());
+    assert_eq!(format!("{soup:?}"), before);
+}
+
 /// The winding convention this crate assumes, as a test because the parser that will feed it is
 /// written separately and the track data's handedness is not established.
 #[test]

@@ -442,6 +442,7 @@ class OAG_PT_track(Panel):
             layout.prop(obj, "oag_layer")
             layout.prop(obj, "oag_lit")
             layout.prop(obj, "oag_pad")
+            layout.prop(obj, "oag_shader")
             if obj.oag_pad != "none":
                 layout.prop(obj, "oag_plate_pad")
             if obj.animation_data is not None:
@@ -607,6 +608,11 @@ def _props():
         items=[("none", "none", ""), ("speedup", "speedup", ""), ("weapon", "weapon", "")],
         default="none",
     )
+    ob.oag_shader = StringProperty(
+        name="Shader",
+        description="A key of the [shaders] in the mod that holds the track: drawn over this mesh's material; "
+        "empty draws the material alone",
+    )
     ob.oag_loop = EnumProperty(
         name="Motion",
         description="Past its last key the object's animation loops or holds (glTF oag_loop); objects "
@@ -725,6 +731,7 @@ def _unprops():
         "oag_on",
         "oag_on_value",
         "oag_pad",
+        "oag_shader",
         "oag_intensity",
     ):
         delattr(bpy.types.Object, name)
