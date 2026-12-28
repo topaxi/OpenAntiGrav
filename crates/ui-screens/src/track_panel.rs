@@ -55,6 +55,12 @@ pub struct Progress {
 }
 
 impl Progress {
+    /// Up and at rest: faded in and wiped open.
+    pub const UP: Self = Self {
+        entered: WIPE_SECONDS,
+        left: None,
+    };
+
     /// The alpha every widget draws at.
     #[must_use]
     pub fn alpha(&self) -> f32 {
@@ -77,6 +83,12 @@ impl Progress {
         }
     }
 
+    /// The right edge of the texts' viewport, in screen units: what both texts are clipped to.
+    #[must_use]
+    pub fn right(&self) -> f32 {
+        WIPE_WIDTH * self.wipe()
+    }
+
     /// Whether anything is left to draw.
     #[must_use]
     pub fn visible(&self) -> bool {
@@ -95,7 +107,7 @@ pub struct DrawLists {
     /// paragraph's bar) rather than the upper (the name's). What lets a taller window anchor each
     /// half to its own edge. **Chosen, not measured**: the original only ran at one aspect.
     pub frame_bottom: Vec<bool>,
-    /// The right edge of the texts' viewport, in screen units: what both texts are clipped to.
+    /// [`Progress::right`].
     pub right: f32,
 }
 
@@ -164,7 +176,7 @@ pub fn draw_lists(
         frame,
         body,
         frame_bottom,
-        right: WIPE_WIDTH * progress.wipe(),
+        right: progress.right(),
     }
 }
 

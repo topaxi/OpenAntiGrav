@@ -112,6 +112,7 @@ impl ViewCone {
 
     /// Whether any of `particle`'s quad can lie inside: a sphere over its two ends, as wide as
     /// the longest cap or diagonal `half` gives it.
+    #[inline]
     pub(super) fn sees_particle(&self, particle: &Particle, half: f32) -> bool {
         let (near, far) = (particle.position, particle.origin);
         let middle = (near + far) * 0.5;
@@ -121,7 +122,7 @@ impl ViewCone {
 
 /// The furthest a quad's corner stands from its particle, in half sizes: a capped bar's cap of
 /// the largest authored aspect, and its width.
-const MOST_REACH: f32 = 4.0;
+pub(super) const MOST_REACH: f32 = 4.0;
 
 impl NearEye {
     pub(super) fn depth(&self, particle: &Particle) -> f32 {

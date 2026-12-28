@@ -77,7 +77,10 @@ fn a_consoles_camera_shakes_on_a_hit_and_on_a_wall() {
     for _ in 0..seconds(8.0) {
         field.tick(InputSnapshot::EMPTY);
     }
-    assert!(!field.race.shaking_for_tests(), "shaking before anything hit");
+    assert!(
+        !field.race.shaking_for_tests(),
+        "shaking before anything hit"
+    );
     field.race.force_weapon_hit(slot);
     field.tick(InputSnapshot::EMPTY);
     assert!(field.race.shaking_for_tests(), "a weapon hit left it still");
@@ -85,7 +88,10 @@ fn a_consoles_camera_shakes_on_a_hit_and_on_a_wall() {
     for _ in 0..seconds(3.0) {
         field.tick(InputSnapshot::EMPTY);
     }
-    assert!(!field.race.shaking_for_tests(), "the hit's shake never ended");
+    assert!(
+        !field.race.shaking_for_tests(),
+        "the hit's shake never ended"
+    );
     // Sideways every second: the circuit has a wall on that side only in places.
     let shook = (0..seconds(20.0)).any(|tick| {
         if tick % 60 == 0 {
@@ -170,7 +176,10 @@ fn a_consoles_weapon_hit_throws_the_cockpit_static() {
     };
     let source = image.to_str().expect("a path");
     let mut field = Field::load(source, &Default::default()).expect("loads");
-    assert!(field.race.cockpit_hit_noise().is_some(), "the noise did not load");
+    assert!(
+        field.race.cockpit_hit_noise().is_some(),
+        "the noise did not load"
+    );
     field.race.core.sim.set_autopilot(true);
     for _ in 0..(8.0 / TICK_SECONDS) as u32 {
         field.tick(InputSnapshot::EMPTY);
@@ -179,14 +188,26 @@ fn a_consoles_weapon_hit_throws_the_cockpit_static() {
     assert!(forced.take("hit@1"), "the test word");
     forced.apply(&mut field, 1);
     field.tick(InputSnapshot::EMPTY);
-    assert!(field.race.cockpit_hit_running_for_tests(), "the hit armed nothing");
-    assert!(field.race.cockpit_hit_strips().is_none(), "drawn from behind");
+    assert!(
+        field.race.cockpit_hit_running_for_tests(),
+        "the hit armed nothing"
+    );
+    assert!(
+        field.race.cockpit_hit_strips().is_none(),
+        "drawn from behind"
+    );
     field.race.set_camera_view(CameraView::Internal);
-    assert!(field.race.cockpit_hit_strips().is_some(), "not drawn in the cockpit");
+    assert!(
+        field.race.cockpit_hit_strips().is_some(),
+        "not drawn in the cockpit"
+    );
     for _ in 0..(1.0 / TICK_SECONDS) as u32 {
         field.tick(InputSnapshot::EMPTY);
     }
-    assert!(!field.race.cockpit_hit_running_for_tests(), "it never ended");
+    assert!(
+        !field.race.cockpit_hit_running_for_tests(),
+        "it never ended"
+    );
 }
 
 /// Red if the player's wreck keeps the chase camera, or the craft's return does not give it back.
@@ -204,7 +225,10 @@ fn a_consoles_wreck_is_watched_from_the_circuits_own_camera() {
         field.tick(InputSnapshot::EMPTY);
     }
     let chased = picture(&mut field);
-    assert!(!field.race.off_craft_camera(), "off the craft before anything");
+    assert!(
+        !field.race.off_craft_camera(),
+        "off the craft before anything"
+    );
     let mut forced = Forced::default();
     assert!(forced.take("wreck-own@1"), "the test word");
     forced.apply(&mut field, 1);
@@ -212,7 +236,10 @@ fn a_consoles_wreck_is_watched_from_the_circuits_own_camera() {
         field.tick(InputSnapshot::EMPTY);
     }
     let watched = picture(&mut field);
-    assert!(field.race.off_craft_camera(), "the chase camera kept the wreck");
+    assert!(
+        field.race.off_craft_camera(),
+        "the chase camera kept the wreck"
+    );
     assert!(field.race.draws_own_ship(), "the wreck is not drawn");
     assert!((watched.eye - chased.eye).length() > 20.0, "the eye stayed");
     assert!(field.race.off_craft_section(watched.eye).is_some());
@@ -275,6 +302,49 @@ fn raced_field() -> Option<Box<Field>> {
     Some(Box::new(field))
 }
 
+/// Red if a corner of the panel both ports keep, faded, is not the corner a layout at that alpha
+/// has: its place, its texel and its colours as a console packs them.
+fn the_panel_laid_once_is_the_panel_laid_anew(assets: &oag_raceplay::track_panel::Assets) {
+    use n3ds_drive::panel::{Laid, Shown};
+    use n3ds_drive::ui::Screen;
+    use oag_ui_screens::track_panel::Progress;
+
+    let packed = |color: [f32; 4]| color.map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8);
+    for viewport in [(0.0, 0.0, 400.0, 240.0), (0.0, 0.0, 480.0, 272.0)] {
+        let laid = Laid::new(assets, viewport);
+        assert!(laid.is_of(assets));
+        for tick in 1..160_u8 {
+            let progress = Progress {
+                entered: f32::from(tick) / 60.0,
+                left: (tick > 120).then(|| f32::from(tick - 120) / 60.0),
+            };
+            let shown = Shown::from(progress);
+            let lists = assets.draw_lists(progress).anchored(viewport);
+            assert_eq!(shown.right.to_bits(), lists.right.to_bits());
+            for (kept, list, atlas) in [
+                (&laid.bottom, &lists.bottom, &assets.menu_font),
+                (&laid.top, &lists.top, &assets.menu_font),
+                (&laid.body, &lists.body, &assets.default_font),
+            ] {
+                let mut anew = Screen::default();
+                anew.list(list, atlas, 0, Default::default());
+                assert!(!anew.triangles.vertices.is_empty());
+                assert_eq!(kept.triangles.runs, anew.triangles.runs);
+                let pairs = kept.triangles.vertices.iter().zip(&anew.triangles.vertices);
+                for (kept, anew) in pairs {
+                    let [r, g, b, a] = kept.color;
+                    assert_eq!((kept.at, kept.uv), (anew.at, anew.uv));
+                    assert_eq!(packed([r, g, b, a * shown.alpha]), packed(anew.color));
+                    // No port reads the outline's alpha.
+                    assert_eq!(packed(kept.border)[..3], packed(anew.border)[..3]);
+                }
+                let count = |screen: &Screen| screen.triangles.vertices.len();
+                assert_eq!(count(kept), count(&anew));
+            }
+        }
+    }
+}
+
 /// Red if a port's flight has no track panel over it, or keeps its pictures after the fade.
 #[test]
 #[ignore = "needs the Pulse PSP disc image"]
@@ -288,10 +358,8 @@ fn a_consoles_flight_shows_the_track_panel_and_lets_it_go() {
     for _ in 0..seconds(1.0) {
         field.tick(InputSnapshot::EMPTY);
     }
-    let lists = field
-        .panel_lists((0.0, 0.0, 400.0, 240.0))
-        .expect("the flight's panel");
-    assert!(!lists.top.is_empty() && !lists.body.is_empty());
+    assert!(field.panel_shown().is_some(), "the flight's panel");
+    the_panel_laid_once_is_the_panel_laid_anew(field.panel.as_ref().expect("its pictures"));
     for _ in 0..seconds(60.0) {
         field.tick(InputSnapshot::EMPTY);
     }

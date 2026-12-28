@@ -9,7 +9,7 @@ use oag_gameplay::MAX_SHIPS;
 use oag_mesh::locators::SparkAnchor;
 use oag_tables::weapons::Weapon;
 use oag_title::Trigger;
-use oag_weapons::projectile::{MAX_PROJECTILES, WeaponHit};
+use oag_weapons::projectile::{MAX_PROJECTILES, Occupied, WeaponHit};
 
 use super::absorb::{AbsorbBursts, absorb_burst_for};
 use super::blast::{blast_for, craft_blast_velocity};
@@ -45,6 +45,9 @@ pub(crate) struct PortWeaponFx {
     head: [Option<psys::Playing>; MAX_PROJECTILES],
     orbit: [Option<psys::Playing>; MAX_PROJECTILES],
     faded_mine: [Option<psys::Playing>; MAX_PROJECTILES],
+    /// The slots [`Riders::holds`] answered for after the last tick: the three arrays above are
+    /// 4 KB, a quarter of a PSP's data cache, and nearly all of it empty.
+    riding: Occupied,
     pub(super) own_hull_hidden: bool,
     camera_back: Vec3,
     pub(super) bomb_blasts: [Option<BombBlast>; BOMB_BLAST_SLOTS],
@@ -89,6 +92,7 @@ impl Default for PortWeaponFx {
             head: [None; MAX_PROJECTILES],
             orbit: [None; MAX_PROJECTILES],
             faded_mine: [None; MAX_PROJECTILES],
+            riding: Occupied::default(),
             own_hull_hidden: false,
             camera_back: Vec3::Z,
             bomb_blasts: [None; BOMB_BLAST_SLOTS],
@@ -164,8 +168,9 @@ impl PortWeaponFx {
             return;
         }
         let mut muzzles = [None; MAX_SHIPS];
+        let flying = core.sim.world.projectiles.occupied();
         if self.weapon_stage().0.head_rides_owner() {
-            for owner in charging_owners(core) {
+            for owner in charging_owners(core, flying) {
                 let ship = &core.sim.world.ships[owner];
                 muzzles[owner] = ship
                     .muzzle
@@ -176,8 +181,15 @@ impl PortWeaponFx {
             muzzles,
             own_hull_hidden: self.own_hull_hidden,
         };
+        let visit = flying.or(self.riding);
         let (mut weapon, riders) = self.weapon_stage();
-        weapon.advance_projectile_flares(core, riders, &from);
+        weapon.advance_projectile_flares(core, riders, &from, visit);
+        let mut riding = Occupied::default();
+        let (_, riders) = self.weapon_stage();
+        for slot in visit.slots() {
+            riding.set(slot, riders.holds(slot));
+        }
+        self.riding = riding;
     }
 
     pub(crate) fn ignite_blast(
@@ -418,14 +430,15 @@ impl PortWeaponFx {
             if !self.armed {
                 continue;
             }
-            let model = model_matrix_of(&core.sim.world.ships[slot]);
+            // Only on an edge: a hull's matrix is some 2,600 cycles of a PSP.
+            let model = || model_matrix_of(&core.sim.world.ships[slot]);
             if wrecked && core.sim.destroyed.blast_at == BlastAt::Explosion {
-                self.explode(core, slot, model);
+                self.explode(core, slot, model());
             }
             if out_of_race {
                 self.flash(flash::BLAST, position);
                 if core.sim.destroyed.blast_at == BlastAt::DwellEnd {
-                    self.wrecked_at[slot] = Some((position, model));
+                    self.wrecked_at[slot] = Some((position, model()));
                 }
                 self.wreck
                     .throw_nodes(&mut self.stage, &self.handles, core, slot);

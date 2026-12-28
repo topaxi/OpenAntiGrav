@@ -23,6 +23,13 @@ impl Screen {
         self.faces.clear();
     }
 
+    /// Lets go what only laying out needs, for a screen that is kept as it is.
+    pub fn settle(&mut self) {
+        self.quads = Vec::new();
+        self.scratch = Triangles::default();
+        self.triangles.vertices.shrink_to_fit();
+    }
+
     /// The quads of the last list added.
     #[must_use]
     pub fn quads(&self) -> &[Quad] {

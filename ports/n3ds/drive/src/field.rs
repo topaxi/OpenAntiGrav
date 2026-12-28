@@ -744,16 +744,11 @@ impl Field {
         self.tick(InputSnapshot::EMPTY);
     }
 
-    /// The track panel over the flight as this tick leaves it, placed on a screen of
-    /// `viewport` pixels.
+    /// How much of the track panel over the flight this tick shows, `None` for nothing.
     #[must_use]
-    pub fn panel_lists(
-        &self,
-        viewport: (f32, f32, f32, f32),
-    ) -> Option<oag_ui_screens::track_panel::Anchored> {
-        let progress = self.race.track_panel_progress()?;
-        let panel = self.panel.as_ref()?;
-        Some(panel.draw_lists(progress).anchored(viewport))
+    pub fn panel_shown(&self) -> Option<crate::panel::Shown> {
+        self.panel.as_ref()?;
+        self.race.track_panel_progress().map(Into::into)
     }
 
     pub fn tick(&mut self, player: InputSnapshot) {

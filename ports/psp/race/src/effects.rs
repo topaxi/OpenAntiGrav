@@ -12,7 +12,7 @@ use oag_fx::psys::{self, ViewCone};
 use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::port_arming::EffectModel;
 use oag_raceplay::weapon_fx::placed::models::{self, Which};
-use oag_raceplay::weapon_fx::placed::{self, Camera, Quads};
+use oag_raceplay::weapon_fx::placed::{Camera, Corner, Quads};
 use oag_raceplay::{Race, cannon_quads, craft_fx};
 use psp::sys::{self, GuPrimitive, GuTexWrapMode};
 
@@ -148,6 +148,24 @@ fn load_model(
     }
 }
 
+/// A particle's corner as the GE reads it. The sheet's height is the texture scale's.
+#[derive(Debug, Clone, Copy)]
+struct PointCorner;
+
+impl Corner for PointCorner {
+    type Vertex = Point;
+    type Paint = u32;
+
+    fn paint(&self, of: [f32; 4]) -> u32 {
+        colour(of)
+    }
+
+    fn vertex(&self, at: Vec3, uv: [f32; 2], colour: u32) -> Point {
+        let at = at.to_array();
+        Point { uv, colour, at }
+    }
+}
+
 pub struct Effects {
     /// First, so it is dropped before what the GE reads.
     _waits: gu::Waits,
@@ -159,7 +177,7 @@ pub struct Effects {
     /// The LeachBeam ribbon's texture, `None` where it did not load.
     beam: Option<Picture>,
     psp_strips: bool,
-    quads: Quads,
+    quads: Quads<PointCorner>,
     /// The Cannon's bolt and muzzle flash textures, and the quads of this picture's rounds.
     cannon: [Option<Picture>; 2],
     rounds: [Vec<GpuVertex>; 2],
@@ -186,7 +204,7 @@ impl Effects {
             spark: art.spark.clone(),
             beam: None,
             psp_strips: art.psp_strips,
-            quads: Quads::with_room(LIST_QUADS),
+            quads: Quads::with_room(PointCorner, LIST_QUADS),
             cannon: [None, None],
             rounds: [Vec::new(), Vec::new()],
         })
@@ -306,63 +324,26 @@ impl Effects {
         let from = crate::micros();
         let mut room = MOST_QUADS;
         for list in self.quads.lists() {
-            if list.vertices.is_empty() {
+            let points = list.within(&mut room);
+            if points.is_empty() {
                 continue;
             }
+            weight.draws += 1;
+            weight.vertices += points.len() as u32;
             let mix = if list.added { Mix::Add } else { Mix::Over };
-            // SAFETY: inside the frame.
+            // SAFETY: inside the frame; the block holds every point.
             unsafe {
                 self.sheet.bind();
                 // The points' coordinates are of the sheet's side, down as across.
                 sys::sceGuTexScale(1.0, SIDE as f32 / self.sheet.height() as f32);
-                submit(list.vertices, mix, &mut room, weight);
+                add_with(mix, points.len(), |block| {
+                    block.copy_from_nonoverlapping(points.as_ptr(), points.len());
+                });
             }
         }
         self.draw_beam(race, right, up, weight);
         self.draw_cannon(race, camera, weight);
         weight.fx_submit += crate::micros().wrapping_sub(from);
         weight.fx_quads += (MOST_QUADS - room) as u32;
-    }
-}
-
-/// One list of quads, a capped bar split into its three, as far as `room`
-/// lasts.
-///
-/// # Safety
-///
-/// Inside a frame, with the sheet bound.
-unsafe fn submit(list: &[GpuVertex], mix: Mix, room: &mut usize, weight: &mut Weight) {
-    let (list, quads) = placed::within(list, room);
-    if quads == 0 {
-        return;
-    }
-    weight.draws += 1;
-    weight.vertices += quads as u32 * 6;
-    // SAFETY: the caller's; every one of the `quads * 6` points is written below.
-    unsafe {
-        add_with(mix, quads * 6, |block| {
-            let mut at = block;
-            // A billboard's corners share one colour, so it is packed once, not six times.
-            let mut last = ([0.0; 4], colour([0.0; 4]));
-            let mut write = |quad: &[GpuVertex]| {
-                for vertex in quad {
-                    if vertex.colour != last.0 {
-                        last = (vertex.colour, colour(vertex.colour));
-                    }
-                    at.write(Point {
-                        uv: vertex.texcoord,
-                        colour: last.1,
-                        at: vertex.position,
-                    });
-                    at = at.add(1);
-                }
-            };
-            for quad in list.as_chunks::<6>().0 {
-                match psys::streak::unfold_capped(quad) {
-                    Some(three) => write(&three),
-                    None => write(quad),
-                }
-            }
-        });
     }
 }

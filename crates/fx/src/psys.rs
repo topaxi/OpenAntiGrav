@@ -585,6 +585,13 @@ pub struct System {
     /// The scene light a [`ColourMode::LightBlend`] emitter blends toward: [`LIGHT`] until a
     /// caller samples one ([`Stage::relight`]).
     light: [f32; 3],
+    /// Where the last [`System::advance`] left what it draws.
+    bounds: bounds::Bounds,
+    /// The largest half size its emitters give, by [`bounds::size_place`]; no end to it before
+    /// an effect is started.
+    largest: [f32; bounds::SIZES],
+    /// Whether a particle may stand elsewhere than its [`Particle::before`].
+    moved: bool,
 }
 
 impl Default for System {
@@ -618,6 +625,9 @@ impl System {
             ignitions: 0,
             clock: 0.0,
             light: LIGHT,
+            bounds: bounds::Bounds::Unknown,
+            largest: [f32::INFINITY; bounds::SIZES],
+            moved: false,
         }
     }
 
@@ -639,6 +649,8 @@ impl System {
         self.count_scale = 1.0;
         self.frame_scale = effect.frame_scale;
         self.anchor = point;
+        self.bounds = bounds::Bounds::Unknown;
+        self.measure(effect);
         for &root in effect.roots() {
             let spec = &effect.emitters[root];
             self.start(root, spec.run_ticks(), point, Vec3::ZERO, Vec3::ZERO);
@@ -671,6 +683,7 @@ impl System {
     /// spawn. See [`Stage::rescale`].
     pub fn rescale(&mut self, scale: f32) {
         self.scale = scale;
+        self.bounds = bounds::Bounds::Unknown;
     }
 
     /// Sets the extent co-factor and the frame's `X` - what the Quake does
@@ -743,10 +756,16 @@ impl System {
     fn emit(&mut self, effect: &Effect, dt_ticks: f32, moved: Vec3, rng: &mut Rng) {
         let mut children: Vec<(usize, Vec3, Vec3)> = Vec::new();
         let mut templates_rng: Option<Rng> = None;
+        // A start takes the first free slot, so the running ones are at the front.
+        let mut running = self.active_emitters;
         for index in 0..self.emitters.len() {
+            if running == 0 {
+                break;
+            }
             if !self.emitters[index].active {
                 continue;
             }
+            running -= 1;
             // A root instance follows the caller's anchor; a child rides
             // the parent particle it was spawned off.
             let state = &mut self.emitters[index];
@@ -819,75 +838,6 @@ impl System {
 
         for (child, anchor, velocity) in children {
             self.start_child(effect, child, anchor, velocity, rng);
-        }
-    }
-
-    /// Ages and moves every live particle.
-    fn integrate(&mut self, effect: &Effect, dt: f32, dt_ticks: f32, rng: &mut Rng) {
-        // Deaths are collected first: spawning a death child inside the
-        // loop would borrow the pool twice, and a child spawned this tick
-        // must not also be advanced by it.
-        let mut deaths: Vec<(usize, Vec3, Vec3)> = Vec::new();
-        let mut walk = self.live_walk();
-        while let Some(slot) = walk.next(&self.particles) {
-            let particle = &mut self.particles[slot];
-            let spec = &effect.emitters[usize::from(particle.spec)];
-            // `+0xc` and `DAT_08b6207c`: every consumer runs on the emitter's own rate.
-            let (dt, dt_ticks) = (dt * spec.playback.rate, dt_ticks * spec.playback.rate);
-            template::ride(spec, particle, self.anchor);
-            if std::mem::take(&mut particle.fresh) && !effect.half_rate {
-                if let Some(rotation) = &spec.rotation {
-                    particle.roll = rotation.advance(particle, 0.0, 0.0, dt_ticks);
-                }
-                continue;
-            }
-            if !matches!(spec.render, Render::Streak { from_spawn: true }) {
-                particle.origin = particle.position;
-            }
-            // `pow(k, dt_ticks)` per axis, as `ParticleSystem_Update` precomputes it.
-            let drag = Vec3::new(
-                spec.drag_per_tick.x.powf(dt_ticks),
-                spec.drag_per_tick.y.powf(dt_ticks),
-                spec.drag_per_tick.z.powf(dt_ticks),
-            );
-            particle.velocity *= drag;
-            particle.velocity.y += spec.gravity_per_tick2 * TICK_HZ * TICK_HZ * dt;
-            turbulence::apply(spec, particle, self.clock, dt_ticks);
-            particle.position += particle.velocity * dt;
-            if effect.half_rate {
-                half_rate::after_move(spec, particle);
-            }
-            let before = 1.0 - (particle.life / particle.max_life).clamp(0.0, 1.0);
-            particle.life -= dt;
-            let after = 1.0 - (particle.life / particle.max_life).clamp(0.0, 1.0);
-            if let Some(rotation) = &spec.rotation {
-                particle.roll = rotation.advance(particle, before, after, dt_ticks);
-            }
-            if let Some(steps) = &spec.size_steps {
-                let step = dt / particle.max_life;
-                steps.advance(particle, (before, after), step, effect.half_rate);
-            }
-            let frames = spec.atlas.frames();
-            let hold = spec.frame_range.map(|range| range.hold);
-            spec.frames
-                .step(particle, before, after, dt_ticks, frames, hold);
-            let last_tick = match (spec.template, spec.short_run, effect.half_rate) {
-                (true, true, _) => dt,
-                (false, _, true) => -half_rate::grace_ticks(particle) * dt,
-                _ => 0.0,
-            };
-            if particle.life <= LIFE_EPSILON + last_tick {
-                let (position, velocity) = (particle.position, particle.velocity);
-                *particle = Particle::DEAD;
-                self.live -= 1;
-                if let Some(child) = spec.death_child {
-                    deaths.push((child, position, velocity));
-                }
-            }
-        }
-
-        for (child, position, velocity) in deaths {
-            self.start_child(effect, child, position, velocity, rng);
         }
     }
 
@@ -1130,6 +1080,8 @@ struct Instance {
     /// Set while a caller owns this instance. An attached instance is never
     /// recycled out from under its owner.
     attached: bool,
+    /// Whether [`Stage::extend_underlay_vertices`] has anything of the effect's to draw.
+    underlay: bool,
     /// Not recycled by a burst while it runs: see [`Stage::play_held`].
     held: bool,
     /// Yields its slot to any other effect: see [`Stage::play_expendable`].
@@ -1148,6 +1100,7 @@ impl Instance {
         system: System::new(),
         anchor: Vec3::ZERO,
         attached: false,
+        underlay: false,
         held: false,
         expendable: false,
         claimed: 0,
@@ -1427,6 +1380,7 @@ impl Stage {
         instance.claimed = self.claims;
         instance.generation = instance.generation.wrapping_add(1);
         instance.effect = Some(effect.clone());
+        instance.underlay = effect.emitters.iter().any(|spec| spec.under_alpha);
         instance.system.reset();
         instance.anchor = point;
         instance.attached = attached;
@@ -1465,7 +1419,9 @@ mod half_rate;
 pub use draw_limits::{BLEND, BLEND_ALPHA_OVER, MAX_VERTICES};
 
 mod between_ticks;
+mod bounds;
 mod carried;
+mod integrate;
 mod particle;
 mod record;
 mod release;
@@ -1474,7 +1430,9 @@ mod tint;
 use particle::Particle;
 pub use tint::Tint;
 mod quad;
+mod sink;
 use quad::{billboard, quad};
+pub use sink::{Kept, Quad, Sink};
 
 mod roll;
 pub mod stepped;

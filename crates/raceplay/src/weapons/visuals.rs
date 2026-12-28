@@ -456,8 +456,9 @@ impl RaceView {
     /// drawn hull has and what the camera shows of the player's own.
     pub(crate) fn advance_projectile_flares(&mut self, core: &SimRace) {
         let mut muzzles = [None; MAX_SHIPS];
+        let flying = core.sim.world.projectiles.occupied();
         if self.weapon_stage().head_rides_owner() {
-            for owner in charging_owners(core) {
+            for owner in charging_owners(core, flying) {
                 muzzles[owner] = self.muzzle_of(core, owner);
             }
         }
@@ -466,21 +467,19 @@ impl RaceView {
             own_hull_hidden: !self.draws_own_ship(core),
         };
         let facts = self.weapon_facts();
+        let riders = Riders {
+            head: &mut self.projectile_flare,
+            orbit: &mut self.projectile_flare_orbit,
+            faded_mine: &mut self.mine_glow_faded,
+        };
+        let visit = flying.or(riders.held());
         WeaponStage {
             stage: &mut self.stage,
             rng: &mut self.stage_rng,
             handles: &self.handles,
             facts,
         }
-        .advance_projectile_flares(
-            core,
-            Riders {
-                head: &mut self.projectile_flare,
-                orbit: &mut self.projectile_flare_orbit,
-                faded_mine: &mut self.mine_glow_faded,
-            },
-            &from,
-        );
+        .advance_projectile_flares(core, riders, &from, visit);
     }
 
     /// Plays the explosion a weapon that just went off authored - its own,

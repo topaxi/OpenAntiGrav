@@ -154,3 +154,16 @@ the PSP takes GE command lists (`sceGu`), the 3DS takes `citro3d` state and
 buffers, and neither runs the desktop's `wgpu`. Layout, timing, wipe and the
 view the static shows in are shared code.
 
+Laying the panel out for every picture took a PSP 13 ms of its 16.7 (`psp-model`,
+07_Track; two thirds of it the texts, a third the GE's vertices). Only its fade
+and its wipe move, so both consoles lay it out once at full alpha
+(`n3ds_drive::panel::Laid`), multiply the fade into the vertices' alpha while it
+fades, and draw the same vertices again while it stands: 0.3 ms a picture on
+average, 1.7 while fading. The display lists of all 8,440 pictures of a flight
+and its race are the same but for the vertices' addresses.
+
+On the consoles, 16_Track with its opening flight, one race before and one after on the PSP: 48 to
+55 pictures a second in the flight before, a steady 60 after; building a picture 17.2 to 19.5 ms
+before, 1.9 to 5.2 after; the lowest free memory 60 KB lower for the kept corners. On a New 3DS in
+3D the timer that holds the panel fell from 6.2 to 6.6 ms to 0.0, 2.7 in the second with the fade.
+

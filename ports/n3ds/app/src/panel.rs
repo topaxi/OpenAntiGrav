@@ -6,10 +6,9 @@
 //! "Draw code per console").
 
 use n3ds_drive::field::Field;
+use n3ds_drive::panel::Laid;
 use oag_raceplay::track_panel::Assets;
 use oag_ui::font::Atlas;
-use oag_ui::prompt::Substitution;
-use oag_ui::quads::{Faces, HudStretch};
 
 use crate::gpu;
 use crate::menu_gpu::Pages;
@@ -27,6 +26,9 @@ pub(crate) struct Panel {
     name: Pages,
     /// The paragraph, in the `Default` face.
     body: Pages,
+    laid: Laid,
+    /// The alpha each frame's buffers hold the panel at.
+    held: [Option<f32>; FRAMES],
     next: usize,
     /// The screen pixel the wipe has reached, while this frame's panel is up.
     edge: Option<f32>,
@@ -39,14 +41,16 @@ impl Panel {
         Some(Self {
             name: of(&assets.menu_font, FRAMES * 2)?,
             body: of(&assets.default_font, FRAMES)?,
+            laid: Laid::new(assets, SCREEN),
+            held: [None; FRAMES],
             next: 0,
             edge: None,
             idle: 0,
         })
     }
 
-    /// Lays this frame's panel out, making its textures for the first one and letting them go
-    /// with the field's. Call once a frame, before drawing either eye.
+    /// Fills this frame's buffers where the panel has faded since, making its textures for the
+    /// first one and letting them go with the field's. Call once a frame, before drawing either eye.
     pub(crate) fn lay(kept: &mut Option<Box<Self>>, field: &Field) {
         let Some(assets) = field.panel.as_deref() else {
             if let Some(panel) = kept {
@@ -61,37 +65,30 @@ impl Panel {
         if let Some(panel) = kept {
             panel.edge = None;
         }
-        let Some(lists) = field.panel_lists(SCREEN) else {
+        let Some(shown) = field.panel_shown() else {
             return;
         };
         if kept.is_none() {
             *kept = Self::new(assets).map(Box::new);
         }
         let Some(panel) = kept else { return };
-        let none = Substitution::none();
-        let faces = |atlas| Faces {
-            atlas,
-            face_atlas: None,
-            face_role: None,
-            buttons_atlas: None,
-            buttons_role: "",
-            substitution: &none,
-            hud: HudStretch::default(),
-        };
         panel.idle = 0;
+        if !panel.laid.is_of(assets) {
+            panel.laid = Laid::new(assets, SCREEN);
+            panel.held = [None; FRAMES];
+        }
         panel.next = (panel.next + 1) % FRAMES;
-        let at = panel.next;
-        panel
-            .name
-            .lay_slot(at * 2, GRID, &lists.top, &faces(&assets.menu_font));
-        panel
-            .name
-            .lay_slot(at * 2 + 1, GRID, &lists.bottom, &faces(&assets.menu_font));
-        panel
-            .body
-            .lay_slot(at, GRID, &lists.body, &faces(&assets.default_font));
+        let (at, alpha) = (panel.next, shown.alpha);
+        if panel.held[at].replace(alpha) != Some(alpha) {
+            let Laid {
+                top, bottom, body, ..
+            } = &panel.laid;
+            panel.name.lay_screen(at * 2, GRID, top, alpha);
+            panel.name.lay_screen(at * 2 + 1, GRID, bottom, alpha);
+            panel.body.lay_screen(at, GRID, body, alpha);
+        }
         let scale = (SCREEN.2 / GRID.0).min(SCREEN.3 / GRID.1);
-        panel.edge = Some((SCREEN.2 - GRID.0 * scale) / 2.0 + lists.right * scale);
+        panel.edge = Some((SCREEN.2 - GRID.0 * scale) / 2.0 + shown.right * scale);
     }
 
     /// Over everything an eye has drawn. The name and the paragraph stop at the wipe.
