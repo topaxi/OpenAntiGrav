@@ -38,6 +38,8 @@ fn an_empty_or_too_long_path_is_refused() {
         at("sdmc:/", &"z".repeat(PATH_MAX - 7)).unwrap().len(),
         PATH_MAX - 1
     );
+    let one_more = "z".repeat(PATH_MAX - 6);
+    assert_eq!(at("sdmc:/", &one_more), Err(libc::ENAMETOOLONG));
 }
 
 #[test]
