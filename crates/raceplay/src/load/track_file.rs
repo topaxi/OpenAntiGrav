@@ -1,0 +1,27 @@
+//! What a track file brings to the race's own light and scenery, put in place after everything the
+//! host title loads: its screen, its lens flare, its sun and the light on the hulls.
+
+use super::Loaded;
+use crate::foreign::art::Extras;
+
+/// Hands `art` to `loaded`. `hull_rig` is whether the host title lights its hulls with the rig a
+/// track file's lights make (`Looks::hull_lights`).
+pub(super) fn finish(loaded: &mut Loaded, art: &mut Extras, hull_rig: bool) {
+    let scenery = &mut loaded.view.scenery_fx;
+    scenery.big_screen = art.big_screen.take().map(Box::new);
+    if art.lens_flare.is_some() {
+        scenery.lens_flare = art.lens_flare.take().map(Box::new);
+    }
+    scenery.sun = art.sun_shadow;
+    (scenery.sun_turn, scenery.flare_turns) = (art.sun_turn.take(), art.flare_turns);
+    if let Some(hull) = art.hull.take()
+        && hull_rig
+    {
+        // A track file's own light through the host title's hull law
+        // (ADR-0076 decision 12); HD-family hosts are not wired.
+        loaded.light.hull = hull;
+        loaded
+            .report
+            .push("hull lights: the track file's ambient and sun, the host's GE rig".into());
+    }
+}

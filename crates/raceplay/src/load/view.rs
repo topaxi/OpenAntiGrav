@@ -1457,27 +1457,11 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     if track_module && loaded.view.scenery_fx.weather.is_none() {
         pulse_psp::place_driven_weather(&mut loaded, title, &mut archives);
     }
-    loaded.view.scenery_fx.big_screen = foreign_art.big_screen.map(Box::new);
-    if foreign_art.lens_flare.is_some() {
-        loaded.view.scenery_fx.lens_flare = foreign_art.lens_flare.map(Box::new);
-    }
-    {
-        loaded.view.scenery_fx.sun = foreign_art.sun_shadow;
-        (
-            loaded.view.scenery_fx.sun_turn,
-            loaded.view.scenery_fx.flare_turns,
-        ) = (foreign_art.sun_turn, foreign_art.flare_turns);
-        if let Some(hull) = foreign_art.hull
-            && title.looks.hull_lights.applies(archives.layout.platform)
-        {
-            // A track file's own light through the host title's hull law
-            // (ADR-0076 decision 12); HD-family hosts are not wired.
-            loaded.light.hull = hull;
-            loaded
-                .report
-                .push("hull lights: the track file's ambient and sun, the host's GE rig".into());
-        }
-    }
+    track_file::finish(
+        &mut loaded,
+        &mut foreign_art,
+        title.looks.hull_lights.applies(archives.layout.platform),
+    );
     lod_bias::finish_effects(&mut loaded, title.looks.every_texture_lod_levels());
     // After `finish_effects`, which sets the LOD bias the sprites take from the texture. They
     // draw in the sun flare's pass (their visibility query reads this frame's depth there), so
