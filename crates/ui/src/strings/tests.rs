@@ -150,6 +150,14 @@ fn french_translates_a_confident_id_and_defers_an_unconfident_one() {
     let mut report = Vec::new();
     overlay(&mut table, "French", &mut report);
     assert_eq!(table.get("OAG_MENU_RACEBOX"), Some("COURSE"));
+    assert_eq!(
+        table.get("OAG_MENU_RACE_CAMPAIGN"),
+        Some("CAMPAGNE DE COURSE")
+    );
+    assert_eq!(
+        table.get("OAG_MENU_RACE_CAMPAIGN_SUBTITLE"),
+        Some("Le mode histoire : gravissez la grille des tournois")
+    );
     assert_eq!(table.get("OAG_CONTROLS_SIDESHIFT"), None);
 }
 
