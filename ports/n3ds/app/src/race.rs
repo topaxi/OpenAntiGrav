@@ -330,11 +330,13 @@ fn fly_itself(session: &mut Session) {
     });
 }
 
-/// A test file's `<ticks> [hold] [back] [fire] [fire-held] [fire@<tick>] [absorb@<tick>] [give=<weapon>]`, run as `oag-game --race`
-/// runs the same: the autopilot flies the person's craft (`--autopilot`), or with `hold`
-/// thrust is held (`--hold cross`); `back` also holds the rear view, `fire` presses square
-/// on the even ticks (`--press square`), `fire-held` holds it, as a Cannon needs, `fire@` on that tick alone (as an `--input-script`
-/// does), `absorb@` circle likewise, and `give` keeps the pickup slot full (`--give`).
+/// A test file's `<ticks> [hold] [back] [fire] [fire-held] [fire@<tick>] [absorb@<tick>]
+/// [give=<weapon>] [arm=<slot>:<weapon>]`, run as `oag-game --race` runs the same: the
+/// autopilot flies the person's craft (`--autopilot`), or with `hold` thrust is held
+/// (`--hold cross`); `back` also holds the rear view, `fire` presses square on the even ticks
+/// (`--press square`), `fire-held` holds it, as a Cannon needs, `fire@` on that tick alone
+/// (as an `--input-script` does), `absorb@` circle likewise, `give` keeps the pickup slot
+/// full (`--give`), and `arm` keeps another craft's full.
 fn fly_test(session: &mut Session, asked: &str) {
     session.field.leave_no_record();
     let mut words = asked.split_whitespace();
@@ -344,6 +346,7 @@ fn fly_test(session: &mut Session, asked: &str) {
     for word in words {
         match word {
             "hold" => (hold, held) = (true, held | Button::Cross.bit()),
+            _ if word.starts_with("arm=") => session.field.arm(word),
             "back" => held |= Button::Triangle.bit(),
             "fire-held" => held |= Button::Square.bit(),
             "fire" => pressed |= Button::Square.bit(),

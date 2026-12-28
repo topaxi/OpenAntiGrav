@@ -1188,6 +1188,9 @@ fn race(
     let from_disc = asked_disc || course.from_iso;
     let script = script::Script::read();
     session.field.give = script.give;
+    for word in &script.arm {
+        session.field.arm(word);
+    }
     // Only a race the person starts and drives is theirs to keep.
     let counts = manual && quick == 0 && !script.drives();
     let mut keeper = records::Keeper::begin(report, &mut session.field, counts);

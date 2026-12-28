@@ -1,5 +1,5 @@
 //! What `quick.txt` presses for a test run, in the words of the 3DS's test files: `fire`
-//! (SQUARE on the even ticks), `fire-held`, `hold` (thrust held, no autopilot), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) and `give=<weapon>`
+//! (SQUARE on the even ticks), `fire-held`, `hold` (thrust held, no autopilot), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) `arm=<slot>:<weapon>` and `give=<weapon>`
 //! (the pickup slot is filled whenever it is empty) and `again=<times>` (RESTART RACE), as `oag-game --race` takes them.
 //! `heavy@<tick>` raises the heaviest moment of weapon effects around the player's volley at that
 //! tick (`Field::heavy`), and `wreck@<tick>` destroys the nearest craft ahead at it.
@@ -104,6 +104,8 @@ pub struct Script {
     heavy: Option<u64>,
     wreck: Option<u64>,
     pub give: Option<Weapon>,
+    /// The `arm=` words, for [`n3ds_drive::field::Field::arm`].
+    pub arm: Vec<String>,
     again: u32,
 }
 
@@ -136,6 +138,8 @@ impl Script {
                 script.wreck = tick.parse().ok();
             } else if let Some(times) = word.strip_prefix("again=") {
                 script.again = times.parse().unwrap_or(0);
+            } else if word.starts_with("arm=") {
+                script.arm.push(word.into());
             } else if let Some(name) = word.strip_prefix("give=") {
                 script.give = Weapon::ALL
                     .into_iter()
@@ -154,6 +158,7 @@ impl Script {
             || self.fire.is_some()
             || self.absorb.is_some()
             || self.give.is_some()
+            || !self.arm.is_empty()
             || self.heavy.is_some()
             || self.wreck.is_some()
     }
