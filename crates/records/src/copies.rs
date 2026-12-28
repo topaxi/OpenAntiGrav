@@ -137,41 +137,99 @@ fn put(card: &mut impl Card, which: Slot, bytes: &[u8]) -> Result<(), String> {
     }
 }
 
+/// What [`settle`] found.
+struct Settled {
+    /// The kept text, `None` with nothing kept.
+    kept: Option<Vec<u8>>,
+    /// Why nothing may be written: the files could not be left as a save needs them, and what
+    /// is kept is loaded from the one whole copy.
+    locked: Option<String>,
+}
+
+impl Settled {
+    fn whole(kept: Option<Vec<u8>>) -> Self {
+        Self { kept, locked: None }
+    }
+
+    fn locked(kept: Vec<u8>, why: String) -> Self {
+        Self {
+            kept: Some(kept),
+            locked: Some(why),
+        }
+    }
+}
+
+/// Writes the main file from `bytes`, the whole second copy, which is what is loaded even where
+/// that fails.
+fn restore(card: &mut impl Card, bytes: Vec<u8>, notes: &mut Vec<String>) -> Settled {
+    let name = card.name();
+    match put(card, Slot::Main, &bytes) {
+        Ok(()) => {
+            notes.push(format!("{name} restored from {name}.new"));
+            Settled::whole(Some(bytes))
+        }
+        Err(why) => Settled::locked(bytes, why),
+    }
+}
+
+/// The second copy alone, where it is whole.
+fn second_alone(card: &impl Card, second: Option<Vec<u8>>) -> Option<Vec<u8>> {
+    match state(None, second, |bytes| checked(card, bytes)) {
+        State::Restore(bytes) => Some(bytes),
+        _ => None,
+    }
+}
+
 /// Leaves a main file that may be written beside: restored from the second copy, or moved aside
-/// where it is no records file. The kept text, `None` with nothing kept.
-fn settle(card: &mut impl Card, notes: &mut Vec<String>) -> Result<Option<Vec<u8>>, String> {
-    let main = card.read(Slot::Main)?;
-    let second = card.read(Slot::Second)?;
+/// where it is no records file. A copy that cannot be opened or written costs the next save, not
+/// what the other copy holds whole.
+fn settle(card: &mut impl Card, notes: &mut Vec<String>) -> Result<Settled, String> {
+    let main = match card.read(Slot::Main) {
+        Ok(main) => main,
+        Err(why) => {
+            let second = card.read(Slot::Second).ok().flatten();
+            return match second_alone(card, second) {
+                Some(bytes) => Ok(Settled::locked(bytes, why)),
+                None => Err(why),
+            };
+        }
+    };
+    let second = match card.read(Slot::Second) {
+        Ok(second) => second,
+        Err(why) => {
+            return match main {
+                Some(main) if sealed(&main) && checked(card, &main).is_ok() => {
+                    Ok(Settled::locked(main, why))
+                }
+                _ => Err(why),
+            };
+        }
+    };
     let name = card.name();
     let found = state(main, second.clone(), |bytes| checked(card, bytes));
-    match found {
-        State::Fresh => Ok(None),
-        State::Main(bytes) => Ok(Some(bytes)),
-        State::Restore(bytes) => {
-            put(card, Slot::Main, &bytes)?;
-            notes.push(format!("{name} restored from {name}.new"));
-            Ok(Some(bytes))
-        }
+    Ok(match found {
+        State::Fresh => Settled::whole(None),
+        State::Main(bytes) => Settled::whole(Some(bytes)),
+        State::Restore(bytes) => restore(card, bytes, notes),
         State::Broken(error) => {
             if !card.set_aside() {
-                return Err(format!(
+                let why = format!(
                     "{name} does not parse ({error}) and could not be moved aside"
-                ));
+                );
+                return match second_alone(card, second) {
+                    Some(bytes) => Ok(Settled::locked(bytes, why)),
+                    None => Err(why),
+                };
             }
             notes.push(format!(
                 "{name} does not parse ({error}); moved to {name}.invalid"
             ));
-            let found = state(None, second, |bytes| checked(card, bytes));
-            match found {
-                State::Restore(bytes) => {
-                    put(card, Slot::Main, &bytes)?;
-                    notes.push(format!("{name} restored from {name}.new"));
-                    Ok(Some(bytes))
-                }
-                _ => Ok(None),
+            match second_alone(card, second) {
+                Some(bytes) => restore(card, bytes, notes),
+                None => Settled::whole(None),
             }
         }
-    }
+    })
 }
 
 /// The records the card holds, with the lines to log.
@@ -181,7 +239,9 @@ fn settle(card: &mut impl Card, notes: &mut Vec<String>) -> Result<Option<Vec<u8
 /// Why the files are left alone: nothing may be written this run.
 pub fn open(card: &mut impl Card) -> Result<(Store, Vec<String>), String> {
     let mut notes = Vec::new();
-    let Some(bytes) = settle(card, &mut notes)? else {
+    let found = settle(card, &mut notes)?;
+    notes.extend(found.locked);
+    let Some(bytes) = found.kept else {
         return Ok((Store::default(), notes));
     };
     let (store, parsed) = read_store(&bytes)?;
@@ -196,7 +256,9 @@ pub fn open(card: &mut impl Card) -> Result<(Store, Vec<String>), String> {
 /// Why the files are left alone: nothing may be written this run.
 pub fn text(card: &mut impl Card) -> Result<(String, Vec<String>), String> {
     let mut notes = Vec::new();
-    let kept = match settle(card, &mut notes)? {
+    let found = settle(card, &mut notes)?;
+    notes.extend(found.locked);
+    let kept = match found.kept {
         Some(bytes) => unseal(&bytes)?,
         None => String::new(),
     };
@@ -211,7 +273,9 @@ pub fn text(card: &mut impl Card) -> Result<(String, Vec<String>), String> {
 /// What was not written; the records kept before are still on the card.
 pub fn save(card: &mut impl Card, text: &str) -> Result<Vec<String>, String> {
     let mut notes = Vec::new();
-    settle(card, &mut notes)?;
+    if let Some(why) = settle(card, &mut notes)?.locked {
+        return Err(why);
+    }
     let sealed = seal(text);
     put(card, Slot::Second, sealed.as_bytes())?;
     put(card, Slot::Main, sealed.as_bytes())?;
