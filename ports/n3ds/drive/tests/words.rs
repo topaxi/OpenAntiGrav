@@ -8,6 +8,9 @@ use std::path::{Path, PathBuf};
 use n3ds_drive::saving::{File, Rigged};
 use n3ds_drive::words::{self, Marks, Words};
 
+/// What the build was asked for, told apart from what [`words::ON`] says.
+const TEST_BUILD: bool = cfg!(feature = "test-words");
+
 const ASKED: &str = "unlockall autopilot testrecords savefail race=16_Track front noweapons";
 
 fn rigged<'a>(words: impl Iterator<Item = &'a str>) -> Rigged {
@@ -26,12 +29,12 @@ fn the_psp_takes_quick_txt_only_in_a_test_build() {
     let path = path.to_str().expect("a path");
 
     let quick = Words::of(path);
-    assert_eq!(words::there(path), words::ON);
+    assert_eq!(words::there(path), TEST_BUILD);
     for word in ["unlockall", "autopilot", "testrecords", "front"] {
-        assert_eq!(quick.has(word), words::ON, "{word}");
+        assert_eq!(quick.has(word), TEST_BUILD, "{word}");
     }
-    assert_eq!(quick.value("race="), words::ON.then_some("16_Track"));
-    assert_eq!(rigged(quick.iter()).fails(File::Records), words::ON);
+    assert_eq!(quick.value("race="), TEST_BUILD.then_some("16_Track"));
+    assert_eq!(rigged(quick.iter()).fails(File::Records), TEST_BUILD);
 }
 
 #[test]
@@ -49,15 +52,15 @@ fn the_3ds_takes_its_files_only_in_a_test_build() {
     let rom = Marks::at(&root);
 
     for word in ["unlockall", "autopilot", "testrecords"] {
-        assert_eq!(rom.given(word), words::ON, "{word}");
+        assert_eq!(rom.given(word), TEST_BUILD, "{word}");
     }
     let save = rom.read("save").unwrap_or_default();
     assert_eq!(
         rigged(save.split_whitespace()).fails(File::Records),
-        words::ON
+        TEST_BUILD
     );
     // Data built into the program without `play` is a test build's, never a player's.
-    assert_eq!(rom.testing(&root), words::ON);
+    assert_eq!(rom.testing(&root), TEST_BUILD);
     assert!(!rom.testing("sdmc:/oag-n3ds/"));
     std::fs::write(dir.join("play"), "").expect("written");
     assert!(!rom.testing(&root));
