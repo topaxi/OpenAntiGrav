@@ -85,10 +85,11 @@ fn mean_colour(texture: &ModelTexture) -> Option<[f32; 3]> {
 /// A tap fetches `p * scale + t * scroll` at world point `p`; the pattern moves with the
 /// velocity `w` where the fetch is `(p - w t) * scale`, so each tap's scroll takes `-scale * w`
 /// on top of its own drift. The two taps keep drifting against each other, now about the
-/// flow: the picture is not stretched and the normal map is read as before.
-fn taps(flow: [f32; 2]) -> [Tap; 2] {
+/// flow: the picture is not stretched and the normal map is read as before. `size` is the units
+/// one tile spans.
+fn taps(flow: [f32; 2], size: f32) -> [Tap; 2] {
     let [a, b] = Tap::sea();
-    let k = 1.0 / WAVE_SIZE;
+    let k = 1.0 / size;
     let scaled = |tap: Tap| {
         let scale = [tap.scale[0] * k, tap.scale[1] * k];
         Tap {
@@ -103,7 +104,7 @@ fn taps(flow: [f32; 2]) -> [Tap; 2] {
     [scaled(a), scaled(b)]
 }
 
-/// The steady rate, in texture units a second, of an authored texture-offset track: `None`
+/// The steady rate, in texture units a second, of a texture-offset track: `None`
 /// for a surface with no track, one that scales its coordinate, steps, or changes its pace.
 ///
 /// A track that runs a ramp and stops a few frames before its loop wraps (every one on a water
@@ -112,8 +113,10 @@ fn taps(flow: [f32; 2]) -> [Tap; 2] {
 /// (`docs/rendering/water.md`, "Enhanced: the water flows").
 #[must_use]
 pub fn steady_rate(track: &super::AnimTrack) -> Option<[f32; 2]> {
-    let super::AnimTrack::Psp(transform) = track else {
-        return None;
+    let transform = match track {
+        super::AnimTrack::Psp(transform) => transform,
+        super::AnimTrack::Scroll(rate) => return Some(*rate),
+        _ => return None,
     };
     let offset = &transform.offset;
     let unit = if transform.seconds_per_key > 0.0 {
@@ -287,6 +290,7 @@ pub fn enhanced(model: &mut Model, names: &[&str]) -> Report {
             texture
                 .as_ref()
                 .is_some_and(|t| names.iter().any(|name| names_match(&t.label, name)))
+                .then_some(WAVE_SIZE)
         })
         .collect::<Vec<_>>();
     Report {
@@ -295,13 +299,19 @@ pub fn enhanced(model: &mut Model, names: &[&str]) -> Report {
     }
 }
 
+/// Draws every batch of `model` whose texture slot `wanted` marks as enhanced water, for a
+/// track that says itself which of its surfaces are water, and how many units a wave tile spans.
+pub fn enhanced_slots(model: &mut Model, wanted: &[Option<f32>]) -> Report {
+    lay_on(model, wanted, &SHEETS)
+}
+
 /// Draws the open sea of `model` (`super::vex_sea`) as enhanced water in place of the
 /// original's passes. Picked by its own slot, not by a name: a circuit's `sea` texture is
 /// another thing.
 pub fn enhanced_sea(model: &mut Model) -> Report {
     let sea = super::vex_sea::slot_of(model);
     let wanted = (0..model.textures.len())
-        .map(|slot| Some(slot) == sea)
+        .map(|slot| (Some(slot) == sea).then_some(WAVE_SIZE))
         .collect::<Vec<_>>();
     let report = lay_on(model, &wanted, &OPEN_SEA);
     // The sea authors no vertex colour, so the loader's stand-in for a lit batch without one
@@ -359,15 +369,34 @@ pub fn height(model: &Model) -> Option<f32> {
 
 /// What a planar reflection of water at `height` draws: `model` without its water and without
 /// the draws that lie wholly below the plane. A `.vex` circuit authors no reflect set, so this
-/// is the whole circuit above the water.
+/// is the whole circuit above the water, or what of it stands within `reach` units of the
+/// water's own rectangle on the ground.
 #[must_use]
-pub fn reflected(model: &Model, height: f32) -> Model {
+pub fn reflected(model: &Model, height: f32, reach: Option<f32>) -> Model {
     let mut out = model.clone();
+    let mut water = Footprint::default();
+    for draw in model.draws.iter() {
+        for &i in &model.indices[draw.range.start as usize..draw.range.end as usize] {
+            let v = &model.vertices[i as usize];
+            if is_water_vertex(model, v) {
+                water.add(v.position);
+            }
+        }
+    }
+    let near = |vertices: &mut dyn Iterator<Item = [f32; 3]>| {
+        reach.is_none_or(|reach| {
+            let mut own = Footprint::default();
+            vertices.for_each(|p| own.add(p));
+            own.gap(&water) <= reach
+        })
+    };
     let keep = |draw: &crate::mesh::DrawCall| {
         let indices = &model.indices[draw.range.start as usize..draw.range.end as usize];
         let vertices = || indices.iter().map(|&i| &model.vertices[i as usize]);
         !vertices().any(|v| is_water_vertex(model, v))
-            && (draw.moving || vertices().any(|v| v.position[1] > height))
+            && (draw.moving
+                || (vertices().any(|v| v.position[1] > height)
+                    && near(&mut vertices().map(|v| v.position))))
     };
     out.draws.retain(keep);
     out.alpha_tested_draws.retain(keep);
@@ -375,6 +404,40 @@ pub fn reflected(model: &Model, height: f32) -> Model {
     out.shine_draws.clear();
     out.caustic = Default::default();
     out
+}
+
+/// A rectangle on the ground, by its least and greatest `x` and `z`.
+struct Footprint {
+    low: [f32; 2],
+    high: [f32; 2],
+}
+
+impl Default for Footprint {
+    fn default() -> Self {
+        Self {
+            low: [f32::INFINITY; 2],
+            high: [f32::NEG_INFINITY; 2],
+        }
+    }
+}
+
+impl Footprint {
+    fn add(&mut self, p: [f32; 3]) {
+        for (k, v) in [p[0], p[2]].into_iter().enumerate() {
+            self.low[k] = self.low[k].min(v);
+            self.high[k] = self.high[k].max(v);
+        }
+    }
+
+    /// The distance between two rectangles, 0 where they overlap.
+    fn gap(&self, other: &Self) -> f32 {
+        let [x, z] = [0, 1].map(|k| {
+            (other.low[k] - self.high[k])
+                .max(self.low[k] - other.high[k])
+                .max(0.0)
+        });
+        x.hypot(z)
+    }
 }
 
 /// What tells the open sea's entry from a sheet's.
@@ -435,16 +498,17 @@ fn make_opaque(model: &mut Model, is_water: impl Fn(usize) -> bool) {
 /// mean), the generated normal map bound third. Per tagged vertex: the glow entry in its
 /// `slots`, a tangent, and, where the batch authored no normals (the loader faces such a
 /// vertex at `+z`), a normal from its triangles, turned to face up.
-fn lay_on(model: &mut Model, wanted: &[bool], surface: &Surface) -> Report {
+fn lay_on(model: &mut Model, wanted: &[Option<f32>], surface: &Surface) -> Report {
     let mut report = Report::default();
     let textures = model.textures.clone();
     make_opaque(model, |slot| {
-        wanted.get(slot) == Some(&true) && textures[slot].as_deref().and_then(mean_colour).is_some()
+        wanted.get(slot).copied().flatten().is_some()
+            && textures[slot].as_deref().and_then(mean_colour).is_some()
     });
     let map = Arc::new(water_normal::texture(SEED));
     let mut entry_of: Vec<Option<u32>> = vec![None; model.textures.len()];
     for (slot, texture) in model.textures.iter().enumerate() {
-        let Some(texture) = texture.as_ref().filter(|_| wanted[slot]) else {
+        let (Some(texture), Some(size)) = (texture.as_ref(), wanted[slot]) else {
             continue;
         };
         let Some(mean) = mean_colour(texture) else {
@@ -458,7 +522,7 @@ fn lay_on(model: &mut Model, wanted: &[bool], surface: &Surface) -> Report {
             .map(|draw| draw.range.clone())
             .collect();
         let (flow, _) = flow_of(model, &ranges);
-        let [first, second] = taps(flow);
+        let [first, second] = taps(flow, size);
         let mut block = sea_block(
             ENHANCED_KIND,
             std::array::from_fn(|k| mean[k] * surface.colour[k]),

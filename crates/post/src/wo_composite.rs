@@ -281,14 +281,12 @@ impl Seat {
             &words,
         );
         let group = |layout: &wgpu::BindGroupLayout| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("wo composite state"),
+            crate::pass::group(
+                device,
+                "wo composite state",
                 layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: state.as_entire_binding(),
-                }],
-            })
+                &[state.as_entire_binding()],
+            )
         };
         Self {
             read: group(state_ro),

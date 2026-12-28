@@ -294,18 +294,38 @@ pub(crate) fn group(
     layout: &wgpu::BindGroupLayout,
     resources: &[wgpu::BindingResource<'_>],
 ) -> wgpu::BindGroup {
-    let entries: Vec<_> = (0..)
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &entries(resources),
+    })
+}
+
+/// [`group`] for one made while frames are drawn, and so counted (`oag_gpu::perfprobe`).
+pub(crate) fn counted_group(
+    device: &wgpu::Device,
+    label: &str,
+    layout: &wgpu::BindGroupLayout,
+    resources: &[wgpu::BindingResource<'_>],
+) -> wgpu::BindGroup {
+    oag_gpu::perfprobe::bind_group(
+        device,
+        &wgpu::BindGroupDescriptor {
+            label: Some(label),
+            layout,
+            entries: &entries(resources),
+        },
+    )
+}
+
+fn entries<'a>(resources: &[wgpu::BindingResource<'a>]) -> Vec<wgpu::BindGroupEntry<'a>> {
+    (0..)
         .zip(resources)
         .map(|(binding, resource)| wgpu::BindGroupEntry {
             binding,
             resource: resource.clone(),
         })
-        .collect();
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some(label),
-        layout,
-        entries: &entries,
-    })
+        .collect()
 }
 
 /// A sampler clamped at the edges, filtering by `filter`.

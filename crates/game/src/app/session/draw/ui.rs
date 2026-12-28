@@ -239,6 +239,7 @@ impl Session {
                         .or_else(|| {
                             let cx = crate::app::session::replays::context(
                                 shell,
+                                &self.custom_tracks,
                                 &self.replay_refused,
                                 self.settings.replay.record,
                             );

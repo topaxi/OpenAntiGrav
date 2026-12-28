@@ -277,9 +277,14 @@ fn only_an_opaque_or_cut_out_material_takes_a_shader() {
             culled: false,
             lit: false,
             alpha_ref: Some(127),
+            glow: None,
+            shine: None,
+            water: None,
         },
         shadow: ShadowRole::None,
         layer: 0,
+        scroll: None,
+        section: None,
         transform: None,
         pad: None,
         pad_index: None,
@@ -295,16 +300,7 @@ fn only_an_opaque_or_cut_out_material_takes_a_shader() {
         ]
         .map(|(name, blend)| mesh(name, blend))
         .to_vec(),
-        textures: Vec::new(),
-        sky: None,
-        skybox: None,
-        sun: None,
-        ambient: None,
-        lights: Vec::new(),
-        lens_flare: None,
-        animations: Vec::new(),
-        draw_collision: false,
-        sun_rotation: None,
+        ..Art::default()
     };
     let mut report = Vec::new();
     let surfaces = crate::foreign::art::surfaces::surfaces(&art, &Vec::new(), &mut report);

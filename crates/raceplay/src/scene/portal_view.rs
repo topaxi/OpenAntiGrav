@@ -56,7 +56,20 @@ pub(super) struct Target {
     snapshot: Option<Snapshot>,
 }
 
+/// What the frame's secondary view looks from.
+pub(super) struct SecondView {
+    pub view: Mat4,
+    /// The vertical field of view in radians, `None` for the main view's.
+    pub fov: Option<f32>,
+    pub pass: PortalPass,
+}
+
 impl Target {
+    /// The picture, in the scene pass's format.
+    pub(super) fn colour(&self) -> &wgpu::TextureView {
+        &self.colour
+    }
+
     fn new(device: &wgpu::Device, format: wgpu::TextureFormat, sample_count: u32) -> Self {
         let colour = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("portal view"),
@@ -128,7 +141,7 @@ impl Scene {
             let pass = PortalPass {
                 aspect,
                 projection,
-                exit_plane: shot.exit_plane,
+                exit_plane: Some(shot.exit_plane),
             };
             Some((slot, request, shot, pass))
         });
@@ -136,7 +149,19 @@ impl Scene {
             && let Some((slot, request, shot, pass)) = wanted
         {
             race.view.set_viewpoint(&race.core, slot);
-            self.encode_portal_view(device, queue, race, &shot, pass, settings);
+            let camera = shot.view.inverse();
+            log::debug!(
+                "portal view from {} forward {} up {}",
+                camera.w_axis.truncate(),
+                -camera.z_axis.truncate(),
+                camera.y_axis.truncate(),
+            );
+            let second = SecondView {
+                view: shot.view,
+                fov: None,
+                pass,
+            };
+            self.encode_second_view(device, queue, race, second, settings);
             self.portal_engine
                 .set(Some((slot, shot.engine_view_projection)));
             if let Some(target) = self.portal.borrow_mut().as_mut() {
@@ -193,22 +218,22 @@ impl Scene {
             .then_some(snapshot.engine_view_projection)
     }
 
-    fn encode_portal_view(
+    /// Whether the target holds a [`ViewUpdate::Once`] picture a mod still shows.
+    pub(super) fn holds_snapshot(&self) -> bool {
+        let portal = self.portal.borrow();
+        portal.as_ref().is_some_and(|t| t.snapshot.is_some())
+    }
+
+    /// Draws `second` into the reused target, built here on first use, in a submission of its
+    /// own.
+    pub(super) fn encode_second_view(
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         race: &Race,
-        shot: &crate::portal_view::PortalShot,
-        pass: PortalPass,
+        SecondView { view, fov, pass }: SecondView,
         settings: &ViewSettings<'_>,
     ) {
-        let camera = shot.view.inverse();
-        log::debug!(
-            "portal view from {} forward {} up {}",
-            camera.w_axis.truncate(),
-            -camera.z_axis.truncate(),
-            camera.y_axis.truncate(),
-        );
         let mut portal = self.portal.borrow_mut();
         let target = portal.get_or_insert_with(|| {
             let target = Target::new(device, self.pass_format, self.sample_count());
@@ -233,7 +258,7 @@ impl Scene {
                 .replace(self.frame_work.get().scenery_clocks > 0),
             self.history.replace(motion::PORTAL_HISTORY),
         );
-        race.set_portal_camera(Some(shot.view));
+        race.set_second_camera(Some(view), fov);
         let pass_settings = ViewSettings {
             pvs_cull: false,
             shadows: oag_display::display::Shadows::Off,
@@ -268,7 +293,7 @@ impl Scene {
         }
         plan.finish();
         drop(view_pass);
-        race.set_portal_camera(None);
+        race.set_second_camera(None, None);
         self.layer.set(layer);
         self.reuse_frame_work.set(reuse);
         self.history.set(history);

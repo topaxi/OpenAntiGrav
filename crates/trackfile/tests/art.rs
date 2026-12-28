@@ -1,6 +1,7 @@
 //! The art section (ADR-0076): a round trip that is exact, a file with no art
 //! that is what 1.0 wrote, and every way an art section is refused by name.
 
+use oag_trackfile::art::visibility;
 use oag_trackfile::art::{
     Art, ArtMaterial, ArtMesh, Blend, LensFlare, Light, ShadowRole, Sun, TextureSource,
 };
@@ -26,12 +27,17 @@ fn quad(name: &str, texture: Option<usize>) -> ArtMesh {
             culled: false,
             lit: false,
             alpha_ref: None,
+            glow: None,
+            shine: None,
+            water: None,
         },
         shadow: ShadowRole::Cast,
         layer: 0,
+        scroll: None,
         transform: None,
         pad: None,
         pad_index: None,
+        section: None,
         shader: None,
     }
 }
@@ -73,6 +79,26 @@ pub(crate) fn art() -> Art {
         animations: Vec::new(),
         draw_collision: false,
         sun_rotation: None,
+        cameras: vec![oag_trackfile::art::broadcast::Camera {
+            eye: [4.0, 9.0, 2.0],
+            aim: [0.5, 1.0, 3.0],
+        }],
+        screen: None,
+        sections: Vec::new(),
+        effects: vec![oag_trackfile::art::effect::Effect {
+            name: "WO_BLUE_WELDER".into(),
+            position: [1.0, 20.0, 3.0],
+            up: [0.0, -1.0, 0.0],
+            bursts: Some(oag_trackfile::art::effect::Bursts {
+                every: 6.0,
+                at: vec![[0.5, 0.25], [3.0, 0.5]],
+            }),
+            light: Some(oag_trackfile::art::effect::Glow {
+                colour: [0.5, 0.75, 1.0],
+                inner: 10.0,
+                outer: 80.0,
+            }),
+        }],
     }
 }
 
@@ -291,4 +317,186 @@ fn draw_collision_is_a_switch_absent_meaning_off() {
     );
     oag_schema::validate::accepts("track", 1, &on.manifest).expect("schema-valid");
     assert_eq!(round(&track), track);
+}
+
+#[test]
+fn the_schema_takes_the_screen_and_the_visibility_table() {
+    let mut a = art();
+    a.screen = Some(oag_trackfile::art::broadcast::Screen {
+        mesh: "kerb".into(),
+    });
+    a.sections = vec![section(0, &[1]), section(1, &[])];
+    let track = with_art(a);
+    let parts = to_parts(&track, "t.glb").unwrap();
+    oag_schema::validate::accepts("track", 1, &parts.manifest).expect("schema-valid");
+    assert_eq!(round(&track), track);
+}
+
+#[test]
+fn a_water_surface_keeps_the_size_of_its_waves() {
+    for waves in [ArtMaterial::WAVES, 80.0] {
+        let mut a = art();
+        a.meshes[0].material.water = Some(waves);
+        let track = with_art(a);
+        assert_eq!(round(&track), track);
+    }
+}
+
+fn section(id: u8, sees: &[u8]) -> visibility::Section {
+    visibility::Section {
+        id,
+        min: [-1.0, -2.0, -3.0],
+        max: [4.0, 5.0, 6.5],
+        sees: sees.to_vec(),
+    }
+}
+
+#[test]
+fn a_visibility_table_reads_back_and_a_file_without_one_names_none() {
+    let mut a = art();
+    a.sections = vec![section(3, &[63]), section(63, &[])];
+    a.meshes[0].section = Some(3);
+    let track = with_art(a);
+    assert_eq!(round(&track), track);
+    let plain = to_parts(&with_art(art()), "t.glb").unwrap();
+    assert!(!plain.manifest.contains("section"), "{}", plain.manifest);
+}
+
+#[test]
+fn a_visibility_table_that_does_not_add_up_is_refused() {
+    let refused = |change: &dyn Fn(&mut Art)| {
+        let mut a = art();
+        a.sections = vec![section(0, &[1]), section(1, &[])];
+        change(&mut a);
+        to_parts(&with_art(a), "t.glb").unwrap_err().to_string()
+    };
+    assert!(refused(&|a| a.sections[1].id = 64).contains("below 64"));
+    assert!(refused(&|a| a.sections[1].id = 0).contains("twice"));
+    assert!(refused(&|a| a.sections[0].sees = vec![2]).contains("sees 2"));
+    assert!(refused(&|a| a.sections[0].min[1] = 9.0).contains("inside out"));
+    assert!(refused(&|a| a.meshes[0].section = Some(7)).contains("7 is no section"));
+    let moving = refused(&|a| {
+        a.meshes[0].section = Some(1);
+        a.meshes[0].transform = Some(oag_trackfile::art::motion::Trs::IDENTITY);
+    });
+    assert!(moving.contains("a mesh that moves"), "{moving}");
+}
+
+fn named<'a>(art: &'a mut Art, name: &str) -> &'a mut ArtMesh {
+    let mesh = art.meshes.iter_mut().find(|m| m.name == name);
+    mesh.expect("the art has it")
+}
+
+/// Why a file whose art `change` spoilt is refused.
+fn refusal(change: &dyn Fn(&mut Art)) -> String {
+    let mut a = art();
+    change(&mut a);
+    to_parts(&with_art(a), "t.glb").unwrap_err().to_string()
+}
+
+#[test]
+fn a_glowing_shining_sliding_surface_reads_back() {
+    let mut a = art();
+    a.meshes[0].material.glow = Some(255);
+    a.meshes[0].material.shine = Some(1);
+    a.meshes[0].scroll = Some([-2.25, 0.5]);
+    let track = with_art(a);
+    assert_eq!(round(&track), track);
+}
+
+#[test]
+fn a_surface_that_shines_with_no_texture_or_slides_without_end_is_refused() {
+    assert!(refusal(&|a| a.meshes[0].material.shine = Some(7)).contains("texture 7"));
+    assert!(refusal(&|a| a.meshes[0].scroll = Some([f32::INFINITY, 0.0])).contains("scroll"));
+}
+
+/// A value of the wrong kind in a node's extras is refused with its key's name.
+#[test]
+fn a_node_extra_of_the_wrong_kind_is_refused_by_name() {
+    let mut a = art();
+    let m = &mut a.meshes[0];
+    m.material.glow = Some(111);
+    m.material.water = Some(77.0);
+    m.scroll = Some([0.5, 0.25]);
+    let p = to_parts(&with_art(a), "t.glb").unwrap();
+    for (key, good, bad) in [
+        ("oag_glow", "\"oag_glow\":111", "\"oag_glow\":256"),
+        ("oag_glow", "\"oag_glow\":111", "\"oag_glow\":-11"),
+        ("oag_water", "\"oag_water\":77.0", "\"oag_water\":-7.0"),
+        ("oag_water", "\"oag_water\":77.0", "\"oag_water\":\"77\""),
+        (
+            "oag_scroll",
+            "\"oag_scroll\":[0.5,0.25]",
+            "\"oag_scroll\":[0.5,null]",
+        ),
+    ] {
+        let err = from_parts(&p.manifest, &patched(&p.glb, good, bad)).unwrap_err();
+        assert!(err.to_string().contains(key), "{bad}: {err}");
+    }
+}
+
+/// `glb` with `good` in its JSON chunk replaced by `bad`, which is no longer.
+fn patched(glb: &[u8], good: &str, bad: &str) -> Vec<u8> {
+    let mut out = glb.to_vec();
+    let at = out
+        .windows(good.len())
+        .position(|w| w == good.as_bytes())
+        .unwrap_or_else(|| panic!("the file writes {good}"));
+    let bad = format!("{bad:<width$}", width = good.len());
+    assert_eq!(bad.len(), good.len());
+    out[at..at + good.len()].copy_from_slice(bad.as_bytes());
+    out
+}
+
+#[test]
+fn a_trackside_camera_nowhere_is_refused() {
+    assert!(refusal(&|a| a.cameras[0].eye[1] = f32::NAN).contains("art camera 0"));
+    assert!(refusal(&|a| a.cameras[0].aim[2] = f32::INFINITY).contains("art camera 0"));
+}
+
+#[test]
+fn a_screen_names_one_still_textured_mesh_or_is_refused() {
+    let screen = |mesh: &str| Some(oag_trackfile::art::broadcast::Screen { mesh: mesh.into() });
+    assert!(refusal(&|a| a.screen = screen("nowhere")).contains("is no art mesh"));
+    assert!(refusal(&|a| a.screen = screen("bare")).contains("has no texture"));
+    let twice = refusal(&|a| {
+        a.screen = screen("kerb");
+        a.meshes[1].name = "kerb".into();
+    });
+    assert!(twice.contains("more than one"), "{twice}");
+    let moving = refusal(&|a| {
+        a.screen = screen("kerb");
+        named(a, "kerb").transform = Some(oag_trackfile::art::motion::Trs::IDENTITY);
+    });
+    assert!(moving.contains("moves"), "{moving}");
+}
+
+#[test]
+fn an_effect_without_a_name_a_direction_or_a_reach_is_refused() {
+    assert!(refusal(&|a| a.effects[0].name.clear()).contains("has no name"));
+    assert!(refusal(&|a| a.effects[0].up = [0.0, -2.0, 0.0]).contains("not 1"));
+    assert!(refusal(&|a| a.effects[0].position[0] = f32::NAN).contains("art effect 0"));
+    let dark = refusal(&|a| a.effects[0].light.as_mut().unwrap().outer = 10.0);
+    assert!(dark.contains("reaches no further"), "{dark}");
+}
+
+#[test]
+fn a_file_without_the_later_keys_writes_none_of_them() {
+    let mut a = art();
+    a.cameras.clear();
+    a.effects.clear();
+    let p = to_parts(&with_art(a), "t.glb").unwrap();
+    for key in ["camera", "screen", "effect", "section"] {
+        assert!(!p.manifest.contains(key), "{key}: {}", p.manifest);
+    }
+    let json = String::from_utf8_lossy(&p.glb);
+    for key in [
+        "oag_glow",
+        "oag_shine",
+        "oag_water",
+        "oag_scroll",
+        "oag_section",
+    ] {
+        assert!(!json.contains(key), "{key}");
+    }
 }

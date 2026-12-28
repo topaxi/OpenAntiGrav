@@ -80,6 +80,12 @@ fn listed_for<'a>(scan: &'a Scan, title: &oag_title::Title) -> Vec<&'a Listing> 
     out
 }
 
+/// The name of the own circuit a recording or a record keeps under `key`, once the scan has
+/// finished. Any title's: a file that is not raceable now still has its name.
+pub(crate) fn title_of(scan: &Scan, key: &str) -> Option<String> {
+    scan.by_key(key).map(|listing| listing.title.clone())
+}
+
 /// The file a launch off `title`'s Track Creation races for the pick `key`: the listed row's.
 pub(crate) fn file_for(scan: &Scan, key: &str, title: &oag_title::Title) -> Option<PathBuf> {
     listed_for(scan, title)
