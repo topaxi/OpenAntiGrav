@@ -30,7 +30,6 @@ fn the_psp_would_show_these_rows() {
             "race: AI DIFFICULTY",
             "race: KILLS",
             "race: TEAM",
-            "race: VARIANT",
             "race: TRACK",
             "race: POWER MODE",
             "race: START",
@@ -84,7 +83,6 @@ fn the_psp_picks_the_circuit_and_team_on_their_own_pages() {
     let pulse = race(oag_pulse::TITLE);
     assert!(!pulse.contains(&"race: TEAM".to_owned()));
     assert!(!pulse.contains(&"race: TRACK".to_owned()));
-    assert!(pulse.contains(&"race: VARIANT".to_owned()));
     let pure = race(oag_pure::TITLE);
     assert!(pure.contains(&"race: TEAM".to_owned()));
     assert!(pure.contains(&"race: TRACK".to_owned()));

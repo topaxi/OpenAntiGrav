@@ -4,8 +4,8 @@
 //!
 //! [`ForCell`] is the page between a confirmed campaign cell and its race.
 //!
-//! No livery cycler: a port flies no skin, so the row is absent but for a mode's own fixed
-//! craft.
+//! The livery row holds `Classic` and the hulls the team has open, the shared row less its skins,
+//! which a port does not fly; a mode's own fixed craft shows its label.
 
 use oag_core::buttons::Input;
 use oag_core::math::Mat4;
@@ -13,6 +13,7 @@ use oag_display::space::Space;
 use oag_race::Mode;
 use oag_raceplay::campaign::unlock::{gates_variants, model_gate::ModelGate};
 use oag_raceplay::front::Item;
+use oag_raceplay::ship_select::livery_row::hull_of;
 use oag_raceplay::ship_select::page::{Offered, Page};
 use oag_records::Store;
 use oag_tables::race_campaign::{Cell, Difficulty};
@@ -30,7 +31,16 @@ pub enum Outcome {
     Stay,
     Back,
     /// A team was confirmed.
-    Picked(String),
+    Picked(Chosen),
+}
+
+/// The team the cursor is on, and what its livery row says of the hull.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chosen {
+    pub team: String,
+    /// The alternate hull picked, empty for the ordinary one; `None` where the row holds no
+    /// pick, which leaves the one there was.
+    pub hull: Option<String>,
 }
 
 /// What the page opens with.
@@ -46,9 +56,10 @@ pub struct Opening<'a> {
     pub mode: Mode,
     /// The team the page opens on.
     pub selected: &'a str,
-    /// The hull a team shows other than its ordinary one, the one its race flies
-    /// ([`crate::variants::Variants::hull_shown`]).
-    pub hull_of: &'a dyn Fn(&str) -> Option<String>,
+    /// The hull the page's row opens on, empty for the ordinary one.
+    pub hull: &'a str,
+    /// The alternate hulls a team may fly ([`crate::variants::Variants::hulls`]).
+    pub hulls_of: &'a dyn Fn(&str) -> Vec<String>,
 }
 
 /// The file name a port's converted front-end hull goes by, from its disc entry.
@@ -74,8 +85,6 @@ struct CraftSource {
     mode: Mode,
     globals: Vec<(String, String)>,
     locations: Vec<(String, String)>,
-    /// The teams that show another hull than their ordinary one, with its stem.
-    hulls: Vec<(String, String)>,
 }
 
 /// The selected team's front-end hull, the race hull its airbrake hinges come from, and the
@@ -103,7 +112,8 @@ impl TeamSelect {
             teams,
             mode,
             selected,
-            hull_of,
+            hull,
+            hulls_of,
         } = *opening;
         let mut report = Vec::new();
         let base = crate::shell::menu_sheet(source, title, &mut report)?;
@@ -151,23 +161,30 @@ impl TeamSelect {
             mode,
             shows_loyalty: gates_variants(title),
         };
-        // A mode's own craft is flown, so its fixed label is true; no other livery is.
+        // A mode's own craft is flown, so its fixed label is true; of the other rows only the
+        // ordinary hull and the alternate ones are.
         let fixed = matches!(mode, Mode::Zone | Mode::Detonator);
-        let keeps = move |_: &str| fixed;
-        let offered = Offered {
-            keeps: &keeps,
-            bare: true,
-            own_craft: false,
-        };
+        let has_hulls = title.race.hull_variants.is_some();
         let rows: Vec<_> = teams
             .iter()
-            .filter_map(|team| page.row(&team.id, &team.label, &[], &offered))
+            .filter_map(|team| {
+                let hulls = hulls_of(&team.id);
+                let keeps = |id: &str| {
+                    fixed || (has_hulls && (id.is_empty() || hulls.iter().any(|h| h == id)))
+                };
+                let offered = Offered {
+                    keeps: &keeps,
+                    bare: true,
+                    own_craft: false,
+                };
+                page.row(&team.id, &team.label, &[], &offered)
+            })
             .map(|row| (row.entry, row.help, row.description))
             .collect();
         if rows.is_empty() {
             return Err("Team Selection offers no team".into());
         }
-        let mut picker = page.picker(rows, selected, "", &|_| Vec::new());
+        let mut picker = page.picker(rows, selected, hull, &|_| Vec::new());
         picker.set_help_available(screen.layout.help.is_some());
         // Neither console has a music playlist to open.
         picker.hide_playlist_prompt();
@@ -185,10 +202,6 @@ impl TeamSelect {
                         .iter()
                         .map(|team| (team.id.clone(), team.location.clone()))
                         .collect(),
-                    hulls: details
-                        .iter()
-                        .filter_map(|team| Some((team.id.clone(), hull_of(&team.id)?)))
-                        .collect(),
                 },
             },
             report,
@@ -202,8 +215,8 @@ impl TeamSelect {
             match event {
                 Event::Back => return Outcome::Back,
                 Event::Confirmed => {
-                    if let Some(entry) = self.picker.selected() {
-                        return Outcome::Picked(entry.id.clone());
+                    if let Some(chosen) = self.chosen() {
+                        return Outcome::Picked(chosen);
                     }
                 }
                 Event::Moved | Event::VariantChanged | Event::Help => {}
@@ -216,6 +229,26 @@ impl TeamSelect {
     #[must_use]
     pub fn selected(&self) -> Option<&str> {
         self.picker.selected().map(|entry| entry.id.as_str())
+    }
+
+    /// The selected team with the hull its row says.
+    #[must_use]
+    pub fn chosen(&self) -> Option<Chosen> {
+        Some(Chosen {
+            team: self.selected()?.to_string(),
+            hull: self.hull().map(str::to_string),
+        })
+    }
+
+    /// The selected team's picked hull, empty for the ordinary one; `None` where the row holds
+    /// no pick.
+    #[must_use]
+    pub fn hull(&self) -> Option<&str> {
+        if self.picker.fixed_livery() {
+            return None;
+        }
+        let (id, _) = self.picker.variant()?;
+        Some(hull_of(self.craft.title, id).unwrap_or_default())
     }
 
     /// Whether `Ship Help` covers the page, the ship with it.
@@ -236,12 +269,12 @@ impl TeamSelect {
         space: Space,
     ) -> Result<Option<Craft>, String> {
         match self.selected() {
-            Some(team) => self.craft_of(team, archives, strings, space),
+            Some(team) => self.craft_of(team, self.hull(), archives, strings, space),
             None => Ok(None),
         }
     }
 
-    /// `team`'s turning ship, `None` where its screen authors no `<Mode3D>`.
+    /// `team`'s turning ship with the alternate hull `hull`, `None` where its screen authors no `<Mode3D>`.
     ///
     /// # Errors
     ///
@@ -249,6 +282,7 @@ impl TeamSelect {
     pub fn craft_of(
         &self,
         team: &str,
+        hull: Option<&str>,
         archives: &mut oag_assets::Archives,
         strings: &StringTable,
         space: Space,
@@ -282,13 +316,9 @@ impl TeamSelect {
             return Ok(None);
         };
         let ships = source.title.race.ships_for(team);
-        // A mode's own craft is flown whatever the VARIANT row says.
+        // A mode's own craft is flown whatever hull is picked.
         let own = ships.own_craft(source.mode == Mode::Zone, source.mode == Mode::Detonator);
-        let variant = source
-            .hulls
-            .iter()
-            .find(|(id, _)| id == team && own.is_none())
-            .map(|(_, stem)| stem.as_str());
+        let variant = hull.filter(|stem| !stem.is_empty() && own.is_none());
         let preview = variant
             .map(|stem| (format!(r"{location}\{stem}_FE.vex"), stem))
             .filter(|(entry, _)| archives.locate(entry).is_some());
@@ -370,13 +400,13 @@ pub struct ForCell {
 /// What [`ForCell::update`] asked for.
 pub enum CellOutcome {
     Stay,
-    /// Back off the page, with the team the cursor was on: the desktop goes to `Grid Selection`
+    /// Back off the page, with what the cursor was on: the desktop goes to `Grid Selection`
     /// and keeps it on the RACE page.
-    Back(String),
+    Back(Chosen),
     Race {
         cell: Box<Cell>,
         difficulty: Difficulty,
-        team: String,
+        chosen: Chosen,
     },
 }
 
@@ -398,13 +428,14 @@ impl ForCell {
     pub fn update(&mut self, input: &mut Input) -> CellOutcome {
         match self.page.update(input) {
             Outcome::Stay => CellOutcome::Stay,
-            Outcome::Back => {
-                CellOutcome::Back(self.page.selected().unwrap_or_default().to_string())
-            }
-            Outcome::Picked(team) => CellOutcome::Race {
+            Outcome::Back => CellOutcome::Back(self.page.chosen().unwrap_or(Chosen {
+                team: String::new(),
+                hull: None,
+            })),
+            Outcome::Picked(chosen) => CellOutcome::Race {
                 cell: self.cell.clone(),
                 difficulty: self.difficulty,
-                team,
+                chosen,
             },
         }
     }

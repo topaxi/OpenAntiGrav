@@ -396,7 +396,7 @@ impl Front {
 
     fn offer_variants(&mut self) {
         if let Some(variants) = &self.variants {
-            variants.supply(&mut self.menu, &mut self.pick, &self.records);
+            variants.supply(&mut self.pick, &self.records);
         }
     }
 
@@ -670,7 +670,7 @@ impl Front {
                             &setting,
                             value,
                         );
-                        if matches!(setting.as_str(), "race.team" | "race.variant") {
+                        if setting == "race.team" {
                             self.offer_variants();
                         }
                     }

@@ -23,7 +23,7 @@ fn a_team_variants_title_combines_into_a_new_team_identity() {
 #[test]
 fn a_hull_variants_title_leaves_the_team_alone_and_returns_a_hull_override() {
     let choices = variant_choices(oag_pulse::TITLE, "Assegai");
-    assert_eq!(choices.len(), 2, "Pulse's Normal/Concept axis");
+    assert_eq!(choices.len(), 3, "Pulse's Normal, Concept and Zone");
 
     let (combined, hull_variant, warning) = combine_variant(oag_pulse::TITLE, "Assegai", "extra");
     assert_eq!(combined, "Assegai", "the team's own identity is unchanged");

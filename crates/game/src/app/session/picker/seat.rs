@@ -204,7 +204,13 @@ impl Session {
             .and_then(|shell| shell.team_details.iter().find(|details| details.id == team))
             .is_some_and(|details| !details.skins.is_empty());
         if skins {
-            stored.skin.clone()
+            match self.shell.as_ref() {
+                Some(shell) => {
+                    oag_raceplay::ship_select::livery_row::stored_on_skin_row(shell.title, stored)
+                        .to_string()
+                }
+                None => stored.skin.clone(),
+            }
         } else {
             stored.variant.clone()
         }
@@ -220,7 +226,14 @@ impl Session {
                 LiveryAxis::Skin if forced_skin => {
                     super::livery::forced_pick(&mut self.settings.race, livery);
                 }
-                LiveryAxis::Skin => self.settings.race.skin = livery.to_string(),
+                LiveryAxis::Skin => match self.shell.as_ref() {
+                    Some(shell) => oag_raceplay::ship_select::livery_row::pick_on_skin_row(
+                        shell.title,
+                        &mut self.settings.race,
+                        livery,
+                    ),
+                    None => self.settings.race.skin = livery.to_string(),
+                },
                 LiveryAxis::Variant => self.settings.race.variant = livery.to_string(),
             }
         }
@@ -476,9 +489,12 @@ impl Session {
         let mut race = self.settings.race.clone();
         race.team = team.to_string();
         if let Some(livery) = livery {
+            let hull = self.shell.as_ref().is_some_and(|shell| {
+                oag_raceplay::ship_select::livery_row::hull_of(shell.title, livery).is_some()
+            });
             (race.variant, race.skin) = match axis {
-                LiveryAxis::Skin => (String::new(), livery.to_string()),
-                LiveryAxis::Variant => (livery.to_string(), String::new()),
+                LiveryAxis::Skin if !hull => (String::new(), livery.to_string()),
+                LiveryAxis::Skin | LiveryAxis::Variant => (livery.to_string(), String::new()),
             };
         }
         race

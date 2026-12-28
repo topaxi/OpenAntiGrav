@@ -328,9 +328,10 @@ race page picks the mode, class, weapons, difficulty, kills and POWER MODE; for 
 leads through the desktop's `Track Creation` and `Team Selection` (`race/src/front/racebox.rs`),
 Back going one page back, and the race then loads from the ISO (`race/src/play.rs`). Pure keeps
 team and track as rows of the race page. `Track Creation` lists what the desktop lists for the
-circuits on the UMD (the desktop's DLC packs are not mounted); `Team Selection` turns the hull the
-race will fly, the Concept one when VARIANT is on Concept, where the desktop keeps the ordinary
-hull. START in a race opens the disc's pause
+circuits on the UMD (the desktop's DLC packs are not mounted). Left and right on `Team Selection`
+walk the desktop's livery row without its paint skins: Classic, then the Concept and Zone hulls
+the team's loyalty has opened, turning the one picked, which the race then flies. A team step goes
+back to Classic, and the pick holds for this run only. START in a race opens the disc's pause
 screen (CONTINUE, GAME OPTIONS, RESTART RACE, QUIT RACE; `race/src/pause.rs`), and a finished race shows the
 disc's results table and end menu (`race/src/results.rs`). The steps of the walk (menu, loading, race, pause, results) and what each
 press does in them are `oag_raceplay::flow`, shared with the 3DS: the results come up as soon
@@ -355,8 +356,7 @@ The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's o
 circuit the records have not opened is listed with the line on what opens it and is not started,
 a speed class or team is absent, and a pick that has become
 locked falls back to the first open one. A disc whose campaign does not read locks nothing and
-says so in the result file. VARIANT lists what the desktop lists for a Pulse team, Normal and
-Concept once that team's loyalty has earned it, both read off the disc.
+says so in the result file.
 
 For a test run (a test build), the word `unlockall` in `quick.txt` turns every lock off, as the desktop's
 `--unlock-all` does (`front unlockall` for the menu). A race named there (`race=`, `mode=`)

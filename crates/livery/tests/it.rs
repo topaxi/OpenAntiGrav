@@ -9,6 +9,7 @@
 //! A new test file is only compiled once it is listed here, and
 //! `every_test_file_is_listed` below fails until it is.
 
+mod hull_boost_ground_truth;
 mod own_hull_ground_truth;
 mod own_shield_ground_truth;
 mod psp_shield_model_ground_truth;

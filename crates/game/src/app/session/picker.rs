@@ -393,10 +393,14 @@ impl Session {
                 let craft = |id: &str| {
                     crate::app::session::menus::variant::combine_variant(title, &choice.value, id).0
                 };
-                // Nobody else in a room has the player's own file.
+                // Nobody else in a room has the player's own file, and a room's messages carry
+                // no hull.
                 let keeps = |id: &str| {
                     oag_net::wire::can_fly(&flies, &craft(id))
-                        && !(self.picks_for_a_room() && oag_title::player_skin::is_player_skin(id))
+                        && !(self.picks_for_a_room()
+                            && (oag_title::player_skin::is_player_skin(id)
+                                || oag_raceplay::ship_select::livery_row::hull_of(title, id)
+                                    .is_some()))
                 };
                 let row = page.row(
                     &choice.value,
@@ -455,7 +459,13 @@ impl Session {
         // fresh-profile row - `Race::opening_variant`.
         let livery = match (seat_livery, seat, axis) {
             (Some(picked), _, _) => picked,
-            (None, 0, LiveryAxis::Skin) => self.settings.race.skin.clone(),
+            (None, 0, LiveryAxis::Skin) => {
+                oag_raceplay::ship_select::livery_row::stored_on_skin_row(
+                    title,
+                    &self.settings.race,
+                )
+                .to_string()
+            }
             (None, _, LiveryAxis::Skin) => String::new(),
             (None, _, LiveryAxis::Variant) if self.picks_for_a_room() => {
                 self.room_race().opening_variant(title).to_string()
@@ -749,7 +759,11 @@ impl Session {
                     let shown_over_pick = self.picks_for_a_room()
                         && self.settings.race.variant_chosen
                         && self.room_race().variant != self.settings.race.variant;
+                    let Some(title) = self.shell.as_ref().map(|shell| shell.title) else {
+                        return;
+                    };
                     livery::stepped(
+                        title,
                         &mut self.settings.race,
                         axis,
                         kept,
@@ -766,7 +780,16 @@ impl Session {
                         LiveryAxis::Skin if forced_skin => {
                             livery::forced_pick(&mut self.settings.race, &id);
                         }
-                        LiveryAxis::Skin => self.settings.race.skin = id,
+                        LiveryAxis::Skin => match self.shell.as_ref() {
+                            Some(shell) => {
+                                oag_raceplay::ship_select::livery_row::pick_on_skin_row(
+                                    shell.title,
+                                    &mut self.settings.race,
+                                    &id,
+                                );
+                            }
+                            None => self.settings.race.skin = id,
+                        },
                         LiveryAxis::Variant => {
                             self.settings.race.variant = id;
                             self.settings.race.variant_chosen = true;
