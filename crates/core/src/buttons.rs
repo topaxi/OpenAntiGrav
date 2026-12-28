@@ -15,7 +15,7 @@
 //! front end's menus (`oag-ui`) share one `Button` without the menus depending
 //! on the whole simulation. It is plain bit-twiddling: no floats, no hashing.
 
-use std::fmt::Display;
+use core::fmt::Display;
 
 /// Abstract button indices. These are bit positions, not masks.
 #[repr(u8)]
@@ -91,7 +91,7 @@ impl Button {
 }
 
 impl Display for Button {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
             Button::Up => "up",
             Button::Down => "down",

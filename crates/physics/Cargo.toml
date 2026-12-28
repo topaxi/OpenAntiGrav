@@ -20,3 +20,5 @@ workspace = true
 [features]
 # Times the parts of a tick (`tick_span`), for a console port.
 tick-span = []
+# A PSP build that has a `std`: the collision world stays `Sync` there too.
+psp-std = []

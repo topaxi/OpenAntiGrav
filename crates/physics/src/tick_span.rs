@@ -12,6 +12,8 @@ pub enum Part {
     Physics,
     Ai,
     Collision,
+    /// The particle stage's advance; [`take_particles`] reads it, not [`take`].
+    Particles,
 }
 
 /// Ends the span when dropped.
@@ -29,7 +31,7 @@ pub fn enter(_part: Part) -> Scope {
 }
 
 #[cfg(feature = "tick-span")]
-pub use timed::{count, enter, install, take};
+pub use timed::{count, enter, install, take, take_particles};
 
 #[cfg(feature = "tick-span")]
 mod timed {
@@ -38,7 +40,7 @@ mod timed {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 
     static CLOCK: OnceLock<fn() -> u32> = OnceLock::new();
-    static TOTALS: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
+    static TOTALS: [AtomicUsize; 5] = [const { AtomicUsize::new(0) }; 5];
     static CURRENT: AtomicUsize = AtomicUsize::new(0);
     static SINCE: AtomicUsize = AtomicUsize::new(0);
     static COUNTS: AtomicBool = AtomicBool::new(true);
@@ -78,6 +80,12 @@ mod timed {
     pub fn take() -> [u32; 4] {
         switch(CURRENT.load(Relaxed));
         std::array::from_fn(|i| TOTALS[i].swap(0, Relaxed) as u32)
+    }
+
+    /// The clock counts of [`Part::Particles`] since the last call, which [`take`] leaves.
+    pub fn take_particles() -> u32 {
+        switch(CURRENT.load(Relaxed));
+        TOTALS[Part::Particles as usize].swap(0, Relaxed) as u32
     }
 
     impl Drop for Scope {

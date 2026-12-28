@@ -29,6 +29,8 @@ use crate::params::{
 use crate::{
     Body, CollisionWorld, Environment, Handling, ShipControls, ShipState, Sideshift, step,
 };
+#[cfg(target_os = "psp")]
+use alloc::vec::Vec;
 use oag_core::hash::StateHasher;
 use oag_core::math::Vec3;
 

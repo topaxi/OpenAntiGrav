@@ -9,7 +9,7 @@ use oag_core::math::{Quat, Vec3, sin_cos};
 use crate::ship::Body;
 
 /// Half a turn.
-const HALF_TURN: f32 = std::f32::consts::PI;
+const HALF_TURN: f32 = core::f32::consts::PI;
 
 /// A race's flip, resolved from its title at load.
 #[derive(Debug, Clone, Copy, PartialEq)]

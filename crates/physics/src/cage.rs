@@ -12,6 +12,8 @@
 //! This module is the geometry and the push. Which control point a craft is over, and the
 //! sibling path at a fork, are the caller's (`oag_raceplay`), as the track is.
 
+#[cfg(target_os = "psp")]
+use oag_core::math::PspSqrt as _;
 use oag_core::math::{Quat, Vec3};
 
 use crate::Surface;
