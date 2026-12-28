@@ -165,9 +165,9 @@ fn a_hosted_race_runs_on_the_lobbys_fixed_seed() {
     let seed = || {
         let mut lab = Lab::new(thread_runner(60));
         let (ann, bob) = (lab.join("ann"), lab.join("bob"));
-        let mut host = player_host(60);
+        let host = player_host(60);
         let key = PlayerKey::generate().expect("a key");
-        let (_, job) = hosted_room_launches(&mut lab, ann, bob, &mut host, &key);
+        let (_, job) = hosted_room_launches(&mut lab, ann, bob, &host, &key);
         job.params.seed
     };
     assert_eq!(seed(), seed());

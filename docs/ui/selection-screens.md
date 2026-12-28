@@ -609,14 +609,26 @@ down all stay in the left frame clear of the stat panel (read in a six-frame she
 and `craft_frame::tests`.
 HD and Omega are unchanged (their laws have a non-zero `zoom_scale`).
 
-**A turned craft is drawn at float depth and floored in grey** (2026-12-27). The rest pose is drawn
+**The glass keeps its ties** (2026-12-28). The canopy's extra pass and the glass (PRIMs 80 and 81) compare
+`GREATER` in the original, so where they share a depth step with the cockpit behind them they are not drawn.
+At 480x272 that only dims the canopy (the replay above). At a player's resolution whole triangles of glass
+drop out and return as the craft sways: at 2560x1440 the glass covers 5,234 to 6,118 pixels of the cockpit box over
+twelve frames of the sway, and 8,946 to 9,176 once it wins its ties. So those two passes are drawn
+`LessEqual` here (`mesh_render::stepped::Role::Over`), a chosen difference from the original; the glints of
+the ordinary pass stay. The fault is the same with and without a texture pack.
+
+**A turned craft is drawn at float depth and lit from the viewer** (2026-12-27). The rest pose is drawn
 in the original's 480 depth steps, ties and glints included, because the original shows them there;
 from below the same steps tie the two faces of a thin wing
 ([batch-cull.md](../rendering/batch-cull.md), "Hulls"). Pulse's Ship Select hull (`ship_FE.vex`) has an
 all but black underside, so on a black screen a turned craft vanished. While turned, an opaque surface
-facing the viewer never reads darker than a grey that grows from nothing at rest to 0.28 at a quarter
-turn (`oag_mesh::turned_craft`, chosen). No livery can be shown there: the underside authors none,
-unlike the race hull's.
+facing the viewer never reads darker than its own picture under a light that grows from nothing at rest
+to 0.28 at a quarter turn (`oag_mesh::turned_craft`, chosen). The back and the sides do carry a picture
+(livery, engine, hull lines), only drawn near black by the authored vertex colours; the underside's picture
+is near black itself, and there a flat grey joins in. A flat grey everywhere, which this was at first,
+covered the paint: Assegai turned to its back read as an unpainted model.
+`a_pulse_craft_keeps_its_glass_at_rest_and_its_livery_from_behind` and
+`a_pulse_craft_turned_underside_shows_no_patches` hold both.
 
 ### The row a fresh profile opens on (2026-11-23)
 
