@@ -143,7 +143,13 @@ or `leach_strip`: those carry a recovered weapon's wobble, trail and state.
 ## MOD SHADERS
 
 GRAPHICS, `MOD SHADERS`, ON or OFF (`[graphics] mod_shaders`, on by default, applies live). It
-covers every mod shader, not only a track's:
+covers every mod shader, not only a track's.
+
+The row is on the page only while a mod that is on declares a shader (`[shaders]`), whether a
+track surface, a module's fill or beam, or an effect draws through it; with none there is nothing
+to switch (`oag_game::mods::offer_shader_row`). It comes and goes with the MODS list without a
+restart, and the stored value is kept while it is hidden. The built-in `oag.extras` declares no
+shader, so it does not count. What the switch does:
 
 | With it OFF | What shows |
 | --- | --- |
