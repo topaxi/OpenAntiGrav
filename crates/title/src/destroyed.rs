@@ -256,7 +256,7 @@ impl DestroyCamera {
         holds_the_wreck: false,
         look_wobble: Some(0.015),
         repicks_beyond: Some(60.0),
-        latches_within: None,
+        latches_within: Some(60.0),
     };
 
     /// 2048's mode 9: HD's view with its own substep constant (`5999.9995`, row W4) and the hold

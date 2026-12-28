@@ -93,6 +93,23 @@ fn a_craft_that_has_passed_no_station_is_given_the_nearest_aim() {
     assert!((eye(&race) - nearest(start).eye).length() < 1e-3);
 }
 
+/// HD, 2048 and Omega latch too (`destroy-camera.md`, "The craft's latched station").
+#[test]
+fn hd_and_its_heirs_cut_to_a_latched_station() {
+    for destroyed in [
+        DestroyedCraft::HD,
+        DestroyedCraft::HD_VITA,
+        DestroyedCraft::HD_BLOWUP,
+    ] {
+        let mut race = race_with(destroyed);
+        let start = player_at(&race);
+        latch(&mut race);
+        destroy(&mut race);
+        let camera = *race.view.destroy_camera_now().expect("cut");
+        assert!((camera.eye - passed(start).eye).length() < 1e-3);
+    }
+}
+
 /// Each local seat carries its own, an opponent none, and none of it is in the state hash.
 #[test]
 fn a_second_seat_latches_its_own_station_and_the_hash_does_not_see_it() {

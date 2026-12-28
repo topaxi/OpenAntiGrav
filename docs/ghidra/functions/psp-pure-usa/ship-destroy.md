@@ -60,6 +60,8 @@ Already named elsewhere and cited here: `Ship_SetState` `0x08928824` and `Collis
 | `0x08925d7c` | `Ship_UpdateWrecked` | 76 | state 6's update (entry 6): counts `+0x9a8` down and plays `cont_elim` at the zero crossing; never leaves the state |
 | `0x0885a7d8` | `ShipGaseousFlash_Construct` | 75 | the only loader of `explosion_gaseous.vex`; its two callers are `Ship_UpdateExploding` and `Ship_UpdateDestroyed` (`get_xrefs_to`) |
 | `0x0885aad4` | `ShipGaseousFlash_Update` | 75 | vtable `0x08abc760` slot `+0x24`: the scale ease, the grey keyframes, retirement at age `0.5` |
+| `0x08846278` | (unnamed) | 80 | the first station, in list order, whose aim (`+0x150`) is strictly within 60 units (`d^2 < 3600.0`, `0x45610000`): Pulse's `Camera_FindStationNear` |
+| `0x08925f00` | (unnamed) | 75 | stores that station into the craft's `+0xba0` (`0x08925f38`) when there is one; called at `0x08926c60`, whose gate is unread |
 | `0x08846464` | `Camera_SetMode` | 80 | writes the mode at `camera+0x1e0` and Pulse's three framing widths `35.0`, `17.0`, `50.0` for modes 4, 5, 6 |
 | `0x088462f8` | `Camera_SetSubject` | 74 | `camera+0x1e4 = craft`, a station off the craft's own `+0xba0` or `0x08845d94`, mode 6, `fov + rand(-10, 20)`; Pulse's `0x0888058c` without the flag argument |
 | `0x08845d94` | `Camera_PickStation` | 72 | nearest station aim to the subject with a y-plane filter, then mode 6 and the random field. The decompile shows eight parameters; the call site passes two (`camera`, `&position`) |
