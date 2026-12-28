@@ -258,7 +258,9 @@ holds the **name**; the effect is read from the player's disc.
 | `light` | optional `{ colour, inner, outer }`: the light it throws on a craft while it plays, full inside `inner` and gone at `outer`. Drawn where the host lights its hulls from placed lights (Pulse and Pure on the PSP) |
 
 **At most one burst may begin within any second** (`oag_trackfile::art::effect::MAX_STARTS_PER_SECOND`),
-counted across the end of a round too; a file that asks for more is refused. More than three flashes
+all effects of the file counted together, wherever they stand, and across the end of a round too; a
+file that asks for more is refused. Effects with bursts share one `every`: rounds of different
+lengths would drift until two bursts met. More than three flashes
 in a second can hurt a player sensitive to them, and one burst may flare more than once. Bursts that
 overlap or leave the round are refused as well.
 

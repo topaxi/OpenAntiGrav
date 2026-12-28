@@ -378,7 +378,8 @@ optional = true
 
 # A round of `every` seconds on the race clock, and the start and length of each burst in it.
 # The reader refuses bursts that overlap or leave the round, and a second one that
-# begins within a second of another.
+# begins within a second of another, all effects of the file counted together. Effects with
+# bursts share one `every`.
 [types.bursts]
 type = "table"
 
