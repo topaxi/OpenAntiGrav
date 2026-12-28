@@ -63,6 +63,7 @@
 //! read slightly squat next to their neighbours, which is what a 5x7 cell costs.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use oag_texture::fnt;
 use oag_title::prompts::Prompts;
@@ -602,6 +603,9 @@ pub struct Cell {
 }
 
 /// The glyph atlas: a coverage byte and a body/outline byte per pixel.
+///
+/// The planes are shared: a face a layout does not name is a clone of the value face,
+/// which a clone must not copy.
 #[derive(Debug, Clone)]
 pub struct Atlas {
     /// Width in pixels.
@@ -611,14 +615,14 @@ pub struct Atlas {
     /// Coverage, row-major from the top left.
     ///
     /// The glyph's silhouette, outline included. This is the opacity.
-    pub coverage: Vec<u8>,
+    pub coverage: Arc<Vec<u8>>,
     /// The body/outline mask, row-major, same length as [`Self::coverage`].
     ///
     /// `255` is glyph body, `0` is outline, and the renderer mixes the text colour
     /// toward the border colour by it. A constant `255` - which is what the menu
     /// fonts and the built-in set produce - means "all body", so the border colour
     /// never shows and the result is the plain coloured glyph.
-    pub luma: Vec<u8>,
+    pub luma: Arc<Vec<u8>>,
     /// The fully opaque texel used to draw solid rectangles.
     pub solid: Cell,
     /// Distance between baselines in pixels, for callers laying out rows.
@@ -698,8 +702,8 @@ impl Atlas {
         Self {
             width,
             height,
-            coverage,
-            luma,
+            coverage: Arc::new(coverage),
+            luma: Arc::new(luma),
             solid,
             line_height: CELL as f32,
             glyphs: BTreeMap::new(),
@@ -765,8 +769,8 @@ impl Atlas {
         Self {
             width,
             height,
-            coverage,
-            luma,
+            coverage: Arc::new(coverage),
+            luma: Arc::new(luma),
             solid,
             #[expect(
                 clippy::cast_precision_loss,
@@ -860,8 +864,8 @@ impl Atlas {
         atlas.height = picture.height + 2;
         atlas.solid = solid_patch(&mut coverage, picture.width, 0, picture.height);
         solid_patch(&mut luma, picture.width, 0, picture.height);
-        atlas.coverage = coverage;
-        atlas.luma = luma;
+        atlas.coverage = Arc::new(coverage);
+        atlas.luma = Arc::new(luma);
         atlas.outlined = outlined;
         let factor = fx as f32;
         for cell in atlas.glyphs.values_mut() {
@@ -1178,23 +1182,26 @@ pub fn wrap_pens(atlas: &Atlas, text: &str, scale: f32, max_width: f32, pens: Pe
     let mut out: Vec<String> = Vec::new();
     for part in text.split(LINE_BREAK) {
         let mut line = String::new();
+        let mut run = Run::new(atlas, scale, pens);
         for word in part.split_whitespace() {
             for (index, piece) in path_pieces(atlas, word, scale, max_width, pens)
                 .into_iter()
                 .enumerate()
             {
-                let space = if index == 0 { " " } else { "" };
-                let candidate = if line.is_empty() {
-                    piece.clone()
+                let space = if index == 0 && !line.is_empty() {
+                    " "
                 } else {
-                    format!("{line}{space}{piece}")
+                    ""
                 };
-                if !line.is_empty() && run_width(atlas, &candidate, scale, pens) > max_width {
+                let longer = run.with(space).with(&piece);
+                if !line.is_empty() && longer.width() > max_width {
                     out.push(std::mem::take(&mut line));
-                    line = piece;
+                    run = Run::new(atlas, scale, pens).with(&piece);
                 } else {
-                    line = candidate;
+                    line.push_str(space);
+                    run = longer;
                 }
+                line.push_str(&piece);
             }
         }
         if !line.is_empty() {
@@ -1204,12 +1211,66 @@ pub fn wrap_pens(atlas: &Atlas, text: &str, scale: f32, max_width: f32, pens: Pe
     out
 }
 
+/// [`run_width`] of a text that grows at its end, so that a line is not measured again for each
+/// word it may take. The steps are [`run_width`]'s own, in its order, so the widths are equal to
+/// the bit.
+#[derive(Clone, Copy)]
+struct Run<'a> {
+    atlas: &'a Atlas,
+    scale: f32,
+    pens: Pens,
+    /// The advances so far, or the pen before [`Self::last`] on a stepping one.
+    pen: f32,
+    last: Option<Cell>,
+}
+
+impl<'a> Run<'a> {
+    fn new(atlas: &'a Atlas, scale: f32, pens: Pens) -> Self {
+        Self {
+            atlas,
+            scale,
+            pens,
+            pen: 0.0,
+            last: None,
+        }
+    }
+
+    /// With `text` after it.
+    fn with(mut self, text: &str) -> Self {
+        let texel = self.atlas.texel_scale;
+        let scale = self.scale * texel;
+        for cell in text.chars().filter_map(|c| self.atlas.cell(c)) {
+            self.pen = match (self.pens, self.last) {
+                (Pens::Advance, _) => self.pen + cell.advance * texel,
+                (_, Some(last)) => pen_step(&last, scale, self.pen, true).1,
+                (Pens::Bearing, None) => -cell.bearing * scale,
+                (Pens::Snapped, None) => 0.0,
+            };
+            self.last = Some(cell);
+        }
+        self
+    }
+
+    fn width(&self) -> f32 {
+        let scale = self.scale * self.atlas.texel_scale;
+        match (self.pens, self.last) {
+            (Pens::Advance, _) => self.pen * self.scale,
+            (_, None) => 0.0,
+            (Pens::Snapped, Some(last)) => {
+                let quad = snapped_quad(&last, scale, self.pen);
+                quad.left + quad.width
+            }
+            (Pens::Bearing, Some(last)) => (last.bearing + last.ink).mul_add(scale, self.pen),
+        }
+    }
+}
+
 /// `word` in the pieces a line may break between: whole, unless it is a path wider than
 /// `max_width`, which breaks after its separators and, for a name that still does not fit, between
 /// its characters.
 fn path_pieces(atlas: &Atlas, word: &str, scale: f32, max_width: f32, pens: Pens) -> Vec<String> {
     let fits = |text: &str| run_width(atlas, text, scale, pens) <= max_width;
-    if fits(word) || !word.contains(['/', '\\']) {
+    if !word.contains(['/', '\\']) || fits(word) {
         return vec![word.to_string()];
     }
     let mut pieces = Vec::new();

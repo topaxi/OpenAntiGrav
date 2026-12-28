@@ -166,7 +166,7 @@ fn a_pack_that_is_on_draws_the_hud_sheet_and_fonts_at_its_own_size_and_off_chang
         assert!(
             face.coverage
                 .iter()
-                .zip(&face.luma)
+                .zip(face.luma.iter())
                 .all(|(&coverage, &luma)| coverage > 0 || luma == 0),
             "{name}: no body under zero coverage"
         );

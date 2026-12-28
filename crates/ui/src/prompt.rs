@@ -23,6 +23,7 @@
 //! its east one `A`, the reverse of an Xbox pad's; the keyboard family shows the bound key.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 use std::sync::OnceLock;
 
 use oag_gameplay::input::Button;
@@ -228,16 +229,16 @@ impl Atlas {
         let needed = pen.y + height + PEN_GUTTER;
         if needed > self.height {
             self.height = needed;
-            self.coverage.resize((self.width * self.height) as usize, 0);
-            self.luma.resize((self.width * self.height) as usize, 0);
+            Arc::make_mut(&mut self.coverage).resize((self.width * self.height) as usize, 0);
+            Arc::make_mut(&mut self.luma).resize((self.width * self.height) as usize, 0);
         }
         for row in 0..height {
             for column in 0..width {
                 let at = ((pen.y + row) * self.width + pen.x + column) as usize;
-                self.coverage[at] = alpha[(row * width + column) as usize];
+                Arc::make_mut(&mut self.coverage)[at] = alpha[(row * width + column) as usize];
                 // An outlined face takes opacity from this plane alone, so its mask must end
                 // where the ink does; a one-pass face reads it as colour and stays solid body.
-                self.luma[at] = if self.is_outlined() {
+                Arc::make_mut(&mut self.luma)[at] = if self.is_outlined() {
                     alpha[(row * width + column) as usize]
                 } else {
                     255
