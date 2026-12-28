@@ -684,7 +684,10 @@ impl MenuStage {
             );
             let list: Vec<Draw> = if frozen_race {
                 std::iter::once(Draw::Fill {
-                    rect: self.skin.space().covering((viewport.2 as u32, viewport.3 as u32)),
+                    rect: self
+                        .skin
+                        .space()
+                        .covering((viewport.2 as u32, viewport.3 as u32)),
                     color: self.frozen_scrim(),
                 })
                 .chain(flat)
@@ -1027,7 +1030,10 @@ impl MenuStage {
             });
             let list: Vec<Draw> = if frozen_race {
                 std::iter::once(Draw::Fill {
-                    rect: self.skin.space().covering((viewport.2 as u32, viewport.3 as u32)),
+                    rect: self
+                        .skin
+                        .space()
+                        .covering((viewport.2 as u32, viewport.3 as u32)),
                     color: self.frozen_scrim(),
                 })
                 .chain(flat)
@@ -1225,7 +1231,10 @@ impl MenuStage {
         // `Space::covering`, not `space.size`: the parked race fills the whole viewport at any shape.
         let (list, extra_clips) = if frozen_race {
             let scrim = Draw::Fill {
-                rect: self.skin.space().covering((viewport.2 as u32, viewport.3 as u32)),
+                rect: self
+                    .skin
+                    .space()
+                    .covering((viewport.2 as u32, viewport.3 as u32)),
                 color: self.frozen_scrim(),
             };
             footer::under_scrim(scrim, list, extra_clips)

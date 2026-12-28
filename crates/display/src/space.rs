@@ -360,7 +360,13 @@ mod tests {
     /// the cover has to reach all four edges at any shape.
     #[test]
     fn a_mismatched_shape_is_still_covered_to_its_edges() {
-        for target in [(480, 272), (400, 240), (480, 1000), (3000, 272), (7680, 200)] {
+        for target in [
+            (480, 272),
+            (400, 240),
+            (480, 1000),
+            (3000, 272),
+            (7680, 200),
+        ] {
             for space in [Space::PSP, Space::PS2] {
                 let [x, y, w, h] = space.covering(target);
                 let [sx, sy] = letterbox_in(target, space.display_aspect);
@@ -372,7 +378,10 @@ mod tests {
                     (clip_y(y), 1.0),
                     (clip_y(y + h), -1.0),
                 ] {
-                    assert!((got - want).abs() < 1e-4, "{target:?}: {got}, wanted {want}");
+                    assert!(
+                        (got - want).abs() < 1e-4,
+                        "{target:?}: {got}, wanted {want}"
+                    );
                 }
             }
         }
