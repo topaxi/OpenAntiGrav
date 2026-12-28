@@ -621,6 +621,7 @@ impl RaceView {
             let target = self.followed(core, slot);
             let step = self.camera_step(core, slot);
             let ride = self.wave_ride(core, slot);
+            let pushed = self.rig.take_push(core, slot);
             let Some(cam) = self.viewpoints.cams[slot].as_mut() else {
                 continue;
             };
@@ -628,7 +629,15 @@ impl RaceView {
                 cam.chase = Chase::snapped(target, &params);
                 cam.respawns = respawns;
             } else {
-                cam.chase.advance(target, &params, step);
+                crate::race_camera::step_chase(
+                    &mut cam.chase,
+                    target,
+                    pushed,
+                    &params,
+                    (camera == oag_display::display::ChaseCamera::Original).then_some(camera),
+                    core,
+                    step,
+                );
             }
             if kicks {
                 cam.boost_kick = crate::step_boost_kick(cam.boost_kick, boosting, dt);
