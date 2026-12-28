@@ -3947,7 +3947,7 @@ dependencies = [
  "log",
  "rustix 1.1.7",
  "wasm-bindgen",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
