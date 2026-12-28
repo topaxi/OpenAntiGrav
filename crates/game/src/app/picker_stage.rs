@@ -394,8 +394,9 @@ impl PickerStage {
         let show = self.slideshow.as_ref().filter(|_| !self.outdated());
         show.map_or_else(Vec::new, |show| {
             let seconds = self.model.since_selection();
-            let alpha =
-                (seconds / oag_ui_screens::picker::slideshow::CARD_FADE_SECONDS).clamp(0.0, 1.0);
+            let alpha = (seconds / oag_ui_screens::picker::slideshow::CARD_FADE_SECONDS)
+                .clamp(0.0, 1.0)
+                * self.model.entry_alpha(self.model.index());
             show.draws_fading(
                 seconds,
                 oag_ui_screens::picker::slideshow::STEP_FADE_SECONDS,

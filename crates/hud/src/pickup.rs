@@ -330,12 +330,7 @@ fn model_draw(cx: &Context<'_>, name: &str, color: [f32; 4]) -> Option<Draw> {
     let placed = cx.sheet.get(&model.src)?;
     Some(Draw::BlendedSprite {
         rect: model_rect(&cx.frame(), name)?,
-        uv: [
-            placed.x as f32,
-            placed.y as f32,
-            placed.width as f32,
-            placed.height as f32,
-        ],
+        uv: placed.sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32]),
         color,
         // Neither the icon nor its grid turns - the sight brackets are the only
         // `<Mode3D>` widget that does.
@@ -601,12 +596,7 @@ fn mod_icon_in(sheet: &crate::sprite::Sheet, src: &str, slot: &Slot, fade: f32) 
             w,
             h,
         ],
-        uv: [
-            placed.x as f32,
-            placed.y as f32,
-            placed.width as f32,
-            placed.height as f32,
-        ],
+        uv: placed.sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32]),
         color: [fade.min(1.0); 4],
     })
 }

@@ -88,14 +88,12 @@ impl Pipeline {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("screen flash"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
-        });
+        let bind_group = crate::pipeline::bind_group(
+            device,
+            "screen flash",
+            &layout,
+            &[uniforms.as_entire_binding()],
+        );
         Self {
             drawer: Drawer {
                 pipeline,

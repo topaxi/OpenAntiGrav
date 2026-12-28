@@ -275,7 +275,7 @@ fn an_event_of_a_kind_this_build_does_not_know_is_kept_and_not_understood() {
     replay.events.push(Event {
         tick: 10,
         seat: 0,
-        kind: 5,
+        kind: 6,
         value: 9,
     });
     let read = Replay::from_bytes(&replay.to_bytes()).expect("reads");
@@ -283,7 +283,7 @@ fn an_event_of_a_kind_this_build_does_not_know_is_kept_and_not_understood() {
     assert_eq!(
         read.events[0].kind(),
         None,
-        "kind 5 is not one this build knows"
+        "kind 6 is not one this build knows"
     );
 }
 

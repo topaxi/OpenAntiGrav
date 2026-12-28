@@ -1,6 +1,6 @@
 use oag_raceplay::foreign::survey::{Kind, Listing};
 
-use super::{Listed, file_for, raceable, rows};
+use super::{Listed, file_for, raceable, rows, title_of};
 use crate::custom_tracks::Scan;
 
 fn listing(host: Option<&str>, titles: &[&str], problem: Option<&str>) -> Listing {
@@ -76,4 +76,10 @@ fn a_second_file_with_the_same_id_is_not_listed() {
         file_for(&scan, "foreign:fixture-octagon", pulse),
         Some(dir.join("a.track.toml"))
     );
+    assert_eq!(
+        title_of(&scan, "foreign:fixture-octagon").as_deref(),
+        Some("Fixture Octagon"),
+        "the replay list's name"
+    );
+    assert_eq!(title_of(&scan, "foreign:deleted"), None);
 }

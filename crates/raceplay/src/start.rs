@@ -1124,6 +1124,9 @@ impl Race {
                 picture: None,
                 spectates_from_start: false,
                 demo_follow: None,
+                big_screen: scenery_fx.big_screen.as_ref().and_then(|_| {
+                    super::big_screen::Director::new(&destroy_stations, destroy_focus_rate, seed)
+                }),
                 // Cold, then snapped on the first tick. A race starts from a standing
                 // start with no thrust, so there is nothing to snap *to* here.
                 //

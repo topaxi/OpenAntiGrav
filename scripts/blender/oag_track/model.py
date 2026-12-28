@@ -205,6 +205,11 @@ class ArtMesh:
     transform: tuple = None
     pad: str = None  # "speedup" or "weapon": a pad plate, drawn with the host's pad models
     pad_index: int = None  # which pad of that kind the plate shows, its position in the list
+    glow: int = None  # 0..=255, what the surface stamps into the bloom's glow mask
+    shine: int = None  # a texture drawn over it a second time as an environment map
+    water: bool | float = False  # the engine's own water, by texture: True, or units per wave tile
+    scroll: tuple = None  # (u, v) texture widths a second the texture slides by
+    section: int = None  # the `Section` it stands in; None is always drawn
     shader: str = None  # a key of the mod's [shaders], drawn over the material; oag_shader
 
 
@@ -278,6 +283,16 @@ class Skybox:
 
 
 @dataclass
+class Section:
+    """One row of the visibility table: what may be drawn from inside section `id` beside itself."""
+
+    id: int  # 0..=63
+    min: tuple  # the box about its meshes
+    max: tuple
+    sees: list
+
+
+@dataclass
 class Art:
     meshes: list = field(default_factory=list)
     textures: list = field(default_factory=list)
@@ -287,6 +302,7 @@ class Art:
     ambient: tuple = None
     lights: list = field(default_factory=list)
     lens_flare: LensFlare = None
+    sections: list = field(default_factory=list)  # the visibility table; empty draws everything
     animations: list = field(default_factory=list)
     sun_rotation: tuple = None  # the oag/sun node's rest rotation, exactly when the sun turns
     draw_collision: bool = False  # [art] draw_collision: the flat-shaded collision under the art

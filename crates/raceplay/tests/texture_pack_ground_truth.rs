@@ -29,11 +29,17 @@ impl Files for Dir {
     }
 }
 
+const PURE_PACK: &str = "WipEout-Pure-HD-Texture-Pack";
+
 fn pack_dir() -> Option<PathBuf> {
+    named_pack_dir(PACK)
+}
+
+fn named_pack_dir(name: &str) -> Option<PathBuf> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .join("data/texture-packs")
-        .join(PACK);
+        .join(name);
     if dir.join("textures.ini").is_file() {
         Some(dir)
     } else {
@@ -270,4 +276,48 @@ fn a_pack_that_is_on_draws_both_skins_of_a_hull() {
             "{skin}: every painted slot is the pack's larger picture: {off:?} against {on:?}"
         );
     }
+}
+
+/// Pure's gauge frame is a model drawn flat into the sheet. With a pack on it is drawn as finely
+/// as the pack's picture, so lines thinner than one of the disc's pixels, the `KM/H` among them,
+/// stay whole; its place and size on the screen are the disc's.
+#[test]
+#[ignore = "needs pure-psp-eu.chd and the Pure pack"]
+fn a_pack_that_is_on_draws_pures_gauge_at_its_own_size_and_off_changes_nothing() {
+    const OUTLINE: &str = "Data\\HUD\\Bar_outline_1.vex";
+    let Some(dir) = named_pack_dir(PURE_PACK) else {
+        return;
+    };
+    let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
+        return;
+    };
+    let load = |with_pack: bool| {
+        let dir = dir.clone();
+        let finder = with_pack.then(|| {
+            race::texture_pack::Finder(Arc::new(move |_title, _platform| {
+                let ini = std::fs::read_to_string(dir.join("textures.ini")).unwrap();
+                vec![
+                    Replacements::new("pure pack", &ini, Box::new(Dir(dir.clone())))
+                        .map(Arc::new)
+                        .map_err(|why| why.to_string()),
+                ]
+            }))
+        });
+        race::load(&race::Options {
+            source: image.display().to_string(),
+            find_texture_packs: finder,
+            no_effects: true,
+            ..race::Options::default()
+        })
+        .expect("loading the race")
+    };
+    let (off, on) = (load(false), load(true));
+    let (disc, pack) = (
+        off.hud.sheet.get(OUTLINE).expect("the frame, disc"),
+        on.hud.sheet.get(OUTLINE).expect("the frame, pack"),
+    );
+    assert_eq!(disc.scale, [1.0, 1.0]);
+    assert_eq!(pack.scale, [8.0, 8.0], "a 2048 wide picture for a 256 one");
+    assert_eq!((disc.width, disc.height), (pack.width, pack.height));
+    assert_eq!(disc.quad_extent, pack.quad_extent);
 }

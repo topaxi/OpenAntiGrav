@@ -67,7 +67,7 @@ pub fn surfaces(art: &Art, textures: &TextureSlots, report: &mut Vec<String>) ->
         let vertices = mesh
             .indices
             .iter()
-            .map(|&i| super::vertex(mesh, i as usize, 0.0))
+            .map(|&i| super::vertex(mesh, i as usize, 0))
             .collect();
         out.push(Surface {
             mesh: mesh.name.clone(),

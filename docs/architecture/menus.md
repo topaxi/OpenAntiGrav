@@ -217,6 +217,10 @@ of its front-end *screen* definition files, and its `Show Unlocks` subtree is a
 post-race reward reveal rather than a gate. Confidence 94. Its gates are in
 `Definition.xml` instead, 17 rows of a different shape, read since 2026-10-12.
 
+Track Select lists the locked circuits too, dimmed and not confirmable, with the line on what
+opens each ([selection screens](../ui/selection-screens.md)). The console ports' Pure race page
+does the same on its TRACK row. Speed classes, teams and variants stay absent until opened.
+
 ## SPEED CLASS: Pure's RACE page offers `VECTOR`
 
 Wipeout Pure's own front end authors **five** `<Menu name="Class">` entries -
@@ -429,7 +433,8 @@ A `*.track.toml` whose `track.host` is `wipeout-pulse` is a circuit in Pulse's o
 - **While a circuit is read**: the picture before it stays up for three ticks and then goes, map and
   stills, so an own circuit never stands under another one's picture. A disc circuit's stays until the next lands.
 - **Rows appear when the survey finishes**, without reopening the screen; the survey starts on the
-  RACE page. A stored pick of an own circuit is kept until then.
+  RACE page and on REPLAYS, whose rows name an own circuit by its title once it has. A stored pick of
+  an own circuit is kept until then.
 - **Consoles never link this path.** It lives in `oag-game`, which no console program links, and reads
   track files through `oag-trackfile`, whose `psp` and `horizon` builds are stand-ins that refuse
   ([console targets](console-targets.md)).
@@ -2378,7 +2383,9 @@ A message the player should read before the game starts is a boot notice: a titl
 the details it is about (`oag_game::notice::Notice`), queued by `Queue::for_boot` once the game
 is chosen and its data is known, at the point where the `disc image: ...` line is logged. The
 next boot-time message is another `Queue::push` there, not another screen. Only the Pure DLC
-notice is built on it today.
+notice is built on it today. Pulse's and Pure's save notice is a screen of the boot chain
+instead, with the same two answers and the same `[notices] dismissed` list
+([save-notice](../ui/save-notice.md#boot-notice)).
 
 - **Shown** over the loading screen, which the boot movies wait behind: the loading stage's own
   tick (and so its fade and the hand-off to the movies) holds while a notice is open

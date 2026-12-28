@@ -6,6 +6,8 @@
 pub mod cell;
 pub mod filing;
 pub mod launch;
+#[cfg(any(feature = "front", feature = "hud", feature = "endrace-pages"))]
+pub mod lock_line;
 pub mod loyalty;
 #[cfg(any(feature = "front", feature = "hud", feature = "endrace-pages"))]
 pub mod pure_list;

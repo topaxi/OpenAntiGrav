@@ -95,6 +95,8 @@ impl Session {
             }
         }
         self.resumed_holding(holding_voices);
+        // The rows changed under the menus reach the race here, before its next tick.
+        self.follow_live_choices();
     }
 
     /// A race paused under the menus is dropped, on a thread of its own: releasing a whole race

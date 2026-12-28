@@ -438,6 +438,12 @@ MODS switch reloads the shell), a race load restores what was active when it ret
   `PulseHUD.mip` is 256x256 and both packs draw it at 2048x2048 (8x). A draw scales the sampled
   rect and never the drawn one (a rect derived from a uv's width is the mistake: the stepping
   arrows' glow was a screen-sized block until it took its size from the spec).
+- **The models the HUD draws flat** (Pure's gauge and weapon icons,
+  `oag_raceplay::hud::model_raster`): drawn into the sheet at as many pixels a unit as the pack's
+  picture has texels for one of the disc's, at most 8 (`pack_factor`), and marked with
+  `Placed::scale` like a `.mip` (`Sheet::drawn_larger`). At one pixel a unit the 2048x256 gauge
+  frame kept every eighth texel, and its half-unit lines and the `KM/H` came out broken. With no
+  pack on the picture is drawn at one pixel a unit.
 - **The front end's sheet** (`oag_game::boot::sprites::load`, `Sheet::build_replaced`): the boot
   engages the pack before the faces and keeps it on, so the menus' frame,
   the footer capsules, the stepping arrows and the title logo draw the pack's picture at the disc's

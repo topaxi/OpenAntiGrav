@@ -64,8 +64,11 @@ Recipes and tools: `docs/reverse-engineering/emulator-recipes.md`.
 - Gate before reporting, always through the shared lock, with the **affected** gate:
 
   ```sh
-  scripts/gate-run.sh gate-affected
+  scripts/gate-queue.sh submit gate-affected   # returns at once; the run outlives your turn
+  scripts/gate-queue.sh wait                   # exits with the gate's exit code; call again after a timeout
   ```
+
+  Do not touch the worktree until it is done (a result marked `moved` counts for nothing). `scripts/gate-run.sh gate-affected` is the same run inside your own shell. The first red check that is not a test ends the run; the log says when the tests were cut short.
 
   **Do not run `test-data` or `test-data-affected`: the disc suite is the lead's**, once per merge batch. Run the ground-truth tests you added or changed, by name (`OAG_REQUIRE_GAME_DATA=1`, `--run-ignored all`, under the memory cap above), then after your last commit
   `just test-data-picks --run` (never inside `flock`: it takes the gate lock itself; about 3 minutes after the build; no 8 GB cap around it, healthy disc tests side by side need more: `MemoryMax=20G`; `docs/architecture/disc-picks.md`), and name both in your report.

@@ -97,14 +97,12 @@ impl Drawable {
                     })
                 }
                 let range = |buffer, size| bound(buffer, at * stride(size), size);
-                let uniform_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("race uniforms"),
-                    layout: &self.uniform_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: range(&uniforms, mesh_render::UNIFORMS_SIZE),
-                    }],
-                });
+                let uniform_bind = oag_fx_render::pipeline::bind_group(
+                    device,
+                    "race uniforms",
+                    &self.uniform_layout,
+                    &[range(&uniforms, mesh_render::UNIFORMS_SIZE)],
+                );
                 let mut offsets = Offsets {
                     uniforms: at * stride(mesh_render::UNIFORMS_SIZE),
                     ..self.offsets
@@ -120,28 +118,16 @@ impl Drawable {
                         offsets.anims = at * stride(mesh_render::TEX_ANIMS_SIZE);
                         offsets.node_anims = at * nodes.stride;
                         offsets.emissive = at * stride(mesh_render::EMISSIVES_SIZE);
-                        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                            label: Some("animation"),
-                            layout: &self.anim_layout,
-                            entries: &[
-                                wgpu::BindGroupEntry {
-                                    binding: 0,
-                                    resource: range(anims, mesh_render::TEX_ANIMS_SIZE),
-                                },
-                                wgpu::BindGroupEntry {
-                                    binding: 1,
-                                    resource: bound(
-                                        node_anims,
-                                        offsets.node_anims,
-                                        mesh_render::NODE_ANIMS_SIZE,
-                                    ),
-                                },
-                                wgpu::BindGroupEntry {
-                                    binding: 2,
-                                    resource: range(emissive, mesh_render::EMISSIVES_SIZE),
-                                },
+                        let bind = oag_fx_render::pipeline::bind_group(
+                            device,
+                            "animation",
+                            &self.anim_layout,
+                            &[
+                                range(anims, mesh_render::TEX_ANIMS_SIZE),
+                                bound(node_anims, offsets.node_anims, mesh_render::NODE_ANIMS_SIZE),
+                                range(emissive, mesh_render::EMISSIVES_SIZE),
                             ],
-                        });
+                        );
                         (anims.clone(), node_anims.clone(), emissive.clone(), bind)
                     }
                 };

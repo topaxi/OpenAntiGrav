@@ -10,6 +10,7 @@
 const ARTIFACTS: &[(&str, &str, &[&str])] = &[
     ("anaglyph", "package::anaglyph", &[]),
     ("fxaa", "package::fxaa", &[]),
+    ("led_wall", "package::led_wall", &[]),
     ("fill_depth", "package::fill_depth", &[]),
     ("smaa", "package::smaa", &[]),
     ("fsr1", "package::fsr1", &[]),

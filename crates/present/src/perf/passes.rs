@@ -7,7 +7,7 @@
 
 /// The longest a label list [`PassRows`] holds. More than the build has passes; a label past it
 /// is dropped from the overlay and still counted by [`PassRows::total`] of what fitted.
-pub const MAX_ROWS: usize = 24;
+pub const MAX_ROWS: usize = 26;
 
 /// Frames a pass's mean is taken over.
 const WINDOW: usize = 120;
@@ -22,7 +22,10 @@ const WINDOW: usize = 120;
 const ROWS: &[(&str, &str)] = &[
     ("glass", "GLASS"),
     ("advert card", "ADVERT CARDS"),
+    ("portal view", "PORTAL"),
+    ("led wall", "PORTAL"),
     ("psys distort", "DISTORT"),
+    ("psys soft", "SOFT PARTICLES"),
     ("shadow map", "SHADOW MAP"),
     ("self shadow", "SELF SHADOW"),
     ("shadow occlusion", "OCCLUSION"),

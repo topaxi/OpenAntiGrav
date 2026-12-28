@@ -39,6 +39,10 @@ directory. Raced with `oag-game --track-file <manifest>` (host title's ship, rul
 | `[art.sun]` | `direction` (unit, towards the sun), `colour` (linear RGB), `intensity`, `angular_diameter` (degrees, 0 a point sun), all required when the table is present; `shadows`, absent meaning `true` (an authored sun is the shadow light; a disc export writes `false`). |
 | `[[art.light]]` | Lights beyond the sun and the ambient. `kind = "directional"` is the only kind in 1.x: `direction` (unit, towards the light), `colour` (linear RGB), `intensity`. A disc export writes a circuit's second and later `DirectionalLight`s here (ADR-0076 decision 12). |
 | `[art.lensflare]` | Pure's sun flare: `atlas` (an index into the texture rows), optional `colour` (linear) and `direction` (unit) overriding the sun's. Refused without a sun unless both overrides are given. |
+| `[[art.camera]]` | A trackside camera: `eye` and `aim` ([below](#trackside-cameras-and-a-screen)). |
+| `[art.screen]` | `mesh`: the name of the art mesh the running race is shown on ([below](#trackside-cameras-and-a-screen)). |
+| `[[art.effect]]` | A particle effect of the host title in the scenery: `name`, `position`, `up`, optional `bursts` and `light` ([below](#particle-effects-in-the-scenery)). |
+| `[[art.section]]` | The visibility table: `id`, `min`, `max`, `sees` ([below](#what-can-be-seen-from-where)). |
 | `[[art.texture]]` | Exactly one of `image = "file.png"` (the author's picture beside the manifest; the only form a committed fixture may use) or `host = { entry = "...", name = "..." }` (a `Texture` node of a circuit on the host title's disc, by its runtime asset path, or by file name alone when `name` has no directory). |
 
 No simulation float is in the manifest: a decimal float is an `f64` round trip. The art's
@@ -58,7 +62,7 @@ One scene, flat nodes, tightly packed little-endian accessors. Right-handed, Y u
 | `oag/triggers` | `POINTS`, one vertex per trigger | as a pad's, without `_OAG_DISABLED`; node extras `oag_names` (one string per trigger) and, when any trigger has properties, `oag_props` (one object per trigger) and, when any sends a channel, `oag_emits` (one string per trigger, `""` for none) |
 | `oag/collision/<n>` | `TRIANGLES`, u16 indices, one primitive per mesh | `POSITION`, `_OAG_SCALAR` (per-vertex scalar, `1.0` when absent); node extras `oag_kind` (`floor`, `wall`, `reset`, `mag_floor`, `cage`, `track_wall`), `oag_name`, `oag_version`, and on a floor that moves `oag_carries` ([below](#moving-collision)) |
 | `oag/sun` | no mesh; only a rest `rotation` | present exactly when an animation turns the sun (below) |
-| `oag/art/<n>` | `TRIANGLES`, one primitive per draw | `POSITION`, `NORMAL`, `TEXCOORD_0` (v down, as the disc's), `COLOR_0` (VEC4 float: the baked light, RGB **linear** as glTF reads it, alpha coverage); node extras `oag_name`, `oag_texture` (texture row, absent for untextured), `oag_blend` (`opaque`, `cutout`, `alpha`, `additive`, `unblended`), `oag_culled`, `oag_lit`, `oag_shadow` (`both`, `cast`, `receive`, `none`), `oag_alpha_ref` (`0..=255`, the alpha-test reference; absent is the renderer's default), `oag_layer` (unsigned integer render layer, absent is `0`), `oag_pad` (`speedup` or `weapon`: a pad plate, below; absent is track art), `oag_pad_index` (with `oag_pad` only: which pad of that kind the plate shows, its position in `oag/pads/*`; out of range refuses the file), `oag_shader` (a name in `[shaders]` of the mod holding the track file, drawn over the material: [`mod-shaders.md`](../architecture/wasm-extensions/mod-shaders.md), "A track surface"; absent is none; a non-string or empty value refuses the file) |
+| `oag/art/<n>` | `TRIANGLES`, one primitive per draw | `POSITION`, `NORMAL`, `TEXCOORD_0` (v down, as the disc's), `COLOR_0` (VEC4 float: the baked light, RGB **linear** as glTF reads it, alpha coverage); node extras `oag_name`, `oag_texture` (texture row, absent for untextured), `oag_blend` (`opaque`, `cutout`, `alpha`, `additive`, `unblended`), `oag_culled`, `oag_lit`, `oag_shadow` (`both`, `cast`, `receive`, `none`), `oag_alpha_ref` (`0..=255`, the alpha-test reference; absent is the renderer's default), `oag_layer` (unsigned integer render layer, absent is `0`), `oag_glow` (`0..=255`, what the surface stamps into the bloom's glow mask on a host whose bloom reads one, Pulse; absent does not glow), `oag_shine` (a texture row drawn over the surface a second time as an environment map, absent is none), `oag_water` (true, or how many units one tile of the wave picture spans, 240 for true: drawn as this engine's own water ([water.md](../rendering/water.md), "Enhanced") unless the WATER setting is `off`, which leaves the texture; goes by the texture row, so every mesh with it is water), `oag_scroll` (`[u, v]`, texture widths a second the texture slides by on the race's animation clock, absent stands still; the picture alone slides, an `oag_shader` over it does not), `oag_pad` (`speedup` or `weapon`: a pad plate, below; absent is track art), `oag_pad_index` (with `oag_pad` only: which pad of that kind the plate shows, its position in `oag/pads/*`; out of range refuses the file), `oag_section` (the visibility section it stands in, below; absent is always drawn), `oag_shader` (a name in `[shaders]` of the mod holding the track file, drawn over the material: [`mod-shaders.md`](../architecture/wasm-extensions/mod-shaders.md), "A track surface"; absent is none; a non-string or empty value refuses the file) |
 
 The cage bytes travel, but the `WO Track` header flag that turns the cage on
 (`oag_vex::track::cage_flag`) has no field here, so a race on a track file runs no
@@ -243,9 +247,10 @@ mod examples have it as `moving-parts`.
 ## What format 1.x carries no field for
 
 `oag_trackfile::ABSENT`, named in every loader report and **drawn as nothing**: fog, point
-lights, clouds, track particle emitters, sound emitters, visibility sets (PVS), the Zone variant
+lights, clouds, sound emitters, the Zone variant
 (see [Zone mode on a track file](#zone-mode-on-a-track-file)). Keyframed node motion is carried
-since 2026-10-29 (above); texture animation is not.
+since 2026-10-29 (above). Of texture animation only a steady slide is (`oag_scroll`), and a disc
+export writes none.
 
 A file with **no art section** races on flat-shaded floor and wall collision, with no sky, sun
 or lens flare, and its report says so. With one, the loader (`oag_raceplay::foreign::art`)
@@ -266,15 +271,83 @@ draws:
 What a mesh carries and the disc's draws have more of, so is lost by an export: texture
 animation, geometry motion (an `Anim Transform`'s vertices are written at their time-zero
 pose), level of detail (the finest tier is written), the per-frame depth order of list B
-(`DrawCall::depth_point`), the PSP glow stamp, the extra (shine) pass, point lights (the hull rig's
+(`DrawCall::depth_point`), point lights (the hull rig's
 `wopoint`/`wospot` slots), and the gantry's live panel, which is not part of the track model. The
 render layer, the per-batch alpha-test reference and every `DirectionalLight` and `AmbientLight`
-travel (since 2026-10-29); the sun casts nothing on a disc export, whose shadows follow the host
+travel (since 2026-10-29), and so do the PSP glow stamp (`oag_glow`) and the extra shine pass
+(`oag_shine`); the sun casts nothing on a disc export, whose shadows follow the host
 title's own axis. The pad plates travel too (since 2026-10-29, `oag_pad`).
 
 A race on a track file therefore has no start gantry and counts down on the HUD
 ([start-gantry.md](../rendering/start-gantry.md#a-start-with-no-gantry-2026-12-11));
 there is no field for it.
+
+## Trackside cameras and a screen
+
+A `[[art.camera]]` row is a place a trackside camera stands, `eye`, and the point of the road it
+covers, `aim`, both world space. The finish director and a wrecked craft's camera cut to the one
+whose `aim` the craft is near, as they cut between a disc circuit's own cameras, and turn to follow
+the craft. A track without rows keeps the engine's cameras that need no place.
+
+`[art.screen] mesh = "<name>"` shows the running race on that mesh, filmed by a director of its own
+that cuts between the track's cameras (`oag_raceplay::big_screen`, drawn by `scene::big_screen`).
+
+- The mesh is one flat 16 by 9 rectangle with a texture, its texture coordinates running 0 to 1
+  across it, `v` either way up. A name no mesh has, one two meshes share, a mesh without a texture
+  or one that moves is refused.
+- Its own texture is what it shows until the first picture, and what it goes on showing in an
+  engine that does not know the key, in a race with no camera to film from, or in a mode without a
+  screen. Author a picture that stands on its own.
+- The picture is laid on a grid of lamps (`oag_post::led_wall`), so the mesh is lit by nothing
+  else: set `oag_glow` for the light it throws into the bloom.
+- **Frame cost only while it is in view**: the screen is filmed when a view of the frame stands
+  before it, within 900 units, with it in the picture. A mod's `portal_view` goes first; the screen
+  then holds its last picture.
+- The race, its hash, a replay and the player's camera never see any of it.
+
+## Particle effects in the scenery
+
+`[[art.effect]]` plays one of the host title's particle effects at a place in the scenery. The file
+holds the **name**; the effect is read from the player's disc.
+
+| Key | What |
+| --- | --- |
+| `name` | the effect's name in the host title's own circuits (`WO_...`). One the title does not have draws nothing and the report says so |
+| `position` | where it plays, world space |
+| `up` | the unit direction its emitters' own up axis points; downwards for a rain of sparks from a hanging cable |
+| `bursts` | optional `{ every, at = [[start, length], ...] }`: a round of `every` seconds on the race clock and the bursts in it. Absent plays all race long |
+| `light` | optional `{ colour, inner, outer }`: the light it throws on a craft while it plays, full inside `inner` and gone at `outer`. Drawn where the host lights its hulls from placed lights (Pulse and Pure on the PSP) |
+
+**At most one burst may begin within any second** (`oag_trackfile::art::effect::MAX_STARTS_PER_SECOND`),
+counted across the end of a round too; a file that asks for more is refused. More than three flashes
+in a second can hurt a player sensitive to them, and one burst may flare more than once. Bursts that
+overlap or leave the round are refused as well.
+
+The particles are drawn after the scene and fade out where they meet a surface
+(`oag_fx_render::psys::soft`), so a big quad beside a wall ends in no hard line. The race never
+reads any of it.
+
+## What can be seen from where
+
+`[[art.section]]` cuts the circuit into at most 64 sections, so that a stretch of road draws only
+what can be seen from it. A file without the table draws all of its art, which is what a small
+track wants.
+
+| Key | What |
+| --- | --- |
+| `id` | the section's number, 0 to 63 |
+| `min`, `max` | the box about its meshes, world space; a section whose box is out of view is not drawn |
+| `sees` | the numbers of the sections that may be drawn from inside it; it always sees itself |
+
+An art mesh names the section it stands in with `oag_section` in its node's extras. One without it
+is always drawn, and a mesh an animation moves may not have one. A spline point names the section a
+craft there is in with its `section_id`. The table becomes the section partition a Pulse circuit's
+`section` nodes give (`oag_raceplay::TrackVisibility::of_track_file`), so the rules are that one's:
+the craft's and the camera's own rows are joined with those two sections along the spline, a craft
+off the road draws everything, and a trackside camera draws the row of the craft it follows. A row
+has to cover what the trackside cameras near it see.
+
+The table says nothing about collision, and an engine that does not know it draws everything.
 
 ## Census and round trip (2026-10-11)
 
@@ -499,6 +572,6 @@ so a file gets nothing of them (drawn as nothing, as above).
   writing it as an animation is open.
 - `oag_shadow` is not honoured by the `mapped` tier's moving casters (every opaque moving mesh casts).
 - The absent list above, and what an export loses (texture animation, motion, level of detail,
-  list B's depth order, glow, point lights), as optional records in a later revision.
+  list B's depth order, point lights), as optional records in a later revision.
 - An HD-family host feeding `[art.sun]` and `[art.ambient]` to its own authored-light equation
   (`Light::authored`); Pulse and Pure on the PSP light hulls from them since 2026-10-29.

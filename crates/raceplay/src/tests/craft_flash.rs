@@ -35,9 +35,9 @@ fn the_view_through_a_portal_wears_no_wash() {
     let at = race.core.sim.world.ships[0].physics.body.position;
     race.view.screen_flash.as_mut().unwrap().advance(DT, at);
     assert!(race.screen_wash().is_some(), "the player's own view");
-    race.set_portal_camera(Some(oag_core::math::Mat4::IDENTITY));
+    race.set_second_camera(Some(oag_core::math::Mat4::IDENTITY), None);
     assert_eq!(race.screen_wash(), None, "through the portal");
-    race.set_portal_camera(None);
+    race.set_second_camera(None, None);
     assert!(race.screen_wash().is_some(), "and back");
 }
 

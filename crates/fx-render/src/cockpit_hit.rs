@@ -125,20 +125,15 @@ impl Pipeline {
             ..Default::default()
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("cockpit hit"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
+        let bind_group = crate::pipeline::bind_group(
+            device,
+            "cockpit hit",
+            &layout,
+            &[
+                wgpu::BindingResource::TextureView(&view),
+                wgpu::BindingResource::Sampler(&sampler),
             ],
-        });
+        );
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("cockpit hit vertices"),
             size: (VERTICES * std::mem::size_of::<Vertex>()) as u64,

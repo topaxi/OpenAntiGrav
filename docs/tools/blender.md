@@ -563,6 +563,12 @@ differently; regenerate with `--update` and review the diff.
 
 ## Open
 
+- `oag_glow`, `oag_shine`, `oag_water`, `oag_scroll` and `oag_section` have no control in the
+  add-on, and the manifest's `[[art.camera]]`, `[art.screen]`, `[[art.effect]]` and `[[art.section]]`
+  tables ([track-file.md](../formats/track-file.md#trackside-cameras-and-a-screen)) are written by hand
+  or by a script. **An import followed by an export drops them**: keep the tables beside the scene and
+  add them after an export.
+
 - The racing line's gain is small (see Proof) and the box is a chosen cliff-avoider: a driver-aware
   line (one that weighs the original driver's lane model, or the speed plan's own lap time) could use
   more of the corridor. A tight track (0.2 scale of `blender_loop`) came out 1 % slower than the centre.

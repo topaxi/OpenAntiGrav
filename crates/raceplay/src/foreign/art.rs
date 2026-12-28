@@ -18,7 +18,9 @@ use std::sync::Arc;
 
 use oag_assets::Archives;
 use oag_mesh::hull_lights::{HULL_LIGHTS, HullLights, ge_byte};
-use oag_mesh::mesh::{self, Bounds, DrawCall, GpuVertex, Model, ModelTexture, TextureSlots};
+use oag_mesh::mesh::{
+    self, AnimTrack, Bounds, DrawCall, GpuVertex, Model, ModelTexture, TextureSlots,
+};
 use oag_trackfile::art::{
     Art, ArtMaterial, ArtMesh, Blend, LensFlare, Light, PadPlate, ShadowRole, Sun, TextureSource,
 };
@@ -26,10 +28,14 @@ use oag_vex::vex::{self, BlendClass};
 
 use crate::load::PadsArmed;
 
+mod big_screen;
 pub mod colour;
 pub mod host_export;
 pub mod motion;
 pub mod surfaces;
+mod visibility;
+
+pub use big_screen::hang as hang_screen;
 
 /// What of a track file's art is drawn beside its track model.
 #[derive(Debug, Default)]
@@ -58,6 +64,14 @@ pub struct Extras {
     /// The weapon pads' plates (`oag_pad = "weapon"`): the loader's weapon pad
     /// model, which a mode without weapons does not draw.
     pub weapon_pads: Option<Model>,
+    /// Where the track's own cameras stand, for the wreck, finish and screen directors.
+    pub cameras: Vec<oag_mesh::camera::destroy::Station>,
+    /// The effects the track places in its scenery.
+    pub effects: Vec<oag_trackfile::art::effect::Effect>,
+    /// The screen that shows the race ([`big_screen`]).
+    pub big_screen: Option<crate::big_screen::Setup>,
+    /// What can be seen from where ([`visibility`]), `None` where the file says nothing.
+    pub sections: Option<oag_vex::pvs::TrackPvs>,
     /// Whether these come from a track file's art section (default: not).
     pub from_art: bool,
     /// The meshes a mod's shader is drawn over ([`surfaces`]).
@@ -307,7 +321,7 @@ pub fn resolve_textures(
     let named: std::collections::BTreeSet<usize> = art
         .meshes
         .iter()
-        .filter_map(|m| m.material.texture)
+        .flat_map(|m| m.material.texture.into_iter().chain(m.material.shine))
         .chain(art.lens_flare.and_then(|f| f.atlas))
         .collect();
     let mut slots = Vec::with_capacity(art.textures.len());
@@ -431,8 +445,8 @@ fn bounds(positions: &[[f32; 3]]) -> Bounds {
 }
 
 /// One vertex as a Pulse or Pure track batch carries it: baked light in the
-/// colour, nothing animated, the default material slots.
-fn vertex(mesh: &ArtMesh, i: usize, glow: f32) -> GpuVertex {
+/// colour, its texture's track, the default material slots.
+fn vertex(mesh: &ArtMesh, i: usize, anim: u32) -> GpuVertex {
     GpuVertex {
         position: mesh.positions[i],
         normal: mesh.normals[i],
@@ -443,18 +457,33 @@ fn vertex(mesh: &ArtMesh, i: usize, glow: f32) -> GpuVertex {
         },
         texcoord: mesh.texcoords[i],
         lit: if mesh.material.lit { 1.0 } else { 0.0 },
-        anim: 0,
+        anim,
         lightmap_texcoord: [0.0, 0.0],
         xform: 0,
         sun_mask: 1.0,
         slots: mesh::slots::DEFAULT,
         specular_exponent: mesh::DEFAULT_SPECULAR_EXPONENT,
-        glow,
+        glow: 0.0,
         texcoord2: [0.0, 0.0],
         quake: 0.0,
         tangent: 0,
         depth_bias: 0.0,
     }
+}
+
+/// The slot a vertex names for `rate`, one track per distinct rate, or `None`
+/// when the model's table is full.
+fn scroll_track(tracks: &mut Vec<AnimTrack>, rate: [f32; 2]) -> Option<u32> {
+    let at = tracks
+        .iter()
+        .position(|t| matches!(t, AnimTrack::Scroll(r) if *r == rate))
+        .or_else(|| {
+            (tracks.len() + 1 < mesh::ANIM_TRACK_LIMIT).then(|| {
+                tracks.push(AnimTrack::Scroll(rate));
+                tracks.len() - 1
+            })
+        })?;
+    Some(at as u32 + 1)
 }
 
 /// The track model of `art`'s meshes, one draw each, over the resolved
@@ -496,6 +525,7 @@ fn build(
 ) -> Model {
     let mut model = Model::none(label);
     let mut skipped = 0usize;
+    let mut still = 0usize;
     // Pad plates never move (`oag_trackfile` refuses it), so only the track
     // model has nodes.
     let (anim_nodes, slots) = if plates.is_none() {
@@ -516,11 +546,19 @@ fn build(
             }
         };
         let (list, blend) = list_and_class(m.material.blend);
-        let glow = if list == 2 {
-            0.0
-        } else {
-            f32::from(mesh::glow::BASE) / 255.0
-        };
+        let glow =
+            f32::from(
+                m.material
+                    .glow
+                    .unwrap_or(if list == 2 { 0 } else { mesh::glow::BASE }),
+            ) / 255.0;
+        let anim = m
+            .scroll
+            .and_then(|rate| scroll_track(&mut model.anim_tracks, rate))
+            .unwrap_or_else(|| {
+                still += usize::from(m.scroll.is_some());
+                0
+            });
         let base = model.vertices.len() as u32;
         let first = model.indices.len() as u32;
         // A moving mesh's vertices are in its node's space and ride its slot; one
@@ -535,7 +573,7 @@ fn build(
             )
         });
         model.vertices.extend((0..m.positions.len()).map(|i| {
-            let mut v = vertex(m, i, glow);
+            let mut v = vertex(m, i, anim);
             v.xform = xform;
             if let Some(rest) = &rest {
                 v.position = vex::transform_point(rest, v.position);
@@ -545,7 +583,12 @@ fn build(
         }));
         model.indices.extend(m.indices.iter().map(|&i| base + i));
         let draw = DrawCall {
-            look: Default::default(),
+            look: mesh::Look::of(
+                &mut model.looks,
+                mesh::material::Material::of(mesh::material::Surface::Lit)
+                    .glowing(mesh::material::Glow::Constant(glow)),
+                base..model.vertices.len() as u32,
+            ),
             range: first..model.indices.len() as u32,
             texture,
             bounds: bounds(&m.positions),
@@ -561,9 +604,20 @@ fn build(
             // export's reference comes back bit for bit.
             alpha_test_ref: m.material.alpha_ref.map(|r| f32::from(r) / 255.0),
             writes_depth: false,
-            node: None,
+            // The section it stands in, which is what a visibility table goes by.
+            node: m.section.map(u32::from),
             chunk: None,
         };
+        if let Some(shine) = m
+            .material
+            .shine
+            .filter(|&t| textures.get(t).is_some_and(Option::is_some))
+        {
+            model.shine_draws.push(DrawCall {
+                texture: Some(shine),
+                ..draw.clone()
+            });
+        }
         [
             &mut model.draws,
             &mut model.alpha_tested_draws,
@@ -571,6 +625,11 @@ fn build(
         ][list]
             .push(draw);
         model.mesh_count += 1;
+    }
+    if still > 0 {
+        report.push(format!(
+            "art: {still} mesh(es) stand still, the model has no room for their texture scroll"
+        ));
     }
     model.sort_by_layer();
     model.textures = textures;
@@ -963,8 +1022,12 @@ pub fn extras(
     );
     report_plates(art, armed, report);
     Extras {
+        sections: visibility::table(art),
         surfaces: Vec::new(),
         from_art: true,
+        cameras: big_screen::cameras(art, report),
+        effects: art.effects.clone(),
+        big_screen: None,
         pads,
         weapon_pads,
         sky: art.sky.clone(),
@@ -1169,12 +1232,29 @@ pub fn from_model(model: &Model, entry: &str, names: &[Option<String>]) -> Art {
                 alpha_ref: draw
                     .alpha_test_ref
                     .map(|r| (r * 255.0).round().clamp(0.0, 255.0) as u8),
+                glow: usize::from(draw.look.index)
+                    .checked_sub(1)
+                    .and_then(|at| model.looks.get(at))
+                    .and_then(|look| match look.glow {
+                        mesh::material::Glow::Constant(glow) => Some((glow * 255.0).round() as u8),
+                        mesh::material::Glow::Texel { .. } => None,
+                    })
+                    .filter(|&g| g != if list == 2 { 0 } else { mesh::glow::BASE }),
+                shine: model
+                    .shine_draws
+                    .iter()
+                    .find(|s| s.range == draw.range)
+                    .and_then(|s| s.texture)
+                    .filter(|&t| names.get(t).is_some_and(Option::is_some)),
+                water: None,
             },
             shadow: ShadowRole::Both,
             layer: draw.layer,
+            scroll: None,
             transform: None,
             pad: None,
             pad_index: None,
+            section: None,
             shader: None,
         });
     }

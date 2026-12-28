@@ -16,6 +16,9 @@ pub struct Selection {
     pub layout: Layout,
     /// The footer's `Confirm` and `Back`, off the front-end root.
     pub nav_legend: Option<crate::campaign::footer::NavigationLegend>,
+    /// Where that root lays its footer line, for a host that types the line of an entry
+    /// that cannot be confirmed there.
+    pub ticker: Option<crate::campaign::footer::TickerLayout>,
     /// `base` with the screen's own images added.
     pub sprites: Sheet,
     /// The sheet's lines for the caller's loader log.
@@ -83,12 +86,13 @@ pub fn read_selection(
             Err(error) => log::warn!("{}: {error:#} - the screen draws without it", image.src),
         }
     }
-    let (nav_legend, _) = read_footer(archives, front_end.root, strings, globals);
+    let (nav_legend, ticker) = read_footer(archives, front_end.root, strings, globals);
     let mut report = Vec::new();
     let sprites = base.extended(&blobs, &mut report);
     Ok(Selection {
         layout,
         nav_legend,
+        ticker,
         sprites,
         report,
     })

@@ -67,6 +67,35 @@ impl TrackVisibility {
         })
     }
 
+    /// A track file's own table, for the draw calls [`crate::foreign::art::model`] built: each
+    /// names the section it stands in as its node, or none and is always drawn.
+    ///
+    /// Such a table swaps no level of detail, so it carries no [`SwapConflicts`].
+    #[must_use]
+    pub fn of_track_file(
+        model: &Model,
+        pvs: oag_vex::pvs::TrackPvs,
+        ai: &AiTrack,
+        report: &mut Vec<String>,
+    ) -> Self {
+        let own: Vec<Option<u8>> = (0..oag_vex::pvs::MAX_SECTIONS as u8).map(Some).collect();
+        let (sections, placement) = DrawSections::place(model, &own, &pvs);
+        report.push(format!(
+            "art: {} visibility section(s) hold {} of {} draw call(s), the rest always drawn",
+            pvs.len(),
+            placement.placed,
+            placement.total(),
+        ));
+        Self {
+            pvs,
+            padding: SectionPadding::from_track(ai),
+            sections,
+            swaps: SwapConflicts::none(),
+            placement,
+            chunks: None,
+        }
+    }
+
     /// The Wipeout HD partition, read from the `track.pvs` beside the circuit's
     /// `.vex`.
     ///
@@ -227,7 +256,7 @@ impl TrackVisibility {
     }
 
     /// `section`'s own row, before the view narrows it.
-    fn row_only(&self, section: u8) -> VisibleSet {
+    pub(super) fn row_only(&self, section: u8) -> VisibleSet {
         VisibleSet::around(
             &self.pvs,
             &SectionPadding::default(),

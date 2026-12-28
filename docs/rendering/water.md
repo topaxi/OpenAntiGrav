@@ -1619,6 +1619,16 @@ sky's reflection show as a real sea. In a race frame from the track the sea is o
 view and the frame is unchanged. `off` and `original` are pixel-identical to the build before
 this change on Pulse PSP, Pulse PS2, Pure and HD (Moa Therma's sea pose).
 
+**A track file's own water.** A track file names its water itself: `oag_water` on an art mesh
+([track-file.md](../formats/track-file.md#glb-gltf-20-binary)), no circuit list. It is drawn with
+this law under every WATER value but `off`, `original` included, since such a track has no original
+water for that to mean; `off` leaves the mesh's texture. The number the key may carry is the wave
+size, in place of the 240 units a tile above: a pool the size of a room wants about 60. The mirrored
+picture draws only the scenery within 400 units of the water
+(`oag_raceplay::load::water::OWN_REACH`), because a circuit of rooms hides the rest behind its walls
+and the mirror pays for all of it. A mesh with `oag_scroll` slides its texture under `off` alone: the
+water has its own flow.
+
 **The row.** WATER is shown on a title only when something in it changes the picture: its own
 `original` differs from `off` (`Title::water.original_differs`: HD) or a value past those two
 is offered (`enhanced` on a title that lists a sea, or a borrowed law that is drawn and whose

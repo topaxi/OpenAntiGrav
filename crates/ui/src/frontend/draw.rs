@@ -566,12 +566,10 @@ impl Frontend {
             return out;
         }
 
-        if self.machine.is(pure_states::MEMORY_STICK_WARNING) {
-            // **Not `draw_screen`, deliberately.** This screen's widgets *are* in
-            // the XML, and drawing them would put the disc's Memory-Stick-removal
-            // strings on screen - the one thing this build has decided not to say.
-            // Its geometry, colours and rules are reproduced from those widgets in
-            // `draw_storage_warning`, with wording that is true here.
+        if self.on_save_notice() {
+            // **Not `draw_screen`, deliberately.** The screen's own strings are about
+            // removing a Memory Stick; `draw_storage_warning` keeps its structure and says
+            // what is true here instead.
             self.insert_backdrop_parent_fills(&mut out);
             self.draw_storage_warning(&mut out);
             self.insert_backdrop(&mut out);

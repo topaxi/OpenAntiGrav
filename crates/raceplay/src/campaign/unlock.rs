@@ -41,6 +41,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use oag_records::Store;
 use oag_tables::pure_ai_stats::PureClass;
+use oag_tables::pure_campaign::MedalWanted;
 use oag_tables::race_campaign::{self, Grid, Medal};
 
 use super::pure_list::PureDisc;
@@ -122,6 +123,24 @@ impl Raced<'_> {
     }
 }
 
+/// What a locked circuit still needs, read off the disc's own `<Unlock>` rows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Lock {
+    /// The named campaign grid's medal points reach its `RequiredPoints` (Pulse).
+    Points { grid: String, points: u32 },
+    /// The profile holds this many golds (Pure).
+    Golds(u32),
+    /// Any medal in the named tournament at the class being raced (Pure).
+    Tournament {
+        tournament: String,
+        class: &'static str,
+    },
+    /// The medal on another circuit, by its `PI_Track` name (Pure's Zone chain).
+    Circuit { track: String, medal: MedalWanted },
+    /// A row of a shape no disc of ours authors, or one no line can name.
+    Other,
+}
+
 /// What gates a title's circuits.
 #[derive(Debug, Clone, Default)]
 pub struct Gate {
@@ -164,30 +183,42 @@ impl Gate {
     /// Whether `track` is offered for `raced` given `records` for the title `title`.
     #[must_use]
     pub fn offers(&self, track: &Track, records: &Store, title: &str, raced: Raced<'_>) -> bool {
-        if let Some(disc) = self.list.as_deref() {
-            let tiers = race_campaign::MedalTiers::standard();
-            return unlock_all()
-                || disc.campaign.circuit_open(
-                    &track.id,
-                    raced.pure_class(),
-                    &campaign_medal_of(records, title, tiers),
-                );
-        }
-        let Some(grids) = self.grids.as_deref() else {
-            return true;
-        };
+        self.lock(track, records, title, raced).is_none()
+    }
+
+    /// What `records` still lacks for `track` in `raced`, `None` where it is open.
+    #[must_use]
+    pub fn lock(
+        &self,
+        track: &Track,
+        records: &Store,
+        title: &str,
+        raced: Raced<'_>,
+    ) -> Option<Lock> {
         if unlock_all() {
-            return true;
+            return None;
         }
-        match track.unlock_grid.as_deref() {
-            None => true,
-            Some(name) => race_campaign::grid_points_met(
-                grids,
-                race_campaign::MedalTiers::standard(),
-                name,
-                &campaign_medal_of(records, title, race_campaign::MedalTiers::standard()),
-            ),
+        let tiers = race_campaign::MedalTiers::standard();
+        let medal_of = campaign_medal_of(records, title, tiers);
+        if let Some(disc) = self.list.as_deref() {
+            return disc
+                .campaign
+                .circuit_lock(&track.id, raced.pure_class(), &medal_of);
         }
+        let grids = self.grids.as_deref()?;
+        let name = track.unlock_grid.as_deref()?;
+        if race_campaign::grid_points_met(grids, tiers, name, &medal_of) {
+            return None;
+        }
+        Some(
+            grids
+                .iter()
+                .find(|grid| grid.name.eq_ignore_ascii_case(name))
+                .map_or(Lock::Other, |grid| Lock::Points {
+                    grid: grid.name.clone(),
+                    points: grid.required_points,
+                }),
+        )
     }
 }
 

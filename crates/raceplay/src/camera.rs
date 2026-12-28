@@ -833,6 +833,9 @@ impl RaceView {
         aspect: f32,
         setting: oag_display::display::Fov,
     ) -> f32 {
+        if let Some(fov) = self.viewpoints.second_fov() {
+            return fov;
+        }
         if let Some(fov) = self.extra_vertical_fov(core, aspect, setting) {
             return fov;
         }
