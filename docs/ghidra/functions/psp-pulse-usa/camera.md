@@ -1023,11 +1023,22 @@ off the track. Confidence **85** for the three, static reads; none was run.
 
 ### What the lock-on sight sees
 
-The sight projects its target with the frame's view matrix
-([lock-sight.md](lock-sight.md)), so it sees the lifted eye the player sees.
-Confidence **70**: which view-matrix global it takes was not traced. Our lock law
-runs off its own unsprung camera in the simulation (`crates/raceplay/src/lock.rs`), which
-the drawn camera does not feed.
+The sight projects its target with the view matrix at `0x08b32d00` and the
+projection at `0x08b32cc0` ([lock-sight.md](lock-sight.md)): `HudSight_Update` copies
+them at `0x0881ded4` and `0x0881df10` and multiplies at `0x0881df80` and `0x0881dff0`.
+`Camera_SubmitScene` (`0x08878874`) writes both from the scene camera's rows
+`cam+0x40`..`+0x70` (`0x08878afc`, `0x08878d40`), and pushes the same view to the GE's
+stack at `display+0x1410` (`0x08878b94`). So the sight sees the lifted, pulled-in eye the
+player sees, and the shake too, which that function rotates into the same rows just
+before (up to `0x08878ad8`). Confidence **88**: read as instructions, not run.
+
+Two things were not read. `FUN_08887c78` and `FUN_08887d90` store the view of another camera,
+`*(world+0xb40)`, at the same address, and neither has a caller in the database. And
+whether the HUD's update runs before or after the frame's submit, so the sight may be one
+frame behind the picture.
+
+Our lock law runs off its own unsprung camera in the simulation
+(`crates/raceplay/src/lock.rs`), which the drawn camera does not feed.
 
 ### The CHASE CAMERA setting
 
