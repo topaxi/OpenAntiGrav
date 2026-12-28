@@ -544,6 +544,7 @@ pub fn run(
                 renderer: options.settings.graphics.renderer.clone(),
                 fov: options.settings.graphics.fov,
                 frustum_culling: options.settings.graphics.frustum_culling,
+                mod_shaders: options.settings.graphics.mod_shaders,
                 pvs_culling: options.settings.graphics.pvs_culling,
                 anim_seconds: options.anim_seconds,
                 camera_jitter: options.camera_jitter,

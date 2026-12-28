@@ -354,6 +354,7 @@ OAG_GRAPHICS_MINIMUM_RESOLUTION = { text = "MINIMUM RESOLUTION", human = false }
 OAG_GRAPHICS_RECONSTRUCTION = { text = "RECONSTRUCTION", human = false }
 OAG_GRAPHICS_UPSCALER_SHARPNESS = { text = "UPSCALER SHARPNESS", human = false }
 OAG_GRAPHICS_MSAA = { text = "MSAA", human = false }
+OAG_GRAPHICS_MOD_SHADERS = { text = "MOD SHADERS", human = false }
 OAG_GRAPHICS_MOTION_BLUR = { text = "MOTION BLUR", human = false }
 OAG_GRAPHICS_MOTION_BLUR_RESOLUTION = { text = "BLUR RESOLUTION", human = false }
 OAG_GRAPHICS_SHADOWS = { text = "SHADOWS", human = false }

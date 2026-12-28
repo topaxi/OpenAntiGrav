@@ -542,6 +542,11 @@ impl Stage {
         self.drawn = drawn;
     }
 
+    /// Leaves the track's surfaces out of the last upload's draws.
+    pub fn hide_track_surfaces(&mut self) {
+        self.drawn.mesh = false;
+    }
+
     /// What the last upload left to draw.
     #[must_use]
     pub fn drawn(&self) -> Drawn {

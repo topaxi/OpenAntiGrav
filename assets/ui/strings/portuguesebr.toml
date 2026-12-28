@@ -289,6 +289,7 @@ OAG_GRAPHICS_MINIMUM_RESOLUTION = { text = "RESOLUÇÃO MÍNIMA", human = false 
 OAG_GRAPHICS_RECONSTRUCTION = { text = "RECONSTRUÇÃO", human = false }
 OAG_GRAPHICS_UPSCALER_SHARPNESS = { text = "NITIDEZ DO UPSCALER", human = false }
 OAG_GRAPHICS_MSAA = { text = "MSAA", human = false }
+OAG_GRAPHICS_MOD_SHADERS = { text = "SHADERS DE MODS", human = false }
 OAG_GRAPHICS_MOTION_BLUR = { text = "DESFOQUE DE MOVIMENTO", human = false }
 OAG_GRAPHICS_MOTION_BLUR_RESOLUTION = { text = "RESOLUÇÃO DO DESFOQUE", human = false }
 OAG_GRAPHICS_SHADOWS = { text = "SOMBRAS", human = false }

@@ -23,6 +23,8 @@ pub struct ModShaders {
     list: Vec<Option<Shader>>,
     /// The track file's surfaces and the place of the shader each one names.
     surfaces: Vec<(usize, crate::foreign::art::surfaces::Surface)>,
+    /// The player's `MOD SHADERS` row is off: no mod shader draws, though all stay built.
+    off: bool,
 }
 
 impl ModShaders {
@@ -36,6 +38,15 @@ impl ModShaders {
     #[must_use]
     pub fn surfaces(&self) -> &[(usize, crate::foreign::art::surfaces::Surface)] {
         &self.surfaces
+    }
+
+    /// Whether the mods' shaders draw.
+    pub(crate) fn drawn(&self) -> bool {
+        !self.off
+    }
+
+    pub(crate) fn set_drawn(&mut self, drawn: bool) {
+        self.off = !drawn;
     }
 
     /// Adds the shaders the surfaces of the track file at `track_file` name, read from the mod
@@ -242,13 +253,17 @@ impl Race {
             hidden: &hidden,
             ..self.near_cull()
         };
-        self.view
-            .stage
-            .extend_shaded(&mut surfaces, right, up, cull);
+        let shaders = self.view.handles.shaders();
+        // A particle only a shader draws has no material of its own.
+        if shaders.drawn() {
+            self.view
+                .stage
+                .extend_shaded(&mut surfaces, right, up, cull);
+        }
         for (mod_id, beam) in self.core.sim.extension_beams() {
             let place = match beam.shader {
-                None => Some(FLAT),
-                Some(shader) => self.view.handles.shaders().place(mod_id, shader),
+                Some(shader) if shaders.drawn() => shaders.place(mod_id, shader),
+                Some(_) | None => Some(FLAT),
             };
             let in_world = |slot: usize| {
                 usize::from(self.core.sim.ship_count()) > slot
@@ -282,9 +297,15 @@ impl Race {
         surfaces
     }
 
-    /// The view being drawn's fill through a shader. One that names a shader the mod lacks
-    /// is no fill.
+    /// The view being drawn's fill through a shader, `None` with the mods' shaders off.
     pub(crate) fn mod_fill(&self) -> Option<Fill> {
+        self.mod_fill_sent()
+            .filter(|_| self.view.handles.shaders().drawn())
+    }
+
+    /// The fill a module sent for the view being drawn, drawn or not. One that names a
+    /// shader the mod lacks is no fill.
+    pub(crate) fn mod_fill_sent(&self) -> Option<Fill> {
         let (mod_id, shader, colour) = self
             .core
             .sim

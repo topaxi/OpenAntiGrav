@@ -236,6 +236,8 @@ pub struct CaptureOptions {
     /// run from a capture, and so a report of geometry going missing can be
     /// attributed to a tier rather than guessed at.
     pub frustum_culling: bool,
+    /// `[graphics] mod_shaders`.
+    pub mod_shaders: bool,
     /// Whether the authored PVS culls before the frame is drawn.
     ///
     /// Here, and honoured, so that `--screenshot` with `[graphics] pvs_culling`
@@ -659,6 +661,7 @@ pub fn capture(
     let scenery_sort = crate::stereo::capture_sort(options.scenery_sort, title, &mut race);
     race.set_trail_length(options.trail_length);
     race.set_weather(options.weather);
+    race.set_mod_shaders(options.mod_shaders);
     race.set_dynamic_hud(options.dynamic_hud);
     race.set_ghost_visible(options.ghost_visible);
     race.set_tags(options.tags);

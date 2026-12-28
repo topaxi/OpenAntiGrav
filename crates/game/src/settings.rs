@@ -580,6 +580,10 @@ pub struct Graphics {
     /// `docs/overview/roadmap.md`.
     #[serde(default = "default_frustum_culling")]
     pub frustum_culling: bool,
+    /// Whether the mods' shaders draw. Off, every surface keeps its own material. Applies
+    /// live.
+    #[serde(default = "default_true")]
+    pub mod_shaders: bool,
     /// Whether the track's authored potentially-visible set culls draw calls
     /// before the frustum test sees them.
     ///
@@ -735,6 +739,7 @@ impl Default for Graphics {
             hud_safe_area: None,
             texture_compression: oag_display::display::TextureCompression::default(),
             frustum_culling: default_frustum_culling(),
+            mod_shaders: true,
             pvs_culling: default_pvs_culling(),
             boost_fov_kick: default_boost_fov_kick(),
             boost_zoom: false,
@@ -1367,6 +1372,14 @@ pub fn menu_seeds(
     if title.weather.is_played() {
         out.push(("graphics.weather", text(&profile.weather.to_string())));
     }
+    out.push((
+        "graphics.mod_shaders",
+        text(if settings.graphics.mod_shaders {
+            "on"
+        } else {
+            "off"
+        }),
+    ));
     // The SCREEN SIZE row shows the value the title draws at: the saved one, or the title's own
     // default while none is saved.
     out.push((

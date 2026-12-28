@@ -93,6 +93,9 @@ impl Scene {
                 },
             },
         );
+        if !race.mod_shaders_drawn() {
+            stage.hide_track_surfaces();
+        }
     }
 
     /// Fogs a test's scene as a circuit's authored fog would.

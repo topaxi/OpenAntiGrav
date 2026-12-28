@@ -105,7 +105,8 @@ impl Scene {
         settings: &ViewSettings<'_>,
     ) {
         self.portal_engine.set(None);
-        if self.mod_shaders.borrow().is_none() {
+        // Only a mod's shader reads the picture.
+        if self.mod_shaders.borrow().is_none() || !race.mod_shaders_drawn() {
             return;
         }
         let drawing = race.view.viewed_slot(&race.core);

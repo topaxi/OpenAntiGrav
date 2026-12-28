@@ -63,7 +63,7 @@ fn mod_with(label: &str, shader: &str) -> oag_testdata::scratch::TempDir {
 
 /// A race whose view carries the surface of a track file in `dir`'s mod, and the frame it draws.
 fn frame(gpu: &Gpu, label: &str, shader: Option<&str>) -> Vec<u8> {
-    frame_of(gpu, label, shader, |_| {}, None)
+    frame_of(gpu, label, shader, |_| {}, None, true)
 }
 
 /// [`frame`] with the surface changed by `edit`, and the scene under `fog`.
@@ -73,6 +73,7 @@ fn frame_of(
     shader: Option<&str>,
     edit: impl Fn(&mut Surface),
     fog: Option<mesh_render::Fog>,
+    mod_shaders: bool,
 ) -> Vec<u8> {
     let mut race = grid(prepared(&[]));
     for _ in 0..90 {
@@ -107,6 +108,7 @@ fn frame_of(
     if let Some(fog) = fog {
         scene.set_authored_fog(fog);
     }
+    race.set_mod_shaders(mod_shaders);
     scene.attach_mod_shaders(&gpu.0, &gpu.1, race.mod_shaders(), race.track_surfaces());
     let texture = target(&gpu.0);
     let view = texture.create_view(&Default::default());
@@ -165,6 +167,11 @@ fn a_track_surface_is_drawn_through_its_mods_shader_and_left_alone_without_one()
     );
     assert_eq!(magenta(&plain), 0);
     assert!(broken == plain, "a refused shader moves no pixel");
+    let row_off = frame_of(&gpu, "surface-row-off", Some(MAGENTA), |_| {}, None, false);
+    assert!(
+        row_off == plain,
+        "MOD SHADERS off draws the materials alone"
+    );
 }
 
 /// Seen from behind: the winding turned round.
@@ -179,7 +186,7 @@ fn a_single_sided_material_is_single_sided_under_its_shader() {
     let Some(gpu) = test_gpu() else {
         return;
     };
-    let both = frame_of(&gpu, "surface-both", Some(MAGENTA), turned, None);
+    let both = frame_of(&gpu, "surface-both", Some(MAGENTA), turned, None, true);
     let one = frame_of(
         &gpu,
         "surface-one",
@@ -189,6 +196,7 @@ fn a_single_sided_material_is_single_sided_under_its_shader() {
             s.culled = true;
         },
         None,
+        true,
     );
     assert!(magenta(&both) > 500, "{} magenta texels", magenta(&both));
     assert_eq!(magenta(&one), 0);
@@ -204,7 +212,14 @@ fn a_track_surface_takes_the_scenes_fog() {
     fog.far = 1.0;
     fog.enabled = 1.0;
     let clear = frame(&gpu, "surface-clear", Some(MAGENTA));
-    let fogged = frame_of(&gpu, "surface-fogged", Some(MAGENTA), |_| {}, Some(fog));
+    let fogged = frame_of(
+        &gpu,
+        "surface-fogged",
+        Some(MAGENTA),
+        |_| {},
+        Some(fog),
+        true,
+    );
     let surface: Vec<&[u8; 4]> = clear
         .as_chunks::<4>()
         .0
@@ -237,6 +252,7 @@ fn a_cut_out_materials_holes_are_the_shaders_too() {
             s.cutout = Some(0.5);
         },
         None,
+        true,
     );
     let (whole, cut) = (magenta(&whole), magenta(&cut));
     assert!(
