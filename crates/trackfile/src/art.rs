@@ -85,6 +85,10 @@ pub struct ArtMesh {
     /// list: the plate is hidden when a race leaves the pad out. `oag_pad_index`,
     /// only with [`Self::pad`].
     pub pad_index: Option<u32>,
+    /// A shader of the mod that holds the track file (`[shaders]` in `oag-mod.toml`), drawn
+    /// over the mesh's own material. `oag_shader`. A shader that cannot be drawn leaves the
+    /// material as it is (`docs/architecture/wasm-extensions/mod-shaders.md`, "A track surface").
+    pub shader: Option<String>,
 }
 
 /// Which pad a plate mesh shows (`oag_pad`). Purely visual: what a pad does is

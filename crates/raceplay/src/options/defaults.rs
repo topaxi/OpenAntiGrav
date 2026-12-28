@@ -19,6 +19,7 @@ impl Default for Options {
             foreign_track: None,
             extensions: Vec::new(),
             find_extensions: None,
+            mods_off: Default::default(),
             recorded_mods: None,
             find_race_mods: None,
             recorded_active_mods: None,

@@ -1695,6 +1695,7 @@ dependencies = [
  "oag-ui",
  "oag-ui-screens",
  "oag-vex",
+ "oag-video",
  "psp",
  "serde",
  "toml",

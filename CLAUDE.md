@@ -40,6 +40,7 @@ just check-status # status.md's RE-coverage table matches names.tsv; `just gen-s
 just check-title-branching | check-title-reach   # ratchets: per-title behaviour is `Title` data (ADR-0058), and generic crates reach a title only through `oag_title::Title`, the oag-source registry or the composition root
 just check-hd-clock-grab   # every HD/Fury grab of the original goes through `rpcs3-drive.py`'s `grab_with_clock`
 just bench-render [title...] # whole-race render benchmark; takes the gate lock itself, never inside a gate (docs/tools/render-bench.md)
+scripts/tick-instructions.py BASE NEW title... # instructions a race tick costs, two release binaries; needs no idle machine (docs/tools/tick-instructions.md)
 just audit-leakage           # no tracked game content
 just unpack|wad|view|play ...   # asset tools and the game; just build-allegrex (JDK 21); just mine-names <image>; just blender-fixtures (Blender 4.2+, not in the gate)
 just sync-saves <host> [-n]     # data/saves/ both ways with another workstation over ssh, newer file wins, nothing deleted

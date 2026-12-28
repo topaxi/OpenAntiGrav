@@ -78,6 +78,8 @@ mod extension_names;
 #[cfg(feature = "extensions")]
 mod extension_odds;
 #[cfg(feature = "extensions")]
+mod extension_picture;
+#[cfg(feature = "extensions")]
 mod extension_replay;
 #[cfg(feature = "extensions")]
 mod extension_rng;
@@ -129,6 +131,7 @@ mod landed;
 mod leach_ball_draw;
 mod leach_beam;
 mod lineage_bars;
+mod live_choices;
 mod load;
 mod local_seat_fx;
 mod lock;
@@ -211,6 +214,8 @@ mod timeline;
 mod title_effects;
 mod tournament_grid;
 mod track_race;
+#[cfg(feature = "extensions")]
+mod track_shaders;
 mod track_stages;
 mod trail_hits;
 mod trail_length;

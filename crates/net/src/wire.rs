@@ -304,6 +304,12 @@ pub enum Control {
         params: RaceParams,
         /// `RaceSim::state_hash` at tick 0, every person's slot marked remote.
         fingerprint: u64,
+        /// `RaceSim::circuit_hash` of the server's copy. A client whose copy differs follows
+        /// the server's state ([`Self::Ready::follows`]).
+        circuit: u64,
+        /// `RaceSim::rules_hash` at tick 0, which such a client reproduces instead of
+        /// `fingerprint`.
+        rules: u64,
     },
     /// Server to client: refused, and why. The connection closes after it.
     Reject {
@@ -319,8 +325,11 @@ pub enum Control {
     },
     /// Client to server: loaded, and arrived at this tick-0 hash.
     Ready {
-        /// The client's own tick-0 hash.
+        /// The client's own tick-0 hash: of its state, or of its rules when it follows.
         fingerprint: u64,
+        /// The client's copy of the circuit differs from the server's: the server sends this
+        /// seat the race's state every tick ([`Datagram::State`]).
+        follows: bool,
     },
     /// Server to client: the race clock starts. The server runs its tick 0
     /// `lead_ticks` ticks after sending this; a client starts at once, so it runs
@@ -347,8 +356,8 @@ pub enum Control {
         /// The host's player key over the checkpoint statement.
         signature: [u8; 64],
     },
-    /// Server to client, in a mixed room: [`Datagram::State`] whole, after resent ticks and
-    /// before the end.
+    /// Server to a client that adopts its states (a mixed room's, or one that follows):
+    /// [`Datagram::State`] whole, after resent ticks and before the end.
     State(State),
     /// Either way: the race is over or the peer is leaving.
     End {
@@ -409,7 +418,7 @@ pub enum Datagram {
         /// The ticks.
         confirmed: Confirmed,
     },
-    /// Server to client, in a mixed room, every tick: a part of the race's state.
+    /// Server to a client that adopts its states, every tick: a part of the race's state.
     State(State),
 }
 
@@ -697,11 +706,15 @@ impl Control {
                 seat,
                 params,
                 fingerprint,
+                circuit,
+                rules,
             } => {
                 out.push(2);
                 out.push(*seat);
                 params.put(&mut out);
-                out.extend_from_slice(&fingerprint.to_le_bytes());
+                for hash in [fingerprint, circuit, rules] {
+                    out.extend_from_slice(&hash.to_le_bytes());
+                }
             }
             Self::Reject { reason } => {
                 out.push(3);
@@ -711,9 +724,13 @@ impl Control {
                 out.push(11);
                 put_string(&mut out, family);
             }
-            Self::Ready { fingerprint } => {
+            Self::Ready {
+                fingerprint,
+                follows,
+            } => {
                 out.push(4);
                 out.extend_from_slice(&fingerprint.to_le_bytes());
+                out.push(u8::from(*follows));
             }
             Self::Start { lead_ticks } => {
                 out.push(5);
@@ -795,6 +812,8 @@ impl Control {
                 seat: reader.u8()?,
                 params: RaceParams::take(&mut reader)?,
                 fingerprint: reader.u64()?,
+                circuit: reader.u64()?,
+                rules: reader.u64()?,
             },
             3 => Self::Reject {
                 reason: reader.string()?,
@@ -804,6 +823,7 @@ impl Control {
             },
             4 => Self::Ready {
                 fingerprint: reader.u64()?,
+                follows: reader.u8()? != 0,
             },
             5 => Self::Start {
                 lead_ticks: reader.u16()?,

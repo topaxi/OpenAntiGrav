@@ -1160,11 +1160,11 @@ fn run_window(window: Windowed) -> Result<()> {
 ///
 /// A private `use` in the crate root is visible to every module below it, so
 /// naming them here is what let the split leave the test file's body untouched -
-/// the tests still call `menu_playhead` and `parse_progress` unqualified,
+/// the tests still call `parse_progress` unqualified,
 /// exactly as they did when all three lived in this file.
 #[cfg(test)]
 use crate::app::{
-    args::parse_progress, frontend_stage::HeldFrame, menu_stage::menu_playhead, session::Session,
+    args::parse_progress, frontend_stage::HeldFrame, session::Session,
     session::menus::backdrop::backdrop_seed,
 };
 /// Same reasoning, for a library module `main` itself no longer names: the

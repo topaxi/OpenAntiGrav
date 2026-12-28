@@ -224,7 +224,7 @@ fn a_translucent_fill_blends_over_whatever_load_kept() {
 
 /// `ui.wesl`'s `to_clip`, reimplemented independently of `to_grid` so the
 /// round trip below cannot pass by sharing a mistake with it - the same
-/// arrangement `menu_stage.rs`'s own `overlay_rect` test uses.
+/// arrangement `Space::covering`'s own test uses.
 fn to_clip(space: Space, viewport: (f32, f32, f32, f32), grid: (f32, f32)) -> (f32, f32) {
     let scale = letterbox_in((viewport.2 as u32, viewport.3 as u32), space.display_aspect);
     (

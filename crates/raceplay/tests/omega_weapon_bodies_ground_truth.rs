@@ -118,6 +118,20 @@ fn the_glowing_bodies_load_with_their_own_programs() {
             "{name} draws generically"
         );
     }
+    // The core (10), the rays with the bloom disc (11) and the rings (12) of the `Data/Weapons2048`
+    // model. `Data/Weapons`' model has no core.
+    let missile = blast[5].as_ref().expect("the missile blast");
+    let programs: std::collections::BTreeSet<u32> =
+        oag_mesh_render::mesh_render::encode::rows(&missile.materials)
+            .iter()
+            .filter(|e| e.program[0] == Program::WeaponGlow.lane())
+            .map(|e| e.program[1] as u32)
+            .collect();
+    assert_eq!(
+        programs,
+        [10, 11, 12].into(),
+        "the missile blast's programs"
+    );
 }
 
 /// The Rocket's smoke and the Missile's ribbons load from Omega's own files, on the
@@ -258,4 +272,63 @@ fn check_hits_smoke_and_a_blast_throws_its_rays_late(race: &mut oag_raceplay::Ra
         after += 1;
     }
     assert!((28..=32).contains(&after), "the rays came {after} ticks in");
+}
+
+/// The Missile blast's nodes play the scale keys their file authors, and those are front-loaded,
+/// not a line from 1 to 18: the three glow meshes (`sphere`, `bloom`, `rays`) stand at `1.0` on the
+/// first key (frame 1), `3.04` a frame on, `6.53` at frame 4, `12.93` at 10, `15.0` at 15 and `18.0`
+/// at 60, and the `shockwave` mesh runs `0.0977`, `1.0` at frame 4 and `44.0` at 60
+/// (`docs/ghidra/functions/ps3-hdfury-eu/missile-explosion.md`, "Which node draws which material").
+/// A clock that read the keys at another rate, or a table that ignored them, moves every row.
+#[test]
+#[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
+fn the_missile_blast_scales_on_the_keys_its_file_authors() {
+    let Some(loaded) = loaded() else {
+        return;
+    };
+    let missile = loaded.bomb_blast_models.hd[5]
+        .as_ref()
+        .expect("the missile blast");
+    // The node a mesh object hangs under: the table slot its first vertex names, less one.
+    let node_of = |chunk: u32| -> usize {
+        let draw = (missile.draws.iter())
+            .chain(&missile.alpha_tested_draws)
+            .chain(&missile.transparent_draws)
+            .find(|draw| draw.chunk == Some(chunk))
+            .unwrap_or_else(|| panic!("no draw of mesh {chunk}"));
+        let vertex = missile.vertices[missile.indices[draw.range.start as usize] as usize];
+        (vertex.xform as usize)
+            .checked_sub(1)
+            .unwrap_or_else(|| panic!("mesh {chunk} hangs under no node"))
+    };
+    let nodes: Vec<usize> = (0..4).map(node_of).collect();
+    let scale_of = |frame: f32, mesh: usize| -> f32 {
+        let m = missile.sample_anim_nodes(frame / 60.0)[nodes[mesh]];
+        (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).sqrt()
+    };
+    // (frame, the glow meshes, the shockwave); frame 0 is before the first key, which holds.
+    let authored = [
+        (0.0, 1.0, 0.0977),
+        (1.0, 1.0, 0.0977),
+        (2.0, 3.043, 0.3985),
+        (4.0, 6.527, 1.0),
+        (10.0, 12.934, 5.607),
+        (15.0, 15.0, 9.446),
+        (60.0, 18.0, 44.0),
+        (90.0, 18.0, 44.0),
+    ];
+    for (frame, glow, shockwave) in authored {
+        for mesh in 0..3 {
+            let got = scale_of(frame, mesh);
+            assert!(
+                (got - glow).abs() < 0.01,
+                "mesh {mesh} at frame {frame}: {got}, authored {glow}"
+            );
+        }
+        let got = scale_of(frame, 3);
+        assert!(
+            (got - shockwave).abs() < 0.01,
+            "the shockwave at frame {frame}: {got}, authored {shockwave}"
+        );
+    }
 }

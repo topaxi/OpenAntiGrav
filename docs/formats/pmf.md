@@ -137,6 +137,21 @@ and "nine movies" below are one short.
 Reproduce with `just play <image> --screenshot out.png --dump-audio out.wav`,
 which reports the block count and size it measured.
 
+## Starting a film part way
+
+`Backdrop.PMF` cannot be entered at a picture of the caller's choosing through its header:
+its video descriptor gives an entry-point map of **0 entries** (the bytes where the offset
+would be are `0x000020fb`, the count at `+0x08` is zero). A decoder can only start at a key
+picture (H.264 IDR), and [`pmf::key_pictures`](../../crates/video/src/pmf.rs) finds them in
+the program stream: the backdrop holds five, at pictures 0, 51, 107, 164 and 223, each
+beginning the video payload of its pack (packs 0, 158, 326, 487 and 508 of 522). Measured on
+the EU disc and held by `movie_access_units_ground_truth`. `Intro.PMF` has 71, not all at the
+start of a payload.
+
+A port that lets its decoder go for a race therefore resumes the film at the key picture at or
+before the place kept and starts showing from there; decoding unseen up to the exact picture
+(as much as 63 pictures) is not done (`ports/psp/README.md`, "The menu film").
+
 ## What pins the layout down
 
 Three arithmetic checks, from opposite ends of the file, all of which a wrong

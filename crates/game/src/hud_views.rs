@@ -172,7 +172,7 @@ fn grid_of(
 ) -> (f32, f32, f32, f32) {
     let (left, top, width, height) = viewport;
     let [fit_x, fit_y] =
-        crate::render::letterbox_in((width as u32, height as u32), space.display_aspect);
+        oag_display::space::letterbox_in((width as u32, height as u32), space.display_aspect);
     // The whole-screen HUD's rectangle in pixels, and its pixels per grid unit.
     let (hud_w, hud_h) = (width * fit_x, height * fit_y);
     let per_x = hud_w / space.size.0;

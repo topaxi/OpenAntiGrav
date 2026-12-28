@@ -82,6 +82,9 @@ pub struct Frame {
     pub clear: Option<Draw>,
     /// The screen's own images: rules, corner marks, whatever it authors.
     pub marks: Vec<Draw>,
+    /// The looping film's picture for a caller that sets it on the frame rather than handing it
+    /// to each page builder: [`Self::backdrops`] takes it where it is handed no picture.
+    pub film: Option<super::Backdrop>,
     /// Where the footer began in a frame whose marks were taken away, so rows still end above
     /// it: a pause screen draws its own button hints there.
     pub floor: Option<f32>,
@@ -253,7 +256,8 @@ impl Frame {
     }
 
     /// This frame's own clear/marks layer, with the movie between its two
-    /// halves and anything covering the whole screen left out when
+    /// halves and anything covering the whole screen left out under a film that covers the
+    /// screen (it hides all of it, and drawing it costs fill rate), or when
     /// `race_behind` - a parked race's own picture, or [`super::MenuStage`]'s
     /// pause overlay over it.
     ///
@@ -310,8 +314,15 @@ impl Frame {
         let full_screen = [0.0, 0.0, space.size.0, space.size.1];
         let covers_screen =
             |mark: &Draw| matches!(mark, Draw::Sprite { rect, .. } if *rect == full_screen);
+        let video = video.or_else(|| {
+            (!race_behind)
+                .then(|| self.film.map(|film| super::Picture::from(film).draw()))
+                .flatten()
+        });
+        // A film is opaque, so what lies under one that covers the screen is never seen.
+        let hidden = matches!(&video, Some(Draw::Video { rect, .. }) if *rect == full_screen);
         let mut out: Vec<Draw> = Vec::new();
-        if !race_behind {
+        if !race_behind && !hidden {
             out.extend(self.clear.clone().or(skin_background));
             out.extend(
                 self.marks
@@ -572,6 +583,7 @@ pub fn read(
         settings: None,
         select_arrow,
         scroll_arrows,
+        film: None,
         music_list: None,
         heading_scales: Vec::new(),
     }

@@ -29,7 +29,7 @@ use oag_mesh_render::mesh_render::{
     ShadowReceiver, UNIFORMS_SIZE, build, draw_model, write_uniforms, write_uniforms_raw,
 };
 
-use crate::render::letterbox_in;
+use oag_display::space::letterbox_in;
 
 pub mod craft_frame;
 pub mod hull_shine;

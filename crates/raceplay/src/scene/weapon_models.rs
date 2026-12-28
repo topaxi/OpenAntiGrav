@@ -607,9 +607,9 @@ impl super::Scene {
         written
     }
 
-    /// Writes each live HD Missile explosion: its placement, and the one clock
-    /// its keyed nodes (`sphere` and `bloom` scale 1 to 18 over a second) and
-    /// its three materials' `UV_offset`/`Shockwave_scalar` all run on, the
+    /// Writes each live HD Missile explosion: its placement, and the one clock its keyed
+    /// nodes (`sphere`, `bloom` and `rays` scale 1 to 18, most of it in the first quarter
+    /// second) and its three materials' `UV_offset`/`Shockwave_scalar` all run on, the
     /// blast's age.
     fn write_hd_missile_blasts(
         &self,

@@ -52,6 +52,8 @@ pub struct RaceView {
     pub(super) correction: [Vec3; MAX_SHIPS],
     /// Whether a correction glides or is drawn where it lands.
     pub(super) correction_smoothing: bool,
+    /// Whether the glide covers the AI's craft too, for a copy that takes the server's state.
+    pub(super) correction_every_craft: bool,
     /// Each craft's drawn-hull shake, made on its first drawn tick; see [`super::hull_shake`].
     pub(super) hull_shake: [Option<super::hull_shake::Shake>; MAX_SHIPS],
     /// The title's shake law, `None` for a title without one.

@@ -282,12 +282,12 @@ OAG_RACE_START = { text = "START", human = false }
 # title a `titles_available` row offers.
 OAG_RACE_NO_DRIVER = { text = "NO OPPONENTS: NO DRIVER FOR THIS CLASS", human = false }
 OAG_RACE_SOL_CLASS = { text = "SOL NEEDS SPEED CLASS A", human = true }
-OAG_LOCK_POINTS = { text = "EARN %d POINTS IN %s", human = false }
-OAG_LOCK_GOLDS = { text = "WIN %d GOLD MEDALS", human = false }
-OAG_LOCK_TOURNAMENT = { text = "WIN A MEDAL IN THE %s TOURNAMENT AT %s", human = false }
-OAG_LOCK_BRONZE = { text = "WIN BRONZE ON %s", human = false }
-OAG_LOCK_SILVER = { text = "WIN SILVER ON %s", human = false }
-OAG_LOCK_GOLD = { text = "WIN GOLD ON %s", human = false }
+OAG_LOCK_POINTS = { text = "EARN %d POINTS IN %s", human = true }
+OAG_LOCK_GOLDS = { text = "WIN %d GOLD MEDALS", human = true }
+OAG_LOCK_TOURNAMENT = { text = "WIN A MEDAL IN THE %s TOURNAMENT AT %s", human = true }
+OAG_LOCK_BRONZE = { text = "WIN A MEDAL ON %s", human = true }
+OAG_LOCK_SILVER = { text = "WIN SILVER ON %s", human = true }
+OAG_LOCK_GOLD = { text = "WIN GOLD ON %s", human = true }
 OAG_CUSTOM_TRACKS = { text = "CUSTOM", human = false }
 OAG_CUSTOM_TRACKS_CHECKING = { text = "still checking this file", human = false }
 OAG_REMIX_CHECKING_DISC = { text = "checking the disc", human = false }
@@ -360,6 +360,7 @@ OAG_GRAPHICS_MINIMUM_RESOLUTION = { text = "MINIMUM RESOLUTION", human = false }
 OAG_GRAPHICS_RECONSTRUCTION = { text = "RECONSTRUCTION", human = false }
 OAG_GRAPHICS_UPSCALER_SHARPNESS = { text = "UPSCALER SHARPNESS", human = false }
 OAG_GRAPHICS_MSAA = { text = "MSAA", human = false }
+OAG_GRAPHICS_MOD_SHADERS = { text = "MOD SHADERS", human = false }
 OAG_GRAPHICS_MOTION_BLUR = { text = "MOTION BLUR", human = false }
 OAG_GRAPHICS_MOTION_BLUR_RESOLUTION = { text = "BLUR RESOLUTION", human = false }
 OAG_GRAPHICS_SHADOWS = { text = "SHADOWS", human = false }

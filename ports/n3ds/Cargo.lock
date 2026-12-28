@@ -1937,6 +1937,7 @@ dependencies = [
  "libc",
  "n3ds-drive",
  "n3ds-scenario",
+ "n3ds-sys",
  "oag-ai",
  "oag-assets",
  "oag-audio",
@@ -2066,6 +2067,14 @@ dependencies = [
  "oag-race",
  "oag-tables",
  "oag-weapons",
+]
+
+[[package]]
+name = "n3ds-sys"
+version = "0.0.0"
+dependencies = [
+ "cc",
+ "libc",
 ]
 
 [[package]]

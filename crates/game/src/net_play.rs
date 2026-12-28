@@ -655,10 +655,11 @@ impl NetPlay {
         self.log_second(race);
         if self.over().is_some() && !self.board_printed.replace(true) {
             print_board(race);
-            // A mixed room's hashes are of this copy, so no other machine's compare to them.
+            // A client that took the server's states hashes its own copy, so no other
+            // machine's recording compares to it.
             self.fingerprint.set(
                 race.recorded()
-                    .filter(|_| !self.mixed())
+                    .filter(|_| !self.client.borrow().follows())
                     .map(|run| run.fingerprint()),
             );
             if let Some(fingerprint) = self.fingerprint.get() {

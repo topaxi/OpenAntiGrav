@@ -40,6 +40,8 @@ mod load_trace;
 mod locked_circuits;
 mod mod_fallback_switch;
 mod mod_list;
+#[cfg(unix)]
+mod mod_shaders;
 mod music;
 mod own_circuit;
 mod page_back;
