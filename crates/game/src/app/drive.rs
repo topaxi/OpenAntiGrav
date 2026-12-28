@@ -991,7 +991,9 @@ fn resolved(session: &Session) -> Option<Resolved> {
     };
     // A 2048 campaign event's load takes its mode from the event and leaves the run's
     // options on the RACE page's: a race on screen says what it runs.
+    // While that load is read the mode is not known, and the log names none.
     let mode = race.map_or(options.mode, |race| race.core.sim.world.mode());
+    let unknown = matches!(session.stack.top(), Stage::Loading(stage) if stage.from_event);
     Some(Resolved {
         mods: race.map_or_else(Vec::new, |race| {
             race.core
@@ -1031,7 +1033,11 @@ fn resolved(session: &Session) -> Option<Resolved> {
             .iter()
             .map(|pick| pick.team.clone())
             .collect(),
-        mode: mode.name().to_string(),
+        mode: if unknown {
+            String::new()
+        } else {
+            mode.name().to_string()
+        },
         target: race
             .filter(|_| mode == oag_race::Mode::Eliminator)
             .map(|race| race.core.sim.eliminator_target()),

@@ -148,7 +148,9 @@ pub struct Resolved {
     /// The teams of the people seated after the first, in seat order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub seat_teams: Vec<String>,
-    /// The mode, as the menus name it (`time_trial`).
+    /// The mode, as the menus name it (`time_trial`). Absent while a campaign event
+    /// loads, which names its own.
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub mode: String,
     /// The simulation mods the race runs (`oag_raceplay::extensions`), on `stage=race`.
     #[serde(skip_serializing_if = "Vec::is_empty")]

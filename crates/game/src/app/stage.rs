@@ -139,6 +139,8 @@ pub(crate) struct RaceLoadingArgs<'a> {
     pub(crate) backdrop: loading::LoadBackdrop,
     /// What the race is, for the title's tip rules.
     pub(crate) tip: Option<loading::TipRace>,
+    /// [`LoadingStage::from_event`].
+    pub(crate) from_event: bool,
 }
 
 impl Stage {
@@ -249,6 +251,7 @@ impl Stage {
             shell: Some(shell),
             media,
             race: None,
+            from_event: false,
             build: None,
             built_race: None,
             music: None,
@@ -290,6 +293,7 @@ impl Stage {
             track,
             backdrop,
             tip,
+            from_event,
         } = args;
         // The mode icon's clip, where the title maps one for this mode: the
         // renderer's planes are sized from its header, and the clip itself is
@@ -353,6 +357,7 @@ impl Stage {
             shell: None,
             media: None,
             race: Some(worker),
+            from_event,
             build: None,
             built_race: None,
             music,

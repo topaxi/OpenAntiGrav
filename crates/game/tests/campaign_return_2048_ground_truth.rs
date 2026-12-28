@@ -234,6 +234,8 @@ fn the_state_log_names_the_mode_of_the_event_raced() {
         &format!(
             "{TO_MAP}
              press cross; until event_card=0 within 600; press cross
+             until stage=loading
+             expect race.mode!=time_trial
              until stage=race within 6000
              expect race.mode=single_race"
         ),
