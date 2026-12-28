@@ -372,6 +372,16 @@ a late one.
 `race/src/pace.rs` decides how many race steps a picture takes. After a change to it:
 `rustc --edition 2024 --test -A dead_code race/src/pace.rs -o target/pace && target/pace`.
 
+### Alpha tests
+
+A cutout asks for its file's own reference, 0 for Pure's speed pads. Under "greater than 0"
+PPSSPP's software renderer drew each of Sol 2's pads as a whole quad, clear texels included;
+under "greater than 1" it drew the pad's authored shape, as the desktop does (12_Sol_2, tick
+1800). So the test's reference is never below 1. Why the clear texels pass at 0 is not
+established, and no real PSP has been checked.
+
+The pads' pale blue on the desktop is the bloom pass, which the PSP does not have.
+
 ### Sine and cosine
 
 The PSP has no double, and `libm`'s `sinf`, `cosf` and `sincosf` work in them. The race build

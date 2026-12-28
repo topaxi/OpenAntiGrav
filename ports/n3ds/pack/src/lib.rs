@@ -85,6 +85,16 @@ pub struct Material {
     pub glow: f32,
 }
 
+impl Material {
+    /// The reference the PSP's alpha test takes, with the test off where [`Self::alpha_ref`]
+    /// is 0. At least 1: a test for "greater than 0" was seen to keep fully clear texels
+    /// (`ports/psp/README.md`, "Alpha tests").
+    #[must_use]
+    pub fn ge_alpha_ref(&self) -> i32 {
+        ((self.alpha_ref * 255.0) as i32).max(1)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PathPoint {
     pub position: [f32; 3],
@@ -561,4 +571,21 @@ pub fn write(pack: &Pack<'_>) -> Vec<u8> {
         out.extend_from_slice(bytes);
     }
     out
+}
+
+#[cfg(test)]
+mod material_tests {
+    use super::*;
+
+    #[test]
+    fn a_test_for_any_alpha_at_all_still_drops_a_clear_texel_on_the_ge() {
+        let material = |alpha_ref| Material {
+            surface: Surface::Other,
+            blend: Blend::Opaque,
+            alpha_ref,
+            glow: 0.0,
+        };
+        assert_eq!(material(0.5 / 255.0).ge_alpha_ref(), 1);
+        assert_eq!(material(127.5 / 255.0).ge_alpha_ref(), 127);
+    }
 }
