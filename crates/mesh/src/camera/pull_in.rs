@@ -14,6 +14,9 @@ const PAST_THE_EYE: f32 = 3.0;
 /// How much of the way to its distance the eye goes each frame of the original's 60 Hz.
 const EASE: f32 = 0.5;
 
+/// The distance the cockpit view leaves, from which the next external view eases out.
+const LEFT_BY_THE_COCKPIT: f32 = 2.5;
+
 /// Below this distance the eye is raised in the world.
 const RAISED_BELOW: f32 = 7.5;
 
@@ -72,6 +75,14 @@ impl PullIn {
     pub fn settled(craft: Vec3, eye: Vec3) -> Self {
         Self {
             distance: (eye - craft).length(),
+        }
+    }
+
+    /// An eye coming out of the cockpit, which leaves the distance close to the craft.
+    #[must_use]
+    pub fn from_cockpit() -> Self {
+        Self {
+            distance: LEFT_BY_THE_COCKPIT,
         }
     }
 

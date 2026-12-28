@@ -1119,10 +1119,11 @@ impl std::fmt::Display for CameraView {
 
 /// Whose camera the FAR and INTERNAL views fly. `[graphics] chase_camera`.
 ///
-/// The two differ in the far rig's lift over a loop or a steep bank and its pull towards a wall
-/// the craft hits, and in the cockpit's tilt and aim
-/// (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The far block's lift follows the world
-/// height of the craft's up axis" and "The tilt is applied twice, and the look-around offset").
+/// The two differ in the far rig's lift over a loop or a steep bank, in either external view's
+/// pull towards a wall and its easing out after the cockpit, and in which way the cockpit rolls
+/// in a barrel roll (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The far block's lift
+/// follows the world height of the craft's up axis", "The pull-in" and "The tilt is applied
+/// twice, and the look-around offset").
 /// Render-only, like [`CameraView`]. A title whose original
 /// does not sink the eye there is flown [`Self::OpenAntiGrav`] whatever is stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -1140,7 +1141,7 @@ impl ChaseCamera {
     /// Both, in the order the menu row lists them.
     pub const ALL: [Self; 2] = [Self::OpenAntiGrav, Self::Original];
 
-    /// The law `view` is flown with: the original's lift is the far block's alone, so
+    /// The lift `view` is flown with: the original's is the far block's alone, so
     /// every other view takes ours.
     #[must_use]
     pub fn for_view(self, view: CameraView) -> Self {

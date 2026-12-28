@@ -634,7 +634,7 @@ impl RaceView {
                     target,
                     pushed,
                     &params,
-                    camera,
+                    (camera == oag_display::display::ChaseCamera::Original).then_some(camera),
                     core,
                     step,
                 );

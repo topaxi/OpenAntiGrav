@@ -8,6 +8,10 @@ use oag_gameplay::cage::CageTrack;
 
 /// The grid fixture on a straight with a cage, every craft past one side of it, two windows.
 fn race_past_the_cage(camera: ChaseCamera) -> Race {
+    race_past_the_cage_in(CameraView::Far, camera)
+}
+
+fn race_past_the_cage_in(view: CameraView, camera: ChaseCamera) -> Race {
     let mut ai = straight_track();
     for point in &mut ai.paths[0].points {
         point.cage = [40; 8];
@@ -15,7 +19,7 @@ fn race_past_the_cage(camera: ChaseCamera) -> Race {
     let mut race = race_with_a_grid();
     let cage = CageTrack::new(&ai, true).expect("a cage");
     race.core.sim.spline = std::sync::Arc::new(Spline::from_track(&ai).with_cage(Some(cage)));
-    race.set_camera_view(CameraView::Far);
+    race.set_camera_view(view);
     race.set_chase_camera(camera);
     for ship in &mut race.core.sim.world.ships {
         ship.physics.body.position.z = 25.0;
@@ -134,5 +138,95 @@ fn the_pull_in_is_even_between_two_ticks() {
     assert!(stride.length() > 1e-3, "nothing moved: {eyes:?}");
     for pair in eyes.windows(2) {
         assert!((pair[1] - pair[0] - stride).length() < 1e-3, "{eyes:?}");
+    }
+}
+
+/// CLOSE answers a wall push under `ORIGINAL` too, and keeps our own lift on the craft's up: a
+/// banked craft's eye does not sink as the FAR view's does.
+#[test]
+fn the_original_close_view_pulls_in_and_keeps_our_lift() {
+    let run = |camera: ChaseCamera, forget: bool| {
+        let mut race = race_past_the_cage_in(CameraView::Close, camera);
+        race.tick(&PlayerInputs::none());
+        if !forget {
+            race.core.sim.world.tick -= 1;
+            race.note_cage_push(0, Vec3::new(0.4, 0.3, 0.8));
+            race.core.sim.world.tick += 1;
+        }
+        race.view.advance_chase_camera(&race.core);
+        race.view.view(&race.core)
+    };
+    let ours = run(ChaseCamera::OpenAntiGrav, false);
+    assert_eq!(ours, run(ChaseCamera::OpenAntiGrav, true));
+    assert_ne!(
+        run(ChaseCamera::Original, false),
+        run(ChaseCamera::Original, true),
+        "the push must pull the close eye"
+    );
+
+    let banked = |camera: ChaseCamera| {
+        let mut race = race_with_a_grid();
+        // Past 7.5 units the pull-in raises nothing, as on the shipped rigs.
+        race.view.rig.rigs.close.pos_length *= 4.0;
+        // Close is the default view: leaving it is what makes the change above take.
+        race.set_camera_view(CameraView::Far);
+        race.set_camera_view(CameraView::Close);
+        race.set_chase_camera(camera);
+        for ship in &mut race.core.sim.world.ships {
+            ship.physics.body.orientation = oag_core::math::Quat::from_rotation_z(2.0);
+        }
+        race.tick(&PlayerInputs::none());
+        race.view.view(&race.core).inverse().w_axis.truncate()
+    };
+    let gap = (banked(ChaseCamera::Original) - banked(ChaseCamera::OpenAntiGrav)).length();
+    assert!(gap < 0.1, "the close eye sank by {gap}");
+}
+
+/// Out of the cockpit `ORIGINAL` opens an external view 2.5 units from the craft and eases out;
+/// our own camera opens where it would have without the cockpit.
+#[test]
+fn the_original_camera_opens_close_to_the_craft_after_the_cockpit() {
+    for view in [CameraView::Close, CameraView::Far] {
+        let run = |camera: ChaseCamera, through_cockpit: bool| {
+            let mut race = race_with_a_grid();
+            race.set_chase_camera(camera);
+            if through_cockpit {
+                race.set_camera_view(CameraView::Internal);
+                race.tick(&PlayerInputs::none());
+                race.set_camera_view(view);
+            } else {
+                race.set_camera_view(view);
+                race.tick(&PlayerInputs::none());
+            }
+            let mut distances = Vec::new();
+            let mut views = Vec::new();
+            for _ in 0..20 {
+                race.tick(&PlayerInputs::none());
+                let picture = race.view.view(&race.core);
+                let craft = race.core.ship().physics.body.position;
+                distances.push((picture.inverse().w_axis.truncate() - craft).length());
+                views.push(picture);
+            }
+            (distances, views)
+        };
+        let (original, _) = run(ChaseCamera::Original, true);
+        let (settled, _) = run(ChaseCamera::Original, false);
+        assert!(
+            original[0] < settled[0] - 0.3,
+            "{view:?}: {} against {}",
+            original[0],
+            settled[0]
+        );
+        assert!(
+            original.windows(2).all(|pair| pair[1] > pair[0] - 1e-3),
+            "{view:?} eases out: {original:?}"
+        );
+        assert!((original[19] - settled[19]).abs() < 0.1, "{view:?}");
+        let ours = run(ChaseCamera::OpenAntiGrav, true).0;
+        let never = run(ChaseCamera::OpenAntiGrav, false).0;
+        assert!(
+            (ours[0] - never[0]).abs() < 0.2,
+            "{view:?}: {ours:?} {never:?}"
+        );
     }
 }

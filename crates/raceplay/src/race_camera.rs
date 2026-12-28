@@ -222,6 +222,9 @@ impl RaceCamera {
     /// Flies the far views on `camera`'s rig, already passed through
     /// [`ChaseCamera::flown`](oag_display::display::ChaseCamera::flown).
     pub fn set_chase_camera(&mut self, camera: ChaseCamera) {
+        if camera != self.chase_camera {
+            self.chase.release_pull();
+        }
         self.chase_camera = camera;
     }
 
@@ -232,10 +235,22 @@ impl RaceCamera {
         if view == self.view {
             return false;
         }
+        let out_of_the_cockpit = self.view == CameraView::Internal;
         self.view = view;
         self.params = block_for(view, self.rigs);
         self.snap(target);
+        // The original leaves its distance close behind the cockpit and eases out from it.
+        if let Some(lift) = self.original_lift().filter(|_| out_of_the_cockpit) {
+            self.chase.open_from_cockpit(lift);
+        }
         true
+    }
+
+    /// The lift the view's eye is flown with where the original's pull-in runs: an external
+    /// view under [`ChaseCamera::Original`] (`camera.md`, "The pull-in").
+    fn original_lift(&self) -> Option<ChaseCamera> {
+        (self.chase_camera == ChaseCamera::Original && self.view != CameraView::Internal)
+            .then(|| self.chase_camera.for_view(self.view))
     }
 
     /// Seats the chase eye behind `target`, as a race start and a respawn do.
@@ -250,13 +265,13 @@ impl RaceCamera {
         self.bob.advance(core, slot, target);
         let jumps = core.sim.jumps[slot];
         if std::mem::replace(&mut self.jumps, jumps) == jumps {
-            let camera = self.chase_camera.for_view(self.view);
+            let lift = self.original_lift();
             step_chase(
                 &mut self.chase,
                 target,
                 pushed,
                 &self.params,
-                camera,
+                lift,
                 core,
                 dt,
             );
@@ -421,20 +436,20 @@ impl RaceCamera {
     }
 }
 
-/// One tick of a chase eye under `camera`: ours, or the original's with its pull-in off the
-/// track's cage.
+/// One tick of a chase eye: ours, or with `original_lift` the original's, lifted so, with its
+/// pull-in off the track's cage.
 pub(crate) fn step_chase(
     chase: &mut Chase,
     target: Target,
     pushed: Vec3,
     params: &ChaseParams,
-    camera: ChaseCamera,
+    original_lift: Option<ChaseCamera>,
     core: &SimRace,
     dt: f32,
 ) {
-    match camera {
-        ChaseCamera::OpenAntiGrav => chase.advance(target, params, dt),
-        ChaseCamera::Original => chase.advance_original(target, pushed, params, dt, |sweep| {
+    match original_lift {
+        None => chase.advance(target, params, dt),
+        Some(lift) => chase.advance_original(target, pushed, params, dt, lift, |sweep| {
             core.sim.spline.cage()?.outside(sweep.to)
         }),
     }

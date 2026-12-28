@@ -728,8 +728,8 @@ fn the_blur_is_given_the_boost_kicks_own_screen_motion() {
     }
 }
 
-/// `ORIGINAL` moves the FAR view of a craft whose up is off world up, for the player and for a
-/// second split-screen seat, and leaves CLOSE alone.
+/// `ORIGINAL` lifts the FAR view of a craft whose up is off world up, for the player and for a
+/// second split-screen seat, and leaves CLOSE's lift alone.
 #[test]
 fn the_original_chase_camera_moves_only_the_far_view_of_a_banked_craft() {
     use oag_display::display::{CameraView, ChaseCamera};

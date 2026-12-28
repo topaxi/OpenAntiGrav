@@ -379,8 +379,22 @@ fn the_original_chase_camera_follows_the_originals_far_eye_through_a_loop() {
         };
         last = frame;
         let met = |sweep: &Sweep| cage.outside(sweep.to);
-        camera.advance_original(target, pushed, &params, frame.dt, met);
-        unpushed.advance_original(target, Vec3::ZERO, &params, frame.dt, met);
+        camera.advance_original(
+            target,
+            pushed,
+            &params,
+            frame.dt,
+            ChaseCamera::Original,
+            met,
+        );
+        unpushed.advance_original(
+            target,
+            Vec3::ZERO,
+            &params,
+            frame.dt,
+            ChaseCamera::Original,
+            met,
+        );
         inverted += usize::from(target.up.y < -0.3);
         let original = eye_of(frame);
         worst_default = worst_default.max((camera.eye(target, &params) - original).length());

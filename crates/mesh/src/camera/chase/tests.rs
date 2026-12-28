@@ -357,14 +357,28 @@ fn a_cage_push_moves_the_originals_eye_along_and_leaves_its_aim_behind() {
     };
     let at = |camera: &Chase, target| camera.eye_with(target, &params(), ChaseCamera::Original);
     let mut camera = Chase::snapped(before, &params());
-    camera.advance_original(before, Vec3::ZERO, &params(), 1.0 / 60.0, |_| None);
+    camera.advance_original(
+        before,
+        Vec3::ZERO,
+        &params(),
+        1.0 / 60.0,
+        ChaseCamera::Original,
+        |_| None,
+    );
     let (rest, settled) = (
         camera.view_with(before, &params(), ChaseCamera::Original),
         at(&camera, before),
     );
     assert!((settled - camera.rig_eye(before, &params(), ChaseCamera::Original)).length() < 1e-5);
 
-    camera.advance_original(after, pushed, &params(), 1.0 / 60.0, |_| None);
+    camera.advance_original(
+        after,
+        pushed,
+        &params(),
+        1.0 / 60.0,
+        ChaseCamera::Original,
+        |_| None,
+    );
     let view = camera.view_with(after, &params(), ChaseCamera::Original);
     assert!((view.inverse().z_axis - rest.inverse().z_axis).length() < 1e-5);
     let eye = at(&camera, after);
@@ -383,20 +397,34 @@ fn a_cage_push_moves_the_originals_eye_along_and_leaves_its_aim_behind() {
 fn a_boundary_behind_the_craft_pulls_the_originals_eye_in() {
     let craft = target();
     let mut camera = Chase::snapped(craft, &params());
-    camera.advance_original(craft, Vec3::ZERO, &params(), 1.0 / 60.0, |_| None);
+    camera.advance_original(
+        craft,
+        Vec3::ZERO,
+        &params(),
+        1.0 / 60.0,
+        ChaseCamera::Original,
+        |_| None,
+    );
     let distance = |camera: &Chase| {
         let eye = camera.eye_with(craft, &params(), ChaseCamera::Original);
         // Without the lift of an eye nearer than 7.5.
         Vec3::new(eye.x, 0.0, eye.z).length()
     };
     let before = distance(&camera);
-    camera.advance_original(craft, Vec3::ZERO, &params(), 1.0 / 60.0, |sweep| {
-        assert!(sweep.to.x < -8.0, "the sweep passes the eye: {sweep:?}");
-        Some((
-            sweep.from + (sweep.to - sweep.from).normalize() * 4.0,
-            Vec3::X,
-        ))
-    });
+    camera.advance_original(
+        craft,
+        Vec3::ZERO,
+        &params(),
+        1.0 / 60.0,
+        ChaseCamera::Original,
+        |sweep| {
+            assert!(sweep.to.x < -8.0, "the sweep passes the eye: {sweep:?}");
+            Some((
+                sweep.from + (sweep.to - sweep.from).normalize() * 4.0,
+                Vec3::X,
+            ))
+        },
+    );
     assert!(
         distance(&camera) < before * 0.8,
         "{before} to {}",
