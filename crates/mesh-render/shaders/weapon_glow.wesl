@@ -98,7 +98,30 @@ fn weapon_glow(entry: u32, in: VertexOutput, n: vec3<f32>, to_eye: vec3<f32>) ->
             let c = glow_tap(uv + vec2<f32>(0.15 * noise + 0.1 * clock)).rgb;
             return vec4<f32>(c * in.colour.rgb, in.sun_mask * (c.x + c.y + c.z));
         }
-        // Its halo: c = tex(2 u + 0.1 U, v + 0.14 U + 0.1 tex(u, v + 0.4 U).a)
+        // The Missile explosion's core, `U` = `UV_offset`: c = tex(u, v + 0.5 U), the scroll its
+        // vertex program's;  (2 c.rgb VertexColour1.rgb, 4 c.a VertexColour1.a)
+        case 10: {
+            let core = glow_tap(vec2<f32>(uv.x, uv.y + 0.5 * clock));
+            return vec4<f32>(2.0 * core.rgb * in.colour.rgb, 4.0 * core.a * in.sun_mask);
+        }
+        // Its rays and bloom disc: t = tex(u, U);  f = sat(0.9 - 0.9 rim^5)^5;  (2 t.rgb f, t.a)
+        case 11: {
+            let ray = glow_tap(vec2<f32>(uv.x, clock));
+            let f = fifth(clamp(0.9 - 0.9 * fifth(rim), 0.0, 1.0));
+            return vec4<f32>(2.0 * ray.rgb * f, ray.a);
+        }
+        // Its rings, `S` = `Shockwave_scalar`:
+        //     m = tex(u, 4 v + 0.04 S).a;  d = 0.45 S - v - 0.05 m
+        //     (tex(u + m, d).rgb VertexColour1.rgb, sum(tex(d, d).rgb) VertexColour2.a (1 - S))
+        case 12: {
+            let m = glow_noise(vec2<f32>(uv.x, 4.0 * uv.y + 0.04 * clock));
+            let d = 0.45 * clock - uv.y - 0.05 * m;
+            let diagonal = glow_tap(vec2<f32>(d, d)).rgb;
+            let c = glow_tap(vec2<f32>(uv.x + m, d)).rgb;
+            let a = in.sun_mask * (diagonal.x + diagonal.y + diagonal.z) * (1.0 - clock);
+            return vec4<f32>(c * in.colour.rgb, a);
+        }
+        // The Plasma explosion's halo: c = tex(2 u + 0.1 U, v + 0.14 U + 0.1 tex(u, v + 0.4 U).a)
         //     (c VertexColour1.rgb VertexColour1.a, 0.33333 sum(c))
         default: {
             let noise = glow_noise(vec2<f32>(uv.x, uv.y + 0.4 * clock));

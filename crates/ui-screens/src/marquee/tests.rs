@@ -209,22 +209,29 @@ fn an_unfocused_overflowing_row_is_still_clipped_though_not_scrolled() {
         before, after,
         "RENDERER's value still has to stop overflowing"
     );
+    // At rest it shows its end, clipped from the column's start, as the scrolled row ends.
+    let [(index, left, right)] = clip[..] else {
+        panic!("one clip, for the value: {clip:?}");
+    };
+    let Draw::Text {
+        x,
+        text,
+        scale,
+        align,
+        ..
+    } = &after[index]
+    else {
+        panic!("the clip names the value");
+    };
+    assert_eq!(*align, Align::Left);
+    assert_eq!(text, long, "whole, so the cut edge has something to fade");
     assert!(
-        clip.is_empty(),
-        "nothing is scrolling, so there is nothing to clip in the renderer"
+        (x + measure(text) * scale - right).abs() < 1e-3,
+        "ends at the column"
     );
-    let start = after
-        .iter()
-        .filter_map(|draw| match draw {
-            Draw::Text { x, text, scale, .. } if long.ends_with(text.as_str()) => {
-                Some(x - measure(text) * scale)
-            }
-            _ => None,
-        })
-        .next()
-        .expect("the shortened RENDERER value is still on screen somewhere");
+    assert!(*x < left, "and starts before it");
     let room = room_start(&after, &skin(), "RENDERER");
-    assert!(start >= room - 0.01, "{start} runs into the label's {room}");
+    assert!(left >= room - 1e-3, "{left} {room}");
 }
 
 /// [`Timer`] starts at zero and only resets when the identity it is

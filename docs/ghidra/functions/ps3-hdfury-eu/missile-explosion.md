@@ -452,8 +452,53 @@ number of batches and would have read 256.
 - `U` (`UV_offset`) and `S` (`Shockwave_scalar`) are the same four bytes,
   the `MeshImporter` node's time, which `Update` sets to `p` every frame
   (section 1; `MissileExplosion_Construct` binds both by pointer).
-- Node scales: the `Anim Transform` keys, `sphere`/`bloom`/`rays` 1 to 18 over
-  60 frames, `shockwave` pre-scaled `0.0977` to 44 ([plasma.md](plasma.md)).
+- Node scales: the `Anim Transform` keys ([plasma.md](plasma.md)), **front-loaded, not
+  a line** (next section).
+
+### The scale keys: most of the growth is in the first quarter second
+
+Read 2026-12-27 off the file with a throwaway dump (`seconds_per_key` `1/60`, frames are
+60 Hz, the scale a signed 8.8 fixed point): Omega's `Data/Weapons2048/HD_missile_explosion.vex`
+(byte-identical to 2048's own copy), confidence 90 for the keys, which are data.
+
+| Frame (age, s) | `sphere`, `bloom`, `rays` | `shockwave` |
+| ---: | ---: | ---: |
+| 0 (before the first key, held) | 1.00 | 0.098 |
+| 1 (0.017) | 1.00 | 0.098 |
+| 2 (0.033) | 3.04 | 0.398 (blend) |
+| 3 (0.050) | 4.88 | |
+| 4 (0.067) | 6.53 | 1.00 |
+| 5 (0.083) | 7.99 | |
+| 10 (0.167) | 12.93 | 5.61 (blend) |
+| 15 (0.25) | 15.00 | 9.45 (blend) |
+| 30 (0.5) | 17.22 (blend) | 20.96 (blend) |
+| 60 (1.0) | 18.00 | 44.00 |
+
+The three glow meshes author 25 keys (frames 1 to 15, then 17, 20, 23, 26, 29, 33, 37, 43, 49
+and 60): a burst at 72 % of its final scale by 0.167 s and 83 % by a quarter second, the rest
+creeping to 18. The earlier "1 to 18 over 60 frames" read as a line and is not one.
+
+**What the scale multiplies** (Omega's `.rcsmodel`, the mesh objects' bounding spheres in
+their own space, `oag_rcs::rcsmodel::psp2::nodes::MeshObject::sphere`): `sphere` 0.98,
+`bloom` 2.26, `rays` 6.45, `shockwave` 2.05. So at the first key the core is a ball a metre in
+radius, 3 m a tick later, 6.4 m at 0.067 s, 12.7 m at 0.167 s and 17.7 m at the end; `bloom`
+ends at 41 m, `rays` at 116 m (the "radius 6.4 -> 116 m" of [plasma.md](plasma.md) is the rays
+mesh, not the core) and `shockwave` at 90 m. Confidence 90 for the keys and the radii (both
+data), 70 for the picture they make (not yet drawn against the original's frames).
+
+**The bind pose is the end of the animation, not the start.** The container's bind matrices
+(read off the file, `+0x28` on the PS4 layout) put `sphere`, `bloom` and `rays` at scale `18.0`
+and `shockwave` at `300.0` (its keys end at 44). A build that bakes by bind and plays no keys
+draws the blast frozen at its largest from the first tick: a 17.7 m core, a 41 m bloom shell and
+a 614 m ring. Omega's loader did exactly that for every weapon `.rcsmodel` (it passed no motion
+to `psp2::build`) until the model was built on its `.vex`'s keys when the file authors any
+(`oag_raceplay::load::weapon_models::load`). The same freeze held the HD Bomb's `core1`,
+`shell1` and `shell2` and the 2048 Bomb's `joint1` and `Mine02a`/`Mine02b` at their export pose.
+`oag_raceplay`'s `omega_weapon_bodies_ground_truth::the_missile_blast_scales_on_the_keys_its_file_authors`
+samples the model's node table at the authored frames, and fails on a model built on its bind.
+**HD's own PS3 file**: only the end keys (1 and 18, 0.0977 and 44) were read before; whether its
+25 keys are these is **checked, applies, not read** (the file is big-endian; the dump reads
+little-endian). HD's loader plays the `.vex` and never had the freeze.
 
 ## 4. The bloom boost: a blast raises `Bloom adaption boost` to 6 and lets it back
 

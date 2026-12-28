@@ -29,6 +29,7 @@
 
 use std::sync::Arc;
 
+mod accessors;
 mod admit;
 pub use admit::{admit, sources_for_race};
 mod channel;
@@ -97,6 +98,9 @@ pub enum Scope {
     /// Every race of the mod's titles: a rules module.
     #[default]
     Rules,
+    /// [`Self::Track`] with `simulation = false`: a picture-only module, which may send
+    /// picture commands alone and does not make the race MODDED.
+    Picture(Option<std::path::PathBuf>),
     /// Only a race of this track file (`[extension.track]`); `None` is a track the
     /// composition root could not place on disk (a mod that is not a folder), which no
     /// race matches.
@@ -107,7 +111,7 @@ impl Scope {
     /// Whether a race of `foreign_track` (the track file it was asked to race, if any)
     /// runs it.
     fn runs_on(&self, foreign_track: Option<&std::path::Path>) -> bool {
-        let Self::Track(track) = self else {
+        let (Self::Track(track) | Self::Picture(track)) = self else {
             return true;
         };
         let (Some(track), Some(raced)) = (track, foreign_track) else {
@@ -348,8 +352,11 @@ pub struct Prepared {
     /// Whether a track module is among them: the load then builds the host title's
     /// rain for it ([`Self::has_track_module`]).
     track_module: bool,
-    /// Each module as a replay names it, in module order.
+    /// Each simulation module as a replay names it, in module order.
     uses: Vec<oag_replay::header::ModUse>,
+    /// How many of `modules`, from the last, are picture-only.
+    #[cfg(feature = "extensions")]
+    pictures: usize,
     /// The track as the modules read it.
     #[cfg(feature = "extensions")]
     region: track::Region,
@@ -460,7 +467,12 @@ pub fn prepare(
             }
         };
         let mut sorted = sources;
-        sorted.sort_by(|a, b| a.mod_id.cmp(&b.mod_id));
+        // Picture-only modules last, so that one present moves no simulation module's place.
+        sorted.sort_by(|a, b| {
+            (matches!(a.scope, Scope::Picture(_)), &a.mod_id)
+                .cmp(&(matches!(b.scope, Scope::Picture(_)), &b.mod_id))
+        });
+        let mut pictures = 0;
         let mut modules = Vec::new();
         let mut strings = Vec::new();
         let mut pickups = Vec::new();
@@ -474,16 +486,25 @@ pub fn prepare(
         let mut uses = Vec::new();
         for source in sorted {
             let label = format!("mod {}: {}", source.mod_id, source.module);
-            if modules.len() == MAX_SIM_MODS {
+            let picture = matches!(source.scope, Scope::Picture(_));
+            // Counted apart: a picture-only module takes no simulation module's room.
+            let held = if picture {
+                pictures
+            } else {
+                modules.len() - pictures
+            };
+            if held == MAX_SIM_MODS {
                 push(
                     report,
                     format!(
-                        "{label} left out: a race runs at most {MAX_SIM_MODS} simulation modules"
+                        "{label} left out: a race runs at most {MAX_SIM_MODS} simulation modules, and as many picture-only ones"
                     ),
                 );
                 continue;
             }
-            if source.look_for(title).is_some()
+            // A picture-only module has no pickup of its own: no kind, odds or AI use.
+            let look = (!picture).then(|| source.look_for(title)).flatten();
+            if look.is_some()
                 && let Err(why) = on::pickup_kind(pickup_mods)
             {
                 push(report, format!("{label} left out: {why}"));
@@ -521,25 +542,39 @@ pub fn prepare(
                     push(
                         report,
                         format!(
-                            "{label}: {} loaded, {} state bytes, {} fuel a tick; the race is MODDED and its replay names the module",
+                            "{label}: {} loaded, {} state bytes, {} fuel a tick; {}",
                             match source.scope {
                                 Scope::Rules => "simulation module",
                                 Scope::Track(_) => "track module",
+                                Scope::Picture(_) => "picture-only module",
                             },
                             module.limits().state_bytes,
-                            oag_modhost::FUEL_PER_TICK
+                            oag_modhost::FUEL_PER_TICK,
+                            if picture {
+                                "it may only change the picture, so the race is not MODDED by it"
+                            } else {
+                                "the race is MODDED and its replay names the module"
+                            }
                         ),
                     );
-                    track_module |= matches!(source.scope, Scope::Track(_));
-                    if !source.pickup_odds.is_empty() {
-                        odds.push((modules.len(), source.pickup_odds.clone(), title.to_string()));
+                    track_module |= !matches!(source.scope, Scope::Rules);
+                    if picture {
+                        pictures += 1;
+                    } else {
+                        if !source.pickup_odds.is_empty() {
+                            odds.push((
+                                modules.len(),
+                                source.pickup_odds.clone(),
+                                title.to_string(),
+                            ));
+                        }
+                        pickup_mods += usize::from(look.is_some());
+                        uses.push(identity::used(source, sha256, module.limits().state_bytes));
                     }
-                    pickup_mods += usize::from(source.look_for(title).is_some());
-                    uses.push(identity::used(source, sha256, module.limits().state_bytes));
                     modules.push((source.mod_id.clone(), module));
                     strings.push((source.strings)(language));
-                    pickups.push(source.look_for(title));
-                    drives_ai.push(source.drives_ai_pickup);
+                    pickups.push(look);
+                    drives_ai.push(!picture && source.drives_ai_pickup);
                     publishes.push(channel::publishes(&source.channels));
                     options.push(source.options);
                     names.push(names::Names::of(source));
@@ -551,6 +586,7 @@ pub fn prepare(
             modules,
             track_module,
             uses,
+            pictures,
             region,
             strings,
             pickups,
@@ -887,7 +923,8 @@ impl Extensions {
                 )
                 .with_title(prepared.title)
                 .with_options(&prepared.options)
-                .with_names(prepared.names),
+                .with_names(prepared.names)
+                .with_pictures(prepared.pictures),
                 uses: prepared.uses,
                 beacons: prepared.beacons,
                 fired: Vec::new(),
@@ -901,12 +938,12 @@ impl Extensions {
         &self.uses
     }
 
-    /// Whether any module runs in this race: the race is MODDED.
+    /// Whether any simulation module runs in this race: the race is MODDED.
     #[must_use]
     pub fn any(&self) -> bool {
         #[cfg(feature = "extensions")]
         {
-            !self.on.slots.is_empty()
+            self.on.sim_modules > 0
         }
         #[cfg(not(feature = "extensions"))]
         {
@@ -1334,164 +1371,5 @@ impl crate::Race {
         for (slot, fired) in self.core.sim.extensions.take_effects() {
             self.view.play_fired(&self.core, slot, &fired);
         }
-    }
-}
-
-impl crate::RaceSim {
-    /// `slot`'s view's `screen-fill` this tick as straight-alpha `RGBA` in `0..=1`, or
-    /// `None` with none (and in a race without a module).
-    #[must_use]
-    pub fn extension_fill(&self, slot: usize) -> Option<[f32; 4]> {
-        #[cfg(feature = "extensions")]
-        {
-            let (rgba, shader) = (*self.extensions.on.fill.get(slot)?)?;
-            (shader.is_none() && rgba.a > 0).then(|| unit(rgba))
-        }
-        #[cfg(not(feature = "extensions"))]
-        {
-            let _ = slot;
-            None
-        }
-    }
-
-    /// `slot`'s view's `screen-fill` this tick where a shader draws it: the sending mod, the
-    /// shader's place in its `[shaders]`, the colour. A wash of alpha 0 still runs: the
-    /// shader says what the colour means.
-    #[cfg(feature = "view")]
-    #[must_use]
-    pub(crate) fn extension_shaded_fill(&self, slot: usize) -> Option<(&str, u16, [f32; 4])> {
-        #[cfg(feature = "extensions")]
-        {
-            let on = &self.extensions.on;
-            let (rgba, shader) = (*on.fill.get(slot)?)?;
-            let (module, shader) = shader?;
-            Some((on.module_id(module), shader, unit(rgba)))
-        }
-        #[cfg(not(feature = "extensions"))]
-        {
-            let _ = slot;
-            None
-        }
-    }
-
-    /// This tick's `draw-beam`s, with the sending mod.
-    #[cfg(feature = "view")]
-    pub(crate) fn extension_beams(&self) -> impl Iterator<Item = (&str, Beam)> {
-        #[cfg(feature = "extensions")]
-        {
-            let on = &self.extensions.on;
-            on.beams
-                .iter()
-                .map(|(module, beam)| (on.module_id(*module), *beam))
-        }
-        #[cfg(not(feature = "extensions"))]
-        {
-            std::iter::empty()
-        }
-    }
-
-    /// This tick's `portal-view` for `slot`'s view.
-    #[cfg(feature = "view")]
-    pub(crate) fn extension_portal_view(&self, slot: usize) -> Option<PortalRequest> {
-        #[cfg(feature = "extensions")]
-        {
-            self.extensions.on.portal_views[slot]
-        }
-        #[cfg(not(feature = "extensions"))]
-        {
-            let _ = slot;
-            None
-        }
-    }
-
-    /// This tick's `set-shader-param`s for `slot`'s view: mod, shader place, scalar, value.
-    #[cfg(feature = "view")]
-    pub(crate) fn extension_shader_params(
-        &self,
-        slot: usize,
-    ) -> impl Iterator<Item = (&str, u16, u8, f32)> {
-        #[cfg(feature = "extensions")]
-        {
-            let on = &self.extensions.on;
-            on.shader_params
-                .iter()
-                .filter(move |sent| sent.slot == slot)
-                .map(|sent| {
-                    (
-                        on.module_id(sent.module),
-                        sent.shader,
-                        sent.index,
-                        sent.value,
-                    )
-                })
-        }
-        #[cfg(not(feature = "extensions"))]
-        {
-            let _ = slot;
-            std::iter::empty()
-        }
-    }
-
-    /// `slot`'s view's `fov-offset` this tick, degrees: `0.0` with none.
-    #[must_use]
-    pub fn extension_fov_offset(&self, slot: usize) -> f32 {
-        #[cfg(feature = "extensions")]
-        {
-            self.extensions.on.fov.get(slot).copied().unwrap_or(0.0)
-        }
-        #[cfg(not(feature = "extensions"))]
-        {
-            let _ = slot;
-            0.0
-        }
-    }
-
-    /// The race-wide outputs of the modules this tick (`set-sun`, `grade-sky`,
-    /// `set-weather`): [`Sky::default`] in a race without a module.
-    #[must_use]
-    pub fn extension_sky(&self) -> Sky {
-        self.extensions.sky()
-    }
-
-    /// The modules' numbers for the dev overlay ([`Report`]).
-    #[must_use]
-    pub fn extension_reports(&self) -> Vec<Report> {
-        self.extensions.reports()
-    }
-
-    /// Module `index`'s state blob ([`Extensions::state`]).
-    #[must_use]
-    pub fn extension_state(&self, index: usize) -> Option<&[u8]> {
-        self.extensions.state(index)
-    }
-}
-
-impl crate::Race {
-    /// The world-clock reading at which `start.channel` (`oag_ext_abi::channel_key`) last
-    /// fired, with `start.value` if it names one (any value if not), the clock the scenery's animations ride: `None` before it has fired.
-    #[cfg(feature = "view")]
-    #[must_use]
-    pub fn channel_started(&self, start: oag_mesh::mesh::Start) -> Option<f32> {
-        let tick = self
-            .core
-            .sim
-            .extensions
-            .last_fired(start.channel, start.value)?;
-        Some(tick as f32 / 60.0 + self.flyby_seconds() + self.world_clock_offset())
-    }
-}
-
-impl crate::RaceSim {
-    /// Whether a simulation module runs in this race (MODDED: no ghost; the input recording is
-    /// kept and names the modules, README 4.4. Records do not ask this).
-    #[must_use]
-    pub fn is_modded(&self) -> bool {
-        self.extensions.any()
-    }
-
-    /// The simulation modules this race runs, as a replay names them.
-    #[must_use]
-    pub fn mods_used(&self) -> &[oag_replay::header::ModUse] {
-        self.extensions.uses()
     }
 }

@@ -452,6 +452,13 @@ impl<'a> Recorder<'a> {
                     }
                 }
                 Draw::Shadow => handles.drawers.shadow.draw(&mut render, &pass.shadow_runs),
+                Draw::ModSurfaces => {
+                    if let (Some(stage), Some(drawn)) =
+                        (&handles.drawers.mod_shaders, &pass.effects.mod_shaders)
+                    {
+                        stage.draw_mesh(&mut render, drawn);
+                    }
+                }
                 Draw::Backdrop => {
                     if let (Some(stage), Some(drawn)) =
                         (&handles.drawers.mod_shaders, &pass.effects.mod_shaders)

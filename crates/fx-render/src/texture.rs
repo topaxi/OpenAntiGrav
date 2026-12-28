@@ -2,6 +2,21 @@
 
 use oag_fx::exhaust::FlareTexture;
 
+/// Trilinear and clamped to the edge on every axis: what a flare or a sprite sheet is read
+/// through, so its soft edge never bleeds the opposite one in.
+pub(crate) fn clamped_sampler(device: &wgpu::Device, label: &str) -> wgpu::Sampler {
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some(label),
+        address_mode_u: wgpu::AddressMode::ClampToEdge,
+        address_mode_v: wgpu::AddressMode::ClampToEdge,
+        address_mode_w: wgpu::AddressMode::ClampToEdge,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        ..Default::default()
+    })
+}
+
 /// Uploads this image, and a second beside it, as one bind group.
 ///
 /// **Two textures because Wipeout HD's ribbon needs two**, and its material

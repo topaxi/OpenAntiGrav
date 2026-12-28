@@ -436,7 +436,7 @@ fn rim_in(color: [f32; 4]) -> [f32; 4] {
 
 /// Cuts a glyph's `rect` and its `uv` together to the window `clip`, so a half-visible glyph
 /// samples half its own ink rather than stretching the rest. `false` when none of it is inside.
-fn clipped(rect: &mut [f32; 4], uv: &mut [f32; 4], clip: Option<(f32, f32)>) -> bool {
+pub(super) fn clipped(rect: &mut [f32; 4], uv: &mut [f32; 4], clip: Option<(f32, f32)>) -> bool {
     let Some((left, right)) = clip else {
         return true;
     };

@@ -182,3 +182,6 @@ less of header). So HD's "missing row means scale `0`" is HD's alone. 2048's dec
 A RPCS3-style live read is not available on Omega. The offline raise is the game-mode object: find the
 writers of `DAT_01e31910 + 0x290 / 0x294 / 0x550` and the `+0x21c` values `1` and `4`, which would make the
 campaign case readable.
+
+**Read, and different from Pulse** (1.07): Omega's weapon AI holds the use button itself after a passed fire, and the Cannon
+fires off it ([opponent-cannon.md](opponent-cannon.md); wired).

@@ -314,6 +314,7 @@ OAG_DISPLAY_REAR_MARKERS = { text = "REPÈRES ARRIÈRE", human = false }
 # `MSAA`, `BOOST_FOV_KICK`, `PERFORMANCE_OVERLAY`) is under [untranslated].
 OAG_GRAPHICS_QUAKE_FX = { text = "SÉISME SOULÈVE LES VAISSEAUX", human = false }
 OAG_GRAPHICS_MINIMUM_RESOLUTION = { text = "RÉSOLUTION MINIMALE", human = false }
+OAG_GRAPHICS_MOD_SHADERS = { text = "SHADERS DES MODS", human = false }
 OAG_GRAPHICS_MOTION_BLUR = { text = "FLOU DE MOUVEMENT", human = false }
 OAG_GRAPHICS_SHADOWS = { text = "OMBRES", human = false }
 OAG_GRAPHICS_SHADOW_RESOLUTION = { text = "RÉSOLUTION DES OMBRES", human = false }

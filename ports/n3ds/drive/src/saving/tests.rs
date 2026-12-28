@@ -136,6 +136,58 @@ fn the_test_words_slow_fail_once_and_cut() {
     assert!(rigged.take("savefail") && rigged.fails(File::Records));
 }
 
+/// A cut write ends once the program is left, and the copy stays as it was cut.
+#[test]
+fn a_cut_write_ends_as_the_program_is_left_and_writes_nothing_more() {
+    let mut rigged = Rigged::default();
+    assert!(rigged.take("savecut=main:10"));
+    let mut card = Kept::default();
+    let leave = |_| LEAVING.store(true, Ordering::Relaxed);
+    let saved = rigged.save(false, &mut card, "a = 1\n", leave, |_| ());
+    assert!(saved.is_err(), "{saved:?}");
+    assert_eq!(card.main.as_ref().map(Vec::len), Some(10));
+    assert!(card.second.is_some_and(|second| second.len() > 10));
+}
+
+/// A card in memory.
+#[derive(Default)]
+struct Kept {
+    main: Option<Vec<u8>>,
+    second: Option<Vec<u8>>,
+}
+
+impl Kept {
+    fn copy(&mut self, which: Slot) -> &mut Option<Vec<u8>> {
+        match which {
+            Slot::Main => &mut self.main,
+            Slot::Second => &mut self.second,
+        }
+    }
+}
+
+impl Card for Kept {
+    fn read(&mut self, which: Slot) -> Result<Option<Vec<u8>>, String> {
+        Ok(self.copy(which).clone())
+    }
+
+    fn write(&mut self, which: Slot, bytes: &[u8]) -> bool {
+        *self.copy(which) = Some(bytes.to_vec());
+        true
+    }
+
+    fn set_aside(&mut self) -> bool {
+        true
+    }
+
+    fn name(&self) -> &'static str {
+        "settings.toml"
+    }
+
+    fn reads(&self, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
+
 #[test]
 fn a_console_without_the_stick_draws_our_own_and_says_why() {
     let mut report = Vec::new();

@@ -74,6 +74,12 @@ fn hosted_built(
     held: &[RaceMod],
 ) -> Hosted {
     let mut lobby = config();
+    // Two cases count towards a ban only from distinct races, and the fixed seed is part of what
+    // makes a race: a lobby started again over a file with a case in it takes the next one.
+    let cases = ban_file.as_ref().map_or(0, |file| {
+        std::fs::read_to_string(file).map_or(0, |text| text.lines().count() as u64)
+    });
+    lobby.rooms.seed = lobby.rooms.seed.map(|seed| seed + cases);
     lobby.ban_file = ban_file;
     lobby.rooms.titles[0].installed = held.iter().map(installed).collect();
     let mut lab = Lab::with_config(lobby, thread_runner(60));
@@ -310,7 +316,19 @@ fn two_proven_cases_reported_by_the_same_player_are_one_strikes_worth() {
     let bob = Arc::new(PlayerKey::generate().expect("a key"));
     one_proven_case(&file, Cheat::Speed, &ann, &bob);
     one_proven_case(&file, Cheat::Forge, &ann, &bob);
-    assert_eq!(lines_on(&file, "strike", &ann).len(), 2, "both written");
+    let strikes = lines_on(&file, "strike", &ann);
+    assert_eq!(strikes.len(), 2, "both written");
+    let race = |line: &str| {
+        let id = line
+            .split_once(" race ")
+            .and_then(|(_, rest)| rest.split(' ').next());
+        id.expect("a strike names its race").to_string()
+    };
+    assert_ne!(
+        race(&strikes[0]),
+        race(&strikes[1]),
+        "only the reporter is the same"
+    );
     assert!(lines_on(&file, "key", &ann).is_empty(), "no ban");
     assert_eq!(try_to_host(&file, &ann), Ok(()), "still hosts");
 }

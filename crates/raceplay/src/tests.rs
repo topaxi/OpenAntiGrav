@@ -78,6 +78,8 @@ mod extension_names;
 #[cfg(feature = "extensions")]
 mod extension_odds;
 #[cfg(feature = "extensions")]
+mod extension_picture;
+#[cfg(feature = "extensions")]
 mod extension_replay;
 #[cfg(feature = "extensions")]
 mod extension_rng;
@@ -212,6 +214,8 @@ mod timeline;
 mod title_effects;
 mod tournament_grid;
 mod track_race;
+#[cfg(feature = "extensions")]
+mod track_shaders;
 mod track_stages;
 mod trail_hits;
 mod trail_length;

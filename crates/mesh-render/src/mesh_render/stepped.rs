@@ -41,7 +41,10 @@ pub enum Role {
     /// pixel can then be farther than the batch), and asks no `@invariant` position of the
     /// vertex stage as `Equal` does.
     AddOnEqual,
-    /// The blended pass's colour under `blend`: compared `Less`, not written.
+    /// The blended pass's colour under `blend`, not written. Compared `LessEqual`, where the
+    /// original's `GREATER` loses every tie: glass within one coarse step of what is behind it
+    /// would drop out triangle by triangle as the craft sways
+    /// (`docs/ui/selection-screens.md`, "The glass keeps its ties").
     Over(wgpu::BlendState),
 }
 
@@ -107,7 +110,7 @@ impl Recipe {
                 Some(blend),
                 self.glow.blend_writes(),
                 false,
-                Less,
+                LessEqual,
             ),
         };
         let mut constants = self.constants.clone();
