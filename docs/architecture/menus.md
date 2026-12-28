@@ -686,6 +686,11 @@ written in German reads the same in English. English is left as the raw spelling
 differently cased English is not used; a language with no `OAG_VALUE_*` text (Italian, Spanish
 and the others) reads English for the same reason.
 
+The tree is parsed with the project's strings alone; the disc's arrive with the trim
+(`Definition::relabel_from_disc`), which rewords what is already worded. The MODS, MUSIC and HUD
+STYLE rows, built outside the tree, ask `value_words::word` so they read as the rows beside them.
+`normal` takes no disc word: Pulse's `Normal` entry reads `Klassisch`.
+
 The words apply to spelled values (mod menus included) and to the supplied lists that are words
 and not names: AI difficulty, monitor, fullscreen resolution, MSAA, music source, renderer,
 screen filter. Shown as spelled everywhere, because they are names or identifiers: the

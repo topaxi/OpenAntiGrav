@@ -976,7 +976,7 @@ OAG_VALUE_FLAT = { text = "PLANO", human = false }
 OAG_VALUE_ORIGINAL = { text = "ORIGINAL", human = false }
 OAG_VALUE_SIDE_BY_SIDE = { text = "LADO A LADO", human = false }
 OAG_VALUE_TOP_BOTTOM = { text = "CIMA/BAIXO", human = false }
-OAG_VALUE_FRAME_PACKED = { text = "QUADROS EMPILHADOS", human = false }
+OAG_VALUE_FRAME_PACKED = { text = "FRAME PACKING", human = false }
 OAG_VALUE_ANAGLYPH = { text = "ANAGLIFO", human = false }
 OAG_VALUE_SWAPPED = { text = "INVERTIDA", human = false }
 OAG_VALUE_FULL = { text = "COMPLETA", human = false }

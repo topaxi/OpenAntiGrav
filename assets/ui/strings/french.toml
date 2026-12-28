@@ -744,7 +744,7 @@ OAG_VALUE_FLAT = { text = "PLAT", human = false }
 OAG_VALUE_ORIGINAL = { text = "ORIGINAL", human = false }
 OAG_VALUE_SIDE_BY_SIDE = { text = "CÔTE À CÔTE", human = false }
 OAG_VALUE_TOP_BOTTOM = { text = "HAUT/BAS", human = false }
-OAG_VALUE_FRAME_PACKED = { text = "IMAGES EMPILÉES", human = false }
+OAG_VALUE_FRAME_PACKED = { text = "FRAME PACKING", human = false }
 OAG_VALUE_ANAGLYPH = { text = "ANAGLYPHE", human = false }
 OAG_VALUE_SWAPPED = { text = "INVERSÉ", human = false }
 OAG_VALUE_FULL = { text = "COMPLÈTE", human = false }
@@ -773,6 +773,11 @@ OAG_VALUE_TRIANGLE = { text = "TRIANGLE", human = false }
 OAG_VALUE_STANDARD = { text = "STANDARD", human = false }
 OAG_VALUE_PERFORMANCE = { text = "PERFORMANCES", human = false }
 OAG_VALUE_BATTERY = { text = "BATTERIE", human = false }
+OAG_MODS_ALWAYS_ON = { text = "TOUJOURS", human = false }
+OAG_GRAPHICS_TARGET_FPS_DEFAULT = { text = "PAR DÉFAUT (%s)", human = false }
+OAG_DISPLAY_FRAME_LIMIT_REFRESH_RATE = { text = "FRÉQ. ÉCRAN (%s)", human = false }
+OAG_PHOTO_ON = { text = "OUI", human = false }
+OAG_PHOTO_OFF = { text = "NON", human = false }
 
 [untranslated]
 ids = [
@@ -864,7 +869,6 @@ ids = [
     "OAG_MODS_ON",
     "OAG_MODS_OFF",
     "OAG_MODS_TURNED_OFF",
-    "OAG_MODS_ALWAYS_ON",
     "OAG_MODS_NOT_LOADED",
     "OAG_MODS_NO_EXTENSIONS",
     "OAG_MODS_LEFT_OUT",
@@ -909,9 +913,7 @@ ids = [
     "OAG_GRAPHICS_RENDERER",
     "OAG_GRAPHICS_RENDER_SCALE",
     "OAG_GRAPHICS_TARGET_FPS",
-    "OAG_GRAPHICS_TARGET_FPS_DEFAULT",
     "OAG_GRAPHICS_TARGET_FPS_ORIGINAL",
-    "OAG_DISPLAY_FRAME_LIMIT_REFRESH_RATE",
     "OAG_GRAPHICS_RECONSTRUCTION",
     "OAG_GRAPHICS_UPSCALER_SHARPNESS",
     "OAG_GRAPHICS_MSAA",
@@ -967,8 +969,6 @@ ids = [
     "OAG_PHOTO_CLOSE",
     "OAG_PHOTO_TRACK",
     "OAG_PHOTO_HUD",
-    "OAG_PHOTO_ON",
-    "OAG_PHOTO_OFF",
     "OAG_PHOTO_TAKE",
     "OAG_PHOTO_BACK",
     "OAG_PHOTO_STICK",

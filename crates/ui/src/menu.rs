@@ -127,7 +127,10 @@ pub fn hud_style_choices(
     if title.hud.skins.is_empty() {
         return Vec::new();
     }
-    let off = strings.get("OAG_DISPLAY_HUD_STYLE_OFF").unwrap_or("OFF");
+    let off = value_words::word(strings, "off").unwrap_or_else(|| {
+        let own = strings.get("OAG_DISPLAY_HUD_STYLE_OFF");
+        own.unwrap_or("OFF").to_string()
+    });
     title
         .hud
         .skins

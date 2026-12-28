@@ -21,7 +21,7 @@ pub const WORDS: &[(&str, &str, &[&str])] = &[
     ("auto", "OAG_VALUE_AUTO", &["FE_AUTO"]),
     ("default", "OAG_VALUE_DEFAULT", &["FE_DEFAULT", "Default"]),
     ("random", "OAG_VALUE_RANDOM", &["FE_RANDOM", "Random"]),
-    ("normal", "OAG_VALUE_NORMAL", &["fe_normal", "Normal"]),
+    ("normal", "OAG_VALUE_NORMAL", &[]),
     ("internal", "OAG_VALUE_INTERNAL", &["OPT_INT", "Internal"]),
     ("close", "OAG_VALUE_CLOSE", &["OPT_CLOSE", "Close"]),
     ("far", "OAG_VALUE_FAR", &["OPT_FAR", "Far"]),
@@ -97,6 +97,13 @@ pub fn translated(strings: &StringTable) -> BTreeMap<String, String> {
             Some(((*value).to_string(), word.to_string()))
         })
         .collect()
+}
+
+/// The word for the stored `value` where `strings` words it, for a row built outside the tree
+/// (MODS, MUSIC, HUD STYLE) so that it reads as the rows beside it do.
+#[must_use]
+pub fn word(strings: &StringTable, value: &str) -> Option<String> {
+    translated(strings).remove(value)
 }
 
 /// Whether a supplied list is this engine's own words rather than names (teams, circuits,
