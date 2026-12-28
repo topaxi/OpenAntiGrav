@@ -6,7 +6,8 @@ use alloc::vec::Vec;
 use core::ffi::c_void;
 
 use glam::{Mat4, Vec3};
-use oag_fx::exhaust::{Ribbon, TRAIL_FINS, TRAIL_SAMPLES, TrailHead, TrailLaw};
+use n3ds_drive::trail;
+use oag_fx::exhaust::{Ribbon, TrailHead, TrailLaw};
 use oag_raceplay::weapon_fx::placed::Camera;
 use oag_raceplay::{Race, craft_fx};
 use psp::sys::{
@@ -198,28 +199,8 @@ unsafe fn blend(mix: Mix) {
     }
 }
 
-/// The most rings of a layer: the samples, and one more between two ticks.
-const RINGS: usize = TRAIL_SAMPLES + 1;
-/// The points of a ring, whose last is its first at the texture's other end.
-const AROUND: usize = TRAIL_FINS + 1;
-const PER_SEGMENT: usize = TRAIL_FINS * 6;
-
-/// A layer's triangles over its rings, in the engine's order.
-static SEGMENTS: [u16; (RINGS - 1) * PER_SEGMENT] = {
-    let mut indices = [0; (RINGS - 1) * PER_SEGMENT];
-    let mut at = 0;
-    while at < indices.len() {
-        let (segment, corner) = (at / PER_SEGMENT, at % PER_SEGMENT);
-        let a = (segment * AROUND + corner / 6) as u16;
-        let b = a + AROUND as u16;
-        indices[at] = [a, a + 1, b, a + 1, b + 1, b][corner % 6];
-        at += 1;
-    }
-    indices
-};
-
-/// One craft's ribbon, its texture bound: each ring once, and [`SEGMENTS`] over them. A layer
-/// too dark for its largest colour to reach one in 255 adds nothing and is left out.
+/// One craft's ribbon, its texture bound: each ring once, and [`trail::TRIANGLES`] over them.
+/// A layer too dark for its largest colour to reach one in 255 adds nothing and is left out.
 ///
 /// # Safety
 ///
@@ -229,37 +210,41 @@ unsafe fn add_ribbon(ribbon: &Ribbon, weight: &mut Weight) {
     unsafe {
         blend(Mix::Plus);
         for layer in ribbon.layers() {
-            let rings = ribbon.rings(layer);
-            let count = rings.len().min(RINGS);
-            let bytes = count * AROUND * size_of::<Point>();
+            let bytes = trail::LAYER_CORNERS * size_of::<Point>();
             let Some(block) = gu::memory(bytes) else {
                 continue;
             };
             let block = block.cast::<Point>();
             let mut lit = 0;
-            for (i, ring) in rings.take(count).enumerate() {
-                let [r, g, b] = ring.colour;
-                let colour = colour([r, g, b, 1.0]);
-                lit |= colour & 0xff_ffff;
-                for (j, (v, side)) in ring.v.iter().zip(ring.rim).enumerate() {
-                    block.add(i * AROUND + j).write(Point {
-                        uv: [ring.u, *v],
+            let mut to = block;
+            let whole = trail::corners(
+                ribbon,
+                layer,
+                |[r, g, b]| {
+                    let colour = colour([r, g, b, 1.0]);
+                    lit |= colour & 0xff_ffff;
+                    colour
+                },
+                |at, uv, colour| {
+                    to.write(Point {
+                        uv,
                         colour,
-                        at: side.to_array(),
+                        at: at.to_array(),
                     });
-                }
-            }
-            if lit == 0 {
+                    to = to.add(1);
+                },
+            );
+            if !whole || lit == 0 {
                 continue;
             }
-            let indices = (count - 1) * PER_SEGMENT;
+            let indices = trail::LAYER_INDICES;
             weight.draws += 1;
             weight.vertices += indices as u32;
             sys::sceGuDrawArray(
                 GuPrimitive::Triangles,
                 POINT | VertexType::INDEX_16BIT,
                 indices as i32,
-                SEGMENTS.as_ptr().cast(),
+                trail::TRIANGLES.as_ptr().cast(),
                 block.cast_const().cast(),
             );
         }

@@ -5,9 +5,10 @@
 use std::sync::Arc;
 
 use n3ds_drive::fx::{Effects, Sheet};
+use n3ds_drive::trail;
 use oag_console_pack as pack;
 use oag_core::math::Vec3;
-use oag_fx::exhaust::{FlareTexture, TrailHead, TrailLaw, TrailVertex};
+use oag_fx::exhaust::{FlareTexture, Ribbon, TrailHead, TrailLaw};
 use oag_fx::psys;
 use oag_mesh::mesh::GpuVertex;
 use oag_raceplay::weapon_fx::placed::{Camera, Corner, Quads};
@@ -52,6 +53,35 @@ struct Run {
     mix: Mix,
 }
 
+/// A vertex as the GPU reads it, [`pack::PICA_VERTEX`] bytes.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+struct Vertex {
+    at: [f32; 3],
+    uv: [f32; 2],
+    paint: [u8; 4],
+}
+
+const _: () = assert!(size_of::<Vertex>() == pack::PICA_VERTEX);
+
+/// A frame's vertices, written where the GPU reads them.
+struct Block<'a> {
+    room: &'a mut [Vertex],
+    used: usize,
+}
+
+impl Block<'_> {
+    /// As many of `vertices` as whole triangles have room for.
+    fn extend(&mut self, vertices: impl Iterator<Item = Vertex>) {
+        let room = &mut self.room[self.used..];
+        let most = room.len() / 3 * 3;
+        for (to, vertex) in room[..most].iter_mut().zip(vertices) {
+            *to = vertex;
+            self.used += 1;
+        }
+    }
+}
+
 struct Particles {
     texture: gpu::Texture,
     /// The sheet's side over its rows: the particles' coordinates are of the side.
@@ -65,7 +95,7 @@ struct SheetCorner {
 }
 
 impl Corner for SheetCorner {
-    type Vertex = [u8; pack::PICA_VERTEX];
+    type Vertex = Vertex;
     type Paint = [u8; 4];
 
     fn paint(&self, colour: [f32; 4]) -> [u8; 4] {
@@ -73,26 +103,17 @@ impl Corner for SheetCorner {
     }
 
     fn vertex(&self, at: Vec3, [u, v]: [f32; 2], paint: [u8; 4]) -> Self::Vertex {
-        laid(at.to_array(), [u, 1.0 - v * self.down], paint)
+        Vertex {
+            at: at.to_array(),
+            uv: [u, 1.0 - v * self.down],
+            paint,
+        }
     }
 }
 
 /// A colour's four bytes, without `round`, which is a library call on this processor.
 fn paint(colour: [f32; 4]) -> [u8; 4] {
     colour.map(|c| (c * 255.0 + 0.5) as u8)
-}
-
-/// One vertex's bytes, laid as one block.
-fn laid(at: [f32; 3], uv: [f32; 2], paint: [u8; 4]) -> [u8; pack::PICA_VERTEX] {
-    let mut vertex = [0; pack::PICA_VERTEX];
-    for (to, value) in vertex
-        .chunks_exact_mut(4)
-        .zip([at[0], at[1], at[2], uv[0], uv[1]])
-    {
-        to.copy_from_slice(&value.to_le_bytes());
-    }
-    vertex[20..].copy_from_slice(&paint);
-    vertex
 }
 
 pub struct Flame {
@@ -107,12 +128,15 @@ pub struct Flame {
     psp_strips: bool,
     ps2: bool,
     /// One is written while the GPU may still read the other.
-    buffers: [gpu::Linear; 2],
+    /// `None` only while it is being written.
+    buffers: [Option<gpu::Linear>; 2],
     indices: gpu::Linear,
+    /// [`trail::TRIANGLES`], for every craft's ribbon.
+    ribbon_indices: gpu::Linear,
     next: usize,
     runs: Vec<Run>,
-    bytes: Vec<u8>,
-    trail: Vec<TrailVertex>,
+    /// The craft's ribbon being laid.
+    trail: Ribbon,
     /// `None` until there is a sheet for them.
     quads: Option<Quads<SheetCorner>>,
 }
@@ -170,6 +194,10 @@ impl Flame {
             |t: &Option<FlareTexture>| t.as_ref().and_then(|t| texture(t.width, t.height, &t.rgba));
         let empty = vec![0; MOST * pack::PICA_VERTEX];
         let indices: Vec<u8> = (0..MOST as u16).flat_map(u16::to_le_bytes).collect();
+        let ribbon_indices: Vec<u8> = trail::TRIANGLES
+            .iter()
+            .flat_map(|index| index.to_le_bytes())
+            .collect();
         let particles = effects.sheet.as_ref().and_then(particles);
         let quads = particles
             .as_ref()
@@ -187,12 +215,15 @@ impl Flame {
             spark: effects.spark.clone(),
             psp_strips: effects.psp_strips,
             ps2: effects.ps2_trail,
-            buffers: [gpu::Linear::copy_of(&empty)?, gpu::Linear::copy_of(&empty)?],
+            buffers: [
+                Some(gpu::Linear::copy_of(&empty)?),
+                Some(gpu::Linear::copy_of(&empty)?),
+            ],
             indices: gpu::Linear::copy_of(&indices)?,
+            ribbon_indices: gpu::Linear::copy_of(&ribbon_indices)?,
             next: 0,
             runs: Vec::new(),
-            bytes: Vec::with_capacity(empty.len()),
-            trail: Vec::new(),
+            trail: Ribbon::default(),
             quads,
         })
     }
@@ -200,21 +231,23 @@ impl Flame {
     /// Adds triangles of `(position, texture coordinate with the top row at 0, colour)`.
     fn run(
         &mut self,
+        block: &mut Block,
         which: Which,
         mix: Mix,
         points: impl Iterator<Item = ([f32; 3], [f32; 2], [f32; 4])>,
     ) {
-        let first = self.bytes.len() / pack::PICA_VERTEX;
-        for (at, [u, v], colour) in points.take((MOST - first) / 3 * 3) {
-            self.bytes
-                .extend_from_slice(&laid(at, [u, 1.0 - v], paint(colour)));
-        }
-        self.ran(first, which, mix);
+        let first = block.used;
+        block.extend(points.map(|(at, [u, v], colour)| Vertex {
+            at,
+            uv: [u, 1.0 - v],
+            paint: paint(colour),
+        }));
+        self.ran(block, first, which, mix);
     }
 
     /// The vertices laid since `first` as one run.
-    fn ran(&mut self, first: usize, which: Which, mix: Mix) {
-        let count = self.bytes.len() / pack::PICA_VERTEX - first;
+    fn ran(&mut self, block: &Block, first: usize, which: Which, mix: Mix) {
+        let count = block.used - first;
         if count > 0 {
             self.runs.push(Run {
                 first,
@@ -225,8 +258,45 @@ impl Flame {
         }
     }
 
+    /// A craft's ribbon, [`Self::trail`]: each corner once, for [`Self::ribbon_indices`].
+    fn lay_ribbon(&mut self, block: &mut Block) {
+        let first = block.used;
+        let layers = self.trail.layers();
+        let corners = layers.len() * trail::LAYER_CORNERS;
+        let Some(room) = block.room[first..].get_mut(..corners) else {
+            return;
+        };
+        let mut room = room.iter_mut();
+        for layer in layers {
+            let whole = trail::corners(
+                &self.trail,
+                layer,
+                |[r, g, b]| paint([r, g, b, 1.0]),
+                |at, [u, v], paint| {
+                    if let Some(to) = room.next() {
+                        *to = Vertex {
+                            at: at.to_array(),
+                            uv: [u, 1.0 - v],
+                            paint,
+                        };
+                    }
+                },
+            );
+            if !whole {
+                return;
+            }
+        }
+        block.used += corners;
+        self.runs.push(Run {
+            first,
+            count: (corners / trail::LAYER_CORNERS * trail::LAYER_INDICES) as u32,
+            which: Which::Ribbon,
+            mix: Mix::Plus,
+        });
+    }
+
     /// The particles in sight of `camera`, as far as [`MOST_QUADS`] last.
-    fn lay_particles(&mut self, race: &Race, camera: &Camera) {
+    fn lay_particles(&mut self, block: &mut Block, race: &Race, camera: &Camera) {
         let Some(mut quads) = self.quads.take() else {
             return;
         };
@@ -235,18 +305,15 @@ impl Flame {
         let mut room = MOST_QUADS;
         for list in quads.lists() {
             let mix = if list.added { Mix::Add } else { Mix::Over };
-            let first = self.bytes.len() / pack::PICA_VERTEX;
-            let vertices = list.within(&mut room);
-            let taken = vertices.len().min((MOST - first) / 3 * 3);
-            self.bytes
-                .extend_from_slice(vertices[..taken].as_flattened());
-            self.ran(first, Which::Sheet, mix);
+            let first = block.used;
+            block.extend(list.within(&mut room).iter().copied());
+            self.ran(block, first, Which::Sheet, mix);
         }
         self.quads = Some(quads);
     }
 
     /// The LeachBeams' ribbons, one strip, as triangles (`LeachBeam_SubmitStrip`'s blend adds).
-    fn lay_beam(&mut self, race: &Race, camera: &Camera) {
+    fn lay_beam(&mut self, block: &mut Block, race: &Race, camera: &Camera) {
         if self.beam.is_none() {
             return;
         }
@@ -255,11 +322,11 @@ impl Flame {
             .windows(3)
             .flatten()
             .map(|v| (v.position, v.texcoord, v.colour));
-        self.run(Which::Beam, Mix::Add, points);
+        self.run(block, Which::Beam, Mix::Add, points);
     }
 
     /// Each Cannon round's bolt streak, then the muzzle flashes, added to what is drawn.
-    fn lay_cannon(&mut self, race: &Race, camera: &Camera) {
+    fn lay_cannon(&mut self, block: &mut Block, race: &Race, camera: &Camera) {
         let mut rounds = std::mem::take(&mut self.rounds);
         let [bolt, flash] = &mut rounds;
         bolt.clear();
@@ -272,14 +339,14 @@ impl Flame {
         {
             if self.cannon[at].is_some() {
                 let points = list.iter().map(|v| (v.position, v.texcoord, v.colour));
-                self.run(which, Mix::Add, points);
+                self.run(block, which, Mix::Add, points);
             }
         }
         self.rounds = rounds;
     }
 
     /// The screen wash of this picture, two triangles over the whole of it.
-    fn lay_wash(&mut self, race: &Race) {
+    fn lay_wash(&mut self, block: &mut Block, race: &Race) {
         let Some(colour) = race.screen_flash_colour() else {
             return;
         };
@@ -296,7 +363,7 @@ impl Flame {
         let points = corners
             .iter()
             .map(|&[x, y]| ([x, y, -0.5], [0.0, 0.0], colour));
-        self.run(Which::Wash, Mix::Add, points);
+        self.run(block, Which::Wash, Mix::Add, points);
     }
 
     /// Lays this frame's triangles: the particles and beams, the ribbon and flare of each
@@ -308,12 +375,31 @@ impl Flame {
         seen: &[usize],
         has_wreck: impl Fn(usize) -> bool,
     ) {
-        self.bytes.clear();
         self.runs.clear();
+        self.next = 1 - self.next;
+        let Some(mut buffer) = self.buffers[self.next].take() else {
+            return;
+        };
+        buffer.fill(|room| {
+            let mut block = Block { room, used: 0 };
+            self.lay_into(&mut block, race, camera, seen, has_wreck);
+            block.used
+        });
+        self.buffers[self.next] = Some(buffer);
+    }
+
+    fn lay_into(
+        &mut self,
+        block: &mut Block,
+        race: &Race,
+        camera: &Camera,
+        seen: &[usize],
+        has_wreck: impl Fn(usize) -> bool,
+    ) {
         let (right, up) = (camera.right(), camera.up());
-        self.lay_particles(race, camera);
-        self.lay_beam(race, camera);
-        self.lay_cannon(race, camera);
+        self.lay_particles(block, race, camera);
+        self.lay_beam(block, race, camera);
+        self.lay_cannon(block, race, camera);
         for &slot in seen {
             let Some(nozzle) = race.nozzle_of(slot) else {
                 continue;
@@ -321,33 +407,26 @@ impl Flame {
             let exhaust = race.exhaust_of(slot);
             let dressing = race.craft_dressing(slot, has_wreck(slot));
             if dressing.ribbon && self.ribbon.is_some() {
-                let mut trail = std::mem::take(&mut self.trail);
-                trail.clear();
                 let head = TrailHead {
                     position: nozzle,
                     alpha: 1.0,
                 };
                 let law = TrailLaw::for_ps2(self.ps2);
-                exhaust.extend_trail_vertices(&mut trail, Some(head), right, up, law);
-                self.run(
-                    Which::Ribbon,
-                    Mix::Plus,
-                    trail.iter().map(|v| (v.position, v.texcoord, v.colour)),
-                );
-                self.trail = trail;
+                if exhaust.ribbon_into(&mut self.trail, Some(head), right, up, law) {
+                    self.lay_ribbon(block);
+                }
             }
             if dressing.flare && self.flare.is_some() {
                 let quad = exhaust.vertices(nozzle, right, up);
                 self.run(
+                    block,
                     Which::Flare,
                     Mix::Add,
                     quad.iter().map(|v| (v.position, v.texcoord, v.colour)),
                 );
             }
         }
-        self.lay_wash(race);
-        self.next = 1 - self.next;
-        self.buffers[self.next].write(&self.bytes);
+        self.lay_wash(block, race);
     }
 
     /// The draws and triangles one eye takes, as laid.
@@ -359,9 +438,12 @@ impl Flame {
     /// Over everything that writes depth: depth tested, not written. `rows` is the eye's
     /// matrix for world space.
     pub fn draw(&mut self, screen: &mut gpu::Gpu, rows: [[f32; 4]; 4]) {
-        if self.runs.is_empty() {
+        let Some(vertices) = self.buffers[self.next]
+            .as_ref()
+            .filter(|_| !self.runs.is_empty())
+        else {
             return;
-        }
+        };
         screen.matrix(rows);
         screen.unlit();
         for run in &self.runs {
@@ -375,14 +457,7 @@ impl Flame {
                 ]);
                 screen.over(true);
                 screen.texture(None);
-                screen.draw(
-                    &self.buffers[self.next],
-                    0,
-                    &self.indices,
-                    run.first * 2,
-                    run.count,
-                    None,
-                );
+                screen.draw(vertices, 0, &self.indices, run.first * 2, run.count, None);
                 continue;
             }
             let texture = match run.which {
@@ -409,14 +484,12 @@ impl Flame {
                 screen.add_whole();
             }
             screen.texture(texture);
-            screen.draw(
-                &self.buffers[self.next],
-                0,
-                &self.indices,
-                run.first * 2,
-                run.count,
-                None,
-            );
+            // A ribbon's indices count from its own first corner.
+            let (from, indices, at) = match run.which {
+                Which::Ribbon => (run.first * pack::PICA_VERTEX, &self.ribbon_indices, 0),
+                _ => (0, &self.indices, run.first * 2),
+            };
+            screen.draw(vertices, from, indices, at, run.count, None);
         }
     }
 }
