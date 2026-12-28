@@ -109,9 +109,9 @@ impl RaceSim {
     ///
     /// A setter for the same reason `set_boost_fov_kick` is one: it is a
     /// preference read from the settings file, and a load's setups are what a
-    /// *headless* race needs too. Unlike the kick it changes what the simulation sees, so it is
-    /// set once before the first tick and not touched again - a scheme swapped
-    /// mid-race would leave a half-finished gesture armed in `ShipState`.
+    /// *headless* race needs too. Unlike the kick it changes what the simulation sees: this is
+    /// for before the first tick. A running race takes `Race::change_control_scheme`, which
+    /// drops the half-made gesture and records the change.
     pub fn set_control_scheme(&mut self, scheme: ControlScheme) {
         self.scheme = scheme;
     }
