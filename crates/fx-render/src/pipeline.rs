@@ -33,6 +33,14 @@ impl<'a> PassShape<'a> {
     }
 }
 
+/// The module of one of this crate's compiled shaders.
+pub(crate) fn shader(device: &wgpu::Device, label: &str, source: &str) -> wgpu::ShaderModule {
+    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(label),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    })
+}
+
 /// The bind group layout of one group.
 pub(crate) fn bind_group_layout(
     device: &wgpu::Device,

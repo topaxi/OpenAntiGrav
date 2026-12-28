@@ -482,7 +482,7 @@ fn upload_levels(
             },
         );
     }
-    texture.create_view(&wgpu::TextureViewDescriptor::default())
+    texture.create_view(&Default::default())
 }
 
 /// The ASTC upload of a BC texture's level `source` (`width` by `height` texels,

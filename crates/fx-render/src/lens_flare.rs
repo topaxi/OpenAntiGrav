@@ -66,10 +66,7 @@ impl Pipeline {
         } else {
             source.to_owned()
         };
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("lens flare"),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        });
+        let shader = crate::pipeline::shader(device, "lens flare", &source);
         let layout = pipeline::bind_group_layout(
             device,
             "lens flare",

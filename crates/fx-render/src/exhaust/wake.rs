@@ -62,19 +62,15 @@ impl Pipeline {
     #[must_use]
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat, multisampled: bool) -> Self {
         let source = include_str!(concat!(env!("OUT_DIR"), "/wake.wgsl"));
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("wake"),
-            source: wgpu::ShaderSource::Wgsl(if multisampled {
-                source
-                    .replace(
-                        "var depth_tex: texture_2d<f32>;",
-                        "var depth_tex: texture_multisampled_2d<f32>;",
-                    )
-                    .into()
-            } else {
-                source.into()
-            }),
-        });
+        let source = if multisampled {
+            source.replace(
+                "var depth_tex: texture_2d<f32>;",
+                "var depth_tex: texture_multisampled_2d<f32>;",
+            )
+        } else {
+            source.to_owned()
+        };
+        let shader = crate::pipeline::shader(device, "wake", &source);
         let layout = pipeline::bind_group_layout(
             device,
             "wake",

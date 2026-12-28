@@ -89,12 +89,11 @@ impl Pipeline {
         velocity: oag_mesh_render::mesh_render::Velocity,
         depth_write: bool,
     ) -> Self {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("weapon quads"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/weapon_quads.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pipeline::shader(
+            device,
+            "weapon quads",
+            include_str!(concat!(env!("OUT_DIR"), "/weapon_quads.wgsl")),
+        );
 
         let layout = pipeline::bind_group_layout(
             device,
