@@ -27,6 +27,7 @@
 //! other thing it places on its own, from its `TrackStartup` rather than its
 //! `.vex` nodes, and it rides the same pool of view-side state.
 
+pub mod bursts;
 pub mod lens;
 pub mod mist;
 mod noise;
@@ -64,6 +65,8 @@ pub struct Plan {
     pub sun_flare: Option<Box<oag_fx::sun_flare::Setup>>,
     /// The screen in a track file's scenery that shows the race ([`crate::big_screen`]).
     pub big_screen: Option<Box<crate::big_screen::Setup>>,
+    /// The effects a track file places.
+    pub bursts: bursts::Setup,
     /// The PSP bloom's composite lands before the HUD, on a title whose
     /// `Looks::bloom_under_hud` applies.
     pub bloom_under_hud: bool,
@@ -103,6 +106,7 @@ pub struct SceneryFx {
     flare_turns: bool,
     placed: Vec<Placed>,
     playing: Vec<Option<psys::Playing>>,
+    bursts: bursts::Bursts,
     stage: psys::Stage,
     rng: Rng,
 }
@@ -124,6 +128,7 @@ impl SceneryFx {
             lens_flare,
             sun_flare,
             big_screen,
+            bursts,
             bloom_under_hud,
             sun,
             sun_turn,
@@ -140,6 +145,7 @@ impl SceneryFx {
             flare_turns,
             weather: Weather::new(weather),
             playing: vec![None; placed.len()],
+            bursts: bursts::Bursts::new(bursts),
             placed,
             stage: psys::Stage::new(),
             rng: Rng::new(SEED),
@@ -170,7 +176,18 @@ impl SceneryFx {
                 }
             }
         }
+        self.bursts.step(&mut self.stage, effects, seconds);
         self.stage.advance(dt, &mut self.rng);
+    }
+
+    /// The light a track file's burst throws at `seconds`, while one plays.
+    #[cfg(feature = "view")]
+    #[must_use]
+    pub fn burst_light(
+        &self,
+        seconds: f32,
+    ) -> Option<oag_mesh_render::mesh_render::HullPointLights> {
+        self.bursts.light(seconds)
     }
 
     /// The circuit's sun flare, when its title draws one and the circuit authors it.

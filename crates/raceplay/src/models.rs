@@ -156,6 +156,8 @@ impl Race {
     ///
     /// `seconds` is the scenery clock the track's `Anim Transform` nodes are drawn at, so a
     /// light that sweeps with them (Arc Prime's floor spotlights) is where the picture shows it.
+    /// While a track file's burst plays, its light is the one the craft takes: such a track has no
+    /// light nodes of its own.
     ///
     /// # Panics
     ///
@@ -167,14 +169,14 @@ impl Race {
         seconds: f32,
     ) -> [oag_mesh_render::mesh_render::HullPoint; oag_mesh_render::mesh_render::HULL_POINT_SLOTS]
     {
-        if self.view.hull_points.is_empty() {
+        let burst = self.view.scenery_fx.burst_light(seconds);
+        let lights = burst.as_ref().unwrap_or(&self.view.hull_points);
+        if lights.is_empty() {
             return Default::default();
         }
         let at = self.view.ship_model_matrix_of(&self.core, slot).w_axis;
         let [.., point, spot] = self.hull_light_scale(slot).unwrap_or([255; 4]);
-        self.view
-            .hull_points
-            .at([at.x, at.y, at.z], seconds, [point, spot])
+        lights.at([at.x, at.y, at.z], seconds, [point, spot])
     }
 
     /// The colour a craft's hull extra pass is drawn in, `0..=1`: white for every title but

@@ -65,6 +65,8 @@ pub struct Extras {
     pub weapon_pads: Option<Model>,
     /// Where the track's own cameras stand, for the wreck, finish and screen directors.
     pub cameras: Vec<oag_mesh::camera::destroy::Station>,
+    /// The effects the track places in its scenery.
+    pub effects: Vec<oag_trackfile::art::effect::Effect>,
     /// The screen that shows the race ([`big_screen`]).
     pub big_screen: Option<crate::big_screen::Setup>,
     /// What can be seen from where ([`visibility`]), `None` where the file says nothing.
@@ -1020,6 +1022,7 @@ pub fn extras(
         sections: visibility::table(art),
         from_art: true,
         cameras: big_screen::cameras(art, report),
+        effects: art.effects.clone(),
         big_screen: None,
         pads,
         weapon_pads,

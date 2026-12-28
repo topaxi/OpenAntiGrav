@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 
 pub mod broadcast;
+pub mod effect;
 pub mod motion;
 pub mod visibility;
 
@@ -55,6 +56,8 @@ pub struct Art {
     pub cameras: Vec<broadcast::Camera>,
     /// The mesh the running race is shown on (`[art.screen]`).
     pub screen: Option<broadcast::Screen>,
+    /// The particle effects in the scenery (`[[art.effect]]`).
+    pub effects: Vec<effect::Effect>,
     /// What can be seen from where (`[[art.section]]`): empty draws everything.
     pub sections: Vec<visibility::Section>,
 }
@@ -395,6 +398,8 @@ pub(crate) struct ArtTable {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub section: Vec<visibility::Section>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effect: Vec<effect::Effect>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub light: Vec<Light>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub texture: Vec<TextureSource>,
@@ -414,6 +419,7 @@ impl ArtTable {
             screen: art.screen.clone(),
             camera: art.cameras.clone(),
             section: art.sections.clone(),
+            effect: art.effects.clone(),
             light: art.lights.clone(),
             texture: art.textures.clone(),
             extra: BTreeMap::new(),
@@ -436,6 +442,7 @@ impl ArtTable {
             cameras: self.camera,
             screen: self.screen,
             sections: self.section,
+            effects: self.effect,
         })
     }
 }
@@ -672,6 +679,7 @@ impl Art {
             }
         }
         broadcast::validate(self)?;
+        effect::validate(self)?;
         visibility::validate(self)?;
         motion::validate(self)
     }

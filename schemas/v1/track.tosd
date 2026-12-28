@@ -312,6 +312,103 @@ type = "types.host-reference"
 [types.texture]
 oneof = ["types.image-texture", "types.host-texture"]
 
+# A trackside camera: where it stands and the point of the road it covers. The finish, a
+# wreck and the track's screen cut between them.
+[types.camera]
+type = "table"
+
+[types.camera.eye]
+type = "types.vec3"
+
+[types.camera.aim]
+type = "types.vec3"
+
+# The screen in the scenery that shows the running race: the name of one still art mesh whose
+# texture coordinates run 0..1 across it.
+[types.screen]
+type = "table"
+
+[types.screen.mesh]
+type = "string"
+minlength = 1
+
+# One section of what can be seen from where: its number, the box that holds its meshes, and
+# the other sections drawn from inside it. The reader checks that a number named is a section.
+[types.section]
+type = "table"
+
+[types.section.id]
+type = "integer"
+min = 0
+max = 63
+
+[types.section.min]
+type = "types.vec3"
+
+[types.section.max]
+type = "types.vec3"
+
+[types.section.sees]
+type = "array"
+itemtype = "integer"
+
+# A particle effect of the host title, by name, at a place in the scenery. Without `bursts` it
+# plays all race long. `light` is what it throws on a craft while it plays.
+[types.effect]
+type = "table"
+
+[types.effect.name]
+type = "string"
+minlength = 1
+
+[types.effect.position]
+type = "types.vec3"
+
+# Unit vector: the way its emitters' own up axis points.
+[types.effect.up]
+type = "types.vec3"
+
+[types.effect.bursts]
+type = "types.bursts"
+optional = true
+
+[types.effect.light]
+type = "types.glow"
+optional = true
+
+# A round of `every` seconds on the race clock, and the start and length of each burst in it.
+# The reader refuses bursts that overlap or leave the round, and more than three that begin
+# within any one second.
+[types.bursts]
+type = "table"
+
+[types.bursts.every]
+type = "types.number"
+
+[types.bursts.at]
+type = "array"
+itemtype = "types.burst"
+minlength = 1
+
+[types.burst]
+type = "array"
+itemtype = "types.number"
+minlength = 2
+maxlength = 2
+
+# RGB 0..1, full inside `inner`, gone beyond `outer`.
+[types.glow]
+type = "table"
+
+[types.glow.colour]
+type = "types.vec3"
+
+[types.glow.inner]
+type = "types.number"
+
+[types.glow.outer]
+type = "types.number"
+
 [types.art]
 type = "table"
 
@@ -352,6 +449,25 @@ optional = true
 [types.art.texture]
 type = "array"
 itemtype = "types.texture"
+optional = true
+
+[types.art.camera]
+type = "array"
+itemtype = "types.camera"
+optional = true
+
+[types.art.section]
+type = "array"
+itemtype = "types.section"
+optional = true
+
+[types.art.effect]
+type = "array"
+itemtype = "types.effect"
+optional = true
+
+[types.art.screen]
+type = "types.screen"
 optional = true
 
 [elements]

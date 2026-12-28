@@ -77,9 +77,26 @@ pub(crate) fn art() -> Art {
         animations: Vec::new(),
         draw_collision: false,
         sun_rotation: None,
-        cameras: Vec::new(),
+        cameras: vec![oag_trackfile::art::broadcast::Camera {
+            eye: [4.0, 9.0, 2.0],
+            aim: [0.5, 1.0, 3.0],
+        }],
         screen: None,
         sections: Vec::new(),
+        effects: vec![oag_trackfile::art::effect::Effect {
+            name: "WO_BLUE_WELDER".into(),
+            position: [1.0, 20.0, 3.0],
+            up: [0.0, -1.0, 0.0],
+            bursts: Some(oag_trackfile::art::effect::Bursts {
+                every: 6.0,
+                at: vec![[0.5, 0.25], [3.0, 0.5]],
+            }),
+            light: Some(oag_trackfile::art::effect::Glow {
+                colour: [0.5, 0.75, 1.0],
+                inner: 10.0,
+                outer: 80.0,
+            }),
+        }],
     }
 }
 
@@ -297,6 +314,19 @@ fn draw_collision_is_a_switch_absent_meaning_off() {
         on.manifest
     );
     oag_schema::validate::accepts("track", 1, &on.manifest).expect("schema-valid");
+    assert_eq!(round(&track), track);
+}
+
+#[test]
+fn the_schema_takes_the_screen_and_the_visibility_table() {
+    let mut a = art();
+    a.screen = Some(oag_trackfile::art::broadcast::Screen {
+        mesh: "kerb".into(),
+    });
+    a.sections = vec![section(0, &[1]), section(1, &[])];
+    let track = with_art(a);
+    let parts = to_parts(&track, "t.glb").unwrap();
+    oag_schema::validate::accepts("track", 1, &parts.manifest).expect("schema-valid");
     assert_eq!(round(&track), track);
 }
 

@@ -14,11 +14,22 @@ pub(super) fn finish(loaded: &mut Loaded, art: &mut Extras, hull_rig: bool) {
     }
     scenery.sun = art.sun_shadow;
     (scenery.sun_turn, scenery.flare_turns) = (art.sun_turn.take(), art.flare_turns);
+    scenery.bursts.effects = std::mem::take(&mut art.effects);
+    for effect in &scenery.bursts.effects {
+        let state = match loaded.view.effects.get(&effect.name) {
+            Some(_) => "played from the title's own particle file",
+            None => "not one the title places in a circuit, so not drawn",
+        };
+        loaded
+            .report
+            .push(format!("art effect: {}, {state}", effect.name));
+    }
     if let Some(hull) = art.hull.take()
         && hull_rig
     {
         // A track file's own light through the host title's hull law
         // (ADR-0076 decision 12); HD-family hosts are not wired.
+        scenery.bursts.directionals = Some(hull.direction.iter().filter(|d| d[3] > 0.5).count());
         loaded.light.hull = hull;
         loaded
             .report
