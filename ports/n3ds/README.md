@@ -380,15 +380,27 @@ page or colour that differs. It also lays out the pause list and the result tabl
 
 ## Seen on the console alone
 
-Some builds start on a real New 3DS with an empty upper screen: only the clear colour, race
-display included, with the usual draws and triangles counted and the GPU's time per picture down
-by more than half. Azahar draws every picture of the same builds.
+A vertex shader whose `end` comes right behind an `.end` of an `ifu` does not stop there on a real
+New 3DS. The GPU runs on into whatever an earlier program, or an earlier shader, left in its code
+memory. What stands there decides the picture: often everything draws, and sometimes only the clear
+colour is left, race display and menu included, with the usual draws and triangles counted and the
+GPU's time per picture down by more than half. Azahar draws every picture of the same builds.
 
-The cause is not established. Two builds showed it, one with the craft shadows' depth pull behind
-a shader bool and one from before the pull existed, so the bool is not the cause. The older build
-came up empty in five starts of five, each right after a build that drew, and had drawn earlier
-the same day after another build. That points at something a program leaves in the GPU for the
-next one, which is not proven. The build with the pull outside a bool drew in four starts of four.
+Confidence 95. One running program swapped its shader on a real console (2026-12-28), the same
+instructions each time:
+
+| Behind the last block | Behind `end` | Picture |
+| --- | --- | --- |
+| `end` | eight `nop` | drawn |
+| `end` | nothing sent, so the `nop` before it stay | drawn |
+| `end` | eight `mov outpos, 0` | empty |
+| `end` | nothing sent, so the `mov` before it stay | empty |
+| `nop nop end` | eight `mov outpos, 0` | drawn |
+| `nop end` | eight `mov outpos, 0` | drawn |
+
+`picasso` puts a `nop` between two blocks that close together, not between a block and `end`. So
+every shader here has a `nop` before its `end`. Sending the shader or the GPU's state again does not
+help, since neither clears what stands behind the program.
 
 So a change to `app/shaders/` or to what the port sends the GPU at its start is not done until
 pictures of several starts have been taken on a real console, after different programs. A GPU
