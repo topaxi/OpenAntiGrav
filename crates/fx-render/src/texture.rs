@@ -68,24 +68,16 @@ pub(crate) fn bind(
     let shape_view = shape_texture
         .as_ref()
         .map(|texture| texture.create_view(&wgpu::TextureViewDescriptor::default()));
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some(label),
+    crate::pipeline::bind_group(
+        device,
+        label,
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(&sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(shape_view.as_ref().unwrap_or(&view)),
-            },
+        &[
+            wgpu::BindingResource::TextureView(&view),
+            wgpu::BindingResource::Sampler(&sampler),
+            wgpu::BindingResource::TextureView(shape_view.as_ref().unwrap_or(&view)),
         ],
-    })
+    )
 }
 
 /// This image as a texture on the device, with its pixels written: the base alone,

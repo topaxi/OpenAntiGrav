@@ -23,20 +23,15 @@ fn bind_texture(
     let texture = crate::texture::upload(image, device, queue, label);
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let sampler = crate::texture::clamped_sampler(device, label);
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some(label),
+    crate::pipeline::bind_group(
+        device,
+        label,
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(&sampler),
-            },
+        &[
+            wgpu::BindingResource::TextureView(&view),
+            wgpu::BindingResource::Sampler(&sampler),
         ],
-    })
+    )
 }
 
 /// What the last upload left to draw, as a value: a split screen records its views at once, so
@@ -164,14 +159,12 @@ impl Pipeline {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("weapon quads uniforms"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
-        });
+        let bind_group = crate::pipeline::bind_group(
+            device,
+            "weapon quads uniforms",
+            &layout,
+            &[uniforms.as_entire_binding()],
+        );
 
         let vertex_buffer = |label: &str, vertices: usize| {
             device.create_buffer(&wgpu::BufferDescriptor {

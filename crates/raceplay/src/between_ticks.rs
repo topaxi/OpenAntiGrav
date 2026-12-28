@@ -23,7 +23,7 @@
 //! the nozzle as drawn, the older samples at fractional ages), and the
 //! animation clock texture scroll and `Anim Transform` nodes ride
 //! ([`Race::clock_seconds`]), the Quake's road bump and the shield shell's colour fade
-//! (`road`). What the originals step - HUD numbers, sprite
+//! (`road`), and the camera of a track file's big screen ([`crate::big_screen`]). What the originals step - HUD numbers, sprite
 //! frames, particle spawns - stays stepped. Particles move on the GPU
 //! (`oag_fx::psys`'s `between_ticks`).
 //!
@@ -649,6 +649,12 @@ impl RaceView {
         self.poses.alpha
     }
 
+    /// Whether a draw has a tick to blend from: not before the first tick, nor once
+    /// [`Race::settle_poses`] forgot it.
+    pub(crate) fn has_previous_poses(&self) -> bool {
+        self.poses.previous.is_some()
+    }
+
     fn camera_key(&self, core: &SimRace) -> CameraKey {
         CameraKey {
             cuts: self.camera_cuts(core),
@@ -735,6 +741,7 @@ impl RaceView {
         self.poses.alpha = 1.0;
         self.poses.intro_ticks = self.rig.intro.as_ref().map_or(0, |intro| intro.ticks());
         self.hold_particles_still();
+        self.keep_big_screen_shot();
         self.poses.generations = PoseGenerations {
             current: next_generation(),
             previous: self.poses.generations.current,

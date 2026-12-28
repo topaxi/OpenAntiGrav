@@ -227,6 +227,8 @@ pub mod weapon_poses;
 pub const VIEW: bool = cfg!(feature = "view");
 #[cfg(feature = "view")]
 mod ammo_gauge;
+#[cfg(feature = "view")]
+pub mod big_screen;
 #[cfg(feature = "camera")]
 mod cockpit_hit;
 #[cfg(feature = "camera")]

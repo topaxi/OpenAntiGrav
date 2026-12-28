@@ -214,14 +214,12 @@ impl Pipeline {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("exhaust uniforms"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
-        });
+        let bind_group = crate::pipeline::bind_group(
+            device,
+            "exhaust uniforms",
+            &layout,
+            &[uniforms.as_entire_binding()],
+        );
 
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("exhaust vertices"),

@@ -12,7 +12,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 
+pub mod broadcast;
+pub mod effect;
 pub mod motion;
+pub mod visibility;
 
 /// How far a direction may be from unit length before it is refused.
 const UNIT_TOLERANCE: f32 = 1e-3;
@@ -49,6 +52,14 @@ pub struct Art {
     /// animation turns the sun: its direction at a time is [`Sun::direction`]
     /// turned by the rotation from this to the node's rotation then.
     pub sun_rotation: Option<[f32; 4]>,
+    /// Where the trackside cameras stand (`[[art.camera]]`).
+    pub cameras: Vec<broadcast::Camera>,
+    /// The mesh the running race is shown on (`[art.screen]`).
+    pub screen: Option<broadcast::Screen>,
+    /// The particle effects in the scenery (`[[art.effect]]`).
+    pub effects: Vec<effect::Effect>,
+    /// What can be seen from where (`[[art.section]]`): empty draws everything.
+    pub sections: Vec<visibility::Section>,
 }
 
 /// One draw: a run of triangles with one material.
@@ -74,6 +85,9 @@ pub struct ArtMesh {
     /// The render layer it is drawn in: draws go by layer, then by file order.
     /// `0` unless authored; a disc export writes the `.vex` layer.
     pub layer: u32,
+    /// How fast the texture slides over the mesh, `(u, v)` texture widths a
+    /// second against the race's animation clock, wrapping. `oag_scroll`.
+    pub scroll: Option<[f32; 2]>,
     /// The node's rest pose, only on a mesh an animation moves: its vertices
     /// are then in the node's own space. `None` is the identity (a static
     /// mesh's vertices are always in world space).
@@ -85,6 +99,9 @@ pub struct ArtMesh {
     /// list: the plate is hidden when a race leaves the pad out. `oag_pad_index`,
     /// only with [`Self::pad`].
     pub pad_index: Option<u32>,
+    /// The section it stands in, of [`Art::sections`], or none for a mesh that is always
+    /// drawn. `oag_section`.
+    pub section: Option<u8>,
     /// A shader of the mod that holds the track file (`[shaders]` in `oag-mod.toml`), drawn
     /// over the mesh's own material. `oag_shader`. A shader that cannot be drawn leaves the
     /// material as it is (`docs/architecture/wasm-extensions/mod-shaders.md`, "A track surface").
@@ -117,7 +134,7 @@ impl PadPlate {
 }
 
 /// A mesh's material.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ArtMaterial {
     /// An index into [`Art::textures`], or none for untextured.
     pub texture: Option<usize>,
@@ -131,6 +148,25 @@ pub struct ArtMaterial {
     /// The alpha-test reference in `0..=255` (a texel passes above it), or
     /// none for the renderer's default. Read by the `cutout` pass.
     pub alpha_ref: Option<u8>,
+    /// What the surface stamps into the bloom's glow mask, `0..=255`, on a host
+    /// title whose bloom reads one: how much of the drawn colour bleeds light.
+    /// None is a surface that does not glow. `oag_glow`.
+    pub glow: Option<u8>,
+    /// An index into [`Art::textures`] drawn over the surface a second time as
+    /// an environment map (a reflection), on a host title with that pass.
+    /// `oag_shine`.
+    pub shine: Option<usize>,
+    /// A water surface: drawn as this engine's own water where the player's water
+    /// setting is not `off`, and as its texture where it is. Goes by the texture, so
+    /// every mesh with the same one is water too. The value is how many units one tile of
+    /// the wave picture spans, [`Self::WAVES`] where the file asks for no size.
+    /// `oag_water`: true, or the size.
+    pub water: Option<f32>,
+}
+
+impl ArtMaterial {
+    /// The wave size of open water, in units a tile. A pool the size of a room wants less.
+    pub const WAVES: f32 = 240.0;
 }
 
 /// The blend classes `oag_vex::vex::BlendClass` and the alpha-test pass name.
@@ -359,6 +395,14 @@ pub(crate) struct ArtTable {
     pub sun: Option<Sun>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lensflare: Option<LensFlare>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<broadcast::Screen>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub camera: Vec<broadcast::Camera>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub section: Vec<visibility::Section>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effect: Vec<effect::Effect>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub light: Vec<Light>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -376,6 +420,10 @@ impl ArtTable {
             ambient: art.ambient,
             sun: art.sun,
             lensflare: art.lens_flare,
+            screen: art.screen.clone(),
+            camera: art.cameras.clone(),
+            section: art.sections.clone(),
+            effect: art.effects.clone(),
             light: art.lights.clone(),
             texture: art.textures.clone(),
             extra: BTreeMap::new(),
@@ -395,6 +443,10 @@ impl ArtTable {
             draw_collision: self.draw_collision,
             animations: Vec::new(),
             sun_rotation: None,
+            cameras: self.camera,
+            screen: self.screen,
+            sections: self.section,
+            effects: self.effect,
         })
     }
 }
@@ -579,9 +631,10 @@ impl Art {
             finite(&what, "normals", m.normals.iter().flatten().copied())?;
             finite(&what, "texcoords", m.texcoords.iter().flatten().copied())?;
             finite(&what, "colours", m.colours.iter().flatten().copied())?;
-            if let Some(t) = m.material.texture {
+            for t in m.material.texture.into_iter().chain(m.material.shine) {
                 texture(&what, t)?;
             }
+            finite(&what, "scroll", m.scroll.into_iter().flatten())?;
         }
         if let Some(sun) = &self.sun {
             light("art sun", sun.direction, sun.colour, sun.intensity)?;
@@ -629,6 +682,9 @@ impl Art {
                 ));
             }
         }
+        broadcast::validate(self)?;
+        effect::validate(self)?;
+        visibility::validate(self)?;
         motion::validate(self)
     }
 }

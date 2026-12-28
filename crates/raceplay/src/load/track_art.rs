@@ -20,17 +20,19 @@ pub(super) fn foreign_drawn(
     speedup_pads: &[oag_vex::pads::PadVolume],
     weapon_pads: &[oag_vex::pads::PadVolume],
     armed: &super::PadsArmed,
+    water: oag_display::display::Water,
     title: &'static oag_title::Title,
     archives: &mut Archives,
     report: &mut Vec<String>,
 ) -> (Model, crate::foreign::art::Extras) {
     let flat = render_collision::build_model(label, nodes, render_collision::Style::Solid, false);
     match art {
-        Some(art) => {
+        Some(mut art) => {
             use crate::foreign::art;
             let dir = path.parent().unwrap_or_else(|| std::path::Path::new(""));
-            let textures = art::resolve_textures(&art, dir, archives, report);
+            let mut textures = art::resolve_textures(&art, dir, archives, report);
             let mut extras = art::extras(&art, &textures, armed, report);
+            extras.big_screen = art::hang_screen(&mut art, &mut textures, report);
             art::host_pads(
                 &mut extras,
                 Some(&art),
@@ -43,11 +45,13 @@ pub(super) fn foreign_drawn(
                 archives,
                 report,
             );
+            let slots = textures.len();
             extras.surfaces = art::surfaces::surfaces(&art, &textures, report);
             let mut model = art::model(label, &art, textures, report);
             if art.draw_collision && !model.indices.is_empty() {
                 model = art::under_collision(&flat, model, report);
             }
+            super::water::apply_own(&mut model, &art, slots, water, report);
             if model.indices.is_empty() {
                 report.push("art: no mesh drawn; the collision is drawn flat-shaded".into());
                 model = flat;
@@ -272,7 +276,7 @@ pub(super) fn circuit_art(
     report.push(format!(
         "art exported: {} mesh(es), {} texture reference(s); not carried: {moving} vertices under \
          an Anim Transform (placed at time zero), {scrolling} with a texture animation, {} \
-         extra-pass draw(s), each draw's depth point and glow",
+         extra-pass draw(s), each draw's depth point",
         out.meshes.len(),
         out.textures.len(),
         model.shine_draws.len(),

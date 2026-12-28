@@ -217,28 +217,17 @@ impl Pipeline {
                 resource: wgpu::BindingResource::TextureView(scene),
             }],
         });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("wake"),
-            layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: self.params.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&copy),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(depth),
-                },
+        let group = crate::pipeline::bind_group(
+            device,
+            "wake",
+            &self.layout,
+            &[
+                self.params.as_entire_binding(),
+                wgpu::BindingResource::TextureView(&copy),
+                wgpu::BindingResource::Sampler(&self.sampler),
+                wgpu::BindingResource::TextureView(depth),
             ],
-        });
+        );
         Target {
             scene: scene.clone(),
             depth: depth.clone(),

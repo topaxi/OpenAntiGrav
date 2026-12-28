@@ -98,9 +98,10 @@ impl Race {
         })
     }
 
-    /// Draws the next views from `view` until it is put back with `None`. Draw-side state behind
+    /// Draws the next views from `view`, with the vertical field of view `fov` radians where
+    /// given, until it is put back with `None`. Draw-side state behind
     /// a shared reference, as [`crate::RaceView::set_viewpoint`] is.
-    pub(crate) fn set_portal_camera(&self, view: Option<Mat4>) {
-        self.view.viewpoints.set_portal(view);
+    pub(crate) fn set_second_camera(&self, view: Option<Mat4>, fov: Option<f32>) {
+        self.view.viewpoints.set_portal(view, fov);
     }
 }

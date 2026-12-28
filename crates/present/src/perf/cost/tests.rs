@@ -335,6 +335,7 @@ fn every_stamped_label_has_a_row() {
         "omega tonemap apply",
         "omega tonemap clear",
         "omega bloom bright",
+        "led wall",
     ]
     .map(String::from)
     .to_vec();

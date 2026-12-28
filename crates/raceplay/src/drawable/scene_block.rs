@@ -545,18 +545,16 @@ impl Drawable {
         let Some(slot) = blocks.claim() else {
             return;
         };
-        self.uniform_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("race uniforms"),
-            layout: &self.uniform_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &blocks.buffer,
-                    offset: 0,
-                    size: std::num::NonZeroU64::new(mesh_render::UNIFORMS_SIZE),
-                }),
-            }],
-        });
+        self.uniform_bind = oag_fx_render::pipeline::bind_group(
+            device,
+            "race uniforms",
+            &self.uniform_layout,
+            &[wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                buffer: &blocks.buffer,
+                offset: 0,
+                size: std::num::NonZeroU64::new(mesh_render::UNIFORMS_SIZE),
+            })],
+        );
         self.uniform_slot = Some(slot);
     }
 
