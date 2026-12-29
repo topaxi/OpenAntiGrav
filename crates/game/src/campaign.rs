@@ -23,11 +23,9 @@ mod emblems;
 pub mod hit;
 pub mod medal_art;
 pub mod pure_art;
-pub mod pure_chain;
 #[cfg(test)]
 #[path = "campaign/pure_list_tests.rs"]
 mod pure_list_tests;
-pub mod pure_unlocks;
 
 /// Everything a caller needs to draw and drive the campaign: every grid's
 /// own cells, both screens' disc-authored layout, and the sprite sheet to

@@ -1,7 +1,7 @@
 //! Opens and drives Wipeout Pure's SINGLE PLAYER chain over the menus - the
 //! shape `session::campaign` has for the grid titles. The order of the screens
 //! is the disc's (`oag_tables::pure_flow`), the state machine is
-//! `crate::campaign::pure_chain`'s, the screen is
+//! `oag_raceplay::campaign::pure_chain`'s, the screen is
 //! `oag_ui_screens::pure_chain`'s, and what the last screen before
 //! `Team Selection` starts is the launch every campaign cell takes
 //! (`Session::launch_campaign_cell`): the cell is carried to the race, which
@@ -9,8 +9,9 @@
 //! (`Store::record_campaign`) into the table the next opening of the chain reads
 //! its gates from.
 
-use crate::campaign::pure_art::{Fills, Player};
-use crate::campaign::pure_chain::{Chain, Chosen};
+use crate::campaign::pure_art::Player;
+use oag_raceplay::campaign::pure_art::Fills;
+use oag_raceplay::campaign::pure_chain::{Chain, Chosen};
 use oag_raceplay::campaign::pure_list;
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_flow::Step;
@@ -139,7 +140,7 @@ impl Session {
             }
             Event::Confirmed(tag) => {
                 let title = open.title();
-                let chosen = crate::campaign::pure_chain::choose(
+                let chosen = oag_raceplay::campaign::pure_chain::choose(
                     open.chain_mut(),
                     tag,
                     title,
