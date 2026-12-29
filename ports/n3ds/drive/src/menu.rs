@@ -83,15 +83,15 @@ pub fn tree(
 ) -> Result<Definition, String> {
     // `RACE CAMPAIGN` opens a grid-shaped or a list campaign; a title with neither does not
     // list it.
-    let support = if title.campaign.definition_entry.is_none() && title.campaign.list_entry.is_none()
-    {
-        parsed(&support.replace(
-            "serves action:open_campaign\n",
-            "lacks action:open_campaign no screens for this campaign yet\n",
-        ))?
-    } else {
-        parsed(support)?
-    };
+    let support =
+        if title.campaign.definition_entry.is_none() && title.campaign.list_entry.is_none() {
+            parsed(&support.replace(
+                "serves action:open_campaign\n",
+                "lacks action:open_campaign no screens for this campaign yet\n",
+            ))?
+        } else {
+            parsed(support)?
+        };
     let target = For {
         title,
         platform: oag_assets::Platform::Psp,
@@ -100,6 +100,7 @@ pub fn tree(
     let mut definition =
         Definition::built_in_for(strings, Some(target)).map_err(|e| e.to_string())?;
     definition.adapt_to_host(title, &support);
+    definition.rename_campaign_row(title, strings);
     definition.drop_unavailable_hud_style(title);
     definition.drop_unavailable_chase_camera(title);
     definition.relabel_from_disc(strings);

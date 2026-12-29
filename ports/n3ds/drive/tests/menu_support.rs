@@ -105,8 +105,7 @@ fn a_list_campaign_is_listed_on_the_main_page() {
             .expect("the tree");
         let main = rows(&tree);
         assert!(
-            main.iter()
-                .any(|row| row.contains("CAMPAIGN") || row.contains("SINGLE PLAYER")),
+            main.iter().any(|row| row.ends_with("SINGLE PLAYER")),
             "{main:?}"
         );
     }

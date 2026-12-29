@@ -57,7 +57,8 @@ impl Front {
             _ => self
                 .campaign
                 .as_ref()
-                .and_then(|pages| pages.team.as_deref()),
+                .and_then(|pages| pages.team.as_deref())
+                .or_else(|| self.chain.as_ref()?.team.as_deref()),
         }
     }
 
