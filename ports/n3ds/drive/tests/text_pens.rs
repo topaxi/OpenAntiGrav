@@ -100,4 +100,6 @@ fn the_ports_pass_the_shells_rules_to_every_page_but_the_results() {
     let n3ds = include_str!("../../app/src/race.rs");
     assert_eq!(n3ds.matches("shell.rules").count(), 2);
     assert!(n3ds.contains("if results_listed {"));
+    let menu = include_str!("../../app/src/menu_gpu.rs");
+    assert!(menu.contains("shell::rules_at("));
 }
