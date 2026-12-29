@@ -342,6 +342,13 @@ fn the_autopilot_opens_a_held_voice_and_closes_it_when_the_pickup_expires() {
     // Held across ticks rather than re-triggered - `~AUTOPILOT` is held, but
     // the same tick also fires `autopilot_eng`, a one-shot, so the pool is
     // walked until that has ended and only the loop is left over idle.
+    // The list keys its loop 60 ticks of its own clock in, so it is up well
+    // within these.
+    for _ in 0..30 {
+        race.tick(&PlayerInputs::none());
+        oag_game::sound::race_tick(&mut audio, &mut race);
+        audio.tick();
+    }
     let held = voices(&audio);
     let mut settled = None;
     for tick in 0..180 {
@@ -368,6 +375,17 @@ fn the_autopilot_opens_a_held_voice_and_closes_it_when_the_pickup_expires() {
     race.core.sim.world.ships[0].autopilot_timer = 0.0;
     race.tick(&PlayerInputs::none());
     oag_game::sound::race_tick(&mut audio, &mut race);
+    // The stop plays the list's release, which then ends on its own.
+    assert_eq!(
+        voices(&audio),
+        idle + 1,
+        "the autopilot expired without its release"
+    );
+    for _ in 0..120 {
+        race.tick(&PlayerInputs::none());
+        oag_game::sound::race_tick(&mut audio, &mut race);
+        audio.tick();
+    }
     assert_eq!(
         voices(&audio),
         idle,
