@@ -14,15 +14,17 @@
 //! are the executable's own literals. The default circuit, the Zone shape and
 //! the mount order are choices, labelled as such.
 //!
-//! An install patched in place carries `data05` to `data08` as well and is still
-//! this variant. Its executable is 02.51, not the one measured here, and what it
-//! offers beyond these rows is unread: `docs/formats/hd-psn.md`, "A patched install".
+//! An install patched in place carries `data05` to `data08` as well. It is this
+//! variant with the two selection screens back ([`PSN_UPDATED`]) when it has
+//! their files. Its executable is 02.51, not the one measured here, and what it
+//! offers beyond those rows is unread: `docs/formats/hd-psn.md`, "A patched install".
 
+use oag_assets::Archives;
 use oag_title::{
     FrontEnd, MenuBlocks, MenuSkin, RaceDefaults, Title, ZoneCircuit, exhaust::Exhaust,
 };
 
-use crate::{TITLE, frontend, race};
+use crate::{TITLE, frontend, names, race};
 
 /// The circuit a bare `--race` opens: the first of the eight the PSN package
 /// ships. Chosen, not measured. Talon's Junction, the disc's default, is in
@@ -105,4 +107,69 @@ pub const PSN: &Title = &Title {
         law: oag_title::exhaust::RibbonLaw::HD,
     },
     ..*TITLE
+};
+
+/// The front end of an updated install: [`FRONT_END`] with the disc's own
+/// `Team Selection` and `Track Creation` back.
+///
+/// The 02.01 update's `data06` carries both files, byte for byte the Fury disc's
+/// `DATA06` copies. That 02.51 draws them is an inference from the files
+/// (confidence 75): neither plain HD executable was run
+/// (`docs/formats/hd-psn.md`, "A patched install").
+const FRONT_END_UPDATED: &FrontEnd = &FrontEnd {
+    team_select: frontend::FRONT_END.team_select,
+    track_select: frontend::FRONT_END.track_select,
+    ..*FRONT_END
+};
+
+/// The updated install's campaign: every hull and livery `data06`'s definition lists is
+/// open. Chosen: what the original holds back on plain HD was never observed.
+const CAMPAIGN_UPDATED: &oag_title::Campaign = &oag_title::Campaign {
+    models_all_open: true,
+    ..*CAMPAIGN
+};
+
+/// Whether `archives` is a PSN install carrying its updates: both screen files, and
+/// the definition they are written for on `data06`.
+pub(crate) fn is_updated(archives: &Archives) -> bool {
+    [
+        frontend::names::TEAM_SELECTION_DEFINITION,
+        frontend::names::TRACK_SELECTION_DEFINITION,
+    ]
+    .iter()
+    .all(|name| archives.locate(name).is_some())
+        && archives
+            .locations(names::FRONT_END_PLUGIN_DEFINITION)
+            .iter()
+            .any(|label| label.to_ascii_lowercase().ends_with("data06.psarc"))
+}
+
+/// Serves an updated install's circuit and team definition from `data06`, the copy
+/// the two screens are written for: it alone gives each `PI_TeamModel` its hull
+/// directory and ratings, which the honeycomb and the bars draw.
+///
+/// The bulk archive's copy, which the mount order picks on a PSN install, authors
+/// neither. 02.51 loads `data06` after it and later loads win
+/// (`docs/ghidra/functions/ps3-hdfury-eu/update-0251.md`, "Archive load order",
+/// read off the Fury executable: **inherited**, confidence 75). Every other entry
+/// keeps the mount order.
+pub(crate) fn settle(mut archives: Archives) -> Archives {
+    if archives
+        .layout
+        .data
+        .to_ascii_uppercase()
+        .ends_with("DATA03.PSARC")
+        && is_updated(&archives)
+    {
+        archives.serve_from(names::FRONT_END_PLUGIN_DEFINITION, "data06.psarc");
+    }
+    archives
+}
+
+/// Wipeout HD as the PSN download ships it once it carries its updates.
+/// [`crate::title_of`] picks it by the two screen files being there.
+pub const PSN_UPDATED: &Title = &Title {
+    campaign: CAMPAIGN_UPDATED,
+    front_end: Some(FRONT_END_UPDATED),
+    ..*PSN
 };

@@ -237,6 +237,10 @@ pub struct Campaign {
     /// `MedalCountFURY`, `grid`): Ship Select offers a model only once its row holds. `None` gates
     /// no model. See `docs/formats/race-setup.md`, "HD-era model unlocks".
     pub model_unlocks: Option<&'static str>,
+    /// Lists every `PI_TeamModel` of [`Self::model_unlocks`]'s title and holds none of their
+    /// `<Unlock>` rows against the player. The title's own choice for players, where what the
+    /// original holds back is not known; a test build uses `--unlock-all` instead.
+    pub models_all_open: bool,
     /// Where a title's craft carry `WOShipModelData` unlock terms this build reads, and how
     /// they land on the Select Team grid. `None` locks no craft this way.
     pub craft_unlocks: Option<CraftUnlocks>,

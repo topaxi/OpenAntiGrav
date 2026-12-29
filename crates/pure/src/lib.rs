@@ -405,6 +405,7 @@ pub const TITLE: &Title = &Title {
         circuit_unlocks: false,
         loyalty_unlocks: false,
         model_unlocks: None,
+        models_all_open: false,
         craft_unlocks: None,
         // Pure authors no `Grid` or loyalty `<Unlock>`; its 17 rows are
         // `MedalCount`, `Track` + `medal` and `Tournament` + `class` + `medal`,

@@ -294,6 +294,8 @@ pub struct Archives {
     /// The store [`Self::read_name`] leaves what it reads in, or answers a read from, once
     /// [`Self::filling_read_ahead`] or [`Self::taking_read_ahead`] asked. `None` reads the disc.
     read_ahead: Option<ReadAheadRole>,
+    /// Entries [`Self::serve_from`] pinned to one archive, names folded.
+    pinned: Vec<(String, Held)>,
     /// The player's override, searched before everything above. `None` unless
     /// [`Self::with_override`] mounted one. See [`crate::layers`].
     pub overrides: Option<Layer>,
@@ -479,6 +481,7 @@ impl Archives {
             add_ons,
             read_memo: None,
             read_ahead: None,
+            pinned: Vec::new(),
             overrides: None,
             mods: Vec::new(),
             fallback: None,
@@ -594,6 +597,9 @@ impl Archives {
     /// left out: the question the hash and neighbour reads put, which a loose
     /// entry cannot answer.
     fn holder_of_archive(&self, name: &str) -> Option<Held> {
+        if let Some(at) = self.pinned_holder(name) {
+            return Some(at);
+        }
         if let Some(index) = self.patch.iter().position(|patch| patch.contains(name)) {
             return Some(Held::Patch(index));
         }
@@ -671,6 +677,12 @@ impl Archives {
             .is_some_and(|layer| layer.contains(name))
         {
             out.push(Held::Fallback);
+        }
+        if let Some(pinned) = self.pinned_holder(name)
+            && let Some(at) = out.iter().position(|held| *held == pinned)
+        {
+            let head = usize::from(out.first() == Some(&Held::Override));
+            out[head..=at].rotate_right(1);
         }
         out
     }
@@ -1405,6 +1417,7 @@ pub fn archive_spec(source: &str, relative: &str) -> String {
 }
 
 mod neighbour;
+mod pinned;
 mod stored;
 mod update;
 
