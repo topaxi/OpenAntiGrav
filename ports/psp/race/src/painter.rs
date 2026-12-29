@@ -184,7 +184,6 @@ pub(crate) fn packed(color: [f32; 4]) -> u32 {
     u32::from_le_bytes(color.map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8))
 }
 
-
 /// Triangles that one set of the GE's texture state draws.
 #[derive(Clone, Copy, PartialEq)]
 struct Part {
@@ -261,23 +260,25 @@ impl Painter {
     /// Returns the vertices handed to the GE.
     #[inline(never)]
     pub fn draw(&mut self, field: &Field, shown: bool, overlay: Option<Overlay>) -> u32 {
-        let hud = shown
-            .then(|| field.hud_frame())
-            .flatten()
-            .unwrap_or_default();
+        let mut keep = |frame: &oag_hud::Frame| {
+            let lists = [
+                &frame.sprites,
+                &frame.hud_text,
+                &frame.small_text,
+                &frame.default_text,
+                &frame.skin_text,
+            ];
+            for (at, list) in lists.into_iter().enumerate() {
+                self.keep(field, at, list);
+            }
+        };
+        let kept = shown.then(|| field.with_hud_frame(&mut keep));
+        if kept.flatten().is_none() {
+            keep(&oag_hud::Frame::default());
+        }
         let over = overlay.map_or_else(Default::default, |over| [over.rows, over.large]);
-        let [rows, large] = over;
-        let lists = [
-            hud.sprites,
-            hud.hud_text,
-            hud.small_text,
-            hud.default_text,
-            hud.skin_text,
-            rows,
-            large,
-        ];
-        for (at, list) in lists.into_iter().enumerate() {
-            self.keep(field, at, &list);
+        for (at, list) in over.into_iter().enumerate() {
+            self.keep(field, 5 + at, &list);
         }
         let count = self.kept.iter().flatten().map(|kept| kept.corners.len());
         let count: usize = count.sum();

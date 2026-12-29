@@ -86,16 +86,21 @@ impl Hud {
     /// the overlay alone, as under the menu.
     pub fn lay(&mut self, field: &Field, overlay: Option<&Overlay>, bare: bool) {
         // The result table stands in for the HUD.
-        let frame = (!bare && field.race.core.results().is_none())
-            .then(|| field.hud_frame())
-            .flatten()
-            .unwrap_or_default();
+        let shown = !bare && field.race.core.results().is_none();
+        let laid =
+            shown.then(|| field.with_hud_frame(|frame| self.lay_frame(field, frame, overlay)));
+        if laid.flatten().is_none() {
+            self.lay_frame(field, &oag_hud::Frame::default(), overlay);
+        }
+    }
+
+    fn lay_frame(&mut self, field: &Field, frame: &oag_hud::Frame, overlay: Option<&Overlay>) {
         let fit = Fit::of(field.hud.space.size, (400.0, 240.0));
         self.next = 1 - self.next;
         let painter = &mut self.painter;
         self.glow[self.next].fill(|indices: &mut [u16]| {
             self.buffers[self.next].fill(|into: &mut [Vertex]| {
-                painter.lay(&field.hud, &frame, overlay, fit, into, indices)
+                painter.lay(&field.hud, frame, overlay, fit, into, indices)
             });
             let glow = painter.runs().last().filter(|run| run.page == Page::Glow);
             glow.map_or(0, |run| run.count)

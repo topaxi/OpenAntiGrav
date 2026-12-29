@@ -233,7 +233,7 @@ fn hud(
     let slot = session.field.race.core.player_slot();
     let world = &session.field.race.core.sim.world;
     let readout = session.field.readout();
-    let speed = readout.speed_kmh;
+    let speed = readout.speed_kmh.get();
     let shield = readout.shield / readout.shield_max.max(1.0) * 100.0;
     let status = if world.race[slot].finished {
         let strings = &session.field.hud.strings;
@@ -260,7 +260,7 @@ fn hud(
         },
         format!("  SPEED    {speed:4.0} km/h"),
         format!("  LAP      {}{laps}", readout.lap.max(1)),
-        format!("  TIME     {}", clock(readout.lap_ticks)),
+        format!("  TIME     {}", clock(readout.lap_ticks.get())),
         format!("  BEST     {best}"),
         format!("  SHIELD   {shield:3.0} %"),
         String::new(),
