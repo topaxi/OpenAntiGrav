@@ -96,6 +96,9 @@ pub struct Falls {
     /// The places the draws that left had in the model's alpha-tested, transparent and opaque
     /// lists.
     removed: [Vec<usize>; 3],
+    /// The places, in the model's blended list, of the draws that stayed: the pass lies over
+    /// them.
+    pub lies_over: Vec<usize>,
 }
 
 impl Falls {
@@ -351,8 +354,19 @@ pub fn take_where(model: &mut Model, is_fall: impl Fn(&DrawCall) -> bool) -> Opt
             keep
         });
     }
+    let lies_over = parts
+        .iter()
+        .filter_map(|part| match part.source {
+            (List::Transparent, at) => {
+                let before = removed[1].partition_point(|&gone| gone < at);
+                (removed[1].get(before) != Some(&at)).then_some(at - before)
+            }
+            _ => None,
+        })
+        .collect();
     let mut falls = Falls {
         removed,
+        lies_over,
         ..Falls::default()
     };
     for part in &parts {

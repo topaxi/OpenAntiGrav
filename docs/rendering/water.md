@@ -1938,6 +1938,12 @@ colour, alpha and scroll rate are the disc's; the listed textures are
 | Blue Ridge wall | `Waterfall_Ani`, `Waterfall_Ani_Noalpha` | a fine mesh over the authored sheet that moves, breaks round the rocks, throws drops and mist |
 | Blue Ridge pipes | the same | each ribbon replaced by a round jet along the same line, with drops and a splash |
 
+- **Under SCENERY SORT `depth` the circuit's draws the pass lies over lay no depth.** The sort's
+  depth pass would otherwise write the authored sheet's solid texels and cover the live sheet
+  wherever that sheet moves behind it. Pinned by
+  `depth_leaves_the_live_waterfall_over_its_authored_sheet`
+  (`crates/game/tests/scenery_sort_ground_truth.rs`); at the wall and pipes of Blue Ridge and at
+  Fort Gale's columns the two sorts give matching pictures.
 - **A draw the pass cannot rebuild stays the circuit's.** Non-finite positions, an index out of
   range, an empty draw or a ribbon with fewer than two rows are refused.
 - **Fort Gale's Zone tracks bind neither texture**, so they are unchanged; its reversed track

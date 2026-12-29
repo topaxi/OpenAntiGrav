@@ -12,6 +12,9 @@ impl Scene {
             queue,
             format,
         } = build;
+        if let Some(falls) = falls {
+            self.track.lay_no_foliage_depth(&falls.lies_over);
+        }
         *self.falls.borrow_mut() = falls.map(|falls| {
             oag_fx_render::falls::Pipeline::new(
                 device,

@@ -12,7 +12,7 @@
 //! **`#[ignore]`d and never run in CI**: it needs `pulse-psp-eu.chd` and `pure-psp-eu.chd`.
 
 use oag_display::display::Water;
-use oag_mesh::mesh::{Model, slots};
+use oag_mesh::mesh::{BlendedView, Model, draw_key, slots};
 use oag_mesh::mesh::{vex_sea, vex_water};
 use oag_mesh_render::mesh_render::encode::Program;
 
@@ -552,6 +552,26 @@ fn check_falls(image: &str, class: &str, track: &str, title: &oag_title::Title, 
         .falls
         .as_deref()
         .expect("the circuit's falls are taken");
+    // A sheet the pass lays over the circuit's own draw takes its place after it in the
+    // blended list, which both scenery sorts draw in, from any camera.
+    let model = &enhanced.track_model;
+    for eye in [[0.0, 0.0, 0.0], [330.0, 30.0, 140.0], [-500.0, 90.0, 600.0]] {
+        let view = BlendedView {
+            eye,
+            depth_plane: [0.0, 0.0, -1.0, eye[2]],
+        };
+        let order = model
+            .blended_sorted(view)
+            .expect("the circuit's list has depth");
+        for &under in &falls.lies_over {
+            let draw = &model.transparent_draws[under];
+            let bound = draw.texture.and_then(|slot| model.textures[slot].as_ref());
+            assert!(names.contains(&stem(bound)), "{track}: {under} is a fall");
+            let drawn = order.order.iter().position(|&i| i as usize == under);
+            let over = order.position_of(draw_key(view, draw.layer, draw.depth_point));
+            assert!(drawn.is_some_and(|drawn| drawn < over), "{track}: {under}");
+        }
+    }
     for sheet in &falls.sheets {
         let name = stem(Some(&sheet.texture));
         assert!(names.contains(&name), "{track}: a sheet of {name}");
