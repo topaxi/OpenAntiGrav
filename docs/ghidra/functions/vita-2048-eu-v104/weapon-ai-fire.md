@@ -34,8 +34,8 @@ Only offsets and the game-mode object's field numbers differ from Omega's (table
   unsuffixed file.
 - **Cadence, `WeaponAi_Update` `0x811d664a` (vtable `0x81511fa0`, slot 2 `0x811d664b`).** `+0x6c -= dt` floored
   at `0` (the wait timer); `+0x34 += dt` with no reset (only the constructor zeroes it); once `>= 0.25`
-  (`0x811d6900 ..`) the decision runs **every step**; a pending flip-request byte (`controller + 0x1e`)
-  skips it. Same as HD and Omega. The caller is `AIManager_Update`'s per-object virtual call (not
+  (`0x811d6900 ..`) the decision runs **every step**; a set use-held byte (`controller + 0x1e`,
+  [opponent-cannon.md](../ps4-omega-eu/opponent-cannon.md), "2048") skips it. Same as HD and Omega. The caller is `AIManager_Update`'s per-object virtual call (not
   re-traced here: the vtable word and the constructor agree with HD's and Omega's shape).
 - **Mode `0xd`** (`DAT_8153fd24`) has its own simpler law at the top of `Update` (HD the same); not read for
   the odds.
@@ -46,7 +46,7 @@ Only offsets and the game-mode object's field numbers differ from Omega's (table
 stats `+0x1c`, held id `+0x24`, held clock `+0x30`, absorb / fire skill index `+0x48` / `+0x4c`, nearest gaps
 `+0x50` / `+0x54`, ahead / behind flags `+0x68` / `+0x69`, "no craft in the shot's path" `+0x6a`, wait timer
 `+0x6c`, aimed weapon `+0x70`, gap to the player-side craft `+0x78`, flip-armed byte `+0x7c`, controller `+0x14`
-with fire `+0x1d`, flip `+0x1e`, absorb `+0x1f`.
+with fire `+0x1d`, use held `+0x1e`, absorb `+0x1f`.
 
 ```c
 k      = dt * 30.0;

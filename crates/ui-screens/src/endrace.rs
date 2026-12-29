@@ -72,6 +72,7 @@ pub mod reveal;
 mod split;
 mod table;
 pub mod touch;
+pub mod trophy;
 
 pub use draw::{
     endrace_menu_draw_list, results_draw_list, rewards_draw_list, split_rewards_draw_list,
