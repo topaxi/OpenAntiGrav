@@ -71,7 +71,7 @@ pub fn dismiss(key: String) {
 pub fn keep(pick: &Pick, options: &Options) {
     let previous = text();
     let mut kept = Kept::read(&previous).unwrap_or_default();
-    pick.store(&mut kept.race, &mut kept.ai);
+    pick.store(title, &mut kept.race, &mut kept.ai);
     kept.options = options.clone();
     if let Some(text) = kept.text_over(&previous) {
         saver::push(File::Settings, text);
