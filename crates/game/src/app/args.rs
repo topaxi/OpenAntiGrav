@@ -97,7 +97,7 @@ pub(crate) fn resolve_triggers(settings: &settings::Settings) -> TriggerMode {
 /// this is the table a real keyboard resolves through, so a settings file a
 /// newer build wrote - or a hand edit with a typo - should say what it lost
 /// rather than silently drive the ship with a default the player never chose.
-/// No flag overrides it: rebinding happens on the CONTROLS page, the same way
+/// No flag overrides it: rebinding happens on the BUTTONS page, the same way
 /// [`resolve_triggers`] has none.
 pub(crate) fn resolve_bindings(settings: &settings::Settings) -> Bindings {
     let (bindings, ignored) = Bindings::from_pairs(&settings.controls.bindings);

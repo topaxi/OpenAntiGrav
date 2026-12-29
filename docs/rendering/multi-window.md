@@ -361,11 +361,11 @@ skin and font (HD's and Omega's row blocks where the title draws them), driven b
 | Row | What it does |
 | --- | --- |
 | WINDOWS | 1 to the head count (8 at most). 1 is today's split screen in one window. A new window takes one seat from the fullest window and the next monitor; a window that goes hands its seats to the one before it |
-| WINDOW MODE | WINDOWED or FULLSCREEN: the DISPLAY page's own `display.window_mode`, applied (with window 1's monitor) at START and only when it changed, so the two pages never disagree. Seat windows follow it (`windows_fullscreen`) |
+| WINDOW MODE | WINDOWED or FULLSCREEN: the WINDOW page's own `display.window_mode`, applied (with window 1's monitor) at START and only when it changed, so the two pages never disagree. Seat windows follow it (`windows_fullscreen`) |
 | WINDOW | Which window the rows below edit (more than one window only); a click on a box in the preview picks it too |
 | SEATS | How many seats that window holds, shown as `PLAYER 1 - 3`. Moving one takes from or gives to the next window; every window keeps one seat, and the seats add up to the people |
 | CUT | HORIZONTAL or VERTICAL, **only for a window of exactly two seats** (the one count a cut means anything for). With one window and two people it is the split screen's own cut |
-| MONITOR | Which monitor that window sits on, from winit's list (`Window::available_monitors`, names as the DISPLAY page spells them). Only when the machine has more than one. Window 1's is the DISPLAY page's `display.monitor` |
+| MONITOR | Which monitor that window sits on, from winit's list (`Window::available_monitors`, names as the WINDOW page spells them). Only when the machine has more than one. Window 1's is the DISPLAY page's `display.monitor` |
 
 The preview is a box per window (16:9), its seats cut up by `oag_render::viewport::layout`
 (`split_screen::seat_cells`, so it is the picture a window draws), numbered by seat, the edited window

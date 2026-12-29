@@ -864,10 +864,11 @@ const SHIP_PICKER: Screen = Screen {
     away: "screen.id!=ship-select",
     helps: true,
 };
-/// The on-screen keyboard OPTIONS > PLAYER NAME opens.
+/// The on-screen keyboard OPTIONS > GAME > PLAYER NAME opens.
 const NAME_PROMPT: Screen = Screen {
     tag: "name-prompt",
-    reach: "boot; select options; press cross; ticks 10; select edit_player_name; \
+    reach: "boot; select options; press cross; ticks 10; select GAME; press cross; \
+            until page=game; ticks 10; select edit_player_name; \
             press cross; until screen=prompt; ticks 10",
     again: "select edit_player_name; press cross; until screen=prompt; ticks 10",
     here: "screen=prompt",

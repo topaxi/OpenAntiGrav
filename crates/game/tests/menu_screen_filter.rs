@@ -1,4 +1,4 @@
-//! The two SCREEN FILTER rows on the GRAPHICS page, driven the way a player
+//! The two SCREEN FILTER rows on the DISPLAY, PICTURE page, driven the way a player
 //! drives them: the list is the catalogue's, moving the row emits the
 //! setting the frame loop reads, the strength row is greyed until a filter is
 //! picked, and it leaves the page for a filter that declares a fixed strength.
@@ -42,15 +42,15 @@ fn row(menu: &Menu, setting: &str) -> Entry {
         .entries
         .iter()
         .find(|entry| entry.setting() == Some(setting))
-        .unwrap_or_else(|| panic!("{setting} is on the ADVANCED page"))
+        .unwrap_or_else(|| panic!("{setting} is on the PICTURE page"))
         .clone()
 }
 
-/// The GRAPHICS page with the catalogue's list supplied and the profile's
+/// The PICTURE page with the catalogue's list supplied and the profile's
 /// default seeded, which is what `Session::open_menus` does.
-fn graphics() -> Menu {
+fn picture() -> Menu {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("graphics_advanced"), "the graphics page exists");
+    assert!(menu.open("picture"), "the PICTURE page exists");
     menu.supply(ValueSource::ScreenFilters, &Catalogue::built_in().choices());
     menu.seed(
         "graphics.screen_filter",
@@ -65,7 +65,7 @@ fn graphics() -> Menu {
 
 #[test]
 fn the_row_offers_off_then_every_built_in_and_moving_it_names_a_preset() {
-    let mut menu = graphics();
+    let mut menu = picture();
     select(&mut menu, "graphics.screen_filter");
 
     let events = press(&mut menu, &[Button::Right]);
@@ -99,7 +99,7 @@ fn the_row_offers_off_then_every_built_in_and_moving_it_names_a_preset() {
 
 #[test]
 fn the_strength_row_is_greyed_until_a_filter_is_picked() {
-    let mut menu = graphics();
+    let mut menu = picture();
     let strength = row(&menu, "graphics.screen_filter_strength");
     assert!(
         menu.is_disabled(&strength),
@@ -127,7 +127,7 @@ fn the_strength_row_is_greyed_until_a_filter_is_picked() {
 #[test]
 fn a_user_preset_the_catalogue_offers_is_on_the_row_too() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("graphics_advanced"));
+    assert!(menu.open("picture"));
     let mut choices = Catalogue::built_in().choices();
     choices.push(Choice::labelled("mine", "Mine"));
     menu.supply(ValueSource::ScreenFilters, &choices);
@@ -142,14 +142,11 @@ fn a_user_preset_the_catalogue_offers_is_on_the_row_too() {
     assert_eq!(value.to_string(), SCREEN_FILTER_OFF);
 }
 
-/// The rows sit below the GRAPHICS page's fold - eleventh and twelfth of
-/// fourteen, against a seven-row window - so this is the check that a player
-/// who scrolls to them sees the label, the preset's *name* rather than its
-/// id, and the strength beside it. A `--menu-page` still cannot show this:
-/// that path places no cursor.
+/// A player on the two rows sees the label, the preset's *name* rather than its id, and the
+/// strength beside it.
 #[test]
-fn scrolled_to_the_rows_draw_the_label_and_the_presets_name() {
-    let mut menu = graphics();
+fn the_rows_draw_the_label_and_the_presets_name() {
+    let mut menu = picture();
     menu.set_visible_rows(7);
     select(&mut menu, "graphics.screen_filter");
     press(&mut menu, &[Button::Right]);
@@ -204,7 +201,7 @@ fn pick(menu: &mut Menu, catalogue: &Catalogue, wanted: &str) {
 #[test]
 fn the_strength_row_leaves_the_page_for_a_filter_with_a_fixed_strength() {
     let catalogue = Catalogue::built_in();
-    let mut menu = graphics();
+    let mut menu = picture();
     menu.seed(
         "graphics.screen_filter_strength",
         &Value::Text("50".to_string()),
@@ -251,7 +248,7 @@ fn a_user_preset_that_declares_a_fixed_strength_takes_the_row_away_too() {
     .expect("a preset file");
     let catalogue = Catalogue::load(Some(directory.to_path_buf()));
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("graphics_advanced"));
+    assert!(menu.open("picture"));
     menu.supply(ValueSource::ScreenFilters, &catalogue.choices());
     menu.seed("graphics.screen_filter", &Value::Text("bent".to_string()));
     offer_strength_row(&mut menu, &catalogue);

@@ -115,7 +115,6 @@ target = "race"
 subtitle = "Set up your own race"
 subtitle_string_id = "OAG_MENU_RACEBOX_SUBTITLE"
 
-
 [[page.entry]]
 id = "options"
 kind = "submenu"
@@ -124,7 +123,6 @@ string_id = "OAG_MENU_OPTIONS"
 target = "options"
 subtitle = "Display, audio and control settings"
 subtitle_string_id = "OAG_MENU_OPTIONS_SUBTITLE"
-
 
 [[page.entry]]
 id = "records"
@@ -810,12 +808,10 @@ id = "options"
 title = "OPTIONS"
 title_string_id = "OAG_OPTIONS_PAGE_TITLE"
 
-# Two pages and not one, and the line between them is whether the renderer
-# would notice. DISPLAY is the picture's container and how a finished frame
-# reaches a screen; GRAPHICS is how the picture is drawn. Turning vsync off
-# changes nothing about the frame, only about when it is shown; halving the
-# render scale changes the frame itself. The settings file is split the same
-# way, into `[display]` and `[graphics]` - see `crates/game/src/settings.rs`.
+# Short pages of one subject each (`docs/architecture/menus.md`, "The settings pages").
+# DISPLAY is how a finished frame reaches a screen and what the player looks through;
+# GRAPHICS is how the frame is drawn. The settings file keeps its own split
+# (`crates/game/src/settings.rs`): a row's page says nothing about where it is stored.
 [[page.entry]]
 kind = "submenu"
 label = "DISPLAY"
@@ -1055,7 +1051,6 @@ string_id = "OAG_DISPLAY_GAMMA"
 setting = "display.gamma"
 values = ["60", "80", "90", "100", "110", "120", "140"]
 
-
 # A simulation of the display the title ran on, drawn over the finished frame
 # - menus, HUD and all - just before brightness and gamma. The list is
 # supplied at runtime: `off`, the presets built into the binary (the PSP's
@@ -1064,8 +1059,7 @@ values = ["60", "80", "90", "100", "110", "120", "140"]
 # tuned or a new one written; a saved edit shows within a second, without a
 # restart. See `docs/rendering/screen-filters.md` for the file contract.
 #
-# On this page and per title, not on DISPLAY beside brightness and gamma where
-# "applied after drawing" would otherwise put it: the right filter depends on
+# Per title, unlike the brightness and gamma beside it: the right filter depends on
 # which machine the title ran on, so it lives in `[render_profiles.<title>]`
 # like SHADOWS. Applies live, which is the only way to pick one.
 [[page.entry]]
@@ -1074,7 +1068,6 @@ label = "SCREEN FILTER"
 string_id = "OAG_GRAPHICS_SCREEN_FILTER"
 setting = "graphics.screen_filter"
 values_from = "screen_filters"
-
 
 # How much of the filter shows: a mix between the untouched frame and the
 # filter's output, applied by the pass itself so it means the same for every
@@ -1099,7 +1092,6 @@ string_id = "OAG_MENU_BACK"
 id = "camera"
 title = "CAMERA"
 title_string_id = "OAG_OPTIONS_CAMERA"
-
 
 # Which of the original's three in-race perspectives to fly with. The set and the
 # order are **recovered** (confidence 88): `Camera_UpdatePlayerView` rotates one
@@ -1133,7 +1125,6 @@ values = ["openantigrav", "original"]
 subtitle = "ORIGINAL sinks behind the ship in loops and on steep banks."
 subtitle_string_id = "OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE"
 
-
 # A **percentage of the field of view the disc's own data authored**, not an
 # angle. `<ExternalCameraFar fov>` comes off the disc and its unit is
 # unrecovered, so a row that let a player type `90` would be quietly asserting a
@@ -1146,7 +1137,6 @@ label = "FIELD OF VIEW"
 string_id = "OAG_GRAPHICS_FIELD_OF_VIEW"
 setting = "graphics.fov"
 values = ["75", "90", "100", "110", "125", "150", "175"]
-
 
 # How much a boost pad widens the field of view for a moment. **Invented, not
 # recovered** - nothing read out of either binary does this; the force it
@@ -1167,7 +1157,6 @@ string_id = "OAG_GRAPHICS_BOOST_FOV_KICK"
 setting = "graphics.boost_fov_kick"
 values = ["0", "8", "16", "32"]
 restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
-
 
 # HD's boost zoom-streak ring, borrowed by the titles that draw nothing of the
 # kind: Pulse and Pure. **An enhancement of this project's, off by default** -
@@ -1450,7 +1439,6 @@ id = "resolution"
 title = "RESOLUTION"
 title_string_id = "OAG_OPTIONS_RESOLUTION"
 
-
 # What percentage of the displayed size the game is actually rendered at.
 # Below 100 is the usual internal-resolution knob, above it is supersampling,
 # and it is measured against the aspect rectangle so it means the same thing at
@@ -1469,7 +1457,6 @@ label = "RENDER SCALE"
 string_id = "OAG_GRAPHICS_RENDER_SCALE"
 setting = "graphics.render_scale"
 values = ["25", "33", "50", "67", "75", "100", "125", "150", "200"]
-
 
 # The frame rate a resolution controller aims for, and the row that turns it
 # on: `off` is one of the values rather than a toggle beside it, because two
@@ -1528,7 +1515,6 @@ warn_when = [
         { setting = "display.vsync", values = ["off", "smooth"] },
     ] },
 ]
-
 
 # Warned *and* clamped when it is above the frame limiter, which are two halves
 # of one answer: the row says what was asked for, and `drs::Target::at_most`
@@ -1603,7 +1589,6 @@ warn_when = [
         { setting = "graphics.render_scale", values = ["25", "33", "50", "67", "75", "100", "125", "150", "200"] },
     ] },
 ]
-
 
 # What resolves the frame onto the surface. Directly below the render scale
 # because the pairing is what makes several of these mean anything: at 100 %
@@ -1681,7 +1666,6 @@ warn_when = [
     ] },
 ]
 
-
 # How hard FSR 1's and FSR 3.1's RCAS pass sharpens, in **stops**: 0 is maximum
 # and each whole step halves it, which is upstream FidelityFX's own scale and
 # runs the opposite way to what a reader expects. Greyed out on the three
@@ -1693,7 +1677,6 @@ string_id = "OAG_GRAPHICS_UPSCALER_SHARPNESS"
 setting = "graphics.upscale_sharpness"
 values = ["0.0", "0.2", "0.5", "1.0", "2.0"]
 disabled_by = { setting = "graphics.reconstruction", values = ["off", "fxaa", "smaa"] }
-
 
 # How many samples the rasterizer takes. **Its own axis since ADR-0041**, where
 # it used to be a fourth value of an anti-aliasing row, competing with two
@@ -1760,7 +1743,6 @@ string_id = "OAG_GRAPHICS_MODEL_DETAIL"
 setting = "graphics.model_detail"
 values = ["original", "high", "maximum"]
 
-
 # How far out a PSP `.vex` model keeps its finer texture levels. `original` is
 # the recovered rule - the GE's slope law, `Gu_TexLodSlope` at 1/256 with bias 1,
 # over the mip levels the disc authors: level 1 from 256 units of view depth,
@@ -1777,7 +1759,6 @@ string_id = "OAG_GRAPHICS_TEXTURE_DETAIL"
 setting = "graphics.texture_detail"
 values = ["original", "high", "maximum"]
 
-
 # Applies to the next race built rather than immediately: the sampler is made
 # when a race's pipelines are.
 [[page.entry]]
@@ -1786,7 +1767,6 @@ label = "ANISOTROPIC FILTERING"
 string_id = "OAG_GRAPHICS_ANISOTROPIC_FILTERING"
 setting = "graphics.anisotropy"
 values = ["off", "2x", "4x", "8x", "16x"]
-
 
 # What casts a shadow, and what draws it. **A technique, not a strength** - the
 # ladder is not monotonic in quality, which is what `docs/rendering/shadows.md`
@@ -1893,7 +1873,6 @@ id = "effects"
 title = "EFFECTS"
 title_string_id = "OAG_OPTIONS_EFFECTS"
 
-
 # A strength, not a boolean - each value is a shutter fraction of one
 # simulation tick and a tap budget for the gather (`high` 11, `medium` 9,
 # `low` 7: a lower tier is cheaper, not only shorter), and the technique underneath can improve without this row
@@ -1909,7 +1888,6 @@ string_id = "OAG_GRAPHICS_MOTION_BLUR"
 setting = "graphics.motion_blur"
 values = ["off", "low", "medium", "high"]
 
-
 # Where the blur above spends its cost. `half` gathers a quarter of the pixels
 # and blends the smear back by depth: about a third of the chain's cost on an
 # integrated GPU, and a grainier smear, which is why `full` is the default.
@@ -1920,7 +1898,6 @@ label = "BLUR RESOLUTION"
 string_id = "OAG_GRAPHICS_MOTION_BLUR_RESOLUTION"
 setting = "graphics.motion_blur_resolution"
 values = ["full", "half"]
-
 
 # The title's own glow. `original` is the default on every device; `off` draws none;
 # `reduced` draws it at half size on each axis with the same radius, on the title whose
@@ -1977,7 +1954,6 @@ string_id = "OAG_GRAPHICS_TRAIL_LENGTH"
 setting = "graphics.trail_length"
 values = ["original", "hd"]
 
-
 # Where a craft's engine ribbon draws against the circuit's translucent floors.
 # `original` is the measured order and the default: the original queues every
 # `Trail` at the constant key 0x4d000000, ahead of the circuit's blended list,
@@ -1995,7 +1971,6 @@ string_id = "OAG_GRAPHICS_TRAIL_ORDER"
 setting = "graphics.trail_order"
 values = ["original", "over-floors"]
 
-
 # The white contrails HD's craft lay from their wing tips after a speed pad, on the titles whose
 # original has none: Pulse and Pure. **An enhancement of this project's, off by default.** The
 # config and the ribbon's texture are read off another source that carries them (Wipeout HD's, else
@@ -2010,7 +1985,6 @@ setting = "graphics.wingtip_contrails"
 values = ["off", "on"]
 restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
 
-
 # Our own HD/Fury-style shield for Pulse and Pure, in place of the disc's shell. **An enhancement of
 # this project's, off by default**: a procedural shell over the craft's own hull, reading nothing from
 # any other disc. The row is dropped on HD, 2048 and Omega, which draw their own, by
@@ -2023,7 +1997,6 @@ setting = "graphics.own_shield"
 values = ["off", "on"]
 restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
 
-
 # HD's Quake drawn on Pulse and Pure: the circuit's own road spans lift under the wave and the
 # cameras and hull ride it. **Ours, off by default, and a picture only**: the race, its hits and
 # its replays are the title's own either way. Dropped on HD, 2048 and Omega, whose Quake is this
@@ -2035,7 +2008,6 @@ string_id = "OAG_GRAPHICS_QUAKE_FX"
 setting = "graphics.quake_fx"
 values = ["off", "on"]
 restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
-
 
 # How the circuit's advert boards are redrawn. Each is a model drawn into its own texture
 # ahead of the scene pass, a render pass a frame that a phone's GPU feels. `on` is the
@@ -2108,7 +2080,6 @@ string_id = "OAG_GRAPHICS_RENDERER"
 setting = "graphics.renderer"
 values_from = "renderers"
 restart_required = "RESTART THE GAME TO DRAW WITH THIS"
-
 
 # `fps` is one line of numbers; `pacing` adds the graph, which is the one that
 # shows uneven frames - an average frame rate is exactly what hides them.
@@ -2189,7 +2160,6 @@ warn_when = [{ message = "3D SORTS SCENERY BY DEPTH", all = [
 kind = "back"
 label = "BACK"
 string_id = "OAG_MENU_BACK"
-
 
 [[page]]
 id = "audio"

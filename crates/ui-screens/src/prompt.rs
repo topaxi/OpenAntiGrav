@@ -24,7 +24,7 @@
 //! key, cancelled with Circle. A desk keyboard types into it directly as well
 //! - that is the binary's own `typing` module, which turns a raw key event
 //!   into an [`Edit`] and is deliberately a separate, testable decision from
-//!   this model, the same way `rebind` is separate from the CONTROLS page.
+//!   this model, the same way `rebind` is separate from the BUTTONS page.
 //!
 //! # Nothing here is recovered, and that was checked rather than assumed
 //!
@@ -1030,7 +1030,7 @@ impl Confirm {
 /// [`Keyboard`] and [`Confirm`] both end in an [`Outcome`] a caller reacts
 /// to; this is drawn and nothing else, because the screen it is for is not
 /// asking a question, only saying what state the page behind it is already
-/// in. The CONTROLS page's own key-capture prompt - `Session::
+/// in. The BUTTONS page's own key-capture prompt - `Session::
 /// awaiting_binding` in the binary, over a `binding` row's confirm press -
 /// is the first caller, and the reason: the raw key that resolves a capture
 /// is decided upstream of this crate entirely, by `crate::rebind::decide` in

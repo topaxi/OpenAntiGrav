@@ -1,25 +1,8 @@
-//! The GRAPHICS page and the ADVANCED page under it: which rows sit where, on
-//! the title with every row and on the titles that drop some. Moving a row is
-//! presentation only, so each row keeps its setting key.
+//! The settings pages under OPTIONS: which rows sit where, on the title with every row and on
+//! the titles that drop some. Moving a row is presentation only, so each row keeps its setting
+//! key.
 
-use oag_gameplay::input::{Button, Input};
 use oag_ui::menu::*;
-
-const TOP: [&str; 13] = [
-    "graphics.renderer",
-    "graphics.render_scale",
-    "graphics.target_fps",
-    "graphics.minimum_resolution",
-    "graphics.reconstruction",
-    "graphics.upscale_sharpness",
-    "graphics.msaa",
-    "graphics.anisotropy",
-    "graphics.camera_view",
-    "graphics.chase_camera",
-    "graphics.mod_shaders",
-    "submenu:graphics_advanced",
-    "back",
-];
 
 fn built_in() -> Definition {
     Definition::built_in(&oag_ui::language::StringTable::default())
@@ -34,162 +17,278 @@ fn rows(definition: &Definition, id: &str) -> Vec<String> {
             Entry::Submenu { target, .. } => format!("submenu:{}", definition.pages[*target].id),
             Entry::Back { .. } => "back".to_string(),
             Entry::Run { action, .. } => format!("action:{}", action.name()),
-            other => other.setting().expect("a setting row").to_string(),
+            other => other.setting().unwrap_or("binding").to_string(),
         })
         .collect()
 }
 
-/// What a title's ADVANCED page depends on.
-struct Looks {
-    pulse_like: bool,
-    weather: bool,
-    encoded: bool,
-    materials: bool,
-    glass_target: bool,
+/// The page's rows on `title`, once the rows it cannot honour are gone.
+fn rows_on(title: &'static oag_title::Title, id: &str) -> Vec<String> {
+    let mut definition = built_in();
+    definition.drop_unavailable_boost_zoom(title);
+    definition.drop_unavailable_glow_offset(title, oag_title::Platform::Psp);
+    definition.drop_unavailable_scene_precision(title);
+    definition.drop_unavailable_circuit_lighting(title);
+    definition.drop_unavailable_reflection_resolution(title);
+    definition.drop_unavailable_wingtip_contrails(title);
+    definition.drop_unavailable_own_shield(title);
+    definition.drop_unavailable_quake_fx(title);
+    definition.drop_unavailable_trail_order(title);
+    definition.drop_unavailable_scenery_sort(title);
+    definition.drop_unavailable_trail_length(title);
+    definition.drop_unavailable_weather(title);
+    definition.drop_unavailable_chase_camera(title);
+    rows(&definition, id)
 }
 
-fn advanced(looks: Looks) -> Vec<&'static str> {
-    let Looks {
-        pulse_like,
-        weather,
-        encoded,
-        materials,
-        glass_target,
-    } = looks;
-    // WINGTIP CONTRAILS is on the titles with no `wingtip` class of their own: the PSP pair, as
-    // TRAIL ORDER and BOOST ZOOM are.
-    let wingtip = pulse_like;
-    let mut rows = vec![
-        "graphics.motion_blur",
-        "graphics.motion_blur_resolution",
-        "graphics.shadows",
-        "graphics.shadow_resolution",
-    ];
-    // SCENE PRECISION is on the title whose scene stores encoded values: HD.
-    if encoded {
-        rows.push("graphics.scene_precision");
-    }
-    // CIRCUIT LIGHTING is on the titles whose circuits are shaded from their own materials.
-    if materials {
-        rows.push("graphics.circuit_lighting");
-    }
-    rows.push("graphics.water");
-    // REFLECTION RESOLUTION, after WATER, is on the titles that draw a screen-space glass or sea
-    // target.
-    if glass_target {
-        rows.push("graphics.reflection_resolution");
-    }
-    rows.extend([
-        "graphics.bloom",
-        "graphics.model_detail",
-        "graphics.texture_detail",
-        // Kept while no device has said whether it takes ASTC (`oag_game::texture_cache`).
-        "graphics.texture_compression",
-        "graphics.advert_cards",
-    ]);
-    if pulse_like {
-        rows.push("graphics.trail_order");
-        rows.push("graphics.scenery_sort");
-        rows.push("graphics.trail_length");
-    }
-    if weather {
-        rows.push("graphics.weather");
-    }
-    rows.extend([
-        "graphics.screen_filter",
-        "graphics.screen_filter_strength",
-        "graphics.fov",
-        "graphics.boost_fov_kick",
-    ]);
-    if pulse_like {
-        rows.push("graphics.boost_zoom");
-    }
-    if wingtip {
-        rows.push("graphics.wingtip_contrails");
-        // OWN SHIELD is on the same pair: the titles whose shield is not HD's.
-        rows.push("graphics.own_shield");
-        // QUAKE LIFTS SHIPS too: the titles whose Quake does not ride its wave.
-        rows.push("graphics.quake_fx");
-    }
-    rows.extend(["graphics.cpu_governor", "graphics.perf_overlay", "back"]);
-    rows
+/// `every` less the rows `title` has no use for.
+fn less(every: &[&str], absent: &[(&str, bool)]) -> Vec<String> {
+    every
+        .iter()
+        .filter(|row| !absent.iter().any(|(name, gone)| *gone && name == *row))
+        .map(ToString::to_string)
+        .collect()
+}
+
+const TITLES: [&oag_title::Title; 5] = [
+    oag_pulse::TITLE,
+    oag_pure::TITLE,
+    oag_hd::TITLE,
+    oag_omega::TITLE,
+    oag_2048::TITLE,
+];
+
+#[test]
+fn options_display_and_graphics_only_lead_on() {
+    assert_eq!(
+        rows(&built_in(), "options"),
+        [
+            "submenu:display",
+            "submenu:graphics",
+            "submenu:hud",
+            "submenu:audio",
+            "submenu:controls",
+            "submenu:game",
+            "language",
+            "back"
+        ]
+    );
+    assert_eq!(
+        rows(&built_in(), "display"),
+        [
+            "submenu:window",
+            "submenu:picture",
+            "submenu:camera",
+            "submenu:stereo",
+            "back"
+        ]
+    );
+    assert_eq!(
+        rows(&built_in(), "graphics"),
+        [
+            "submenu:resolution",
+            "submenu:detail",
+            "submenu:effects",
+            "submenu:system",
+            "back"
+        ]
+    );
 }
 
 #[test]
-fn the_graphics_page_keeps_the_original_and_performance_rows_and_opens_advanced() {
-    for title in [oag_pulse::TITLE, oag_pure::TITLE, oag_hd::TITLE] {
-        let mut definition = built_in();
-        definition.drop_unavailable_boost_zoom(title);
-        definition.drop_unavailable_glow_offset(title, oag_title::Platform::Psp);
-        definition.drop_unavailable_scene_precision(title);
-        definition.drop_unavailable_circuit_lighting(title);
-        definition.drop_unavailable_reflection_resolution(title);
-        definition.drop_unavailable_wingtip_contrails(title);
-        definition.drop_unavailable_own_shield(title);
-        definition.drop_unavailable_quake_fx(title);
-        definition.drop_unavailable_trail_order(title);
-        definition.drop_unavailable_scenery_sort(title);
-        definition.drop_unavailable_trail_length(title);
-        definition.drop_unavailable_weather(title);
-        definition.drop_unavailable_chase_camera(title);
-        // CHASE CAMERA is on the titles whose original sinks its far eye: Pulse and Pure.
-        let top: Vec<&str> = TOP
-            .into_iter()
-            .filter(|row| {
-                *row != "graphics.chase_camera"
-                    || title.looks.sinking_chase_camera.applies_everywhere()
-            })
-            .collect();
-        assert_eq!(rows(&definition, "graphics"), top, "{}", title.name);
-    }
-}
-
-#[test]
-fn advanced_holds_the_look_extras_and_the_mixed_rows_in_order() {
-    for (title, pulse_like) in [
-        (oag_pulse::TITLE, true),
-        (oag_pure::TITLE, true),
-        (oag_hd::TITLE, false),
-        (oag_omega::TITLE, false),
-        (oag_2048::TITLE, false),
-    ] {
-        let mut definition = built_in();
-        definition.drop_unavailable_boost_zoom(title);
-        definition.drop_unavailable_glow_offset(title, oag_title::Platform::Psp);
-        definition.drop_unavailable_scene_precision(title);
-        definition.drop_unavailable_circuit_lighting(title);
-        definition.drop_unavailable_reflection_resolution(title);
-        definition.drop_unavailable_wingtip_contrails(title);
-        definition.drop_unavailable_own_shield(title);
-        definition.drop_unavailable_quake_fx(title);
-        definition.drop_unavailable_trail_order(title);
-        definition.drop_unavailable_scenery_sort(title);
-        definition.drop_unavailable_trail_length(title);
-        definition.drop_unavailable_weather(title);
+fn the_pages_under_graphics_hold_their_rows_in_order_on_every_title() {
+    for title in TITLES {
+        // The titles that draw no HD boost ring, ribbon, shield and quake wave of their own:
+        // Pulse and Pure.
+        let hd_like = !title.race.borrows_zoom_ring;
         assert_eq!(
-            rows(&definition, "graphics_advanced"),
-            advanced(Looks {
-                pulse_like,
-                weather: title.weather.is_played(),
-                encoded: title.looks.blends_encoded.applies_everywhere(),
-                materials: title.looks.material_render_state.applies_everywhere(),
-                glass_target: title.looks.screen_space_target.applies_everywhere()
-                    || title.water.offers_enhanced(),
-            }),
+            rows_on(title, "resolution"),
+            [
+                "graphics.render_scale",
+                "graphics.target_fps",
+                "graphics.minimum_resolution",
+                "graphics.reconstruction",
+                "graphics.upscale_sharpness",
+                "graphics.msaa",
+                "back"
+            ],
+            "{}",
+            title.name
+        );
+        assert_eq!(
+            rows_on(title, "detail"),
+            less(
+                &[
+                    "graphics.model_detail",
+                    "graphics.texture_detail",
+                    "graphics.anisotropy",
+                    "graphics.shadows",
+                    "graphics.shadow_resolution",
+                    "graphics.circuit_lighting",
+                    "graphics.water",
+                    "graphics.reflection_resolution",
+                    "back"
+                ],
+                &[
+                    (
+                        "graphics.circuit_lighting",
+                        !title.looks.material_render_state.applies_everywhere()
+                    ),
+                    (
+                        "graphics.reflection_resolution",
+                        !title.looks.screen_space_target.applies_everywhere()
+                            && !title.water.offers_enhanced()
+                    ),
+                ]
+            ),
+            "{}",
+            title.name
+        );
+        assert_eq!(
+            rows_on(title, "effects"),
+            less(
+                &[
+                    "graphics.motion_blur",
+                    "graphics.motion_blur_resolution",
+                    "graphics.bloom",
+                    "graphics.weather",
+                    "graphics.trail_length",
+                    "graphics.trail_order",
+                    "graphics.wingtip_contrails",
+                    "graphics.own_shield",
+                    "graphics.quake_fx",
+                    "graphics.advert_cards",
+                    "graphics.mod_shaders",
+                    "back"
+                ],
+                &[
+                    ("graphics.weather", !title.weather.is_played()),
+                    ("graphics.trail_length", hd_like),
+                    ("graphics.trail_order", hd_like),
+                    ("graphics.wingtip_contrails", hd_like),
+                    ("graphics.own_shield", hd_like),
+                    ("graphics.quake_fx", hd_like),
+                ]
+            ),
+            "{}",
+            title.name
+        );
+        assert_eq!(
+            rows_on(title, "system"),
+            less(
+                &[
+                    "graphics.perf_overlay",
+                    "graphics.renderer",
+                    "graphics.cpu_governor",
+                    "graphics.scene_precision",
+                    // Kept while no device has said whether it takes ASTC
+                    // (`oag_game::texture_cache`).
+                    "graphics.texture_compression",
+                    "graphics.scenery_sort",
+                    "back"
+                ],
+                &[
+                    (
+                        "graphics.scene_precision",
+                        !title.looks.blends_encoded.applies_everywhere()
+                    ),
+                    ("graphics.scenery_sort", hd_like),
+                ]
+            ),
             "{}",
             title.name
         );
     }
 }
 
+/// No row leads to a page with nothing on it but BACK, on any title: 2048 and Omega have no 3D,
+/// so OPTIONS, DISPLAY has no 3D row there.
+#[test]
+fn no_title_offers_a_settings_page_with_nothing_on_it() {
+    use oag_title::Platform;
+    for (title, platform) in [
+        (oag_pulse::TITLE, Platform::Psp),
+        (oag_pulse::TITLE, Platform::Ps2),
+        (oag_pure::TITLE, Platform::Psp),
+        (oag_hd::TITLE, Platform::Ps3),
+        (oag_2048::TITLE, Platform::Vita),
+        (oag_omega::TITLE, Platform::Ps4),
+    ] {
+        let mut definition = built_in();
+        oag_game::menu_tree::finish_definition(
+            &mut definition,
+            title,
+            platform,
+            &oag_ui::language::StringTable::default(),
+            &|_| false,
+        );
+        let mut walk = vec!["options".to_string()];
+        while let Some(id) = walk.pop() {
+            let rows = rows(&definition, &id);
+            assert!(
+                rows.len() > 1,
+                "{} on {platform:?}: {id} is empty",
+                title.name
+            );
+            walk.extend(
+                rows.iter()
+                    .filter_map(|row| row.strip_prefix("submenu:"))
+                    // Filled from the AI pilots and the music sources found at run time.
+                    .filter(|id| !["pilots", "music"].contains(id))
+                    .map(str::to_string),
+            );
+        }
+        assert_eq!(
+            rows(&definition, "display").contains(&"submenu:stereo".to_string()),
+            title.looks.stereo.is_some(),
+            "{}",
+            title.name
+        );
+    }
+}
+
+/// Pulse shows seven rows at once, so a page of up to seven needs no scrolling there; the pages
+/// that are longer are named, so that one more cannot grow past it unnoticed.
+#[test]
+fn only_the_named_settings_pages_are_longer_than_pulse_shows() {
+    let long: Vec<String> = built_in()
+        .pages
+        .iter()
+        .filter(|page| {
+            [
+                "options",
+                "display",
+                "window",
+                "picture",
+                "camera",
+                "stereo",
+                "hud",
+                "game",
+                "graphics",
+                "resolution",
+                "detail",
+                "effects",
+                "system",
+                "audio",
+                "controls",
+                "buttons",
+            ]
+            .contains(&page.id.as_str())
+        })
+        .filter(|page| page.entries.len() > 8)
+        .map(|page| page.id.clone())
+        .collect();
+    assert_eq!(long, ["window", "detail", "effects", "audio", "buttons"]);
+}
+
 /// The CHASE CAMERA row is offered where the original's far rig sinks its eye (Pulse, Pure),
 /// directly under CAMERA VIEW, and dropped where it does not (HD, Omega, 2048).
 #[test]
 fn the_chase_camera_row_is_offered_only_where_the_originals_far_eye_sinks() {
-    let settings_on_graphics = |definition: &Definition| -> Vec<String> {
+    let settings_on_camera = |definition: &Definition| -> Vec<String> {
         definition
-            .page("graphics")
-            .expect("graphics page")
+            .page("camera")
+            .expect("camera page")
             .entries
             .iter()
             .filter_map(|entry| entry.setting().map(str::to_string))
@@ -204,7 +303,7 @@ fn the_chase_camera_row_is_offered_only_where_the_originals_far_eye_sinks() {
     ] {
         let mut definition = built_in();
         definition.drop_unavailable_chase_camera(title);
-        let settings = settings_on_graphics(&definition);
+        let settings = settings_on_camera(&definition);
         let view = settings
             .iter()
             .position(|s| s == "graphics.camera_view")
@@ -221,28 +320,9 @@ fn the_chase_camera_row_is_offered_only_where_the_originals_far_eye_sinks() {
 }
 
 #[test]
-fn confirming_the_advanced_row_opens_the_page() {
-    let mut menu = Menu::new(built_in());
-    assert!(menu.open("graphics"));
-    let last_but_one = menu.page().entries.len() - 2;
-    for _ in 0..last_but_one {
-        let mut input = Input::new();
-        input.begin_frame(1 << Button::Down.index());
-        menu.update(&mut input);
-        let mut input = Input::new();
-        input.begin_frame(0);
-        menu.update(&mut input);
-    }
-    let mut input = Input::new();
-    input.begin_frame(1 << Button::Cross.index());
-    menu.update(&mut input);
-    assert_eq!(menu.page().id, "graphics_advanced");
-}
-
-#[test]
 fn target_fps_offers_default_after_the_fixed_rates_and_shows_the_live_rate() {
     let definition = built_in();
-    let page = definition.page("graphics").expect("graphics page");
+    let page = definition.page("resolution").expect("resolution page");
     let values: Vec<(String, String)> = page
         .entries
         .iter()
@@ -273,7 +353,10 @@ fn target_fps_offers_default_after_the_fixed_rates_and_shows_the_live_rate() {
 
     let mut menu = Menu::new(definition);
     menu.relabel_choice("graphics.target_fps", "default", "DEFAULT (144)");
-    let page = menu.definition().page("graphics").expect("graphics page");
+    let page = menu
+        .definition()
+        .page("resolution")
+        .expect("resolution page");
     let labelled = page.entries.iter().any(|entry| match entry {
         Entry::Choice {
             setting, values, ..
@@ -431,7 +514,7 @@ fn the_glow_offset_row_is_offered_on_pulse_ps2_alone() {
             &|_| false,
         );
         assert_eq!(
-            rows(&definition, "graphics_advanced").contains(&"graphics.glow_offset".to_string()),
+            rows(&definition, "effects").contains(&"graphics.glow_offset".to_string()),
             offered,
             "{} on {platform:?}",
             title.name

@@ -436,7 +436,7 @@ pub(super) fn menu_page(
         &crate::settings::msaa_choices(),
     );
     // The same list the live menus offer, this machine's own `shaders/`
-    // directory included - a still of the GRAPHICS page should show the row a
+    // directory included - a still of the PICTURE page should show the row a
     // player would actually see.
     let screen_filters = crate::screen::Catalogue::load(crate::screen::Catalogue::directory());
     model.supply(
@@ -668,12 +668,12 @@ pub(super) fn menu_page(
     // `crate::rebind::prompt` for `binding`), so what this draws is what a
     // player sees rather than a mock-up of it.
     if let Some(kind) = prompt {
-        // `binding` names a button, not a pilot: the CONTROLS page's own
+        // `binding` names a button, not a pilot: the BUTTONS page's own
         // key-capture prompt names whichever button a `binding` row's
         // confirm press would be capturing for, off the page this capture
         // already opened - the first one on it, if there is one, since a
         // still has no selected row to prefer over another. `CIRCLE` covers
-        // a page with none, which the built-in CONTROLS page never is but a
+        // a page with none, which the built-in BUTTONS page never is but a
         // `--menu` override in principle could be.
         let name = if kind == "binding" {
             model
@@ -957,7 +957,7 @@ fn prompt_draws(
                 .draw(skin),
             )
         }
-        // The CONTROLS page's key-capture prompt - `oag_ui_screens::prompt::
+        // The BUTTONS page's key-capture prompt - `oag_ui_screens::prompt::
         // message_draw` is the same function `MenuStage::render` calls in
         // the binary, off `Session::awaiting_binding`, so this and a live
         // capture cannot draw two different pictures for the same state.

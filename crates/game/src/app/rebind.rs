@@ -1,4 +1,4 @@
-//! What a raw key event means while the CONTROLS page is waiting for one.
+//! What a raw key event means while the BUTTONS page is waiting for one.
 //!
 //! Split out as a pure function for the reason `session::menus::backdrop_seed`
 //! is: `app.rs`'s winit handler is the one place headless verification cannot
@@ -51,7 +51,7 @@ pub(crate) fn decide(awaiting: Button, key: &Key, pressed: bool, repeat: bool) -
     }
 }
 
-/// The CONTROLS page's own key-capture prompt, for `button` - what
+/// The BUTTONS page's own key-capture prompt, for `button` - what
 /// `session::draw` shows over the page for as long as `Session::
 /// awaiting_binding` names it.
 ///

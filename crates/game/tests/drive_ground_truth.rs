@@ -894,8 +894,8 @@ fn the_screen_size_row_saves_hud_safe_area() {
         &image,
         "screen-size",
         "boot; select options; press cross; until page=options; \
-         select display; press cross; until page=display; \
-         set graphics.hud_safe_area=90; ticks 5; expect page=display",
+         select hud; press cross; until page=hud; \
+         set graphics.hud_safe_area=90; ticks 5; expect page=hud",
         None,
     );
     assert!(run.output.status.success(), "{}", run.stderr());
@@ -954,7 +954,7 @@ fn shield_bar_right_edge(path: &Path) -> u32 {
 }
 
 /// A race parked behind the menus takes the SCREEN SIZE row the moment it resumes: the same race,
-/// paused, through OPTIONS, DISPLAY, back and resumed, draws its HUD pulled in from the screen's
+/// paused, through OPTIONS, HUD, back and resumed, draws its HUD pulled in from the screen's
 /// edge. Dropping the per-frame `Overlay::set_safe_area` leaves the resumed HUD at the scale the
 /// race loaded with.
 #[test]
@@ -974,7 +974,7 @@ fn a_race_resumed_from_the_pause_menu_draws_its_hud_at_the_new_screen_size() {
              until stage=race within 4000; ticks 300; screenshot {}; \
              press start; until stage=menu within 300; ticks 20; \
              select pause_options; press cross; until page=options; \
-             select display; press cross; until page=display; \
+             select hud; press cross; until page=hud; \
              set graphics.hud_safe_area=90; press circle; until page=options; \
              press circle; until page=pause; press start; until stage=race within 300; \
              ticks 30; screenshot {}",
@@ -1231,8 +1231,8 @@ fn the_strength_row_follows_the_screen_filter() {
     let run = drive_with(
         &image,
         "filter-row",
-        "boot; select OPTIONS; press cross; until page=options; select GRAPHICS; press cross; \
-         until page=graphics; select ADVANCED; press cross; until page=graphics_advanced; \
+        "boot; select OPTIONS; press cross; until page=options; select DISPLAY; press cross; \
+         until page=display; select PICTURE; press cross; until page=picture; \
          expect rows!=\"SCREEN FILTER STRENGTH\"; \
          set graphics.screen_filter=crt-aperture; \
          expect rows=\"SCREEN FILTER STRENGTH\"; \

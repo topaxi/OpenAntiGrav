@@ -138,7 +138,7 @@ fn an_unbound_button_draws_the_word_rather_than_nothing() {
 #[test]
 fn a_backdrop_is_drawn_behind_the_rows_and_moves_none_of_them() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("display"));
+    assert!(menu.open("window"));
 
     let plain = list(&menu, &no_bindings, None);
     assert!(
