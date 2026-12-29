@@ -290,10 +290,16 @@ lacks falls back to the first one. The hull rows are the ones
 `data06` lists, Fury `_c1` and `_n1` craft included; the variant row offered those
 before the screens were wired.
 
-Three differences from the Fury disc are left as the install ships them:
+The package has no `TrackSelectEmblem_Fury.gtf`, so Track Select draws each
+circuit's plain `TrackSelectEmblem.gtf` (2026-12-29). The executable loads the two
+as a pair (`docs/ghidra/functions/ps3-hdfury-eu/renderer.md`, the pair at `+0x00` and
+`+0x04`); drawing the plain one where a source has no Fury file is
+chosen, not measured. It is taken only when a source has no Fury emblem at all, so
+the Fury disc and Omega keep their sheets. `preview.bik` is in `data02` and plays in
+the panel beside it.
 
-- `TrackSelectEmblem_Fury.gtf` is not in the package, so the Track Select emblem
-  area is blank; each circuit reports it at `debug`.
+Two differences from the Fury disc are left as the install ships them:
+
 - The Fury bonus marker on the stat bars is a thin line: the frame is PSN's
   `file.gtf`, not the disc's `file2.gtf`.
 - The panels carry plain HD's teal skin.

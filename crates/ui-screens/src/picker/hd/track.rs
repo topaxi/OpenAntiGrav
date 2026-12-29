@@ -22,7 +22,8 @@
 //!
 //! Drawn, off the disc: the title, the three `MiniText` headings, the emblem
 //! frame, the circuit's own `Emblem` (`<environment>\FE\TrackSelectEmblem_Fury.gtf`,
-//! the widget authors no `src`), the circuit name, the length and distance
+//! or the plain file beside it where the source has no Fury one; the widget
+//! authors no `src`), the circuit name, the length and distance
 //! rows, the RECORDS table's header and empty cells, the `corner="true"`
 //! bracket marks and the arrow on the header blocks.
 //!

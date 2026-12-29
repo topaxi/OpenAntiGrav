@@ -23,7 +23,7 @@ tests: `crates/hd/tests/hd_psn_ground_truth.rs` (5), `crates/source/tests/psn_so
 - No menu backdrop (the Fury point clouds are `DATA06`'s and the executable names none).
 - The base download's race box has plain TRACK and TEAM rows (the older
   `Selection_Definition.xml` is a different reader no picker uses). An updated install
-  opens Track Select and Ship Select, with a blank Track Select emblem and a thin stat
+  opens Track Select and Ship Select, with the plain Track Select emblem and a thin stat
   bonus marker ([hd-psn.md](../../docs/formats/hd-psn.md#the-two-selection-screens)).
 - `SameCircuit` Zone, `DATA03`-before-`DATA02` mount order (72 shared files differ) and the
   default circuit are chosen, not measured. Exhaust and menu frame are read off the decrypted
