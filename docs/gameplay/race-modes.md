@@ -1585,8 +1585,9 @@ because the driver is chosen after the race is built.
 | Absorb spends the weapon on the Shield | the original's decision carried out ([above](#the-pace-of-a-score-eliminator-2026-11-09)) | stays |
 | No pad seeking, no pack | off under both drivers: the alternative is Pulse's five-kill tuning, which is not HD's either | off |
 
-**Turbo is not decided by an original law.** `WeaponAi_DecideFireOrAbsorb`'s answer does not fire
-it: the straight-road gate is ours in every mode, under either driver.
+**No Turbo is in play here.** The score Eliminator's roster holds no Turbo, Autopilot or Shield
+(`oag_hd::pickups::ROSTER`, [pickup-draw.md](../ghidra/functions/ps3-hdfury-eu/pickup-draw.md);
+2048 and Omega take it by lineage), so our straight-road Turbo gate is never asked in these races.
 
 Original driver, seeds 1 to 12, Venom, the person under autopilot, target 200, before to after.
 HD Vineta K, 2048 Altima, Omega Tech De Ra. Time is game seconds; kills are the opponents' total,
