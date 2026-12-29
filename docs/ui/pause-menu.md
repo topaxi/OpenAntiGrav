@@ -268,12 +268,17 @@ Autopilot's handlers are in group 4 (read live off the handler list). Across the
 - **Pressed in the pause**: the play call (`0x0883cd8c`) is hit once at the resume.
 - **The Autopilot's timer does not run in the pause** and its handle is kept.
 
-**Ours, Pulse (PSP, and PS2 by lineage)** does the same: `Audio::park_race_sfx` holds the air
-brake's and the Autopilot's voices and handles and the resume gives them back
-(`oag_sound::sfx::Loops`); the engine ends and is made again with its pitch and rise, which
-is heard the same. Pinned by `pulse_holds_the_brake_and_the_autopilot_through_a_pause`
-(`crates/raceplay/tests/air_brake_sound_ground_truth.rs`). Pure, HD, 2048 and Omega keep
-stopping both loops and reopening them: their pause is unread.
+**Ours, Pulse (PSP, and PS2 by lineage) and Pure** do the same:
+`Audio::park_race_sfx` holds the air brake's and the Autopilot's voices and handles and the
+resume gives them back; the engine ends and is made again with its pitch and rise, which is
+heard the same. The rule is title data, `SoundBanks::pause_holds_loops`. Pinned by
+`pulse_holds_the_brake_and_the_autopilot_through_a_pause`
+(`crates/raceplay/tests/air_brake_sound_ground_truth.rs`) and
+`pure_resumes_a_held_autopilot_and_air_brake_without_replaying_them`
+(`crates/game/tests/sfx_ground_truth.rs`). Pure's original is silent through the pause and
+keeps the brake handles
+([pause-and-leaving-sound.md](../ghidra/functions/psp-pure-usa/pause-and-leaving-sound.md), 85).
+HD, 2048 and Omega keep stopping both loops and reopening them: their pause is unread.
 
 **Open:** the countdown's word that is sounding at START is in the same pause path if its
 group is in `0x701d`; "plays out" above was read off key-offs alone, so it may play out muted.
