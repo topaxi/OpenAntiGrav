@@ -447,7 +447,7 @@ def collect(context):
     """The `Track` the scene authors. Raises `TrackFileError`/`AuthoringError` by name."""
     try:
         return _collect(context)
-    except MovingError as e:
+    except (MovingError, scene_motion.SettingError) as e:
         raise TrackFileError(str(e)) from e
 
 

@@ -753,15 +753,16 @@ def moving_checks(out_dir):
     bridge.oag_carries = False
     bridge.scale = (1.0, 0.98, 1.0)
     gate.oag_on, gate.oag_on_value, gate.oag_loop = "test.gate/open", "2", "clamp"
+    gate.oag_off, gate.oag_off_value, gate.oag_gives_way = "test.gate/open", "3", 7.1
     ctx.scene.oag_track_trapped = "destroyed"
     path = os.path.join(out_dir, "moving.track.toml")
     track = scene.write_track(ctx, path)
     again = trackfile.read(path)
     assert again.trapped == "destroyed" and names(again)["bridge"] == ("bridge", False)
-    clock = {m.name: (m.repeat, m.on, m.on_value) for m in again.movers}
-    assert clock["gate"] == ("clamp", "test.gate/open", 2.0), clock
+    clock = {m.name: (m.repeat, m.on, m.on_value, m.back) for m in again.movers}
+    assert clock["gate"] == ("clamp", "test.gate/open", 2.0, ("test.gate/open", 3.0, 7.1)), clock
     # The picture hangs on the gate and says nothing itself: it has the gate's name and settings.
-    drawn = {a.name: (a.repeat, a.on, a.on_value) for a in again.art.animations}
+    drawn = {a.name: (a.repeat, a.on, a.on_value, a.back) for a in again.art.animations}
     assert drawn == clock, (drawn, clock)
     assert again.nodes == track.nodes and again.movers == track.movers
 
@@ -773,6 +774,7 @@ def moving_checks(out_dir):
     scene.write_track(ctx, path2)
     b = trackfile.read(path2)
     assert names(b) == names(again)
+    assert {m.name: (m.repeat, m.on, m.on_value, m.back) for m in b.movers} == clock
     flat = lambda t: [v for m in t.movers for p in m.parts for k in (*p.moves, *p.turns) for v in (k[0], *k[1])]
     assert len(flat(b)) == len(flat(again))
     worst = max(abs(x - y) for x, y in zip(flat(b), flat(again)))
@@ -803,6 +805,25 @@ def moving_checks(out_dir):
     pad.animation_data_clear()
     pad.location = rest
     o = by_name("gate")
+    for prop, value, says in (
+        ("oag_loop", "loop", "a loop cannot go back"),
+        ("oag_on", "", "needs an oag_on"),
+        ("oag_off_value", "2.0", "one event would start it and send it back"),
+        ("oag_off", "", "oag_off_value needs an oag_off"),
+        ("oag_off", "gate", "<mod id>/<name>"),
+        ("oag_gives_way", 0.5, "write 1 to 600 seconds"),
+    ):
+        # Its picture was imported with keys of its own, and has the same settings.
+        same = [x for x in ctx.scene.objects if x.get("oag_anim") == "gate"]
+        was = getattr(o, prop), o.oag_on_value
+        for x in same:
+            setattr(x, prop, value)
+            if prop == "oag_on":
+                x.oag_on_value = ""
+        refused(says)
+        for x in same:
+            setattr(x, prop, was[0])
+            x.oag_on_value = was[1]
     o.location.z += 60.0
     o.keyframe_insert("location", frame=10)
     refused("'gate'", "units a second", "give it more time")

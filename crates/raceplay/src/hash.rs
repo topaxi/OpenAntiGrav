@@ -297,7 +297,7 @@ impl RaceSim {
         }
 
         // Nothing at all on a circuit where nothing waits for a trigger.
-        self.movers.hash_starts(&mut hasher);
+        self.movers.hash_runs(&mut hasher);
         if self.movers.any_triggered() {
             self.extensions.hash_beacons(&mut hasher);
         }

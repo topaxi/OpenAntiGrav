@@ -131,7 +131,13 @@ def _check_all(track):
                 check_channel(f"animation {a.name!r} oag_on", a.on)
             elif a.on_value is not None:
                 raise TrackFileError(f"animation {a.name!r}: oag_on_value needs an oag_on")
+            if a.back is not None and all(m.name != a.name for m in track.movers):
+                raise TrackFileError(
+                    f"animation {a.name!r}: oag_off: it moves no collision, and only what does goes back"
+                )
     for m in track.movers:
+        if m.back is not None:
+            check_channel(f"animation {m.name!r} oag_off", m.back[0])
         if m.on is not None:
             check_channel(f"animation {m.name!r} oag_on", m.on)
         elif m.on_value is not None:
