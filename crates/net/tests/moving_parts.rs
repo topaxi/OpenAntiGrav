@@ -21,6 +21,8 @@ enum Goes {
     Back,
     /// Is shut, and gives way to whoever waits.
     ByItself,
+    /// Is sent to and fro by the race's clock, where the race's seed says so.
+    ByTheClock,
 }
 
 /// The Blender add-on's example, with its gate started by a box two points of the line past the
@@ -86,6 +88,25 @@ fn circuit(gate_goes: Goes) -> oag_trackfile::Track {
         });
         triggers.clear();
     }
+    if gate_goes == Goes::ByTheClock {
+        let open = format!("{}/open", track.id);
+        gate.on_value = Some(2.0);
+        gate.back = Some(oag_trackfile::art::motion::Back {
+            on: open.clone(),
+            value: None,
+            gives_way: 0.0,
+        });
+        let send = |channel: &str, after, values: &[f32]| oag_trackfile::sends::Send {
+            channel: channel.to_owned(),
+            on: oag_trackfile::sends::On::Go,
+            after,
+            every: Some(2.0),
+            values: values.to_vec(),
+        };
+        track.sends = vec![send(&channels[0], 1.0, &[1.0, 2.0]), send(&open, 1.5, &[])];
+        channels.push(open);
+        triggers.clear();
+    }
     track.triggers = triggers;
     track.channels = channels;
     track
@@ -136,6 +157,14 @@ fn a_network_race_agrees_on_a_gate_that_gives_way() {
     let words = agrees(Goes::ByItself);
     // The lights go out at tick 272.
     assert!(words[0] > 272 + 120, "too soon: {words:?}");
+}
+
+/// And on one that goes by the race's clock and a value picked from its seed.
+#[test]
+fn a_network_race_agrees_on_what_the_clock_sends() {
+    let words = agrees(Goes::ByTheClock);
+    // Two orders at the least, one of them back.
+    assert!(words[0] > 272 + 120 && words[2] >> 2 == 1, "{words:?}");
 }
 
 fn agrees(gate_goes: Goes) -> Vec<u64> {

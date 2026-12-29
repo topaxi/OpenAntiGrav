@@ -19,26 +19,6 @@ impl Race {
 }
 
 impl RaceSim {
-    /// Puts a locked LeachBeam from `owner` on `target` into the world, off the
-    /// race's own weapon table: a verification aid (`--force-leach-lock`, and
-    /// the disc-backed tests), and nothing the game itself calls. A slot that
-    /// is not racing is left alone, as [`RaceSim::force_destroy`] leaves one, and
-    /// so is a title that authors no LeachBeam; both answer `false`.
-    pub fn force_leach_lock(&mut self, owner: u8, target: u8) -> bool {
-        if !self.ship_active(usize::from(owner)) || !self.ship_active(usize::from(target)) {
-            return false;
-        }
-        let Some(stats) = self
-            .weapons
-            .as_deref()
-            .and_then(oag_tables::weapons::WeaponStats::leach_beam)
-        else {
-            return false;
-        };
-        let beam = self.locked_leach_beam(owner, target, &stats);
-        self.arm_leach_beam(beam)
-    }
-
     /// Puts craft `slot` on the first laid Bomb another craft owns, for
     /// `--force-bomb-trip`: the next tick's own trip test finds it inside the
     /// bomb's radius and detonates it by the ordinary path, so what follows

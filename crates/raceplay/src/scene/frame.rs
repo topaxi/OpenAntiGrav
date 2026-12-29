@@ -942,7 +942,7 @@ impl Scene {
                 if !race.hd_flame_of(slot).boost_visible() {
                     continue;
                 }
-            } else if !race.exhaust_of(slot).plume_visible() {
+            } else if !race.plume_shown(slot) {
                 continue;
             }
             let flame = hd_flame_transform(race, slot, true, self.flare_origins[slot].boost);
@@ -953,15 +953,11 @@ impl Scene {
                 model,
                 prev_vp * prev.ship(slot, race) * flame,
             );
-            let (scale, offset) = match self.boost_uv_transforms.get(slot).and_then(Option::as_ref)
-            {
-                Some(transform) => {
-                    let t = race.exhaust_of(slot).plume_timer() * 60.0;
-                    (transform.scale.sample(t), transform.offset.sample(t))
-                }
-                None => ((1.0, 1.0), (0.0, 0.0)),
-            };
-            boost.apply_uv_transform(queue, scale, offset);
+            let uv = race.plume_uv(
+                slot,
+                self.boost_uv_transforms.get(slot).and_then(Option::as_ref),
+            );
+            boost.apply_uv_transform(queue, uv.scale, uv.offset);
             // **The PS2 plume is two nozzle flares on moving anchors; the PSP
             // one is loose geometry with none.** Both meshes of every PS2
             // `shipboost.vex`/`Zoneboost.vex` sit under an `Anim Transform`,

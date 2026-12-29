@@ -79,9 +79,8 @@ pub struct Options {
     /// Carried rather than dropped because `--screenshot` reaching a race
     /// through `Launch Game` is one of the two ways a capture gets a race at
     /// all, and a flag honoured on one route and silently ignored on the other
-    /// is how a comparison ends up differing by something nobody named. It
-    /// reaches nothing on the front end itself: no stage there draws a 3D
-    /// scene, per ADR-0038.
+    /// is how a comparison ends up differing by something nobody named. It reaches
+    /// nothing on the front end: no stage there draws a 3D scene (ADR-0038).
     pub camera_jitter: bool,
     /// Buttons held on every tick.
     pub held: u32,
@@ -518,6 +517,7 @@ pub fn run(
                 music_discs: options.music_discs.clone(),
                 force_wreck: None,
                 force_hit: None,
+                force_absorb: None,
                 force_detonator_score: None,
                 force_wall_slide: None,
                 force_leach_lock: None,

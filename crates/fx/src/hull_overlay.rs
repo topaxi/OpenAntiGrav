@@ -95,9 +95,22 @@
 //! which the race was not seen to take. Meshes left out stay in the model,
 //! coloured transparent black, which adds nothing and writes no glow.
 
+use oag_core::math::{Mat4, Vec3, Vec4};
 use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm, Model};
 
 use oag_vex::vex;
+
+/// The absorb hull overlay's texture, a literal in the executable: string at
+/// `0x08a88378`, loaded by `Texture_LoadEffectSurfaces` (`0x0890cc1c`) into
+/// `DAT_08af2800`, which `HullOverlay_DrawAbsorb` binds.
+pub const OVERLAY_TEXTURE: &str = r"Data\Tex\Weapons\absorb_surface.mip";
+
+/// The LeachBeam hull overlay's texture, the other half of the same pair:
+/// string at `0x08a8839c`, loaded by `Texture_LoadEffectSurfaces` into
+/// `DAT_08af2804`, which `HullOverlay_SubmitLeachBeamBatched` (`0x0890e140`)
+/// binds - measured reading it about ten times a frame for the whole life of
+/// a beam. See `docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`.
+pub const LEACH_OVERLAY_TEXTURE: &str = r"Data\Tex\Weapons\leachbeam_surface.mip";
 
 /// Whether a race draws the overlay at all: **on**, because the original
 /// draws it in play.
@@ -121,6 +134,24 @@ pub const REPEAT: f32 = 10.0;
 
 /// The `v` offset per unit of [`pulse`], an immediate in `HullOverlay_Submit`.
 pub const SCROLL: f32 = -1.5;
+
+/// Where the projection puts a vertex of GE input coordinates `input`, before the scroll:
+/// `u = 10 x`, `v = -10 z`.
+#[must_use]
+pub fn texcoord(input: Vec3) -> [f32; 2] {
+    [REPEAT * input.x, -REPEAT * input.z]
+}
+
+/// The same projection as a matrix, for a GE that generates coordinates from positions: of a
+/// vertex `p`, the input is `to_input * p`, and the answer is `(u, v, 1, 1)`, `v` slid by
+/// `scroll`.
+#[must_use]
+pub fn projection(to_input: Mat4, scroll: f32) -> Mat4 {
+    let (x, z) = (to_input.row(0), to_input.row(2));
+    let u = x * REPEAT;
+    let v = z * -REPEAT + Vec4::new(0.0, 0.0, 0.0, scroll);
+    Mat4::from_cols(u, v, Vec4::W, Vec4::W).transpose()
+}
 
 /// How long the overlay runs, in seconds: `HullOverlay_AbsorbWindowActive`'s
 /// upper bound, `_DAT_08a7b6ac`.
@@ -213,6 +244,27 @@ pub fn projection_scale(blob: &[u8]) -> Option<f32> {
     scale
 }
 
+/// Whether the overlay covers the mesh node `index`, of payload `payload`: it has a batch in
+/// list 0 and is not under a `LodGroup`'s later child.
+#[must_use]
+pub fn node_overlaid(
+    nodes: &[vex::Node],
+    classes: vex::classes::Classes,
+    mut index: usize,
+    payload: &[u8],
+) -> bool {
+    if vex::mesh_batches(payload, 0).map_or(true, |batches| batches.is_empty()) {
+        return false;
+    }
+    while let Some(parent) = nodes[index].parent {
+        if Some(nodes[parent].class_id) == classes.lod_group {
+            return nodes.iter().position(|node| node.parent == Some(parent)) == Some(index);
+        }
+        index = parent;
+    }
+    true
+}
+
 /// The vertex ranges of `hull` the overlay covers: every mesh node with a
 /// batch in list 0, outside the subtree of any `LodGroup` child but the
 /// first. `None` when `hull`'s per-node ranges cannot be matched back to the
@@ -229,16 +281,6 @@ pub fn overlaid_meshes(hull: &Model, blob: &[u8]) -> Option<Vec<std::ops::Range<
     let classes = vex::classes_of(blob).ok()?;
     let mesh = classes.mesh?;
     let nodes = vex::nodes(blob).ok()?;
-    let later_lod = |mut index: usize| {
-        while let Some(parent) = nodes[index].parent {
-            if Some(nodes[parent].class_id) == classes.lod_group {
-                let first = nodes.iter().position(|node| node.parent == Some(parent));
-                return first != Some(index);
-            }
-            index = parent;
-        }
-        false
-    };
     let mut meshes = nodes
         .iter()
         .enumerate()
@@ -255,7 +297,7 @@ pub fn overlaid_meshes(hull: &Model, blob: &[u8]) -> Option<Vec<std::ops::Range<
                     .collect::<Vec<_>>()
             });
             let count: usize = lists.iter().flatten().sum();
-            let overlaid = !lists[0].is_empty() && !later_lod(index);
+            let overlaid = node_overlaid(&nodes, classes, index, payload);
             Some((overlaid, count))
         })
         .collect::<Option<Vec<_>>>()?
@@ -382,6 +424,22 @@ mod tests {
             "colours_flashing_GLOW"
         );
         assert!(stamps_mask(1.0), "a glow batch with no texture byte");
+    }
+
+    /// A GE transforming positions by [`projection`] lands where the desktop's model, built
+    /// from [`texcoord`] and slid by [`scroll`], does.
+    #[test]
+    fn the_projection_matrix_agrees_with_the_coordinates() {
+        let local =
+            Mat4::from_translation(Vec3::new(0.5, -1.0, 2.0)) * Mat4::from_scale(Vec3::splat(3.0));
+        let scale = 2.0;
+        let to_input = Mat4::from_scale(Vec3::splat(1.0 / scale)) * local;
+        let ge = Vec3::new(0.25, 0.5, -0.125);
+        let input = local.transform_point3(ge) / scale;
+        let [u, v] = texcoord(input);
+        let out = projection(to_input, -0.75) * ge.extend(1.0);
+        assert!((out.x - u).abs() < 1e-5 && (out.y - (v - 0.75)).abs() < 1e-5);
+        assert_eq!((out.z, out.w), (1.0, 1.0), "no perspective divide");
     }
 
     #[test]

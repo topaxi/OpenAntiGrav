@@ -17,6 +17,8 @@ mod off;
 #[cfg(feature = "moving-parts")]
 mod on;
 #[cfg(feature = "moving-parts")]
+mod sends;
+#[cfg(feature = "moving-parts")]
 mod shut;
 
 #[cfg(not(feature = "moving-parts"))]

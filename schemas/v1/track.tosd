@@ -537,6 +537,57 @@ type = "array"
 itemtype = "string"
 optional = true
 
+[types.channels.send]
+type = "array"
+itemtype = "types.send"
+maxlength = 16
+optional = true
+
+# What the race sends on a channel of the track by itself: when the first craft (leader_lap) or
+# each craft (craft_lap) has completed `after` laps, or `after` seconds after GO, and again every
+# `every` laps or seconds. One of `values` is picked for each send; without any it is 1.
+[types.send]
+type = "table"
+
+[types.send.channel]
+type = "string"
+
+[types.send.on]
+type = "string"
+allowedvalues = ["leader_lap", "craft_lap", "go"]
+
+[types.send.after]
+oneof = ["types.whole-send-number", "types.send-number"]
+
+[types.send.every]
+oneof = ["types.whole-send-number", "types.send-number"]
+optional = true
+
+[types.send.values]
+type = "array"
+itemtype = "types.send-value"
+maxlength = 16
+optional = true
+
+[types.whole-send-number]
+type = "integer"
+min = 0
+max = 3600
+
+[types.send-number]
+type = "float"
+min = 0.0
+max = 3600.0
+
+[types.send-value]
+oneof = ["types.whole-send-value", "types.real-send-value"]
+
+[types.whole-send-value]
+type = "integer"
+
+[types.real-send-value]
+type = "float"
+
 [elements.channels]
 type = "types.channels"
 optional = true

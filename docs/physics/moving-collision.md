@@ -137,6 +137,15 @@ hash, the digest and a server's state, in two words, and only a circuit that has
 its fingerprint. In the tick after a turn the change of speed is twice the speed, and a craft on the
 part is handed it once.
 
+**By lap and by the clock.** A track's `[[channels.send]]` rows
+([track-file.md](../formats/track-file.md#by-lap-and-by-the-clock)) are looked at after the laps of
+the tick are counted, and what they send counts as sent in that tick: the orders of the tick are gone
+through once more, with the same rule for two at once. Nothing is stored for them. A lap is a craft's
+lap before the tick against its lap after it, GO is tick 272 in every race, and a picked value is the
+first number of a generator seeded with the race's seed, the row and which send it is. The rows are in
+the circuit's fingerprint where there are any. Code: `crates/raceplay/src/movers/sends.rs`, tests
+`crates/raceplay/src/tests/sends.rs` and `crates/net/tests/moving_parts.rs`.
+
 **A caught craft** is taken away in the tick it is caught:
 
 | `track.trapped` | What happens |

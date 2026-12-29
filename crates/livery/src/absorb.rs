@@ -58,23 +58,11 @@ fn positions(blob: &[u8]) -> Vec<Vec3> {
         .collect()
 }
 
-/// The absorb hull overlay's texture, a literal in the executable: string at
-/// `0x08a88378`, loaded by `Texture_LoadEffectSurfaces` (`0x0890cc1c`) into
-/// `DAT_08af2800`, which `HullOverlay_DrawAbsorb` binds.
-pub const OVERLAY_TEXTURE: &str = r"Data\Tex\Weapons\absorb_surface.mip";
-
-/// The LeachBeam hull overlay's texture, the other half of the same pair:
-/// string at `0x08a8839c`, loaded by `Texture_LoadEffectSurfaces` into
-/// `DAT_08af2804`, which `HullOverlay_SubmitLeachBeamBatched` (`0x0890e140`)
-/// binds - measured reading it about ten times a frame for the whole life of
-/// a beam. See `docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`.
-pub const LEACH_OVERLAY_TEXTURE: &str = r"Data\Tex\Weapons\leachbeam_surface.mip";
-
 /// Which of the two hull overlays [`overlay`] builds: its texture entry and
 /// the word the load report names it by.
-pub(super) const ABSORB: (&str, &str) = (OVERLAY_TEXTURE, "absorb");
+pub(super) const ABSORB: (&str, &str) = (oag_fx::hull_overlay::OVERLAY_TEXTURE, "absorb");
 /// See [`ABSORB`].
-pub(super) const LEACH: (&str, &str) = (LEACH_OVERLAY_TEXTURE, "LeachBeam");
+pub(super) const LEACH: (&str, &str) = (oag_fx::hull_overlay::LEACH_OVERLAY_TEXTURE, "LeachBeam");
 
 /// The hull redrawn under one of the two hull-overlay textures -
 /// `oag_fx::hull_overlay`, [`ABSORB`] or [`LEACH`] - or `None`, reported,

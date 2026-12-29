@@ -6,7 +6,7 @@
 //! `ExhaustFlare_Init` formats the `FE_TeamModel` registry value into `%s\%sboost.vex`
 //! (`docs/ghidra/functions/psp-pulse-usa/exhaust.md`, "The plume follows the picked hull").
 
-use oag_livery::entry::boost_entry_names;
+use oag_livery::entry::own_craft;
 use oag_race::Mode;
 
 const TEAMS: [&str; 8] = [
@@ -31,7 +31,8 @@ fn each_picked_hull_loads_its_own_boost_plume_and_the_others_keep_the_ships() {
     let paths = oag_pulse::race::DEFAULTS.ships();
     for team in TEAMS {
         let mut first = |model, mode| {
-            boost_entry_names(paths, team, mode, model)
+            paths
+                .boost_entry_names(team, own_craft(paths, mode), model)
                 .into_iter()
                 .find(|name| archives.read_name(name).is_ok())
                 .unwrap_or_else(|| panic!("{team} {model:?}: no plume at all"))

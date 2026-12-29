@@ -6,8 +6,12 @@
 
 use super::*;
 use crate::hud::{HudRoots, hud_roots};
-use oag_livery::entry::boost_entry_name;
 use oag_pulse::race::shield_entry_names;
+
+/// Feisar's plume entry in `mode`.
+fn boost(paths: oag_title::race::ShipPaths, mode: Mode) -> Option<String> {
+    paths.boost_entry_name("Feisar", oag_livery::entry::own_craft(paths, mode))
+}
 
 /// The hull and its plume must come from the same family, which is the
 /// regression this guards: the plume load hardcoded `shipboost.vex` while
@@ -20,7 +24,7 @@ fn the_boost_plume_follows_the_hull_its_mode_selects() {
     for mode in [Mode::TimeTrial, Mode::SpeedLap, Mode::Zone] {
         let hull =
             craft.hull_entry_name("Feisar", (mode == Mode::Zone).then_some(craft.zone), None);
-        let plume = boost_entry_name(craft, "Feisar", mode).expect("Pulse ships one");
+        let plume = boost(craft, mode).expect("Pulse ships one");
         let stem = if mode == Mode::Zone { "Zone" } else { "ship" };
         assert!(
             plume.contains(stem),
@@ -28,25 +32,25 @@ fn the_boost_plume_follows_the_hull_its_mode_selects() {
         );
     }
     assert_eq!(
-        boost_entry_name(craft, "Feisar", Mode::Zone),
+        boost(craft, Mode::Zone),
         Some(r"Data\Ships\Feisar\Zoneboost.vex".to_string())
     );
     assert_eq!(
-        boost_entry_name(craft, "Feisar", Mode::TimeTrial),
+        boost(craft, Mode::TimeTrial),
         Some(r"Data\Ships\Feisar\shipboost.vex".to_string())
     );
 }
 
 /// Pure ships a dedicated Zone ship directory (`ZoneCraft::OwnShip`) and no
-/// standalone boost model at all - so `boost_entry_name` must answer `None`
+/// standalone boost model at all - so `ShipPaths::boost_entry_name` must answer `None`
 /// in Zone mode too, not fall back to Pulse's `shipboost` stem under a ship
 /// directory that never carried one. Regression for the bug `assets.rs`'s own
 /// doc comment on the Zone fallback describes.
 #[test]
 fn a_title_with_no_ordinary_boost_model_has_none_in_zone_mode_either() {
     let craft = oag_pure::race::DEFAULTS.ships();
-    assert_eq!(boost_entry_name(craft, "Feisar", Mode::TimeTrial), None);
-    assert_eq!(boost_entry_name(craft, "Feisar", Mode::Zone), None);
+    assert_eq!(boost(craft, Mode::TimeTrial), None);
+    assert_eq!(boost(craft, Mode::Zone), None);
 }
 
 /// `hull_variant` swaps the file stem inside the team's own directory, and
@@ -440,5 +444,23 @@ fn an_add_on_campaign_picks_its_own_layouts_by_mode() {
         report
             .iter()
             .any(|line| line.contains("no \"HD\" campaign"))
+    );
+}
+
+/// The player's picked hull names every craft's plume first, the ship's own after it.
+#[test]
+fn a_picked_hull_offers_its_own_plume_before_the_ships() {
+    let craft = oag_pulse::race::DEFAULTS.ships();
+    assert_eq!(
+        craft.boost_entry_names("Feisar", None, Some("extra")),
+        [
+            r"Data\Ships\Feisar\extraboost.vex",
+            r"Data\Ships\Feisar\shipboost.vex",
+        ]
+    );
+    assert_eq!(
+        craft.boost_entry_names("Feisar", Some(craft.zone), Some("extra")),
+        [r"Data\Ships\Feisar\Zoneboost.vex"],
+        "a mode's own craft keeps its own plume"
     );
 }

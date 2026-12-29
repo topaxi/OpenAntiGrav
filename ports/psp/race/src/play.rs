@@ -525,7 +525,7 @@ impl Picture {
             crate::gantry::circuit(source, &circuit_of(choice, title), |line| report.say(line))?;
         let circuit_ms = crate::now().wrapping_sub(started) / 1000 - loaded_ms;
         let weapons = weapons::Models::disc(source, title, |line| report.say(line));
-        let (disc_hulls, disc_wrecks) =
+        let (disc_hulls, disc_wrecks, disc_plumes) =
             hulls_of(source, choice.mode, &crafts, |line| report.say(line))?;
         report.say(format!(
             "load ms: race {loaded_ms}, circuit {circuit_ms}, hulls and weapons {}",
@@ -541,6 +541,7 @@ impl Picture {
             far_hulls: Vec::new(),
             disc_hulls,
             disc_wrecks,
+            disc_plumes,
             teams: crafts.into_iter().map(|(team, _)| team).collect(),
             slots,
             disc,

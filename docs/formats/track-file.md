@@ -31,7 +31,7 @@ directory. Raced with `oag-game --track-file <manifest>` (host title's ship, rul
 | `[counts]` | `collision_nodes`, `speedup_pads`, `weapon_pads`, checked against the glb; `art_meshes` only when the track has art; `triggers` only when it has triggers. |
 | `[props]` | Optional: the track's own properties for a simulation mod, name to number or bool ([below](#properties-and-triggers-for-simulation-mods)). Absent when there are none. |
 | `[pads.<mode>]` | Optional: which pads a race of that mode arms ([below](#pads-per-race-mode)). Absent leaves the host title's rules. |
-| `[channels]` | Optional: `publishes = ["<mod id>/<name>", ...]`, the event channels the track sends ([below](#channels-events-between-a-track-and-mods)). Absent when it sends none. |
+| `[channels]` | Optional: `publishes = ["<mod id>/<name>", ...]`, the event channels the track sends, and `[[channels.send]]` rows for what the race sends by itself ([below](#channels-events-between-a-track-and-mods)). Absent when it sends none. |
 | `[preview]` | Optional: `pictures = ["one.png", ...]`, the stills a track screen shows of the circuit ([menus](../architecture/menus.md#own-circuits-in-pulses-track-creation)). Each is a file inside the track's folder (no `..`, never absolute), checked on read and write. Absent, the screen shows the outline alone. |
 | `[loading]` | Optional ([ADR-0081](../architecture/adr/0081-screen-layouts-are-files-and-a-track-may-carry-its-loading-screen.md)): the track's own loading screen. All keys optional, each falling back on its own to the running title's: `layout` (a `screen = "loading"` [screen-layout file](screen-layout.md), relative to the manifest), `caption` (the circuit's name on the caption line), `feature_image` (a PNG, relative), `feature_title`, `feature_heading`, `feature_text`. A file must be inside the track's folder (no `..`, never absolute); naming any feature key makes the track the feature. Absent, the file is what it was. |
 | `[art]` | Optional (ADR-0076). Absent, the file is byte for byte what 1.0 wrote. `sky`: a host circuit's `.vex` entry whose `Skycube` is drawn (it pins the disc, so `track.host` is required). `ambient`: linear RGB, the hull rig's ambient. `draw_collision`: `true` draws the flat-shaded floor and walls under the art (decision 16); absent is `false`, the art alone. |
@@ -184,6 +184,7 @@ with no module at all:
 | Field | Meaning |
 | --- | --- |
 | `[channels] publishes` (manifest) | the channels the track sends. Repeats and names hashing alike are refused |
+| `[[channels.send]]` (manifest) | optional: what the race sends by itself, by lap or by the time since GO ([below](#by-lap-and-by-the-clock)) |
 | a trigger's `oag_emits[i]` (glb, on `oag/triggers`) | the channel a craft sends by **entering** trigger *i*; it must be in `publishes`. Raised for every craft, a person's or the AI's, on the tick it enters; the race raises it itself (`oag_raceplay::extensions`, `Beacons`) |
 | an animation's `oag_on` (glb, see Motion) | the channel that starts it; any valid name, from a mod or from this track |
 | an animation's `oag_on_value` (glb, with `oag_on`) | optional: start only on an event whose value equals this number (a finite float, compared exactly); absent starts on any value. A trigger's event carries `1` |
@@ -197,6 +198,55 @@ malformed name, a trigger naming a channel the track does not publish. In Blende
 **Emit**, an object's **Start on**, **Back on** and their values, and the scene's **Channels published**
 ([the add-on](../tools/blender.md)); `roundtrip.py channels` proves the round trip headless.
 The manifest key is in `schemas/v1/track.tosd`.
+
+#### By lap and by the clock
+
+The race sends a channel by itself, with no trigger and no module
+([ADR-0142](../architecture/adr/0142-a-track-sends-by-lap-and-by-the-clock.md)):
+
+```toml
+[channels]
+publishes = ["me.track/shut", "me.track/open", "me.track/way"]
+
+[[channels.send]]          # when the leader has completed two laps, and every three laps after that
+channel = "me.track/shut"
+on = "leader_lap"
+after = 2
+every = 3
+
+[[channels.send]]          # half a minute after GO, once
+channel = "me.track/open"
+on = "go"
+after = 30
+
+[[channels.send]]          # every lap of the leader, a way for the next one
+channel = "me.track/way"
+on = "leader_lap"
+after = 1
+every = 1
+values = [1, 2, 3]
+```
+
+| Key | Meaning |
+| --- | --- |
+| `channel` | one of `publishes` |
+| `on` | `leader_lap`: the first craft to complete the lap. `craft_lap`: every craft that completes it, so a full field sends it eight times within seconds, and a gate follows the first ([below](#moving-collision)). `go`: the race's clock |
+| `after` | how many laps have to be **completed**, 1 to 999: `after = 1` is the moment the second lap begins. For `go` the seconds after GO, 0 to 3600 |
+| `every` | optional: and again every so many laps, or seconds from 1. Absent: once, and with `craft_lap` once for each craft |
+| `values` | optional, 1 to 16 numbers: the race picks one for each send, and an `oag_on_value` or `oag_off_value` waits for its own. Absent: `1`, as from a trigger |
+
+- The pick comes from the race's seed, the row's place in the file and which send of the row it is.
+  It is the same on every machine, in a replay and after a rewind, and the same for every craft of a
+  `craft_lap`. Another race has other picks. The same value may come twice in a row.
+- A gate moves from the tick after the one that sent it, as after a trigger. With an order from a
+  trigger in the same tick, `oag_on` wins.
+- A module hears it on its next tick, about the craft whose lap it was (craft 0 for `go`), and art
+  starts on it.
+- Up to 16 rows. Refused with the row's number: a channel that is not in `publishes`, a number out of
+  range, half a lap, a value that is not finite (`oag_trackfile::sends`).
+- A lap cannot open a road that is shut: nobody completes one there. The loader's warnings about a
+  gate that nothing opens count `go` and not laps.
+- A build with no moving parts (the consoles) sends nothing.
 
 ### Motion (glTF `animations`, ADR-0076 decision 10, since 2026-10-29)
 

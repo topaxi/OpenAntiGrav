@@ -1,6 +1,7 @@
 //! What `quick.txt` presses for a test run, in the words of the 3DS's test files: `fire`
 //! (SQUARE on the even ticks), `fire-held`, `hold` (thrust held, no autopilot), `fire@<tick>`, `absorb@<tick>` (CIRCLE), `back` (TRIANGLE held) `arm=<slot>:<weapon>` and `give=<weapon>`
 //! (the pickup slot is filled whenever it is empty) and `again=<times>` (RESTART RACE), as `oag-game --race` takes them.
+//! `freeze@<tick>` stops the race at that tick, the picture going on being drawn.
 //! `heavy@<tick>` raises the heaviest moment of weapon effects around the player's volley at that
 //! tick (`Field::heavy`). The words that force a moment for a still are
 //! `n3ds_drive::forced`'s.
@@ -103,6 +104,7 @@ pub struct Script {
     fire: Option<u64>,
     absorb: Option<u64>,
     heavy: Option<u64>,
+    freeze: Option<u64>,
     pub forced: Forced,
     pub give: Option<Weapon>,
     /// The `arm=` words, for [`n3ds_drive::field::Field::arm`].
@@ -133,6 +135,8 @@ impl Script {
                 script.fire = tick.parse().ok();
             } else if let Some(tick) = word.strip_prefix("absorb@") {
                 script.absorb = tick.parse().ok();
+            } else if let Some(tick) = word.strip_prefix("freeze@") {
+                script.freeze = tick.parse().ok();
             } else if let Some(tick) = word.strip_prefix("heavy@") {
                 script.heavy = tick.parse().ok();
             } else if script.forced.take(word) {
@@ -166,6 +170,11 @@ impl Script {
     /// How far into the `heavy@` moment `tick` is, which starts half a second before it.
     pub fn heavy_since(&self, tick: u64) -> Option<u64> {
         (tick + 30).checked_sub(self.heavy?)
+    }
+
+    /// Whether the race stands still at `tick`, for a still of that moment.
+    pub fn frozen(&self, tick: u64) -> bool {
+        self.freeze.is_some_and(|at| tick >= at)
     }
 
     /// Whether `again=<times>` restarts the race at `tick`, as RESTART RACE does.

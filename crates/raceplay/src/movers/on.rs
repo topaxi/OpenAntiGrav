@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use oag_core::math::{Quat, Vec3};
-use oag_gameplay::Controller;
+use oag_gameplay::{Controller, MAX_SHIPS};
 use oag_physics::collide::moving::{Keys, Part, Path, Run, Start, Way};
 use oag_physics::collide::{Aabb, Raycaster};
 use oag_physics::{CollisionWorld, CraftState, Ray, WallResponse};
@@ -68,6 +68,8 @@ pub struct Movers {
     runs: Runs,
     /// What sends each of them back.
     backs: Arc<[Option<Back>]>,
+    /// What the race sends on the track's channels by itself.
+    pub(super) sends: Arc<[super::sends::Row]>,
     pub(crate) gates: Arc<Gates>,
     /// Which craft a gate holds up this tick. Written before anything reads it in every tick.
     pub(crate) held: Held,
@@ -141,6 +143,7 @@ impl Movers {
             ways,
             runs: vec![Run::default(); backs.len()],
             backs: backs.into(),
+            sends: track.sends.iter().map(super::sends::Row::of).collect(),
             ..Self::default()
         };
         track.stand_still();
@@ -197,6 +200,7 @@ impl Movers {
         Arc::ptr_eq(&self.movers, &other.movers)
             && Arc::ptr_eq(&self.ways, &other.ways)
             && Arc::ptr_eq(&self.backs, &other.backs)
+            && Arc::ptr_eq(&self.sends, &other.sends)
             && Arc::ptr_eq(&self.gates, &other.gates)
     }
 
@@ -227,7 +231,8 @@ impl Movers {
     }
 
     /// What of the moving parts belongs in the circuit's fingerprint: their shapes, their paths
-    /// and what starts them, and not where they are. Nothing for a circuit without any.
+    /// and what starts them, and not where they are; and what the race sends by itself. Nothing for a
+    /// circuit without either.
     pub(crate) fn hash_circuit(&self, world: &CollisionWorld, text: &mut impl std::fmt::Write) {
         if !self.movers.is_empty() {
             let _ = write!(text, "{:?}{:?}", world.parts(), self.movers);
@@ -235,6 +240,9 @@ impl Movers {
         // Apart, so that a circuit where nothing goes back has the fingerprint it had.
         if self.backs.iter().any(Option::is_some) {
             let _ = write!(text, "{:?}", self.backs);
+        }
+        if !self.sends.is_empty() {
+            let _ = write!(text, "{:?}", self.sends);
         }
     }
 
@@ -337,7 +345,13 @@ impl RaceSim {
     /// had an order for it.
     pub(crate) fn start_movers(&mut self) {
         let waited = self.who_waited_too_long();
-        let tick = self.world.tick;
+        self.order_movers(self.world.tick, &waited);
+    }
+
+    /// Has every triggered animation follow what `tick`, the one that has just run, had for it,
+    /// from the next tick on. Asked a second time in that tick, with more sent in between, it comes
+    /// to what it would have with all of it at once.
+    pub(super) fn order_movers(&mut self, tick: u64, waited: &[Option<Order>; MAX_SHIPS]) {
         let Movers {
             movers,
             runs,

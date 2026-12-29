@@ -13,6 +13,12 @@ fn parts() -> Parts {
 
 fn cases(m: &str) -> Vec<(&'static str, String, bool)> {
     let cut = |from: &str, to: &str| m.replace(from, to);
+    let sent = |row: &str| {
+        let channel = "test.oval/way";
+        format!(
+            "{m}\n[channels]\npublishes = [\"{channel}\"]\n\n[[channels.send]]\nchannel = \"{channel}\"\n{row}\n"
+        )
+    };
     let air = |value: &str| cut("[track]\n", &format!("[track]\nair_seconds = {value}\n"));
     vec![
         ("as written", m.to_owned(), true),
@@ -76,6 +82,28 @@ fn cases(m: &str) -> Vec<(&'static str, String, bool)> {
         (
             "a trapped craft eaten",
             cut("[track]\n", "[track]\ntrapped = \"eaten\"\n"),
+            false,
+        ),
+        (
+            "a lap the race sends",
+            sent("on = \"leader_lap\"\nafter = 2\nevery = 3"),
+            true,
+        ),
+        (
+            "seconds and values",
+            sent("on = \"go\"\nafter = 2.5\nvalues = [1, 2.5]"),
+            true,
+        ),
+        (
+            "a row that counts nothing",
+            sent("on = \"lap\"\nafter = 2"),
+            false,
+        ),
+        ("a row without a number", sent("on = \"go\""), false),
+        ("a row before GO", sent("on = \"go\"\nafter = -1"), false),
+        (
+            "a value in words",
+            sent("on = \"go\"\nafter = 1\nvalues = [\"left\"]"),
             false,
         ),
         ("six and a half seconds in the air", air("6.5"), true),

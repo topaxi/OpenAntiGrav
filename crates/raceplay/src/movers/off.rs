@@ -60,6 +60,9 @@ impl RaceSim {
 
     pub(crate) fn start_movers(&mut self) {}
 
+    #[inline(always)]
+    pub(crate) fn send_orders(&mut self, _: &[u32; oag_gameplay::MAX_SHIPS]) {}
+
     pub(crate) fn adopt_runs(&mut self, _: Runs) {}
 
     pub(crate) fn in_the_way(&self, _: Vec3) -> bool {

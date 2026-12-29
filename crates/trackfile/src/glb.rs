@@ -741,6 +741,7 @@ pub(crate) fn read(m: Parsed, bytes: &[u8]) -> Result<Loaded, Error> {
         pads: m.pads,
         props: m.props,
         channels: m.channels,
+        sends: m.sends,
         speedup_pad_props: speedup_props,
         weapon_pad_props: weapon_props,
         path_props: if path_props.iter().all(BTreeMap::is_empty) {

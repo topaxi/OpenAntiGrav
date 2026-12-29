@@ -158,6 +158,19 @@ pub fn hull_entry(title: &oag_title::Title, mode: Mode, team: &str, hull: Option
     ships.hull_entry_name(team, craft, hull)
 }
 
+/// The entries the boost plume of a craft of `team` may be at, the one to read first: the
+/// desktop's own list. `hull` is the person's own picked hull, which names every craft's plume.
+pub fn boost_entries(
+    title: &oag_title::Title,
+    mode: Mode,
+    team: &str,
+    hull: Option<&str>,
+) -> Vec<String> {
+    let ships = title.race.ships_for(team);
+    let craft = ships.own_craft(mode == Mode::Zone, mode == Mode::Detonator);
+    ships.boost_entry_names(team, craft, hull)
+}
+
 /// The title's own definition and every mounted pack's manifest, as text. A definition that will
 /// not read is named in `report` under `what` and left out.
 pub(super) fn documents(

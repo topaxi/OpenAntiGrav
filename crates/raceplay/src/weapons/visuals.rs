@@ -87,26 +87,6 @@ impl Race {
         })
     }
 
-    /// The firing craft's LeachBeam hull-overlay pulse on `slot` this tick, or
-    /// `None` when it draws nothing: `Mesh_DrawBatchSet` gates
-    /// `HullOverlay_SubmitLeachBeamBatched` on a live beam
-    /// (`DAT_08b317ac == 2`) and on the craft's weapon record `+0` being
-    /// positive, and `LeachBeam_UpdatePool` writes that `+0` with
-    /// `LeachBeam_PulseStrength` every tick - measured in play, linger
-    /// included. See [`oag_fx::beam::Ribbon::pulse_strength`].
-    #[must_use]
-    pub fn leach_overlay_pulse(&self, slot: usize) -> Option<f32> {
-        let (at, _) = self
-            .core
-            .sim
-            .world
-            .leach_beams
-            .iter()
-            .enumerate()
-            .find(|(_, beam)| beam.is_some_and(|beam| usize::from(beam.owner) == slot))?;
-        self.view.leeches.ribbons[at].as_ref()?.pulse_strength()
-    }
-
     /// [`weapon_fx::leach::Leeches::ribbon_vertices`] for this view's beams.
     #[must_use]
     pub(crate) fn leach_beam_ribbon_vertices(
