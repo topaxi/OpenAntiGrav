@@ -536,8 +536,7 @@ pub(super) struct Looks {
 
 /// `skin`, or nothing when it is the player's own picture and the race is a network one: nobody
 /// else has the file.
-#[cfg(feature = "view")]
-fn offline_skin<'a>(options: &crate::Options, skin: Option<&'a str>) -> Option<&'a str> {
+pub(super) fn offline_skin<'a>(options: &crate::Options, skin: Option<&'a str>) -> Option<&'a str> {
     skin.filter(|id| !(options.network && oag_title::player_skin::is_player_skin(id)))
 }
 
@@ -568,7 +567,7 @@ pub(super) fn looks(
         options.mode,
         report,
     );
-    let forced_skins = super::skin::forced(archives, craft_title, options.mode, report);
+    let forced_skins = super::looks::mode_skins(archives, craft_title, options.mode, report);
     Looks {
         skin,
         zone_liveries,

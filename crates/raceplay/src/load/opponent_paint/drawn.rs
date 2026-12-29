@@ -1,4 +1,4 @@
-//! The drawn half: each opponent's hull model and paint.
+//! Each opponent's hull model and paint.
 
 use oag_display::display::OpponentPaint;
 use oag_title::player_skin::OpponentPaintRule;
@@ -16,7 +16,13 @@ pub(in crate::load) struct Chosen {
 }
 
 impl Chosen {
+    /// The archive entry of the paint over the hull.
+    pub(in crate::load) fn skin(&self) -> Option<&str> {
+        self.skin.as_deref()
+    }
+
     /// The hull and paint the livery is given.
+    #[cfg(feature = "view")]
     pub(in crate::load) fn worn(&self) -> crate::load::looks::Worn<'_> {
         crate::load::looks::Worn {
             hull_variant: self.hull_variant.as_deref(),
@@ -55,7 +61,7 @@ pub(in crate::load) fn field(
     {
         return Vec::new();
     }
-    let documents = crate::load::skin::documents(archives, title, "opponent paint", report);
+    let documents = crate::load::looks::documents(archives, title, "opponent paint", report);
     let declared = crate::catalogue::all_teams(&documents);
     let picks = Picks {
         choice: options.opponent_paint,
@@ -64,12 +70,40 @@ pub(in crate::load) fn field(
         seed: options.roster_seed(),
         forced,
     };
-    // A replay names none of this machine's pictures, so it draws none.
-    let own = match title.race.player_skins {
+    // A replay names none of this machine's pictures, so it draws none, and a build with no view
+    // has no skin folder.
+    #[cfg(not(feature = "view"))]
+    let own = {
+        let _ = circuit_hull;
+        std::collections::HashMap::<String, Vec<(String, String)>>::new()
+    };
+    #[cfg(not(feature = "view"))]
+    let own = |team: &str| own.get(team).cloned().unwrap_or_default();
+    #[cfg(feature = "view")]
+    let scanned = match title.race.player_skins {
         Some(skins) if picks.choice == OpponentPaint::Random && options.recorded_mods.is_none() => {
             oag_livery::user_skin::scan_among(&oag_livery::user_skin::roots(), skins, slot_teams)
         }
         _ => Default::default(),
+    };
+    #[cfg(feature = "view")]
+    let own = |team: &str| -> Vec<(String, String)> {
+        scanned
+            .get(team)
+            .into_iter()
+            .flatten()
+            .filter(|skin| {
+                skin.flies(
+                    options.mode,
+                    title.race.eliminator_skin.is_some(),
+                    title
+                        .race
+                        .player_skins
+                        .and_then(|skins| skins.own_hull(circuit_hull)),
+                )
+            })
+            .map(|skin| (skin.id(), oag_livery::user_skin::entry(&skin.path)))
+            .collect()
     };
     let chosen: Vec<Option<Chosen>> = slot_teams
         .iter()
@@ -79,22 +113,7 @@ pub(in crate::load) fn field(
                 return None;
             }
             let declared = declared.iter().find(|d| d.id.eq_ignore_ascii_case(team));
-            let own: Vec<(String, String)> = own
-                .get(team)
-                .into_iter()
-                .flatten()
-                .filter(|skin| {
-                    skin.flies(
-                        options.mode,
-                        title.race.eliminator_skin.is_some(),
-                        title
-                            .race
-                            .player_skins
-                            .and_then(|skins| skins.own_hull(circuit_hull)),
-                    )
-                })
-                .map(|skin| (skin.id(), oag_livery::user_skin::entry(&skin.path)))
-                .collect();
+            let own = own(team);
             let has_hull = picks.hull.is_some_and(|variant| {
                 let ships = title.race.ships_for(team);
                 let entry = ships.hull_entry_name(team, None, Some(variant));

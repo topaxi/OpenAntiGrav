@@ -124,7 +124,7 @@ pub struct SimLoad {
     pub hull_variant: Option<&'static str>,
     pub circuit_hull: Option<&'static str>,
     /// Each grid slot's hull file in place of its team's ordinary one.
-    pub slot_hulls: Vec<Option<String>>,
+    pub slot_hulls: Vec<super::looks::SlotWorn>,
     /// Whether the race flies a Zone file's classless block.
     pub zone_file_read: bool,
     /// Every mod on for this race, which a recording of it carries (`Header::active_mods`).
@@ -1043,13 +1043,35 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     };
     seams.mark(Seam::Finish, &report);
     let craft_archives = craft_of(&mut craft, &mut archives);
-    let slot_hulls = looks::hulls(
+    // A build with a view reads the skins again for its liveries, which says these lines there.
+    #[cfg(feature = "view")]
+    let mut unsaid = Vec::new();
+    #[cfg(feature = "view")]
+    let said = &mut unsaid;
+    #[cfg(not(feature = "view"))]
+    let said = &mut report;
+    let forced = looks::mode_skins(craft_archives, craft_title, options.mode, said);
+    let hulls = looks::hulls(
         craft_title,
         &slot_teams,
         options,
         (hull_variant, circuit_hull),
         |entry| craft_archives.read_name(entry).is_ok(),
     );
+    let paints = looks::paints(
+        craft_archives,
+        craft_title,
+        options,
+        &slot_teams,
+        (hull_variant, circuit_hull),
+        &forced,
+        said,
+    );
+    let slot_hulls = hulls
+        .into_iter()
+        .zip(paints)
+        .map(|(hull, skin)| looks::SlotWorn { hull, skin })
+        .collect();
     Ok(SimLoad {
         slot_hulls,
         active_mods,
