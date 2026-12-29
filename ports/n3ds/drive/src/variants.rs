@@ -124,7 +124,7 @@ impl Variants {
             .find(|stem| *stem == pick.variant)
             .unwrap_or_else(|| self.title.race.ships_for(&pick.team).hull.to_string());
         pick.worn = self
-            .skins(&pick.team, oag_race::Mode::SingleRace, records)
+            .skins(&pick.team, RaceOn::PLAIN.mode, records)
             .into_iter()
             .find(|name| name.eq_ignore_ascii_case(&pick.skin))
             .unwrap_or_default();
