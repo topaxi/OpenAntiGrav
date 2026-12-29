@@ -134,3 +134,88 @@ fn a_split_layout_takes_the_whole_screens_edge_by_name() {
     split.inherit(&whole);
     assert_eq!(edge(&layout, &split, "Box"), Edge::Top);
 }
+
+/// Untouched, the rows give exactly the margins a screen's shape gave without them: none
+/// across, and the letterbox band down.
+#[test]
+fn untouched_rows_move_nothing_the_shape_did_not() {
+    for space in [Space::PSP, Space::VITA] {
+        for target in [
+            (1024.0, 768.0),
+            (1280.0, 800.0),
+            (1920.0, 1080.0),
+            (3440.0, 1440.0),
+        ] {
+            assert_eq!(
+                Span::default().margins(space, target),
+                [0.0, vertical_margin(space, target)],
+                "{target:?}"
+            );
+        }
+    }
+}
+
+/// The rows span their share of the screen: at 100 the grid's edges land on the screen's, and
+/// below it the groups come in towards the middle.
+#[test]
+fn a_row_spans_its_share_of_the_screen() {
+    let space = Space::PSP;
+    let target = (3440.0, 1440.0);
+    let [scale, _] = oag_display::space::letterbox_in((3440, 1440), space.display_aspect);
+    for percent in [MIN_WIDTH, 80, 100] {
+        let span = Span {
+            hud_width: Some(percent),
+            hud_height: None,
+        };
+        let [across, _] = span.margins(space, target);
+        let spanned = (space.size.0 + 2.0 * across) * scale / space.size.0;
+        assert!(
+            (spanned - f32::from(percent) / 100.0).abs() < 1.0e-5,
+            "{percent}: {spanned}"
+        );
+    }
+    let below = Span {
+        hud_width: Some(10),
+        hud_height: Some(10),
+    };
+    let lowest = Span {
+        hud_width: Some(MIN_WIDTH),
+        hud_height: Some(MIN_HEIGHT),
+    };
+    assert_eq!(below.margins(space, target), lowest.margins(space, target));
+    assert_eq!(default_width(space, (1920.0, 1080.0)), 100);
+    assert_eq!(default_width(space, target), 74);
+}
+
+#[test]
+fn pulled_in_rows_move_each_group_towards_the_middle() {
+    let body = format!("{}{}", image("High", 10, 10), image("Low", 250, 10));
+    let (layout, anchors) = read(&body);
+    let moved = anchors.reflow(&layout, AREA, [-40.0, -30.0], false);
+    let at = |layout: &Layout, name: &str| layout.sprite(name).expect(name).rect;
+    assert_eq!(at(&moved, "High")[0], at(&layout, "High")[0] + 40.0);
+    assert_eq!(at(&moved, "High")[1], at(&layout, "High")[1] + 30.0);
+    assert_eq!(at(&moved, "Low")[1], at(&layout, "Low")[1] - 30.0);
+}
+
+/// A column reaching past the middle stays where it is while its list is drawn, and comes down
+/// with its neighbours while it is not.
+#[test]
+fn a_tall_column_holds_only_while_its_list_is_drawn() {
+    let body = format!(
+        r#"<Item name="Score" OffsetX="0" OffsetY="0">{}{}</Item>"#,
+        image("Head", 10, 10),
+        image("Row", 170, 10),
+    );
+    let (layout, anchors) = read(&body);
+    let y = |listed| {
+        anchors
+            .reflow(&layout, AREA, [0.0, -30.0], listed)
+            .sprite("Head")
+            .expect("Head")
+            .rect[1]
+    };
+    let authored = layout.sprite("Head").expect("Head").rect[1];
+    assert_eq!(y(true), authored);
+    assert_eq!(y(false), authored + 30.0);
+}

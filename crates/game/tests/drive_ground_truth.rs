@@ -953,6 +953,36 @@ fn shield_bar_right_edge(path: &Path) -> u32 {
     right
 }
 
+/// The shield bar's end before and after a race parked behind the menus is paused, has `set`
+/// stepped on the HUD page, and is resumed.
+fn shield_bar_across_a_pause(image: &Path, tag: &str, set: &str) -> (u32, u32) {
+    let shots = oag_testdata::scratch::dir(tag);
+    let (before, after) = (shots.join("before.png"), shots.join("after.png"));
+    let run = drive(
+        image,
+        tag,
+        &format!(
+            "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
+             until screen=picker; press cross; until screen.id=ship-select; press cross; \
+             until stage=race within 4000; ticks 300; screenshot {}; \
+             press start; until stage=menu within 300; ticks 20; \
+             select pause_options; press cross; until page=options; \
+             select hud; press cross; until page=hud; \
+             set {set}; press circle; until page=options; \
+             press circle; until page=pause; press start; until stage=race within 300; \
+             ticks 30; screenshot {}",
+            before.display(),
+            after.display()
+        ),
+        None,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    (
+        shield_bar_right_edge(&before),
+        shield_bar_right_edge(&after),
+    )
+}
+
 /// A race parked behind the menus takes the SCREEN SIZE row the moment it resumes: the same race,
 /// paused, through OPTIONS, HUD, back and resumed, draws its HUD pulled in from the screen's
 /// edge. Dropping the per-frame `Overlay::set_safe_area` leaves the resumed HUD at the scale the
@@ -963,34 +993,72 @@ fn a_race_resumed_from_the_pause_menu_draws_its_hud_at_the_new_screen_size() {
     let Some(image) = pulse() else {
         return;
     };
-    let shots = oag_testdata::scratch::dir("drive-screen-size-live");
-    let (before, after) = (shots.join("before.png"), shots.join("after.png"));
-    let run = drive(
+    let (was, now) = shield_bar_across_a_pause(
         &image,
-        "screen-size-live",
-        &format!(
-            "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
-             until screen=picker; press cross; until screen.id=ship-select; press cross; \
-             until stage=race within 4000; ticks 300; screenshot {}; \
-             press start; until stage=menu within 300; ticks 20; \
-             select pause_options; press cross; until page=options; \
-             select hud; press cross; until page=hud; \
-             set graphics.hud_safe_area=90; press circle; until page=options; \
-             press circle; until page=pause; press start; until stage=race within 300; \
-             ticks 30; screenshot {}",
-            before.display(),
-            after.display()
-        ),
-        None,
-    );
-    assert!(run.output.status.success(), "{}", run.why_not_success());
-    let (was, now) = (
-        shield_bar_right_edge(&before),
-        shield_bar_right_edge(&after),
+        "drive-screen-size-live",
+        "graphics.hud_safe_area=90",
     );
     assert!(
         was > 0 && now + 30 < was,
         "the shield bar's end moved in from {was} to {now}"
+    );
+}
+
+/// The HUD WIDTH row does the same: pulled in to 70 %, the race resumes with its right group
+/// that much closer to the middle. Dropping the per-frame `Overlay::set_span` leaves it.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_race_resumed_from_the_pause_menu_draws_its_hud_at_the_new_width() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let (was, now) =
+        shield_bar_across_a_pause(&image, "drive-hud-width-live", "graphics.hud_width=70");
+    assert!(
+        was > 0 && now + 100 < was,
+        "the shield bar's end moved in from {was} to {now}"
+    );
+}
+
+/// HUD WIDTH and HUD HEIGHT, stepped the way a pad steps them: each opens on 100 on a 16:9
+/// window, a step saves its key, and a step back onto the untouched value forgets it.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_hud_width_and_height_rows_save_only_what_was_changed() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let run = drive(
+        &image,
+        "hud-span",
+        "boot; select options; press cross; until page=options; \
+         select hud; press cross; until page=hud; \
+         set graphics.hud_width=70; set graphics.hud_height=80; ticks 5; \
+         set graphics.hud_width=100; ticks 5; expect page=hud",
+        None,
+    );
+    assert!(run.output.status.success(), "{}", run.stderr());
+    let value = |state: &Value, setting: &str| {
+        state["screen"]["rows"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|row| row["setting"] == setting))
+            .map(|row| row["value"].as_str().unwrap_or_default().to_string())
+    };
+    for setting in ["graphics.hud_width", "graphics.hud_height"] {
+        let first = run.states.iter().find_map(|state| value(state, setting));
+        assert_eq!(first.as_deref(), Some("100"), "{setting} opens untouched");
+    }
+    let saved = std::fs::read_to_string(run.profile.join("config/oag/settings.toml"))
+        .expect("the run saved its settings");
+    let saved: toml::Table = saved.parse().unwrap();
+    assert_eq!(
+        saved["graphics"]["hud_height"].as_integer(),
+        Some(80),
+        "{saved}"
+    );
+    assert!(
+        saved["graphics"].get("hud_width").is_none(),
+        "stepped back: {saved}"
     );
 }
 
