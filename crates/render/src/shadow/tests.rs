@@ -556,6 +556,19 @@ fn a_refilled_batch_holds_only_the_new_upload_and_allocates_nothing() {
     assert_eq!(allocations, 0);
 }
 
+#[test]
+fn hulls_past_the_room_are_cut_at_a_whole_triangle_and_said() {
+    let triangle = &quad_of_two_triangles()[..3];
+    let mut batch = Batch::new();
+    batch.refill(1, &[], &triangle.repeat(MAX_VERTICES / 3));
+    assert!(!batch.overflow_said, "what fits is not an overflow");
+
+    batch.refill(1, &[], &triangle.repeat(MAX_VERTICES / 3 + 1));
+    assert!(batch.overflow_said);
+    assert_eq!(batch.vertices.len(), MAX_VERTICES / 3 * 3);
+    assert_eq!(batch.runs, [(1, 0, (MAX_VERTICES / 3 * 3) as u32)]);
+}
+
 /// One craft's shadow as the tick gathers it: cast, then laid on the ramp.
 fn cast_and_lay(cast: &Cast, out: &mut Vec<GpuVertex>, shape: &mut HullShape) {
     out.clear();

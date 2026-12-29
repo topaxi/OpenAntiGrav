@@ -3775,6 +3775,7 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "bytemuck",
+ "log",
  "oag-assets",
  "oag-core",
  "oag-display",
