@@ -429,6 +429,8 @@ fn the_shared_screens_hand_over_a_picked_event() {
         }
     }
     assert!(picked.is_some(), "no cell after four confirms");
+    // Off the picking screen first, so only the return can put a confirm back on the event.
+    press(&mut screens, Button::Circle);
     screens.back_to_grids();
     assert!(matches!(
         press(&mut screens, Button::Cross),
