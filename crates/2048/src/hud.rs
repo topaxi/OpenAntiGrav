@@ -476,6 +476,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     resume_countdown: oag_title::hud::ResumeCountdown::Text,
     start_countdown: None,
     assist: None,
+    span: oag_title::hud::span::SpanLimits::PLAIN,
 };
 
 /// The sprite widgets 2048 draws whenever its HUD is up.

@@ -1,8 +1,10 @@
 use oag_display::space::Space;
 use oag_tables::fexml::parse;
+use oag_title::hud::span::SpanLimits;
 
 use super::*;
 
+const PLAIN: SpanLimits = SpanLimits::PLAIN;
 const AREA: [f32; 4] = [0.0, 0.0, 480.0, 272.0];
 
 fn image(name: &str, y: i32, height: i32) -> String {
@@ -14,7 +16,7 @@ fn image(name: &str, y: i32, height: i32) -> String {
 fn read(body: &str) -> (Layout, Anchors) {
     let tree = parse(&format!("<Screen>{body}</Screen>"));
     let layout = Layout::from_tree(&tree);
-    let anchors = Anchors::read(&Authored::keep(tree), AREA, Vec::new());
+    let anchors = Anchors::read(&Authored::keep(tree), AREA, Vec::new(), PLAIN);
     (layout, anchors)
 }
 
@@ -89,7 +91,7 @@ fn what_rings_the_craft_stays() {
         image("ProxBackground", 250, 10)
     ));
     let layout = Layout::from_tree(&tree);
-    let anchors = Anchors::read(&Authored::keep(tree), AREA, vec!["Prox"]);
+    let anchors = Anchors::read(&Authored::keep(tree), AREA, vec!["Prox"], PLAIN);
     assert_eq!(edge(&layout, &anchors, "ProxBackground"), Edge::Middle);
 }
 
@@ -149,7 +151,7 @@ fn untouched_rows_move_nothing_the_shape_did_not() {
             (3440.0, 1440.0),
         ] {
             assert_eq!(
-                Span::default().margins(space, target),
+                Span::default().margins(PLAIN, space, target),
                 [0.0, vertical_margin(space, target)],
                 "{target:?}"
             );
@@ -164,12 +166,17 @@ fn a_row_spans_its_share_of_the_screen() {
     let space = Space::PSP;
     let target = (3440.0, 1440.0);
     let [scale, _] = oag_display::space::letterbox_in((3440, 1440), space.display_aspect);
-    for percent in [lowest_width(space, target), MIN_WIDTH, 80, 100] {
+    for percent in [
+        lowest_width(PLAIN, space, target),
+        PLAIN.lowest_width,
+        80,
+        100,
+    ] {
         let span = Span {
             hud_width: Some(percent),
             hud_height: None,
         };
-        let [across, _] = span.margins(space, target);
+        let [across, _] = span.margins(PLAIN, space, target);
         let spanned = (space.size.0 + 2.0 * across) * scale / space.size.0;
         assert!(
             (spanned - f32::from(percent) / 100.0).abs() < 1.0e-5,
@@ -181,12 +188,15 @@ fn a_row_spans_its_share_of_the_screen() {
         hud_height: Some(10),
     };
     let lowest = Span {
-        hud_width: Some(lowest_width(space, target)),
+        hud_width: Some(lowest_width(PLAIN, space, target)),
         hud_height: Some(MIN_HEIGHT),
     };
-    assert_eq!(below.margins(space, target), lowest.margins(space, target));
-    assert_eq!(default_width(space, (1920.0, 1080.0)), 100);
-    assert_eq!(default_width(space, target), 74);
+    assert_eq!(
+        below.margins(PLAIN, space, target),
+        lowest.margins(PLAIN, space, target)
+    );
+    assert_eq!(default_width(PLAIN, space, (1920.0, 1080.0)), 100);
+    assert_eq!(default_width(PLAIN, space, target), 74);
 }
 
 #[test]
@@ -266,8 +276,8 @@ fn the_lowest_width_follows_the_screens_shape() {
         (Space::PSP, (3440.0, 1440.0), 52, 74),
         (Space::PSP, (3840.0, 1080.0), 34, 50),
     ] {
-        assert_eq!(lowest_width(space, screen), lowest, "{screen:?}");
-        assert_eq!(default_width(space, screen), untouched, "{screen:?}");
+        assert_eq!(lowest_width(PLAIN, space, screen), lowest, "{screen:?}");
+        assert_eq!(default_width(PLAIN, space, screen), untouched, "{screen:?}");
     }
 }
 
@@ -279,10 +289,79 @@ fn a_value_under_the_screens_lowest_is_drawn_at_it() {
     };
     let screen = (1024.0, 768.0);
     assert_eq!(
-        span(40, 40).margins(Space::PSP, screen),
-        span(68, 70).margins(Space::PSP, screen)
+        span(40, 40).margins(PLAIN, Space::PSP, screen),
+        span(68, 70).margins(PLAIN, Space::PSP, screen)
     );
-    assert_eq!(span(40, 40).on_screen(Space::PSP, screen), span(68, 70));
+    assert_eq!(
+        span(40, 40).on_screen(PLAIN, Space::PSP, screen),
+        span(68, 70)
+    );
     let ultrawide = (3840.0, 1080.0);
-    assert_eq!(span(40, 90).on_screen(Space::PSP, ultrawide), span(40, 90));
+    assert_eq!(
+        span(40, 90).on_screen(PLAIN, Space::PSP, ultrawide),
+        span(40, 90)
+    );
+}
+
+/// A title's own lowest width is a share of its grid's shape, so it follows the screen's too.
+#[test]
+fn a_titles_lowest_width_follows_the_screens_shape() {
+    let limits = SpanLimits {
+        lowest_width: 76,
+        ..PLAIN
+    };
+    for (screen, lowest) in [
+        ((1024.0, 768.0), 76),
+        ((1920.0, 1080.0), 76),
+        ((2560.0, 1080.0), 58),
+        ((3840.0, 1080.0), 38),
+    ] {
+        assert_eq!(
+            lowest_width(limits, Space::PSP, screen),
+            lowest,
+            "{screen:?}"
+        );
+    }
+}
+
+/// The lap-line time gap box follows its side as far as the title says and stays there, on a
+/// screen of any shape; the rest of that side goes on.
+#[test]
+fn the_time_gap_box_stops_where_the_title_says() {
+    let body = format!(
+        r#"<Item OffsetX="10" OffsetY="20"><Text name="TimeDiffText"><Values x="10" y="0"/></Text></Item>{}"#,
+        image("Other", 20, 10)
+    );
+    let tree = parse(&format!("<Screen>{body}</Screen>"));
+    let layout = Layout::from_tree(&tree);
+    let limits = SpanLimits {
+        gap_box_stops: Some(94),
+        ..PLAIN
+    };
+    let anchors = Anchors::read(&Authored::keep(tree), AREA, Vec::new(), limits);
+    let moved = |width: u8| {
+        let span = Span {
+            hud_width: Some(width),
+            hud_height: None,
+        };
+        // A screen of the grid's own shape.
+        let margins = span.margins(limits, Space::PSP, (960.0, 544.0));
+        let out = anchors.reflow(&layout, AREA, margins, false);
+        let text = out.labels.iter().find(|l| l.name == "TimeDiffText");
+        [
+            text.expect("the gap").x - 20.0,
+            out.sprite("Other").expect("Other").rect[0] - 10.0,
+        ]
+    };
+    let [gap, other] = moved(96);
+    assert!((gap - other).abs() < 1.0e-3, "{gap} {other}");
+    let held = 0.03 * AREA[2];
+    for width in [94, 80, 70] {
+        assert!(
+            (moved(width)[0] - held).abs() < 1.0e-3,
+            "{width}: {:?}",
+            moved(width)
+        );
+    }
+    assert!(moved(70)[1] > held * 4.0, "{:?}", moved(70));
 }

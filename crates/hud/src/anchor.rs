@@ -22,6 +22,7 @@ use std::collections::HashMap;
 
 use oag_display::space::{Space, letterbox_in};
 use oag_tables::fexml::Node;
+use oag_title::hud::span::SpanLimits;
 
 use crate::Layout;
 
@@ -96,6 +97,9 @@ pub struct Hang {
     /// Eliminator's score list): while the race draws it, the group goes out to the edge and
     /// does not come down into what hangs from the bottom.
     pub column: bool,
+    /// Part of the lap-line time gap box, which may stop short of its side
+    /// ([`SpanLimits::gap_box_stops`]).
+    pub gap_box: bool,
 }
 
 impl Hang {
@@ -112,17 +116,14 @@ impl Hang {
     }
 }
 
-/// The lowest share of the screen's width HUD WIDTH offers, in percent: below it Pulse's speed
-/// bar runs into the lap times (`docs/ui/hud.md`, "HUD WIDTH and HUD HEIGHT").
-pub const MIN_WIDTH: u8 = 68;
-/// The same for HUD HEIGHT: below it an Eliminator's score list meets the speed bar.
+/// The lowest HUD HEIGHT: below it an Eliminator's score list meets the speed bar.
 pub const MIN_HEIGHT: u8 = 70;
 /// Where HUD HEIGHT stops while the race draws its list of craft: 2048's eighth Eliminator row
 /// meets the speed bar below it.
 pub const MIN_HEIGHT_LISTED: u8 = 80;
 
-/// How much of HUD WIDTH's pull a view narrowed by a vertical split takes; at [`MIN_WIDTH`] it
-/// spans 95 %.
+/// How much of HUD WIDTH's pull a view narrowed by a vertical split takes; at its lowest it
+/// spans at least 95 %.
 const NARROWED_SHARE: f32 = 0.15;
 
 /// How much of the screen the HUD's groups span, the player's HUD WIDTH and HUD HEIGHT in
@@ -153,8 +154,8 @@ impl Span {
     /// The rows as a screen of `screen` pixels draws them: a value under the screen's lowest
     /// ([`lowest_width`], [`MIN_HEIGHT`]) is drawn at that.
     #[must_use]
-    pub fn on_screen(self, space: Space, screen: (f32, f32)) -> Self {
-        let lowest = lowest_width(space, screen);
+    pub fn on_screen(self, limits: SpanLimits, space: Space, screen: (f32, f32)) -> Self {
+        let lowest = lowest_width(limits, space, screen);
         Self {
             hud_width: self.hud_width.map(|p| p.clamp(lowest, 100)),
             hud_height: self.hud_height.map(|p| p.clamp(MIN_HEIGHT, 100)),
@@ -181,7 +182,7 @@ impl Span {
     /// How far a right and a bottom widget move out (negative: in) on a screen of `target`
     /// pixels, `[across, down]` in grid units.
     #[must_use]
-    pub fn margins(self, space: Space, target: (f32, f32)) -> [f32; 2] {
+    pub fn margins(self, limits: SpanLimits, space: Space, target: (f32, f32)) -> [f32; 2] {
         let [scale_x, scale_y] =
             letterbox_in((target.0 as u32, target.1 as u32), space.display_aspect);
         let of = |percent: u8, lowest: u8, size: f32, share: f32| {
@@ -189,7 +190,12 @@ impl Span {
         };
         [
             self.hud_width.map_or(0.0, |p| {
-                of(p, lowest_width(space, target), space.size.0, scale_x)
+                of(
+                    p,
+                    lowest_width(limits, space, target),
+                    space.size.0,
+                    scale_x,
+                )
             }),
             self.hud_height.map_or_else(
                 || vertical_margin(space, target),
@@ -199,21 +205,22 @@ impl Span {
     }
 }
 
-/// The lowest HUD WIDTH on a screen of `target` pixels: the width that [`MIN_WIDTH`] percent
+/// The lowest HUD WIDTH on a screen of `target` pixels: the width that the title's
+/// [`SpanLimits::lowest_width`] percent
 /// spans on a screen of the grid's own shape, as a share of this one, rounded up to the row's
 /// step of 2. A wider screen goes lower.
 #[must_use]
-pub fn lowest_width(space: Space, target: (f32, f32)) -> u8 {
+pub fn lowest_width(limits: SpanLimits, space: Space, target: (f32, f32)) -> u8 {
     let [scale_x, _] = letterbox_in((target.0 as u32, target.1 as u32), space.display_aspect);
-    (f32::from(MIN_WIDTH) / 2.0 * scale_x).ceil() as u8 * 2
+    (f32::from(limits.lowest_width) / 2.0 * scale_x).ceil() as u8 * 2
 }
 
 /// What the HUD WIDTH row shows untouched on a screen of `target` pixels: the grid's share of
 /// its width, to the row's nearest step of 2.
 #[must_use]
-pub fn default_width(space: Space, target: (f32, f32)) -> u8 {
+pub fn default_width(limits: SpanLimits, space: Space, target: (f32, f32)) -> u8 {
     let [scale_x, _] = letterbox_in((target.0 as u32, target.1 as u32), space.display_aspect);
-    ((scale_x * 50.0).round() as u8 * 2).clamp(lowest_width(space, target), 100)
+    ((scale_x * 50.0).round() as u8 * 2).clamp(lowest_width(limits, space, target), 100)
 }
 
 /// The edges of every widget of a layout, read off its authored groups.
@@ -226,6 +233,8 @@ pub struct Anchors {
     edges: HashMap<String, Vec<(u32, u32, Hang)>>,
     /// Name prefixes of the widgets that stay ([`around_craft`]).
     staying: Vec<&'static str>,
+    /// [`SpanLimits::gap_box_stops`].
+    gap_box_stops: Option<u8>,
 }
 
 /// The name prefixes of the widgets `art` draws as a ring round the player's craft, which the
@@ -336,6 +345,7 @@ fn hang_of(first: [f32; 2], last: [f32; 2], area: [f32; 4]) -> Hang {
             _ => Side::Middle,
         },
         column: first[1] <= area[1] + area[3] * 0.25 && last[1] > area[1] + area[3] * 0.5,
+        gap_box: false,
     }
 }
 
@@ -391,9 +401,15 @@ impl Anchors {
     /// Reads the groups of a layout's composed tree, authored to fill `area`
     /// (`[x, y, width, height]`): the whole grid, or a split view's part of it.
     #[must_use]
-    pub fn read(authored: &Authored, area: [f32; 4], staying: Vec<&'static str>) -> Self {
+    pub fn read(
+        authored: &Authored,
+        area: [f32; 4],
+        staying: Vec<&'static str>,
+        limits: SpanLimits,
+    ) -> Self {
         let mut out = Self {
             staying,
+            gap_box_stops: limits.gap_box_stops,
             ..Self::default()
         };
         out.walk(&authored.0, &mut Vec::new(), area);
@@ -413,7 +429,12 @@ impl Anchors {
                     last = [last[0].max(at[0]), last[1].max(at[1])];
                 }
                 if first[0] <= last[0] {
-                    self.record(&whole, hang_of(first, last, area), area);
+                    let gap_box = whole.labels.iter().any(|l| l.name == "TimeDiffText");
+                    let hang = Hang {
+                        gap_box,
+                        ..hang_of(first, last, area)
+                    };
+                    self.record(&whole, hang, area);
                     continue;
                 }
             }
@@ -469,6 +490,7 @@ impl Anchors {
                 held.iter_mut().for_each(|at| {
                     at.2 = Hang {
                         side: at.2.side,
+                        gap_box: at.2.gap_box,
                         ..hang
                     };
                 });
@@ -515,6 +537,11 @@ impl Anchors {
         let mut out = layout.clone();
         let shift = |name: &str, rect: [f32; 4]| {
             let hang = self.hang(name, rect, area);
+            let mut margins = margins;
+            if let Some(stop) = self.gap_box_stops.filter(|_| hang.gap_box) {
+                // Grid units, so the same place on every shape of screen.
+                margins[0] = margins[0].max(-f32::from(100 - stop) / 200.0 * area[2]);
+            }
             hang.shift(margins, listed)
         };
         for s in &mut out.sprites {

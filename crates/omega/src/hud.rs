@@ -137,6 +137,7 @@ const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
     // `Score` is authored right-aligned here and the original leaves it where it is.
     zone_score: oag_title::ZoneScore::Authored,
     zone_medal_badge: None,
+    span: oag_title::hud::span::SpanLimits::PLAIN,
     ..*ART
 };
 
@@ -196,6 +197,7 @@ pub const ART_2048: &oag_title::HudArt = &oag_title::HudArt {
     zone_score: oag_title::ZoneScore::Authored,
     zone_medal_badge: None,
     total_counts_up: true,
+    span: oag_title::hud::span::SpanLimits::PLAIN,
     ..*ART
 };
 
@@ -527,6 +529,11 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
         right: &["AssistIndicatorRight", "AssistIndicatorRightBig"],
         fragment: None,
     }),
+    span: oag_title::hud::span::SpanLimits {
+        // Past it the box covers the held weapon.
+        gap_box_stops: Some(94),
+        ..oag_title::hud::span::SpanLimits::PLAIN
+    },
 };
 
 const RUNTIME: &oag_title::hud::RuntimeHud = &oag_title::hud::RuntimeHud {
