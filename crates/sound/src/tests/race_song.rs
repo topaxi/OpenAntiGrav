@@ -56,6 +56,7 @@ fn step(audio: &mut Audio, gated: bool) {
         shielded: Default::default(),
         exploding: false,
         energy: 100.0,
+        air_brakes: Default::default(),
         autopilot_active: false,
         thrust_gated: gated,
         sight: oag_race::sight::State::Absent,

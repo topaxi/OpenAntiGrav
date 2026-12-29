@@ -100,6 +100,9 @@ pub struct SoundBanks {
     /// The cue a weapon pad that refuses a person's craft plays, or [`None`] on a title whose
     /// craft author no `<WeaponSet>`. See [`PadRefusedCue`].
     pub pad_refused: Option<PadRefusedCue>,
+    /// Whether the title holds `~AIRBRAKE_MONO` in [`Self::hud`] while an air brake is down, as
+    /// Pulse and Pure do (`docs/ghidra/functions/psp-pulse-usa/air-brake-sound.md`).
+    pub air_brake: bool,
     /// The instance limit rule [`Self::weapons`] is played by, where the bank is not hashed (a
     /// hashed one has the Vita's); [`None`] where no limit is applied. See [`CopyLaw`].
     pub weapon_copies: Option<crate::pre_race::Sourced<CopyLaw>>,

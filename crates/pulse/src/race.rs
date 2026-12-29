@@ -257,6 +257,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     crossfade: None,
     wwise: None,
     vr: None,
+    air_brake: true,
     pad_refused: None,
     weapon_copies: Some(oag_title::pre_race::Sourced::measured(oag_title::CopyLaw {
         child_starts_unasked: oag_title::effects::Platforms::Only(&[oag_title::Platform::Ps2]),

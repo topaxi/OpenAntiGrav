@@ -140,6 +140,8 @@ pub struct Runner {
     hd: bool,
     /// Whether 2048's handlers run it.
     vita: bool,
+    /// Whether Pulse's handlers run it with [`WalkModel::held_tail`].
+    held_tail: bool,
     /// A `0x29` ran since the last [`Self::take_key_off`].
     key_off: bool,
     parameters: [i8; PARAMETERS],
@@ -179,6 +181,7 @@ impl Bank<'_> {
     pub fn cue_runner_modelled(&self, cue: &Cue, model: WalkModel) -> Option<Runner> {
         let hd = model.cue_variables.is_some();
         let vita = model.vita && !hd;
+        let held_tail = model.held_tail && !hd && !vita;
         let variables = match model.cue_variables {
             Some(variables) => variables,
             None if vita => model.parameters,
@@ -234,6 +237,7 @@ impl Bank<'_> {
                 }
             } else if !(PASS_THROUGH.contains(&opcode)
                 || matches!(opcode, LOOP_BACK | RANDOM_DELAY | END)
+                || held_tail && opcode == RANDOM_BEND
                 || vita && matches!(opcode, FIXED_BEND | KEY_OFF | RANDOM_BEND | GOTO))
             {
                 return None;
@@ -254,6 +258,7 @@ impl Bank<'_> {
             keyed,
             hd,
             vita,
+            held_tail,
             key_off: false,
             parameters: variables,
             bend: 0,
@@ -406,18 +411,19 @@ impl Runner {
         }
     }
 
-    /// What a stopped handle still plays, as HD's stop does (`0x00626350`): when
+    /// What a stopped handle still plays, as HD's stop (`0x00626350`) and Pulse's
+    /// (`0x0898dc4c`, under [`WalkModel::held_tail`]) do: when
     /// a `0x2b` lies before the last command, the voices are keyed off and the
     /// commands after the first one run at once, their delays ignored. The key-off
-    /// is the caller's. Empty for a list without one, and off HD's layout, whose
-    /// stop is unread. The runner is finished afterwards.
+    /// is the caller's. Empty for a list without one, and for any other model. The
+    /// runner is finished afterwards.
     pub fn release(&mut self, rand: &mut dyn FnMut() -> u32) -> Vec<Grain> {
         let mut out = Vec::new();
         let tail = self
             .commands
             .iter()
             .position(|c| c.opcode == END)
-            .filter(|&at| self.hd && at + 1 < self.commands.len());
+            .filter(|&at| (self.hd || self.held_tail) && at + 1 < self.commands.len());
         if let Some(at) = tail {
             self.pc = at as i32 + 1;
             self.ended = false;
@@ -465,7 +471,7 @@ impl Runner {
                 let draw = (rand() & 0xffff) % 0x7fff;
                 self.bend = random_bend_word(draw, (command.operand >> 16) as u8 as i8);
             }
-            RANDOM_BEND if self.vita => {
+            RANDOM_BEND if self.vita || self.held_tail => {
                 let draw = (rand() & 0xffff) % 0x7fff;
                 self.bend = random_bend_word(draw, command.operand as u8 as i8);
             }

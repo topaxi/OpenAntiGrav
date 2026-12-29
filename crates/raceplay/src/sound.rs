@@ -194,6 +194,7 @@ pub fn frame_of<'a>(
                 ship.physics.shield * 100.0 / ship.handling.dimensions.shield.max(f32::MIN_POSITIVE)
             }),
         autopilot_active: core.autopilot_is_active(),
+        air_brakes: core.sounding_air_brakes(),
         thrust_gated: oag_race::RaceState::thrust_gated(core.sim.world.tick),
         sight: ears.sight,
         quake_points: ears.quake_points,

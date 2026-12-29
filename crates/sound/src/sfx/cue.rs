@@ -86,6 +86,12 @@ pub trait CueTables: Copy {
     #[must_use]
     fn runs_hd_list(self) -> bool;
 
+    /// Whether Pulse's list of the cue plays its bend and its release sound here
+    /// ([`oag_formats::sblk::timeline::WalkModel::held_tail`]). `~AUTOPILOT` authors a release
+    /// sound too, which this port does not play on Pulse.
+    #[must_use]
+    fn plays_tail_on_psp(self) -> bool;
+
     /// Whether an HD walk of this cue's list is wired: a one-shot of the hud,
     /// ship or weapons bank. A held cue keeps one waveform unless it
     /// [repeats](Self::repeats) (a looping list only a runner plays), and
@@ -172,7 +178,8 @@ impl CueTables for Cue {
             | Self::WrongWay
             | Self::Blowup
             | Self::LockOn
-            | Self::Autopilot => BankName::Hud,
+            | Self::Autopilot
+            | Self::AirBrake => BankName::Hud,
             Self::Collision
             | Self::Grind
             | Self::CollisionShield
@@ -296,6 +303,7 @@ impl CueTables for Cue {
             Self::Shield => "~SHIELD",
             Self::ShieldActive => "shieldactive",
             Self::Autopilot => "~AUTOPILOT",
+            Self::AirBrake => "~AIRBRAKE_MONO",
             Self::Engaging => "autopilot_eng",
             Self::Disengaging => "disengaging",
             Self::Ready => "ready",
@@ -415,6 +423,7 @@ impl CueTables for Cue {
                 | Self::Blowup
                 | Self::LockOn
                 | Self::Autopilot
+                | Self::AirBrake
                 | Self::PlasmaTravel
                 | Self::RocketTravel
                 | Self::MissileTravel
@@ -431,7 +440,11 @@ impl CueTables for Cue {
     }
 
     fn repeats(self) -> bool {
-        matches!(self, Self::Blowup | Self::LockOn)
+        matches!(self, Self::Blowup | Self::LockOn | Self::AirBrake)
+    }
+
+    fn plays_tail_on_psp(self) -> bool {
+        self == Self::AirBrake
     }
 
     fn runs_hd_list(self) -> bool {
@@ -571,6 +584,8 @@ impl CueTables for Cue {
             // Both halves of `Ship_FireHeldWeapon`'s case 6 use `FUN_0883e9b0`, the
             // dry, no-emitter path of `Blowup` and `Disengaging`.
             Self::Autopilot | Self::Engaging => Placement::Unplaced,
+            // The same path, with an angle (`air-brake-sound.md`).
+            Self::AirBrake => Placement::Unplaced,
             // `HudSight_UpdateTone` opens it at `0x400` with no emitter: dry, a HUD
             // sound about the player's own reticle.
             Self::LockOn => Placement::Unplaced,
