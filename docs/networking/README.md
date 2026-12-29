@@ -968,7 +968,8 @@ Both are release builds, as `just play` is: a debug build (`cargo run` without
 `--cert-hash` takes the 64 hex digits the server printed, or `@FILE` for the file
 `--hash-out` wrote. Server flags: `--people N` (each client takes the next seat, grid
 slot `0..N`), `--team NAME` (repeat it per seat in order, `--team a --team b`; a seat past the list flies the last one), `--no-opponents`, `--class`, `--mode`, `--difficulty`, `--scheme`
-(one control scheme per race; every client flies the server's), `--seed`,
+(one control scheme per race; every client flies the server's), `--seed N` (the race's
+seed, drawn afresh each start when left out; the start line prints it),
 `--listen ADDR`, `--cert-name NAME` (another name the certificate is valid for),
 `--max-ticks N`, `--lead-ticks N`. Client flags: `--net-bot` (the player's own driver
 flies this client's craft, sent as input like a pad's: a whole race with nobody at
@@ -1169,7 +1170,7 @@ title's circuits ask for than any other (135 recorded lines, 100 of them its alo
 joiner on it, cold, at a load average near 45: warm-up 25.6 s and 24.5 s before Ready, longest gap
 after Start 0.9 s over the first 14 s (30.5 s and 33.1 s at a load near 67, gaps not logged).
 Effects first seen later in a race are not covered by either figure.
-To rerun: `oag-server --people 1 --max-ticks 2400`, then `oag-game <source> --connect ... --net-bot
+To rerun: `oag-server --people 1 --max-ticks 2400 --seed 1`, then `oag-game <source> --connect ... --net-bot
 --no-audio` with fresh `XDG_CACHE_HOME` and `MESA_SHADER_CACHE_DIR`.
 
 ## LAN play (2026-10-14)

@@ -436,6 +436,7 @@ pub const TITLE: &Title = &Title {
         circuit_unlocks: false,
         loyalty_unlocks: false,
         model_unlocks: Some(campaign::DEFINITION_ENTRY),
+        models_all_open: false,
         craft_unlocks: None,
         // The `PI_TeamModel` rows are read (`model_unlocks`); the circuit and team rows are not.
         unlocks_origin: oag_title::Origin::Chosen,
@@ -990,7 +991,7 @@ const FOREIGN_SERIALS: &[ForeignSerial] = &[
 ///
 /// Propagates [`Archives::open`].
 pub fn open(source: &str) -> Result<Archives> {
-    Archives::open(source, TITLE)
+    Archives::open(source, TITLE).map(psn::settle)
 }
 
 /// As [`open`], with the update folder among `updates` that belongs to `source`
@@ -1001,11 +1002,12 @@ pub fn open(source: &str) -> Result<Archives> {
 ///
 /// As [`open`].
 pub fn open_updated(source: &str, updates: &[oag_assets::UpdateFolder]) -> Result<Archives> {
-    Archives::open_updated(source, TITLE, updates)
+    Archives::open_updated(source, TITLE, updates).map(psn::settle)
 }
 
-/// Which of the two HD [`Title`]s `archives` is: [`psn::PSN`] when the bulk
-/// archive is not `DATA00`, [`TITLE`] otherwise.
+/// Which HD [`Title`] `archives` is: [`TITLE`] when the bulk archive is
+/// `DATA00`; otherwise the PSN download, [`psn::PSN_UPDATED`] when it holds both
+/// selection screen files and [`psn::PSN`] when not.
 ///
 /// `DATA00` is the archive Fury's circuits live in, and the only one the disc's
 /// own bulk role resolves to first; a source that fell through to the second
@@ -1019,6 +1021,8 @@ pub fn title_of(archives: &Archives) -> &'static Title {
         .ends_with("DATA00.PSARC")
     {
         TITLE
+    } else if psn::is_updated(archives) {
+        psn::PSN_UPDATED
     } else {
         psn::PSN
     }

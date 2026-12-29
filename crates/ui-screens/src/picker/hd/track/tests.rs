@@ -132,6 +132,41 @@ fn the_emblem_is_the_environments_own_fe_texture() {
 }
 
 #[test]
+fn the_emblem_is_the_plain_file_only_where_the_source_has_no_fury_one() {
+    let layout = layout();
+    let extra = layout.hd_track.as_deref().expect("hd");
+    let picker = Picker::new(Kind::Track, vec![circuit("a", false)], Some("a"), None);
+    // Where on the sheet the emblem was taken from, for a sheet holding `have`.
+    let emblem_u = |have: &[(&str, u32)]| {
+        let sheet = |name: &str| {
+            have.iter()
+                .find(|(file, _)| name.ends_with(file))
+                .map(|&(_, x)| oag_ui::frontend::Placed {
+                    x,
+                    y: 0,
+                    width: 64,
+                    height: 64,
+                    quad_extent: None,
+                    quad_centre: None,
+                    blend: None,
+                    scale: [1.0, 1.0],
+                })
+        };
+        body(&picker, &layout, extra, &Frame::default(), &sheet)
+            .iter()
+            .find_map(|draw| match draw {
+                Draw::Sprite { rect, uv, .. } if Some(*rect) == extra.emblem => Some(uv[0]),
+                _ => None,
+            })
+    };
+    let fury = (r"\TrackSelectEmblem_Fury.gtf", 100);
+    let plain = (r"\TrackSelectEmblem.gtf", 300);
+    assert_eq!(emblem_u(&[fury, plain]), Some(100.0));
+    assert_eq!(emblem_u(&[plain]), Some(300.0));
+    assert_eq!(emblem_u(&[]), None);
+}
+
+#[test]
 fn the_fly_by_clip_is_the_environments_own_preview() {
     assert_eq!(
         fly_by_src(r"Data\Environments\01_Vineta_K", r"FE\preview.bik"),

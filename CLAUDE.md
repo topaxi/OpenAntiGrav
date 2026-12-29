@@ -38,6 +38,7 @@ just check-consoles # simulation and readers type-checked for 32-bit console tar
 just check-temp-use # no test, script or recipe writes under /tmp (a tmpfs with a quota)
 just check-status # status.md's RE-coverage table matches names.tsv; `just gen-status` regenerates it
 just check-title-branching | check-title-reach   # ratchets: per-title behaviour is `Title` data (ADR-0058), and generic crates reach a title only through `oag_title::Title`, the oag-source registry or the composition root
+just check-render-rules   # ratchet: race rules asked in drawing code and the console ports may only shrink (docs/architecture/renderer-decides-nothing.md)
 just check-hd-clock-grab   # every HD/Fury grab of the original goes through `rpcs3-drive.py`'s `grab_with_clock`
 just bench-render [title...] # whole-race render benchmark; takes the gate lock itself, never inside a gate (docs/tools/render-bench.md)
 scripts/tick-instructions.py BASE NEW title... # instructions a race tick costs, two release binaries; needs no idle machine (docs/tools/tick-instructions.md)

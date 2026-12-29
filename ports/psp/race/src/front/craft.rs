@@ -45,10 +45,7 @@ impl Front {
         }
         let page = self.team_page()?.chooser.page();
         let selected = page.selected()?;
-        Some(alloc::format!(
-            "{selected}/{}",
-            page.hull().unwrap_or_default()
-        ))
+        Some(alloc::format!("{selected}/{}", page.livery()))
     }
 
     fn team_page(&self) -> Option<&TeamPages> {
@@ -70,6 +67,13 @@ impl Front {
             self.drop_craft(gpu);
             return;
         };
+        // The model up stays until the cursor rests on a paint.
+        if self
+            .team_page()
+            .is_some_and(|team| team.chooser.page().settling())
+        {
+            return;
+        }
         if self
             .craft
             .as_ref()
@@ -212,8 +216,21 @@ impl Front {
         let data = archives
             .read_name(&craft.entry)
             .map_err(|e| e.to_string())?;
+        let mut model = disc::Circuit::from_vex_seated(&data, false, &flaps)?;
+        if let Some(skin) = &craft.skin {
+            let started = crate::now();
+            let painted = archives
+                .read_name(skin)
+                .map_err(|e| e.to_string())
+                .and_then(|paint| model.paint(&data, &paint));
+            let spent = crate::now().wrapping_sub(started) / 1000;
+            self.lines.push(match painted {
+                Ok(slots) => format!("{skin}: read and {slots} slot(s) painted in {spent} ms"),
+                Err(why) => format!("{skin}: {why}, the craft keeps its plain paint"),
+            });
+        }
         Ok(Some(Ship {
-            model: disc::Circuit::from_vex_seated(&data, false, &flaps)?,
+            model,
             view_projection: craft.view_projection,
             place: craft.place,
         }))

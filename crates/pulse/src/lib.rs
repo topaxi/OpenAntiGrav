@@ -310,6 +310,7 @@ pub const TITLE: &Title = &Title {
         circuit_unlocks: true,
         loyalty_unlocks: true,
         model_unlocks: None,
+        models_all_open: false,
         craft_unlocks: None,
         unlocks_origin: oag_title::Origin::Measured,
         events_file_at_race_end: false,

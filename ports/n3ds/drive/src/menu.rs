@@ -218,6 +218,7 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
         track: entry,
         team: pick.team.clone(),
         hull: pick.hull.clone(),
+        skin: Some(pick.worn.clone()).filter(|skin| !skin.is_empty()),
         class: mode
             .fixed_class()
             .map_or_else(|| pick.class.clone(), |class| class.as_str().to_uppercase()),
@@ -480,11 +481,11 @@ impl Front {
         &self.pick
     }
 
-    /// Puts `Team Selection`'s team on the RACE page's TEAM row and holds its hull for the run.
+    /// Puts `Team Selection`'s team on the RACE page's TEAM row and its livery on the pick.
     pub fn pick_team(&mut self, chosen: &Chosen) {
         let team = chosen.team.as_str();
-        if let Some(hull) = &chosen.hull {
-            self.pick.variant.clone_from(hull);
+        if let Some(livery) = &chosen.livery {
+            self.pick.choose_livery(self.title, livery);
         }
         self.menu.seed("race.team", &Value::Text(team.into()));
         self.pick.change(
@@ -520,6 +521,14 @@ impl Front {
         self.variants
             .as_ref()
             .map_or_else(Vec::new, |variants| variants.hulls(team, &self.records))
+    }
+
+    /// The paints `team`'s livery row offers in `mode`, as `Team Selection` shows them.
+    #[must_use]
+    pub fn skins(&self, team: &str, mode: oag_race::Mode) -> Vec<String> {
+        self.variants.as_ref().map_or_else(Vec::new, |variants| {
+            variants.skins(team, mode, &self.records)
+        })
     }
 
     /// The menu with the stored name and tag, asking for what a launch is missing where

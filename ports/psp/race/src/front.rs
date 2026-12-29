@@ -355,7 +355,13 @@ impl Front {
             pick,
             settings,
             note: None,
-            variants: Variants::read(source, title, std::boxed::Box::new(|_, _| true)).ok(),
+            variants: Variants::read(
+                source,
+                title,
+                std::boxed::Box::new(|_, _| true),
+                std::boxed::Box::new(|_, _| true),
+            )
+            .ok(),
             legend,
             naming,
             // A `quick.txt` run is unattended unless it asks for the notice.
@@ -741,8 +747,11 @@ impl Front {
     #[inline(never)]
     fn relanguage(&mut self) {
         let trail = self.menu.trail();
-        self.pick
-            .store(&mut self.settings.race, &mut self.settings.ai);
+        self.pick.store(
+            self.offer.title(),
+            &mut self.settings.race,
+            &mut self.settings.ai,
+        );
         match self.reword() {
             Ok(true) => {
                 self.menu.restore_trail(&trail);
@@ -909,8 +918,11 @@ impl Front {
     }
 
     fn keep(&mut self) {
-        self.pick
-            .store(&mut self.settings.race, &mut self.settings.ai);
+        self.pick.store(
+            self.offer.title(),
+            &mut self.settings.race,
+            &mut self.settings.ai,
+        );
         let power = self.settings.power();
         self.settings.set_power(power);
         self.settings.keep();

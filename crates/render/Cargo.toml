@@ -24,6 +24,7 @@ oag-pulse.workspace = true
 oag-weapons.workspace = true
 anyhow.workspace = true
 bytemuck = { workspace = true, features = ["derive"] }
+log.workspace = true
 wgpu.workspace = true
 pollster.workspace = true
 

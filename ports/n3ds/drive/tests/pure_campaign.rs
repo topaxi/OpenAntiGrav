@@ -110,8 +110,9 @@ fn a_tournament_medal_opens_the_next_league_after_the_records_are_read_again() {
     let event = walk(&mut campaign, skin, &[1, 0, 0]);
     assert!(event.name.starts_with("tournament/"), "{}", event.name);
     let (page, _) = TeamSelect::open(&Opening {
-        hull: "",
+        livery: "",
         hulls_of: &|_| Vec::new(),
+        skins_of: &|_| Vec::new(),
         source,
         title,
         layout: &front.layout,

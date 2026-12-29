@@ -179,8 +179,9 @@ impl Front {
         let free = crate::free().1;
         let hulls_of = |team: &str| self.hulls(team);
         let (page, lines) = TeamSelect::open(&Opening {
-            hull: &self.pick.variant,
+            livery: self.pick.livery(),
             hulls_of: &hulls_of,
+            skins_of: &|team| self.skins(team, mode),
             source: &self.source,
             title: self.offer.title(),
             layout: &self.layout,
@@ -213,11 +214,24 @@ impl Front {
             })
     }
 
-    /// Puts `Team Selection`'s team on the RACE page's TEAM row and holds its hull for the run.
+    /// The paints `team`'s livery row offers in `mode`, as `Team Selection` shows them.
+    pub(super) fn skins(
+        &self,
+        team: &str,
+        mode: oag_race::Mode,
+    ) -> alloc::vec::Vec<alloc::string::String> {
+        self.variants
+            .as_ref()
+            .map_or_else(alloc::vec::Vec::new, |variants| {
+                variants.skins(team, mode, &self.records)
+            })
+    }
+
+    /// Puts `Team Selection`'s team on the RACE page's TEAM row and its livery on the pick.
     pub(super) fn pick_team(&mut self, chosen: &Chosen) {
         let team = chosen.team.as_str();
-        if let Some(hull) = &chosen.hull {
-            self.pick.variant.clone_from(hull);
+        if let Some(livery) = &chosen.livery {
+            self.pick.choose_livery(self.offer.title(), livery);
         }
         self.menu.seed("race.team", &Value::Text(team.into()));
         self.pick.change(

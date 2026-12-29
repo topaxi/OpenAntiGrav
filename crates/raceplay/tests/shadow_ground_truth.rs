@@ -667,3 +667,60 @@ fn the_sun_occlusion_map_clears_white_on_three_circuits_and_in_zone_on_hd_and_20
     }
     assert!(checked > 0);
 }
+
+/// Every craft of a full field has its whole hull shadow in the buffer the desktop draws it
+/// from, on a field that needs more than the 1,968 vertices that dropped the last slots: laid
+/// on the road the hulls hold four times the vertices they were cast with
+/// (`docs/rendering/shadows.md`, "Room for a full field's hulls").
+#[test]
+#[ignore = "needs a real disc image under data/images/"]
+fn a_full_field_s_laid_hull_shadows_all_fit_the_draw_buffer() {
+    for (image, circuit, ticks) in [
+        ("data/images/pure-psp-eu.chd", "01_Vineta_K", 380),
+        ("data/images/pulse-ps2-eu.chd", "09_Track", 420),
+    ] {
+        check_full_field_fits(image, circuit, ticks);
+    }
+}
+
+fn check_full_field_fits(image: &str, circuit: &str, ticks: u32) {
+    let Some(image) = oag_testdata::image(image) else {
+        return;
+    };
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        track: Some(format!(r"Data\Environments\{circuit}\track.vex")),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::SingleRace,
+        opponents: true,
+        no_effects: true,
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let hulls = loaded.shadows.hulls.clone();
+    let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.core.sim.set_autopilot(true);
+    for _ in 0..ticks {
+        race.tick(&oag_gameplay::PlayerInputs::none());
+    }
+
+    let axis = Vec3::from_array(oag_pulse::shadow::WORLD_AXIS);
+    let gather = oag_raceplay::hull_gather::HullGather::at_tick(&race, &hulls, axis);
+    assert_eq!(
+        gather.slots.len(),
+        8,
+        "{circuit}: every craft of the field casts"
+    );
+    assert!(
+        gather.vertices.len() > 1968,
+        "{circuit}: the field fits the room that dropped hulls, so this no longer tests it"
+    );
+    for (slot, range) in &gather.slots {
+        assert!(
+            range.end <= oag_render::shadow::MAX_HULL_VERTICES,
+            "{circuit}: slot {slot}'s hull ends at vertex {} and the room is {}",
+            range.end,
+            oag_render::shadow::MAX_HULL_VERTICES
+        );
+    }
+}

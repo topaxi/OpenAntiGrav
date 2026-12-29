@@ -11,11 +11,13 @@ whose pair exists is skipped, a refused or failed one is taken again on the next
 that does not reach the race is retried (`--attempts`). `docs/tools/compare-page.md`, "Circuit tours".
 
 The pairs land in `<tours>/2048/<circuit>/<place>/` (default `data/reference/compare-page/tours`, the private
-repository); `scripts/compare-page.py` reads them from there, there is no manifest.
+repository); `scripts/compare-page.py` reads them from there, there is no manifest. They are written under `<work>/staging`
+first and a circuit moves in only once every place of it is a pair (`tour_places.commit`).
 """
 
 import argparse
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -24,7 +26,9 @@ import subprocess
 import sys
 import time
 import traceback
+import types
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -151,7 +155,7 @@ def take_circuit(pm, args, doc, circuit, wanted):
     at = poses(args, circuit, shares) if shares else {}
     outcome = {}
     first_id, first_share = wanted[0]
-    out = tour_places.pair_dir(args.tours, doc, circuit, first_id)
+    out = tour_places.pair_dir(args.staging, doc, circuit, first_id)
     first = pm.parser().parse_args(pair_argv(args, doc, circuit, first_id, out, None))
     pm.prepare(first)
     session = pm.Session(first.display, args.work / circuit["id"] / "frames")
@@ -163,7 +167,7 @@ def take_circuit(pm, args, doc, circuit, wanted):
         if (ship or "").lower() != circuit["ship"].lower():
             raise RuntimeError("the race flies %r, the list says %r: the Select Team tap or the save is wrong" % (ship, circuit["ship"]))
         for place, share in wanted:
-            out = tour_places.pair_dir(args.tours, doc, circuit, place)
+            out = tour_places.pair_dir(args.staging, doc, circuit, place)
             if out.exists():
                 shutil.rmtree(out)
             pose = None if share is None else at[share]
@@ -193,7 +197,41 @@ def take_circuit(pm, args, doc, circuit, wanted):
     return outcome
 
 
+def log(text):
+    print("TOUR " + text, file=sys.stderr, flush=True)
+
+
+def selftest():
+    """`main` over a stand-in pair module: pairs are staged and move only when the circuit is whole."""
+    def run_tour(tours, work, circuit, extra, take):
+        ship = next(c["ship"] for c in tour_places.load("2048")["circuits"] if c["id"] == circuit)
+
+        class Parser:
+            def parse_args(self, argv):
+                return types.SimpleNamespace(out=Path(argv[argv.index("--out") + 1]), display=1)
+
+        def walk(session, first):
+            first.vita_pid, first.hull_shake, first.track_rename = os.getpid(), None, None
+
+        pm = types.SimpleNamespace(
+            parser=Parser, Session=lambda *a: None, boot_and_walk=walk,
+            prepare=lambda run: (None, None, None, None, None, None),
+            grid_main=lambda run, out, *a, **k: take(out), place_main=lambda run, out, *a, **k: take(out))
+        argv = ["", "--tours", str(tours), "--work", str(work), "--circuit", circuit, "--display", "1", "--min-free-gb", "0"]
+        fakes = {"load_pair_module": lambda: pm, "player_ship": lambda *a: ship, "stop_vita": lambda pid: None,
+                 "poses": lambda args, c, shares: {s: "0,0,0,0" for s in shares}, "log": lambda text: None}
+        with mock.patch.dict(globals(), fakes), mock.patch.object(sys, "argv", argv + extra), \
+                mock.patch.object(sys, "stderr", io.StringIO()):
+            main()
+
+    tour_places.selftest_tour("2048", run_tour)
+    print("vita-2048-tour selftest: ok")
+
+
 def main():
+    if sys.argv[1:] == ["selftest"]:
+        selftest()
+        return
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--title", default="2048")
     ap.add_argument("--circuit", action="append", help="only these circuit ids (repeatable)")
@@ -213,6 +251,7 @@ def main():
     if not args.display:
         sys.exit("--display (or OAG_VITA3K_DISPLAY) must name this session's own Xwayland display")
     args.work = args.work or Path(os.environ["XDG_CONFIG_HOME"]).parent / "tour-work"
+    args.staging = args.work / "staging"
     doc = tour_places.load(args.title)
     pm = load_pair_module()
     totals = {}
@@ -220,9 +259,11 @@ def main():
         if args.circuit and circuit["id"] not in args.circuit:
             continue
         for attempt in range(args.attempts):
-            wanted = tour_places.missing(args.tours, doc, circuit)
-            if args.places:
-                wanted = [p for p in tour_places.places(doc, circuit) if p[0] in args.places] if attempt == 0 else [p for p in wanted if p[0] in args.places]
+            wanted = tour_places.todo(args.tours, args.staging, doc, circuit, args.places)
+            if args.places and attempt == 0:
+                tour_places.unstage(args.staging, doc, circuit, wanted)
+            elif args.places:
+                wanted = [p for p in wanted if not tour_places.done(tour_places.pair_dir(args.staging, doc, circuit, p[0]))]
             if not wanted:
                 break
             free = shutil.disk_usage(args.tours.parent).free / 1e9
@@ -241,6 +282,7 @@ def main():
             totals.setdefault(circuit["id"], []).append({"seconds": round(took), "got": got})
             args.work.mkdir(parents=True, exist_ok=True)
             (args.work / ("times-%s.json" % circuit["id"])).write_text(json.dumps(totals[circuit["id"]], indent=1))
+        tour_places.move(args.tours, args.staging, doc, circuit, args.places, log)
     for circuit in doc["circuits"]:
         left = [p for p, _ in tour_places.missing(args.tours, doc, circuit)]
         if left:

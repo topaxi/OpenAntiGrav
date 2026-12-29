@@ -141,17 +141,28 @@ pub(super) fn team_logos(team_box: bool, teams: &[oag_raceplay::catalogue::Team]
 pub(super) fn track_emblems(
     track_box: bool,
     tracks: &[oag_raceplay::catalogue::Track],
+    archives: &oag_assets::Archives,
 ) -> Vec<String> {
     if !track_box {
         return Vec::new();
     }
+    use oag_ui_screens::picker::hd::track::{emblem_src, grid_icon_src, plain_emblem_src};
+    // The plain emblems are asked for only by a source with no Fury one at all, so a source
+    // with them packs the same sheet and draws the same circuits.
+    let plain_look = !tracks.iter().any(|track| {
+        archives
+            .resolve_texture(&emblem_src(&track.location))
+            .is_some()
+    });
     let mut out: Vec<String> = tracks
         .iter()
         .flat_map(|track| {
-            [
-                oag_ui_screens::picker::hd::track::emblem_src(&track.location),
-                oag_ui_screens::picker::hd::track::grid_icon_src(&track.location),
-            ]
+            let emblem = if plain_look {
+                plain_emblem_src(&track.location)
+            } else {
+                emblem_src(&track.location)
+            };
+            [emblem, grid_icon_src(&track.location)]
         })
         .collect();
     // `TrackHexSelection` names no art either: the same hexagon and cursor
