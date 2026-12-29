@@ -191,6 +191,26 @@ impl WeaponPadSets {
             ],
         }
     };
+
+    /// What a track file's marked pads hand out, on every title: [`Self::LINEAGE`] with the
+    /// weapons the lineage never had a class for, Shuriken, Repulser and Disruptor, all
+    /// offensive. Chosen, not measured (`docs/formats/track-file.md`, "Pads per race mode").
+    pub const AUTHORED: Self = {
+        use oag_tables::weapons::Weapon;
+        Self {
+            offensive: &[
+                Weapon::Rocket,
+                Weapon::Missile,
+                Weapon::Quake,
+                Weapon::Cannon,
+                Weapon::Plasma,
+                Weapon::Shuriken,
+                Weapon::Repulser,
+                Weapon::Disruptor,
+            ],
+            ..Self::LINEAGE
+        }
+    };
 }
 
 #[cfg(test)]
