@@ -36,6 +36,21 @@ const PULSE_MENU_LINE_HEIGHT: f32 = 22.0;
 /// 22-pixel face its menus name. Using the shipped table rather than a
 /// fixture means a change to the recovered numbers shows up here, which is
 /// the point - these tests are where the layout is pinned.
+/// Opens `page` with the cursor on the row of `setting`.
+fn open_on(menu: &mut Menu, page: &str, setting: &str) {
+    assert!(menu.open(page), "the {page} page exists");
+    let row = menu
+        .page()
+        .entries
+        .iter()
+        .position(|entry| entry.setting() == Some(setting))
+        .unwrap_or_else(|| panic!("{setting} is on the {page} page"));
+    for _ in 0..row {
+        press(menu, &[Button::Down]);
+    }
+    assert_eq!(menu.selected(), row);
+}
+
 fn skin() -> Skin {
     Skin::new(
         oag_pulse::FRONT_END.menu.unwrap(),
@@ -73,13 +88,13 @@ fn list(
 #[test]
 fn a_disabled_row_is_inert_until_the_row_that_disables_it_moves_off_the_value() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("display"), "the display page exists");
+    assert!(menu.open("window"), "the WINDOW page exists");
     let row = menu
         .page()
         .entries
         .iter()
         .position(|entry| entry.setting() == Some("display.frame_limit"))
-        .expect("the frame limit is on the display page");
+        .expect("the frame limit is on the WINDOW page");
 
     menu.seed("display.vsync", &Value::Text("on".to_string()));
     menu.seed("display.frame_limit", &Value::Text("60".to_string()));
@@ -175,13 +190,13 @@ fn a_supplied_music_source_row_keeps_the_value_it_was_seeded_with() {
 #[test]
 fn a_disabled_row_is_drawn_dimmed_even_when_it_is_selected() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("display"));
+    assert!(menu.open("window"));
     let row = menu
         .page()
         .entries
         .iter()
         .position(|entry| entry.setting() == Some("display.frame_limit"))
-        .expect("the frame limit is on the display page");
+        .expect("the frame limit is on the WINDOW page");
     for _ in 0..row {
         press(&mut menu, &[Button::Down]);
     }
@@ -364,16 +379,16 @@ fn the_renderer_row_says_a_restart_is_needed() {
     assert_eq!(
         deferred,
         [
-            "display.hud_style",
-            "display.opponent_paint",
-            "graphics.renderer",
-            "graphics.msaa",
-            "graphics.advert_cards",
             "graphics.boost_fov_kick",
             "graphics.boost_zoom",
+            "display.hud_style",
+            "display.opponent_paint",
+            "graphics.msaa",
             "graphics.wingtip_contrails",
             "graphics.own_shield",
-            "graphics.quake_fx"
+            "graphics.quake_fx",
+            "graphics.advert_cards",
+            "graphics.renderer"
         ]
     );
 }
@@ -384,7 +399,7 @@ fn the_renderer_row_says_a_restart_is_needed() {
 #[test]
 fn the_restart_note_appears_only_once_the_row_leaves_what_is_running() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("graphics"), "the graphics page exists");
+    open_on(&mut menu, "system", "graphics.renderer");
     let adapters = ["default", "vulkan: Card", "vulkan: Other (cpu)"]
         .map(|name| Choice::plain(name.to_string()));
     menu.supply(ValueSource::Renderers, &adapters);
@@ -397,7 +412,7 @@ fn the_restart_note_appears_only_once_the_row_leaves_what_is_running() {
             .entries
             .iter()
             .find(|entry| entry.setting() == Some("graphics.renderer"))
-            .expect("the renderer is on the graphics page")
+            .expect("the renderer is on the SYSTEM page")
             .clone()
     };
 
@@ -432,7 +447,7 @@ fn the_restart_note_appears_only_once_the_row_leaves_what_is_running() {
 #[test]
 fn naming_the_adapter_the_default_already_resolved_to_is_not_a_change() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("graphics"));
+    open_on(&mut menu, "system", "graphics.renderer");
     let adapters =
         ["default", "vulkan: Card", "vulkan: Other"].map(|name| Choice::plain(name.to_string()));
     menu.supply(ValueSource::Renderers, &adapters);
@@ -449,7 +464,7 @@ fn naming_the_adapter_the_default_already_resolved_to_is_not_a_change() {
             .entries
             .iter()
             .find(|entry| entry.setting() == Some("graphics.renderer"))
-            .expect("the renderer is on the graphics page")
+            .expect("the renderer is on the SYSTEM page")
             .clone()
     };
 
@@ -472,7 +487,7 @@ fn naming_the_adapter_the_default_already_resolved_to_is_not_a_change() {
 #[test]
 fn a_restart_note_is_drawn_in_the_margin_and_under_the_rows() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("graphics"));
+    open_on(&mut menu, "system", "graphics.renderer");
     let adapters = ["default", "vulkan: Card"].map(|name| Choice::plain(name.to_string()));
     menu.supply(ValueSource::Renderers, &adapters);
     menu.seed("graphics.renderer", &Value::Text("default".to_string()));
@@ -516,13 +531,13 @@ fn a_restart_note_is_drawn_in_the_margin_and_under_the_rows() {
 #[test]
 fn the_anti_aliasing_row_shows_whichever_of_its_two_warnings_currently_applies() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("graphics"));
+    assert!(menu.open("resolution"));
     let row = |menu: &Menu| {
         menu.page()
             .entries
             .iter()
             .find(|entry| entry.setting() == Some("graphics.reconstruction"))
-            .expect("reconstruction is on the graphics page")
+            .expect("reconstruction is on the RESOLUTION page")
             .clone()
     };
     menu.seed("graphics.target_fps", &Value::Text("off".to_string()));

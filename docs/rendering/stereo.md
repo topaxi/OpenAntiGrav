@@ -461,7 +461,7 @@ screen.
 
 What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 
-- **Rows.** The DISPLAY page holds `3D MODE` (off), `3D DEPTH` (0 to 100 in steps
+- **Rows.** The DISPLAY, 3D page holds `3D MODE` (off), `3D DEPTH` (0 to 100 in steps
   of 5, default 100), `3D OUTPUT` and `3D EYE ORDER`
   (`settings::Stereo3d`, `[stereo]` in `settings.toml`), offered only where
   `oag_title::Looks::stereo` holds a law (HD/Fury, Pulse, Pure). On HD 02.30 or later the
@@ -563,7 +563,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   its text unshifted; the Missile ring at depth and the lap counter not, in the
   capture and in the window; a click in either half
   landing on the same tab; the rows switching the output to side-by-side,
-  frame-packed and off while the game runs; the chooser packed, and the DISPLAY page opened from HD's pause screen (GAME
+  frame-packed and off while the game runs; the chooser packed, and the 3D page opened from HD's pause screen (GAME
   OPTIONS, where the mode can be changed mid-race) ending above the button
   hints. Looked at
   by eye, not held by a test: top-bottom (menu, race, pause, boot movie);

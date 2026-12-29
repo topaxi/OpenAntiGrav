@@ -34,6 +34,29 @@ pub static TRIANGLES: [u16; LAYERS * LAYER_INDICES] = {
     indices
 };
 
+/// The indices of a layer as one strip: a ring's corners against the next one's, and two that
+/// join each segment to the one before.
+pub const STRIP_INDICES: usize = (RINGS - 1) * (2 * AROUND + 2) - 2;
+
+/// A layer's [`TRIANGLES`] as one strip, in the same order and off half as many corners, for a
+/// chip that works a corner out for every index.
+pub static STRIP: [u16; STRIP_INDICES] = {
+    let mut indices = [0; STRIP_INDICES];
+    let mut at = 0;
+    while at < STRIP_INDICES {
+        let (segment, inside) = (at / (2 * AROUND + 2), at % (2 * AROUND + 2));
+        let first = (segment * AROUND) as u16;
+        indices[at] = match inside {
+            // The last corner again, then the next segment's first: triangles of no area.
+            i if i == 2 * AROUND => first + (2 * AROUND - 1) as u16,
+            i if i == 2 * AROUND + 1 => first + AROUND as u16,
+            i => first + (i / 2 + i % 2 * AROUND) as u16,
+        };
+        at += 1;
+    }
+    indices
+};
+
 /// Hands the [`LAYER_CORNERS`] corners of `layer` to `corner`, each with its texture coordinate
 /// and what `paint` made of its ring's colour. `false`, and none, for a ribbon that has not
 /// [`RINGS`] rings.

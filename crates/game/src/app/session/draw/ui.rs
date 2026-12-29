@@ -195,7 +195,7 @@ impl Session {
         // parked, or nothing when the presentation target was never touched
         // this frame (`has_scene` is `false`) - either way `MenuStage::render`
         // itself decides whether to clear or load, off `ActivityStack::paused_race`.
-        // The CONTROLS page's own key-capture prompt, resolved here rather
+        // The BUTTONS page's own key-capture prompt, resolved here rather
         // than carried on `MenuStage` itself: the text names the button
         // being rebound, off `Session::awaiting_binding`, and `MenuStage`
         // holds no session state to read that from - the same reason

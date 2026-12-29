@@ -20,6 +20,31 @@ pub struct Counts {
     depth: u32,
 }
 
+/// The parts of a race step, as `oag_physics::tick_span::Part` orders them.
+const PARTS: [&str; 5] = ["rest", "physics", "AI", "collision", "particles"];
+
+/// What a function cost inside one part of the race step.
+#[derive(Default, Clone, Copy)]
+struct Share {
+    cycles: f64,
+    instruction_misses: u64,
+    data_misses: u64,
+}
+
+/// The race steps the program itself times, split as it splits them.
+#[derive(Default)]
+struct Steps {
+    /// Whether one runs, and the part it is in.
+    now: Option<usize>,
+    count: u64,
+    functions: HashMap<usize, [Share; PARTS.len()]>,
+    /// The cycles of each part so far.
+    spent: [f64; PARTS.len()],
+    /// In `rest`, with everything it called that is `rest` too.
+    inclusive: HashMap<usize, f64>,
+    edges: HashMap<(usize, usize), (u64, f64)>,
+}
+
 /// Where the data of a miss lies.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub enum Holds {
@@ -37,6 +62,8 @@ struct Call {
     function: usize,
     caller: usize,
     since: f64,
+    /// The step clock's `rest` then.
+    rest: f64,
 }
 
 pub struct Profile {
@@ -50,6 +77,7 @@ pub struct Profile {
     copies: HashMap<(u32, u32), u64>,
     /// Misses by instruction: of itself, or of the data it wanted.
     misses: HashMap<(u32, Option<Holds>), u64>,
+    steps: Steps,
 }
 
 impl Profile {
@@ -62,6 +90,7 @@ impl Profile {
             system: HashMap::new(),
             copies: HashMap::new(),
             misses: HashMap::new(),
+            steps: Steps::default(),
         }
     }
 
@@ -74,6 +103,7 @@ impl Profile {
                 function,
                 caller,
                 since: now,
+                rest: self.steps.spent[0],
             });
         }
     }
@@ -95,16 +125,99 @@ impl Profile {
             let time = now - call.since;
             let counts = &mut self.functions[call.function];
             counts.depth -= 1;
+            let rest = self.steps.spent[0] - call.rest;
             if counts.depth == 0 {
                 counts.inclusive += time;
+                if rest > 0.0 {
+                    *self.steps.inclusive.entry(call.function).or_default() += rest;
+                }
             }
             if near == 0 {
                 let edge = self.edges.entry((call.caller, call.function)).or_default();
                 edge.0 += 1;
                 edge.1 += time;
+                if rest > 0.0 {
+                    let edge = (self.steps.edges)
+                        .entry((call.caller, call.function))
+                        .or_default();
+                    edge.0 += 1;
+                    edge.1 += rest;
+                }
                 break;
             }
         }
+    }
+
+    pub fn is_in(&self, function: Option<usize>) -> bool {
+        function.is_some_and(|f| self.functions[f].depth > 0)
+    }
+
+    /// The step the program times is in `part`, or none is.
+    #[inline(always)]
+    pub fn step_in(&mut self, part: Option<usize>) {
+        self.steps.count += u64::from(self.steps.now.is_none() && part.is_some());
+        self.steps.now = part;
+    }
+
+    #[inline(always)]
+    pub fn step_spent(&mut self, function: usize, cycles: f64, missed: bool, data: u64) {
+        if let Some(part) = self.steps.now {
+            self.steps.spent[part] += cycles;
+            let share = &mut self.steps.functions.entry(function).or_default()[part];
+            share.cycles += cycles;
+            share.instruction_misses += u64::from(missed);
+            share.data_misses += data;
+        }
+    }
+
+    /// The parts of a race step in cycles a step, then what `rest` is made of: by function,
+    /// alone and with what it called, and by caller.
+    pub fn write_steps(&self, program: &Program, mut out: impl Write) -> io::Result<()> {
+        let steps = &self.steps;
+        let count = steps.count.max(1) as f64;
+        let name = |at: usize| program.functions[at].readable();
+        writeln!(out, "{} timed steps; cycles a step", steps.count)?;
+        for (part, (what, spent)) in PARTS.iter().zip(steps.spent).enumerate() {
+            let of = steps.functions.values().map(|f| f[part]);
+            let (code, data) = of.fold((0, 0), |sum, s| {
+                (sum.0 + s.instruction_misses, sum.1 + s.data_misses)
+            });
+            writeln!(
+                out,
+                "{:9.0} cycles {:7.1} code misses {:7.1} data misses {what}",
+                spent / count,
+                code as f64 / count,
+                data as f64 / count
+            )?;
+        }
+        writeln!(out, "rest: self with-calls code-misses data-misses name")?;
+        let mut order: Vec<_> = steps.functions.iter().map(|(f, s)| (*f, s[0])).collect();
+        order.sort_by(|a, b| b.1.cycles.total_cmp(&a.1.cycles).then(a.0.cmp(&b.0)));
+        for (function, share) in order {
+            writeln!(
+                out,
+                "{:9.0} {:9.0} {:7.1} {:7.1} {}",
+                share.cycles / count,
+                steps.inclusive.get(&function).copied().unwrap_or(0.0) / count,
+                share.instruction_misses as f64 / count,
+                share.data_misses as f64 / count,
+                name(function)
+            )?;
+        }
+        writeln!(out, "rest: with-calls calls name <- caller")?;
+        let mut edges: Vec<_> = steps.edges.iter().collect();
+        edges.sort_by(|a, b| b.1.1.total_cmp(&a.1.1).then(a.0.cmp(b.0)));
+        for ((caller, function), (calls, cycles)) in edges {
+            writeln!(
+                out,
+                "{:9.0} {:8.2} {} <- {}",
+                cycles / count,
+                *calls as f64 / count,
+                name(*function),
+                name(*caller)
+            )?;
+        }
+        Ok(())
     }
 
     pub fn copy(&mut self, returns_to: u32, bytes: u32) {

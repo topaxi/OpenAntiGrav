@@ -134,7 +134,7 @@ pinned by a test: it is in the binary, which only a window reaches.
   `Window::set_ime_allowed` while a typing prompt is open; winit 0.30 maps that to
   `show_soft_input` / `hide_soft_input` on Android and to the soft keyboard on iOS. **Untested on a
   device**; the Android target could not be built on the authoring machine (no NDK clang for `ring`).
-  To test: install the APK, open OPTIONS > PLAYER NAME, expect the keyboard to rise, type, press
+  To test: install the APK, open OPTIONS > GAME > PLAYER NAME, expect the keyboard to rise, type, press
   Enter.
 - **Steam Deck**: not wired. `SteamDeck=1` is set by Steam for a game started on a Deck
   (`docs/ui/button-prompts.md`, item 5, itself unverified without a client). A web search

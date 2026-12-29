@@ -334,7 +334,8 @@ fn a_preset_changes_the_picture_and_not_the_race_or_the_players_settings() {
             "--no-intro",
             "--drive",
             "boot; select options; press cross; until page=options; select GRAPHICS; press cross; \
-             until page=graphics; set graphics.render_scale=75; quit",
+             until page=graphics; select RESOLUTION; press cross; until page=resolution; \
+             set graphics.render_scale=75; quit",
         ])
         .env("XDG_CONFIG_HOME", low_dir.join("config"))
         .env("XDG_STATE_HOME", low_dir.join("state"))
@@ -446,7 +447,7 @@ fn benchmark_is_not_offered_over_a_parked_race() {
          select pause_options; press cross; until page=options; select GRAPHICS; press cross; \
          until page=graphics",
     );
-    assert!(parked.iter().any(|label| label == "ADVANCED"), "{parked:?}");
+    assert!(parked.iter().any(|label| label == "SYSTEM"), "{parked:?}");
     assert!(
         !parked.iter().any(|label| label.contains("BENCHMARK")),
         "{parked:?}"
@@ -780,9 +781,10 @@ fn the_options_page_reaches_the_run_and_saves_nothing() {
     // are not.
     run(
         "boot; select options; press cross; until page=options; select DISPLAY; press cross; \
-         until page=display; set display.vsync=off; set display.frame_limit=240; press circle; \
-         until page=options; select GRAPHICS; press cross; until page=graphics; \
-         set graphics.target_fps=30; quit",
+         until page=display; select WINDOW; press cross; until page=window; \
+         set display.vsync=off; set display.frame_limit=240; press circle; until page=display; \
+         press circle; until page=options; select GRAPHICS; press cross; until page=graphics; \
+         select RESOLUTION; press cross; until page=resolution; set graphics.target_fps=30; quit",
         &mods,
     );
     let settings = dir.join("config/oag/settings.toml");

@@ -1,4 +1,4 @@
-//! Stereo 3D as the game switches it on (ADR-0129). Off by default; the DISPLAY page's 3D rows
+//! Stereo 3D as the game switches it on (ADR-0129). Off by default; the DISPLAY, 3D page's rows
 //! (`settings::Stereo3d`) turn it on, and the developer's switches override them:
 //!
 //! - `OAG_STEREO`: the output, `side-by-side` (`sbs`), `top-bottom` (`tb`), `frame-packed` or

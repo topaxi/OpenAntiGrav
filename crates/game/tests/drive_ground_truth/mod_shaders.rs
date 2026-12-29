@@ -34,9 +34,10 @@ fn mods_folder(label: &str) -> oag_testdata::scratch::TempDir {
     mods
 }
 
-/// Into the pause menu's graphics page, turn the row once, and back to the pause menu.
+/// Into the pause menu's effects page, turn the row once, and back to the pause menu.
 const TURN: &str = "select pause_options; press cross; ticks 30; select GRAPHICS; press cross; \
-     until page=graphics; select graphics.mod_shaders; press right; press circle; ticks 40; \
+     until page=graphics; select EFFECTS; press cross; until page=effects; \
+     select graphics.mod_shaders; press right; press circle; ticks 40; press circle; ticks 40; \
      press circle; ticks 40; until page=pause";
 
 #[test]
@@ -97,8 +98,8 @@ fn the_mod_shaders_row_is_there_only_while_a_mod_with_a_shader_is_on() {
     }
     let mods = mods_folder("drive-mod-shaders-row-mods");
     let graphics = "select OPTIONS; press cross; until page=options; select GRAPHICS; \
-         press cross; until page=graphics";
-    let back = "press circle; until page=options; press circle; until page=main";
+         press cross; until page=graphics; select EFFECTS; press cross; until page=effects";
+    let back = "press circle; until page=graphics; press circle; until page=options; press circle; until page=main";
     let toggle = "select mods; press cross; until page=mods; select oag.hologram; \
          press square; ticks 5; press circle; until page=main";
     let script = format!(

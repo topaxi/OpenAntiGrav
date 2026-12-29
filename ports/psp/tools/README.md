@@ -15,8 +15,8 @@ cd model && cargo test --target-dir ../../target/tools
 
 ## Making `race/places.txt` again
 
-After a change that adds, renames or much enlarges functions a picture runs. The build says how
-many of the functions named there it found.
+After a change that adds, renames or much enlarges functions a picture runs. The build fails when it
+is due.
 
 ```sh
 ./build-race.sh --features test-words         # in ports/psp
@@ -24,10 +24,39 @@ tools/places.sh target/mipsel-sony-psp/release/psp-race.EBOOT.PBP <folder>
 ./build-race.sh --features test-words         # places them
 ```
 
-The script drives the first lap of race 2, the one from the disc, takes down which functions run
-in six of its pictures and searches a set of the instruction cache for each: the most used first,
-then one at a time for as long as that helps. It prints the misses a picture along the way. Search
-again only for a gain worth a new table, and compare whole laps, not the six pictures.
+`<folder>` holds a Pulse image in `ISO` and a `settings.toml`, no more. The script runs seven races
+in the model, ten minutes and seven processors: 07, 03 and 16 in the middle of the field (`pack=5`),
+the same three in the lead, and one with three Cannons. A hundred race steps spread over them, each
+with the pictures drawn in it, are taken down, the middle of the field twice as often. Then a set of
+the instruction cache is searched for each function that ran, for all of these together: the most
+used first, then one at a time for as long as that helps. A race step and the picture it stands
+beside push each other's code out, so neither is placed alone.
+
+### When the places are stale
+
+`race/places.txt` also keeps, for each function, its share of the lines that ran in the search and
+its length then. The build adds up the shares of those that are gone, renamed or longer now, prints
+the sum, and fails from 2 % on with the most run of them and the commands above. The program is
+built all the same, so the search can take it. A new function is not counted, only what it took
+over from.
+
+Counted one against the next, two of 17 commits would have failed: the cage's, which wrote hot code
+anew (4.9 %), and a merge of `main` (3.4 %). The others came to 1.5 % or less, a player's build
+against the test build's list to 0.3 %.
+
+Too little to fail does not mean free: the sum grows until the next search, so search again before
+a build is timed against another. `python3 -I test_order.py` tests the counting.
+
+Compare whole races, not the taken steps: `race/places.txt` is one list for every race.
+
+What the search of all seven gave in the model at 333 MHz: pictures a second over the race, then
+work a picture in ms without the first five seconds.
+
+| | before | after | after, with a statement more in the race display |
+|---|---|---|---|
+| 07, 03, 16, `pack=5` | 49.4, 54.1, 52.3; 21.1, 18.1, 19.4 | 55.2, 57.8, 57.1; 17.6, 15.5, 15.9 | 54.7, 57.5, 56.7; 17.9, 15.8, 16.2 |
+| 07, 03, 16, in the lead | 57.7, 56.8, 57.8; 15.6, 15.5, 15.1 | 59.3, 58.5, 59.2; 14.5, 14.2, 13.9 | 59.1, 58.2, 59.1; 14.7, 14.4, 14.1 |
+| 05, `pack=5`, not searched on | 50.9; 21.3 | 55.9; 17.3 | |
 
 ## Comparing two builds
 
@@ -41,6 +70,9 @@ With `front race=07_Track` in `quick.txt` and a Pulse image in `<folder>/ISO` it
 from the image, with sound, as a PSP does unattended; `leave=2030` ends it after a lap, in about a
 minute, and the result file's hash at tick 1800 must be the console's.
 
+- `<out>.steps`: the race steps the program times itself, split as its table splits them, and the
+  functions and callers in `rest`. The table's `rest` has the particles in it, this one lists them apart.
+  `stubs` there is mostly the firmware's mixer, which interrupts a step and is absent without sound.
 - `<out>.functions` and `<out>.calls`: where the time goes, by function and by caller; the second
   also counts system calls and, by size and place, the copies of `memcpy`.
 - `<out>.misses`: the cache misses by instruction, for `addr2line` on a build with

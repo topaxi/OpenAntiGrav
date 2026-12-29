@@ -1391,7 +1391,7 @@ fn the_reset_prompt_is_offered_only_off_default() {
     }
     assert!(menu.open("audio"));
     assert!(menu.reset_offered().is_none(), "nothing is off default yet");
-    menu.seed("audio.music_volume", &Value::Text("50".to_string()));
+    menu.seed("audio.master_volume", &Value::Text("50".to_string()));
     assert!(menu.reset_offered().is_some());
     assert_eq!(menu.reset_glyph(), Some('δ'), "Pulse's Square stand-in");
     let mut input = Input::new();
@@ -1445,7 +1445,7 @@ fn the_reset_prompt_sits_on_confirms_row_and_only_off_default() {
         )
     };
     assert!(ask(&menu).is_none(), "at default the prompt is hidden");
-    menu.seed("audio.music_volume", &Value::Text("50".to_string()));
+    menu.seed("audio.master_volume", &Value::Text("50".to_string()));
     let (draws, rect) = ask(&menu).expect("off default it is offered");
     for draw in &draws {
         let (oag_ui::frontend::Draw::Text { y, .. } | oag_ui::frontend::Draw::FacedText { y, .. }) =

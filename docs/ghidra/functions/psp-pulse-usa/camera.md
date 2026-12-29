@@ -1154,7 +1154,7 @@ Our lock law runs off its own unsprung camera in the simulation
 
 ### The CHASE CAMERA setting
 
-`[graphics] chase_camera`, the GRAPHICS page's CHASE CAMERA row under CAMERA VIEW:
+`[graphics] chase_camera`, the DISPLAY, CAMERA page's CHASE CAMERA row under CAMERA VIEW:
 OPENANTIGRAV (default) keeps the lift on the craft's up, ORIGINAL scales it by
 `up.y` as above (`oag_mesh::camera::chase::Chase::eye_with`). Decided 2026-12-26:
 the far view differs, so it is the player's choice and ours stays the default.

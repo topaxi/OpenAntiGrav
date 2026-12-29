@@ -101,6 +101,7 @@ mod script;
 mod settings;
 mod sound;
 mod texels;
+mod video;
 mod weapons;
 
 psp::module!("oag_race", 1, 3);
@@ -762,6 +763,28 @@ impl Picture {
         }
     }
 
+    /// Copies the textures of a race from the ISO into video memory, the most drawn first: the
+    /// exhausts' and effects', the hulls', then the circuit's as far as it holds them. The GE
+    /// has to be idle.
+    fn into_video(&mut self, flame: &mut flame::Flame) -> String {
+        // `video=none`, `video=effects` or `video=hulls` in `quick.txt` stops there, to compare.
+        let most = words::quick().value("video=").unwrap_or_default();
+        let mut room = video::Room::new();
+        room.close(most == "none");
+        let mut said = vec![flame.into_video(&mut room).say("effects")];
+        room.close(most == "effects");
+        let mut put = video::Put::default();
+        for hull in &mut self.disc_hulls {
+            hull.into_video(&mut room, &mut put);
+        }
+        said.push(put.say("hulls"));
+        room.close(most == "hulls");
+        let mut put = video::Put::default();
+        self.disc.into_video(&mut room, &mut put);
+        said.push(put.say("circuit"));
+        format!("video memory: {}, {} B left", said.join(", "), room.left())
+    }
+
     /// Lets the card's pictures go: the race from the ISO draws none of them, and the
     /// console has no room for both. The GE has to be idle.
     fn release_card(&mut self) {
@@ -1287,6 +1310,10 @@ fn race(
     let nofx = has_word("nofx");
     let unattended = !script::races().is_empty();
     screen.flush();
+    // The converted folder's race places its own (`scene.rs`).
+    if from_disc && picture.circuit.is_none() {
+        report.say(picture.into_video(&mut flame));
+    }
     if let Some(circuit) = &mut picture.circuit {
         circuit.record(&mut screen);
     }

@@ -416,7 +416,7 @@ re-pointed and nothing branches on a title. `display.hud_style` (empty = the lis
 `--hud-style` reaches `race::Options::hud_style`, resolved by `oag_raceplay::hud::hud_roots`
 against the **craft's** title (the HUD follows the craft). A name the list lacks draws the
 default and says so in the loader report; a title with no list ignores it. The HUD STYLE row of
-the DISPLAY page is `values_from = "hud_styles"` (`menu::ValueSource::HudStyles`) and is dropped
+the HUD page is `values_from = "hud_styles"` (`menu::ValueSource::HudStyles`) and is dropped
 on a title whose list is empty (`Definition::drop_unavailable_hud_style`): Pulse (part F).
 
 **Which file each mode loads is the executable's, not the manifest's** (`strings` over

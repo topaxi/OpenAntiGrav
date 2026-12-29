@@ -514,8 +514,8 @@ fn the_name_prompts_hint_line_accepts_and_cancels() {
             &image,
             &[],
             &format!(
-                "boot; until stage=menu within 3000; select options; press cross; \
-                 select edit_player_name; press cross; until screen=prompt; draw; \
+                "boot; until stage=menu within 3000; select options; press cross; until page=options; \
+                 select GAME; press cross; until page=game; select edit_player_name; press cross; until screen=prompt; draw; \
                  expect hints={back}; expect hints=cross; click hint {back}; \
                  until screen=page"
             ),
@@ -534,8 +534,8 @@ fn typing_on_the_keyboard_words_the_name_prompts_hint_line_with_keys() {
     profile.drive(
         &image,
         &[],
-        "boot; until stage=menu within 3000; select options; press cross; \
-         select edit_player_name; press cross; until screen=prompt; draw; \
+        "boot; until stage=menu within 3000; select options; press cross; until page=options; \
+         select GAME; press cross; until page=game; select edit_player_name; press cross; until screen=prompt; draw; \
          expect hints=circle; expect hints=cross; \
          type a; ticks 2; draw; \
          expect hints=square; expect hints=start; expect hints=escape; expect hints!=cross; \

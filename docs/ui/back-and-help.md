@@ -71,7 +71,7 @@ parser in Omega's `eboot.bin` and 2048's executable was not done.
 `oag_title::prompts::MenuButtons { back, help, glyph_swap }`. `FrontEnd::back_button(platform)` is the
 title's and pressing's own Back (Pulse's PS2 and Pure's PSP: the triangle, everyone else: the circle;
 `back_button_ps2`, `back_button_psp`);
-`choice` is CONTROLS > MENU BACK (`original`, `circle`, `triangle`); `authored_help` is the
+`choice` is CONTROLS > BUTTONS > MENU BACK (`original`, `circle`, `triangle`); `authored_help` is the
 screen's own Help redirect (the triangle where it authors none). Back is the choice, or the
 original's under `original`. Help is the screen's authored button unless Back takes it, and then
 it is the button Back displaced.

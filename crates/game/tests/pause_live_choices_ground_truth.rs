@@ -75,7 +75,8 @@ fn rows_changed_in_a_pause_reach_the_race_it_resumes() {
     );
     let changed = resumed_after(
         "changed",
-        "select graphics; press cross; until page=graphics; set graphics.camera_view=internal; \
+        "select display; press cross; until page=display; select camera; press cross; \
+         until page=camera; set graphics.camera_view=internal; press circle; until page=display; \
          press circle; until page=options; select controls; press cross; until page=controls; \
          set controls.scheme=novice; set controls.pilot_assist=extreme; press circle; \
          until page=options; ",

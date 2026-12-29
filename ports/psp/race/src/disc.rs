@@ -37,6 +37,11 @@ impl Aligned {
         Self(blocks)
     }
 
+    fn bytes(&self) -> &[u8] {
+        // SAFETY: the blocks' own bytes.
+        unsafe { core::slice::from_raw_parts(self.at(0), self.0.len() * 16) }
+    }
+
     fn at(&self, offset: usize) -> *const u8 {
         // SAFETY: the callers stay inside what was copied.
         unsafe { self.0.as_ptr().cast::<u8>().add(offset) }
@@ -58,6 +63,8 @@ struct Texture {
     /// Each level's offset in `texels` and its row in pixels.
     levels: Vec<(usize, u16)>,
     texels: Aligned,
+    /// Where a copy of `texels` lies in video memory.
+    video: Option<*const u8>,
     lod_code: f32,
 }
 
@@ -66,6 +73,35 @@ impl Texture {
     /// level, and thirteen more with the return.
     fn room(&self) -> usize {
         self.levels.len() + 4
+    }
+
+    /// Where the chip reads the level at `offset`.
+    fn at(&self, offset: usize) -> *const u8 {
+        match self.video {
+            // SAFETY: the copy is as long as the texels.
+            Some(copy) => unsafe { copy.add(offset) },
+            None => self.texels.at(offset),
+        }
+    }
+
+    /// Puts the texels a file stores row by row into the chip's blocks, as the original does at
+    /// load (`docs/formats/psp-texture.md`). The chip takes one order for all of a texture's
+    /// levels, so one level that has no blocks keeps the whole texture as it is.
+    fn in_blocks(mut self) -> Self {
+        let height = |level: usize| usize::from((self.height >> level).max(1));
+        let sixteens = |row: u16| usize::from(row) * usize::from(self.bits) / 128;
+        let has_blocks = (self.levels.iter().enumerate())
+            .all(|(level, &(_, row))| crate::texels::has_blocks(sixteens(row), height(level)));
+        if self.swizzled || !has_blocks {
+            return self;
+        }
+        for (level, &(at, row)) in self.levels.iter().enumerate() {
+            let row = sixteens(row);
+            let texels = &mut self.texels.0[at / 16..][..row * height(level)];
+            crate::texels::into_blocks(texels, row);
+        }
+        self.swizzled = true;
+        self
     }
 }
 
@@ -493,8 +529,10 @@ impl Circuit {
                 entries: stored.palette.len() / 4,
                 levels: vec![(0, stored.width as u16)],
                 texels: Aligned::new(stored.texels),
+                video: None,
                 lod_code: oag_mesh::mesh::texlod_code::texlod_vertex_code(lod, stored.width),
             });
+            let texture = texture.map(Texture::in_blocks);
             if let (Some(slot), Some(texture)) = (self.textures.get_mut(i), texture) {
                 *slot = Some(texture);
                 painted += 1;
@@ -1093,6 +1131,34 @@ impl Circuit {
         self.record_with(screen, true);
     }
 
+    /// Copies the textures into `room` as far as it holds them, those most pieces use first.
+    pub fn into_video(&mut self, room: &mut crate::video::Room, put: &mut crate::video::Put) {
+        let mut uses = vec![0_u32; self.textures.len()];
+        for piece in self.pieces.iter().chain(&self.sky) {
+            if let Some(uses) = piece.texture.and_then(|texture| uses.get_mut(texture)) {
+                *uses += 1;
+            }
+        }
+        let mut order: Vec<usize> = (0..uses.len()).filter(|&i| uses[i] > 0).collect();
+        order.sort_by_key(|&i| core::cmp::Reverse(uses[i]));
+        let before: Vec<_> = self.textures.iter().map(|t| t.as_ref()?.video).collect();
+        for texture in self.textures.iter_mut().flatten() {
+            texture.video = None;
+        }
+        for i in order {
+            if let Some(texture) = &mut self.textures[i] {
+                let bytes = texture.texels.bytes();
+                let placed = room.put(bytes);
+                put.add(bytes.len(), placed.is_some());
+                texture.video = placed;
+            }
+        }
+        // The lists hold the addresses.
+        if !(self.textures.iter().map(|t| t.as_ref()?.video)).eq(before) {
+            self.list_at = Vec::new();
+        }
+    }
+
     fn record_with(&mut self, screen: &mut gu::Gpu, placed: bool) {
         /// The words a piece takes at most, in sixteen bytes each: the material's nine, the
         /// coordinates' four, a colour's two, a matrix' thirteen, a draw's four and the return.
@@ -1400,7 +1466,7 @@ fn textures(data: &[u8], nodes: &[vex::Node]) -> Result<Vec<Option<Texture>>, ve
                 at += stride * usize::from(h);
             }
             let lod = lods.get(i).copied().flatten();
-            Some(Texture {
+            let texture = Texture {
                 width: t.width,
                 height: t.height,
                 bits: t.bits_per_pixel,
@@ -1409,8 +1475,10 @@ fn textures(data: &[u8], nodes: &[vex::Node]) -> Result<Vec<Option<Texture>>, ve
                 entries: t.palette.len() / 4,
                 levels,
                 texels: Aligned::new(t.texels),
+                video: None,
                 lod_code: oag_mesh::mesh::texlod_code::texlod_vertex_code(lod, u32::from(t.width)),
-            })
+            };
+            Some(texture.in_blocks())
         })
         .collect())
 }
@@ -1439,7 +1507,7 @@ fn set(screen: &mut gu::Gpu, texture: &Texture) {
                 i32::from((texture.width >> level).max(1)),
                 i32::from((texture.height >> level).max(1)),
                 i32::from(row),
-                texture.texels.at(at).cast(),
+                texture.at(at).cast(),
             );
         }
     }

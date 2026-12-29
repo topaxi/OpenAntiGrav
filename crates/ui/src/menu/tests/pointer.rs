@@ -124,7 +124,7 @@ fn a_text_rows_label_is_inside_its_region() {
 #[test]
 fn an_hd_list_rows_blocks_and_arrows_are_its_regions() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("display"));
+    assert!(menu.open("window"));
     let skin = hd_skin();
     let frame = hd_frame();
     let list = draw_list(&menu, &skin, &no_bindings, &measure, None, &frame, false).flatten();
@@ -157,7 +157,7 @@ fn an_hd_list_rows_blocks_and_arrows_are_its_regions() {
         .collect();
     assert!(
         !arrow_sprites.is_empty(),
-        "the display page has a choice row"
+        "the WINDOW page has a choice row"
     );
     assert_eq!(arrow_sprites, arrow_regions);
 }
@@ -771,7 +771,7 @@ fn on_a_long_page_the_wheel_scrolls_the_view_and_keeps_the_cursor_inside_it() {
 #[test]
 fn touch_mode_makes_an_hd_list_row_half_again_as_tall() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("display"));
+    assert!(menu.open("window"));
     let frame = hd_frame();
     let mut skin = hd_skin();
     let rects = |skin: &Skin| {

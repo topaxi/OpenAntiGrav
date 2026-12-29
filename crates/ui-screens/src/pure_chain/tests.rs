@@ -31,7 +31,7 @@ fn rows(events: usize) -> Vec<Row> {
 }
 
 fn list(events: usize) -> Choice {
-    Choice::new("CLASS".into(), "VENOM".into(), PITCH, rows(events))
+    Choice::new("CLASS".into(), PITCH, rows(events))
 }
 
 #[test]
@@ -74,7 +74,6 @@ fn replacing_the_rows_keeps_the_cursor_on_the_same_event() {
     list.update(&mut tick(&[Button::Down]));
     assert_eq!(list.selected_row().unwrap().tag, 2);
     list.replace(rows(4));
-    assert_eq!(list.context(), "VENOM");
     assert_eq!(list.selected_row().unwrap().tag, 2);
 }
 
@@ -145,12 +144,7 @@ fn a_medal_is_inked_and_the_screen_is_drawn_on_the_skins_own_background_and_titl
     let skin = skin();
     let gold = Row::event("VINETA K", 1, Status::Medal(Medal::Gold), "GOLD".into());
     let plain = Row::event("KARBONIS", 0, Status::Open, String::new());
-    let list = Choice::new(
-        "TRACK SELECTION".into(),
-        "TIME TRIAL".into(),
-        PITCH,
-        vec![plain, gold],
-    );
+    let list = Choice::new("TRACK SELECTION".into(), PITCH, vec![plain, gold]);
     let layers = draw_list(&list, &skin, &Frame::default(), None, false);
     let draws: Vec<Draw> = layers.flatten();
     let text_at = |wanted: &str| {
@@ -193,7 +187,7 @@ fn a_medal_is_inked_and_the_screen_is_drawn_on_the_skins_own_background_and_titl
 
 #[test]
 fn the_chain_backs_out_on_the_button_it_is_handed() {
-    let mut choice = Choice::new(String::new(), String::new(), PITCH, rows(3));
+    let mut choice = Choice::new(String::new(), PITCH, rows(3));
     choice.set_roles(oag_ui::roles::Roles {
         back: Button::Triangle,
         help: Button::Circle,

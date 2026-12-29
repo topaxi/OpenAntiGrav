@@ -248,6 +248,17 @@ OAG_OPTIONS_GRAPHICS = { text = "GRAFIK", human = false }
 OAG_OPTIONS_AUDIO = { text = "AUDIO", human = false }
 OAG_OPTIONS_CONTROLS = { text = "STEUERUNG", human = false }
 OAG_OPTIONS_LANGUAGE = { text = "SPRACHE", human = false }
+OAG_OPTIONS_WINDOW = { text = "FENSTER", human = false }
+OAG_OPTIONS_PICTURE = { text = "BILD", human = false }
+OAG_OPTIONS_CAMERA = { text = "KAMERA", human = false }
+OAG_OPTIONS_3D = { text = "3D", human = false }
+OAG_OPTIONS_HUD = { text = "HUD", human = false }
+OAG_OPTIONS_GAME = { text = "SPIEL", human = false }
+OAG_OPTIONS_RESOLUTION = { text = "AUFLÖSUNG", human = false }
+OAG_OPTIONS_DETAIL = { text = "DETAILS", human = false }
+OAG_OPTIONS_EFFECTS = { text = "EFFEKTE", human = false }
+OAG_OPTIONS_SYSTEM = { text = "SYSTEM", human = false }
+OAG_OPTIONS_BUTTONS = { text = "TASTEN", human = false }
 OAG_DISPLAY_MONITOR = { text = "MONITOR", human = false }
 OAG_DISPLAY_MONITOR_GAMESCOPE = { text = "GAMESCOPE ZEIGT NUR EINE ANZEIGE", human = false }
 OAG_DISPLAY_WINDOW_MODE = { text = "FENSTERMODUS", human = false }
@@ -321,7 +332,6 @@ OAG_GRAPHICS_OWN_SHIELD = { text = "EIGENER SCHILD", human = false }
 OAG_GRAPHICS_QUAKE_FX = { text = "BEBEN HEBT SCHIFFE", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "CPU-REGLER", human = false }
 OAG_GRAPHICS_PERFORMANCE_OVERLAY = { text = "LEISTUNGSANZEIGE", human = false }
-OAG_GRAPHICS_ADVANCED = { text = "ERWEITERT", human = false }
 OAG_AUDIO_MUSIC_VOLUME = { text = "MUSIKLAUTSTÄRKE", human = false }
 OAG_AUDIO_SFX_VOLUME = { text = "SFX-LAUTSTÄRKE", human = false }
 OAG_AUDIO_ANNOUNCER_VOLUME = { text = "ANSAGERLAUTSTÄRKE", human = false }

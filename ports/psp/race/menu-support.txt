@@ -7,11 +7,13 @@ serves action:open_campaign
 serves action:quit_race
 serves action:restart_race
 serves page:audio
+serves page:buttons
+serves page:camera
 serves page:controls
 serves page:display
 serves page:extras
-serves page:graphics
-serves page:graphics_advanced
+serves page:game
+serves page:hud
 serves page:licences
 serves page:options
 serves page:race
@@ -63,13 +65,21 @@ lacks action:rename_pilot no pilot editor
 lacks action:save_pilot no pilot editor
 lacks action:watch_replay no replays are recorded
 lacks binding buttons cannot be remapped yet
+lacks page:detail fixed hardware: no display or graphics settings
+lacks page:effects fixed hardware: no display or graphics settings
+lacks page:graphics fixed hardware: no display or graphics settings
 lacks page:lan no network and no split screen
 lacks page:mods no mods are loaded
 lacks page:multiplayer no network and no split screen
 lacks page:music no song picker is wired yet
+lacks page:picture fixed hardware: no display or graphics settings
 lacks page:pilots no pilot editor
 lacks page:replays no replays are recorded
+lacks page:resolution fixed hardware: no display or graphics settings
+lacks page:stereo no 3D screen
+lacks page:system fixed hardware: no display or graphics settings
 lacks page:touch_controls no touch screen
+lacks page:window fixed hardware: no display or graphics settings
 lacks setting:ai.driver our driver learns its speed plans first, which takes minutes here
 lacks setting:ai.prototypes only 2048 has a prototype roster; the desktop has no such row on these titles
 lacks setting:display.opponent_paint no row on a console: the field takes the desktop's default, the player's paint

@@ -118,7 +118,7 @@ impl Campaign {
         let fills = Fills::of(&campaign, title.name, records.rows());
         // Every opening is the first screen on its first row, as the original's is.
         let chain = Chain::new(campaign, flow, PureClass::ALL[0]);
-        let choice = Choice::new(String::new(), String::new(), 0.0, Vec::new());
+        let choice = Choice::new(String::new(), 0.0, Vec::new());
         let mut open = Self {
             title,
             chain,
@@ -167,8 +167,7 @@ impl Campaign {
 
     fn rebuild(&mut self) {
         let view = pure_chain::present(&self.chain, &self.strings, self.title, &self.records);
-        self.choice = Choice::new(view.title, view.context, view.pitch, view.rows)
-            .with_strip(view.rows_height);
+        self.choice = Choice::new(view.title, view.pitch, view.rows).with_strip(view.rows_height);
         self.at = None;
         self.follow();
     }

@@ -933,7 +933,12 @@ impl Renderer {
         }
         if let Some(warp) = &warp {
             let end = warp_end.unwrap_or(self.quads.len());
-            warp::bend(&mut self.quads[..end], self.space.size, warp.amplitude);
+            warp::bend(
+                &mut self.quads[..end],
+                self.space.size,
+                warp.amplitude,
+                warp.margin,
+            );
         }
         // The glow mask's instances sit after the list's own, drawn only by the mask pass.
         let normal = self.quads.len() as u32;
