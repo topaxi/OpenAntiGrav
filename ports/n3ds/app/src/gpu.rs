@@ -806,6 +806,18 @@ impl Gpu {
         }
     }
 
+    /// Over fragments these vertices have already drawn: a fragment at their own depth
+    /// passes, and no depth is written. After [`Self::material`].
+    pub fn same_depth(&mut self) {
+        if self.flat {
+            return;
+        }
+        // SAFETY: a state call inside a frame.
+        unsafe {
+            c3d::C3D_DepthTest(true, ctru_sys::GPU_GEQUAL, ctru_sys::GPU_WRITE_COLOR);
+        }
+    }
+
     /// Both source and destination whole, over what [`Self::material`] set.
     pub fn add_whole(&mut self) {
         // SAFETY: a state call inside a frame.

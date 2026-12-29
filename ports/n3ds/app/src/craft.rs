@@ -3,12 +3,14 @@
 
 use oag_core::math::Mat4;
 use oag_raceplay::Race;
+use oag_raceplay::craft_glow::Overlay;
 use oag_raceplay::craft_light::HullRig;
 
 use crate::gpu;
 use crate::light;
 use crate::scene::Scene;
 
+#[derive(Clone, Copy)]
 pub struct Craft<'a> {
     pub rig: Option<&'a HullRig>,
     pub race: &'a Race,
@@ -68,5 +70,31 @@ pub fn draw(
             None => screen.unlit(),
         }
         hull.draw(screen, &which);
+    }
+}
+
+/// Every overlay `craft` wears now, over its hull: `overlay` is the hull's glow pack. Which,
+/// how strongly and where its texture has slid to are `oag_raceplay::craft_glow`'s.
+pub fn glow(
+    screen: &mut gpu::Gpu,
+    overlay: &mut Scene,
+    craft: &Craft<'_>,
+    rows: &dyn Fn(Mat4) -> [[f32; 4]; 4],
+) {
+    for (texture, which) in (0..).zip(Overlay::ALL) {
+        let Some(worn) = craft.race.hull_glow(craft.slot, which) else {
+            continue;
+        };
+        overlay.tint = Some(worn.tint);
+        overlay.over = Some(texture);
+        // The pack's `t` is the desktop's `v` flipped.
+        screen.uvmap([1.0, 1.0, 0.0, -worn.scroll]);
+        // The texels alone, unlit: the hull's lights are not the overlay's.
+        let unlit = Craft {
+            rig: None,
+            ..*craft
+        };
+        draw(screen, overlay, &unlit, rows);
+        screen.uvmap([1.0, 1.0, 0.0, 0.0]);
     }
 }

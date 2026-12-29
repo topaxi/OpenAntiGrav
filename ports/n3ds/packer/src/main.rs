@@ -26,6 +26,7 @@ mod count;
 #[path = "../../app/src/eyes.rs"]
 #[allow(dead_code)]
 mod eyes;
+mod glow;
 /// What `camera.rs` takes from the simulation's math.
 mod math {
     pub use oag_core::math::{Mat4, Vec3, camera};
@@ -160,7 +161,8 @@ fn main() -> Result<()> {
     let weapon = std::env::args().any(|a| a == "--weapon");
     // A weapon is a hull whose parts move: its vertices stay in their node's space and the
     // nodes go into the `.move` file beside the pack.
-    let hull = weapon || std::env::args().any(|a| a == "--hull");
+    let glowing = std::env::args().any(|a| a == "--glow");
+    let hull = weapon || glowing || std::env::args().any(|a| a == "--hull");
     let sky = std::env::args().any(|a| a == "--sky");
     let board = std::env::args().skip_while(|a| a != "--gantry").nth(1);
     let blob = mesh::read_blob(&spec, &name)?;
@@ -204,6 +206,13 @@ fn main() -> Result<()> {
             shadows::apply(&mut model, &spec, &blob)?;
         }
         model
+    };
+    let (overlay, overlay_textures) = match glowing {
+        true => {
+            let (overlay, textures) = glow::Glow::load(&spec, &blob, &model)?;
+            (Some(overlay), textures)
+        }
+        false => (None, Vec::new()),
     };
     // `--paint <entry>`: the skin a mode forces over a craft, on its hull's texture slots.
     if let Some(skin) = std::env::args().skip_while(|a| a != "--paint").nth(1) {
@@ -272,7 +281,7 @@ fn main() -> Result<()> {
     let mut counts = Counts::default();
     let moved = model.sample_anim_nodes(0.0);
     let mut materials: Vec<pack::Material> = Vec::new();
-    let mut textures: Vec<Texture> = Vec::new();
+    let mut textures: Vec<Texture> = overlay_textures;
     let mut slots: BTreeMap<usize, u16> = BTreeMap::new();
     let mut draws = Vec::new();
     let mut geometry: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
@@ -358,6 +367,12 @@ fn main() -> Result<()> {
             let masks = masks.filter(|_| at < own);
             let in_sections = masks.map_or(u64::MAX, |masks| DrawSections::at(masks, at));
             let call: &DrawCall = call;
+            if overlay
+                .as_ref()
+                .is_some_and(|overlay| !overlay.covers(model.indices[call.range.start as usize]))
+            {
+                continue;
+            }
             let look = call
                 .look
                 .index
@@ -404,6 +419,16 @@ fn main() -> Result<()> {
                 },
                 glow,
             };
+            let material = match overlay {
+                // Added whole over the hull it covers.
+                Some(_) => pack::Material {
+                    surface: pack::Surface::Other,
+                    blend: pack::Blend::Additive,
+                    alpha_ref: 0.0,
+                    glow: 0.0,
+                },
+                None => material,
+            };
             let material = materials
                 .iter()
                 .position(|m| *m == material)
@@ -412,7 +437,7 @@ fn main() -> Result<()> {
                     materials.len() - 1
                 });
 
-            let slot = call.texture.and_then(|slot| {
+            let slot = call.texture.filter(|_| overlay.is_none()).and_then(|slot| {
                 if let Some(&at) = slots.get(&slot) {
                     return Some(at);
                 }
@@ -422,6 +447,8 @@ fn main() -> Result<()> {
                 slots.insert(slot, at);
                 Some(at)
             });
+            // The absorb's; the LeachBeam's stands after it.
+            let slot = overlay.as_ref().map(|_| 0).or(slot);
 
             // One draw's vertices, renumbered from zero; a draw too long for 16-bit indices
             // is split.
@@ -523,7 +550,11 @@ fn main() -> Result<()> {
                         let mut normal = [0; 4];
                         let mut colour = v.colour;
                         let mut light = 1.0;
-                        if hull {
+                        let mut texcoord = v.texcoord;
+                        if let Some(overlay) = &overlay {
+                            colour = [1.0; 4];
+                            texcoord = overlay.texcoord(position);
+                        } else if hull {
                             let length = turned.iter().map(|c| c * c).sum::<f32>().sqrt().max(1e-6);
                             let [x, y, z] =
                                 turned.map(|c| (c / length * 127.0).round() as i8 as u8);
@@ -541,9 +572,9 @@ fn main() -> Result<()> {
                         let mut key = [0; pack::PICA_VERTEX + 4];
                         let mut bytes = Vec::with_capacity(pack::PICA_VERTEX);
                         for value in position.map(|c| c * reach).into_iter().chain([
-                            v.texcoord[0],
+                            texcoord[0],
                             // The image's top row is stored first, which is `t = 1`.
-                            1.0 - v.texcoord[1],
+                            1.0 - texcoord[1],
                         ]) {
                             bytes.extend_from_slice(&value.to_le_bytes());
                         }

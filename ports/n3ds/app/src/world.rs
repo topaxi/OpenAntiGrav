@@ -33,6 +33,9 @@ pub(crate) struct World {
     /// One per team, and each grid slot's among them; the wrecks after the hulls.
     pub(crate) hulls: Vec<Scene>,
     pub(crate) slots: Vec<usize>,
+    /// The hulls' absorb and LeachBeam overlays, and each grid slot's among them.
+    glows: Vec<Scene>,
+    glow_slots: Vec<Option<usize>>,
     /// Each grid slot's wreck among `hulls`, `None` where the folder holds none.
     pub(crate) wrecks: Vec<Option<usize>>,
     pub(crate) shadows: shadow::Shadows,
@@ -99,6 +102,11 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
     let mut missing = 0;
     let mut unpainted = 0;
     let mut notes = session.notes.clone();
+    let mut glow_files: Vec<String> = Vec::new();
+    let mut glows = Vec::new();
+    let mut glow_slots = Vec::new();
+    let mut unlit = 0;
+    let glowing = n3ds_drive::fx::throws_effects(session.title, session.weapons);
     for (team, worn) in session.field.teams.iter().zip(&session.field.slot_hulls) {
         let mut file = field::worn_file(session.choice.mode, team, worn);
         if worn.skin.is_some() && std::fs::metadata(format!("{file}.pack")).is_err() {
@@ -114,6 +122,21 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
             }
         };
         slots.push(at);
+        let file = field::hull_file(session.choice.mode, team, worn.hull.as_deref());
+        let file = format!("{file}.glow");
+        glow_slots.push(match glow_files.iter().position(|f| *f == file) {
+            Some(at) => Some(at),
+            None if !glowing => None,
+            None if std::fs::metadata(format!("{file}.pack")).is_ok() => {
+                glows.push(load_hull(&file)?);
+                glow_files.push(file);
+                Some(glow_files.len() - 1)
+            }
+            None => {
+                unlit += 1;
+                None
+            }
+        });
         let file = field::wreck_file(session.choice.mode, team);
         wrecks.push(match files.iter().position(|f| *f == file) {
             Some(at) => Some(at),
@@ -132,6 +155,11 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         notes.push(format!(
             "no painted pack for {unpainted} craft, which fly their plain hulls: convert the disc \
              again"
+        ));
+    }
+    if unlit > 0 {
+        notes.push(format!(
+            "no glow pack for {unlit} craft, whose hulls never glow: convert the disc again"
         ));
     }
     if missing > 0 {
@@ -172,6 +200,8 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         },
         hulls,
         slots,
+        glows,
+        glow_slots,
         wrecks,
         shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
         hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
@@ -374,6 +404,13 @@ impl World {
                     };
                     let hull = &mut self.hulls[at];
                     craft::draw(screen, hull, &craft, &|model| rows(view * model));
+                    // Over the hull, never over its wreck.
+                    let glow = self.glow_slots.get(slot).copied().flatten();
+                    if let Some(glow) = glow.filter(|_| self.slots.get(slot) == Some(&at)) {
+                        craft::glow(screen, &mut self.glows[glow], &craft, &|model| {
+                            rows(view * model)
+                        });
+                    }
                 }
                 self.weapons
                     .draw(screen, &seen.weapons, false, &|model| rows(view * model));
