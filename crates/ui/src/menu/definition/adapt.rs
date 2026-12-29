@@ -145,6 +145,7 @@ impl Definition {
                 "stereo.mode",
                 "stereo.power",
                 "stereo.output",
+                "stereo.button",
                 "stereo.swapped",
             ]);
             self.drop_submenus_to("stereo");
@@ -470,8 +471,16 @@ impl Definition {
     pub fn relabel_from_disc(&mut self, strings: &StringTable) {
         let words = crate::menu::value_words::translated(strings);
         for entry in self.pages.iter_mut().flat_map(|page| &mut page.entries) {
-            if let Entry::Choice { values, .. } = entry {
-                crate::menu::value_words::reword(&self.words, &words, values);
+            match entry {
+                Entry::Choice { values, .. } => {
+                    crate::menu::value_words::reword(&self.words, &words, values);
+                }
+                Entry::Shortcut { unbound, .. } => {
+                    if let Some(word) = words.get(super::UNBOUND) {
+                        unbound.clone_from(word);
+                    }
+                }
+                _ => {}
             }
         }
         self.words = words;

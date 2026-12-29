@@ -309,6 +309,59 @@ fn a_split_screen_race_in_3d_has_two_eyes_in_the_window() {
     }
 }
 
+/// The 3D BUTTON row reads a combination, keeps it in the settings, and the combination then
+/// switches 3D on and off in the menus and in a race. A lone button the game uses is not
+/// taken, and Back alone unbinds.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_3d_button_is_read_in_and_switches_3d_anywhere() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-stereo-button");
+    let path = |name: &str| dir.join(format!("{name}.png")).display().to_string();
+    let press = "shortcut down Select; shortcut down RightThumb; \
+                 shortcut up RightThumb; shortcut up Select; ticks 10";
+    let script = format!(
+        "boot; ticks 30; mouse 952 150; click; until page=options; select display; \
+         press cross; until page=display; select 3D; press cross; until page=stereo; \
+         {press}; expect page=stereo; screenshot {unbound}; \
+         select \"3D BUTTON\"; press cross; ticks 5; screenshot {asking}; \
+         shortcut down South; shortcut up South; ticks 5; {press}; screenshot {bound}; \
+         {press}; screenshot {on}; {press}; screenshot {off}; \
+         press circle; until page=display; press circle; until page=options; \
+         ticks 30; press circle; until page=main; ticks 60; mouse 480 148; click; until page=race; \
+         select launch_race; press cross; until screen.id=track-select; ticks 30; press cross; until screen.id=ship-select; ticks 30; press cross; until stage=race within 6000; ticks 300; \
+         {press}; ticks 30; screenshot {race}",
+        unbound = path("unbound"),
+        asking = path("asking"),
+        bound = path("bound"),
+        on = path("on"),
+        off = path("off"),
+        race = path("race"),
+    );
+    let mods = dir.join("no-mods");
+    let run = drive_with(
+        &image,
+        "stereo-button",
+        &script,
+        None,
+        &[
+            ("OAG_MODS", mods.to_str().expect("a path")),
+            // Both eyes one picture, so two of them side by side are told from one by equality.
+            ("OAG_STEREO_POWER", "0"),
+        ],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let differ = |name: &str| halves_differ(&shot(&dir.join(format!("{name}.png"))));
+    for mono in ["unbound", "bound", "off"] {
+        assert_ne!(differ(mono), 0, "{mono} is drawn once");
+    }
+    for stereo in ["on", "race"] {
+        assert_eq!(differ(stereo), 0, "{stereo} is two eyes side by side");
+    }
+}
+
 /// The 3D page's rows alone, with no environment switch, turn stereo on, change its output
 /// and turn it off again, each at once.
 #[test]

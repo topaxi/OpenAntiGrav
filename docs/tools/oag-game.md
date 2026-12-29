@@ -263,6 +263,7 @@ by 0.04 of the width against a 0.01 tolerance.
 | `back` | The Android system Back (`Session::back`): escape that never quits, except that it abandons an in-game benchmark, which ends a run started on the command line. |
 | `away` | The window lost focus (alt-tab): pauses a running race where `pause_on_focus_loss` says to, and never an in-game benchmark. |
 | `key` | A key no button is bound to went down (what the attract demo counts as somebody being there). |
+| `shortcut down\|up <button>` | A pad button by its own name (`RightThumb`, `Select`, `raw:CODE`) goes down or comes up for the 3D BUTTON row and its shortcut alone ([menus](../architecture/menus.md#3d-button)): the game does not hear it. |
 | `type <text>` | Type the word on the keyboard into the prompt that is open, a frame after each letter. Fails when no prompt takes the key. |
 | `wreck [slot]` | Destroys the craft in a grid slot (the player's `0` by default) the way `--force-wreck` does to a capture: the destroyed sequence and everything keyed on it then run as in a race. Fails off `stage=race`. |
 | `mouse <x> <y>`, `mouse-rel <dx> <dy>` | The mouse moved to a window pixel, or by a distance from where it last was (a drag in progress is observed mid-way). |

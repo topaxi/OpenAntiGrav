@@ -608,6 +608,7 @@ impl Session {
             // The OPTIONS page's PLAYER NAME and PLAYER TAG rows (`session::player_name`).
             menu::MenuEvent::Fired(menu::Action::EditPlayerName) => self.edit_player_name(),
             menu::MenuEvent::Fired(menu::Action::EditPlayerTag) => self.edit_player_tag(),
+            menu::MenuEvent::Fired(menu::Action::BindStereoButton) => self.read_stereo_button(),
             // A `launch_race` row that names its inputs by setting key (`session::launch_keys`).
             menu::MenuEvent::Launch(keys) => self.launch_keyed(keys),
             // QUIT always quits, parked race or not - it is a row a player

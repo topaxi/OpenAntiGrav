@@ -294,6 +294,8 @@ OAG_DISPLAY_STEREO_MODE = { text = "MODO 3D", human = false }
 OAG_DISPLAY_STEREO_POWER = { text = "PROFUNDIDADE 3D", human = false }
 OAG_DISPLAY_STEREO_OUTPUT = { text = "SAÍDA 3D", human = false }
 OAG_DISPLAY_STEREO_EYES = { text = "ORDEM DOS OLHOS 3D", human = false }
+OAG_DISPLAY_STEREO_BUTTON = { text = "BOTÃO 3D", human = false }
+OAG_STEREO_BUTTON_PROMPT = { text = "SEGURE OS BOTÕES QUE QUISER E SOLTE - VOLTAR PARA NENHUM", human = false }
 OAG_DISPLAY_BRIGHTNESS = { text = "BRILHO", human = false }
 OAG_DISPLAY_GAMMA = { text = "GAMA", human = false }
 OAG_GRAPHICS_RENDERER = { text = "RENDERIZADOR", human = false }

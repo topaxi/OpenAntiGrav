@@ -715,15 +715,7 @@ fn resolve(
         }
         "action" => {
             let name = entry.action.as_ref().ok_or_else(|| missing("action"))?;
-            let action = Action::parse(name).ok_or_else(|| Error::NoSuchAction {
-                context: context.to_string(),
-                name: name.clone(),
-                known: Action::all()
-                    .iter()
-                    .map(|a| a.name())
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            })?;
+            let action = action_named(name, context)?;
             let inputs = match &entry.launch {
                 Some(keys) if action == Action::LaunchRace => Some(LaunchInputs::from(keys)),
                 Some(_) => {
@@ -870,12 +862,40 @@ fn resolve(
             })?;
             Ok(Entry::Binding { label, button })
         }
+        "shortcut" => {
+            let setting = entry.setting.as_ref().ok_or_else(|| missing("setting"))?;
+            let name = entry.action.as_ref().ok_or_else(|| missing("action"))?;
+            let action = action_named(name, context)?;
+            Ok(Entry::Shortcut {
+                label,
+                setting: setting.clone(),
+                bound: String::new(),
+                unbound: super::value_words::word(strings, UNBOUND)
+                    .unwrap_or_else(|| UNBOUND.to_string()),
+                action,
+            })
+        }
         "back" => Ok(Entry::Back { label }),
         other => Err(Error::BadEntry {
             context: context.to_string(),
             problem: format!("{other:?} is not an entry kind"),
         }),
     }
+}
+
+/// What an unbound `shortcut` row shows, before a language words it.
+const UNBOUND: &str = "none";
+
+fn action_named(name: &str, context: &str) -> Result<Action, Error> {
+    Action::parse(name).ok_or_else(|| Error::NoSuchAction {
+        context: context.to_string(),
+        name: name.to_string(),
+        known: Action::all()
+            .iter()
+            .map(|a| a.name())
+            .collect::<Vec<_>>()
+            .join(", "),
+    })
 }
 
 /// Turns one raw condition into a resolved one.

@@ -209,6 +209,7 @@ impl Session {
         let binding_prompt = self.awaiting_binding.map(|button| {
             crate::app::rebind::prompt(button, self.shell.as_ref().map(|s| &s.strings))
         });
+        let binding_prompt = binding_prompt.or_else(|| self.stereo_button_prompt());
         let paused = self.stack.paused_race().is_some();
         let lobby_line = self.online_page_line();
         if let Some((stage, screen)) = self.stack.menus_and_screen_mut() {

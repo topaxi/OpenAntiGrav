@@ -660,6 +660,8 @@ pub struct Pad {
     music: crate::music::Tracker,
     /// Which control does which music action. Empty until [`Self::set_music_bindings`].
     music_bindings: crate::music::MusicBindings,
+    /// The program's own shortcut, read off the same events and off the keyboard's.
+    shortcut: crate::shortcut::Tracker,
     /// What the last [`Self::poll_players`] read for the screens that only look at a race.
     view: crate::view::ViewRaw,
     /// Each assigned pad's own reading, see [`Self::device_readings`].
@@ -700,6 +702,7 @@ impl Pad {
                 rumble: rumble::Effects::default(),
                 music: crate::music::Tracker::default(),
                 music_bindings: crate::music::MusicBindings::default(),
+                shortcut: crate::shortcut::Tracker::default(),
                 view: crate::view::ViewRaw::default(),
                 device_readings: Vec::new(),
                 rest: rest::RestGuard::default(),
@@ -717,6 +720,7 @@ impl Pad {
                     rumble: rumble::Effects::default(),
                     music: crate::music::Tracker::default(),
                     music_bindings: crate::music::MusicBindings::default(),
+                    shortcut: crate::shortcut::Tracker::default(),
                     view: crate::view::ViewRaw::default(),
                     device_readings: Vec::new(),
                     rest: rest::RestGuard::default(),
@@ -744,6 +748,7 @@ impl Pad {
             rumble: rumble::Effects::default(),
             music: crate::music::Tracker::default(),
             music_bindings: crate::music::MusicBindings::default(),
+            shortcut: crate::shortcut::Tracker::default(),
             view: crate::view::ViewRaw::default(),
             device_readings: Vec::new(),
             rest: rest::RestGuard::default(),
@@ -871,6 +876,8 @@ impl Pad {
                     gilrs::EventType::Connected | gilrs::EventType::Disconnected
                 ) {
                     self.rest.forget(event.id);
+                    self.shortcut
+                        .release(Some(crate::shortcut::Device::Pad(event.id.into())));
                     self.announced.retain(|id| *id != event.id);
                 }
                 if let Some((channel, value)) = reported(&gilrs.gamepad(event.id), &event.event)
@@ -879,6 +886,7 @@ impl Pad {
                     self.rest.observe(event.id, channel, value);
                 }
                 if is_real_pad(&gilrs.gamepad(event.id)) {
+                    let device = crate::shortcut::Device::Pad(event.id.into());
                     match event.event {
                         gilrs::EventType::ButtonPressed(button, code) => {
                             self.music.note(
@@ -887,6 +895,8 @@ impl Pad {
                                 code.into_u32(),
                                 true,
                             );
+                            let control = crate::music::PadControl::of(button, code.into_u32());
+                            self.shortcut.pad(device, control, true);
                         }
                         gilrs::EventType::ButtonReleased(button, code) => {
                             self.music.note(
@@ -895,6 +905,8 @@ impl Pad {
                                 code.into_u32(),
                                 false,
                             );
+                            let control = crate::music::PadControl::of(button, code.into_u32());
+                            self.shortcut.pad(device, control, false);
                         }
                         _ => {}
                     }
@@ -989,6 +1001,17 @@ impl Pad {
     pub fn set_music_bindings(&mut self, bindings: crate::music::MusicBindings) {
         self.music.release_all();
         self.music_bindings = bindings;
+    }
+
+    /// The program's own shortcut. See [`crate::shortcut`].
+    pub fn shortcut_mut(&mut self) -> &mut crate::shortcut::Tracker {
+        &mut self.shortcut
+    }
+
+    /// See [`Self::shortcut_mut`].
+    #[must_use]
+    pub fn shortcut(&self) -> &crate::shortcut::Tracker {
+        &self.shortcut
     }
 
     /// What the music controls did since the last call (see [`crate::music`]).
