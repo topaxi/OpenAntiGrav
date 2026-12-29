@@ -173,37 +173,39 @@ impl Hub {
     /// The page, over the parked race.
     #[must_use]
     pub fn draw(&self, menu: &Menu, view: &HubView<'_>) -> Layers {
+        let layout = &self.screens.chrome;
         let mut chrome = Painter {
             view,
             icons: &self.icons,
             out: Vec::new(),
         };
-        let layout = &self.screens.chrome;
         if !self.racing {
             // The front end's own screens are white; the veil is for a race behind the page.
             chrome.fill([0.0, 0.0, GRID[0], GRID[1]], WHITE);
-        }
-        for fill in &layout.screen.fills {
-            let [_, _, width, height] = fill.rect((GRID[0], GRID[1]));
-            if self.racing || width < GRID[0] || height < GRID[1] * 0.5 {
-                chrome.out.push(fill_draw(fill));
-            }
-        }
-        for image in &layout.screen.images {
-            if let Some(placed) = self.placed(&image.src) {
-                chrome.out.push(image_draw(image, placed));
-            }
-        }
-        for text in &layout.screen.texts {
-            if let Some(content) = text.string.as_deref() {
-                chrome.out.push(text_draw(text, content, layout));
-            }
         }
         let mut body = Painter {
             view,
             icons: &self.icons,
             out: Vec::new(),
         };
+        // The header and its panel stay with the content they back: as chrome they would move
+        // to a tall window's top edge and leave the tile words over the bare backdrop.
+        for fill in &layout.screen.fills {
+            let [_, _, width, height] = fill.rect((GRID[0], GRID[1]));
+            if self.racing || width < GRID[0] || height < GRID[1] * 0.5 {
+                body.out.push(fill_draw(fill));
+            }
+        }
+        for image in &layout.screen.images {
+            if let Some(placed) = self.placed(&image.src) {
+                body.out.push(image_draw(image, placed));
+            }
+        }
+        for text in &layout.screen.texts {
+            if let Some(content) = text.string.as_deref() {
+                body.out.push(text_draw(text, content, layout));
+            }
+        }
         self.tiles(menu, &mut body);
         for button in &layout.screen.touch_buttons {
             if button.name.as_deref() == Some("continueButton") {
