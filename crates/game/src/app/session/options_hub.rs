@@ -15,7 +15,7 @@ pub(super) fn update(
     controls: &mut Controls,
     back: Button,
 ) -> Vec<MenuEvent> {
-    match stage.pause_view.as_mut().and_then(|view| view.hub.as_mut()) {
+    match stage.hub.as_mut() {
         Some(hub) => hub.update(&mut stage.menu, controls.buttons_mut(), back),
         None => Vec::new(),
     }
@@ -28,7 +28,7 @@ pub(super) fn pointer(
     awaiting_binding: &mut Option<Button>,
     controls: &mut Controls,
 ) -> Vec<MenuEvent> {
-    let Some(hub) = stage.pause_view.as_mut().and_then(|view| view.hub.as_mut()) else {
+    let Some(hub) = stage.hub.as_mut() else {
         return Vec::new();
     };
     let events = hub.pointer(&mut stage.menu, pointer);
@@ -46,12 +46,7 @@ impl Session {
     pub(super) fn follow_hub_song(&mut self, changed: bool) {
         if !self.stack.menus().is_some_and(|stage| {
             stage.hub_shown()
-                && (changed
-                    || stage
-                        .pause_view
-                        .as_ref()
-                        .and_then(|view| view.hub.as_ref())
-                        .is_some_and(|hub| hub.song().is_none()))
+                && (changed || stage.hub.as_ref().is_some_and(|hub| hub.song().is_none()))
         }) {
             return;
         }
@@ -59,12 +54,7 @@ impl Session {
         let Some(song) = self.song_words() else {
             return;
         };
-        if let Some(hub) = self
-            .stack
-            .menus_mut()
-            .and_then(|stage| stage.pause_view.as_mut())
-            .and_then(|view| view.hub.as_mut())
-        {
+        if let Some(hub) = self.stack.menus_mut().and_then(|stage| stage.hub.as_mut()) {
             hub.set_song(Some(song));
         }
     }

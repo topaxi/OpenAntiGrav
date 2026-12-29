@@ -33,6 +33,14 @@ pub(super) fn apply(
     if !extra_tiles.is_empty() {
         frontend.set_extra_tiles(extra_tiles);
     }
+    let hub = title
+        .pause_menu
+        .and_then(|pause| pause.layout)
+        .and_then(|layout| layout.touch)
+        .and_then(|touch| touch.hub);
+    if hub.is_some() {
+        frontend.set_options_page(oag_ui_screens::options_hub::BASE);
+    }
     frontend.set_tiers(tiers);
     frontend.set_team_ratings(team_ratings);
     let hidden = title

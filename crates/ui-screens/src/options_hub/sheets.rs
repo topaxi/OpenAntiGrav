@@ -252,7 +252,9 @@ impl Hub {
                 taken.push(row);
             }
         }
-        if let Some((rect, _)) = self.screens.audio_button("Music Skip") {
+        if self.racing
+            && let Some((rect, _)) = self.screens.audio_button("Music Skip")
+        {
             first.items.push(Item {
                 kind: Kind::Skip,
                 row: 0,

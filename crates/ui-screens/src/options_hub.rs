@@ -23,7 +23,7 @@ use draw::HubInk;
 pub use draw::HubView;
 
 /// The page of the tree the hub stands for.
-pub(crate) const BASE: &str = "options";
+pub const BASE: &str = "options";
 
 /// The disc's screens and the words the hub draws.
 #[derive(Debug, Clone)]
@@ -149,12 +149,15 @@ pub struct Hub {
     /// The pictures cut to their visible pixels, which stand in for the sheet's placements.
     icons: Vec<(String, Placed)>,
     binding: Option<Button>,
+    /// Whether a race is parked under the menus: SKIP TRACK and the song bar need one.
+    racing: bool,
+    places: Vec<(String, Placed)>,
 }
 
 impl Hub {
     /// A hub not yet entered.
     #[must_use]
-    pub fn new(screens: HubScreens) -> Self {
+    pub fn new(screens: HubScreens, racing: bool) -> Self {
         Self {
             screens,
             tile: 0,
@@ -165,22 +168,37 @@ impl Hub {
             song: None,
             icons: Vec::new(),
             binding: None,
+            racing,
+            places: Vec::new(),
         }
     }
 
-    /// Cuts each of the hub's pictures to its visible pixels, as they are sized by what shows
-    /// (**chosen**). `rgba` is the sheet `place` answers into, `width` texels a row.
-    pub fn trim_pictures(
+    /// Places the hub's pictures on the sheet `rgba`, `width` texels a row, as `place`
+    /// answers them. A picture on a tile or a button is cut to its visible pixels, since it
+    /// is sized by what shows (**chosen**).
+    pub fn place_pictures(
         &mut self,
         rgba: &[u8],
         width: u32,
         place: &dyn Fn(&str) -> Option<Placed>,
     ) {
-        self.icons = self
+        self.places = self
             .screens
             .sprite_srcs()
-            .filter_map(|src| Some((src.to_string(), trimmed(place(src)?, rgba, width))))
+            .filter_map(|src| Some((src.to_string(), place(src)?)))
             .collect();
+        self.icons = self
+            .places
+            .iter()
+            .map(|(src, placed)| (src.clone(), trimmed(*placed, rgba, width)))
+            .collect();
+    }
+
+    pub(super) fn placed(&self, src: &str) -> Option<Placed> {
+        self.places
+            .iter()
+            .find(|(held, _)| held == src)
+            .map(|(_, placed)| *placed)
     }
 
     /// The song the bar under AUDIO names.

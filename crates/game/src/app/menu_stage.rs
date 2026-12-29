@@ -41,8 +41,6 @@ pub(crate) struct PauseView {
     /// The card of the event the race was launched from, drawn on a screen that authors a
     /// `<Callout CurGameMode>`. `None` for a race launched from no card.
     pub(crate) card: Option<oag_ui::frontend::PauseCard>,
-    /// The OPTIONS page of tiles, on a title that draws one.
-    pub(crate) hub: Option<oag_ui_screens::options_hub::Hub>,
 }
 
 /// The front end, and everything only it needs.
@@ -115,6 +113,8 @@ pub(crate) struct MenuStage {
     /// The pause screen as the disc lays it out, when the title has it and the tree opened on
     /// the pause page: drawn in place of the front end's list on that page.
     pub(crate) pause_view: Option<PauseView>,
+    /// OPTIONS drawn as the title's tiles, where it has them.
+    pub(crate) hub: Option<oag_ui_screens::options_hub::Hub>,
     /// Whether the page on screen is drawn as the OPTIONS hub.
     pub(crate) hub_shown: bool,
     /// How far the blur over the parked race has come in (`a`, 0 to 1), while the pause screen

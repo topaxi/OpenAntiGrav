@@ -18,6 +18,8 @@ pub(super) const ARROW_BACK: [f32; 4] = [430.0, 440.0, 44.0, 48.0];
 pub(super) const ARROW_FORWARD: [f32; 4] = [774.0, 440.0, 44.0, 48.0];
 /// The middle of the content column, between the arrows.
 const MIDDLE: f32 = 621.0;
+/// The disc's grid.
+const GRID: [f32; 2] = [960.0, 544.0];
 /// Text scales against the menus' face, and how far the pen stands above a capital at scale 1.
 const ROW_SCALE: f32 = 0.5;
 const PEN_ABOVE_CAPS: f32 = 10.0;
@@ -46,8 +48,6 @@ pub(super) struct HubInk {
 
 /// What [`Hub::draw`] reads besides the tree.
 pub struct HubView<'a> {
-    /// Where the hub's textures sit on the sheet.
-    pub sprites: &'a dyn Fn(&str) -> Option<Placed>,
     /// A string's width at scale 1.
     pub measure: &'a dyn Fn(&str) -> f32,
     /// Whether the pad spoke last: the cursor shows only then.
@@ -100,10 +100,7 @@ impl Painter<'_, '_> {
     /// `src` centred in `rect`, shrunk to `share` of it; `flip` mirrors it.
     fn picture(&mut self, src: &str, rect: [f32; 4], share: f32, flip: bool, color: [f32; 4]) {
         let cut = self.icons.iter().find(|(held, _)| held == src);
-        let Some(placed) = cut
-            .map(|(_, placed)| *placed)
-            .or_else(|| (self.view.sprites)(src))
-        else {
+        let Some(placed) = cut.map(|(_, placed)| *placed) else {
             return;
         };
         let (w, h) = (placed.width as f32, placed.height as f32);
@@ -180,11 +177,18 @@ impl Hub {
             out: Vec::new(),
         };
         let layout = &self.screens.chrome;
+        if !self.racing {
+            // The front end's own screens are white; the veil is for a race behind the page.
+            chrome.fill([0.0, 0.0, GRID[0], GRID[1]], WHITE);
+        }
         for fill in &layout.screen.fills {
-            chrome.out.push(fill_draw(fill));
+            let [_, _, width, height] = fill.rect((GRID[0], GRID[1]));
+            if self.racing || width < GRID[0] || height < GRID[1] * 0.5 {
+                chrome.out.push(fill_draw(fill));
+            }
         }
         for image in &layout.screen.images {
-            if let Some(placed) = (view.sprites)(&image.src) {
+            if let Some(placed) = self.placed(&image.src) {
                 chrome.out.push(image_draw(image, placed));
             }
         }
@@ -328,7 +332,8 @@ impl Hub {
                 }
             }
         }
-        if sheet.audio || sheet.items.iter().any(|item| item.kind == Kind::Slider) {
+        if self.racing && (sheet.audio || sheet.items.iter().any(|item| item.kind == Kind::Slider))
+        {
             self.song_bar(paint);
         }
     }
