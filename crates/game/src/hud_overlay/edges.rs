@@ -31,7 +31,7 @@ impl Overlay {
     /// in is not, so the safe area shrinks the pulled-in HUD whole and no two groups meet.
     pub(crate) fn fit(&mut self, viewport: (f32, f32, f32, f32)) {
         let target = (viewport.2, viewport.3);
-        let [x, y] = self.span.margins(self.space, target);
+        let [x, y] = self.span.for_list(self.listed).margins(self.space, target);
         // The warp runs over the screen, or over a HUD spread wider than the grid.
         self.screen = [x.max(0.0), anchor::vertical_margin(self.space, target)];
         let out = |m: f32| {
@@ -90,7 +90,10 @@ impl Overlay {
             .into_iter()
             .enumerate()
             .map(|(slot, (_, _, w, h))| {
-                let span = self.span.in_view((w, h), (viewport.2, viewport.3));
+                let span = self
+                    .span
+                    .for_list(listed)
+                    .in_view((w, h), (viewport.2, viewport.3));
                 let moved = |layout: &Layout, anchors: &Anchors, area: [f32; 4]| {
                     let mut margin = span.margins(anchor::region(self.space, area), (w, h));
                     if span.hud_height.is_none() && !tall {

@@ -1062,6 +1062,79 @@ fn the_hud_width_and_height_rows_save_only_what_was_changed() {
     );
 }
 
+/// The lowest row of the shield bar's cyan in the upper view of a two-player race drawn with
+/// `settings`.
+fn upper_view_shield_bar_row(image: &Path, settings: &str) -> u32 {
+    let dir = oag_testdata::scratch::dir("split-hud-height");
+    let config = dir.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a config folder");
+    std::fs::write(config.join("settings.toml"), settings).expect("settings");
+    let shot = dir.join("split.png");
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+        .arg(image)
+        .args([
+            "--no-audio",
+            "--race",
+            "--mode",
+            "single_race",
+            "--seed",
+            "1",
+        ])
+        .args([
+            "--players",
+            "2",
+            "--size",
+            "1280x720",
+            "--ticks",
+            "600",
+            "--screenshot",
+        ])
+        .arg(&shot)
+        .env("OAG_NO_AUDIO", "1")
+        .env("XDG_CONFIG_HOME", dir.join("config"))
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .status()
+        .expect("the game runs");
+    assert!(status.success(), "{status}");
+    let file = std::fs::File::open(&shot).expect("the screenshot");
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
+        .read_info()
+        .expect("a PNG");
+    let mut pixels = vec![0; reader.output_buffer_size().expect("a buffer size")];
+    let info = reader.next_frame(&mut pixels).expect("a frame");
+    let channels = info.color_type.samples();
+    let (width, height) = (info.width as usize, info.height as usize);
+    let cyan = |x: usize, y: usize| {
+        let at = (y * width + x) * channels;
+        pixels[at] < 60 && pixels[at + 1] > 200 && pixels[at + 2] > 200
+    };
+    // A run of them, which the track's thin blue light strips are not.
+    (height / 4..height / 2)
+        .filter(|&y| (width / 2..width).filter(|&x| cyan(x, y)).count() > width / 16)
+        .max()
+        .map_or(0, |y| y as u32)
+}
+
+/// A two-player split's views are half the screen's height, so HUD HEIGHT at 70 pulls them in by
+/// half as far, as 85 would. Dropping `Span::in_view` from the split's fit pulls them the whole
+/// way.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_half_height_view_takes_half_the_height_pull() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let untouched = upper_view_shield_bar_row(&image, "");
+    let pulled = upper_view_shield_bar_row(&image, "[graphics]\nhud_height = 70\n");
+    let moved = untouched.saturating_sub(pulled);
+    println!("untouched {untouched}, pulled {pulled}");
+    assert!(
+        untouched > 0 && (15..=34).contains(&moved),
+        "the bar moved up {moved} px, from {untouched} to {pulled}"
+    );
+}
+
 /// A texture pack switched on the MODS page changes the front end's faces at once, and
 /// switched off puts the disc's back: the faces are built with the shell, so the switch
 /// reloads it. The loader report names every face drawn from the pack.

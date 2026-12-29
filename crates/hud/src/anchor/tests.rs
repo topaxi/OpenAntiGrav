@@ -244,3 +244,15 @@ fn a_squeezed_view_takes_that_share_of_the_pull() {
         Span::default()
     );
 }
+
+#[test]
+fn a_drawn_list_stops_the_height_row_higher() {
+    let span = Span {
+        hud_width: Some(70),
+        hud_height: Some(MIN_HEIGHT),
+    };
+    assert_eq!(span.for_list(false), span);
+    assert_eq!(span.for_list(true).hud_height, Some(MIN_HEIGHT_LISTED));
+    assert_eq!(span.for_list(true).hud_width, Some(70));
+    assert_eq!(Span::default().for_list(true), Span::default());
+}

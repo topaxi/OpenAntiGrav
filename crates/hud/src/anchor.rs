@@ -114,9 +114,12 @@ impl Hang {
 
 /// The lowest share of the screen's width HUD WIDTH offers, in percent: below it Pulse's speed
 /// bar runs into the lap times (`docs/ui/hud.md`, "HUD WIDTH and HUD HEIGHT").
-pub const MIN_WIDTH: u8 = 66;
+pub const MIN_WIDTH: u8 = 68;
 /// The same for HUD HEIGHT: below it an Eliminator's score list meets the speed bar.
 pub const MIN_HEIGHT: u8 = 70;
+/// Where HUD HEIGHT stops while the race draws its list of craft: 2048's eighth Eliminator row
+/// meets the speed bar below it.
+pub const MIN_HEIGHT_LISTED: u8 = 80;
 
 /// How much of the screen the HUD's groups span, the player's HUD WIDTH and HUD HEIGHT in
 /// percent. `None` is the untouched row: across, the HUD stays on its grid; down, it reaches
@@ -132,6 +135,17 @@ pub struct Span {
 }
 
 impl Span {
+    /// The rows as a race takes them, `listed` saying it draws its list of craft.
+    #[must_use]
+    pub fn for_list(self, listed: bool) -> Self {
+        Self {
+            hud_height: self
+                .hud_height
+                .map(|p| if listed { p.max(MIN_HEIGHT_LISTED) } else { p }),
+            ..self
+        }
+    }
+
     /// The rows as a split view of `view` pixels on a screen of `screen` takes them. A view
     /// squeezed along one axis (half the height, or half the width) takes only that share of the
     /// row's pull towards the middle, or its groups would meet.
