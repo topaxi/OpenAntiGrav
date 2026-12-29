@@ -597,6 +597,8 @@ struct Picture {
     disc_hulls: Vec<disc::Circuit>,
     /// Each hull's wreck beside it, `None` where the disc has none.
     disc_wrecks: Vec<Option<disc::Circuit>>,
+    /// Each hull's boost plume, `None` where the title authors none.
+    disc_plumes: Vec<Option<disc::Circuit>>,
     /// The teams the hulls are of, in their order.
     teams: Vec<String>,
     /// Each grid slot's hull.
@@ -752,6 +754,7 @@ impl Picture {
             sound: None,
             disc_hulls: Vec::new(),
             disc_wrecks: Vec::new(),
+            disc_plumes: Vec::new(),
             far_hulls,
             teams,
             circuit: Some(circuit),
@@ -796,6 +799,7 @@ impl Picture {
         self.weapons = weapons::Models::Disc(Default::default());
         self.disc_hulls = Vec::new();
         self.disc_wrecks = Vec::new();
+        self.disc_plumes = Vec::new();
         self.files = Vec::new();
         self.weapon_files = Vec::new();
     }
@@ -1325,6 +1329,7 @@ fn race(
         .disc_hulls
         .iter_mut()
         .chain(picture.disc_wrecks.iter_mut().flatten())
+        .chain(picture.disc_plumes.iter_mut().flatten())
     {
         hull.record_placed(&mut screen);
     }
@@ -1518,6 +1523,7 @@ fn race(
             picture.draw(&mut screen, (&session, &lens), from_disc, shown, &mut here);
         if from_disc {
             hull_overlays(&mut screen, &picture, &session.field.race, &flame);
+            plumes(picture, &mut screen, &session.field.race, &mut weight);
         }
         let mut from = now();
         if !nofx {
@@ -1766,8 +1772,33 @@ fn hull_overlays(
     }
 }
 
-/// Each craft's hull and, beside it, the wreck it becomes.
-type Hulls = (Vec<disc::Circuit>, Vec<Option<disc::Circuit>>);
+/// The boost plume over every craft that shows one, after the hulls so it is tested against
+/// their depth. Which craft and at what time are the shared crate's.
+#[inline(never)]
+fn plumes(
+    picture: &mut Picture,
+    screen: &mut gu::Gpu,
+    race: &oag_raceplay::Race,
+    weight: &mut scene::Weight,
+) {
+    for (slot, ship) in race.core.sim.world.ships.iter().enumerate() {
+        if !race.plume_shown(slot) {
+            continue;
+        }
+        let at = picture.slots.get(slot).copied().unwrap_or(0);
+        if let Some(plume) = picture.disc_plumes.get_mut(at).and_then(Option::as_mut) {
+            plume.animate(race.plume_clock(slot), disc::EVERYWHERE);
+            plume.draw_added_at(screen, hull_place(ship), weight);
+        }
+    }
+}
+
+/// Each craft's hull, the wreck it becomes and its boost plume.
+type Hulls = (
+    Vec<disc::Circuit>,
+    Vec<Option<disc::Circuit>>,
+    Vec<Option<disc::Circuit>>,
+);
 
 /// The hull of each of `crafts`, a team and what its slot wears, in their order.
 fn hulls_of(
@@ -1778,7 +1809,10 @@ fn hulls_of(
 ) -> Result<Hulls, String> {
     let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .map_err(|e| format!("{e:#}"))?;
-    crafts
+    // The person's own hull names every craft's plume, as the desktop's does.
+    let own = crafts.first().and_then(|(_, worn)| worn.hull.clone());
+    let mut plumes = Vec::with_capacity(crafts.len());
+    let (hulls, wrecks) = crafts
         .iter()
         .map(|(team, worn)| {
             let model = disc
@@ -1814,10 +1848,36 @@ fn hulls_of(
                     None
                 }
             };
+            plumes.push(plume_of(&mut disc, mode, team, own.as_deref(), &mut say));
             Ok((hull, wreck))
         })
-        .collect::<Result<Vec<_>, String>>()
-        .map(|both| both.into_iter().unzip())
+        .collect::<Result<Vec<_>, String>>()?
+        .into_iter()
+        .unzip();
+    Ok((hulls, wrecks, plumes))
+}
+
+/// `team`'s boost plume off the disc, `None` where the title names none or it does not load.
+fn plume_of(
+    disc: &mut oag_source::title::Opened,
+    mode: oag_race::Mode,
+    team: &str,
+    own: Option<&str>,
+    say: &mut impl FnMut(String),
+) -> Option<disc::Circuit> {
+    let entries = oag_raceplay::boost_entries(disc.title, mode, team, own);
+    let found = entries
+        .iter()
+        .find_map(|entry| disc.archives.read_name(entry).ok().map(|data| (entry, data)));
+    let Some((entry, data)) = found else {
+        if !entries.is_empty() {
+            say(format!("{team}: no boost plume on the disc"));
+        }
+        return None;
+    };
+    disc::Circuit::from_vex(&data, false)
+        .inspect_err(|why| say(format!("{entry}: {why}, no boost plume")))
+        .ok()
 }
 
 /// The second race, from the card's own ISO and with the disc's circuit; its figures go to
@@ -1870,7 +1930,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
         .iter()
         .map(|t| (t.clone(), SlotWorn::default()))
         .collect();
-    (picture.disc_hulls, picture.disc_wrecks) =
+    (picture.disc_hulls, picture.disc_wrecks, picture.disc_plumes) =
         match hulls_of(&found, oag_race::Mode::SingleRace, &ordinary, |line| {
             report.say(line)
         }) {

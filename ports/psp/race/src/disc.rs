@@ -988,6 +988,33 @@ impl Circuit {
         }
     }
 
+    /// Every piece added over the frame by its texture's and vertices' alpha, as the desktop
+    /// draws a boost plume, after [`Self::animate`]. `place` puts it in the world.
+    #[inline(never)]
+    pub fn draw_added_at(&self, screen: &mut gu::Gpu, place: Mat4, weight: &mut Weight) {
+        let added = pack::Material {
+            surface: pack::Surface::Other,
+            blend: pack::Blend::Additive,
+            alpha_ref: 0.0,
+            glow: 0.0,
+        };
+        let mut bound = None;
+        for piece in &self.pieces {
+            screen.material(&added, piece.culled, false);
+            self.bind(screen, piece.texture, &mut bound);
+            weight.count(piece);
+            self.scroll(piece);
+            // SAFETY: a state call inside a frame.
+            unsafe {
+                sys::sceGuSetMatrix(
+                    sys::MatrixMode::Model,
+                    &gu::matrix(place * self.placed(piece)),
+                );
+            }
+            self.vertices(piece);
+        }
+    }
+
     /// The extra pass of the pieces that author one, over what [`Self::draw_moving_at`] drew:
     /// the second texture under environment mapping with the camera's X and Y axes as its two
     /// lights, added, as the original draws it (`docs/formats/pure-campaign.md`, "The cup's
