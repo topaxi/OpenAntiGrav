@@ -23,6 +23,8 @@ mod gpu;
 mod handler;
 mod headless;
 pub(crate) mod hints;
+#[cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
+pub(crate) mod hud_preview;
 mod join_stage;
 mod launcher_stage;
 mod loading_stage;

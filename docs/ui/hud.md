@@ -1693,4 +1693,33 @@ the width of a screen of the grid's shape, so they hold on every shape:
 
 The console targets offer neither row.
 
+## The preview under the HUD settings page
+
+Ours. Stepping SCREEN SIZE, HUD WIDTH, HUD HEIGHT or HUD STYLE on the `hud` page puts the menu
+aside for 1.5 s after the last step: the race HUD is drawn at full brightness at its place on
+the screen, and only the stepped row stays, on a dark strip just above the middle (45 % down;
+half way down, 2048's shield figure reaches it). The change in and out takes 9 ticks. The
+values apply as they do with the menu up.
+
+- The HUD is the title's own layout files and sprites (`oag_raceplay::race_hud`). From a front end
+  it shows sample values (lap 2 of 3, third of eight, a full shield, a Rocket held); from a paused
+  race it shows that race's own, and replaces the dimmed HUD under the pause tint.
+- A front end's page is darkened by black at 0.72. A paused race keeps its title's tint, topped up
+  to 0.6 where the tint is under half.
+- The HUD is read on a worker the first time the page is up and dropped with the page. A step
+  before it has landed changes the value and leaves the menu in place. HUD STYLE `OFF` shows the
+  row on the darkened picture alone.
+- UP, DOWN, confirm, back and reset bring the menu back at once and still do what they do. A
+  held direction keeps it aside, each repeat starting the 1.5 s again.
+- A click or a tap on the lone row does what it does on the page; anywhere else it only brings
+  the menu back. A wheel notch or the secondary button brings the menu back and acts.
+- A parked split screen keeps its per-view HUD under the menu and gets no preview. The web build
+  has none (its GPU objects cannot be built on a worker), and the console targets have neither
+  the rows nor the preview.
+- HUD icons a mod adds are not in it.
+- 2048's front end has its own options screens, so its preview is reached from the pause menu.
+- 2048 and Omega run the same loader and draw: one frame looked at each, no test of their own.
+
+`crates/game/tests/drive_ground_truth/hud_preview.rs` drives it on Pulse.
+
 2048 and Omega: **ported**, the same reader over their own layouts.

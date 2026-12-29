@@ -31,6 +31,7 @@ const END_SCREEN_BUTTONS: [Button; 6] = [
 use crate::app::stage::Stage;
 
 use super::front_choices;
+use super::hud_preview;
 use super::pointer;
 use super::{PointerGrab, Session};
 
@@ -147,6 +148,8 @@ impl Session {
         self.poll_foliage_builds();
         #[cfg(not(target_arch = "wasm32"))]
         self.tend_pipelines_ahead();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.update_hud_preview();
         // Whatever the audio callback could not render while this thread held
         // the mixer lock, said out loud from a thread that can afford to
         // allocate a sentence. Here rather than in the tick loop because a
@@ -974,14 +977,14 @@ impl Session {
                         }
                         stage.step_pause_tiles(self.controls.buttons_mut());
                         stage.step_pause_card(self.controls.buttons_mut());
-                        let mut events = stage.menu.update(self.controls.buttons_mut());
-                        events.extend(pointer::menu_pointer(
+                        hud_preview::tick_menu(
                             stage,
-                            &grid,
+                            &mut self.hud_preview,
+                            grid,
                             &mut self.awaiting_binding,
                             &mut self.controls,
-                        ));
-                        events
+                            roles.back,
+                        )
                     };
                     if stage.menu.page().id != before {
                         stage.begin_change(leaving);

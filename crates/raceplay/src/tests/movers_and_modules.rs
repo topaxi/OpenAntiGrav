@@ -141,3 +141,57 @@ fn a_replay_has_a_gate_modules_drive_where_the_race_had_it() {
     let gate = replayed_from(&|| driven(900), 1500);
     assert_eq!((gate.way(), gate.since()), (Way::Back, Some(901)));
 }
+
+/// The mod examples' Switchyard with a whole field on it: it loads with nothing to say about its
+/// gates, each of the four opens and shuts, its module answers the switch for the leader alone, and
+/// no gate holds a craft until it is put back. `None` where the submodule is not checked out.
+#[test]
+fn the_switchyard_example_opens_and_shuts_every_gate() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/mods/examples/switchyard");
+    if !root.join("oag-mod.toml").is_file() {
+        eprintln!("the mod-examples submodule has no switchyard; skipped");
+        return;
+    }
+    let loaded = oag_trackfile::read(&root.join("tracks/switchyard.track.toml")).expect("reads");
+    assert_eq!(loaded.warnings, Vec::<String>::new());
+    let wasm = std::fs::read(root.join("ext/switchyard.wasm")).expect("the committed module");
+    let mut module = listener("oag.switchyard");
+    module.read = std::sync::Arc::new(move || Ok(wasm.clone()));
+    module.memory_pages = 2;
+    module.state_bytes = 0;
+    module.channels.publishes = vec!["oag.switchyard/yard-shut".into()];
+
+    let mut race = start_with(loaded.track, 8, 1, &[module]);
+    let gates = race.core.sim.movers.runs().len();
+    assert_eq!(gates, 4);
+    let mut ways = vec![Vec::new(); gates];
+    let fired = |race: &Race, name| (race.core.sim.extensions).last_fired(channel_key(name), None);
+    run(&mut race, 1);
+    let (mut opened, mut refused) = (Vec::new(), Vec::new());
+    for _ in 0..9000 {
+        run(&mut race, 1);
+        for (gate, ways) in race.core.sim.movers.runs().iter().zip(&mut ways) {
+            if gate.since().is_some() && ways.last() != Some(&gate.way()) {
+                ways.push(gate.way());
+            }
+        }
+        // The tick just run, and what was sent in it and in the one before.
+        let ran = race.core.sim.world.tick - 1;
+        let open = fired(&race, "oag.switchyard/yard-open");
+        if open == Some(ran) {
+            opened.push(ran);
+        }
+        if open == Some(ran - 1) && fired(&race, "oag.switchyard/yard-shut") == Some(ran) {
+            refused.push(ran);
+        }
+    }
+    assert!(ways.iter().all(|ways| ways.len() >= 2), "{ways:?}");
+    assert!(
+        !refused.is_empty() && refused.len() < opened.len(),
+        "{refused:?} of {opened:?}"
+    );
+    for slot in 0..8 {
+        assert_eq!(race.core.sim.respawns_of(slot), 0, "craft {slot}");
+    }
+}

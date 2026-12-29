@@ -739,6 +739,46 @@ fn a_craft_is_stuck_at_a_gate_nobody_opens_after_twenty_seconds() {
     assert!((1150..=1230).contains(&longest), "stood for {longest}");
 }
 
+/// A gate that cannot go back opens for a field that has stood at it for longer than a craft may
+/// stand still anywhere else: they set off, and nobody is put back for having stood.
+#[test]
+fn nobody_is_put_back_as_the_gate_they_waited_at_opens() {
+    for opening in [0.5, 1.0, 2.0] {
+        let mut track = gated(&[(0.0, 0.0), (opening, 1.0)], Repeat::Clamp);
+        trigger(&mut track, AT - 8);
+        // Out of everybody's way: the clock opens it.
+        track.triggers[0].to_world[13] = 500.0;
+        track.sends = vec![oag_trackfile::sends::Send {
+            channel: track.channels[0].clone(),
+            on: oag_trackfile::sends::On::Go,
+            after: 23.0,
+            every: None,
+            values: Vec::new(),
+        }];
+        let mut race = start(track, 8);
+        let mut stood = 0;
+        while race.core.sim.movers.runs()[0].since().is_none() {
+            stood = race
+                .core
+                .sim
+                .stalled_ticks
+                .into_iter()
+                .max()
+                .expect("slots");
+            run(&mut race, 1);
+        }
+        assert!(stood > race.core.sim.reset_triggers.stall_ticks);
+        let put_back = |race: &Race| {
+            ships(race)
+                .map(|slot| race.core.sim.respawns_of(slot))
+                .sum()
+        };
+        let before: u32 = put_back(&race);
+        run(&mut race, 10 * 60);
+        assert_eq!(put_back(&race), before, "it opens in {opening} s");
+    }
+}
+
 /// Which way round the fork each of three craft takes, and how many had set out for the arm first.
 /// The coins are `seed`'s.
 fn ways_taken(track: oag_trackfile::Track, seed: u64) -> ([Option<u16>; 3], usize) {

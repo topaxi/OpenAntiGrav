@@ -766,7 +766,7 @@ chooser.
 
 ## 3D BUTTON
 
-A row of the CONTROLS page binds one key, one pad button, or a combination of either that switches
+The last row of the CONTROLS page binds one key, one pad button, or a combination of either that switches
 `[stereo] mode` anywhere, in a race as in the menus. It is `none` by default. The other 3D
 settings stay what the 3D page says. The row is ours: HD's and Omega's own 3D pages have no such
 row, and the console builds leave it out.
@@ -2052,7 +2052,7 @@ their pages:
 | GRAPHICS, DETAIL | MODEL DETAIL, TEXTURE DETAIL, ANISOTROPIC FILTERING, SHADOWS, SHADOW RESOLUTION, CIRCUIT LIGHTING, WATER, REFLECTION RESOLUTION |
 | GRAPHICS, EFFECTS | MOTION BLUR, BLUR RESOLUTION, BLOOM, GLOW OFFSET, WEATHER, TRAIL LENGTH, TRAIL ORDER, WINGTIP CONTRAILS, OWN SHIELD, QUAKE LIFTS SHIPS, ADVERT BOARDS, MOD SHADERS |
 | GRAPHICS, SYSTEM | PERFORMANCE OVERLAY, RENDERER, CPU GOVERNOR, SCENE PRECISION, TEXTURE COMPRESSION, SCENERY SORT |
-| HUD | SCREEN SIZE, HUD WIDTH, HUD HEIGHT, HUD STYLE, DYNAMIC HUD, MULTIPLAYER TAGS, REAR MARKERS, FRONT END STYLE |
+| HUD | SCREEN SIZE, HUD WIDTH, HUD HEIGHT, HUD STYLE, DYNAMIC HUD, MULTIPLAYER TAGS, REAR MARKERS, FRONT END STYLE; the first four show [the race HUD under the page](../ui/hud.md#the-preview-under-the-hud-settings-page) as they are stepped |
 | AUDIO | the volumes, SPATIAL AUDIO, MUSIC ORDER, MUSIC SOURCE, and the MUSIC page |
 | CONTROLS | the BUTTONS and TOUCH CONTROLS pages, then the scheme, PILOT ASSIST, the triggers and RUMBLE |
 | GAME | PLAYER NAME, PLAYER TAG, the ghosts, OPPONENT PAINT, PAUSE ON FOCUS LOSS, and the AI PILOTS page |

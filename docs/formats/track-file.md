@@ -323,7 +323,9 @@ wall that waits for a trigger:
   ([the figures](../physics/moving-collision.md#in-a-race)). Let the first keys stand still, and show
   a light or a sign that starts with them.
 
-A module that sends the channel is not seen, so there the first two may be ignored.
+A module that sends the channel is not seen, so there the first two may be ignored. But an online room
+and a room with more than one title run no modules: a gate that only a module moves stays there as the
+file has it, or gives way.
 
 **Advice for makers.** The figures are from the tests of the
 [physics](../physics/moving-collision.md) with one craft of Pulse's.
@@ -349,7 +351,8 @@ A module that sends the channel is not seen, so there the first two may be ignor
 
 The example is `blender_moving.track.toml` among the crate's fixtures, built by
 `scripts/blender/moving_parts.py`: a floor sliding over a gap, a lift to a deck, and a gate. The
-mod examples have it as `moving-parts`.
+mod examples have it as `moving-parts`. Gates that open and shut again, by lap, by the clock, by a
+trigger and from a module, are in the mod examples' `switchyard`, built by its own `switchyard.py`.
 
 ## What format 1.x carries no field for
 
