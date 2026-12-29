@@ -53,6 +53,8 @@ pub(crate) fn warnings(track: &Track) -> Vec<String> {
         if let Some((node, taken)) = &first
             && !gate.by_the_clock(channel, |_| true)
             && !gate.opened_on_the_way(channel, taken)
+            // By lap is soon enough where another way is open until then.
+            && !(track.sends.iter().any(|send| send.channel == *channel) && gate.other_way(taken))
         {
             let then = gives_way.map_or(
                 "Opponents wait at it for about 20 seconds".to_owned(),

@@ -606,8 +606,7 @@ fn a_start_and_a_way_back_in_one_tick_is_a_start() {
 }
 
 /// [`triggered`] with a person at slot 0 and two opponents.
-fn with_a_person(track: oag_trackfile::Track) -> Race {
-    let mut race = start(track, 3);
+fn with_a_person(mut race: Race) -> Race {
     race.core.sim.set_autopilot(false);
     race.core.sim.world.controllers[0] = oag_gameplay::Controller::Local;
     race
@@ -631,10 +630,15 @@ fn replayed(track: fn() -> oag_trackfile::Track) -> Run {
 }
 
 pub(super) fn replayed_for(track: fn() -> oag_trackfile::Track, ticks: usize) -> Run {
+    replayed_from(&|| start(track(), 3), ticks)
+}
+
+/// A race three craft start, slot 0 a person's, against its own replay.
+pub(super) fn replayed_from(start: &dyn Fn() -> Race, ticks: usize) -> Run {
     let header = oag_replay::Header::new("pulse", "test", "single_race", "venom", "default", 7);
     let mut held = oag_gameplay::InputSnapshot::EMPTY;
     let thrust = oag_gameplay::input::Button::Cross.bit();
-    let mut race = with_a_person(track());
+    let mut race = with_a_person(start());
     race.start_recording(header);
     for _ in 0..ticks {
         held.buttons.begin_frame(thrust);
@@ -644,7 +648,7 @@ pub(super) fn replayed_for(track: fn() -> oag_trackfile::Track, ticks: usize) ->
     let gate = race.core.sim.movers.runs()[0];
     let bytes = race.recorded().expect("recording").to_bytes();
     let replay = oag_replay::Replay::from_bytes(&bytes).expect("reads");
-    let mut again = with_a_person(track());
+    let mut again = with_a_person(start());
     let found =
         oag_replay::Verifier::run(&replay, again.core.sim.state_hash(), |events, inputs| {
             for event in events {
