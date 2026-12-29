@@ -131,6 +131,12 @@ impl Outputs {
             && self.pickup_look.is_none()
     }
 
+    /// Whether any element is recoloured or shaken.
+    #[must_use]
+    pub fn styles(&self) -> bool {
+        self.tint.iter().any(Option::is_some) || self.shake.iter().any(|a| *a > 0.0)
+    }
+
     /// The recolour of `element`.
     #[must_use]
     pub fn tint(&self, element: Element) -> Option<[f32; 4]> {
