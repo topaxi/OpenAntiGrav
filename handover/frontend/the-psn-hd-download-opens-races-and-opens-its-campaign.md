@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [hd]
-updated: 2026-12-25
+updated: 2026-12-29
 summary: "PSN HD: boot the install under RPCS3 to confirm frame and palette; Cell Selection art and grid source open"
 ---
 
@@ -21,8 +21,10 @@ tests: `crates/hd/tests/hd_psn_ground_truth.rs` (5), `crates/source/tests/psn_so
   `TARGET (NOVICE)` header, PSN only), and the grid source (`data02` flat is read on both
   sources; the PS3's overlay would read `data04`'s per-difficulty).
 - No menu backdrop (the Fury point clouds are `DATA06`'s and the executable names none).
-- The race box has plain TRACK and TEAM rows, not the pickers: the package's older
-  `Selection_Definition.xml` is a different reader no picker uses.
+- The base download's race box has plain TRACK and TEAM rows (the older
+  `Selection_Definition.xml` is a different reader no picker uses). An updated install
+  opens Track Select and Ship Select, with a blank Track Select emblem and a thin stat
+  bonus marker ([hd-psn.md](../../docs/formats/hd-psn.md#the-two-selection-screens)).
 - `SameCircuit` Zone, `DATA03`-before-`DATA02` mount order (72 shared files differ) and the
   default circuit are chosen, not measured. Exhaust and menu frame are read off the decrypted
   PSN executable's literals (85); the pointer table was not walked.
@@ -33,5 +35,5 @@ tests: `crates/hd/tests/hd_psn_ground_truth.rs` (5), `crates/source/tests/psn_so
 
 - Boot the install under RPCS3 (own config, muted) and capture the main menu, to confirm the
   frame, palette and Zone behaviour.
-- Read `Selection_Definition.xml` (`data03`'s 62,322-byte copy is the one served; `data02`'s is the disc's `DATA02` copy) so PSN gets its race box pickers.
+- Read `Selection_Definition.xml` (`data03`'s 62,322-byte copy is the one served; `data02`'s is the disc's `DATA02` copy) so the base download gets race box pickers.
 - Try the install without the licence file and say so in `installing.md`.

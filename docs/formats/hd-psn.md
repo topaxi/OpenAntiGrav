@@ -200,7 +200,7 @@ both and not changed here.
 | `front_end.menu` frame texture | `file2.gtf` (`DATA06`) | `file.gtf` (`data02`) | **measured**: the PSN executable names `file.gtf`, not `file2.gtf`, confidence 85 |
 | `campaign.screen_archive` | `Some(DATA06)` | `None` | the screen file is `data02`'s, the disc's own `DATA02` copy; **measured**, confidence 90 (below) |
 | `campaign.selection_strings` | `true` | `false` | the ids it overlays are `DATA06`'s alone |
-| `front_end.team_select`, `track_select` | `Team_/Track_Selection_Definition.xml` | `None` | both are `DATA06`'s; the race box keeps its plain TRACK and TEAM rows. The older `Selection_Definition.xml` the package carries is a different dialect and is not read |
+| `front_end.team_select`, `track_select` | `Team_/Track_Selection_Definition.xml` | `None` | both are `DATA06`'s; the race box keeps its plain TRACK and TEAM rows. The older `Selection_Definition.xml` the package carries is a different dialect and is not read. An updated install differs ("A patched install" below) |
 
 ### What draws differently, honestly absent
 
@@ -209,8 +209,10 @@ both and not changed here.
   black-and-red; see `docs/formats/hd-frontend.md`, "the HD_ palette".
 - **Menu backdrop.** The Fury point clouds (`data/FE/Fury/*.points2`) are absent and the
   executable names none; the background is black.
-- **Race box.** The TRACK and TEAM rows list the package's own 16 circuits and 12 teams;
-  the two Fury pickers are absent (`Team_/Track_Selection_Definition.xml`).
+- **Race box.** The base download's TRACK and TEAM rows list the package's own 16
+  circuits and 12 teams; the two pickers are absent
+  (`Team_/Track_Selection_Definition.xml`). An updated install has them ("The two
+  selection screens" below).
 - **Campaign: opens, straight on the base campaign.** The RACE CAMPAIGN tab opens
   `Grid Selection` over the package's eight grids (`Event 01/08`), then `Cell
   Selection`, and confirming a cell loads the race. There is no HD/Fury chooser
@@ -251,6 +253,49 @@ unmeasured: chosen, not measured.
 differs where the data does: the PSN hull's livery and a darker track grade, and the
 engine trail is the plain ribbon rather than Fury's.
 
+## A patched install
+
+The 02.01 update adds `data05` to `data08` to the folder
+([hd-updates.md](hd-updates.md)); `oag_hd::title_of` then answers one of two Titles.
+`oag_hd::psn::PSN_UPDATED` answers when the install ships both
+`Team_Selection_Definition.xml` and `Track_Selection_Definition.xml` and a
+`data06.psarc` copy of the front-end plugin definition; otherwise `PSN` does. The
+files decide, not a version string.
+
+`PSN_UPDATED` changes these rows of `PSN` and no other:
+
+| Row | `PSN` | `PSN_UPDATED` | Why |
+| --- | --- | --- | --- |
+| `front_end.team_select`, `track_select` | `None` | the disc's `Team Selection` and `Track Creation` | the two files are byte for byte the Fury disc's `DATA06` copies |
+| served `frontend/definition.xml` | `data03`'s | `data06`'s (`Archives::serve_from`) | only the `data06` copy gives each `PI_TeamModel` its hull directory and ratings; with `data03`'s the honeycomb is empty and every craft is locked |
+| `campaign.models_all_open` | `false` | `true` | chosen: what the original holds back on plain HD was never observed |
+
+**Inherited, confidence 75:** that 02.51 draws these two screens at all, and that its
+`data06` copy of the definition wins, rest on the files shipping and on the disc
+build's load order ([update-0251.md](../ghidra/functions/ps3-hdfury-eu/update-0251.md#archive-load-order)).
+The PSN 02.51 `EBOOT.BIN` is encrypted and was never run.
+
+## The two selection screens
+
+On an updated install the race box opens Track Select and Ship Select where the base
+download has plain TRACK and TEAM rows (2026-12-29). Every circuit (eight, forward
+and reversed) and every team (twelve) the install ships is open, on pad, keyboard,
+mouse and touch, in single race, time trial, speed lap, zone, split screen (the
+second seat gets its own Ship Select) and a hosted LAN room. A stored circuit or
+team this install lacks falls back to the first one. The hull rows are the ones
+`data06` lists, Fury `_c1` and `_n1` craft included; the variant row offered those
+before the screens were wired.
+
+Three differences from the Fury disc are left as the install ships them:
+
+- `TrackSelectEmblem_Fury.gtf` is not in the package, so the Track Select emblem
+  area is blank; each circuit reports it at `debug`.
+- The Fury bonus marker on the stat bars is a thin line: the frame is PSN's
+  `file.gtf`, not the disc's `file2.gtf`.
+- The panels carry plain HD's teal skin.
+
+Test: `crates/game/tests/hd_psn_select_ground_truth.rs`.
+
 ## Lineage check (2048 / Omega)
 
 **Checked, differs.** 2048's `WipEout 2048 - WipEout HD` pack is a Vita DLC package
@@ -258,8 +303,9 @@ in 2048's container (`rcsmodel`/`gnf` family), and what 2048 re-ships of HD are 
 four Zone circuits (`docs/formats/track.md`) - which are `DATA00`'s on PS3 and absent
 from this PSN package. Omega's HD-derived front end is HD's own `PI001` carried
 forward from the Fury build and reads through the same plugin names; it needs
-`Team_/Track_Selection_Definition.xml`, which PSN lacks. Nothing here is ported; the
-PSN source does not touch the 2048 or Omega readers. Not byte-compared across
+`Team_/Track_Selection_Definition.xml`, which the base download lacks. Nothing here is
+ported; the PSN source does not touch the 2048 or Omega readers. `models_all_open` is
+`false` on every title but the updated PSN one, so 2048 and Omega are unchanged. Not byte-compared across
 formats: the evidence is the path census above and the existing pages.
 
 ## Open

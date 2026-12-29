@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [hd]
-updated: 2026-11-05
+updated: 2026-12-29
 summary: "A patched PSN HD mounts its chain but keeps the 3.00 Title rows; what 02.51 offers needs its EBOOT read with the player's licence"
 size: M (50)
 difficulty: medium (50)
@@ -10,7 +10,9 @@ difficulty: medium (50)
 # The patched PSN install keeps the 3.00 title data
 
 `docs/formats/hd-updates.md`, "The two sources after patching"; `docs/formats/hd-psn.md`, "A patched install".
-The chain mounts; `oag_hd::psn::PSN` still answers, measured on the 3.00 executable.
+The chain mounts and `title_of` answers `PSN_UPDATED` (the two selection screens, data06 definition,
+all models open; `docs/formats/hd-psn.md`, "A patched install"); every other row is `PSN`'s, measured on
+the 3.00 executable.
 
 ## Open
 
@@ -18,8 +20,8 @@ The chain mounts; `oag_hd::psn::PSN` still answers, measured on the 3.00 executa
   `update-0251.md`, "Archive load order"), and what gates `data07` or Fury content on it. The PSN file is
   7,690,576 bytes against Fury's 7,690,704, and it needs the player's `.rap` to decrypt; none is on
   this machine.
-- Which `PSN` rows flip on 02.51: `file.gtf` or `file2.gtf`, the plain or `bluered` exhaust, Team and
-  Track Selection, `Campaign Selection`, `_c1` and `_n1` variants, `data05`'s end-race `Podium`.
+- Which `PSN` rows flip on 02.51: `file.gtf` or `file2.gtf`, the plain or `bluered` exhaust,
+  `Campaign Selection`, `_c1` and `_n1` variants, `data05`'s end-race `Podium`.
 - Whether the "Unlock Key" of `hd-psn.md` unlocks the base or Fury. No package held ships `data00`,
   so Fury's four circuits and the Zone circuits are absent either way.
 
@@ -27,4 +29,4 @@ The chain mounts; `oag_hd::psn::PSN` still answers, measured on the 3.00 executa
 
 1. Maintainer: put the `.rap` under a private RPCS3 profile's `dev_hdd0/home/00000001/exdata/`.
 2. Take the patched `EBOOT.BIN` decrypted from a copy you own; diff strings and `0x002c5d5c` against Fury 02.51.
-3. Add a variant of `PSN` for a patched install only for what that proves (`title_of` can tell by `data08`).
+3. Extend `PSN_UPDATED` only for what that proves.
