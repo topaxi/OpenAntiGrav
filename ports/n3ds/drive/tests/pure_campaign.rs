@@ -6,12 +6,13 @@ use n3ds_drive::field::Field;
 use n3ds_drive::menu::{SUPPORT, cell_choice, flown};
 use n3ds_drive::pure_campaign::{Campaign, Look, Outcome};
 use n3ds_drive::pure_results::Pages;
-use n3ds_drive::pure_reveal::Reveals;
+use n3ds_drive::pure_reveal::{Between, Reveals};
 use n3ds_drive::records::Records;
 use n3ds_drive::team_select::{Opening, TeamSelect};
 use n3ds_drive::{Button, Input, disc_offer, shell};
 use oag_raceplay::campaign::pure_list;
 use oag_raceplay::front::{Offer, Pick};
+use oag_source::extract;
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_campaign::{Event, free_play_event, is_free_play};
 use oag_tables::race_campaign::Difficulty;
@@ -99,6 +100,7 @@ fn a_tournament_medal_opens_the_next_league_after_the_records_are_read_again() {
     };
     let mut records = Records::default();
     assert_eq!(leagues(&records), ["ALPHA"]);
+    let mut between = Between::new(records.store().clone());
 
     let (mut campaign, _) = Campaign::open(
         source,
@@ -172,6 +174,72 @@ fn a_tournament_medal_opens_the_next_league_after_the_records_are_read_again() {
     again.edit(|held| *held = store);
     let after = leagues(&again);
     assert_eq!(after.len(), 2, "{after:?}");
+
+    // Back on the menu of a converted folder: what the series opened, then nothing.
+    let folder = oag_testdata::scratch::dir("reveal");
+    let data = converted(&image, title, folder.path());
+    let data = data.to_str().expect("a path");
+    let worded = shell::load(data, SUPPORT, title, None, &mut report).expect("the folder");
+    let back = |between: &mut Between| {
+        between
+            .returned(
+                worded.pure_pages.as_ref(),
+                data,
+                title,
+                &worded.strings,
+                again.store().clone(),
+                "VECTOR",
+            )
+            .expect("the reveal reads")
+    };
+    assert!(back(&mut between), "no page after the series");
+    let mut shown = Vec::new();
+    while let Some(pages) = between.pages() {
+        let drawn = format!("{:?}", pages.list(&|src| pages.sheet().get(src)));
+        assert!(drawn.contains(pages.words()), "{}", pages.words());
+        assert!(drawn.contains("Sprite"), "no picture");
+        shown.push(pages.words().to_string());
+        let mut input = Input::new();
+        assert!(!between.press(&mut input, false), "turned with no press");
+        input.inject_press(Button::Cross);
+        between.press(&mut input, false);
+    }
+    assert_eq!(shown, ["Beta League", "Beta Tournament"]);
+    assert!(!back(&mut between), "the pages came back");
+    assert!(
+        !back(&mut Between::new(again.store().clone())),
+        "the pages came back after a restart"
+    );
+}
+
+/// A data folder under `out` of the reads the converter makes for Pure's menu and chain.
+fn converted(
+    image: &std::path::Path,
+    title: &'static oag_title::Title,
+    out: &std::path::Path,
+) -> std::path::PathBuf {
+    let source = image.to_str().expect("a path");
+    oag_assets::record::start(image);
+    let mut report = Vec::new();
+    let worded = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let (mut campaign, _) = Campaign::open(
+        source,
+        title,
+        &worded.layout,
+        &worded.strings,
+        Default::default(),
+    )
+    .expect("the chain");
+    campaign.read_every_art();
+    let recording = oag_assets::record::stop().expect("a recording");
+    let data = out.join("disc");
+    let manifest = extract::Manifest {
+        title: title.name.to_string(),
+        files: extract::write_files(image, &recording, &data).expect("the files"),
+        ..Default::default()
+    };
+    std::fs::write(data.join(extract::MANIFEST), manifest.to_text()).expect("the manifest");
+    data
 }
 
 /// Red if Pure's `Team Selection` stops bringing the rested team's still, its stat bars or

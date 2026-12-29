@@ -105,6 +105,67 @@ impl Reveals {
     }
 }
 
+/// The records as the menu last saw them, and the pages of what has opened since.
+pub struct Between {
+    seen: Store,
+    pages: Option<Reveals>,
+}
+
+impl Between {
+    /// `seen` is the records as the program read them.
+    #[must_use]
+    pub fn new(seen: Store) -> Self {
+        Self { seen, pages: None }
+    }
+
+    /// The player is back from a race flown at `class`: the pages of what `records` have opened
+    /// since the last visit, which have the screen until [`Self::press`] leaves them. `true`
+    /// where there are any. `source` is `None` on a title without the pages.
+    ///
+    /// # Errors
+    ///
+    /// As [`Reveals::open`]; the visit counts all the same.
+    pub fn returned(
+        &mut self,
+        source: Option<&Source>,
+        image: &str,
+        title: &'static oag_title::Title,
+        strings: &StringTable,
+        records: Store,
+        class: &str,
+    ) -> Result<bool, String> {
+        let before = core::mem::replace(&mut self.seen, records);
+        let Some(source) = source else {
+            return Ok(false);
+        };
+        self.pages = Reveals::open(source, image, title, strings, (&before, &self.seen), class)?;
+        Ok(self.pages.is_some())
+    }
+
+    /// The pages that cannot be shown are given up; the visit still counts.
+    pub fn give_up(&mut self) {
+        self.pages = None;
+    }
+
+    /// The pages that have the screen.
+    #[must_use]
+    pub fn pages(&self) -> Option<&Reveals> {
+        self.pages.as_ref()
+    }
+
+    /// One frame's presses, as [`Reveals::press`]. `true` on the frame the last page is left.
+    pub fn press(&mut self, input: &mut Input, start: bool) -> bool {
+        let left = self
+            .pages
+            .as_mut()
+            .is_some_and(|pages| pages.press(input, start));
+        if left {
+            self.pages = None;
+        }
+        left
+    }
+}
+
 /// The pictures `layout` draws, off `archives`.
 fn picture(archives: &mut oag_assets::Archives, layout: &Layout) -> Result<Sheet, String> {
     let mut blobs = Vec::new();
