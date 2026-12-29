@@ -100,7 +100,7 @@ fn every_hd_team_shield_settles_to_its_authored_shield_colour() {
                 absorb_shell: false,
                 own_shield: false,
                 zone_liveries: &[],
-                forced_skins: &[],
+                painted_field: false,
                 circuit_hull: None,
                 player_livery: None,
             },
