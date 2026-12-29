@@ -29,6 +29,7 @@ mod family;
 mod flare_sprite;
 #[cfg(feature = "view")]
 mod gantry_visibility;
+#[cfg(feature = "view")]
 mod geometry;
 mod global;
 #[cfg(feature = "view")]

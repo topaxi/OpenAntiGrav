@@ -80,6 +80,7 @@ pub(super) fn foreign_drawn(
 
 /// The pads of a track file in the host title's own art: borrowed from a circuit where the
 /// title keeps pad geometry outside the `.vex`, else [`crate::foreign::art::host_pads`].
+#[cfg(feature = "view")]
 fn pads(
     extras: &mut crate::foreign::art::Extras,
     art: Option<&oag_trackfile::art::Art>,
