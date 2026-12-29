@@ -1357,21 +1357,22 @@ fn held_frame(banks: &Banks, autopilot: bool, brake: bool) -> oag_sound::sfx::Ra
     }
 }
 
-/// A pause holds the Autopilot's and the air brake's handles, so the resume runs the same loop on:
-/// no press sound and no `autopilot_eng` a second time (`docs/ui/pause-menu.md`, "Sound"; Pure's
-/// original measured in `docs/ghidra/functions/psp-pure-usa/pause-and-leaving-sound.md`).
-#[test]
-#[ignore = "needs a disc image in data/images/"]
-fn pure_resumes_a_held_autopilot_and_air_brake_without_replaying_them() {
-    let Some(path) = image("pure-psp-eu.chd") else {
-        return;
-    };
-    let mut banks = banks(&path, false);
+/// Pure's banks with the Autopilot's and the air brake's loops, under the title's sound table
+/// with its pause rule set to `holds`.
+fn pure_loop_banks(path: &Path, holds: bool) -> Banks {
     let opened =
         oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
             .expect("opening the source");
-    let sounds = opened.title.race.sounds;
+    let mut sounds = *opened.title.race.sounds;
+    assert!(sounds.pause_holds_loops, "Pure's pause was read");
+    sounds.pause_holds_loops = holds;
     let mut archives = opened.archives;
+    let mut banks = Banks::load(
+        &mut archives,
+        &sounds,
+        false,
+        oag_title::SequenceTick::Unknown,
+    );
     let tick = sounds.autopilot_list_tick.expect("Pure's Autopilot tick");
     banks.load_named(
         &mut archives,
@@ -1386,6 +1387,19 @@ fn pure_resumes_a_held_autopilot_and_air_brake_without_replaying_them() {
         oag_title::SequenceTick::Unknown,
         &[(Cue::AirBrake, "~AIRBRAKE_MONO")],
     );
+    banks
+}
+
+/// A pause holds the Autopilot's and the air brake's handles, so the resume runs the same loop on:
+/// no press sound and no `autopilot_eng` a second time (`docs/ui/pause-menu.md`, "Sound"; Pure's
+/// original measured in `docs/ghidra/functions/psp-pure-usa/pause-and-leaving-sound.md`).
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pure_resumes_a_held_autopilot_and_air_brake_without_replaying_them() {
+    let Some(path) = image("pure-psp-eu.chd") else {
+        return;
+    };
+    let banks = pure_loop_banks(&path, true);
 
     let mut audio = oag_sound::Audio::open(
         &oag_sound::settings::Settings::default(),
@@ -1428,4 +1442,39 @@ fn pure_resumes_a_held_autopilot_and_air_brake_without_replaying_them() {
         audio.tick();
     }
     assert_eq!(sounding(&audio), 0, "no held loop outlives the seek");
+}
+
+/// Holding through a pause is the title's rule, not the engine's: with the rule off, both loops
+/// end at the pause. HD, 2048 and Omega have it off, their pauses being unread.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_title_outside_the_pause_rule_holds_no_loop() {
+    for sounds in [
+        oag_hd::race::SOUND_BANKS,
+        oag_2048::race::SOUND_BANKS,
+        oag_omega::race::SOUND_BANKS,
+    ] {
+        assert!(!sounds.pause_holds_loops);
+    }
+    let Some(path) = image("pure-psp-eu.chd") else {
+        return;
+    };
+    let banks = pure_loop_banks(&path, false);
+    let mut audio = oag_sound::Audio::open(
+        &oag_sound::settings::Settings::default(),
+        None,
+        None,
+        oag_audio::MIN_BUFFER,
+        true,
+    );
+    for _ in 0..120 {
+        audio.race_tick(held_frame(&banks, true, true));
+        audio.tick();
+    }
+    assert!(
+        sounding(&audio) >= 2,
+        "the two loops sound before the pause"
+    );
+    audio.park_race_sfx();
+    assert_eq!(audio.held_race_voices(), 0, "nothing is held");
 }
