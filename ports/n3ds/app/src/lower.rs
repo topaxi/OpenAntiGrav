@@ -1,10 +1,15 @@
 //! The lower screen during a race: the map of the race, or the figures a test build asks for
 //! with the file `lowertext`.
 
-use n3ds_drive::minimap::{HEIGHT, Minimap, WIDTH};
+use n3ds_drive::minimap::{HEIGHT, Minimap, Style, WIDTH};
+use n3ds_drive::pure_results::Loaded;
+use n3ds_drive::shell::Shell;
 use oag_raceplay::front::Offer;
 
 use crate::session::Session;
+
+/// What the map takes its look from: the front end, and the pages that end Pure's race.
+pub(crate) type Look<'a> = (Option<&'a Shell>, Option<&'a Loaded>);
 
 /// What the lower screen shows of the race that is loaded.
 pub(crate) struct Lower {
@@ -33,13 +38,13 @@ impl Lower {
 
     /// Shows a race that was just loaded. Drawing the whole map takes several pictures' time,
     /// so it is done before the race's clock starts.
-    pub(crate) fn load(&mut self, session: &Session, offer: &Offer) {
+    pub(crate) fn load(&mut self, session: &Session, offer: &Offer, look: Look<'_>) {
         self.clear();
-        self.map(session, offer);
+        self.map(session, offer, look);
     }
 
     /// Brings the map up to the race's tick. False where there is none to show.
-    pub(crate) fn map(&mut self, session: &Session, offer: &Offer) -> bool {
+    pub(crate) fn map(&mut self, session: &Session, offer: &Offer, look: Look<'_>) -> bool {
         if self.figures {
             return false;
         }
@@ -48,7 +53,7 @@ impl Lower {
             let named = (circuits.race.iter().chain(&circuits.zone))
                 .find(|item| item.id == session.flown.circuit);
             let name = named.map_or("", |item| item.label.as_str());
-            Minimap::new(&session.field, name)
+            Minimap::new(&session.field, name, Style::of(look.0, look.1))
         });
         let Some(map) = map else { return false };
         map.follow(&session.field);

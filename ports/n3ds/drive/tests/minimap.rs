@@ -3,9 +3,23 @@
 use n3ds_drive::disc_offer;
 use n3ds_drive::field::Field;
 use n3ds_drive::menu::choice;
-use n3ds_drive::minimap::{HEIGHT, Minimap, WIDTH};
+use n3ds_drive::minimap::{HEIGHT, Minimap, Style, WIDTH};
+use n3ds_drive::{pure_results, shell};
 use oag_gameplay::InputSnapshot;
 use oag_raceplay::front::Offer;
+
+/// The look of the game on the disc at `path`.
+fn style(path: &str, image: &str) -> Style {
+    let title: &'static oag_title::Title = match image {
+        "pulse-psp-eu.chd" => oag_pulse::TITLE,
+        _ => oag_pure::TITLE,
+    };
+    let support = include_str!("../menu-support.txt");
+    let shell = shell::load(path, support, title, None, &mut Vec::new()).expect("the menu");
+    let read = |pages: &pure_results::Source| pages.read(path, title, &shell.strings);
+    let pages = (shell.pure_pages.as_ref()).map(|pages| read(pages).expect("the pages"));
+    Style::of(Some(&shell), pages.as_ref())
+}
 
 /// The picture, row by row, RGB.
 fn picture(map: &mut Minimap) -> Vec<u8> {
@@ -23,17 +37,18 @@ fn picture(map: &mut Minimap) -> Vec<u8> {
 }
 
 fn raced(image: &str, circuit: &str) -> (Field, Minimap) {
-    let image = oag_testdata::image(image).expect("the image");
-    let image = image.to_str().expect("a path");
-    let offer = Offer::parse(&disc_offer::choices(image, None).expect("choices")).expect("offer");
+    let path = oag_testdata::image(image).expect("the image");
+    let path = path.to_str().expect("a path");
+    let style = style(path, image);
+    let offer = Offer::parse(&disc_offer::choices(path, None).expect("choices")).expect("offer");
     let mut pick = offer.first();
     pick.mode = oag_race::Mode::SingleRace.name().into();
     let item = offer.circuits.race.iter().find(|item| item.id == circuit);
     let item = item.unwrap_or_else(|| panic!("{circuit} in {:?}", offer.circuits.race));
     pick.circuit.clone_from(&item.id);
-    let mut field = Field::load(image, &choice(&pick, &offer)).expect("the race");
+    let mut field = Field::load(path, &choice(&pick, &offer)).expect("the race");
     field.race.core.sim.set_autopilot(true);
-    let map = Minimap::new(&field, &item.label).expect("a map");
+    let map = Minimap::new(&field, &item.label, style).expect("a map");
     (field, map)
 }
 
@@ -69,6 +84,10 @@ fn every_craft_is_on_the_line(image: &str, circuit: &str) {
                 "{circuit}: a craft at {x} {y} off the line, tick {tick}"
             );
         }
+    }
+    // A call draws one row at most.
+    for _ in 0..field.race.core.sim.world.ship_count {
+        map.follow(&field);
     }
     let shown = picture(&mut map);
     map.follow(&field);
@@ -106,10 +125,16 @@ fn every_circuit_fits() {
         for item in Offer::parse(&list).expect("offer").circuits.race {
             let (_, mut map) = raced(image, &item.id);
             let shown = picture(&mut map);
-            let lit = |x: usize, y: usize| shown[(y * WIDTH + x) * 3 + 2] > 200;
+            // Both games' `TrackColor` as the screen has it.
+            let lit = |x: usize, y: usize| shown[(y * WIDTH + x) * 3..][..3] == [152, 216, 224];
             let line = (32..200).flat_map(|y| (0..WIDTH).map(move |x| (x, y)));
-            let out = line.filter(|&(x, y)| lit(x, y) && !(10..204).contains(&x));
+            let out = line.filter(|&(x, y)| lit(x, y) && !(10..190).contains(&x));
             assert_eq!(out.count(), 0, "{}: outside its room", item.label);
+            assert!(
+                (32..200).any(|y| (10..190).any(|x| lit(x, y))),
+                "{}: no line",
+                item.label
+            );
             keep(&item.id, shown);
         }
     }
