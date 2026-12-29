@@ -149,9 +149,11 @@ pub(super) fn track_emblems(
     use oag_ui_screens::picker::hd::track::{emblem_src, grid_icon_src, plain_emblem_src};
     // The plain emblems are asked for only by a source with no Fury one at all, so a source
     // with them packs the same sheet and draws the same circuits.
-    let plain_look = !tracks
-        .iter()
-        .any(|track| archives.locate(&emblem_src(&track.location)).is_some());
+    let plain_look = !tracks.iter().any(|track| {
+        archives
+            .resolve_texture(&emblem_src(&track.location))
+            .is_some()
+    });
     let mut out: Vec<String> = tracks
         .iter()
         .flat_map(|track| {
