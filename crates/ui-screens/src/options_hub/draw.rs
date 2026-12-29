@@ -1,6 +1,6 @@
 //! The hub as a draw list, on the disc's 960 by 544 grid.
 
-use oag_title::options_hub::HubSource;
+use oag_title::pause_menu::options_hub::HubSource;
 use oag_ui::frontend::{Align, Draw, Placed, label_under_tile};
 use oag_ui::menu::{Entry, Layers, Menu, Value};
 use oag_ui::screen::argb_to_rgba;

@@ -1,5 +1,5 @@
 //! OPTIONS as a page of tiles with the chosen tile's settings beside them
-//! ([`oag_title::options_hub`], `docs/ui/pause-menu.md`, "2048").
+//! ([`oag_title::pause_menu::options_hub`], `docs/ui/pause-menu.md`, "2048").
 //!
 //! The settings are the menu tree's: a tile's page is the tree's current page and the focused
 //! control its cursor, so this holds only which tile and which of its short pages are up. The
@@ -10,7 +10,7 @@ mod draw;
 mod input;
 mod sheets;
 
-use oag_title::options_hub::OptionsHub;
+use oag_title::pause_menu::options_hub::OptionsHub;
 use oag_ui::language::StringTable;
 use oag_ui::screen::{Screens, argb_to_rgba, parse_argb};
 

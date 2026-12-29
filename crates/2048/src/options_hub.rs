@@ -3,7 +3,7 @@
 //! The disc authors four tiles (CAMERA, AUDIO, CONTROLS, PILOT ASSIST). The other five and the
 //! grid's places are **chosen**: this build has settings the original does not.
 
-use oag_title::options_hub::{
+use oag_title::pause_menu::options_hub::{
     HubSource::{Page, Setting},
     HubTile, OptionsHub,
 };
@@ -11,7 +11,7 @@ use oag_title::options_hub::{
 const fn tile(
     word: Option<&'static str>,
     icon: &'static str,
-    source: oag_title::options_hub::HubSource,
+    source: oag_title::pause_menu::options_hub::HubSource,
 ) -> HubTile {
     HubTile { word, icon, source }
 }

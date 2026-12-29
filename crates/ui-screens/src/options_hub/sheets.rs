@@ -1,7 +1,7 @@
 //! A tile's short pages, built from the menu tree every time they are asked for, so a row the
 //! tree gains, loses or hides changes them by itself.
 
-use oag_title::options_hub::HubSource;
+use oag_title::pause_menu::options_hub::HubSource;
 use oag_ui::menu::{Entry, Menu, Page};
 
 use super::{BASE, Hub};

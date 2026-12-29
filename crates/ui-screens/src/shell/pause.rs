@@ -170,7 +170,7 @@ pub fn pause_textures(
 /// The textures the OPTIONS page of tiles draws: its tiles' icons and what its screens name.
 fn hub_textures(
     archives: &mut oag_assets::Archives,
-    hub: &'static oag_title::options_hub::OptionsHub,
+    hub: &'static oag_title::pause_menu::options_hub::OptionsHub,
     fallback: &[(&str, &str)],
 ) -> Vec<String> {
     let Ok(xml) = hub_text(archives, hub) else {
@@ -316,7 +316,7 @@ pub fn read_pause_screens(
 /// The hub's definition file, expanded.
 fn hub_text(
     archives: &mut oag_assets::Archives,
-    hub: &oag_title::options_hub::OptionsHub,
+    hub: &oag_title::pause_menu::options_hub::OptionsHub,
 ) -> Result<String, String> {
     archives
         .read_name(hub.definition)
