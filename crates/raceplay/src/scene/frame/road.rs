@@ -82,7 +82,14 @@ impl Scene {
                 }
                 oag_title::weapon_pad::WeaponPadGlow::Authored
                 | oag_title::weapon_pad::WeaponPadGlow::ByClass(_) => {
-                    weapon_pads.tint_weapon_pads(queue, seconds, pads_ready, recoloured);
+                    // A disc circuit's sets carry classes too, and keep its own colours.
+                    let marked = race.core.sim.weapon_pad_sets
+                        == Some(oag_title::weapon_pad::WeaponPadSets::AUTHORED);
+                    let class_of = |i: usize| {
+                        let pad = race.core.sim.weapon_pads.get(i).filter(|_| marked);
+                        pad.map_or_else(Default::default, |pad| pad.set.class)
+                    };
+                    weapon_pads.tint_weapon_pads(queue, seconds, pads_ready, class_of, recoloured);
                 }
             }
         }

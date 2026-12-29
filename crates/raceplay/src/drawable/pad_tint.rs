@@ -10,6 +10,9 @@ impl Drawable {
     /// `i`-th [`mesh::Model::node_vertex_ranges`] entry - positional, not by
     /// name, for the reason that field's own doc comment gives.
     ///
+    /// `class_of` is the class whose colour a pad's ready state takes, on a custom circuit that
+    /// marks its pads; [`oag_vex::pads::PadClass::Other`] keeps Pulse's cycle.
+    ///
     /// A no-op on a model with no weapon pads - every track and the sky -
     /// since `ready` is empty there.
     ///
@@ -38,6 +41,7 @@ impl Drawable {
         queue: &dyn oag_gpu::writes::Writes,
         seconds: f32,
         ready: &[bool],
+        class_of: impl Fn(usize) -> oag_vex::pads::PadClass,
         tinted: &mut Vec<mesh::GpuVertex>,
     ) {
         if self.model.vertex_colour_is_light {
@@ -45,9 +49,10 @@ impl Drawable {
         }
         self.recolour_nodes(
             queue,
-            ready.iter().map(|&is_ready| {
+            ready.iter().enumerate().map(|(i, &is_ready)| {
                 if is_ready {
-                    oag_mesh::weapon_pad::ready_colour(seconds)
+                    crate::foreign::art::pads::class_colour(class_of(i), seconds)
+                        .unwrap_or_else(|| oag_mesh::weapon_pad::ready_colour(seconds))
                 } else {
                     oag_mesh::weapon_pad::COOLDOWN_COLOUR
                 }

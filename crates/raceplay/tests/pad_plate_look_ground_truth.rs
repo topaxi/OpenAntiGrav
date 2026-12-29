@@ -116,6 +116,48 @@ fn check_plates_kept(source: &std::path::Path) {
     }
 }
 
+/// Each weapon plate's colour, lowest pad first. The plates stand 30 units apart in height.
+fn weapon_plate_colours(loaded: &race::Loaded, pads: usize) -> Vec<[f32; 3]> {
+    let model = loaded.weapon_pad_model.as_ref().expect("weapon plates");
+    let low = model
+        .vertices
+        .iter()
+        .map(|v| v.position[1])
+        .fold(f32::INFINITY, f32::min);
+    (0..pads)
+        .map(|i| {
+            let height = low + 30.0 * i as f32;
+            let v = model
+                .vertices
+                .iter()
+                .find(|v| (v.position[1] - height).abs() < 1.0)
+                .expect("a plate at each pad");
+            [v.colour[0], v.colour[1], v.colour[2]]
+        })
+        .collect()
+}
+
+/// A classed pad's plain plate is yellow or green; an unclassed one keeps the author's colour.
+fn check_plates_coloured(source: &std::path::Path) {
+    let classes = [PadClass::Offensive, PadClass::Defensive, PadClass::Other];
+    let marked = weapon_plate_colours(&load(source, &plated(&classes)), 3);
+    let plain = weapon_plate_colours(&load(source, &plated(&[PadClass::Other; 3])), 3);
+    let [yellow, green, other] = [marked[0], marked[1], marked[2]];
+    assert!(
+        yellow[0] > 0.9 && yellow[1] > 0.9 && yellow[2] < 0.3,
+        "offensive is yellow: {yellow:?}"
+    );
+    assert!(
+        green[0] < 0.1 && green[1] > 0.9 && green[2] < 0.1,
+        "defensive is green: {green:?}"
+    );
+    assert_eq!(
+        other, plain[2],
+        "an unclassed pad keeps the author's colour"
+    );
+    assert_eq!(plain[0], plain[2], "as every pad of an unmarked file does");
+}
+
 macro_rules! kept {
     ($name:ident, $finder:ident, $path:literal) => {
         #[test]
@@ -125,14 +167,23 @@ macro_rules! kept {
                 return;
             };
             check_plates_kept(&path);
+            check_plates_coloured(&path);
         }
     };
 }
 
-kept!(hd_keeps_the_authors_plates, image, "hdfury-ps3-eu-dec.iso");
 kept!(
-    vita_2048_keeps_the_authors_plates,
+    hd_keeps_and_colours_the_authors_plates,
+    image,
+    "hdfury-ps3-eu-dec.iso"
+);
+kept!(
+    vita_2048_keeps_and_colours_the_authors_plates,
     exact,
     "data/extracted/vita/PCSF00007"
 );
-kept!(omega_keeps_the_authors_plates, exact, "data/extracted/ps4");
+kept!(
+    omega_keeps_and_colours_the_authors_plates,
+    exact,
+    "data/extracted/ps4"
+);

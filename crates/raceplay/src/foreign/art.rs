@@ -32,6 +32,7 @@ pub mod colour;
 pub mod host_export;
 mod host_lookup;
 pub mod motion;
+pub mod pads;
 pub mod suggest;
 pub mod surfaces;
 mod visibility;
@@ -827,6 +828,9 @@ pub fn host_pads(
         })
         .unwrap_or_else(|| default_entry.to_string());
     let mut blob: Option<Option<Vec<u8>>> = None;
+    if let Some(plates) = extras.weapon_pads.as_mut() {
+        pads::colour_plates(plates, weapon);
+    }
     for (kind, volumes) in kinds {
         let authored = art.is_some_and(|a| {
             a.meshes
