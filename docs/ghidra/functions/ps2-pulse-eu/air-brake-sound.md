@@ -26,5 +26,5 @@ build it:
 
 `hud.bnk`'s cue 8 is the PSP's list: the same five commands, volumes, delays and rates.
 
-**Found nearby:** a third constant of the same first letters at `0x001539d0`, unread
-(probably `~AUTOPILOT`, confidence 40).
+**Found nearby:** a third constant of the same first letters at `0x001539d0` is `~AUTOPILOT`'s
+opener ([autopilot-sound-end.md](../psp-pulse-usa/autopilot-sound-end.md#the-calls)).

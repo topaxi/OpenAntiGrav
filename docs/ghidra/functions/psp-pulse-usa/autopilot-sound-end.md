@@ -1,0 +1,63 @@
+# How the Autopilot's sound ends
+
+**Binary:** `UCUS-98712`, Pulse PSP USA, read in Ghidra 2026-12-29; `SCES_547.48`, Pulse PS2 EU,
+disassembled the same day with this project's small decoder. Static, no live run.
+
+**The end is a handle stop, the same call as the [air brake's](air-brake-sound.md#what-stops-it),
+so it plays the release.** `~AUTOPILOT` (cue 0 of `hud.bnk`, the same four commands on PSP EU,
+PSP USA and PS2 EU) is `[key-on blip, key-on loop at 60 ticks, 0x2b, key-on release]`, and the stop
+keys off the voices and runs what is behind the `0x2b`.
+
+## The calls
+
+| What | PSP USA | PS2 EU |
+| --- | --- | --- |
+| Open, `~AUTOPILOT` into the craft entity | `Ship_FireHeldWeapon` (`0x08844ae8`), `entity+0x58`, store at `0x08844c30` | `0x001539d8`, `entity+0xdc` |
+| End, `Autopilot_Update` | `0x08861404` | `0x0016ca50` |
+| Timer at or below 0: flag `0x800` cleared | `0x0886148c` | `0x0016cafc` |
+| Stop of the handle | `jal 0x08991d94` at `0x0886149c` | `jal 0x00254f30` at `0x0016cb0c` |
+| Handle zeroed | `0x088614a8` | `0x0016cb14` |
+
+Confidence **90** for both. The PSP's only writers of `entity+0x58` as a handle are the craft's
+constructor, the opener and `Autopilot_Update`. The PS2's other endings were not searched.
+
+The PS2's names are packed into register constants: the halfwords of the one built at
+`0x001539b0..d0` spell `~AUTOPILOT`, and `0x0016caa0..c8` spells `disengaging`, which is what
+identifies `0x0016ca50` as its `Autopilot_Update`.
+
+## Each ending
+
+`Weapons_DispatchFire` calls `Autopilot_Update` for every craft whose flag `0x800` is set, with no
+test of the craft's or the race's state in single player.
+
+| Ending | Original (PSP) | Confidence | Ours, Pulse |
+| --- | --- | --- | --- |
+| Time runs out | handle stop: release | 90 | release |
+| Player absorbs it (the only cancel, [autopilot.md](autopilot.md#absorb-cancels-it-fire-does-not-and-no-corner-holds-it-2026-10-26-autopilot-re)) | the timer is set to 0, so the next update: release | 90 | release |
+| The craft is wrecked | `Ship_SetState` (`0x088443d0`) and the destructor stop other handles only; the timer runs on and releases at its end | 70, static | the same (code read): the timer counts on for a wrecked craft and releases at its end |
+| The craft finishes | the timer keeps running (108 finished expiries live, [autopilot.md](autopilot.md)), release at its end | 80 | release, while the race is drawn |
+| Pause | the sequencer stops and keys nothing off ([pause-menu.md](../../../ui/pause-menu.md)); whether the held loop is heard is unread | unread | the loop is silenced with no release and opens again on resume |
+| End screens | unread | unread | stopped with no release |
+| Race torn down or left | unread (`0x0893a000` to `0x0893bfff` also calls the stop, not traced) | unread | stopped with no release |
+
+`FUN_088629f8`, the race record's reset, clears the flag without touching the handle. It is a
+race start, not an ending.
+
+## Pure
+
+`UCUS-98612`: `Autopilot_Update` (`0x0884c794`, timer `+0x15c`, handle `entity+0xdc`) calls
+`FUN_08835ea0`, which reaches `FUN_0883c3d8`: find the `0x2b`, run the commands behind it. So
+Pure's original plays a release too (confidence 80). Ours does not: Pure's command lists are not
+run here because its sequencer's tick is unmeasured, so Pure keeps one flat pick and no release.
+
+## What ours does
+
+`oag_sound::sfx` runs Pulse's `~AUTOPILOT` list as it plays (`Cue::plays_tail_on_psp`), and
+`drive_autopilot` releases it when the Autopilot's level falls. The release is the third waveform
+(the fourth command), 12,416 bytes of ADPCM. The flat load already decodes every waveform of the
+cue and shares the samples, so it adds no sample memory.
+
+The rejoin hand-back flies on the same timer, so its end plays the release as well.
+
+Pinned by `crates/raceplay/tests/air_brake_sound_ground_truth.rs` on Pulse PSP EU, PSP USA and
+PS2 EU.

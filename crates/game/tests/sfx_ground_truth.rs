@@ -1124,11 +1124,13 @@ fn a_loaded_race_reports_what_its_banks_did() {
     // Pulse also loads the start-of-race voice from the mode's own speech bank,
     // one line for `ready` and one for `go`, and one line per lap announcer
     // voice (loaded for `PERFECT_LAP`, "not played" for Pulse's `NEW_LAP_REC`), and one
-    // per destroyed-craft blast (`EXPLSMALL`, `EXPLBIG` and the player's two `_PC` names).
+    // per destroyed-craft blast (`EXPLSMALL`, `EXPLBIG` and the player's two `_PC` names), and
+    // one for the air brake, which is no entry of `Cue::ALL`.
     let blasts = 4;
+    let air_brake = 1;
     assert_eq!(
         sfx.len(),
-        Cue::ALL.len() + Cue::COUNTDOWN.len() + Cue::LAP_VOICES.len() + blasts,
+        Cue::ALL.len() + Cue::COUNTDOWN.len() + Cue::LAP_VOICES.len() + blasts + air_brake,
         "the load report is incomplete"
     );
     assert!(!loaded.view.sounds.is_empty(), "a real disc loaded no cues");

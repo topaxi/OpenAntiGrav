@@ -435,7 +435,8 @@ impl Held {
 
     /// `~AUTOPILOT`: opened when the player's Autopilot starts running and
     /// released when it ends, which plays the list's tail. HD fires it unplaced
-    /// (`Sound_PlayBankCue`) and stops it in `Autopilot_Update`. See
+    /// (`Sound_PlayBankCue`) and stops it in `Autopilot_Update`; so does Pulse
+    /// (`docs/ghidra/functions/psp-pulse-usa/autopilot-sound-end.md`). See
     /// [`Cue::Autopilot`].
     pub fn drive_autopilot(
         &mut self,

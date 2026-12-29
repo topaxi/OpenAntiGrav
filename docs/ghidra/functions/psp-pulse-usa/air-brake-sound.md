@@ -90,8 +90,8 @@ Confidence **85**.
 - **Without**: only the key-off.
 
 So `0x2b` is the end marker of the running list **and** the start of its release. HD's stop
-(`0x00626350`) works the same way. `~AUTOPILOT` has the same shape, so its fourth waveform is its
-release sound too; this project does not play that one on Pulse yet.
+(`0x00626350`) works the same way. `~AUTOPILOT` has the same shape, so the waveform of its fourth
+command is its release sound too ([autopilot-sound-end.md](autopilot-sound-end.md)).
 
 ## What ours does
 
