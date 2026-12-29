@@ -1,8 +1,8 @@
 # The held air brake and Autopilot sounds at a pause, an end screen and on leaving
 
 **Binary:** `pure-psp-usa` `BOOT.BIN`, image base `0x08804000`. Run 2026-12-29: PPSSPP, software
-renderer, audio written to a file by SDL's disk driver, the game's own music volume at 0, one
-boot, single race on Vineta K with Feisar. Sound is judged on the dumped waveform (rms) and on the
+renderer, audio written to a file by SDL's disk driver, the game's own music volume at 0, single
+races on Vineta K with Feisar, two boots. Sound is judged on the dumped waveform (rms) and on the
 live handler table.
 
 ## Method
@@ -25,12 +25,14 @@ values at `+0x50` and `+0x54`, read on a breakpoint in the player input update `
 | Restart, brake held | both handles dead, not through `FUN_08835ea0` (seen once) | 80 | stopped with the race's sound |
 | Finish, brake held over the line | both handles live on the end screen for as long as the buttons are down (18 s of race timer); letting go stops them from the input update (`ra 0x0892326c`) | 85 | the same: the pads are noted under the panels; where our world stands still under the end screens it is let go with its release (chosen) |
 | Finish, brake pressed afterwards | brake values reach 100, both handles stay 0: nothing opens | 85 | no new press once finished |
-| Finish, Autopilot running | the handle lives on the end screen and the timer runs (771 to 747 s); at expiry `Autopilot_Update` stops it (`ra 0x0884c828`) and the entry goes to its release (flags `0x04`) | 85 | follows the timer while the world runs on, then releases; where our world stands still under the end screens it is released at once (chosen) |
+| Finish, Autopilot running | the handle lives on the end screen and the timer runs (771 to 747 s); with the timer then written down to 6 s, at expiry `Autopilot_Update` stops it (`ra 0x0884c828`) and the entry goes to its release (flags `0x04`) | 85 | follows the timer while the world runs on, then releases; where our world stands still under the end screens it is released at once (chosen) |
 | Restart, Autopilot running and brakes held | all three handles dead, no `FUN_08835ea0` call on the Autopilot's: no release | 80 | stopped with the race's sound, no release |
 | Quit, Autopilot running and brakes held | the same | 80 | the same |
 
-The finish, restart and quit rows come from a second boot the same day, each ending run once, and
-were judged on the handler table, not on the waveform.
+The pause rows come from the first boot, the finish, restart and quit rows from the second. Finish
+and quit ran once each, restart twice with the handles dead both times; the breakpoint that shows no
+`FUN_08835ea0` call was in place before the press only on the second restart. These rows were judged
+on the handler table, not on the waveform.
 
 ## The finish, from the code
 
