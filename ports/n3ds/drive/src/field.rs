@@ -9,6 +9,7 @@ use oag_gameplay::{InputSnapshot, PlayerInputs};
 use oag_mesh::craft_shadow::{Cast, HullShape, Placement};
 use oag_raceplay::craft_light::HullRig;
 use oag_raceplay::craft_shadow::CastScratch;
+use oag_raceplay::intro_camera::IntroCue;
 use oag_raceplay::tournament::Progress;
 use oag_raceplay::{Options, Race, SlotWorn, ViewSetup, hull_entry};
 use oag_vex::shadow_occluder::{Occluder, OutlineScratch};
@@ -316,6 +317,20 @@ pub struct Field {
     /// Whether the flight over the grid plays before the start: a player's race, or a test
     /// that asks for it. A test run on the autopilot starts on the grid.
     pub flyby: bool,
+    /// Whether the flight has asked for its voice-over and not stopped it since.
+    voice_wanted: bool,
+    /// The flight's other sound calls, for [`crate::sound::Sound::tick`].
+    #[cfg(feature = "sound")]
+    pub(crate) intro_effects: Vec<IntroCue>,
+}
+
+/// The circuit's voice-over, while the flight that speaks it is still to be flown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FlightVoice<'a> {
+    /// The disc entry of the clip.
+    pub entry: &'a str,
+    /// Whether it is to be heard now; before and after it waits at its beginning, ready.
+    pub wanted: bool,
 }
 
 impl Field {
@@ -459,6 +474,9 @@ impl Field {
             give: None,
             armed: Vec::new(),
             flyby: false,
+            voice_wanted: false,
+            #[cfg(feature = "sound")]
+            intro_effects: Vec::new(),
         })
     }
 
@@ -814,6 +832,34 @@ impl Field {
         self.tick(InputSnapshot::EMPTY);
     }
 
+    /// The flight's voice-over (`docs/architecture/console-targets.md`, "The voice over the
+    /// flight"), `None` once the flight is over, or where the race has none.
+    #[must_use]
+    pub fn flight_voice(&self) -> Option<FlightVoice<'_>> {
+        if !self.flyby || !self.race.intro_to_play() {
+            return None;
+        }
+        Some(FlightVoice {
+            entry: self.race.intro_voice_entry()?,
+            wanted: self.voice_wanted,
+        })
+    }
+
+    /// Takes the flight's sound calls of the tick just flown, the voice's two into
+    /// [`Self::flight_voice`].
+    fn hear_flight(&mut self) {
+        for cue in self.race.take_intro_cues() {
+            match cue {
+                IntroCue::Start(_) => self.voice_wanted = true,
+                IntroCue::Stop => self.voice_wanted = false,
+                #[cfg(feature = "sound")]
+                other => self.intro_effects.push(other),
+                #[cfg(not(feature = "sound"))]
+                IntroCue::SilenceEffects | IntroCue::FadeInEffects { .. } => {}
+            }
+        }
+    }
+
     /// How much of the track panel over the flight this tick shows, `None` for nothing.
     #[must_use]
     pub fn panel_shown(&self) -> Option<crate::panel::Shown> {
@@ -837,6 +883,7 @@ impl Field {
         if self.flyby && self.race.intro_to_play() {
             self.race.begin_intro();
             self.race.tick_intro(&inputs);
+            self.hear_flight();
             return;
         }
         if let Some(weapon) = self.give {

@@ -198,6 +198,9 @@ impl Audio {
         if self.music_racing {
             self.hold_music(true);
         }
+        if let Some(music) = &self.music {
+            music.speak(None);
+        }
         if let Some(sound) = &mut self.sound {
             sound.stop();
         }
@@ -259,7 +262,8 @@ impl Audio {
     }
 
     /// The menu's song behind the menu; the soundtrack's in a race, held through a pause and
-    /// until GO where the title's original waits for it.
+    /// until GO where the title's original waits for it. Ahead of it, the flight's voice-over,
+    /// which a pause alone holds once it is to be heard.
     fn follow_music(&mut self, paused: bool, menu: bool, race: Option<&Session>) {
         let Some(music) = &self.music else {
             return;
@@ -270,6 +274,15 @@ impl Audio {
             (false, false) => Want::Race,
         };
         music.want(want);
+        let voice = race
+            .filter(|_| want == Want::Race)
+            .and_then(|session| session.field.flight_voice());
+        music.speak(
+            voice
+                .map(|voice| n3ds_drive::music::voice(voice.entry))
+                .as_deref(),
+        );
+        let singing = voice.is_some_and(|voice| voice.wanted) && music.speaking();
         self.music_racing = want == Want::Race;
         let early = race.is_some_and(|session| {
             let tick = session.field.race.core.sim.world.tick;
@@ -280,7 +293,8 @@ impl Audio {
                 .is_some_and(oag_title::Music::song_waits_for_go);
             waits && tick < oag_raceplay::countdown::GO_TICK
         });
-        self.hold_music(want == Want::Race && (paused || early));
+        let held = n3ds_drive::music::held(paused, early, voice.is_some(), singing);
+        self.hold_music(want == Want::Race && held);
     }
 
     /// The sound of the race under way, in one line.

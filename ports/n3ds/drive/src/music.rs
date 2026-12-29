@@ -22,6 +22,15 @@ pub fn track(index: usize) -> String {
     format!("music/{:02}.adp", index + 1)
 }
 
+/// The voice-over of the flight over the grid whose disc entry is `entry`, under the
+/// converted folder.
+#[must_use]
+pub fn voice(entry: &str) -> String {
+    let name = entry.rsplit(['\\', '/']).next().unwrap_or(entry);
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    format!("voice/{stem}.adp")
+}
+
 /// Bytes of a place a file may be entered at.
 const ENTRY: u64 = (ENTRY_BLOCKS * BLOCK_LEN * 2) as u64;
 /// Bytes of one read.
@@ -41,6 +50,15 @@ pub enum Want {
     Race,
 }
 
+/// Whether a race's stream is held. The voice-over is held by a pause alone, and only once it
+/// is to be heard (`heard`: asked for and in the stream). Everything else of a race's waits
+/// for a pause to end, for GO where the title's original does (`early`), and for the flight's
+/// voice-over to be over (`flying`).
+#[must_use]
+pub fn held(paused: bool, early: bool, flying: bool, heard: bool) -> bool {
+    paused || (!heard && (early || flying))
+}
+
 /// The songs of one converted folder, one at a time, into a [`MusicStream`].
 #[derive(Debug)]
 pub struct Jukebox {
@@ -48,12 +66,15 @@ pub struct Jukebox {
     stream: MusicStream,
     tracks: usize,
     want: Want,
+    /// The flight's voice-over, ahead of a race's song: its file, read once and never the
+    /// soundtrack's place.
+    voice: Option<String>,
     /// The soundtrack's song a race is on.
     track: usize,
     playlist: Playlist,
     /// Whether a race has chosen its first song.
     started: bool,
-    /// Where the next read of the song starts.
+    /// Where the next read starts, of the song or of the voice-over.
     at: u64,
     /// Where the race's song stood when the front end took over.
     place: u64,
@@ -74,6 +95,7 @@ impl Jukebox {
             stream,
             tracks,
             want: Want::Off,
+            voice: None,
             track: 0,
             playlist: Playlist::new(MusicOrder::default(), 0),
             started: false,
@@ -113,23 +135,56 @@ impl Jukebox {
         self.track
     }
 
+    /// Has the voice-over `name` (see [`voice`]) come ahead of a race's song, from its
+    /// beginning, or none. The stream then holds the voice until it ends and nothing after
+    /// it. A clip the folder lacks is no voice.
+    pub fn speak(&mut self, name: Option<&str>) {
+        let name = name.filter(|name| self.folder.join(name).is_file());
+        if self.voice.as_deref() == name {
+            return;
+        }
+        // Behind a menu nothing of the stream is the race's: the name alone is kept.
+        if self.want != Want::Race {
+            self.voice = name.map(str::to_owned);
+            return;
+        }
+        self.keep_place();
+        self.voice = name.map(str::to_owned);
+        self.at = if self.voice.is_some() { 0 } else { self.place };
+        self.file = None;
+        self.failed = 0;
+        self.stream.clear();
+    }
+
+    /// Whether the stream is the voice-over's.
+    #[must_use]
+    pub fn speaking(&self) -> bool {
+        self.want == Want::Race && self.voice.is_some()
+    }
+
+    /// Keeps the race song's place, where the stream is its.
+    fn keep_place(&mut self) {
+        if self.want == Want::Race && self.voice.is_none() {
+            // What waits was read and not heard.
+            let heard = self.at.saturating_sub(self.stream.queued() as u64);
+            self.place = heard - heard % ENTRY;
+        }
+    }
+
     /// Turns to what `want` says, dropping what was waiting. A race's song keeps its place.
     pub fn want(&mut self, want: Want) {
         if want == self.want {
             return;
         }
-        if self.want == Want::Race {
-            // What waits was read and not heard.
-            let heard = self.at.saturating_sub(self.stream.queued() as u64);
-            self.place = heard - heard % ENTRY;
-        }
+        self.keep_place();
         self.want = want;
         if want == Want::Race && !self.started && self.tracks > 0 {
             self.started = true;
             self.track = self.playlist.first().resolve(self.tracks, false);
             self.playlist.landed(self.track);
         }
-        self.at = if want == Want::Race { self.place } else { 0 };
+        let song = want == Want::Race && self.voice.is_none();
+        self.at = if song { self.place } else { 0 };
         self.file = None;
         self.failed = 0;
         self.stream.clear();
@@ -137,16 +192,23 @@ impl Jukebox {
 
     /// Reads one chunk ahead, where there is room for it.
     pub fn pump(&mut self) {
-        let name = match self.want {
-            Want::Menu if self.has_menu() => MENU.to_string(),
-            Want::Race if self.tracks > 0 => track(self.track),
-            _ => return,
+        let voice = self.voice.clone().filter(|_| self.want == Want::Race);
+        let speaking = voice.is_some();
+        let name = match voice {
+            Some(name) => name,
+            None => match self.want {
+                Want::Menu if self.has_menu() => MENU.to_string(),
+                Want::Race if self.tracks > 0 => track(self.track),
+                _ => return,
+            },
         };
         if self.failed >= TRIES || self.stream.queued() >= AHEAD {
             return;
         }
         let mut chunk = [0; CHUNK];
         match self.read(&name, &mut chunk) {
+            // A voice-over that has ended says nothing until the flight drops it.
+            Ok(0) if speaking => {}
             Ok(0) => self.end(),
             Ok(read) => {
                 self.failed = 0;
@@ -255,7 +317,11 @@ mod tests {
         for round in heard.chunks(jukebox.tracks()) {
             let mut round = round.to_vec();
             round.sort_unstable();
-            assert_eq!(round, (0..jukebox.tracks()).collect::<Vec<_>>(), "{heard:?}");
+            assert_eq!(
+                round,
+                (0..jukebox.tracks()).collect::<Vec<_>>(),
+                "{heard:?}"
+            );
         }
         let in_order: Vec<usize> = (0..heard.len()).map(|n| n % jukebox.tracks()).collect();
         assert_ne!(heard, in_order);
@@ -279,6 +345,37 @@ mod tests {
         jukebox.want(Want::Race);
         let heard = (3 * CHUNK - CHUNK / 2) as u64;
         assert_eq!(jukebox.at, heard - heard % ENTRY);
+    }
+
+    #[test]
+    fn a_voice_over_is_read_once_and_leaves_the_song_where_it_was() {
+        let scratch = oag_testdata::scratch::dir("jukebox-voice");
+        folder(scratch.path(), 1, 100, 100);
+        std::fs::create_dir_all(scratch.path().join("voice")).unwrap();
+        let clip = voice(r"Data\Sound\PreRaceDialogue\16_Track.at3");
+        assert_eq!(clip, "voice/16_Track.adp");
+        std::fs::write(scratch.path().join(&clip), vec![0; ENTRY as usize]).unwrap();
+        let mut jukebox = Jukebox::new(scratch.path().to_path_buf(), MusicStream::default());
+        jukebox.want(Want::Race);
+        for _ in 0..3 {
+            jukebox.pump();
+        }
+        jukebox.stream.clear();
+        jukebox.stream.push(&vec![0; CHUNK]);
+        jukebox.speak(Some(&clip));
+        assert!(jukebox.speaking());
+        assert_eq!(jukebox.stream.queued(), 0, "the song read ahead is dropped");
+        assert_eq!(taken(&mut jukebox), ENTRY as usize);
+        for _ in 0..3 {
+            assert_eq!(taken(&mut jukebox), 0, "the voice is over");
+        }
+        assert_eq!(jukebox.track(), 0, "no next song");
+        jukebox.speak(None);
+        assert!(!jukebox.speaking());
+        let heard = (3 * CHUNK - CHUNK) as u64;
+        assert_eq!(jukebox.at, heard - heard % ENTRY);
+        jukebox.speak(Some("voice/1_Track.adp"));
+        assert!(!jukebox.speaking(), "the folder lacks it");
     }
 
     #[test]

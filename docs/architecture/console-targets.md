@@ -124,14 +124,25 @@ camera's own section (`Race::off_craft_section`), not by the craft's. Each conso
 static's two strips itself; the node, its offsets and its noise are the camera's.
 
 Not shared with the consoles: the flights a transit seat or the demo camera flies, the lift a
-Quake wave gives the camera, the d-pad on the race-end photo screen and the flight's
-voice-over.
+Quake wave gives the camera and the d-pad on the race-end photo screen.
 
 The PSP draws the flaps of the ISO's hulls only. The converted-folder race behind the `quick.txt`
 measuring words, which a player's card has no files for, keeps them shut.
 
 PSP cost, PPSSPP, three eight-craft races (07, 03, 16): the mean work per picture of each is
 within 0.02 ms of the build before, and state hashes at tick 1800 are unchanged.
+
+## The voice over the flight
+
+A console hears Pulse's voice-over of the flight from the cue the desktop starts it with
+(`IntroCue::Start` and `Stop`, taken by the field), and the music thread streams it as one more
+song, played once ahead of the race's (`Data\Sound\PreRaceDialogue\<n>_Track.at3`, mono
+ATRAC3+). The PSP reads the clip from the ISO; the 3DS packer writes all 32 to `voice/*.adp`,
+18.4 MiB together (16_Track 644 KiB), and a folder without them is silent.
+
+A pause holds it, a skip and the flight's end drop it, and the race's song waits for GO from its
+own start. Music volume 0 silences it, as on the desktop, where the voice is on the music bus
+(`play_pre_race_voice` in `crates/sound/src/pre_race_voice.rs`). Sound effects and speech volumes do not touch it.
 
 ## Collision that moves
 
