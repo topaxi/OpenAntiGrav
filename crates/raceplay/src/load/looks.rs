@@ -125,7 +125,7 @@ pub(super) fn documents(
 /// ([`oag_title::RaceDefaults::eliminator_skin`]), for each team that declares it. Empty outside
 /// Eliminator and for a title that forces none. A team that declares no such skin is absent, so
 /// it races the plain paint and the report says how many were found.
-pub(super) fn forced(
+pub(super) fn mode_skins(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
     mode: Mode,
@@ -148,7 +148,21 @@ pub(super) fn forced(
     out
 }
 
-/// [`forced`]'s half that needs no archive.
+/// [`mode_skins`] of each of `modes`, for a converter that packs every paint a folder's modes
+/// force.
+pub fn offered_skins(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    modes: &[Mode],
+    report: &mut Vec<String>,
+) -> Vec<(String, String)> {
+    modes
+        .iter()
+        .flat_map(|&mode| mode_skins(archives, title, mode, report))
+        .collect()
+}
+
+/// [`mode_skins`]'s half that needs no archive.
 fn forced_skins(teams: &[crate::catalogue::Team], name: &str) -> Vec<(String, String)> {
     teams
         .iter()

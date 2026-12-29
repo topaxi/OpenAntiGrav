@@ -1050,7 +1050,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     let said = &mut unsaid;
     #[cfg(not(feature = "view"))]
     let said = &mut report;
-    let forced = looks::forced(craft_archives, craft_title, options.mode, said);
+    let forced = looks::mode_skins(craft_archives, craft_title, options.mode, said);
     let hulls = looks::hulls(
         craft_title,
         &slot_teams,

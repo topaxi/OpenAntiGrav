@@ -69,7 +69,7 @@ pub(crate) mod sim;
 mod sun_flare;
 pub use sim::{ModsDiffer, PadsArmed, SimLoad, load_sim};
 mod looks;
-pub use looks::{SlotWorn, hull_entry, mode_forces_skin};
+pub use looks::{SlotWorn, hull_entry, mode_forces_skin, offered_skins};
 mod opponent_paint;
 #[cfg(feature = "view")]
 mod skin;
