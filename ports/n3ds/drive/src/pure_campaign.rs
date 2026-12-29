@@ -6,6 +6,7 @@
 //! Only the row's own art is held, and it is read when the cursor has rested on the row for
 //! [`ART_REST`] frames: a console reads its disc on the thread that draws.
 
+use crate::track_select::{Card, cards_below};
 use oag_assets::Archives;
 use oag_core::buttons::Input;
 use oag_hud::sprite::Sheet;
@@ -70,10 +71,10 @@ pub struct Campaign {
     globals: Vec<(String, String)>,
     /// The menu's sheet, which the frame and the footer are cut from.
     base: Sheet,
-    /// `base` with the shown art's textures.
-    sheet: Sheet,
-    /// Moves with every change of `sheet`, which a port then uploads again.
-    revision: u32,
+    /// The stills of the art last read, each a texture of its own in rows below `base`.
+    cards: Vec<(String, Card)>,
+    /// Moves with every change of `cards`, which a port then uploads.
+    art_revision: u32,
     ticker: Option<TickerLayout>,
     fills: Fills,
     /// The screen and row under the cursor.
@@ -127,9 +128,9 @@ impl Campaign {
             records,
             archives,
             globals: layout.globals.clone(),
-            sheet: base.clone(),
             base,
-            revision: 0,
+            cards: Vec::new(),
+            art_revision: 0,
             ticker,
             fills,
             at: None,
@@ -185,10 +186,8 @@ impl Campaign {
         self.rested = 0;
         self.read = false;
         self.typed = 0.0;
-        if self.art.take().is_some() {
-            self.sheet = self.base.clone();
-            self.revision += 1;
-        }
+        // The old stills stay where they are, undrawn: a step uploads nothing.
+        self.art = None;
     }
 
     /// One frame's presses, where Circle is the button that leaves: a port exchanges the
@@ -245,8 +244,8 @@ impl Campaign {
         }
         self.at = None;
         self.art = None;
-        self.sheet = self.base.clone();
-        self.revision += 1;
+        self.cards.clear();
+        self.art_revision += 1;
         read
     }
 
@@ -288,8 +287,8 @@ impl Campaign {
                 {
                     self.fills.apply(track, &mut art.show);
                 }
-                self.sheet = self.base.extended_replaced(&art.stills, &mut self.report);
-                self.revision += 1;
+                self.cards = cards_below(art.stills, self.base.height, &mut self.report);
+                self.art_revision += 1;
                 self.art = Some(art.show);
                 self.since = 0.0;
             }
@@ -297,13 +296,19 @@ impl Campaign {
         }
     }
 
-    /// The textures the page is drawn from, and a number that moves when they change.
+    /// The textures the page's frame and footer are drawn from.
     #[must_use]
-    pub fn sheet(&self) -> (&Sheet, u32) {
-        (&self.sheet, self.revision)
+    pub fn sheet(&self) -> &Sheet {
+        &self.base
     }
 
-    /// The page as it stands. `placed` finds a picture on [`Self::sheet`]; `rows` is the rows'
+    /// The row art's stills, and a number that moves when they are others.
+    #[must_use]
+    pub fn art(&self) -> (&[(String, Card)], u32) {
+        (&self.cards, self.art_revision)
+    }
+
+    /// The page as it stands. `placed` finds a picture on [`Self::art`] or [`Self::sheet`]; `rows` is the rows'
     /// face and `small` the description's, where it has one.
     #[must_use]
     pub fn draw(&self, look: &Look<'_>, placed: &dyn Fn(&str) -> Option<Placed>) -> Vec<Draw> {

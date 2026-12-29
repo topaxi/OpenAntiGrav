@@ -82,6 +82,7 @@ mod panel;
 mod picks;
 mod racebox;
 mod records;
+mod reveal;
 mod saver;
 mod scene;
 mod session;
@@ -678,6 +679,7 @@ fn run(
     let test_records = ROMFS.given("testrecords");
     let (mut keeper, kept_lines) = records::Keeper::open(testing, test_records);
     report.extend(kept_lines);
+    let mut unlocks = reveal::Reveal::new(keeper.store());
     saver::begin(offer.title());
     // A test build made with an `unlockall` file locks nothing, as `--unlock-all` does.
     oag_raceplay::campaign::unlock::set_unlock_all(ROMFS.given("unlockall"));
@@ -999,6 +1001,16 @@ fn run(
             _ => false,
         };
         if warned || asking {
+        } else if unlocks.up() {
+            // Ahead of the menu: the START that turns a page must not end the program.
+            menu_nav.feed(
+                TICK_SECONDS,
+                menu_held(hid.keys_held(), leaves),
+                &mut menu_input,
+            );
+            let start = down.contains(KeyPad::START);
+            unlocks.press(&mut menu_input, start, &mut screen, &mut menu_pages);
+            touched = at;
         } else if let Some(screens) = &mut campaign {
             if down.contains(KeyPad::START) {
                 if let Some(screens) = campaign.take() {
@@ -1494,9 +1506,10 @@ fn run(
             left_in_flight = race
                 .as_ref()
                 .is_some_and(|race| race.session.field.race.intro_to_play());
-            if let Some(Loaded { session, .. }) = &mut race {
+            let flown = race.as_mut().map(|Loaded { session, .. }| {
                 keeper.file(&mut session.field);
-            }
+                session.choice.class.clone()
+            });
             if !keeps_race {
                 board = None;
                 loaded::release(&mut screen, &mut race);
@@ -1532,6 +1545,13 @@ fn run(
                     Ok((screens, _)) => campaign = Some(screens),
                     Err(error) => link.line(&error),
                 }
+            }
+            if let Some(class) = flown
+                && let Some(line) =
+                    unlocks.returned(disc.as_ref(), keeper.store(), &class, &mut menu_pages)
+            {
+                link.line(&line);
+                link.save();
             }
         }
         let started = start.is_some();
@@ -1718,6 +1738,7 @@ fn run(
             let before = now();
             let mut listed = match (&campaign, &mut menu, &mut disc) {
                 (_, _, Some(shell)) if warning.is_some() => warning_page(warning.as_ref(), shell),
+                (_, _, Some(shell)) if unlocks.up() => unlocks.list(shell),
                 (Some(screens), _, Some(shell)) => screens.list(shell),
                 (None, Some(shown_menu), Some(shell)) => match &racebox {
                     Some(pages_up) => pages_up.list(shell),
@@ -1834,6 +1855,8 @@ fn run(
         let mut results_listed = false;
         if let (Some(up), Some(shell)) = (&warning, &disc) {
             listed = warning_page(Some(up), shell);
+        } else if let (true, Some(shell)) = (unlocks.up(), &disc) {
+            listed = unlocks.list(shell);
         } else if learning {
             listed = disc.as_ref().and_then(menu_gpu::learning_page);
         } else if let (Some(screens), Some(shell)) = (&campaign, &mut disc) {

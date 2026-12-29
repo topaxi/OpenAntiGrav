@@ -30,6 +30,7 @@ pub mod pause;
 pub mod plans;
 pub mod pure_campaign;
 pub mod pure_results;
+pub mod pure_reveal;
 pub mod records;
 pub mod replay;
 pub mod report;

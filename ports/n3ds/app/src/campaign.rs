@@ -109,7 +109,8 @@ impl Screens {
         }
         let faces =
             [shell::ROWS, shell::BODY, shell::TITLE].map(|slot| shell.atlases[slot].as_ref());
-        let (sheet, revision) = campaign.sheet();
+        let sheet = campaign.sheet();
+        let revision = campaign.art().1;
         let own = Pages::of(sheet, faces, 2).ok_or("out of memory for the campaign's screens")?;
         let placed = sheet.entries().to_vec();
         let menu_pages = pages.replace(own);
@@ -218,30 +219,31 @@ impl Screens {
         Ok(lines)
     }
 
-    /// Takes a newer campaign sheet, the art of another row on it. The last picture may still
-    /// read the old textures, so the GPU is waited for first.
-    fn upload(
-        &mut self,
-        host: &Host<'_>,
-        screen: &mut gpu::Gpu,
-        pages: &mut Option<Pages>,
-    ) -> Vec<String> {
-        let (sheet, revision) = self.campaign.sheet();
+    /// Takes newer row art: its stills alone are uploaded. The last picture may still read
+    /// the old textures, so the GPU is waited for first.
+    fn upload(&mut self, screen: &mut gpu::Gpu, pages: &mut Option<Pages>) -> Vec<String> {
+        let (art, revision) = self.campaign.art();
         if revision == self.revision {
             return Vec::new();
         }
         self.revision = revision;
-        let faces =
-            [shell::ROWS, shell::BODY, shell::TITLE].map(|slot| host.shell.atlases[slot].as_ref());
         screen.settle();
-        match Pages::of(sheet, faces, 2) {
-            Some(own) => {
-                self.placed = sheet.entries().to_vec();
-                *pages = Some(own);
-                Vec::new()
-            }
-            None => vec!["out of memory for the campaign's art".to_string()],
+        let on_sheet = self.campaign.sheet().entries();
+        self.placed = art
+            .iter()
+            .map(|(src, card)| (src.clone(), card.placed))
+            .chain(on_sheet.iter().cloned())
+            .collect();
+        let cards: Vec<_> = art
+            .iter()
+            .map(|(_, card)| (card.placed.y, &card.texture))
+            .collect();
+        if let Some(pages) = pages
+            && !pages.set_cards(&cards)
+        {
+            return vec!["out of memory for the campaign's art".to_string()];
         }
+        Vec::new()
     }
 
     /// Takes the campaign's new art, or reads the selected team's ship when the selection has
@@ -253,7 +255,7 @@ impl Screens {
         pages: &mut Option<Pages>,
     ) -> Vec<String> {
         let Some(team) = &mut self.team else {
-            return self.upload(host, screen, pages);
+            return self.upload(screen, pages);
         };
         let Some(archives) = &mut team.archives else {
             return Vec::new();
