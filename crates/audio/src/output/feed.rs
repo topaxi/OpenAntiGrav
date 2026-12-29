@@ -104,13 +104,14 @@ impl Pace {
     /// A callback of `frames` arrived at `now`. Returns the microseconds over,
     /// if it came late.
     ///
-    /// The time allowed is the playing time of the **previous** buffer, or of
-    /// one `burst` if that is longer (0 where the device names none): a device
-    /// may hand one period over in pieces of any size (`docs/tools/android.md`,
-    /// "Sound on a phone"). Half a period of slack, not a whole one: at
-    /// `owed * 2` a callback a full period late, one PipeWire xrun and exactly
-    /// the fault that sounds like a skip, counts as nothing. Half a period is
-    /// still clear of ordinary jitter.
+    /// The time allowed is one and a half times the playing time of the
+    /// **previous** buffer, and where the device names a `burst` (0 where it
+    /// does not) never less than two of those: a device may hand one period
+    /// over in pieces of any size, on a mixer that ticks at another period
+    /// (`docs/tools/android.md`, "Sound on a phone"). Half a period of slack,
+    /// not a whole one: at `owed * 2` a callback a full period late, one
+    /// PipeWire xrun and exactly the fault that sounds like a skip, counts as
+    /// nothing. Half a period is still clear of ordinary jitter.
     pub(super) fn tick(
         &mut self,
         now: Instant,
@@ -119,10 +120,12 @@ impl Pace {
         sample_rate: u32,
     ) -> Option<u64> {
         let (at, before) = self.previous.replace((now, frames))?;
-        let owed =
-            Duration::from_secs_f64(before.max(burst) as f64 / f64::from(sample_rate.max(1)));
+        let playing =
+            |frames: usize| Duration::from_secs_f64(frames as f64 / f64::from(sample_rate.max(1)));
+        let owed = playing(before.max(burst));
+        let allowed = (playing(before) * 3 / 2).max(playing(burst) * 2);
         let elapsed = now.saturating_duration_since(at);
-        (elapsed > owed * 3 / 2).then(|| (elapsed - owed).as_micros() as u64)
+        (elapsed > allowed).then(|| (elapsed - owed).as_micros() as u64)
     }
 }
 

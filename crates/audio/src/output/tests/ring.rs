@@ -207,6 +207,9 @@ fn late_calls(burst: usize, calls: impl IntoIterator<Item = (usize, f64)>) -> us
 #[test]
 fn a_period_split_into_pieces_is_not_late_and_a_stall_is() {
     assert_eq!(late_calls(1_282, [(1_282, 0.0)].into_iter().chain(S21)), 0);
+    // Two 20 ms ticks of the device's mixer between two pieces.
+    let beat = S21.into_iter().chain([(442, 42.0)]);
+    assert_eq!(late_calls(1_282, beat), 0);
     let stalled = S21.into_iter().chain([(1_282, 90.0)]);
     assert_eq!(late_calls(1_282, stalled), 1);
 }
