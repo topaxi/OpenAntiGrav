@@ -203,6 +203,18 @@ impl Hub {
                     None => {}
                 },
                 Some(Kind::Skip) | None => {}
+                Some(Kind::Strip) => {
+                    if let Some(item) = self.focused(menu) {
+                        let cells = self.strip_cells(menu, &item);
+                        let at = cells.iter().position(|cell| cell.held).unwrap_or(0);
+                        let next = at
+                            .saturating_add_signed(step as isize)
+                            .min(cells.len().saturating_sub(1));
+                        if let Some(cell) = cells.get(next) {
+                            out.extend(menu.set_row(cell.value));
+                        }
+                    }
+                }
                 Some(_) => out.extend(menu.step_row(step)),
             }
         }
@@ -268,6 +280,13 @@ impl Hub {
         let share = ((at.0 - item.rect[0]) / item.rect[2]).clamp(0.0, 1.0);
         match item.kind {
             Kind::Skip => self.confirm(menu, out),
+            Kind::Strip => {
+                let cells = self.strip_cells(menu, &item);
+                let at = (share * cells.len() as f32) as usize;
+                if let Some(cell) = cells.get(at.min(cells.len().saturating_sub(1))) {
+                    out.extend(menu.set_row(cell.value));
+                }
+            }
             Kind::Order => out.extend(menu.set_row(usize::from(share >= 0.5))),
             Kind::Slider => {
                 if let Some(nearest) = super::draw::nearest_value(menu, &item, share) {

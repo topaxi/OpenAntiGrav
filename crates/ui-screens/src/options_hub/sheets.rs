@@ -16,6 +16,7 @@ const TOP: f32 = 110.0;
 const ROW_HEIGHT: f32 = 44.0;
 const PITCH: f32 = 51.0;
 const UNDER_SLIDERS: f32 = 320.0;
+const STRIP_HEIGHT: f32 = 150.0;
 
 const MUSIC_VOLUME: &str = "audio.music_volume";
 const SFX_VOLUME: &str = "audio.sfx_volume";
@@ -32,6 +33,8 @@ pub(super) enum Kind {
     Order,
     /// SKIP TRACK, which is no row.
     Skip,
+    /// A row drawn as pictures side by side.
+    Strip,
 }
 
 /// One control of a short page.
@@ -90,6 +93,14 @@ impl Hub {
             .enumerate()
             .filter(|(_, entry)| !is_back(entry))
             .filter(|(_, entry)| entry.setting().is_none_or(|key| !self.claimed_setting(key)))
+            .filter(|&(row, _)| {
+                !self
+                    .screens
+                    .table
+                    .hidden
+                    .iter()
+                    .any(|id| page.row_with_id(id) == Some(row))
+            })
             .filter(|(_, entry)| match entry {
                 Entry::Submenu { target, .. } => {
                     !self.claimed_page(&menu.definition().pages[*target].id)
@@ -150,7 +161,7 @@ impl Hub {
                 } else {
                     sheets = chunk(&[at], None, &rows, ROWS);
                 }
-                // What another source hung on OPTIONS and no tile claims goes with GAME.
+                // What another source hung on OPTIONS and no tile claims is GAME's last page.
                 if id == "game"
                     && let Some(base) = base
                 {
@@ -162,9 +173,34 @@ impl Hub {
                             _ => true,
                         })
                         .collect();
-                    sheets.extend(chunk(&[], None, &loose, ROWS));
+                    if !loose.is_empty() {
+                        for sheet in &mut sheets {
+                            sheet.name = Some(page.title.clone());
+                        }
+                        sheets.extend(chunk(&[], self.screens.loose.as_ref(), &loose, ROWS));
+                    }
                 }
+                self.lay_strip(page, &mut sheets);
                 sheets
+            }
+        }
+    }
+
+    /// Makes the strip's row a row of pictures and moves the rows after it below.
+    fn lay_strip(&self, page: &Page, sheets: &mut [Sheet]) {
+        for sheet in sheets {
+            let mut y = TOP;
+            for item in &mut sheet.items {
+                let strip = page.entries.get(item.row).and_then(|entry| entry.setting())
+                    == Some(self.screens.table.strip.setting);
+                if strip {
+                    item.kind = Kind::Strip;
+                    item.rect = [CONTENT[0], y, CONTENT[1], STRIP_HEIGHT];
+                    y += STRIP_HEIGHT + PITCH - ROW_HEIGHT;
+                } else {
+                    item.rect[1] = y;
+                    y += PITCH;
+                }
             }
         }
     }

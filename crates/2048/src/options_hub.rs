@@ -5,7 +5,7 @@
 
 use oag_title::pause_menu::options_hub::{
     HubSource::{Page, Setting},
-    HubTile, OptionsHub,
+    HubStrip, HubTile, OptionsHub,
 };
 
 const fn tile(
@@ -21,6 +21,18 @@ pub const OPTIONS_HUB: &OptionsHub = &OptionsHub {
     definition: r"Data\Plugins\Frontend\NEWGUI\InGame_PauseOptions.xml",
     chrome: "pause_options",
     audio: "pause_OptionsAudio",
+    strip: HubStrip {
+        setting: "graphics.camera_view",
+        choices: &[
+            ("close", r"Data\FE\NewImages\Icon_Camera_Near.gtf"),
+            ("far", r"Data\FE\NewImages\Icon_Camera_Far.gtf"),
+            ("internal", r"Data\FE\NewImages\Icon_Camera_Cockpit.gtf"),
+        ],
+    },
+    summaries: &[("music", "audio.music_pool")],
+    hidden: &["quit"],
+    loose_word: "FE_EXTRAS",
+    dot: r"Data\FE\NewImages\Button_Indicator_Dot.gtf",
     tiles: &[
         tile(
             Some("OPT_CAM"),

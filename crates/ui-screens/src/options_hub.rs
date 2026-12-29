@@ -11,6 +11,7 @@ mod input;
 mod sheets;
 
 use oag_title::pause_menu::options_hub::OptionsHub;
+use oag_ui::frontend::Placed;
 use oag_ui::language::StringTable;
 use oag_ui::screen::{Screens, argb_to_rgba, parse_argb};
 
@@ -36,6 +37,7 @@ pub struct HubScreens {
     ink: HubInk,
     /// The words for off and on.
     switch: [String; 2],
+    loose: Option<String>,
 }
 
 impl HubScreens {
@@ -77,6 +79,7 @@ impl HubScreens {
         });
         Some(Self {
             switch,
+            loose: word(table.loose_word),
             table,
             ink,
             chrome: read(table.chrome)?,
@@ -108,6 +111,8 @@ impl HubScreens {
             .chain(buttons)
             .chain(self.table.tiles.iter().map(|tile| tile.icon))
             .chain(std::iter::once(draw::ARROW))
+            .chain(std::iter::once(self.table.dot))
+            .chain(self.table.strip.choices.iter().map(|&(_, icon)| icon))
     }
 
     fn audio_slider(&self, name: &str) -> Option<[f32; 4]> {
@@ -140,6 +145,8 @@ pub struct Hub {
     on_tiles: bool,
     entered: bool,
     song: Option<String>,
+    /// The pictures cut to their visible pixels, which stand in for the sheet's placements.
+    icons: Vec<(String, Placed)>,
 }
 
 impl Hub {
@@ -154,11 +161,61 @@ impl Hub {
             on_tiles: true,
             entered: false,
             song: None,
+            icons: Vec::new(),
         }
+    }
+
+    /// Cuts each of the hub's pictures to its visible pixels, as they are sized by what shows
+    /// (**chosen**). `rgba` is the sheet `place` answers into, `width` texels a row.
+    pub fn trim_pictures(
+        &mut self,
+        rgba: &[u8],
+        width: u32,
+        place: &dyn Fn(&str) -> Option<Placed>,
+    ) {
+        self.icons = self
+            .screens
+            .sprite_srcs()
+            .filter_map(|src| Some((src.to_string(), trimmed(place(src)?, rgba, width))))
+            .collect();
     }
 
     /// The song the bar under AUDIO names.
     pub fn set_song(&mut self, song: Option<String>) {
         self.song = song;
+    }
+
+    /// The song the bar names, if it has one.
+    #[must_use]
+    pub fn song(&self) -> Option<&str> {
+        self.song.as_deref()
+    }
+}
+
+/// `placed` narrowed to the box of its texels that are not transparent.
+fn trimmed(placed: Placed, rgba: &[u8], width: u32) -> Placed {
+    let [left, top, wide, high] = placed
+        .sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32])
+        .map(|v| v.round() as u32);
+    let (mut x0, mut y0, mut x1, mut y1) = (wide, high, 0, 0);
+    for y in 0..high {
+        for x in 0..wide {
+            let at = ((top + y) * width + left + x) as usize * 4 + 3;
+            if rgba.get(at).is_some_and(|&alpha| alpha > 8) {
+                (x0, y0) = (x0.min(x), y0.min(y));
+                (x1, y1) = (x1.max(x + 1), y1.max(y + 1));
+            }
+        }
+    }
+    if x1 <= x0 || y1 <= y0 {
+        return placed;
+    }
+    let [sx, sy] = placed.scale;
+    Placed {
+        x: left + x0,
+        y: top + y0,
+        width: ((x1 - x0) as f32 / sx).round() as u32,
+        height: ((y1 - y0) as f32 / sy).round() as u32,
+        ..placed
     }
 }

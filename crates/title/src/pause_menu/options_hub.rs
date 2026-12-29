@@ -15,6 +15,16 @@ pub struct OptionsHub {
     pub audio: &'static str,
     /// The tiles, three to a row, left to right and top to bottom.
     pub tiles: &'static [HubTile],
+    /// The setting drawn as a row of pictures instead of a list row.
+    pub strip: HubStrip,
+    /// Rows that open a page of switches and show which are on: `(page id, setting prefix)`.
+    pub summaries: &'static [(&'static str, &'static str)],
+    /// The row ids of OPTIONS no tile shows.
+    pub hidden: &'static [&'static str],
+    /// The disc's string heading the rows of OPTIONS that no tile claims, a page of GAME.
+    pub loose_word: &'static str,
+    /// The disc's page dot.
+    pub dot: &'static str,
 }
 
 /// One tile.
@@ -36,4 +46,13 @@ pub enum HubSource {
     /// One row of the tree, by its setting key; the tile's page shows it alone and every other
     /// tile leaves it out.
     Setting(&'static str),
+}
+
+/// A setting's values as pictures side by side.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HubStrip {
+    /// The setting key.
+    pub setting: &'static str,
+    /// `(value, the disc's icon)`, left to right.
+    pub choices: &'static [(&'static str, &'static str)],
 }

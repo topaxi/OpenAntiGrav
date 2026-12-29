@@ -998,10 +998,11 @@ impl Session {
                     if let Some(finished) = finished {
                         self.finish_prompt(finished);
                     }
+                    let changed = !events.is_empty();
                     for event in events {
                         self.handle_menu(&event);
                     }
-                    self.follow_hub_song();
+                    self.follow_hub_song(changed);
                     self.play_navs(navs);
                     // **Break if the menu just started or resumed a race**,
                     // the same way the results table above breaks when it

@@ -89,6 +89,24 @@ impl Audio {
         (playing < songs.len()).then_some((songs, playing))
     }
 
+    /// Moves a parked race's playlist to the song a skip would take: the next one, or under
+    /// Random the one the shuffle draws. It starts when the race music starts again.
+    /// Returns whether the playlist moved.
+    pub fn skip_parked_race_song(&mut self, discs: &MusicDiscs) -> bool {
+        let Some(list) = self.race_playlist(discs) else {
+            return false;
+        };
+        let len = list.titles.len();
+        if len < 2 {
+            return false;
+        }
+        let next = match self.race_order.take_next(list.playing, len) {
+            crate::playlist::Pick::Exact(index) => index,
+            _ => (list.playing + 1) % len,
+        };
+        self.pick_race_song(next)
+    }
+
     /// Moves the race playlist to song `index`, to start from its beginning when the race music
     /// starts again ([`Self::start_race_music`]), as a new song for the now-playing display.
     /// Picking the song that was playing changes nothing, so it resumes where it was. Returns

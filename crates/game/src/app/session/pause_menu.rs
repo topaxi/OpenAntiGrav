@@ -84,10 +84,13 @@ impl Session {
             .into_iter()
             .filter_map(|src| Some((src.to_string(), shell.sprites.get(src)?)))
             .collect();
-        let hub = screens
-            .hub
-            .clone()
-            .map(oag_ui_screens::options_hub::Hub::new);
+        let hub = screens.hub.clone().map(|hub| {
+            let mut hub = oag_ui_screens::options_hub::Hub::new(hub);
+            hub.trim_pictures(&shell.sprites.rgba, shell.sprites.width, &|src| {
+                shell.sprites.get(src)
+            });
+            hub
+        });
         Some(crate::app::menu_stage::PauseView {
             hub,
             card: Self::pause_card(stage, shell),

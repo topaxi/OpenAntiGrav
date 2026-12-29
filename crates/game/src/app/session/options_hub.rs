@@ -30,9 +30,18 @@ pub(super) fn pointer(stage: &mut MenuStage, pointer: &Pointer) -> Vec<MenuEvent
 }
 
 impl Session {
-    /// Names the song playing on the hub's bar.
-    pub(super) fn follow_hub_song(&mut self) {
-        if !self.stack.menus().is_some_and(MenuStage::hub_shown) {
+    /// Names the race's song on the hub's bar. Read when the bar has none yet and after a
+    /// change in the menus (`changed`): naming walks the whole playlist.
+    pub(super) fn follow_hub_song(&mut self, changed: bool) {
+        if !self.stack.menus().is_some_and(|stage| {
+            stage.hub_shown()
+                && (changed
+                    || stage
+                        .pause_view
+                        .as_ref()
+                        .and_then(|view| view.hub.as_ref())
+                        .is_some_and(|hub| hub.song().is_none()))
+        }) {
             return;
         }
         // Between songs there is none, and the bar keeps the last one.
@@ -68,10 +77,7 @@ impl Session {
         if self.audio.next_race_song() {
             return;
         }
-        // A parked race has no song playing: the next of its playlist starts on return.
-        if let Some(list) = self.audio.race_playlist(&self.music_discs) {
-            self.audio
-                .pick_race_song((list.playing + 1) % list.titles.len());
-        }
+        // A parked race has no song playing: the one picked starts on return.
+        self.audio.skip_parked_race_song(&self.music_discs);
     }
 }

@@ -65,6 +65,7 @@ const WHITE: [f32; 4] = [1.0; 4];
 
 struct Painter<'a, 'v> {
     view: &'a HubView<'v>,
+    icons: &'a [(String, Placed)],
     out: Vec<Draw>,
 }
 
@@ -95,7 +96,11 @@ impl Painter<'_, '_> {
 
     /// `src` centred in `rect`, shrunk to `share` of it; `flip` mirrors it.
     fn picture(&mut self, src: &str, rect: [f32; 4], share: f32, flip: bool, color: [f32; 4]) {
-        let Some(placed) = (self.view.sprites)(src) else {
+        let cut = self.icons.iter().find(|(held, _)| held == src);
+        let Some(placed) = cut
+            .map(|(_, placed)| *placed)
+            .or_else(|| (self.view.sprites)(src))
+        else {
             return;
         };
         let (w, h) = (placed.width as f32, placed.height as f32);
@@ -117,6 +122,16 @@ impl Painter<'_, '_> {
             color,
         });
     }
+}
+
+/// One picture of the strip.
+pub(super) struct Cell {
+    /// The index of its value in the row.
+    pub value: usize,
+    icon: &'static str,
+    word: String,
+    /// Whether the row is set to it.
+    pub held: bool,
 }
 
 /// The index of the value of a slider row nearest to `share` of the bar.
@@ -158,6 +173,7 @@ impl Hub {
     pub fn draw(&self, menu: &Menu, view: &HubView<'_>) -> Layers {
         let mut chrome = Painter {
             view,
+            icons: &self.icons,
             out: Vec::new(),
         };
         let layout = &self.screens.chrome;
@@ -176,6 +192,7 @@ impl Hub {
         }
         let mut body = Painter {
             view,
+            icons: &self.icons,
             out: Vec::new(),
         };
         self.tiles(menu, &mut body);
@@ -183,7 +200,7 @@ impl Hub {
             if button.name.as_deref() == Some("continueButton") {
                 body.fill(TICK, self.screens.ink.rest);
                 if let Some(src) = button.src.as_deref() {
-                    body.picture(src, TICK, 0.7, false, argb_to_rgba(button.color));
+                    body.picture(src, TICK, 0.6, false, argb_to_rgba(button.color));
                 }
             }
         }
@@ -211,7 +228,7 @@ impl Hub {
                     ink.rest
                 },
             );
-            paint.picture(tile.icon, rect, 0.7, false, WHITE);
+            paint.picture(tile.icon, rect, 0.66, false, WHITE);
             let word = self.screens.words[at]
                 .clone()
                 .or_else(|| match tile.source {
@@ -290,14 +307,17 @@ impl Hub {
                         paint.fill([held[0], y + h + 2.0, held[2], 4.0], ink.cursor);
                     }
                 }
+                Kind::Strip => self.strip(menu, item, focused, paint),
                 Kind::Row => {
                     if let Some(entry) = entry {
+                        let summary = self.summary(menu, entry);
                         row(
                             menu,
                             self.screens.ink,
                             &self.screens.switch,
                             item,
                             entry,
+                            summary,
                             focused,
                             paint,
                         );
@@ -307,6 +327,100 @@ impl Hub {
         }
         if sheet.audio || sheet.items.iter().any(|item| item.kind == Kind::Slider) {
             self.song_bar(paint);
+        }
+    }
+
+    /// The strip's row as its pictures, left to right in the title's order.
+    pub(super) fn strip_cells(&self, menu: &Menu, item: &Item) -> Vec<Cell> {
+        let Some(Entry::Choice {
+            values, current, ..
+        }) = menu.page().entries.get(item.row)
+        else {
+            return Vec::new();
+        };
+        self.screens
+            .table
+            .strip
+            .choices
+            .iter()
+            .filter_map(|&(value, icon)| {
+                let at = values.iter().position(|choice| choice.value == value)?;
+                Some(Cell {
+                    value: at,
+                    icon,
+                    word: values[at].label.to_uppercase(),
+                    held: at == *current,
+                })
+            })
+            .collect()
+    }
+
+    fn strip(&self, menu: &Menu, item: &Item, focused: bool, paint: &mut Painter<'_, '_>) {
+        let cells = self.strip_cells(menu, item);
+        let [x, y, w, h] = item.rect;
+        let wide = w / cells.len().max(1) as f32;
+        for (n, cell) in cells.iter().enumerate() {
+            let left = x + n as f32 * wide;
+            let color = if cell.held {
+                self.screens.ink.cursor
+            } else {
+                self.screens.ink.rest
+            };
+            paint.fill([left, y, wide, h], color);
+            paint.picture(
+                cell.icon,
+                [left, y + 6.0, wide, h - 50.0],
+                0.62,
+                false,
+                WHITE,
+            );
+            paint.words(
+                &cell.word,
+                left + wide * 0.5,
+                y + h - 24.0,
+                ROW_SCALE,
+                Align::Centre,
+                wide - 8.0,
+            );
+            if cell.held && focused {
+                paint.fill([left, y + h + 2.0, wide, 4.0], self.screens.ink.cursor);
+            }
+        }
+    }
+
+    /// Which switches of the page a row opens are on, where the title says to show it: the
+    /// one's name, or how many of them.
+    fn summary(&self, menu: &Menu, entry: &Entry) -> Option<String> {
+        let Entry::Submenu { target, .. } = entry else {
+            return None;
+        };
+        let page = &menu.definition().pages[*target];
+        let &(_, prefix) = self
+            .screens
+            .table
+            .summaries
+            .iter()
+            .find(|(id, _)| *id == page.id)?;
+        let switches: Vec<(&str, bool)> = page
+            .entries
+            .iter()
+            .filter_map(|entry| {
+                entry.setting()?.strip_prefix(prefix)?.strip_prefix('.')?;
+                let Entry::Choice {
+                    values, current, ..
+                } = entry
+                else {
+                    return None;
+                };
+                let on = values.get(*current)?.value == "on";
+                Some((entry.label(), on))
+            })
+            .collect();
+        let on: Vec<&str> = switches.iter().filter(|s| s.1).map(|s| s.0).collect();
+        match on[..] {
+            _ if switches.is_empty() => None,
+            [only] => Some(only.to_uppercase()),
+            _ => Some(format!("{}/{}", on.len(), switches.len())),
         }
     }
 
@@ -320,7 +434,7 @@ impl Hub {
             paint.picture(
                 src,
                 [rect[0] + 5.0, rect[1] + 10.0, 50.0, 75.0],
-                1.0,
+                0.9,
                 false,
                 WHITE,
             );
@@ -353,8 +467,11 @@ impl Hub {
         let y = if over_bar { 422.5 } else { 495.0 };
         for n in 0..sheets.len() {
             let x = MIDDLE + (n as f32 - (sheets.len() - 1) as f32 * 0.5) * 20.0;
-            paint.fill(
-                [x - 4.0, y - 4.0, 8.0, 8.0],
+            paint.picture(
+                self.screens.table.dot,
+                [x - 5.0, y - 5.0, 10.0, 10.0],
+                1.0,
+                false,
                 if n == self.sheet {
                     ink.cursor
                 } else {
@@ -389,6 +506,7 @@ fn row(
     switch: &[String; 2],
     item: &Item,
     entry: &Entry,
+    summary: Option<String>,
     focused: bool,
     paint: &mut Painter<'_, '_>,
 ) {
@@ -403,7 +521,7 @@ fn row(
     };
     paint.fill(item.rect, color);
     let middle = y + h * 0.5;
-    let value = shown(entry, switch);
+    let value = shown(entry, switch).or(summary);
     let taken = value
         .as_ref()
         .map_or(0.0, |v| (paint.view.measure)(v) * ROW_SCALE + 60.0);
