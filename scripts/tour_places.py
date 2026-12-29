@@ -14,6 +14,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import oag_tmp
+
 HERE = Path(__file__).resolve().parent
 GRID = "grid"
 
@@ -151,14 +153,14 @@ def selftest_commit(tmp):
 
 def selftest():
     import tempfile
-    import os
+
     doc = {"title": "t", "divisions": 6, "circuits": []}
     circuit = {"id": "c", "extras": [{"name": "ford", "share": 0.4}]}
     got = places(doc, circuit)
     assert [i for i, _ in got] == ["grid", "lap-17", "lap-33", "ford", "lap-50", "lap-67", "lap-83"], got
     finer = dict(doc, divisions=12)
     assert {i for i, _ in places(doc, {"id": "c"})} <= {i for i, _ in places(finer, {"id": "c"})}, "a finer list keeps the coarse names"
-    with tempfile.TemporaryDirectory(dir=os.environ.get("OAG_TOUR_SELFTEST_DIR", str(HERE.parent / "target"))) as tmp:
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as tmp:
         d = pair_dir(tmp, doc, circuit, "lap-17")
         d.mkdir(parents=True)
         assert not done(d), "no record"
