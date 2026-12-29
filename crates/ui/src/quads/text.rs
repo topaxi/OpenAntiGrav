@@ -477,3 +477,95 @@ pub fn stretch_quads(quads: &mut [Quad], anchor: f32, x_scale: f32) {
         quad.rect[2] *= x_scale;
     }
 }
+
+#[cfg(test)]
+mod unsnapped_quad_tests {
+    use oag_texture::fnt::{Font, Glyph};
+
+    use crate::font::Atlas;
+    use crate::frontend::{Align, Draw};
+    use crate::prompt::Substitution;
+    use crate::quads::{Faces, HudStretch, Quad};
+
+    /// An "I" two texels wide, set at 0.8 units a texel from x 10.3.
+    fn lay(hud: HudStretch) -> Vec<Quad> {
+        let font = Font {
+            kerning: Vec::new(),
+            line_height: 8,
+            unknown: 0,
+            width: 8,
+            height: 8,
+            palette: vec![[255, 255, 255, 255]; 16],
+            indices: vec![1; 64],
+            glyphs: vec![Glyph {
+                codepoint: u16::from(b'I'),
+                width: 2,
+                height: 4,
+                u0: 0,
+                u1: 2,
+                v0: 0,
+                v1: 4,
+                advance: 3,
+                bearing: 0,
+            }],
+        };
+        let atlas = Atlas::from_font(&font);
+        let faces = Faces {
+            atlas: &atlas,
+            face_atlas: None,
+            face_role: None,
+            buttons_atlas: None,
+            buttons_role: crate::language::roles::BUTTONS,
+            substitution: &Substitution::none(),
+            hud,
+        };
+        let line = Draw::Text {
+            x: 10.3,
+            y: 20.0,
+            scale: 0.8,
+            color: [1.0; 4],
+            border: None,
+            align: Align::Left,
+            text: "II".into(),
+            wrap_width: None,
+        };
+        let mut quads = Vec::new();
+        faces.push(&mut quads, &line, None);
+        quads
+    }
+
+    #[test]
+    fn the_flag_keeps_a_thin_glyphs_width_on_the_snapped_pen() {
+        let snapped = HudStretch {
+            snapped_pens: true,
+            ..HudStretch::default()
+        };
+        let sprite = lay(snapped);
+        let kept = lay(HudStretch {
+            unsnapped_quads: true,
+            ..snapped
+        });
+        let across = |quads: &[Quad]| {
+            quads
+                .iter()
+                .map(|quad| (quad.rect[0], quad.rect[2]))
+                .collect::<Vec<_>>()
+        };
+        // The pen steps 11, 14: a whole unit, then three texels stepped up.
+        assert_eq!(across(&sprite), [(11.0, 1.0), (14.0, 1.0)]);
+        assert_eq!(across(&kept), [(11.0, 1.6), (14.0, 1.6)]);
+    }
+
+    #[test]
+    fn the_flag_changes_nothing_without_snapped_pens() {
+        let plain = lay(HudStretch::default());
+        let flagged = lay(HudStretch {
+            unsnapped_quads: true,
+            ..HudStretch::default()
+        });
+        assert_eq!(
+            bytemuck::cast_slice::<Quad, u8>(&plain),
+            bytemuck::cast_slice::<Quad, u8>(&flagged)
+        );
+    }
+}
