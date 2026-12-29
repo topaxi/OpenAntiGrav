@@ -1612,6 +1612,12 @@ Skilled or Elite is measured. Omega's Skilled and Elite now race to the same out
 seed: both fly AI level 1 and Omega's table has no `<EliminatorAIStats>` row, so only our hold told
 them apart.
 
+HD's and 2048's Elite races got shorter where Omega's level gap went away, which fits the
+`<EliminatorAIStats>` row ([below](#hds-eliminatoraistats-row-2026-10-03)): HD and 2048 ship it, its
+use and score scales rise with the level, and our 20 s hold on the Hard rung kept most of that from
+showing. Inferred from the pattern over the three titles (60), not isolated by a run; no original
+2048 Elite race has been timed.
+
 The OPENANTIGRAV driver is unchanged: its sweep lines and state hashes are identical on all three
 titles, and Pulse (kills and FURY), Pure and every single race checked hash identically under either
 driver. Reproduce with `sweep_race_length` and `OAG_SWEEP_DRIVER=original`. The disc tests are
