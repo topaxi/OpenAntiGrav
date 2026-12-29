@@ -11,7 +11,7 @@ import math
 import struct
 
 from . import f32
-from .model import PATHS, REPEATS, Animation, Channel
+from .model import GIVES_WAY, PATHS, REPEATS, Animation, Channel
 
 SUN = "oag/sun"
 FLOAT = 5126
@@ -101,6 +101,7 @@ def write(b, art, nodes, mesh_nodes, push):
 
 def entry(anim):
     """A glTF animation with no channel yet, for an `Animation` or a `Mover`."""
+    off, off_value, gives_way = anim.back or (None, None, GIVES_WAY)
     return {
         "name": anim.name,
         "channels": [],
@@ -109,6 +110,9 @@ def entry(anim):
             "oag_loop": anim.repeat,
             **({"oag_on": anim.on} if anim.on else {}),
             **({"oag_on_value": anim.on_value} if anim.on and anim.on_value is not None else {}),
+            **({"oag_off": off} if off else {}),
+            **({"oag_off_value": off_value} if off and off_value is not None else {}),
+            **({"oag_gives_way": gives_way} if off and gives_way != GIVES_WAY else {}),
         },
     }
 
@@ -131,6 +135,26 @@ def trs_of(node):
         for key, rest in zip(("translation", "rotation", "scale"), IDENTITY)
     )
     return None if trs == IDENTITY else trs
+
+
+def _event(a, extras, key):
+    """(channel, value) of the extras `key` and `key`_value, each None where it is not written."""
+    channel, value = extras.get(key), _number(a, extras, f"{key}_value", key)
+    if channel is not None and not isinstance(channel, str):
+        raise MotionError(f"animation {a}: {key} {channel!r} is not a channel name")
+    return channel or None, value
+
+
+def _number(a, extras, key, needs):
+    """The extra `key` as a float, None where it is not written; refused without the extra `needs`."""
+    value = extras.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise MotionError(f"animation {a}: {key} {value!r} is not a finite number")
+    if not extras.get(needs):
+        raise MotionError(f"animation {a}: {key} needs an {needs}")
+    return float(value)
 
 
 def read(g, target_of):
@@ -157,15 +181,10 @@ def read(g, target_of):
             times = g.accessor(s["input"], FLOAT, "SCALAR")
             values = g.accessor(s["output"], FLOAT, "VEC4" if path == "rotation" else "VEC3")
             channels.append(Channel(target, path, list(times), list(values), interp))
-        on = (anim.get("extras") or {}).get("oag_on")
-        if on is not None and not isinstance(on, str):
-            raise MotionError(f"animation {a}: oag_on {on!r} is not a channel name")
-        on_value = (anim.get("extras") or {}).get("oag_on_value")
-        if on_value is not None:
-            if isinstance(on_value, bool) or not isinstance(on_value, (int, float)) or not math.isfinite(on_value):
-                raise MotionError(f"animation {a}: oag_on_value {on_value!r} is not a finite number")
-            if not on:
-                raise MotionError(f"animation {a}: oag_on_value needs an oag_on")
-            on_value = float(on_value)
-        out.append(Animation(anim.get("name", ""), channels, repeat, on or None, on_value))
+        extras = anim.get("extras") or {}
+        on, on_value = _event(a, extras, "oag_on")
+        off, off_value = _event(a, extras, "oag_off")
+        gives_way = _number(a, extras, "oag_gives_way", "oag_off")
+        back = (off, off_value, GIVES_WAY if gives_way is None else gives_way) if off else None
+        out.append(Animation(anim.get("name", ""), channels, repeat, on, on_value, back))
     return out

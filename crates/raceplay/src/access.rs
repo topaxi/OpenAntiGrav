@@ -912,10 +912,11 @@ impl RaceSim {
         &self.collision
     }
 
-    /// The tick each triggered animation of the track's moving collision started at.
-    #[must_use]
-    pub fn mover_starts(&self) -> &[Option<u64>] {
-        self.movers.starts()
+    /// How far the triggered animations of the track's moving collision have got, in as many words
+    /// as that takes: equal where and only where they are. The first of an animation's is the tick
+    /// of the last order it followed, 0 for none.
+    pub fn mover_words(&self) -> impl Iterator<Item = u64> + '_ {
+        self.movers.words()
     }
 
     /// The force-law constants every craft of this race flies, the title's.

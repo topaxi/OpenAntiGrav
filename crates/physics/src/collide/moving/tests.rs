@@ -155,7 +155,7 @@ fn a_place_comes_from_the_tick_alone() {
             Part::new(own(Surface::Wall), lift(-9.1, false), Start::Trigger(0)),
         ])
     };
-    let starts = [Some(31)];
+    let starts = [Run::started(31)];
     let bits = |world: &CollisionWorld| {
         let mut out = [None; 4];
         let found = world.raycast_all(down(50.0), None, false, &mut out);
@@ -194,12 +194,39 @@ fn a_triggered_part_stands_until_its_start() {
     let gate = Part::new(own(Surface::Floor), lift(6.0, false), Start::Trigger(1));
     let mut world = CollisionWorld::new().with_parts(vec![gate]);
     let rest = height(&world);
-    world.move_parts_to(500, &[Some(3), None]);
+    world.move_parts_to(500, &[Run::started(3), Run::default()]);
     assert_eq!(height(&world), rest);
     world.move_parts_to(500, &[]);
     assert_eq!(height(&world), rest);
-    world.move_parts_to(530, &[None, Some(500)]);
+    world.move_parts_to(530, &[Run::default(), Run::started(500)]);
     assert!((height(&world) - rest - 3.0).abs() < 0.001);
+}
+
+/// In the tick after it turned round its speed has changed sign, and the change is all of that: a
+/// craft on it is handed the whole change once.
+#[test]
+fn a_part_that_turns_round_says_how_much_its_speed_changed() {
+    let gate = Part::new(own(Surface::Floor), lift(6.0, false), Start::Trigger(0));
+    let mut world = CollisionWorld::new().with_parts(vec![gate]);
+    let mut run = Run::started(10);
+    run.turn(Way::Back, 40, 120);
+    let mut changes = Vec::new();
+    for tick in 41..75 {
+        world.move_parts_to(tick, &[run]);
+        let motion = world.motion(0, Vec3::ZERO).expect("it moves");
+        changes.push((motion.velocity.y, motion.change.y));
+    }
+    let near = |(v, c): (f32, f32), want: (f32, f32)| {
+        assert!(
+            (v - want.0).abs() < 0.01 && (c - want.1).abs() < 0.01,
+            "{v} {c}, not {want:?}"
+        );
+    };
+    near(changes[0], (-6.0, -12.0));
+    near(changes[1], (-6.0, 0.0));
+    near(changes[29], (-6.0, 0.0));
+    near(changes[30], (0.0, 6.0));
+    near(changes[31], (0.0, 0.0));
 }
 
 #[test]

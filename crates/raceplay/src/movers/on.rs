@@ -3,13 +3,15 @@
 use std::sync::Arc;
 
 use oag_core::math::{Quat, Vec3};
-use oag_physics::collide::moving::{Keys, Part, Path, Start};
+use oag_gameplay::Controller;
+use oag_physics::collide::moving::{Keys, Part, Path, Run, Start, Way};
 use oag_physics::collide::{Aabb, Raycaster};
 use oag_physics::{CollisionWorld, CraftState, Ray, WallResponse};
+use oag_trackfile::Track;
+use oag_trackfile::art::motion::Repeat;
 use oag_trackfile::moving::{Mover as Authored, Trapped};
-use oag_trackfile::{Track, art::motion::Repeat};
 
-use super::gates::{Gates, Held};
+use super::gates::{Gates, Held, Order};
 use crate::{Race, RaceSim, respawn::RespawnCause};
 
 /// How far outside the whole way of a part a place still counts as in it, in world units: about
@@ -35,13 +37,25 @@ struct Mover {
 /// What starts an animation.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Trigger {
-    /// Its place in [`Movers::starts`].
+    /// Its place in [`Movers::runs`] and [`Movers::backs`].
     index: usize,
     channel: u32,
     value: Option<f32>,
     /// Whether it plays again once it has ended.
     again: bool,
 }
+
+/// What sends an animation back.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Back {
+    channel: u32,
+    value: Option<f32>,
+    /// How many ticks a craft waits at it before it opens by itself; `None` for never.
+    gives_way: Option<u32>,
+}
+
+/// How far each triggered animation has got.
+pub(crate) type Runs = Vec<Run>;
 
 /// What moves on the circuit.
 #[derive(Debug, Clone, Default)]
@@ -50,8 +64,10 @@ pub struct Movers {
     trapped: Trapped,
     /// A box round everywhere each part gets to.
     ways: Arc<[Aabb]>,
-    /// The tick each triggered animation started at.
-    starts: Vec<Option<u64>>,
+    /// How far each triggered animation has got.
+    runs: Runs,
+    /// What sends each of them back.
+    backs: Arc<[Option<Back>]>,
     pub(crate) gates: Arc<Gates>,
     /// Which craft a gate holds up this tick. Written before anything reads it in every tick.
     pub(crate) held: Held,
@@ -76,13 +92,20 @@ impl Movers {
             .map(|(_, node)| node.clone())
             .collect();
         let world = oag_gameplay::collision::collision_world(&still);
-        let (mut parts, mut movers, mut triggers) = (Vec::new(), Vec::new(), 0);
+        let (mut parts, mut movers, mut backs) = (Vec::new(), Vec::new(), Vec::new());
         for mover in &authored {
             let seconds = track.mover_seconds(mover);
             let on = mover.on.as_deref().map(|channel| {
-                triggers += 1;
+                backs.push(mover.back.as_ref().map(|back| Back {
+                    channel: oag_ext_abi::channel_key(&back.on),
+                    value: back.value,
+                    gives_way:
+                        (back.gives_way > 0.0).then(|| {
+                            (back.gives_way * oag_core::TickRate::DEFAULT.hz() as f32) as u32
+                        }),
+                }));
                 Trigger {
-                    index: triggers - 1,
+                    index: backs.len() - 1,
                     channel: oag_ext_abi::channel_key(channel),
                     value: mover.on_value,
                     again: mover.plays_again(&track.nodes),
@@ -116,22 +139,51 @@ impl Movers {
             movers: movers.into(),
             trapped: track.trapped,
             ways,
-            starts: vec![None; triggers],
+            runs: vec![Run::default(); backs.len()],
+            backs: backs.into(),
             ..Self::default()
         };
         track.stand_still();
         (world.with_parts(parts), taken)
     }
 
-    /// The tick each triggered animation started at, `None` for one nobody has started.
+    /// How far each triggered animation has got.
     #[must_use]
-    pub fn starts(&self) -> &[Option<u64>] {
-        &self.starts
+    pub fn runs(&self) -> &[Run] {
+        &self.runs
+    }
+
+    /// The runs as words, for a hash and for another machine: the tick of the last order (0 for
+    /// none), and for one that can go back how far it was then and which way it went.
+    pub(crate) fn words(&self) -> impl Iterator<Item = u64> + '_ {
+        self.runs.iter().zip(&*self.backs).flat_map(|(run, back)| {
+            let turned = back.is_some().then(|| run.turned_words());
+            std::iter::once(run.started_word()).chain(turned.into_iter().flatten())
+        })
+    }
+
+    /// The runs of another machine's [`Self::words`] at `tick`; `None` for words no race here has.
+    pub(crate) fn runs_of(&self, words: &[u64], tick: u64) -> Option<Runs> {
+        let mut words = words.iter().copied();
+        let mut runs = Vec::with_capacity(self.runs.len());
+        for mover in &*self.movers {
+            let Some(on) = mover.on else { continue };
+            let since = words.next().filter(|&since| since <= tick + 1)?;
+            runs.push(if self.backs[on.index].is_some() {
+                let turned = [words.next()?, words.next()?];
+                Run::from_words(since, turned, mover.clock.ticks())?
+            } else if since == 0 {
+                Run::default()
+            } else {
+                Run::started(since)
+            });
+        }
+        words.next().is_none().then_some(runs)
     }
 
     #[cfg(test)]
-    pub(crate) fn forget_starts(&mut self) {
-        self.starts.fill(None);
+    pub(crate) fn forget_runs(&mut self) {
+        self.runs.fill(Run::default());
     }
 
     #[cfg(test)]
@@ -144,12 +196,24 @@ impl Movers {
     pub(crate) fn shares_constant_half_with(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.movers, &other.movers)
             && Arc::ptr_eq(&self.ways, &other.ways)
+            && Arc::ptr_eq(&self.backs, &other.backs)
             && Arc::ptr_eq(&self.gates, &other.gates)
+    }
+
+    /// How many ticks a craft waits before the animation follows `order` by itself; `None` for
+    /// never.
+    pub(super) fn gives_way(&self, order: Order) -> Option<u32> {
+        self.backs[order.run]?.gives_way
+    }
+
+    /// Whether anything gives way at all.
+    pub(super) fn any_gives_way(&self) -> bool {
+        (self.backs.iter().flatten()).any(|back| back.gives_way.is_some())
     }
 
     /// Whether anything on the circuit waits for a trigger.
     pub(crate) fn any_triggered(&self) -> bool {
-        !self.starts.is_empty()
+        !self.runs.is_empty()
     }
 
     /// Where the lines the drivers follow meet something that moves.
@@ -168,6 +232,10 @@ impl Movers {
         if !self.movers.is_empty() {
             let _ = write!(text, "{:?}{:?}", world.parts(), self.movers);
         }
+        // Apart, so that a circuit where nothing goes back has the fingerprint it had.
+        if self.backs.iter().any(Option::is_some) {
+            let _ = write!(text, "{:?}", self.backs);
+        }
     }
 
     /// The rule for a craft that is caught, for the fingerprint of the race's rules.
@@ -177,11 +245,11 @@ impl Movers {
         }
     }
 
-    /// The starts, for the state's hash. Nothing for a circuit without a trigger.
-    pub(crate) fn hash_starts(&self, hasher: &mut oag_core::hash::StateHasher) {
-        for start in &self.starts {
-            // A start is never at tick 0: a trigger is heard in the tick before it.
-            hasher.write_u64(start.unwrap_or(0));
+    /// The runs, for the state's hash. Nothing for a circuit without a trigger.
+    pub(crate) fn hash_runs(&self, hasher: &mut oag_core::hash::StateHasher) {
+        // An order is never at tick 0: a trigger is heard in the tick before it.
+        for word in self.words() {
+            hasher.write_u64(word);
         }
     }
 
@@ -190,18 +258,21 @@ impl Movers {
     #[cfg(feature = "view")]
     pub(crate) fn seconds_into(&self, name: u32, tick: u64, share: f32) -> Option<f32> {
         let mover = self.movers.iter().find(|mover| mover.name == name)?;
-        let elapsed = match mover.on {
-            None => tick,
-            Some(on) => match self.starts[on.index] {
-                Some(start) => tick.saturating_sub(start),
-                None => 0,
-            },
+        let elapsed = |tick| {
+            mover
+                .on
+                .map_or(tick, |on| self.runs[on.index].elapsed(tick))
         };
-        // From the tick before to this one, never back over the end of a loop.
-        let before = mover.clock.phase(elapsed.saturating_sub(1)) as f32;
-        let into = before + if elapsed > 0 { share } else { 0.0 };
+        let (before, now) = (elapsed(tick.saturating_sub(1)), elapsed(tick));
+        let into = mover.clock.phase(before) as f32;
+        let into = match now.cmp(&before) {
+            std::cmp::Ordering::Less => into - share,
+            std::cmp::Ordering::Equal => into,
+            // On past the end of a loop, and not back over it to its beginning.
+            std::cmp::Ordering::Greater => into + share,
+        };
         let ticks = mover.clock.ticks() as f32;
-        Some(into.min(ticks) / ticks * mover.seconds)
+        Some(into.clamp(0.0, ticks) / ticks * mover.seconds)
     }
 }
 
@@ -254,34 +325,84 @@ impl RaceSim {
 
     fn place_parts(&mut self, tick: u64) {
         if !self.movers.movers.is_empty() {
-            self.collision.move_parts_to(tick, &self.movers.starts);
+            self.collision.move_parts_to(tick, &self.movers.runs);
         }
     }
 
-    /// Starts what this tick's events start, at the end of the tick, when the last of them is in.
-    /// An animation that is running, or that has ended and plays once, hears nothing.
+    /// Starts and turns round what this tick's events do, at the end of the tick, when the last of
+    /// them is in. An animation that something sends back goes where it is told from wherever it
+    /// is, on where both are told in one tick. Any other hears nothing while it is running, nor
+    /// where it has ended and plays once.
+    /// Last, a gate that has kept a craft waiting for too long opens by itself, unless this tick
+    /// had an order for it.
     pub(crate) fn start_movers(&mut self) {
+        let waited = self.who_waited_too_long();
         let tick = self.world.tick;
-        let Movers { movers, starts, .. } = &mut self.movers;
+        let Movers {
+            movers,
+            runs,
+            backs,
+            held,
+            ..
+        } = &mut self.movers;
         for mover in movers.iter() {
             let Some(on) = mover.on else {
                 continue;
             };
-            if self.extensions.last_fired(on.channel, on.value) != Some(tick) {
+            let heard = |channel, value| self.extensions.last_fired(channel, value) == Some(tick);
+            let (run, starts) = (&mut runs[on.index], heard(on.channel, on.value));
+            if let Some(back) = &backs[on.index] {
+                let way = if starts {
+                    Some(Way::On)
+                } else if heard(back.channel, back.value) {
+                    Some(Way::Back)
+                } else {
+                    let mut waited = waited.iter().flatten();
+                    waited
+                        .find(|order| order.run == on.index)
+                        .map(|order| order.way)
+                };
+                if let Some(way) = way {
+                    run.turn(way, tick + 1, mover.clock.ticks());
+                    // Whoever waited at it is not stuck once it moves.
+                    for (slot, stalled) in self.stalled_ticks.iter_mut().enumerate() {
+                        if held.order(slot) == Some(Order { run: on.index, way }) {
+                            *stalled = 0;
+                        }
+                    }
+                }
                 continue;
             }
-            let free = starts[on.index]
+            let free = (run.since())
                 .is_none_or(|start| on.again && tick + 1 >= start + mover.clock.ticks());
-            if free {
-                starts[on.index] = Some(tick + 1);
+            if starts && free {
+                *run = Run::started(tick + 1);
             }
         }
     }
 
-    /// Takes another machine's starts, for the state it sent.
-    pub(crate) fn adopt_starts(&mut self, starts: Vec<Option<u64>>) {
-        self.movers.starts = starts;
+    /// Takes another machine's runs, for the state it sent.
+    pub(crate) fn adopt_runs(&mut self, runs: Runs) {
+        self.movers.runs = runs;
         self.settle_parts();
+    }
+
+    /// Whether craft `slot`, caught by a part, is wrecked: where the author says so, except that an
+    /// opponent is put back once half the field is wreckage. A person always gets what the author
+    /// wrote, at this machine and at any other.
+    fn wrecks_the_caught(&self, slot: usize) -> bool {
+        if self.movers.trapped != Trapped::Destroyed || !self.damage_rules().damage {
+            return false;
+        }
+        let opponent = matches!(
+            self.world.controllers[slot],
+            Controller::Ai | Controller::Watched
+        );
+        let field = usize::from(self.world.ship_count);
+        let wrecks = (self.world.ships[..field].iter())
+            .filter(|ship| ship.physics.craft_state != CraftState::Racing)
+            .count();
+        !opponent || wrecks * 2 < field
     }
 
     /// Whether something that moves gets to `position`, now or later.
@@ -327,11 +448,10 @@ impl Race {
         sample_index: Option<usize>,
     ) -> bool {
         let sim = &mut self.core.sim;
-        let physics = &mut sim.world.ships[slot].physics;
-        if !wall.caught || physics.craft_state != CraftState::Racing {
+        if !wall.caught || sim.world.ships[slot].physics.craft_state != CraftState::Racing {
             return false;
         }
-        if sim.movers.trapped == Trapped::Destroyed && sim.damage_rules().damage {
+        if sim.wrecks_the_caught(slot) {
             sim.last_damager[slot] = None;
             oag_physics::damage::destroy(&mut sim.world.ships[slot].physics);
         } else {

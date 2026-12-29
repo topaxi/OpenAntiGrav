@@ -828,12 +828,12 @@ impl CollisionWorld {
         self
     }
 
-    /// Puts every part where it stands at `tick`. `starts` holds the tick each trigger went off,
-    /// for the parts that wait for one.
+    /// Puts every part where it stands at `tick`. `runs` are those of the parts that wait for a
+    /// trigger.
     #[cfg(feature = "moving-parts")]
-    pub fn move_parts_to(&mut self, tick: u64, starts: &[Option<u64>]) {
+    pub fn move_parts_to(&mut self, tick: u64, runs: &[moving::Run]) {
         if let Some(moving) = &mut self.moving {
-            Arc::make_mut(moving).move_to(tick, starts);
+            Arc::make_mut(moving).move_to(tick, runs);
         }
     }
 

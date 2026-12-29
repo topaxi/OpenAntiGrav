@@ -61,8 +61,8 @@ pub fn digest(sim: &RaceSim) -> u64 {
         h.write_i32((ship.physics.shield / SHIELD_STEP).floor() as i32);
     }
     // Which gate somebody has opened: it moves no craft until one is beside it.
-    for start in sim.mover_starts() {
-        h.write_u64(start.unwrap_or(0));
+    for word in sim.mover_words() {
+        h.write_u64(word);
     }
     h.finish()
 }
