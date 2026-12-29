@@ -953,7 +953,7 @@ HD** (`oag_title::Title::eliminator_fury`, `oag_title::eliminator::FuryRules`):
 | Opponents' scale | `1.0` where `WeaponAIStats.xml` has no `<EliminatorAIStats>` row (Pulse's table has none) | `score_law::resolve` |
 | Flip | L1, `0.2 s`, velocity kept, free (`FlipRule::FURY`); a craft's own `eliminator_flip_time` wins | [eliminator-flip.md](../ghidra/functions/ps3-hdfury-eu/eliminator-flip.md) |
 | Wrong-way kill | **off**: Pulse's own Eliminator kills the engine of a craft facing back down the track (`wrong_way_kill.rs`); HD has none, and with it on the flip would wreck the craft it turns | HD `CRAFT_LAWS.eliminator_wrong_way_kill` |
-| Pace | `ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN`: Pulse's roster holds the Repulser and Shuriken that term was tuned on | "The pace of a score Eliminator" below; not re-tuned on Pulse (open) |
+| Pace | `ScorePaceTerms::WITH_REPULSER_AND_SHURIKEN`: Pulse's roster holds the Repulser and Shuriken that term was tuned on | "The pace of a score Eliminator" below; binds both drivers, as no original plays FURY; not re-tuned on Pulse (open) |
 | HUD | Pulse's `Elimination_HUD.xml` with `KillsText` reading `TARGET ( 200 )` and the rows printing points, plus the **field strip**: HD's race line stood on its end down the left, the lap's end at the top, the player's marker larger and red | `docs/ui/hud.md`, "The Eliminator field strip" |
 | Popup | HD's floating `+N` over a craft the person damages or destroys (`PopupStyle::HD`, inherited from HD), through the field-strip fragment's `ScoreFeedBack0`-`15` | [detonator-pulse.md](detonator-pulse.md), "The floating score" |
 
@@ -1277,7 +1277,8 @@ to 6, one game-minute each: 7.20 with the steering, 5.48 without).
 
 ### The pace of a score Eliminator (2026-11-09)
 
-**Ours, chosen, not measured.** HD's Eliminator is won on points
+**Ours, chosen, not measured.** Since 2026-12-29 these terms bind this project's driver only
+([below](#the-original-driver-takes-no-pace-term-2026-12-29)). HD's Eliminator is won on points
 ([eliminator-score.md](../ghidra/functions/ps3-hdfury-eu/eliminator-score.md)). The original's
 Novice race on Vineta K (Venom, target 200) ended when its leading opponent was on lap 10, nine
 laps done. That is one race, so n = 1, and nothing of the original's Skilled or Elite is
@@ -1565,6 +1566,56 @@ The law does not move the pace (hits per launch 1.98 before, 2.09 after, over se
 Seeds 1 to 24 already sat on the window's edge before it (12, where the terms below measured 9
 when they were tuned), so the pin takes the median over seeds 1 to 48. The window is unchanged.
 
+#### The original driver takes no pace term (2026-12-29)
+
+What the originals do goes in, even where balance numbers move. In a score Eliminator on HD/Fury,
+2048 and Omega, opponents on the ORIGINAL driver now decide fire, absorb, Mine, Bomb and Cannon by
+the original's law alone ([weapon-ai-fire.md](../ghidra/functions/ps3-hdfury-eu/weapon-ai-fire.md),
+[opponent-cannon.md](../ghidra/functions/ps4-omega-eu/opponent-cannon.md)). The terms above bind the
+OPENANTIGRAV driver, and an ORIGINAL driver that fell back to `FireLaw::Ours` because no weapon-AI
+table read. They also bind Pulse's FURY rule set under either driver: no original plays it
+(`ScorePaceTerms::binds_original_law`). The switch is `RaceSim::spending_pace`, read at the tick
+because the driver is chosen after the race is built.
+
+| Term | Whose | Original driver |
+| --- | --- | --- |
+| Trigger share | ours | off (nothing on the original's law reads the pilot's trigger) |
+| Stale | ours | off |
+| Hold | ours | off |
+| Absorb spends the weapon on the Shield | the original's decision carried out ([above](#the-pace-of-a-score-eliminator-2026-11-09)) | stays |
+| No pad seeking, no pack | off under both drivers: the alternative is Pulse's five-kill tuning, which is not HD's either | off |
+
+**Turbo is not decided by an original law.** `WeaponAi_DecideFireOrAbsorb`'s answer does not fire
+it: the straight-road gate is ours in every mode, under either driver.
+
+Original driver, seeds 1 to 12, Venom, the person under autopilot, target 200, before to after.
+HD Vineta K, 2048 Altima, Omega Tech De Ra. Time is game seconds; kills are the opponents' total,
+Cannon rounds and craft hits every craft's, deaths the person's (means over the seeds). The two
+shields are the opponents' means, per lap (at each lap crossing) and at the end of the run.
+
+| Title, tier | Laps, median (range) | Time, median | Unended | Kills | Cannon rounds / hits | Player deaths | Shield per lap | Shield at end |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| HD Novice | 9.5 (5-12) to 11 (6-17) | 399 to 435 | 0 to 0 | 12.4 to 9.6 | 495 / 245 to 414 / 164 | 0.08 to 0.17 | 79.8 to 74.1 | 64.7 to 67.2 |
+| HD Skilled | 7 (5-11) to 8.5 (5-16) | 314 to 356 | 0 to 0 | 14.8 to 11.1 | 394 / 193 to 345 / 145 | 0.58 to 0.50 | 60.3 to 56.6 | 51.6 to 50.2 |
+| HD Elite | 10 (7-16) to 6 (4-10) | 411 to 268 | 0 to 0 | 7.8 to 12.5 | 300 / 176 to 332 / 133 | 0.00 to 0.67 | 65.5 to 57.3 | 48.2 to 47.4 |
+| 2048 Novice | 6 (4-8) to 5 (3-8) | 502 to 432 | 0 to 0 | 10.4 to 10.9 | 771 / 208 to 743 / 201 | 1.58 to 1.67 | 102.3 to 102.1 | 93.4 to 91.7 |
+| 2048 Skilled | 4.5 (2-7) to 4 (2-6) | 373 to 374 | 0 to 0 | 10.8 to 12.1 | 474 / 110 to 638 / 167 | 1.42 to 2.08 | 80.2 to 79.1 | 68.5 to 76.3 |
+| 2048 Elite | 8 (5-11) to 2.5 (1-4) | 635 to 231 | 0 to 0 | 6.9 to 9.1 | 496 / 155 to 501 / 150 | 0.83 to 1.50 | 85.1 to 80.2 | 73.9 to 65.9 |
+| Omega Novice | 10.5 (8-15) to 13 (8-17) | 428 to 527 | 0 to 0 | 14.8 to 14.2 | 549 / 238 to 485 / 160 | 0.33 to 0.42 | 80.6 to 77.4 | 68.7 to 78.7 |
+| Omega Skilled | 10 (9-13) to 12.5 (5-18) | 420 to 510 | 0 to 0 | 20.4 to 17.9 | 555 / 228 to 424 / 119 | 0.50 to 0.25 | 58.4 to 57.5 | 45.5 to 45.9 |
+| Omega Elite | 22 (13-26) to 12.5 (5-18) | 868 to 510 | 1 to 0 | 8.2 to 17.9 | 580 / 279 to 424 / 119 | 0.00 to 0.25 | 60.9 to 57.5 | 51.2 to 45.9 |
+
+Every race now reaches the target and no Novice race ends inside two laps. The original's one
+measured race (Novice, Vineta K, Venom, nine laps done, n = 1) sits near HD's 11; nothing of its
+Skilled or Elite is measured. Omega's Skilled and Elite now race to the same outcomes, seed for
+seed: both fly AI level 1 and Omega's table has no `<EliminatorAIStats>` row, so only our hold told
+them apart.
+
+The OPENANTIGRAV driver is unchanged: its sweep lines and state hashes are identical on all three
+titles, and Pulse (kills and FURY), Pure and every single race checked hash identically under either
+driver. Reproduce with `sweep_race_length` and `OAG_SWEEP_DRIVER=original`. The disc tests are
+`eliminator_original_law_ground_truth`.
+
 ### Firing on the original's law (2026-10-03)
 
 **Read, then ported.** An opponent now decides when to fire its Rocket, Missile, Plasma,
@@ -1578,8 +1629,8 @@ held; and an aimed weapon also needs a craft inside an 8.5-degree cone along the
 path, any range out to 20 s of flight. **The difference from the rule it replaces is the range
 and the road**: `Driver::wants_to_fire` wanted a noticed craft inside 200 units and straight road
 between, so a held weapon waited 10 to 12 s for that to happen. The AI still obeys the player's
-physics; only when it presses the button changed. The Cannon (its fire byte reaches nothing in
-the original), Mine, Bomb and Turbo keep this project's own rules. A race whose title names no
+physics; only when it presses the button changed. Cannon, Mine and Bomb were added to the port later
+([weapon-ai.md](../ghidra/functions/psp-pulse-usa/weapon-ai.md)); Turbo keeps this project's own rule. A race whose title names no
 `WeaponAIstats.xml` keeps the old rule and says so in the loader report; none does now. Since
 2026-12-08 the law follows the driver: only an opponent the original driver flies fires on it,
 and one this project's driver flies fires on this project's
