@@ -540,6 +540,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     hashed_contact_cues: None,
     air_brake: false,
     autopilot_list_tick: None,
+    pause_holds_loops: false,
     pad_refused: Some(oag_title::PadRefusedCue::Wwise {
         bank: r"Data\audio\sound\English(US)\Weapons_NGP.bnk",
         event: "NGP_DenyWeapon__Weapons_NGP",

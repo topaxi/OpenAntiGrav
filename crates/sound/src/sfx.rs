@@ -154,60 +154,69 @@ pub use xfade::{
 
 /// What a pause keeps of each craft's continuous voices: the gearbox's state and where its voices
 /// stood, the engine's volume rise and the generator that draws the gearboxes' alternates, which
-/// the voices the resume creates take back.
-#[derive(Debug, Default)]
+/// the voices the resume creates take back, and the handles the pause holds.
+#[derive(Default)]
 pub(crate) struct Parked {
     gearbox: [Option<gearbox::Kept>; oag_gameplay::MAX_SHIPS],
     intensity: [Option<f32>; oag_gameplay::MAX_SHIPS],
     gearbox_rng: Option<Rng>,
     /// The one-shots that sound on through a pause and follow their emitters after it.
     shots: Shots,
-    /// The held loops a pause mutes and keeps ([`Banks`]).
-    loops: Option<Loops>,
+    /// The handles a pause mutes and keeps, so the resume starts none of them afresh.
+    handles: HeldHandles,
 }
 
-/// The air brake's and the Autopilot's open handles and the Autopilot's latch, held through a
-/// pause: the resume goes on with them and keys no press sound again
-/// (`docs/ui/pause-menu.md`, "Sound").
-struct Loops {
+/// The air brakes' handles and the Autopilot's (its list, its `autopilot_eng` voices and whether
+/// it is running), with the flaps' generator, held through a pause on a title whose pause was
+/// read to hold them ([`oag_title::SoundBanks::pause_holds_loops`];
+/// `docs/ui/pause-menu.md`, "Sound"). Empty on any other.
+#[derive(Default)]
+struct HeldHandles {
     air_brakes: air_brake::Handles,
-    autopilot: Option<repeating::Playing>,
-    autopilot_voices: Vec<VoiceId>,
-    autopilot_open: bool,
-    flap_rng: Rng,
+    list: Option<repeating::Playing>,
+    engaging: Vec<VoiceId>,
+    engaged: bool,
+    flap_rng: Option<Rng>,
 }
 
-impl std::fmt::Debug for Loops {
+impl std::fmt::Debug for HeldHandles {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Loops").finish_non_exhaustive()
+        f.debug_struct("HeldHandles").finish_non_exhaustive()
     }
 }
 
-impl Loops {
+impl HeldHandles {
     fn take(voices: &mut SfxVoices, mixer: &mut Mixer) -> Self {
-        voices.air_brakes.hold(mixer);
-        for &id in &voices.autopilot {
+        let held = Self {
+            air_brakes: std::mem::take(&mut voices.air_brakes),
+            list: voices.repeating.take_autopilot(),
+            engaging: std::mem::take(&mut voices.autopilot),
+            engaged: std::mem::take(&mut voices.autopilot_open),
+            flap_rng: Some(voices.flap_rng.clone()),
+        };
+        for id in held.ids() {
             mixer.hold(id);
         }
-        Self {
-            air_brakes: std::mem::take(&mut voices.air_brakes),
-            autopilot: voices.repeating.hold_autopilot(mixer),
-            autopilot_voices: std::mem::take(&mut voices.autopilot),
-            autopilot_open: std::mem::take(&mut voices.autopilot_open),
-            flap_rng: voices.flap_rng.clone(),
+        held
+    }
+
+    /// Ends every held handle without its release, and takes it out of its cue's count: a
+    /// held voice nobody owns would loop for ever once the mixer lets its held voices go.
+    fn stop(mut self, mixer: &mut Mixer) {
+        self.air_brakes.stop_all(mixer);
+        if let Some(playing) = self.list.take() {
+            playing.stop(mixer);
+        }
+        for id in self.engaging {
+            mixer.stop(id);
         }
     }
 
-    /// Ends what was held, for a race that is not resumed where it was parked. A held voice
-    /// nobody owns would loop for ever once the mixer lets its held voices go.
-    fn stop(mut self, mixer: &mut Mixer) {
-        self.air_brakes.stop_all(mixer);
-        for &id in &self.autopilot_voices {
-            mixer.stop(id);
-        }
-        if let Some(playing) = self.autopilot {
-            playing.stop(mixer);
-        }
+    fn ids(&self) -> impl Iterator<Item = VoiceId> {
+        self.air_brakes
+            .ids()
+            .chain(self.list.iter().flat_map(repeating::Playing::ids))
+            .chain(self.engaging.iter().copied())
     }
 }
 
@@ -223,9 +232,13 @@ impl Parked {
 
     /// Takes what `voices` hands over; the rest of it ends with the pause.
     fn of(voices: &mut SfxVoices, mixer: &mut Mixer) -> Self {
-        let loops = voices.holds_loops.then(|| Loops::take(voices, mixer));
+        let handles = if voices.holds_loops {
+            HeldHandles::take(voices, mixer)
+        } else {
+            HeldHandles::default()
+        };
         Self {
-            loops,
+            handles,
             shots: std::mem::take(&mut voices.shots),
             gearbox: std::array::from_fn(|slot| {
                 voices.gearbox[slot].as_ref().map(|craft| craft.keep(mixer))
@@ -281,7 +294,7 @@ pub(super) struct SfxVoices {
     /// The air brakes' handles.
     air_brakes: air_brake::Handles,
     /// Whether a pause mutes and keeps [`Self::air_brakes`] and the Autopilot's loop
-    /// ([`Banks`]).
+    /// ([`Banks::pause_holds_loops`]).
     holds_loops: bool,
     /// The shield's held voice, while one is up and the alternate drawn was a
     /// loop. See [`Cue::Shield`].
@@ -419,7 +432,6 @@ impl Audio {
         let warm = std::mem::take(&mut self.engine_warm_ticks);
         let mut parked = std::mem::take(&mut self.parked);
         let wav_frame = self.dump_frames();
-        let mut loops = parked.loops.take();
         let voices = self.sfx.get_or_insert_with(|| {
             let mut rng = Rng::new(SFX_SEED);
             SfxVoices {
@@ -448,18 +460,22 @@ impl Audio {
                     .gearbox_rng
                     .take()
                     .unwrap_or_else(|| Rng::new(GEARBOX_SEED)),
-                flap_rng: Rng::new(GEARBOX_SEED),
+                flap_rng: parked
+                    .handles
+                    .flap_rng
+                    .take()
+                    .unwrap_or_else(|| Rng::new(GEARBOX_SEED)),
                 ambience_rng: Rng::new(AMBIENCE_SEED),
                 last_listener: None,
-                repeating: repeating::Held::default(),
-                air_brakes: air_brake::Handles::default(),
-                holds_loops: banks.holds_loops_through_pause,
+                repeating: repeating::Held::with_autopilot(parked.handles.list.take()),
+                air_brakes: std::mem::take(&mut parked.handles.air_brakes),
+                holds_loops: banks.pause_holds_loops,
                 shield: Vec::new(),
                 shield_open: false,
                 blowup: Vec::new(),
                 blowup_open: false,
-                autopilot: Vec::new(),
-                autopilot_open: false,
+                autopilot: std::mem::take(&mut parked.handles.engaging),
+                autopilot_open: std::mem::take(&mut parked.handles.engaged),
                 ambience: track::Ambience::default().on_bus(banks.group_bus(8)),
                 plasma_travel: TravelVoices::new(),
                 rocket_travel: TravelVoices::new(),
@@ -475,13 +491,6 @@ impl Audio {
                 rng: Rng::new(SFX_SEED),
             }
         });
-        if let Some(loops) = loops.take() {
-            voices.air_brakes = loops.air_brakes;
-            voices.repeating.restore_autopilot(loops.autopilot);
-            voices.autopilot = loops.autopilot_voices;
-            voices.autopilot_open = loops.autopilot_open;
-            voices.flap_rng = loops.flap_rng;
-        }
         // `SoundManager_Update`'s camera-cut guard, one answer for every voice
         // this tick; the first tick is treated as a cut, which it is.
         let doppler_enabled = voices
@@ -1153,10 +1162,8 @@ impl Audio {
         self.stop_pre_race_voice();
         self.stop_continuous_race_sfx();
         self.sfx = None;
-        if let Some(loops) = self.parked.loops.take() {
-            self.output.with_mixer(|mixer| loops.stop(mixer));
-        }
-        self.parked = Parked::at_seek();
+        let dropped = std::mem::replace(&mut self.parked, Parked::at_seek());
+        self.output.with_mixer(|mixer| dropped.handles.stop(mixer));
         self.engine_warm_ticks = tick;
         self.race_tick(frame);
         self.engine_warm_ticks = 0;
