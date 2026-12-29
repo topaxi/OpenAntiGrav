@@ -1116,9 +1116,7 @@ have none of them. `Draw` colours come from the skin's own globals.
 | event card | Left/Right turn the page | Cross launches, Square changes craft | Circle closes | none: three buttons on three pad buttons (chosen) | `vita_2048_event_card_ground_truth` |
 | `team` | Left/Right/Up/Down on the 5x4 cursor | Cross, Start or Circle press the confirm tick | the tick (`PreviousScreen`) | `Orange2048` cell (authored, `FUN_8110700e`) | `the_team_grid_moves_its_cursor_and_cross_confirms` |
 | `profile`, `profile_stats` | Left/Right cycle the arrows and the shell's tick | Cross: the arrow's `redirect`, or the tick | Circle: `PreviousScreen` (the tick) | `Orange2048` fill | `the_sub_screens_mark_their_focus_...` |
-| `options` | its four buttons and the tick | Cross: the panel it names | Circle: the tick, to `Home` through `save_2048_options` | `Orange2048` fill | `the_options_panels_mark_...` |
-| `OptionsCamera`, `OptionsPilot` (`OptionsControls`: its `VIEW CONFIG` button) | Left/Right step the list | the step applies it (`VIEW CONFIG`: Cross or a tap) | Circle to `options` | the selected entry filled `Orange2048`; the hub's button of the open panel too | same |
-| `OptionsAudio` | Up/Down pick a row (two sliders, then the order toggles), Left/Right set it | the step applies it | Circle to `options` | the focused slider `Orange2048`, the unfocused one `Grey2048`, the order in force `Orange2048` (chosen) | `vita_2048_options_ground_truth::options_*` |
+| `options` and its panels (`--original-menu` only) | tap; this build's [page of tiles](../ui/pause-menu.md#options-as-tiles) stands in for them otherwise | - | - | - | `vita_2048_options_ground_truth`, `vita_2048_boot_ground_truth::options_*` |
 | `communityAdhocCheck`, `2048extras`, `extrasCredits` | tiles and the tick | Cross | Circle: the tick | `Orange2048` fill | `the_sub_screens_mark_their_focus_...` |
 | `manual3D` | the back tile | Cross: `PreviousScreen` | Circle | `Orange2048` fill | same |
 | `RaceSummary`, `ObjectiveSummary` (end of race) | the button strip | Cross | the strip's own buttons | `Orange2048` fill (was a ring) | `the_selected_strip_tile_is_filled_orange_and_the_other_blue` (no screenshot: reaching it needs a finished race) |
@@ -1137,19 +1135,15 @@ pad's step of 10 (**chosen**): before, a tap only ever stepped up, which a slide
 100 ignores, and only reached the first slider. **Omega: checked, differs** (its
 options are HD's menu). Tests:
 `vita_2048_options_ground_truth::options_audio_toggles_and_sliders_answer_the_pad_and_a_tap`,
-`drive_ground_truth::music::the_2048_audio_toggles_set_the_music_order`.
+`drive_ground_truth::music::the_2048_audio_toggles_set_the_music_order` (the same setting on the page of
+tiles).
 
 **`OptionsControls` (2026-12-17).** `FE_CTRL_VIEW_CONFIG` (`textbutton`, 510 by
-95 at (430, 275), `redirect="OptionsControlsConfig"`) is drawn and opens this
-build's `controls` page, the player's actual bindings. The disc's
+95 at (430, 275), `redirect="OptionsControlsConfig"`) is drawn. The disc's
 `OptionsControlsConfig` is a `vitacontrols` picture of the Vita's own buttons with
-the motion list, wrong for a rebound pad or a keyboard, so it is not drawn. Back
-from the page returns to `OptionsControls` with the back stack it had and the values
-the option panels showed (`Frontend::return_to_mode_grid`). The `Motion Sensor` list is drawn only under
-`--original-menu`: nothing here reads it. The bindings page lists keyboard keys
-only: `oag_input::bindings` is a key table, and no pad button can be rebound. **Omega: checked, differs** (HD's menu). Tests:
-`vita_2048_options_ground_truth::options_controls_view_config_opens_the_bindings_page_and_comes_back`,
-`drive_ground_truth::screens::the_2048_view_config_page_returns_to_the_controls_panel`.
+the motion list, wrong for a rebound pad or a keyboard, so it is not drawn: the
+page of tiles' CONTROLS opens this build's `controls` page instead.
+**Omega: checked, differs** (HD's menu).
 
 ### What baking the button shapes costs
 
