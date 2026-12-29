@@ -16,6 +16,8 @@
 //! so the surface's own coordinates give no wave size), at [`WAVE_SIZE`] units a tile; the
 //! reflectivity and the glint are tuned for the picture. No other disc is read.
 
+pub mod in_view;
+
 use std::sync::Arc;
 
 use super::{DrawCall, Model, ModelTexture, Texels, slots, water_normal};

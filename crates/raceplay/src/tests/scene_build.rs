@@ -241,6 +241,16 @@ pub(crate) fn scene_with_billboards_sorted(
     weapon_pads: Option<Model>,
     scenery_sort: oag_display::display::ScenerySort,
 ) -> Scene {
+    // A circuit with enhanced water gets the mirror the loader would give it.
+    let behind_glass = crate::load::water::reflection(
+        &track,
+        oag_display::display::Water::Enhanced,
+        "stand-in",
+        oag_display::display::ReflectionResolution::Original,
+        None,
+        &mut Vec::new(),
+    )
+    .unwrap_or_default();
     Scene::new(
         device,
         queue,
@@ -285,7 +295,7 @@ pub(crate) fn scene_with_billboards_sorted(
             wo_composite,
             zone_grade: None,
             shadows: Default::default(),
-            behind_glass: Default::default(),
+            behind_glass,
             disc_lod_bias: 0.0,
             spot_lamps: false,
             early: Default::default(),

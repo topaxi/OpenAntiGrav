@@ -229,6 +229,7 @@ mod vertex_chunks;
 mod view_squeeze;
 mod viewer;
 mod viewpoint;
+mod water_mirror;
 mod wall_laws;
 mod way_back;
 mod weapon_shields;
