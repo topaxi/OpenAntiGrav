@@ -1,5 +1,6 @@
 //! The menu stage, and the looping picture drawn behind it.
 
+use super::hud_preview::MakeWay;
 use crate::app::screen_stage::Screen;
 use anyhow::Result;
 use log::error;
@@ -510,6 +511,8 @@ impl MenuStage {
         target_size: (u32, u32),
         // The screen over the menus, drawn instead of the rows (ADR-0104).
         screen: Option<&mut Screen>,
+        // The race HUD the `hud` settings page shows under its rows, when it is up.
+        hud: &mut super::hud_preview::HudPreview,
     ) -> Result<()> {
         // The chrome reaches the edges of a window taller than the grid (`oag_ui::bands`).
         self.skin.set_reach(oag_ui::bands::Reach::new(
@@ -1077,6 +1080,12 @@ impl MenuStage {
             arriving.chrome = drawn.chrome;
             arriving.body = drawn.body;
         }
+        // While the `hud` page shows the race HUD, the page's rows may get out of its way.
+        let hud_shown = hud.is_ready() && self.menu.page().id == super::hud_preview::PAGE;
+        if hud_shown {
+            arriving = arriving.make_way(self.skin.space().size, hud.yields());
+        }
+        let backdrop_draws = arriving.backdrop.len();
         // The last step of a change is blended into the page that arrived too, where the draw
         // is between steps; at the step itself the page has arrived and nothing is held.
         let tail = self.change_tail.as_ref().filter(|_| self.draw_alpha < 1.0);
@@ -1251,9 +1260,7 @@ impl MenuStage {
         };
         // See [`footer::resolve_clip`] for the marquee/ticker trade-off.
         let clip = footer::resolve_clip(clip, ticker_clip, frozen_race);
-        if !extra_clips.is_empty() {
-            self.renderer.set_clips(extra_clips);
-        }
+
         // `LoadOp::Load` over a parked race - `Session::draw` already
         // resolved its scene into `view` this frame, and clearing here would
         // erase it. `Renderer::render`'s own black clear is right the rest
@@ -1263,15 +1270,69 @@ impl MenuStage {
         } else {
             wgpu::LoadOp::Clear(wgpu::Color::BLACK)
         };
+        if !hud_shown || self.prompt.is_some() || binding_prompt.is_some() {
+            if !extra_clips.is_empty() {
+                self.renderer.set_clips(extra_clips);
+            }
+            self.renderer.render_with(
+                load,
+                &gpu.device,
+                &gpu.queue,
+                encoder,
+                view,
+                &list,
+                viewport,
+                clip,
+            );
+            return Ok(());
+        }
+        // The HUD goes between the dimmed picture and the rows. A parked race's scrim is
+        // already first in the list; the front end's backdrop gets the same tint.
+        let mut list = list;
+        let under = if frozen_race { 1 } else { backdrop_draws };
+        let rows = list.split_off(under.min(list.len()));
+        let mut under = list;
+        if !frozen_race {
+            under.push(Draw::Fill {
+                rect: self
+                    .skin
+                    .space()
+                    .covering((viewport.2 as u32, viewport.3 as u32)),
+                color: self.frozen_scrim(),
+            });
+        }
+        let split = if frozen_race { 1 } else { backdrop_draws };
         self.renderer.render_with(
             load,
             &gpu.device,
             &gpu.queue,
             encoder,
             view,
-            &list,
+            &under,
             viewport,
-            clip,
+            None,
+        );
+        hud.draw(gpu, encoder, view, viewport);
+        // A second pass into the same encoder: its quads need a buffer of their own.
+        self.renderer.renew_quad_buffer(&gpu.device);
+        // The marquee's clips index the list the rows are drawn from, the second half.
+        let mut extra_clips = extra_clips;
+        extra_clips
+            .retain_mut(|(index, ..)| index.checked_sub(split).map(|at| *index = at).is_some());
+        if !extra_clips.is_empty() {
+            self.renderer.set_clips(extra_clips);
+        }
+        self.renderer.render_with(
+            wgpu::LoadOp::Load,
+            &gpu.device,
+            &gpu.queue,
+            encoder,
+            view,
+            &rows,
+            viewport,
+            clip.and_then(|(index, left, right)| {
+                Some((index.checked_sub(split)?, left, right))
+            }),
         );
         Ok(())
     }

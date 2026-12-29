@@ -22,6 +22,7 @@ mod frontend_stage;
 mod gpu;
 mod handler;
 mod headless;
+pub(crate) mod hud_preview;
 pub(crate) mod hints;
 mod join_stage;
 mod launcher_stage;

@@ -789,6 +789,7 @@ fn state_of(session: &mut Session) -> State {
     state.cursor = Some(session.cursor_report().to_string());
     state.race_voices_held = Some(session.audio.held_race_voices()).filter(|held| *held > 0);
     let reading = crate::app::race_cache::is_filling()
+        || session.hud_preview.is_loading()
         || session.preps.busy()
         || session.disc_data.is_reading()
         || session

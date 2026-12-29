@@ -678,6 +678,7 @@ impl App {
             races_launched: 0,
             tip_seed: crate::race_seed::for_tips(),
             menu_source: Default::default(),
+            hud_preview: Default::default(),
             opening_reads: Default::default(),
             settings: self.settings.clone(),
             // Loaded fresh here rather than carried on `App`: there is one
