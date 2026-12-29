@@ -48,10 +48,6 @@ pub const SUPPORT: &str = include_str!("../menu-support.txt");
 
 /// Gives the DISPLAY page's rows `title`'s own values.
 pub fn supply_screen(menu: &mut Menu, title: &oag_title::Title, strings: &StringTable) {
-    menu.supply(
-        ValueSource::SafeAreas,
-        &oag_ui::menu::safe_area_choices(title),
-    );
     // The consoles' titles open every skin from the start (`loyalty` 0), so no record is read.
     let styles = oag_ui::menu::hud_style_choices(title, strings, |skin| {
         oag_raceplay::campaign::unlock::hud_skin_unlocked(skin, &Store::default(), title)
