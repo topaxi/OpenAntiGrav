@@ -44,7 +44,7 @@ struct Donor {
 /// borrowed keeps what `extras` holds, and `report` says why.
 pub(super) fn apply(
     extras: &mut Extras,
-    authored: [bool; 2],
+    plated: [Vec<bool>; 2],
     volumes: [&[PadVolume]; 2],
     title: &'static oag_title::Title,
     archives: &mut Archives,
@@ -57,6 +57,9 @@ pub(super) fn apply(
     if !vex::geometry_is_external(&blob) {
         return false;
     }
+    if plated.iter().all(|kind| kind.iter().all(|&drawn| drawn)) {
+        return true;
+    }
     let donor = match read(entry, blob, archives, report) {
         Ok(donor) => donor,
         Err(why) => {
@@ -68,17 +71,20 @@ pub(super) fn apply(
         (Kind::Speed, &mut extras.pads),
         (Kind::Weapon, &mut extras.weapon_pads),
     ];
-    for (((kind, slot), volumes), authored) in slots.into_iter().zip(volumes).zip(authored) {
-        if authored || volumes.is_empty() {
+    for (((kind, slot), volumes), plated) in slots.into_iter().zip(volumes).zip(plated) {
+        if plated.iter().all(|&drawn| drawn) {
             continue;
         }
-        match borrow(&donor, kind, volumes, title, archives, report) {
-            Ok(model) => {
+        match borrow(&donor, kind, volumes, &plated, title, archives, report) {
+            Ok(mut model) => {
+                if let Some(plates) = slot.as_ref() {
+                    append_textured(&mut model, plates);
+                }
                 report.push(format!(
-                    "host {} pads: {entry}'s own pad on each of the file's {} volume(s), \
-                     {} triangle(s)",
+                    "host {} pads: {entry}'s own pad on each of the file's {} volume(s) \
+                     with no textured plate, {} triangle(s) with the plates",
                     kind.name(),
-                    volumes.len(),
+                    plated.iter().filter(|&&drawn| !drawn).count(),
                     model.indices.len() / 3
                 ));
                 *slot = Some(model);
@@ -129,6 +135,7 @@ fn borrow(
     donor: &Donor,
     kind: Kind,
     volumes: &[PadVolume],
+    plated: &[bool],
     title: &'static oag_title::Title,
     archives: &mut Archives,
     report: &mut Vec<String>,
@@ -187,7 +194,7 @@ fn borrow(
             volume,
         })
         .collect();
-    stamp(template, kind, &pads, volumes)
+    stamp(template, kind, &pads, volumes, plated)
 }
 
 /// Whether `pad`'s own z axis points against the donor's direction of travel. A track file's
@@ -313,6 +320,7 @@ fn stamp(
     kind: Kind,
     pads: &[DonorPad<'_>],
     volumes: &[PadVolume],
+    plated: &[bool],
 ) -> Result<Model, String> {
     let mut cuts = Vec::new();
     for volume in volumes {
@@ -361,6 +369,14 @@ fn stamp(
     }
 
     for (place, (volume, cut)) in volumes.iter().zip(&cuts).enumerate() {
+        if plated[place] {
+            // The author drew this one. Its empty range keeps the later pads' places.
+            if !template.node_vertex_ranges.is_empty() {
+                let end = model.vertices.len() as u32;
+                model.node_vertex_ranges.push(end..end);
+            }
+            continue;
+        }
         let mut to = volume.to_world;
         for k in 0..3 {
             to[12 + k] += to[4 + k] * HOST_PAD_LIFT;
@@ -447,6 +463,52 @@ fn stamp(
     model.centre = whole.centre;
     model.radius = whole.radius;
     Ok(model)
+}
+
+/// Adds the textured plates of `plates`, the author's own, to the borrowed pads in `model`.
+fn append_textured(model: &mut Model, plates: &Model) {
+    let vertex_base = model.vertices.len() as u32;
+    let texture_base = model.textures.len();
+    let mut added = false;
+    let lists = [
+        (&plates.draws, &mut model.draws),
+        (&plates.alpha_tested_draws, &mut model.alpha_tested_draws),
+        (&plates.transparent_draws, &mut model.transparent_draws),
+    ];
+    for (from, to) in lists {
+        for draw in from.iter().filter(|d| d.texture.is_some()) {
+            let start = model.indices.len() as u32;
+            model.indices.extend(
+                plates.indices[draw.range.start as usize..draw.range.end as usize]
+                    .iter()
+                    .map(|i| i + vertex_base),
+            );
+            let mut copy = draw.clone();
+            copy.range = start..model.indices.len() as u32;
+            copy.texture = draw.texture.map(|t| t + texture_base);
+            to.push(copy);
+            added = true;
+        }
+    }
+    if !added {
+        return;
+    }
+    model.vertices.extend_from_slice(&plates.vertices);
+    for slots in [
+        &mut model.lightmaps,
+        &mut model.pad_masks,
+        &mut model.wave_maps,
+        &mut model.fifth_maps,
+        &mut model.sixth_maps,
+    ] {
+        if !slots.is_empty() {
+            slots.resize(texture_base + plates.textures.len(), None);
+        }
+    }
+    model.textures.extend(plates.textures.iter().cloned());
+    let whole = bounds_of(&model.vertices);
+    model.centre = whole.centre;
+    model.radius = whole.radius;
 }
 
 /// Drops the donor's textures no kept draw names, so only the pad's own are uploaded.

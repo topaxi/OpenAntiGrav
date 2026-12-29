@@ -90,15 +90,15 @@ fn pads(
     report: &mut Vec<String>,
 ) {
     use oag_trackfile::art::PadPlate;
-    let authored = [PadPlate::Speedup, PadPlate::Weapon].map(|kind| {
-        art.is_some_and(|a| {
-            a.meshes
-                .iter()
-                .any(|m| m.pad == Some(kind) && m.material.texture.is_some())
-        })
-    });
     let volumes = [speedup, weapon];
-    if super::borrowed_pads::apply(extras, authored, volumes, title, archives, report) {
+    let kinds = [PadPlate::Speedup, PadPlate::Weapon];
+    let plated = std::array::from_fn(|k| {
+        volumes[k]
+            .iter()
+            .map(|volume| art.is_some_and(|a| has_textured_plate(a, kinds[k], volume)))
+            .collect()
+    });
+    if super::borrowed_pads::apply(extras, plated, volumes, title, archives, report) {
         return;
     }
     crate::foreign::art::host_pads(
@@ -113,6 +113,27 @@ fn pads(
         archives,
         report,
     );
+}
+
+/// Whether the author drew a textured plate of `kind` on `volume`: one of its triangles lies
+/// in it. A plate with no texture is a placeholder the host's pad replaces.
+#[cfg(feature = "view")]
+fn has_textured_plate(
+    art: &oag_trackfile::art::Art,
+    kind: oag_trackfile::art::PadPlate,
+    volume: &oag_vex::pads::PadVolume,
+) -> bool {
+    art.meshes
+        .iter()
+        .filter(|m| m.pad == Some(kind) && m.material.texture.is_some())
+        .any(|m| {
+            m.indices.as_chunks::<3>().0.iter().any(|t| {
+                let middle = std::array::from_fn(|k| {
+                    t.iter().map(|&i| m.positions[i as usize][k]).sum::<f32>() / 3.0
+                });
+                volume.contains(middle)
+            })
+        })
 }
 
 /// A disc circuit as a track in this project's own format: the same inputs

@@ -6,7 +6,7 @@
 
 use oag_race::Mode;
 use oag_raceplay as race;
-use oag_trackfile::art::{Art, ArtMaterial, ArtMesh, Blend, PadPlate, ShadowRole};
+use oag_trackfile::art::{Art, ArtMaterial, ArtMesh, Blend, PadPlate, ShadowRole, TextureSource};
 use oag_trackfile::fixture::oval;
 use oag_vex::pads::{PadClass, PadSet, PadVolume};
 
@@ -86,6 +86,8 @@ fn load(source: &std::path::Path, track: &oag_trackfile::Track) -> race::Loaded 
     let dir = oag_testdata::scratch::dir("pad-plates");
     let manifest = dir.child("t.track.toml");
     oag_trackfile::write(track, &manifest).expect("writable");
+    let png = oag_texture::png::encode_rgba(1, 1, &[255, 0, 0, 255]);
+    std::fs::write(manifest.with_file_name("plate.png"), png).expect("writable");
     race::load(&race::Options {
         source: source.display().to_string(),
         foreign_track: Some(manifest.to_path_buf()),
@@ -126,6 +128,37 @@ fn check_hd_lights_face_the_craft(weapon: &oag_mesh::mesh::Model, volumes: &[Pad
             }
         }
         assert!(along < 0.0, "pad {place}'s lit faces look away: {along}");
+    }
+}
+
+/// One weapon plate with the author's own picture: it stays, and the pads without one still
+/// take the host's, each in its own place in the glow's order.
+fn check_partly_plated(source: &std::path::Path) {
+    let classes = [PadClass::Offensive, PadClass::Defensive, PadClass::Other];
+    let mut track = plated(&classes);
+    let art = track.art.as_mut().expect("plates");
+    art.textures = vec![TextureSource::Image("plate.png".into())];
+    art.meshes[1].material.texture = Some(0);
+    let loaded = load(source, &track);
+    let report = loaded.report.join("\n");
+    let weapon = loaded.weapon_pad_model.as_ref().expect("weapon pads");
+    let at = |i: usize| {
+        let volume = &track.weapon_pads[i];
+        weapon
+            .vertices
+            .iter()
+            .filter(|v| volume.contains(v.position))
+            .count()
+    };
+    assert!(
+        at(0) == 4,
+        "the authored plate alone on pad 0: {}\n{report}",
+        at(0)
+    );
+    assert!(at(1) > 4 && at(2) > 4, "{} {}\n{report}", at(1), at(2));
+    if !weapon.node_vertex_ranges.is_empty() {
+        assert_eq!(weapon.node_vertex_ranges.len(), classes.len(), "{report}");
+        assert!(weapon.node_vertex_ranges[0].is_empty());
     }
 }
 
@@ -222,6 +255,7 @@ macro_rules! kept {
                 return;
             };
             check_borrowed_pads(&path);
+            check_partly_plated(&path);
             check_plates_kept(&path, $title);
         }
     };

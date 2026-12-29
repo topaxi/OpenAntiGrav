@@ -101,6 +101,9 @@ impl Drawable {
         let gap = state.gap(seconds, 0.0);
         let mut table = mesh_render::Emissives::of(&self.model);
         for (i, range) in self.model.node_vertex_ranges.iter().enumerate() {
+            if range.is_empty() {
+                continue;
+            }
             let Some(vertex) = self.model.vertices.get(range.start as usize) else {
                 continue;
             };
