@@ -72,6 +72,7 @@ pub struct Host<'a> {
     pub keeper: &'a Keeper,
     /// The alternate hulls a team may fly, as `Team Selection` offers them.
     pub hulls_of: &'a dyn Fn(&str) -> Vec<String>,
+    pub skins_of: &'a dyn Fn(&str, oag_race::Mode) -> Vec<String>,
 }
 
 impl Screens {
@@ -183,8 +184,9 @@ impl Screens {
         let mode = cell_choice(host.pick, host.offer, cell, difficulty)?.mode;
         let records = host.keeper.store();
         let (page, lines) = TeamSelect::open(&Opening {
-            hull: &host.pick.variant,
+            livery: host.pick.livery(),
             hulls_of: host.hulls_of,
+            skins_of: &|team| (host.skins_of)(team, mode),
             source: "disc",
             title: shell.title,
             layout: &shell.layout,
@@ -218,7 +220,10 @@ impl Screens {
             return Vec::new();
         };
         let space = host.shell.skin.space();
-        let key = format!("{selected}/{}", page.hull().unwrap_or_default());
+        if page.settling() {
+            return Vec::new();
+        }
+        let key = format!("{selected}/{}", page.livery());
         self.turning.show(&key, screen, || {
             page.craft(archives, &host.shell.strings, space)?
                 .map(|craft| Ship::load(&craft, space.size))

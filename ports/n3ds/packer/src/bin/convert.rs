@@ -241,6 +241,21 @@ fn pack(out: &Path, image: &str, entry: &str, to: PathBuf, more: &[&str]) -> Res
     Ok(())
 }
 
+/// Each team's declared paints, `(team id, paint)`.
+fn declared_skins(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+) -> Vec<(String, oag_raceplay::catalogue::ModelSkin)> {
+    let documents = oag_raceplay::catalogue::documents(archives, &[title.plugin_definition]);
+    oag_raceplay::catalogue::all_teams(&documents)
+        .into_iter()
+        .flat_map(|team| {
+            let id = team.id.clone();
+            team.skins.into_iter().map(move |skin| (id.clone(), skin))
+        })
+        .collect()
+}
+
 /// The adverts the draws of the circuit packed at `at` ask for.
 fn pack_adverts(out: &Path, image: &str, entry: &str, at: &Path) -> Result<()> {
     let moving = std::fs::read(out.join(at).join("circuit.move"))?;
@@ -399,9 +414,11 @@ fn main() -> Result<()> {
             .map_err(|e| anyhow!("the disc's campaign in {language}: {e}"))?;
             // And the Team Selection a cell of it opens, with each team's screen and hull.
             let hulls = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
-            // The hulls `Team Selection` may show: each team's ordinary one and the VARIANT
-            // row's others.
-            let stems: Vec<Option<&str>> = std::iter::once(None)
+            // What `Team Selection` may show: each team's ordinary hull, the row's other
+            // hulls and its paints.
+            let mut archives = oag_assets::Archives::open(image, title)?;
+            let skins = declared_skins(&mut archives, title);
+            let stems: Vec<&str> = std::iter::once("")
                 .chain(
                     title
                         .race
@@ -409,16 +426,16 @@ fn main() -> Result<()> {
                         .into_iter()
                         .flatten()
                         .skip(1)
-                        .map(|variant| Some(variant.stem)),
+                        .map(|variant| variant.stem),
                 )
                 .collect();
-            let mut archives = oag_assets::Archives::open(image, title)?;
             for mode in hulls.into_iter().filter(|mode| lists.modes.contains(mode)) {
-                for &stem in &stems {
+                {
                     let (page, _) = n3ds_drive::team_select::TeamSelect::open(
                         &n3ds_drive::team_select::Opening {
-                            hull: "",
+                            livery: "",
                             hulls_of: &|_| Vec::new(),
+                            skins_of: &|_| Vec::new(),
                             source: image,
                             title,
                             layout: &worded.layout,
@@ -431,17 +448,26 @@ fn main() -> Result<()> {
                     )
                     .map_err(|e| anyhow!("the disc's Team Selection in {language}: {e}"))?;
                     for team in &lists.teams {
-                        let craft = page
-                            .craft_of(
-                                &team.id,
-                                stem,
-                                &mut archives,
-                                &worded.strings,
-                                oag_display::space::Space::PSP,
-                            )
-                            .map_err(|e| anyhow!("{}'s ship: {e}", team.id))?;
-                        if let Some(craft) = craft {
-                            crafts.insert(craft.pack, (craft.entry, craft.race_entry));
+                        let paints = skins
+                            .iter()
+                            .filter(|(id, _)| id.eq_ignore_ascii_case(&team.id))
+                            .map(|(_, skin)| skin.name.as_str());
+                        for livery in stems.iter().copied().chain(paints) {
+                            let craft = page
+                                .craft_of(
+                                    &team.id,
+                                    livery,
+                                    &mut archives,
+                                    &worded.strings,
+                                    oag_display::space::Space::PSP,
+                                )
+                                .map_err(|e| anyhow!("{}'s ship: {e}", team.id))?;
+                            if let Some(craft) = craft {
+                                crafts.insert(
+                                    craft.pack,
+                                    (craft.entry, craft.race_entry, craft.skin),
+                                );
+                            }
                         }
                     }
                 }
@@ -472,7 +498,7 @@ fn main() -> Result<()> {
                     println!("{line}");
                 }
                 for (name, entry) in outlines {
-                    crafts.insert(name, (entry, None));
+                    crafts.insert(name, (entry, None, None));
                 }
             }
             oag_raceplay::campaign::unlock::set_unlock_all(false);
@@ -480,7 +506,7 @@ fn main() -> Result<()> {
         // A campaign race of Pulse's shows its medal on the results.
         if let Some(screens) = &worded.end_race {
             for (name, entry) in screens.cups.entries() {
-                crafts.insert(name, (entry, None));
+                crafts.insert(name, (entry, None, None));
             }
         }
         // A race of Pure's ends on pages of its own, which the console reads as it starts.
@@ -489,7 +515,7 @@ fn main() -> Result<()> {
                 .read(image, title, &worded.strings)
                 .map_err(|e| anyhow!("the disc's results pages: {e}"))?;
             for (name, entry) in pages.cups.entries() {
-                crafts.insert(name, (entry, None));
+                crafts.insert(name, (entry, None, None));
             }
         }
     }
@@ -603,10 +629,22 @@ fn main() -> Result<()> {
     }
     // The whole grid's hulls, whichever team the person flies.
     let kept = oag_source::title::open_source(disc, Vec::new(), Vec::new())?.archives;
-    // The paint a mode forces over each hull.
+    // Every paint a hull may wear: the row's, and what a mode forces over it.
     let paints = {
         let mut archives = oag_assets::Archives::open(image, title)?;
-        oag_raceplay::offered_skins(&mut archives, title, &lists.modes, &mut Vec::new())
+        let mut paints: Vec<(String, String)> = declared_skins(&mut archives, title)
+            .into_iter()
+            .map(|(id, skin)| (id, skin.location))
+            .collect();
+        paints.extend(oag_raceplay::offered_skins(
+            &mut archives,
+            title,
+            &lists.modes,
+            &mut Vec::new(),
+        ));
+        paints.sort();
+        paints.dedup();
+        paints
     };
     // Zone flies a hull of its own per team.
     let hulled = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
@@ -634,11 +672,17 @@ fn main() -> Result<()> {
                     kept.locate(&entry).is_some()
                 })
                 .map(Some);
-            let paint = paints
+            let worn_paints: Vec<&str> = paints
                 .iter()
-                .find(|(id, _)| !zone && id.eq_ignore_ascii_case(&team))
-                .map(|(_, skin)| skin.as_str());
-            for hull in std::iter::once(None).chain(circuits).chain(variants) {
+                .filter(|(id, _)| !zone && id.eq_ignore_ascii_case(&team))
+                .map(|(_, skin)| skin.as_str())
+                .collect();
+            // A picked hull takes no paint, so only what the field flies besides it is painted.
+            let flown = std::iter::once(None)
+                .chain(circuits)
+                .map(|hull| (hull, true))
+                .chain(variants.map(|hull| (hull, false)));
+            for (hull, painted) in flown {
                 let worn = SlotWorn {
                     hull: hull.map(String::from),
                     skin: None,
@@ -646,10 +690,10 @@ fn main() -> Result<()> {
                 let to = PathBuf::from(format!("{}.pack", field::worn_file(mode, &team, &worn)));
                 let entry = oag_raceplay::hull_entry(title, mode, &team, hull);
                 pack(out, image, &entry, to, &["--hull"])?;
-                if let Some(skin) = paint {
+                for &skin in worn_paints.iter().filter(|_| painted) {
                     let worn = SlotWorn {
                         skin: Some(skin.to_string()),
-                        ..worn
+                        hull: worn.hull.clone(),
                     };
                     let to = format!("{}.pack", field::worn_file(mode, &team, &worn));
                     let more = ["--hull", "--paint", skin];
@@ -665,8 +709,11 @@ fn main() -> Result<()> {
         }
     }
 
-    for (name, (entry, race)) in &crafts {
+    for (name, (entry, race, skin)) in &crafts {
         let mut more = vec!["--weapon"];
+        if let Some(skin) = skin {
+            more.extend(["--paint", skin]);
+        }
         if let Some(race) = race {
             more.extend(["--seat", race]);
         }

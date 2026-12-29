@@ -24,6 +24,8 @@ pub struct Choice {
     pub team: String,
     /// The player's hull stem in place of the team's ordinary one; empty for that one.
     pub hull: String,
+    /// The paint picked (a `PI_ModelSkin` name); `None` for `Classic`.
+    pub skin: Option<String>,
     /// `VENOM`, `FLASH`, `RAPIER` or `PHANTOM`.
     pub class: String,
     /// The WEAPONS row's pick; a mode that fixes it ignores this.
@@ -90,6 +92,7 @@ impl Default for Choice {
             track: TRACK.to_string(),
             team: "Assegai".to_string(),
             hull: String::new(),
+            skin: None,
             class: "VENOM".to_string(),
             weapons: true,
             kill_target: None,
@@ -114,6 +117,7 @@ pub fn options(source: &str, choice: &Choice) -> Options {
         race_layering: Some(choice.tuning.layering()),
         track: Some(choice.track.clone()),
         team: Some(choice.team.clone()),
+        skin: choice.skin.clone(),
         hull_variant: Some(choice.hull.clone()).filter(|hull| !hull.is_empty()),
         class: choice.class.clone(),
         mode: choice.mode,
@@ -161,14 +165,23 @@ pub fn wreck_entry(title: &oag_title::Title, mode: oag_race::Mode, team: &str) -
 }
 
 /// The data folder's name, without extension, for the packed hull `worn` is drawn with: the
-/// paint a mode forces over it is a pack of its own.
+/// paint over it is a pack of its own.
 #[must_use]
 pub fn worn_file(mode: oag_race::Mode, team: &str, worn: &SlotWorn) -> String {
     let plain = hull_file(mode, team, worn.hull.as_deref());
-    match worn.skin {
-        Some(_) => format!("{plain}-paint"),
+    match &worn.skin {
+        Some(skin) => painted_file(&plain, skin),
         None => plain,
     }
+}
+
+/// The name of the pack `plain` painted by the skin in the archive entry `skin`: named by the
+/// skin's file, so two paints of one hull are two packs.
+#[must_use]
+pub fn painted_file(plain: &str, skin: &str) -> String {
+    let file = skin.rsplit(['/', '\\']).next().unwrap_or(skin);
+    let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+    format!("{plain}-{}", stem.to_ascii_lowercase())
 }
 
 /// Puts the paint in the archive entry `file`, whose bytes are `data`, over `hull`, as the

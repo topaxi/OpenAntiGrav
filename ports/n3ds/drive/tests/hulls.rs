@@ -50,6 +50,15 @@ fn a_painted_craft_has_a_pack_of_its_own() {
     );
     assert_eq!(
         worn_file(Mode::Eliminator, "Assegai", &painted),
-        "ship-assegai-paint"
+        "ship-assegai-ship_eliminator"
+    );
+    // Two paints of one hull are two packs.
+    let other = SlotWorn {
+        skin: Some(r"Data\Ships\Assegai\Ship_Skin1.dat".into()),
+        ..plain
+    };
+    assert_eq!(
+        worn_file(Mode::SingleRace, "Assegai", &other),
+        "ship-assegai-ship_skin1"
     );
 }

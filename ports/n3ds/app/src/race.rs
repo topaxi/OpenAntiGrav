@@ -508,13 +508,22 @@ fn front(
     })
 }
 
-/// The VARIANT row of the data folder, whose hulls are the packs the converter wrote.
+/// The livery row of the data folder, whose hulls and paints are the packs the converter
+/// wrote.
 fn variants(offer: &Offer) -> Option<Variants> {
     let held = Box::new(|team: &str, stem: &str| {
         let file = field::hull_file(oag_race::Mode::SingleRace, team, Some(stem));
         std::path::Path::new(&format!("{file}.pack")).exists()
     });
-    Variants::read("disc", offer.title(), held).ok()
+    let painted = Box::new(|team: &str, skin: &str| {
+        let worn = oag_raceplay::SlotWorn {
+            hull: None,
+            skin: Some(skin.to_string()),
+        };
+        let file = field::worn_file(oag_race::Mode::SingleRace, team, &worn);
+        std::path::Path::new(&format!("{file}.pack")).exists()
+    });
+    Variants::read("disc", offer.title(), held, painted).ok()
 }
 
 /// The languages of `shell` the data folder words its choices in; a folder converted before
@@ -1026,6 +1035,7 @@ fn run(
                         pick: shown_menu.pick(),
                         keeper: &keeper,
                         hulls_of: &hulls_of,
+                        skins_of: &|team, mode| shown_menu.skins(team, mode),
                     };
                     let (asked, mut lines) =
                         screens.update(&mut menu_input, &host, &mut menu_pages);
@@ -1117,7 +1127,7 @@ fn run(
                 if let Some(shown_menu) = &menu {
                     last_pick = shown_menu.pick().clone();
                     if !testing {
-                        picks::keep(&last_pick, &options);
+                        picks::keep(offer.title(), &last_pick, &options);
                     }
                     if matches!(asked, racebox::Asked::Race) {
                         start = Some(last_pick.clone());
@@ -1162,7 +1172,7 @@ fn run(
                 // A volume changed in the menu is heard in the menu.
                 audio.set_mix(&options.audio);
                 if !testing {
-                    picks::keep(&last_pick, &options);
+                    picks::keep(offer.title(), &last_pick, &options);
                 }
             }
             // START leads through the disc's pages to the race, where the data holds them.
@@ -1296,7 +1306,7 @@ fn run(
                             shell.title,
                         );
                         if taken && !testing {
-                            picks::keep(&last_pick, &options);
+                            picks::keep(offer.title(), &last_pick, &options);
                         }
                         (pause.with_screens(screens), naming)
                     });
@@ -1347,7 +1357,7 @@ fn run(
                 }
             }
             if asked.write && !testing {
-                picks::keep(&last_pick, &options);
+                picks::keep(offer.title(), &last_pick, &options);
             }
             if asked.restart {
                 command = flow.choose(flow::Pause::Restart);
@@ -1377,7 +1387,7 @@ fn run(
                 session.field.take_live_choices(&options);
             }
             if page.take_unwritten() && !testing {
-                picks::keep(&last_pick, &options);
+                picks::keep(offer.title(), &last_pick, &options);
             }
         }
         // A write can take 200 ms: only where the race stands still.
@@ -1388,7 +1398,7 @@ fn run(
         {
             options.graphics.camera_view = view;
             if !testing {
-                picks::keep(&last_pick, &options);
+                picks::keep(offer.title(), &last_pick, &options);
             }
         }
         if let Some(shell) = &disc
@@ -1438,7 +1448,7 @@ fn run(
             // standing on the row.
             options = changed;
             if !testing {
-                picks::keep(&last_pick, &options);
+                picks::keep(offer.title(), &last_pick, &options);
             }
             offer = self::offer(root, options.language.as_deref())?;
             let mut lines = Vec::new();
@@ -1544,7 +1554,7 @@ fn run(
             }
             menu = None;
             if !testing {
-                picks::keep(&pick, &options);
+                picks::keep(offer.title(), &pick, &options);
             }
             let other = cell_race.is_some()
                 || race.as_ref().is_none_or(|race| {
@@ -2096,7 +2106,7 @@ fn run(
     if let Some(changed) = menu.as_mut().and_then(|menu| menu.flush_options())
         && !testing
     {
-        picks::keep(&last_pick, &changed);
+        picks::keep(offer.title(), &last_pick, &changed);
     }
     for line in saver::flush() {
         link.line(&line);

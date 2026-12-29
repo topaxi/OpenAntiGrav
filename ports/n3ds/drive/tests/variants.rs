@@ -1,12 +1,12 @@
-//! The hulls of a Pulse disc on a console: what a profile is offered and what the race then
-//! loads.
+//! The hulls and paints of a Pulse disc on a console: what a profile is offered and what the
+//! race then loads.
 
 use n3ds_drive::disc_offer;
 use n3ds_drive::field::Field;
 use n3ds_drive::menu::{Front, choice};
 use n3ds_drive::team_select::Chosen;
 use n3ds_drive::variants::Variants;
-use oag_raceplay::front::{Offer, Pick};
+use oag_raceplay::front::{Kept, Offer, Pick};
 use oag_raceplay::hull_entry;
 use oag_raceplay::settings::{Ai, Race};
 use oag_records::Store;
@@ -19,9 +19,19 @@ fn pulse() -> (String, Offer) {
     (image, offer)
 }
 
+/// Every hull or paint is in the data.
+fn all() -> n3ds_drive::variants::Held {
+    Box::new(|_, _| true)
+}
+
+/// None is.
+fn none() -> n3ds_drive::variants::Held {
+    Box::new(|_, _| false)
+}
+
 /// The race a menu with `records` starts from a settings file that says `pick`.
 fn raced(image: &str, offer: &Offer, records: &Store, pick: &Pick) -> (Pick, Field) {
-    let variants = Variants::read(image, offer.title(), Box::new(|_, _| true)).expect("the row");
+    let variants = Variants::read(image, offer.title(), all(), all()).expect("the row");
     let front = Front::new(offer, pick, &StringTable::default(), 16.0)
         .expect("the menu")
         .with_records(records.clone())
@@ -41,11 +51,11 @@ fn a_concept_pick_is_offered_when_earned_and_raced() {
     let mut loyal = Store::default();
     loyal.record_loyalty(title, &team, 1_000_000);
 
-    let variants = Variants::read(&image, title, Box::new(|_, _| true)).expect("the row");
+    let variants = Variants::read(&image, title, all(), all()).expect("the row");
     assert!(variants.hulls(&team, &fresh).is_empty());
     assert_eq!(variants.hulls(&team, &loyal), ["extra", "zone01"]);
     // A folder converted without the other hulls offers the ordinary one alone.
-    let old = Variants::read(&image, title, Box::new(|_, _| false)).expect("the row");
+    let old = Variants::read(&image, title, none(), all()).expect("the row");
     assert!(old.hulls(&team, &loyal).is_empty());
 
     let mut wanted = offer.first();
@@ -72,7 +82,7 @@ fn a_concept_pick_is_offered_when_earned_and_raced() {
     assert_eq!(entry, format!(r"Data\Ships\{team}\extra.vex"));
 
     // What `Team Selection` hands back reaches the race; a row with no pick leaves the hull.
-    let variants = Variants::read(&image, title, Box::new(|_, _| true)).expect("the row");
+    let variants = Variants::read(&image, title, all(), all()).expect("the row");
     let mut front = Front::new(&offer, &offer.first(), &StringTable::default(), 16.0)
         .expect("the menu")
         .with_records(loyal.clone())
@@ -84,17 +94,16 @@ fn a_concept_pick_is_offered_when_earned_and_raced() {
     ] {
         front.pick_team(&Chosen {
             team: team.clone(),
-            hull: hull.map(String::from),
+            livery: hull.map(String::from),
         });
         assert_eq!(front.pick().hull, raced, "{hull:?}");
     }
 
-    // The pick is this run's: a settings file neither keeps it nor gives one back.
+    // The settings file keeps the hull and gives it back, as the desktop's does.
     let (mut race, mut ai) = (Race::default(), Ai::default());
-    pick.store(&mut race, &mut ai);
-    assert!(race.variant.is_empty());
-    race.variant = "extra".into();
-    assert_eq!(Pick::kept(&offer, &race, &ai).variant, "");
+    pick.store(title, &mut race, &mut ai);
+    assert_eq!(race.variant, "extra");
+    assert_eq!(Pick::kept(&offer, &race, &ai).variant, "extra");
 
     // Without the loyalty the pick races the ordinary hull.
     let (pick, field) = raced(&image, &offer, &fresh, &wanted);
@@ -172,4 +181,65 @@ fn an_eliminator_field_names_the_paint_and_it_repaints_the_hull() {
             .collect()
     };
     assert_eq!(levels(&painted), levels(&unpainted));
+}
+
+/// The paint the race wears after a menu that read `settings` from a file.
+fn worn(image: &str, offer: &Offer, records: &Store, settings: &str, painted: bool) -> Field {
+    let kept = Kept::read(settings).expect("the settings file");
+    let pick = Pick::kept(offer, &kept.race, &kept.ai);
+    let held = if painted { all() } else { none() };
+    let variants = Variants::read(image, offer.title(), all(), held).expect("the row");
+    let front = Front::new(offer, &pick, &StringTable::default(), 16.0)
+        .expect("the menu")
+        .with_records(records.clone())
+        .with_variants(Some(variants));
+    let mut pick = front.pick().clone();
+    pick.mode = oag_race::Mode::SingleRace.name().into();
+    Field::load(image, &choice(&pick, offer)).expect("the race")
+}
+
+/// Red if a picked paint is not flown by the whole field, or if one that is locked, that the
+/// data does not hold or that is another title's is, or if a settings file from before the
+/// paints does not load.
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn a_stored_paint_is_raced_only_where_the_row_offers_it() {
+    let (image, offer) = pulse();
+    let title = offer.title();
+    let team = offer.first().team;
+    let fresh = Store::default();
+    let mut loyal = Store::default();
+    loyal.record_loyalty(title, &team, 1_000_000);
+    let settings = |skin: &str| format!("[race]\nteam = \"{team}\"\nskin = \"{skin}\"\n");
+    let skins = |field: &Field| -> Vec<Option<String>> {
+        field
+            .slot_hulls
+            .iter()
+            .map(|worn| worn.skin.clone())
+            .collect()
+    };
+    let plain = |field: &Field| skins(field).iter().all(Option::is_none);
+
+    // Kept and offered: the player and, by the field's default, every rival.
+    let field = worn(&image, &offer, &loyal, &settings("Alternative"), true);
+    let flown = skins(&field);
+    assert!(flown.len() > 1, "{flown:?}");
+    assert!(
+        flown
+            .iter()
+            .all(|skin| skin.as_deref().is_some_and(|s| s.ends_with(".dat"))),
+        "{flown:?}"
+    );
+
+    // Locked, not in the data, and a name this title does not have.
+    assert!(plain(&worn(&image, &offer, &fresh, &settings("Alternative"), true)));
+    assert!(plain(&worn(&image, &offer, &loyal, &settings("Alternative"), false)));
+    assert!(plain(&worn(&image, &offer, &loyal, &settings("skin03"), true)));
+
+    // A file written before the console kept a paint or a hull.
+    let old = format!("[race]\nteam = \"{team}\"\n");
+    let kept = Kept::read(&old).expect("an old settings file");
+    let pick = Pick::kept(&offer, &kept.race, &kept.ai);
+    assert_eq!((pick.variant.as_str(), pick.skin.as_str()), ("", ""));
+    assert!(plain(&worn(&image, &offer, &loyal, &old, true)));
 }
