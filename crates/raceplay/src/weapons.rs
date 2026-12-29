@@ -194,6 +194,30 @@ impl RaceSim {
 }
 
 impl Race {
+    /// What an absorb shows and sounds on `slot`, for the absorb itself and for
+    /// [`Race::force_absorb`].
+    pub(crate) fn absorb_feedback(&mut self, slot: usize) {
+        // The absorb handler (`FUN_08844ec4`) ends on
+        // `Ship_PlayAbsorbFeedback` (`0x08840640`) unless the mode is an
+        // Eliminator, which returned above: the `ABSORB` cue, then the
+        // `WO_WEAPON_ABSORB` burst staggered over the hull's locators.
+        // See `race::absorb` and `docs/ghidra/functions/psp-pulse-usa/shield.md`.
+        self.core.sim.cues.push(oag_gameplay::cue::CueEvent::new(
+            oag_gameplay::cue::Cue::Absorb,
+            slot,
+        ));
+        #[cfg(feature = "view")]
+        self.view.play_absorb_feedback(slot, true);
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.schedule_absorb(slot);
+        }
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if let Some(window) = self.fx.absorb.get_mut(slot).filter(|_| !self.quiet) {
+            window.start();
+        }
+    }
+
     /// Hands `slot` a `weapon` and presses fire for it: a test harness's way to make a craft
     /// no one flies use one, under the rules a press has.
     pub fn fire_for(&mut self, slot: usize, weapon: oag_tables::weapons::Weapon) {
