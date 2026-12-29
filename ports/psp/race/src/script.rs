@@ -62,6 +62,9 @@ pub fn done(report: &mut Report) {
         sys::sceIoRemove(to.as_ptr());
         sys::sceIoRename(from.as_ptr(), to.as_ptr())
     };
+    if moved >= 0 {
+        words::forget();
+    }
     report.say(if moved >= 0 {
         "the test run is over, quick.txt is quick-done.txt now".into()
     } else {
