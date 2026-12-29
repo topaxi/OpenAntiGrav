@@ -129,7 +129,8 @@ the file; an unknown key inside a table is reported as unread.
   its own (2026-12-29). Pulse (PSP and PS2) and Pure draw the host's weapon pad shape in the
   class's cycle, dimmed while it cools down. HD, 2048 and Omega have no pad shape to take, so they
   colour the file's untextured plates, or draw a quad over a classed pad's box where the file
-  lays no plate; those do not dim on cooldown. A textured plate is the author's and stands as it
+  lays no weapon plate at all (in a partly plated file a classed pad without a plate stays
+  unseen there, as speed and unclassed pads without one do); those do not dim on cooldown. A textured plate is the author's and stands as it
   is. The add-on's own preview colour is unchanged (one amber).
 
 The filtering is in the race load's simulation half, so `oag-server` applies it, and the extension
