@@ -9,6 +9,7 @@ use oag_trackfile::moving::{FASTEST, LONGEST, MOST_PARTS, Mover, Part};
 use oag_trackfile::sends::{On, Send};
 use oag_trackfile::{Track, Trapped, from_parts, to_parts};
 use oag_vex::collision::{CollisionGeometry, CollisionMesh, CollisionNode, SurfaceKind};
+use oag_vex::track::{Junction, Path};
 
 use crate::art::{art, with_art};
 use crate::motion::rejson;
@@ -633,6 +634,59 @@ fn a_gate_that_shuts_too_soon_gets_a_warning() {
     let soon = warnings(&again);
     assert_eq!(soon.len(), 1, "{soon:?}");
     assert!(soon[0].contains("after \"test.oval/again\""), "{soon:?}");
+}
+
+/// [`waiting`] at a shut gate that has a second way round it, 90 units to its right.
+fn waiting_at_a_fork() -> Track {
+    let mut t = waiting(0.0, 14);
+    let ring = std::mem::take(&mut t.ai.paths[0].points);
+    let spacing = t.ai.paths[0].max_spacing;
+    let path = |points, entry, exit| Path {
+        points,
+        max_spacing: spacing * 2.0,
+        entry: Some(entry),
+        exit: Some(exit),
+    };
+    let mut around = ring[16..=28].to_vec();
+    for point in &mut around[1..12] {
+        point.pos = std::array::from_fn(|axis| point.pos[axis] + point.lateral[axis] * 90.0);
+    }
+    let on = ring[29..].iter().chain(&ring[..16]).cloned().collect();
+    t.ai.paths = vec![
+        path(ring[16..=28].to_vec(), 0, 1),
+        path(around, 0, 1),
+        path(on, 1, 0),
+    ];
+    t.ai.junctions = vec![
+        Junction {
+            prev: [Some(2), None],
+            next: [Some(0), Some(1)],
+        },
+        Junction {
+            prev: [Some(0), Some(1)],
+            next: [Some(2), None],
+        },
+    ];
+    t
+}
+
+/// By lap is soon enough for a gate on one arm of a fork, whose other arm is open until then.
+/// Nothing at all is not.
+#[test]
+fn a_gate_on_one_arm_of_a_fork_may_open_by_lap() {
+    let mut t = waiting_at_a_fork();
+    t.triggers.clear();
+    let unsent = warnings(&t);
+    assert_eq!(unsent.len(), 1, "{unsent:?}");
+    assert!(unsent[0].contains("starts shut"), "{unsent:?}");
+    t.sends = vec![Send {
+        channel: t.channels[0].clone(),
+        on: On::LeaderLap,
+        after: 1.0,
+        every: None,
+        values: Vec::new(),
+    }];
+    assert_eq!(warnings(&t), Vec::<String>::new());
 }
 
 /// The race's clock opens a gate as a box on the road does. A lap does not: nobody completes one
