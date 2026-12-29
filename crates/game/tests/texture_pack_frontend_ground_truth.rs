@@ -13,8 +13,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use oag_game::boot;
-use oag_game::campaign::pure_art::{Fills, Key, Player};
+use oag_game::campaign::pure_art::Player;
 use oag_game::loading::Assets;
+use oag_raceplay::campaign::pure_art::{Fills, Key};
 use oag_raceplay::texture_pack::Finder;
 use oag_texture::replacer::{Files, Replacements};
 

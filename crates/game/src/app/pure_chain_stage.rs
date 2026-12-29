@@ -1,7 +1,7 @@
 //! Wipeout Pure's SINGLE PLAYER chain over the menu stage: the screen the
 //! player is on and the rows behind it. The flow that opens, answers and closes
 //! it is `crate::app::session::pure_chain`; the state machine is
-//! `crate::campaign::pure_chain`'s and the screen `oag_ui_screens::pure_chain`'s.
+//! `oag_raceplay::campaign::pure_chain`'s and the screen `oag_ui_screens::pure_chain`'s.
 //!
 //! Like [`crate::app::campaign_stage::CampaignStage`] it takes the tick whole while
 //! open and is drawn over the page behind it.
@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use crate::campaign::pure_art::Player;
-use crate::campaign::pure_chain::{self, Chain};
+use oag_raceplay::campaign::pure_chain::{self, Chain};
 use oag_records::Store;
 use oag_tables::pure_flow::Step;
 use oag_ui::language::StringTable;

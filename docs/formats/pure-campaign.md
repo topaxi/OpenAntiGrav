@@ -8,7 +8,7 @@ event, which launches as a race, its medal is recorded in the profile, and the g
 tournaments, leagues, circuits, Zone circuits and two teams read those medals. The
 chain's order is read off the screens' own redirects (`oag_tables::pure_flow`), the
 events are `oag_tables::pure_campaign`'s, the state machine is
-`oag_game::campaign::pure_chain`, the screen is `oag_ui_screens::pure_chain`, and the
+`oag_raceplay::campaign::pure_chain`, the screen is `oag_ui_screens::pure_chain`, and the
 code that judges a result is [`campaign.md`](../ghidra/functions/psp-pure-usa/campaign.md).
 An earlier build (same day) offered the events as one chosen list panel from a
 `RACE CAMPAIGN` row; that panel is gone.
@@ -184,7 +184,7 @@ screen that picked the event; a race's end is below ("After a race").
 ## The art on the right-hand side
 
 Each chain screen's picture is read off the disc and drawn beside the rows, following the
-cursor (pad and pointer): `oag_game::campaign::pure_art` reads it, `Chain::art_key` names
+cursor (pad and pointer): `oag_raceplay::campaign::pure_art` reads it, `Chain::art_key` names
 it, the focused row decides which. **A census of every definition file Pure's `Skin.xml`
 loads** (`Selection`, `Teaser`, `Options`, `Multiplayer`, `RecordGrid`, `Controls`, `Stats`,
 `StartProfile`, `Demo`, `InGame`, plus `Skin.xml` itself; `Credits` and `Online` are localised and were not read) found a texture on the right-hand side in only these places:
@@ -211,7 +211,7 @@ and `Lap Record` as `00' 00' 00` and the Zone panel's counters as `00`, then nam
 `<DisplayRecords track="...">`. PPSSPP on a fresh profile (2026-10-12, `pure-psp-eu.chd`)
 reads `0.00.00` and `0.00.00` for the two records, `25`, `20`, `15` for Zone's gold,
 silver and bronze (the circuit's `<ZoneMedals>`, equal in `stats.xml` on both pressings), and
-`0` for `Best Zone` and `Best Score`. `oag_game::campaign::pure_art::Fills` writes those:
+`0` for `Best Zone` and `Best Score`. `oag_raceplay::campaign::pure_art::Fills` writes those:
 a record is `oag_hud::format_lap_time` of the profile's quickest finished race and quickest lap
 on that circuit, **chosen, not measured** (any mode and class: which rows the original reads
 was not captured), and `Best Zone`/`Best Score` are the highest of the circuit's stored Zone
@@ -273,7 +273,7 @@ The profile as a race is set up is kept (`Session::unlock_before`, taken on ever
 relaunch, the `Unlocks_SnapshotBeforeRace` moment). However the player leaves the race (the pause
 menu's Quit, the end screens' `Return To Main Menu` or `Quit Tournament`, Escape on them), one
 `Session::leave_race` compares that profile with the one now
-(`oag_game::campaign::pure_unlocks::opened_since`), and the pages run over the main menu before it
+(`oag_raceplay::campaign::pure_unlocks::opened_since`), and the pages run over the main menu before it
 takes input: one `Congratulations!` / `You Have Unlocked:` page per entry on the disc's own `Show
 Unlocks Root` (`Skin.xml`: the `unlocked_screen.mip` picture, the three texts, the `Confirm`
 legend), left by Confirm, Start, Back or a click (Back doing what Confirm does is **chosen**: the

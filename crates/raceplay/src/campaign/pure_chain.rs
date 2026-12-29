@@ -3,7 +3,7 @@
 //!
 //! The order of the screens is the disc's (`oag_tables::pure_flow`, read off the
 //! screens' own redirects); what each lists is the campaign data
-//! (`oag_raceplay::campaign::pure_list`) against the profile's medals. The last
+//! (`crate::campaign::pure_list`) against the profile's medals. The last
 //! screen before `Team Selection` names an event, and that event is the same
 //! [`oag_tables::race_campaign::Cell`] a Pulse grid is made of, so it launches
 //! and records through the campaign's own path.
@@ -19,7 +19,7 @@ use oag_tables::pure_flow::{Flow, Step};
 use oag_tables::race_campaign::Medal;
 use oag_ui_screens::pure_chain::{Row, Status};
 
-use oag_raceplay::campaign::pure_list::{self, Names, PureCampaign};
+use crate::campaign::pure_list::{self, Names, PureCampaign};
 
 /// The screen the live main page replaces and a compare still draws.
 const MAIN_MENU: &str = "Main Menu";
@@ -601,7 +601,7 @@ pub fn choose(
     title: &oag_title::Title,
     records: &oag_records::Store,
 ) -> Chosen {
-    let medal_of = oag_raceplay::campaign::unlock::campaign_medal_of(
+    let medal_of = crate::campaign::unlock::campaign_medal_of(
         records,
         title.name,
         oag_tables::race_campaign::MedalTiers::standard(),
@@ -610,7 +610,7 @@ pub fn choose(
         tag,
         &Profile {
             medal_of: &medal_of,
-            unlock_all: oag_raceplay::campaign::unlock::unlock_all(),
+            unlock_all: crate::campaign::unlock::unlock_all(),
             classes_at_start: title.campaign.classes_at_start,
         },
     )
@@ -657,14 +657,14 @@ fn present_with(
             .to_string()
     };
     let words = pure_list::wording(strings);
-    let medal_of = oag_raceplay::campaign::unlock::campaign_medal_of(
+    let medal_of = crate::campaign::unlock::campaign_medal_of(
         records,
         title.name,
         oag_tables::race_campaign::MedalTiers::standard(),
     );
     let profile = Profile {
         medal_of: &medal_of,
-        unlock_all: oag_raceplay::campaign::unlock::unlock_all(),
+        unlock_all: crate::campaign::unlock::unlock_all(),
         classes_at_start: title.campaign.classes_at_start,
     };
     let mut view = build(

@@ -2,6 +2,7 @@
 """CPU instructions a race tick costs, one build against another.
 
     scripts/tick-instructions.py BASE NEW TITLE [TITLE...]
+    scripts/tick-instructions.py selftest
 
 BASE and NEW are `oag-game` release binaries, each built clean with
 CARGO_INCREMENTAL=0. Every title of `bench-render.py` flies its own benchmark race twice per
@@ -67,10 +68,8 @@ def change(base, new):
     return (min(new) / min(base) - 1) * 100
 
 
-def count(module, out, build, binary, title, ticks, run):
-    name = f"{title}-{build}-{ticks}-{run}"
+def count(module, out, name, program, title, ticks):
     result = out / f"{name}.txt"
-    program = wrapper(out / f"{name}.sh", binary, result)
     _, bad = module.run_one(program, title, out, "release", repeat_name=name, ticks=ticks)
     if bad:
         raise RuntimeError(f"{name}: {bad}")
@@ -80,7 +79,52 @@ def count(module, out, build, binary, title, ticks, run):
     return found
 
 
+def measure(module, out, builds, titles, jobs):
+    """`{(title, build, run, ticks): instructions}`.
+
+    Every wrapper is written before the first run starts: a worker that forks while another
+    holds a wrapper open for writing hands the file to its child, and starting it then fails
+    with "Text file busy".
+    """
+    runs = {}
+    for title in titles:
+        for build, binary in builds.items():
+            for run in range(RUNS):
+                for ticks in (SHORT, LONG):
+                    name = f"{title}-{build}-{ticks}-{run}"
+                    program = wrapper(out / f"{name}.sh", binary, out / f"{name}.txt")
+                    runs[title, build, run, ticks] = (name, program, title, ticks)
+    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        futures = {key: pool.submit(count, module, out, *job) for key, job in runs.items()}
+        try:
+            return {key: future.result() for key, future in futures.items()}
+        except RuntimeError:
+            pool.shutdown(cancel_futures=True)
+            raise
+
+
+def selftest():
+    """`measure` over a stand-in for the benchmark: every wrapper is there before the first run."""
+    seen = []
+
+    class Bench:
+        def run_one(self, program, title, out, profile, repeat_name, ticks):
+            seen.append(len(list(out.glob("*.sh"))))
+            (out / f"{repeat_name}.txt").write_text(f"{ticks},,instructions:u\n")
+            return None, None
+
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as tmp:
+        builds = {"base": pathlib.Path("base"), "new": pathlib.Path("new")}
+        counts = measure(Bench(), pathlib.Path(tmp), builds, ["a", "b"], 1)
+    assert seen == [len(counts)] * len(counts), f"wrappers present at each run: {seen}"
+    assert counts["b", "new", 1, LONG] == LONG
+    print("tick-instructions selftest: ok")
+
+
 def main():
+    if sys.argv[1:] == ["selftest"]:
+        selftest()
+        return
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("base", type=pathlib.Path)
     parser.add_argument("new", type=pathlib.Path)
@@ -95,21 +139,10 @@ def main():
     module = bench()
     out = pathlib.Path(tempfile.mkdtemp(prefix="tick-instructions-", dir=oag_tmp.temp_root()))
     builds = {"base": args.base.resolve(), "new": args.new.resolve()}
-    with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        counts = {
-            (title, build, run, ticks): pool.submit(
-                count, module, out, build, binary, title, ticks, run
-            )
-            for title in args.titles
-            for build, binary in builds.items()
-            for run in range(RUNS)
-            for ticks in (SHORT, LONG)
-        }
-        try:
-            counts = {key: future.result() for key, future in counts.items()}
-        except RuntimeError as bad:
-            pool.shutdown(cancel_futures=True)
-            sys.exit(str(bad))
+    try:
+        counts = measure(module, out, builds, args.titles, args.jobs)
+    except RuntimeError as bad:
+        sys.exit(str(bad))
     for title in args.titles:
         costs = {
             build: [

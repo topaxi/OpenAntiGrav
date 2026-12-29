@@ -10,9 +10,11 @@ directory named by `--save` and the four DLC packs from `data/dlc`, their `.edat
 walks a Time Trial from a fresh boot with the circuit's ship and saves a state once the race clock runs, then takes each
 pair from that state with `psp-pulse-pair.py`, the places with `--place`. Resumable: a place whose pair exists is skipped,
 and a state that exists is not minted again. A refused or failed place is tried `--attempts` times and left for the next run.
+Pairs are written under `<work>/staging` and a circuit moves into the tours only once every place of it is a pair.
 """
 
 import argparse
+import collections
 import importlib.util
 import json
 import math
@@ -22,8 +24,10 @@ import shutil
 import subprocess
 import sys
 import time
+import types
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -285,7 +289,7 @@ def require_close_view(out):
 
 
 def take_pair(args, emu, doc, circuit, place, pose, state, hops=()):
-    out = tour_places.pair_dir(args.tours, doc, circuit, place)
+    out = tour_places.pair_dir(args.staging, doc, circuit, place)
     if out.exists():
         shutil.rmtree(out)
     where = "start grid" if place == tour_places.GRID else "%d %% of the lap" % int(place.split("-")[1])
@@ -325,7 +329,32 @@ def selftest():
     assert all(abs(c - r) < 1e-6 for c, r in zip(cross, row2)), "cross(row0, row1) = row2"
     hops = hop_shares(0.5)
     assert hops and hops == sorted(hops) and all(0.0 < h < 0.5 for h in hops), hops
+    tour_places.selftest_tour(TITLE, fake_tour)
     print("psp-tour selftest: ok")
+
+
+def fake_tour(tours, work, circuit, extra, take):
+    """`main` over a stand-in PPSSPP and pair script."""
+    def fake_emulator(args, at):
+        args.emulator = "none"
+        return types.SimpleNamespace(env={}, image="none", home=at, start=lambda: None, stop=lambda: None)
+
+    def fake_run(cmd, **kwargs):
+        take(cmd[cmd.index("--out") + 1])
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    def fake_mint(args, emu, circuit, state, at, pair_module):
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text("")
+
+    argv = ["", "--lane", "selftest", "--display", "0", "--port", "0", "--tours", str(tours), "--work", str(work),
+            "--circuit", circuit]
+    fakes = {"Emulator": fake_emulator, "load": lambda name, path: None, "settle": lambda args: None,
+             "mint": fake_mint, "log": lambda text: None, "subprocess": types.SimpleNamespace(run=fake_run),
+             "poses": lambda args, emu, c, shares: collections.defaultdict(lambda: (["0"] * 3,) * 3)}
+    with mock.patch.dict(globals(), fakes), mock.patch.object(sys, "argv", argv + extra), \
+            mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(ce.MAIN / "data" / "scratch" / "selftest")}):
+        main()
 
 
 def main():
@@ -354,6 +383,7 @@ def main():
     if not os.environ.get("XDG_CONFIG_HOME", "").startswith(str(ce.MAIN / "data" / "scratch")):
         sys.exit("XDG_CONFIG_HOME must be a directory under data/scratch/<lane>/: oag-game persists settings there")
     args.work = args.work or ce.MAIN / "data" / "scratch" / args.lane / "tour"
+    args.staging = args.work / "staging"
     pure = args.title == psp_pure_tour.TITLE
     args.platform = psp_pure_tour.PLATFORM if pure else TITLE
     args.place_ticks = args.place_ticks or (psp_pure_tour.PLACE_TICKS if pure else 180)
@@ -366,10 +396,11 @@ def main():
         for circuit in doc["circuits"]:
             if args.circuit and circuit["id"] not in args.circuit:
                 continue
-            todo = tour_places.missing(args.tours, doc, circuit)
+            todo = tour_places.todo(args.tours, args.staging, doc, circuit, args.places)
             if args.places:
-                todo = [p for p in tour_places.places(doc, circuit) if p[0] in args.places]
+                tour_places.unstage(args.staging, doc, circuit, todo)
             if not todo:
+                tour_places.move(args.tours, args.staging, doc, circuit, args.places, log)
                 continue
             state = args.work / "states" / ("%s-%s-%s.ppst" % (args.title, circuit["id"], circuit["ship"]))
             started = time.monotonic()
@@ -403,6 +434,7 @@ def main():
                             circuit["id"], place, attempt + 1, time.monotonic() - started, error))
                         emu.start()
                         settle(args)
+            tour_places.move(args.tours, args.staging, doc, circuit, args.places, log)
     finally:
         emu.stop()
 
