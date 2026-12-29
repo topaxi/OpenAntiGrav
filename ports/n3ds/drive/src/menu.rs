@@ -290,6 +290,8 @@ pub fn cell_choice(
     race.class.clone_from(&plan.class);
     race.weapons = cell.weapons;
     race.kill_target = plan.eliminator_kill_target;
+    // The AI DRIVER row is the race box's: a cell flies the original's driver.
+    race.ai_ours = false;
     race.cell = Some(Box::new(crate::field::CellRace {
         cell: oag_raceplay::campaign::cell::raced_cell(cell, plan.mode, Some(difficulty)),
         difficulty,
