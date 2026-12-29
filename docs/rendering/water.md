@@ -1949,6 +1949,20 @@ colour, alpha and scroll rate are the disc's; the listed textures are
 - **Cost** (RX 7800 XT, 1920x1080, race pass median of 300 runs, three alternating runs,
   against main with WATER `enhanced`): Blue Ridge's wall 181 to 426 us, its pipes 175 to 231 us.
   `original` is 175 us on both builds.
+- **Where the close view's time goes** (RX 7800 XT under load, so read the differences): of
+  about 250 us over `original`, the live falls are all of it; their drops and puffs take about
+  75, the sheet's pixels about 110, vertex work and raster about 40. Texture reads are a small
+  part (constant reads in the sheet save 15). Reads are skipped where the result is under one
+  part in a thousand (about 13 us, mean difference 0 of 255, largest 1). Cheaper than that
+  needs a visible change: fewer puffs, half-size falls or no live sheet.
+- **The falls' own four pipelines** are compiled at race load, 42 to 49 ms with a cold cache
+  on that desktop.
+- **On a phone** (Galaxy S21, 2320x1080, camera held on the close view, medians of the race's
+  frame log): WATER `enhanced` 71 fps, 14.0 ms a frame, 8.25 ms GPU (three runs); `original`
+  98 fps, 10.2 ms, 6.22 ms GPU (two runs; a third read 86 fps and 7.28 ms, cause unknown).
+  This compares all of `enhanced` water with `original`, not the falls alone. Over a normal
+  lap on the S21 and a Galaxy S24 the falls are barely on screen, and the lap showed no
+  measurable difference.
 - **Other titles:** checked, differs. 2048, Omega and HD draw their falls from their own
   materials ("Lineage, per finding"), and `Title::water` lists no falls there.
 
