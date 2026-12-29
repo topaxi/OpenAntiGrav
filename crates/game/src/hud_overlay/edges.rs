@@ -16,6 +16,8 @@ pub(super) struct SplitFit {
 }
 
 struct ViewFit {
+    /// The share of its view a pinned piece spans, `[across, down]`.
+    spread: [f32; 2],
     /// The whole-screen layout, and how far it moved.
     whole: Option<(Layout, [f32; 2])>,
     /// This slot's authored split layout, and how far it moved.
@@ -88,15 +90,23 @@ impl Overlay {
             .into_iter()
             .enumerate()
             .map(|(slot, (_, _, w, h))| {
+                let span = self.span.in_view((w, h), (viewport.2, viewport.3));
                 let moved = |layout: &Layout, anchors: &Anchors, area: [f32; 4]| {
-                    let mut margin = self.span.margins(anchor::region(self.space, area), (w, h));
-                    if self.span.hud_height.is_none() && !tall {
+                    let mut margin = span.margins(anchor::region(self.space, area), (w, h));
+                    if span.hud_height.is_none() && !tall {
                         margin[1] = 0.0;
                     }
                     (margin != [0.0; 2])
                         .then(|| (anchors.reflow(layout, area, margin, listed), margin))
                 };
+                let share = |percent: Option<u8>, lowest: u8| {
+                    percent.map_or(1.0, |p| f32::from(p.clamp(lowest, 100)) / 100.0)
+                };
                 ViewFit {
+                    spread: [
+                        share(span.hud_width, anchor::MIN_WIDTH),
+                        share(span.hud_height, anchor::MIN_HEIGHT),
+                    ],
                     whole: moved(&self.authored, &self.anchors, whole(self.space.size)),
                     authored: columns.filter(|_| slot < 2).and_then(|split| {
                         moved(
@@ -126,22 +136,15 @@ impl Overlay {
             self.split_columns.as_ref(),
             fit.key.1 == Cut::Vertical,
         );
-        // A split-HUD file's piece is pinned to its view: the rows move its pin.
-        let share = |percent: Option<u8>, lowest: u8| {
-            percent.map_or(1.0, |p| f32::from(p.clamp(lowest, 100)) / 100.0)
-        };
-        let spread = [
-            share(self.span.hud_width, anchor::MIN_WIDTH),
-            share(self.span.hud_height, anchor::MIN_HEIGHT),
-        ];
         for view in views {
-            for axis in 0..2 {
-                view.placement.offset[axis] += (spread[axis] - 1.0) * view.pinned[axis];
-            }
             let slot = view.slot;
             let Some(fitted) = fit.views.get(slot) else {
                 continue;
             };
+            // A split-HUD file's piece is pinned to its view: the rows move its pin.
+            for axis in 0..2 {
+                view.placement.offset[axis] += (fitted.spread[axis] - 1.0) * view.pinned[axis];
+            }
             let shown: &Layout = view.cx.layout;
             let moved = if std::ptr::eq(shown, &self.layout) {
                 fitted.whole.as_ref()

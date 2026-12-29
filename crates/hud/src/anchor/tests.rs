@@ -128,11 +128,13 @@ fn a_taller_screen_moves_each_group_out_by_the_letterbox() {
 
 #[test]
 fn a_split_layout_takes_the_whole_screens_edge_by_name() {
-    let (_, whole) = read(&image("Box", 4, 8));
+    let (_, whole) = read(&image("Box", 4, 8).replace(r#"x="10""#, r#"x="230""#));
     let (layout, mut split) = read(&image("Box", 120, 8));
     assert_eq!(edge(&layout, &split, "Box"), Edge::Middle);
     split.inherit(&whole);
     assert_eq!(edge(&layout, &split, "Box"), Edge::Top);
+    let rect = layout.sprite("Box").expect("Box").rect;
+    assert_eq!(split.hang("Box", rect, AREA).side, Side::Left);
 }
 
 /// Untouched, the rows give exactly the margins a screen's shape gave without them: none
@@ -218,4 +220,27 @@ fn a_tall_column_holds_only_while_its_list_is_drawn() {
     let authored = layout.sprite("Head").expect("Head").rect[1];
     assert_eq!(y(true), authored);
     assert_eq!(y(false), authored + 30.0);
+}
+
+#[test]
+fn a_squeezed_view_takes_that_share_of_the_pull() {
+    let span = Span {
+        hud_width: Some(66),
+        hud_height: Some(70),
+    };
+    let screen = (1920.0, 1080.0);
+    let halves = [(1920.0, 540.0), (960.0, 1080.0)].map(|view| span.in_view(view, screen));
+    assert_eq!(
+        (halves[0].hud_width, halves[0].hud_height),
+        (Some(66), Some(85))
+    );
+    assert_eq!(
+        (halves[1].hud_width, halves[1].hud_height),
+        (Some(83), Some(70))
+    );
+    assert_eq!(span.in_view((960.0, 540.0), screen), span);
+    assert_eq!(
+        Span::default().in_view((1920.0, 540.0), screen),
+        Span::default()
+    );
 }

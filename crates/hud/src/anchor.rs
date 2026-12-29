@@ -132,6 +132,21 @@ pub struct Span {
 }
 
 impl Span {
+    /// The rows as a split view of `view` pixels on a screen of `screen` takes them. A view
+    /// squeezed along one axis (half the height, or half the width) takes only that share of the
+    /// row's pull towards the middle, or its groups would meet.
+    #[must_use]
+    pub fn in_view(self, view: (f32, f32), screen: (f32, f32)) -> Self {
+        let squeeze = (view.0 / view.1) / (screen.0 / screen.1);
+        let taken = |percent: Option<u8>, share: f32| {
+            percent.map(|p| 100 - (f32::from(100 - p.min(100)) * share.min(1.0)).round() as u8)
+        };
+        Self {
+            hud_width: taken(self.hud_width, squeeze),
+            hud_height: taken(self.hud_height, squeeze.recip()),
+        }
+    }
+
     /// How far a right and a bottom widget move out (negative: in) on a screen of `target`
     /// pixels, `[across, down]` in grid units.
     #[must_use]
@@ -403,13 +418,19 @@ impl Anchors {
         }
     }
 
-    /// Gives every widget also named in `whole` the edges it has there. A split screen's layout
-    /// holds the whole screen's widgets in a region half as tall, where its own thresholds would
-    /// sort them differently and take a group apart.
+    /// Gives every widget also named in `whole` the top or bottom edge it has there. A split
+    /// screen's layout holds the whole screen's widgets in a region half as tall, where its own
+    /// thresholds would sort them differently and take a group apart. Left and right stay its
+    /// own: a split layout moves widgets sideways (HD's weapon box sits by the position panel).
     pub fn inherit(&mut self, whole: &Self) {
         for (name, held) in &mut self.edges {
             if let Some(&(_, _, hang)) = whole.edges.get(name).and_then(|same| same.first()) {
-                held.iter_mut().for_each(|at| at.2 = hang);
+                held.iter_mut().for_each(|at| {
+                    at.2 = Hang {
+                        side: at.2.side,
+                        ..hang
+                    };
+                });
             }
         }
     }

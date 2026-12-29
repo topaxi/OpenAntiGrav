@@ -10,6 +10,7 @@
 //! than its grid").
 
 use oag_hud::anchor::Edge::{self, Bottom, Middle, Top};
+use oag_hud::anchor::Side;
 use oag_raceplay as race;
 
 /// The widgets named in `expected` hang where it says, in the race `source` loads.
@@ -191,6 +192,17 @@ fn hd_split_layouts_hang_as_the_whole_screen_does() {
             assert_eq!(
                 split.anchors[slot].edge(name, sprite.rect, split.region(slot)),
                 Top,
+                "slot {slot}: {name}"
+            );
+        }
+        // The weapon box sits by the position panel in a split layout, and goes sideways with it.
+        for name in ["PickupBackground", "PositionPanel"] {
+            let sprite = layout.sprite(name).unwrap_or_else(|| panic!("no {name}"));
+            assert_eq!(
+                split.anchors[slot]
+                    .hang(name, sprite.rect, split.region(slot))
+                    .side,
+                Side::Right,
                 "slot {slot}: {name}"
             );
         }
