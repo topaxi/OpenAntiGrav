@@ -71,6 +71,12 @@ pad stamp, are the circuit's
 ([ADR-0112](../architecture/adr/0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md),
 `crates/raceplay/tests/cross_disc_weapons_ground_truth.rs`).
 
+A **track file that classes a weapon pad** is the one case where a pad's class limits the draw on
+a title without pad sets: every title then takes `WeaponPadSets::AUTHORED`, the 2048 lineage's
+lists with Shuriken, Repulser and Disruptor added as offensive (chosen;
+[track-file.md](../formats/track-file.md#pads-per-race-mode),
+`crates/raceplay/tests/pad_class_track_ground_truth.rs`). Disc circuits are unchanged.
+
 ## Checked axes
 
 The table below is machine-checked by `scripts/check-weapon-lineage.py`

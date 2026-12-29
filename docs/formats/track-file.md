@@ -103,7 +103,24 @@ the file; an unknown key inside a table is reported as unread.
   stay unless the event or the mode's `speed` says off, in every mode.
 - A disarmed pad is neither drawn nor triggered, and a mod's pad list and pad properties hold the
   armed pads alone, each with its own properties.
-- A class also limits what a pad hands out, on titles with pad sets only (2048, Omega).
+- **A class limits what a pad hands out on every title**: a track file with at least one classed
+  weapon pad is raced with the lists below on Pulse (PSP and PS2), Pure, HD/Fury, 2048 and Omega.
+  A file that classes no pad, and every disc circuit, keep the title's own rule (pad sets on 2048
+  and Omega, every weapon from every pad elsewhere).
+
+| Class | Weapons |
+| --- | --- |
+| Offensive | Rocket, Missile, Quake, Cannon, Plasma, Shuriken, Repulser, Disruptor |
+| Defensive | Turbo, Shield, Autopilot, Bomb, Mine, LeachBeam |
+
+  The first five offensive and the six defensive are the 2048 lineage's
+  ([`pickups.md`](../gameplay/pickups.md#2048s-pad-sets)). Shuriken, Repulser and Disruptor have no
+  class in any original, so their place is chosen, not measured (2026-12-28 for the first two).
+- A weapon a title's table does not weigh never comes up. A mod's own pickup is in no class.
+- On a title without pad sets, the mode picks no mask: the elimination twins and the race pads are
+  all armed, each with its own class, unless the track's `[pads]` table says otherwise.
+- A disc circuit exported to a track file keeps the classes its pads' names give it (HD's and
+  2048's circuits have them), so the export is a marked file.
 
 The filtering is in the race load's simulation half, so `oag-server` applies it, and the extension
 ABI is unchanged.
