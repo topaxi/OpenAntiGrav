@@ -130,13 +130,7 @@ pub fn flush() -> Vec<String> {
 
 /// Puts up the question about a failed save, where the menu is `free`; whether it is up, taking
 /// the presses of `held` into `input`.
-pub fn ask(
-    free: bool,
-    roles: oag_ui::roles::Roles,
-    strings: &StringTable,
-    input: &mut Input,
-    held: u32,
-) -> bool {
+pub fn ask(free: bool, strings: &StringTable, input: &mut Input, held: u32) -> bool {
     with(|saver| {
         let Some(notice) = &mut saver.notice else {
             return false;
@@ -147,7 +141,7 @@ pub fn ask(
             return notice.saving.asks();
         }
         input.begin_frame(held);
-        notice.saving.press(input, roles, &mut saver.queue);
+        notice.saving.press(input, &mut saver.queue);
         saver.pump();
         true
     })

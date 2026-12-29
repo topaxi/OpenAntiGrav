@@ -445,13 +445,13 @@ impl Saving {
         self.prompt.is_some()
     }
 
-    /// One frame's presses on the question; `roles` are the title's back and help buttons.
-    pub fn press(&mut self, input: &mut Input, roles: oag_ui::roles::Roles, queue: &mut Queue) {
+    /// One frame's presses on the question, `input` as a menu reads it: Back is on the circle
+    /// (`Pad::for_menu`).
+    pub fn press(&mut self, input: &mut Input, queue: &mut Queue) {
         let Some((source, confirm)) = &mut self.prompt else {
             return;
         };
         let source = *source;
-        confirm.set_roles(roles);
         let again = match confirm.update(input) {
             Outcome::Pending => return,
             Outcome::Accepted => true,

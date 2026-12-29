@@ -982,20 +982,12 @@ fn run(
         }
         // A failed save is asked about in the menus only: a race shows the line.
         let asking = match (&menu, &disc) {
-            (Some(shown_menu), Some(shell)) if !warned => {
-                let (back, help) = if leaves {
-                    (Button::Triangle, Button::Circle)
-                } else {
-                    (Button::Circle, Button::Triangle)
-                };
-                saver::ask(
-                    !shown_menu.naming().is_open() && shown_menu.reading().is_none(),
-                    oag_ui::roles::Roles { back, help },
-                    &shell.strings,
-                    &mut menu_input,
-                    menu_held(hid.keys_held(), leaves),
-                )
-            }
+            (Some(shown_menu), Some(shell)) if !warned => saver::ask(
+                !shown_menu.naming().is_open() && shown_menu.reading().is_none(),
+                &shell.strings,
+                &mut menu_input,
+                menu_held(hid.keys_held(), leaves),
+            ),
             _ => false,
         };
         if warned || asking {

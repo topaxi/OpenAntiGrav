@@ -637,15 +637,7 @@ impl Front {
             return None;
         }
         let free = !self.naming.is_open() && self.reading.is_none() && !self.opening();
-        let roles = oag_ui::roles::Roles {
-            back,
-            help: if back == Button::Circle {
-                Button::Triangle
-            } else {
-                Button::Circle
-            },
-        };
-        if saver::ask(free, roles, &self.strings, input) {
+        if saver::ask(free, &self.strings, input) {
             return None;
         }
         if let Some(reader) = &mut self.reading {

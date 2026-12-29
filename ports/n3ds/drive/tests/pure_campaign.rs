@@ -201,7 +201,8 @@ fn a_tournament_medal_opens_the_next_league_after_the_records_are_read_again() {
         shown.push(pages.words().to_string());
         let mut input = Input::new();
         assert!(!between.press(&mut input, false), "turned with no press");
-        input.inject_press(Button::Cross);
+        // Back turns a page as the accept button does.
+        input.inject_press([Button::Cross, Button::Circle][shown.len() % 2]);
         between.press(&mut input, false);
     }
     assert_eq!(shown, ["Beta League", "Beta Tournament"]);

@@ -115,13 +115,45 @@ fn a_menu_asks_about_a_failure_and_a_race_only_shows_it() {
     );
     let mut input = Input::default();
     input.begin_frame(oag_core::buttons::Button::Cross.bit());
-    notice.press(&mut input, oag_ui::roles::Roles::default(), &mut queue);
+    notice.press(&mut input, &mut queue);
     assert!(!notice.asks());
     assert_eq!(
         queue.start(),
         Some((File::Settings, "s".into())),
         "written again"
     );
+}
+
+/// The pad a menu reads has Back on the circle whatever MENU BACK says, so the question must not
+/// exchange the two again.
+#[test]
+fn the_question_is_left_with_the_button_that_leaves_the_menu() {
+    use crate::replay::Pad;
+    use oag_core::buttons::Button;
+    let strings = project_table(None);
+    for (triangle_leaves, leaves, stays) in [
+        (false, Button::Circle, Button::Triangle),
+        (true, Button::Triangle, Button::Circle),
+    ] {
+        let mut queue = Queue::default();
+        let mut notice = saving();
+        queue.push(File::Settings, "s".into());
+        queue.start();
+        queue.done(File::Settings, false);
+        notice.advance(TICK_US, &queue);
+        notice.ask(&queue, true, &strings);
+        for (button, up) in [(stays, true), (leaves, false)] {
+            let pad = Pad {
+                held: button.bit(),
+                ..Pad::default()
+            };
+            let mut input = Input::default();
+            input.begin_frame(pad.for_menu(triangle_leaves).held);
+            notice.press(&mut input, &mut queue);
+            assert_eq!(notice.asks(), up, "{button:?} under {triangle_leaves}");
+        }
+        assert_eq!(queue.start(), None, "left without another try");
+    }
 }
 
 #[test]
