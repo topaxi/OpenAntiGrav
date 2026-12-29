@@ -7,12 +7,7 @@ use oag_thread::prepared::Prepared;
 use oag_ui::language::StringTable;
 use oag_ui_screens::picker::slideshow::Slideshow;
 
-use oag_raceplay::campaign::pure_art::{Art, Fills, Key, load};
-
-/// Seconds a picture takes to arrive when its widgets author no
-/// `transition`. **Chosen, not measured**: 0.5 s, the picker's own panel transition
-/// (`docs/ui/selection-screens.md`).
-pub const FADE_SECONDS: f32 = 0.5;
+use oag_raceplay::campaign::pure_art::{Art, Fills, Key, arrival_draws, load};
 
 /// The longest the frame that moves the cursor waits for the row's art, half a 60 Hz frame.
 /// Chosen.
@@ -222,8 +217,7 @@ impl Player {
         self.sheet.as_ref().unwrap_or(&self.base).get(src)
     }
 
-    /// The picture on screen now, faded in over its own authored `transition`
-    /// (the longest one its images carry), else [`FADE_SECONDS`]. `back` is the part of a
+    /// The picture on screen now, as it has arrived ([`arrival_draws`]). `back` is the part of a
     /// 60 Hz step a draw between steps is short of the next one, taken off its clock; `0.0` is
     /// the step itself.
     #[must_use]
@@ -231,22 +225,7 @@ impl Player {
         let Some(show) = &self.shown else {
             return Vec::new();
         };
-        let authored = show
-            .states()
-            .iter()
-            .flat_map(|state| &state.images)
-            .map(|image| image.transition)
-            .fold(0.0_f32, f32::max);
-        let over = if authored > 0.0 {
-            authored
-        } else {
-            FADE_SECONDS
-        };
         let since = (self.since - back.max(0.0)).max(0.0);
-        let alpha = (since / over).clamp(0.0, 1.0);
-        show.draws(since, &|src| self.placed(src))
-            .into_iter()
-            .map(|draw| oag_ui_screens::picker::slideshow::fade_draw(draw, alpha))
-            .collect()
+        arrival_draws(show, since, &|src| self.placed(src))
     }
 }

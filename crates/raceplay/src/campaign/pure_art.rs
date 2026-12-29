@@ -194,3 +194,34 @@ impl Fills {
         }
     }
 }
+
+/// Seconds a picture takes to arrive when its widgets author no
+/// `transition`. **Chosen, not measured**: 0.5 s, the picker's own panel transition
+/// (`docs/ui/selection-screens.md`).
+pub const FADE_SECONDS: f32 = 0.5;
+
+/// `show` `since` seconds after it arrived, faded in over its own authored `transition`
+/// (the longest one its images carry), else [`FADE_SECONDS`].
+#[must_use]
+pub fn arrival_draws(
+    show: &Slideshow,
+    since: f32,
+    placed: &dyn Fn(&str) -> Option<oag_ui::frontend::Placed>,
+) -> Vec<oag_ui::frontend::Draw> {
+    let authored = show
+        .states()
+        .iter()
+        .flat_map(|state| &state.images)
+        .map(|image| image.transition)
+        .fold(0.0_f32, f32::max);
+    let over = if authored > 0.0 {
+        authored
+    } else {
+        FADE_SECONDS
+    };
+    let alpha = (since / over).clamp(0.0, 1.0);
+    show.draws(since, placed)
+        .into_iter()
+        .map(|draw| oag_ui_screens::picker::slideshow::fade_draw(draw, alpha))
+        .collect()
+}
