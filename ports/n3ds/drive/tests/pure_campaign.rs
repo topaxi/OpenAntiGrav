@@ -254,6 +254,9 @@ fn team_selection_shows_the_rested_teams_still_bars_and_description() {
     let with = drawn(&page);
     page.drop_cards();
     let without = drawn(&page);
+    assert!(page.wants_load(), "a dropped team asks again");
+    page.give_up();
+    assert!(!page.wants_load(), "a disc that did not open is asked once");
     assert!(
         with.len() > without.len(),
         "the still and bars add nothing to the page"
