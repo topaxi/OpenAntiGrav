@@ -5,7 +5,7 @@ use oag_console_pack as pack;
 use oag_core::math::{Mat4, Vec3};
 use oag_raceplay::Race;
 
-use crate::camera;
+use crate::eyes;
 use crate::gpu::{self, Lights};
 use crate::moving::Moving;
 use crate::scene::{Scene, Textures};
@@ -77,7 +77,7 @@ impl Weapons {
                     .map(|axis| axis.truncate().length())
                     .into_iter()
                     .fold(0.0, f32::max);
-                camera::sees_at(view, at, reach * stretch, fov).then_some(Standing { kind, model })
+                eyes::sees_at(view, at, reach * stretch, fov).then_some(Standing { kind, model })
             }));
         }
         seen

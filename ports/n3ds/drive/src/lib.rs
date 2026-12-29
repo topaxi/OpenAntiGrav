@@ -2,6 +2,7 @@
 //! ([`field`]), the menu, the HUD, the results, the sounds. The race and its tick are
 //! `oag_raceplay`'s.
 
+pub mod apply;
 pub mod art;
 pub mod buttons;
 pub mod campaign;

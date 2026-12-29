@@ -6,6 +6,9 @@
 use oag_console_pack as pack;
 use oag_core::math::Vec3;
 
+/// The radius a craft is culled as. **Chosen**.
+pub const CRAFT_RADIUS: f32 = 8.0;
+
 #[derive(Debug)]
 struct Point {
     at: Vec3,

@@ -22,6 +22,10 @@ use oag_vex::vex;
 #[allow(dead_code)]
 mod camera;
 mod count;
+/// The viewer's two eyes, for the counts.
+#[path = "../../app/src/eyes.rs"]
+#[allow(dead_code)]
+mod eyes;
 /// What `camera.rs` takes from the simulation's math.
 mod math {
     pub use oag_core::math::{Mat4, Vec3, camera};
@@ -35,12 +39,6 @@ mod moving;
 mod pads;
 mod psp;
 mod shadows;
-
-/// How far from the eye a sky's furthest vertex is put: inside the far plane, and far
-/// enough that neither eye's offset shows against it. **Chosen**: the authored box is tens
-/// of units, and the desktop draws it about the camera with its depth pinned to the far
-/// plane.
-const SKY_REACH: f32 = 3500.0;
 
 /// A directional light for the few vertices the file leaves unlit. **Chosen**, for the
 /// picture only.
@@ -258,7 +256,7 @@ fn main() -> Result<()> {
             .map(|v| v.position.iter().map(|c| c * c).sum::<f32>())
             .fold(0.0, f32::max)
             .sqrt();
-        SKY_REACH / furthest.max(1e-3)
+        pack::SKY_REACH / furthest.max(1e-3)
     } else {
         1.0
     };

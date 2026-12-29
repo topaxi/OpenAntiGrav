@@ -35,7 +35,6 @@ psp::module!("oag_circuit", 1, 1);
 
 /// The depth range: the near plane further out than the 3DS's, for a 16-bit depth buffer.
 const NEAR: f32 = 4.0;
-const FAR: f32 = 4000.0;
 const ASPECT: f32 = gu::WIDTH as f32 / gu::HEIGHT as f32;
 /// Units the camera moves a frame in free flight, and in a lap of the benchmark.
 const SPEED: f32 = 3.0;
@@ -166,7 +165,7 @@ impl Circuit<'_> {
         let view = path.view(distance);
         let tan_y = (camera::FOV_Y * 0.5).tan();
         let projection =
-            glam::camera::rh::proj::opengl::perspective(camera::FOV_Y, ASPECT, NEAR, FAR);
+            glam::camera::rh::proj::opengl::perspective(camera::FOV_Y, ASPECT, NEAR, camera::FAR);
         let in_sight = if setting.sets {
             path.visible(distance)
         } else {

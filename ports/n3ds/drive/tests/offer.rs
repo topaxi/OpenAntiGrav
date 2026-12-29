@@ -450,6 +450,27 @@ fn the_camera_rows_reach_the_race_and_a_pad_opens_the_view() {
     assert_eq!(angle(&mut field), set);
 }
 
+/// Red if the shared options call drops the simulation's rows, the HUD's or the camera's.
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn the_options_reach_the_race_the_hud_and_the_camera() {
+    use oag_raceplay::front::options::Options;
+    let (image, offer) = offer_of("pulse-psp-eu.chd");
+    let mut field = Field::load(&image, &choice(&offer.first(), &offer)).expect("the race");
+    let plain = field.hud_frame().expect("a HUD");
+    let mut options = Options::default();
+    options.controls.scheme = "novice".to_string();
+    options.graphics.fov = "125".parse().expect("a percent");
+    options.graphics.hud_safe_area = Some(80);
+    field.apply_options(&options);
+    assert_eq!(
+        field.race.core.sim.control_scheme(),
+        oag_gameplay::ControlScheme::Novice
+    );
+    assert_eq!(field.fov, options.graphics.fov);
+    assert_ne!(field.hud_frame().expect("a HUD"), plain);
+}
+
 #[test]
 #[ignore = "needs a Wipeout Pulse disc image in data/images/"]
 fn the_pause_rows_reach_the_race_that_goes_on() {

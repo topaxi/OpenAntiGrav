@@ -50,6 +50,8 @@ use oag_ui_screens::tag_entry::Rows;
 mod blasts;
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
+#[allow(dead_code)] // the circuit program's halves
+mod eyes;
 mod campaign;
 mod cards;
 mod cockpit_static;
@@ -542,12 +544,7 @@ fn turned<'a>(
 
 /// The OPTIONS rows on the race about to start, and on the sound that plays it.
 fn apply_options(options: &Options, session: &mut Session, audio: &mut sound::Audio) {
-    options.apply(&mut session.field.race.core.sim);
-    session
-        .field
-        .set_screen_size(options.graphics.hud_safe_area);
-    session.field.follow_display(&options.display);
-    session.field.load_camera(&options.graphics);
+    session.field.apply_options(options);
     session.look_from(options.graphics.camera_view);
     audio.set_mix(&options.audio);
 }

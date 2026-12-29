@@ -110,7 +110,6 @@ const NAME: &str = "OpenAntiGrav test 27";
 /// The original's near plane (`docs/ghidra/functions/psp-pulse-usa/section-view-cull.md`): a farther
 /// one cuts the exhaust's ribbon and the walls beside the camera.
 const NEAR: f32 = oag_fx::psys::guard::NEAR_PLANE;
-const FAR: f32 = 4000.0;
 const ASPECT: f32 = gu::WIDTH as f32 / gu::HEIGHT as f32;
 const SKY: u32 = 0xff70_4830;
 const WHITE: u32 = 0xffff_ffff;
@@ -211,8 +210,6 @@ const PHYSICS: usize = 0;
 const AI: usize = 1;
 const COLLISION: usize = 2;
 const REST: usize = 3;
-/// Around a craft, for the view test.
-const CRAFT_RADIUS: f32 = 8.0;
 /// Around a nozzle, for the exhaust: wider than a ribbon is long.
 const TRAIL_RADIUS: f32 = 40.0;
 /// Frames the start table stays up before the race flies itself.
@@ -471,12 +468,7 @@ fn start_sound(
 /// The OPTIONS rows on the race about to start, and on the sound that plays it.
 #[inline(never)]
 fn apply_options(session: &mut Session, picture: &mut Picture, options: &Options) {
-    options.apply(&mut session.field.race.core.sim);
-    session
-        .field
-        .set_screen_size(options.graphics.hud_safe_area);
-    session.field.follow_display(&options.display);
-    session.field.load_camera(&options.graphics);
+    session.field.apply_options(options);
     if let Some(sound) = &mut picture.sound {
         sound.set_mix(&options.audio);
     }
@@ -787,7 +779,7 @@ impl Picture {
         let ship_state = &world.ships[session.slot].physics;
         let Picture3d { view, fov, eye } = session.picture();
         let tan_y = (fov * 0.5).tan();
-        let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, FAR);
+        let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, camera::FAR);
         // From the ISO, the desktop's rule over the disc's sets; a converted folder has its
         // path's masks.
         let in_sight = if from_disc {
@@ -884,7 +876,7 @@ impl Picture {
                 if !parts.shadows {
                     return false;
                 }
-                let (at, radius) = session.field.shadow_room(slot, CRAFT_RADIUS);
+                let (at, radius) = session.field.shadow_room(slot, n3ds_drive::sight::CRAFT_RADIUS);
                 slot == session.slot
                     || camera::sees_in(&view, tan_y * ASPECT, tan_y, at.to_array(), radius)
             })
@@ -913,7 +905,7 @@ impl Picture {
                     tan_y * ASPECT,
                     tan_y,
                     ship.body.position.to_array(),
-                    CRAFT_RADIUS,
+                    n3ds_drive::sight::CRAFT_RADIUS,
                 )
             {
                 continue;
