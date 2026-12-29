@@ -97,7 +97,7 @@ fn a_position_far_from_every_trigger_fires_nothing() {
 }
 
 #[cfg(feature = "extensions")]
-mod with_modules {
+pub(super) mod with_modules {
     use std::sync::Arc;
 
     use super::*;
@@ -150,7 +150,12 @@ mod with_modules {
     }
 
     /// At world tick `at`, emits `channels` (name, value) about slot 1, each a command.
-    fn emitter(id: &str, at: u32, emits: &[(&str, f32)], publishes: &[&str]) -> Source {
+    pub(in crate::tests) fn emitter(
+        id: &str,
+        at: u32,
+        emits: &[(&str, f32)],
+        publishes: &[&str],
+    ) -> Source {
         let mut stores = String::new();
         for (j, (name, value)) in emits.iter().enumerate() {
             let c = REPLY + 4 + (oag_ext_abi::COMMAND_LEN * j) as i32;
@@ -177,7 +182,7 @@ mod with_modules {
     /// Records the `mod` events it is delivered: their count (word 0), the last one's
     /// slot (byte 4), value (word 2), sender (word 3), channel (word 4) and the tick it
     /// arrived on (word 5).
-    fn listener(id: &str) -> Source {
+    pub(in crate::tests) fn listener(id: &str) -> Source {
         let body = format!(
             "(block $done (loop $next
                (br_if $done (i32.ge_u (local.get $i) (i32.load (i32.const {count}))))
@@ -209,16 +214,16 @@ mod with_modules {
     }
 
     #[derive(Debug, PartialEq)]
-    struct Heard {
-        count: u32,
-        slot: u8,
-        value: f32,
-        from: u32,
-        channel: u32,
-        tick: u32,
+    pub(in crate::tests) struct Heard {
+        pub(in crate::tests) count: u32,
+        pub(in crate::tests) slot: u8,
+        pub(in crate::tests) value: f32,
+        pub(in crate::tests) from: u32,
+        pub(in crate::tests) channel: u32,
+        pub(in crate::tests) tick: u32,
     }
 
-    fn heard(race: &Race, module: usize) -> Heard {
+    pub(in crate::tests) fn heard(race: &Race, module: usize) -> Heard {
         let blob = race.core.sim.extension_state(module).unwrap();
         let word = |at: usize| u32::from_le_bytes(blob[at..at + 4].try_into().unwrap());
         Heard {

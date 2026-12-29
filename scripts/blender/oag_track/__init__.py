@@ -18,7 +18,19 @@ from bpy.props import (
 from bpy.types import AddonPreferences, Operator, Panel
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from . import artfile, derive, effectfile, images, model, scene, scene_art, scene_motion, scene_pads, trackfile
+from . import (
+    artfile,
+    derive,
+    effectfile,
+    images,
+    model,
+    scene,
+    scene_art,
+    scene_motion,
+    scene_pads,
+    scene_sends,
+    trackfile,
+)
 
 ERRORS = (trackfile.TrackFileError, derive.AuthoringError, artfile.ArtError)
 
@@ -528,6 +540,7 @@ CLASSES = (
     OAG_PT_track,
     OAG_PT_art,
     *scene_pads.CLASSES,
+    *scene_sends.CLASSES,
 )
 
 
@@ -769,6 +782,7 @@ def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     scene_pads.register_props()
+    scene_sends.register_props()
     for handlers, fn in HANDLERS:
         handlers.append(fn)
     bpy.app.timers.register(images._tick, first_interval=1.0, persistent=True)
@@ -781,6 +795,7 @@ def unregister():
     if bpy.app.timers.is_registered(images._tick):
         bpy.app.timers.unregister(images._tick)
     scene_pads.unregister_props()
+    scene_sends.unregister_props()
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
     _unprops()

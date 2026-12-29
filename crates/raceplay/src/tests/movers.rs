@@ -29,7 +29,16 @@ pub(super) fn start(track: oag_trackfile::Track, craft: u8) -> Race {
     start_seeded(track, craft, 7)
 }
 
-fn start_seeded(track: oag_trackfile::Track, craft: u8, seed: u64) -> Race {
+pub(super) fn start_seeded(track: oag_trackfile::Track, craft: u8, seed: u64) -> Race {
+    start_with(track, craft, seed, &[])
+}
+
+pub(super) fn start_with(
+    track: oag_trackfile::Track,
+    craft: u8,
+    seed: u64,
+    sources: &[crate::extensions::Source],
+) -> Race {
     let props = TrackProps {
         triggers: track.triggers.clone(),
         ..TrackProps::default()
@@ -42,7 +51,9 @@ fn start_seeded(track: oag_trackfile::Track, craft: u8, seed: u64) -> Race {
         paths: &[],
         routes: &[],
     };
-    let modules = prepare(&[], "wipeout-pulse", None, modded, None, &mut Vec::new());
+    let mut report = Vec::new();
+    let modules = prepare(sources, "wipeout-pulse", None, modded, None, &mut report);
+    assert!(report.iter().all(|l| !l.contains("left out")), "{report:?}");
     let setup = track_race::setup(track, track_race::ship(), seed);
     race_of(setup, modules, craft)
 }
@@ -616,12 +627,16 @@ fn a_replay_turns_the_gate_round_when_the_race_did() {
 }
 
 fn replayed(track: fn() -> oag_trackfile::Track) -> Run {
+    replayed_for(track, 1500)
+}
+
+pub(super) fn replayed_for(track: fn() -> oag_trackfile::Track, ticks: usize) -> Run {
     let header = oag_replay::Header::new("pulse", "test", "single_race", "venom", "default", 7);
     let mut held = oag_gameplay::InputSnapshot::EMPTY;
     let thrust = oag_gameplay::input::Button::Cross.bit();
     let mut race = with_a_person(track());
     race.start_recording(header);
-    for _ in 0..1500 {
+    for _ in 0..ticks {
         held.buttons.begin_frame(thrust);
         race.tick(&PlayerInputs::single(held));
         race.core.sim.drain_cues();
