@@ -36,15 +36,15 @@ pub struct Cards {
 pub type Binding = (Vec<usize>, usize);
 
 impl Cards {
-    /// The adverts of the circuit `road`, their targets stacked below `top`, with what the
-    /// circuit binds to each, after `bound` cards already there. What does not read is said
-    /// and left out.
+    /// The adverts of the circuit `road`, their targets taken from `room`, with what the
+    /// circuit binds to each, after `bound` cards already there. What does not read or has
+    /// no room is said and left out, its quads drawn with the circuit's own texture.
     #[inline(never)]
     pub fn load(
         archives: &mut Archives,
         title: &oag_title::Title,
         (track, road): (&str, &[u8]),
-        (top, bound): (usize, usize),
+        (room, bound): (&mut gu::VideoRoom, usize),
         mut say: impl FnMut(String),
     ) -> (Self, Vec<Binding>) {
         let loaded = adverts(archives, title, track, road, &mut say).unwrap_or_else(|error| {
@@ -54,13 +54,13 @@ impl Cards {
         let mut cards = Self::default();
         let mut bindings = Vec::new();
         for advert in loaded {
-            let below = (cards.cards.len() + 1) * gu::CARD_BYTES;
-            let Some(target) = top.checked_sub(below).filter(|at| *at >= gu::TEXTURES_AT) else {
-                say(alloc::format!("{} not drawn: no video memory", advert.name));
-                continue;
-            };
-            match model(archives, &advert.name).and_then(|model| card(title, &model, target)) {
+            match model(archives, &advert.name).and_then(|model| card(title, &model)) {
                 Ok((mut card, kept)) => {
+                    let Some(target) = room.target(gu::CARD_BYTES) else {
+                        say(alloc::format!("{} not drawn: no video memory", advert.name));
+                        continue;
+                    };
+                    card.target = target;
                     card.bit = 1 << (bound + bindings.len());
                     say(alloc::format!(
                         "advert {}: slots {:?}, {} B of vertices, {} draws of {} vertices, {}",
@@ -120,7 +120,7 @@ impl Cards {
     }
 }
 
-fn card(title: &oag_title::Title, model: &[u8], target: usize) -> Result<(Card, usize), String> {
+fn card(title: &oag_title::Title, model: &[u8]) -> Result<(Card, usize), String> {
     let Some(spec) = title.adverts else {
         return Err("the title draws no cards".into());
     };
@@ -133,7 +133,7 @@ fn card(title: &oag_title::Title, model: &[u8], target: usize) -> Result<(Card, 
     let card = Card {
         art,
         view_projection,
-        target,
+        target: 0,
         bit: 0,
         painted: Vec::new(),
     };

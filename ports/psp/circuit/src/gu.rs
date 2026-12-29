@@ -28,6 +28,49 @@ pub const TEXTURES_AT: usize = BUFFER * 3;
 const CARD: i32 = 128;
 pub const CARD_BYTES: usize = (CARD * CARD) as usize * 2;
 
+/// What the draw targets may take from the top of video memory.
+pub const TARGET_ROOM: usize = 256 * 1024;
+
+/// The video memory past the buffers, handed out from both ends until they meet: textures
+/// from [`TEXTURES_AT`] up, draw targets from the top down.
+#[allow(dead_code)] // not every program that draws asks for room
+pub struct VideoRoom {
+    bottom: usize,
+    top: usize,
+}
+
+#[allow(dead_code)]
+impl VideoRoom {
+    pub fn new() -> Self {
+        Self {
+            bottom: TEXTURES_AT,
+            top: video_bytes(),
+        }
+    }
+
+    /// Where a draw target of `bytes` lies, or nothing when the two ends would meet or the
+    /// targets would pass [`TARGET_ROOM`].
+    pub fn target(&mut self, bytes: usize) -> Option<usize> {
+        let floor = self.bottom.max(video_bytes().saturating_sub(TARGET_ROOM));
+        let at = self.top.checked_sub(bytes).filter(|at| *at >= floor)?;
+        self.top = at;
+        Some(at)
+    }
+
+    /// Where a texture of `bytes` lies, or nothing when the two ends would meet.
+    pub fn texture(&mut self, bytes: usize) -> Option<usize> {
+        let at = self.bottom;
+        let end = at.checked_add(bytes).filter(|end| *end <= self.top)?;
+        self.bottom = end;
+        Some(at)
+    }
+
+    /// What the draw targets have taken.
+    pub fn targets(&self) -> usize {
+        video_bytes() - self.top
+    }
+}
+
 /// The video memory's size.
 pub fn video_bytes() -> usize {
     // SAFETY: reads a constant of the machine.

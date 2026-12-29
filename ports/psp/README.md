@@ -334,7 +334,10 @@ into a 128 x 128 target in video memory, one for slots that name the same model,
 scenery's clock (`race/src/cards.rs`). A card is painted only while a quad that shows it is in
 view, and only when something in it has moved since it was last painted. Its parts are depth
 tested against each other; the start gantry's card, whose parts lie flat, is not. Of an advert's
-file only the vertices are kept. A circuit that authors no advert slot (03) has the gantry alone.
+file only the vertices are kept. The
+targets are taken from the top of video memory downwards, the gantry's first, up to 256 KB
+(`gu::VideoRoom`); textures are placed from `gu::TEXTURES_AT` upwards. An advert that gets no
+target is named in the result file and its quads keep the circuit's own texture. A circuit that authors no advert slot (03) has the gantry alone.
 The result file names each advert and ends with `advert cards painted N times`.
 
 A failed allocation appends `oom.txt` with the size wanted and the memory left. The race from

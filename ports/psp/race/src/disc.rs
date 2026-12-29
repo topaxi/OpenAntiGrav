@@ -20,7 +20,7 @@ use crate::bands::Bands;
 use crate::scene::Weight;
 use crate::{camera, gu, lighting};
 
-/// What a card's model keeps of its file.
+/// The billboard cards' half of a circuit.
 #[path = "card_art.rs"]
 mod card_art;
 
@@ -133,9 +133,8 @@ struct Piece {
     bare: u32,
     /// The visibility section its node is in, as a bit; every bit for one in none.
     sections: u64,
-    /// The card its quad shows, by its bit in [`Circuit::cards_in_sight`]; a card's rows
-    /// run the other way.
-    card: Option<u8>,
+    /// Its quad shows a billboard's card, whose rows run the other way.
+    card: bool,
     /// The airbrake flap it is part of, `0` the left one and `1` the right.
     flap: Option<u8>,
     /// Opaque, then cut out, then the pads, then blended; within one, by the mesh's layer.
@@ -194,9 +193,8 @@ struct Near {
 pub struct Circuit {
     file: Aligned,
     textures: Vec<Option<Texture>>,
-    /// By texture, the card target it shows in place of itself, if it is a card's
-    /// placeholder.
-    cards: Vec<Option<usize>>,
+    /// The billboard cards its textures stand for (`card_art.rs`).
+    cards: card_art::Targets,
     /// The disc's visibility sets, for a circuit that authors them, and what loading them
     /// took in milliseconds.
     pub sets: Option<TrackSets>,
@@ -427,7 +425,7 @@ impl Circuit {
         self.moves.resize(self.nodes.len(), in_sight == EVERYWHERE);
         for (at, _) in (self.sections.iter().enumerate()).filter(|(_, s)| **s & in_sight != 0) {
             let piece = &self.pieces[at];
-            if piece.card.is_some() {
+            if piece.card {
                 self.near_cards.push(self.near.len());
             }
             self.bounds.push(Bounds {
@@ -724,7 +722,7 @@ impl Circuit {
                         texture,
                         shine,
                         sections,
-                        card: None,
+                        card: false,
                         flap: brake.map(|(side, _)| side as u8),
                         culled: batch.is_culled(),
                         writes_depth: !is_sky && blend == pack::Blend::Opaque,
@@ -790,28 +788,6 @@ impl Circuit {
         };
         circuit.animate(0.0, EVERYWHERE);
         Ok(circuit)
-    }
-
-    /// The quads that bind a card's textures show the target that many bytes into video
-    /// memory, each card by its place here. Before [`Circuit::record`].
-    pub fn set_cards(&mut self, cards: Vec<(Vec<usize>, usize)>) {
-        // By texture, since every bind looks one up.
-        let mut targets = vec![None; self.textures.len()];
-        for piece in &mut self.pieces {
-            let bound = |(textures, _): &(Vec<usize>, usize)| {
-                piece.texture.is_some_and(|t| textures.contains(&t))
-            };
-            piece.card = cards.iter().position(bound).map(|card| card as u8);
-        }
-        for (textures, target) in cards {
-            for t in textures {
-                if let Some(at) = targets.get_mut(t) {
-                    *at = Some(target);
-                }
-            }
-        }
-        self.cards = targets;
-        self.near_to = None;
     }
 
     /// The texture a piece binds, by its place in the file.
@@ -1046,24 +1022,6 @@ impl Circuit {
         (centre, radius)
     }
 
-    /// The cards [`Circuit::draw`] would draw a quad of, a bit each.
-    pub fn cards_in_sight(&mut self, view: &Mat4, tan: (f32, f32), in_sight: u64) -> u32 {
-        self.look(in_sight);
-        let mut seen = 0_u32;
-        for &at in &self.near_cards {
-            let Some(bit) = self.pieces[self.near[at].piece].card.map(|card| 1 << card) else {
-                continue;
-            };
-            if seen & bit == 0 {
-                let (centre, radius) = self.stands(&self.bounds[at]);
-                if camera::sees_in(view, tan.0, tan.1, centre, radius) {
-                    seen |= bit;
-                }
-            }
-        }
-        seen
-    }
-
     /// The batches in a section of `in_sight` that the camera can see.
     pub fn draw(
         &mut self,
@@ -1189,7 +1147,7 @@ impl Circuit {
         self.near.reserve(self.pieces.len());
         self.bounds.reserve(self.pieces.len());
         self.near_cards
-            .reserve(self.pieces.iter().filter(|p| p.card.is_some()).count());
+            .reserve(self.pieces.iter().filter(|p| p.card).count());
         // The pieces near by were noted without their lists.
         self.near_to = None;
     }
@@ -1202,8 +1160,7 @@ impl Circuit {
     ) {
         if *bound != Some(texture) {
             *bound = Some(texture);
-            if let Some(at) = texture.and_then(|t| self.cards.get(t).copied().flatten()) {
-                screen.card_texture(at);
+            if self.bind_card(screen, texture) {
                 return;
             }
             let Some((at, texture)) = texture.and_then(|t| Some((t, self.textures[t].as_ref()?)))
@@ -1226,11 +1183,7 @@ impl Circuit {
             .scroll
             .and_then(|scroll| self.uv.get(scroll).copied())
             .unwrap_or(([1.0; 2], [0.0; 2]));
-        let (sv, v) = if piece.card.is_some() {
-            (-sv, -v)
-        } else {
-            (sv, v)
-        };
+        let (sv, v) = if piece.card { (-sv, -v) } else { (sv, v) };
         // SAFETY: state calls inside a list.
         unsafe {
             sys::sceGuTexScale(su, sv);

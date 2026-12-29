@@ -64,7 +64,13 @@ pub fn circuit(
         None => "no visibility sets: everything drawn".into(),
     });
     let mut bindings = Vec::new();
-    let gantry = match load(&mut disc_source.archives, disc_source.title, track, &data) {
+    let mut room = gu::VideoRoom::new();
+    let gantry = match load(
+        &mut disc_source.archives,
+        disc_source.title,
+        (track, &data),
+        &mut room,
+    ) {
         Ok(Some((gantry, textures))) => {
             bindings.push((textures, gantry.target));
             say("start gantry: the circuit's card".into());
@@ -88,10 +94,14 @@ pub fn circuit(
         &mut disc_source.archives,
         disc_source.title,
         (track, &data),
-        (gu::video_bytes() - gu::CARD_BYTES, bindings.len()),
+        (&mut room, bindings.len()),
         &mut say,
     );
     bindings.extend(adverts);
+    say(alloc::format!(
+        "billboard cards: {} B of video memory from the top",
+        room.targets()
+    ));
     circuit.set_cards(bindings);
     Ok((circuit, gantry, cards))
 }
@@ -111,8 +121,8 @@ pub fn camera(model: &[u8], spec: &oag_title::adverts::Adverts) -> Result<Mat4, 
 fn load(
     archives: &mut Archives,
     title: &oag_title::Title,
-    track: &str,
-    data: &[u8],
+    (track, data): (&str, &[u8]),
+    room: &mut gu::VideoRoom,
 ) -> Result<Option<(Gantry, Vec<usize>)>, String> {
     let Some(spec) = title.adverts.filter(|spec| spec.gantry_card) else {
         return Ok(None);
@@ -143,10 +153,8 @@ fn load(
         total,
         extent,
     );
-    let size = gu::video_bytes();
-    let target = size
-        .checked_sub(gu::CARD_BYTES)
-        .filter(|at| *at >= gu::TEXTURES_AT)
+    let target = room
+        .target(gu::CARD_BYTES)
         .ok_or("no video memory for the target")?;
     art.keep_vertices_alone();
     let gantry = Gantry {
