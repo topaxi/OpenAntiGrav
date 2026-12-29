@@ -80,10 +80,12 @@ impl Reveals {
         }))
     }
 
-    /// One frame's presses. `start` is START's edge, which confirms like the accept button.
-    /// `true` once the last page is left.
+    /// One frame's presses. `start` is START's edge. It and Back do what the accept button does,
+    /// as on the desktop; `input` has Back on the circle (`Pad::for_menu`). `true` once the last page is left.
     pub fn press(&mut self, input: &mut Input, start: bool) -> bool {
-        (input.take(Button::Cross) || start) && self.reveal.confirm()
+        let accept = input.take(Button::Cross);
+        let back = input.take(Button::Circle);
+        (accept || back || start) && self.reveal.confirm()
     }
 
     /// The picture's textures.

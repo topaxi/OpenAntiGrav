@@ -198,12 +198,7 @@ pub fn flush() {
 
 /// Puts up the question about a failed save, where the menu is `free`; whether it is up, taking
 /// the presses of `input`.
-pub fn ask(
-    free: bool,
-    roles: oag_ui::roles::Roles,
-    strings: &StringTable,
-    input: &mut Input,
-) -> bool {
+pub fn ask(free: bool, strings: &StringTable, input: &mut Input) -> bool {
     let saver = saver();
     let Some(notice) = &mut saver.notice else {
         return false;
@@ -214,7 +209,7 @@ pub fn ask(
         return false;
     }
     if was {
-        notice.saving.press(input, roles, &mut saver.queue);
+        notice.saving.press(input, &mut saver.queue);
         saver.pump();
     }
     true
