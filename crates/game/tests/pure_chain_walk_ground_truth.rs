@@ -12,9 +12,9 @@
 //! race it asks for, the medal law over the real race clock and the real field,
 //! the store, and the gates the new medals open.
 
-use oag_game::campaign::pure_chain::{Chain, Chosen, choose, present};
 use oag_raceplay as race;
 use oag_raceplay::campaign::launch::plan_cell_for;
+use oag_raceplay::campaign::pure_chain::{Chain, Chosen, choose, present};
 use oag_raceplay::campaign::pure_list::{self, PureCampaign};
 use oag_records::{Medal, Store};
 use oag_tables::pure_ai_stats::PureClass;
@@ -600,7 +600,7 @@ fn every_event_plans_and_its_circuits_are_on_the_disc() {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_tenth_gold_reveals_the_classic_league_then_its_first_circuit() {
-    use oag_game::campaign::pure_unlocks::{Kind, opened_since};
+    use oag_raceplay::campaign::pure_unlocks::{Kind, opened_since};
     use oag_tables::race_campaign::Medal;
     let Some((source, campaign)) = campaign("data/images/pure-psp-eu.chd") else {
         return;

@@ -162,8 +162,9 @@ impl Front {
         let mode = choice(&self.pick, &self.offer).mode;
         let hulls_of = |team: &str| self.hulls(team);
         let (page, lines) = TeamSelect::open(&team_select::Opening {
-            hull: &self.pick.variant,
+            livery: self.pick.livery(),
             hulls_of: &hulls_of,
+            skins_of: &|team| self.skins(team, mode),
             source: &self.source,
             title: self.offer.title(),
             layout: &self.layout,

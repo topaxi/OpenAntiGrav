@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use oag_tables::pure_ai_stats::PureClass;
 use oag_ui_screens::endrace::pure::reveal::{self, Reveal};
 
-use crate::campaign::pure_unlocks::{Entry, Kind};
+use oag_raceplay::campaign::pure_unlocks::{Entry, Kind};
 
 /// The page name that asks for the still.
 const PAGE: &str = "pure-unlocks";

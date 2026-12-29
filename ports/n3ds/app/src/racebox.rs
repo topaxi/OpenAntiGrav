@@ -98,16 +98,18 @@ fn open_team(host: &Host<'_>, front: &Front) -> Result<(TeamSelect, Vec<String>)
     let records = host.keeper.store();
     let pick = front.pick();
     let hulls_of = |team: &str| front.hulls(team);
+    let mode = choice(pick, host.offer).mode;
     TeamSelect::open(&Opening {
-        hull: &pick.variant,
+        livery: pick.livery(),
         hulls_of: &hulls_of,
+        skins_of: &|team| front.skins(team, mode),
         source: "disc",
         title: shell.title,
         layout: &shell.layout,
         strings: &shell.strings,
         records: &records,
         teams: &host.offer.teams,
-        mode: choice(pick, host.offer).mode,
+        mode,
         selected: &pick.team,
     })
 }
@@ -270,7 +272,10 @@ impl RaceBox {
                 let Some(selected) = page.selected() else {
                     return Vec::new();
                 };
-                let key = format!("{selected}/{}", page.hull().unwrap_or_default());
+                if page.settling() {
+                    return Vec::new();
+                }
+                let key = format!("{selected}/{}", page.livery());
                 let archives = &mut self.archives;
                 self.turning.show(&key, screen, || {
                     page.craft(archives, &host.shell.strings, space)?

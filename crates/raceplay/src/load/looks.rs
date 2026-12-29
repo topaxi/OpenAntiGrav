@@ -1,6 +1,7 @@
 //! What each grid slot wears: the hull file it flies and the paint over it, where the mode, the
 //! circuit, a pick or the field's law says. The simulation reads the hulls and the livery both.
 
+use oag_display::display::OpponentPaint;
 use oag_race::Mode;
 
 /// Whether `mode` paints every craft itself, on the plain hull
@@ -79,12 +80,72 @@ pub(super) fn hulls(
         .collect()
 }
 
+/// The paint each of `slot_teams` wears over its hull, as the liveries take it: the skin a
+/// person picked or the field takes off the player ([`super::opponent_paint`]), else the one
+/// the mode forces (`forced`, `(team id, entry)`).
+pub(super) fn paints(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    options: &crate::Options,
+    slot_teams: &[String],
+    (hull_variant, circuit_hull): (Option<&str>, Option<&'static str>),
+    forced: &[(String, String)],
+    report: &mut Vec<String>,
+) -> Vec<Option<String>> {
+    let opponents = if options.skin.is_some() || options.opponent_paint == OpponentPaint::Random {
+        super::opponent_paint::field(
+            archives,
+            title,
+            options,
+            slot_teams,
+            (hull_variant, circuit_hull),
+            report,
+        )
+    } else {
+        Vec::new()
+    };
+    slot_teams
+        .iter()
+        .enumerate()
+        .map(|(slot, team)| {
+            let person = match slot {
+                0 => Some((team.as_str(), options.skin.as_deref())),
+                _ => options
+                    .seat_picks
+                    .get(slot - 1)
+                    .map(|pick| (pick.team.as_str(), pick.skin.as_deref())),
+            };
+            let picked = person.and_then(|(team, asked)| {
+                super::skin::resolve(
+                    archives,
+                    title,
+                    team,
+                    super::roster::offline_skin(options, asked),
+                    (options.mode, circuit_hull),
+                    report,
+                )
+            });
+            picked
+                .or_else(|| {
+                    let chosen = opponents.get(slot)?.as_ref()?;
+                    chosen.skin().map(str::to_string)
+                })
+                .or_else(|| {
+                    forced
+                        .iter()
+                        .find(|(id, _)| id == team)
+                        .map(|(_, entry)| entry.clone())
+                })
+        })
+        .collect()
+}
+
 /// What one grid slot flies.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SlotWorn {
     /// The hull file in place of its team's ordinary one.
     pub hull: Option<String>,
-    /// The archive entry of the paint the mode puts over it.
+    /// The archive entry of the paint over it ([`paints`]).
     pub skin: Option<String>,
 }
 

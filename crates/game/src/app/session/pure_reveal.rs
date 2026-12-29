@@ -2,7 +2,7 @@
 //! (`docs/formats/pure-campaign.md`, "What the original reveals after a race"): the pause
 //! menu's QUIT RACE, the end screens' rows and ESCAPE all pass here through
 //! [`Session::leave_race`]. The screen is `oag_ui_screens::endrace::pure::reveal`'s, its
-//! entries `crate::campaign::pure_unlocks`'s.
+//! entries `oag_raceplay::campaign::pure_unlocks`'s.
 
 use log::warn;
 use oag_gameplay::input::Button;
@@ -73,7 +73,7 @@ impl Session {
             .campaign
             .classes_at_start
             .map_or("", |gate| gate.opened_by);
-        let entries = crate::campaign::pure_unlocks::opened_since(
+        let entries = oag_raceplay::campaign::pure_unlocks::opened_since(
             &disc.campaign,
             &was,
             &now,

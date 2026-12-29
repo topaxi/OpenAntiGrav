@@ -108,9 +108,9 @@ struct Cli {
     /// The control scheme every client flies (one per race in this engine).
     #[arg(long, default_value = "veteran")]
     scheme: String,
-    /// The world seed. Chosen default.
-    #[arg(long, default_value_t = 1)]
-    seed: u64,
+    /// The world seed; a fresh one is drawn when absent. The start line prints it.
+    #[arg(long)]
+    seed: Option<u64>,
     /// How many people race, each from their own client, in grid slots `0..N`.
     #[arg(long, default_value_t = 1)]
     people: u8,
@@ -184,7 +184,9 @@ fn main() -> Result<()> {
         mode: cli.mode.clone(),
         difficulty: cli.difficulty.clone(),
         scheme: cli.scheme.clone(),
-        seed: cli.seed,
+        seed: cli
+            .seed
+            .unwrap_or_else(oag_net::online::server::random_seed),
         people: cli.people.clamp(1, 8),
         opponents: !cli.no_opponents,
         weapons: oag_race::Mode::from_name(&cli.mode).map_or(!cli.no_weapons, |mode| {

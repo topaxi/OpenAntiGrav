@@ -365,6 +365,14 @@ pub struct RaceOn<'a> {
     pub pictures: &'a [PlayerPicture],
 }
 
+impl RaceOn<'_> {
+    /// A race whose craft wear what the row holds: no mode's own craft or paint, no pictures.
+    pub const PLAIN: RaceOn<'static> = RaceOn {
+        mode: oag_race::Mode::SingleRace,
+        pictures: &[],
+    };
+}
+
 /// The livery row of `team` (`details` is its catalogue entry, when the source has one) in `mode`.
 ///
 /// `records` is read only on a title that gates ([`gates_variants`], [`ModelGate::gates`]).

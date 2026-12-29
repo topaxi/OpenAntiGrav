@@ -549,6 +549,7 @@ const NATIVE: &Title = &Title {
         circuit_unlocks: false,
         loyalty_unlocks: false,
         model_unlocks: None,
+        models_all_open: false,
         craft_unlocks: Some(oag_title::CraftUnlocks {
             entry: campaign::SP_XML,
             teams: &race::NATIVE_TEAMS,

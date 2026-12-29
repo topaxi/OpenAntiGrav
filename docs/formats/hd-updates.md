@@ -185,9 +185,10 @@ loader ([update-0251.md](../ghidra/functions/ps3-hdfury-eu/update-0251.md#archiv
 `data05` and `data06` unconditionally and tests one flag before `data00` and `data07`, always set on
 the disc. **So what gates Fury on PSN is not the mount of `data05`/`06`** on that reading; if the
 PSN build has a body behind that flag it gates `data00` and `data07`, and no package here ships
-`data00`. Confidence 55, an inference across builds. The engine mounts all it finds and keeps
-the `PSN` title data, which offers no Fury screen and no circuit `data00` would hold; whether the
-original offers more is open.
+`data00`. Confidence 55, an inference across builds. The engine mounts all it finds and, when the
+two selection screen files and `data06`'s definition are there, answers `PSN_UPDATED`: the disc's
+own Track Select and Ship Select ([hd-psn.md](hd-psn.md#a-patched-install)). Every other row stays
+`PSN`'s, with no circuit `data00` would hold; whether the original offers more is open.
 
 ## Lineage (2048 / Omega)
 

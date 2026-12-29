@@ -243,3 +243,56 @@ fn an_eliminators_simulation_load_names_each_slots_skin_and_a_load_says_so_once(
         .count();
     assert_eq!(said, 1, "{:#?}", loaded.report);
 }
+
+#[test]
+#[ignore = "needs data/images/"]
+fn a_simulation_load_names_the_paint_the_grid_wears() {
+    let Some(fixture) = fixture(None) else {
+        return;
+    };
+    let options = |mode, skin: Option<&str>| race::Options {
+        source: fixture.image.display().to_string(),
+        class: "VENOM".to_string(),
+        mode,
+        team: Some("Assegai".to_string()),
+        skin: skin.map(str::to_string),
+        seed: Some(7),
+        no_effects: true,
+        ..race::Options::default()
+    };
+    let paints = |mode, skin| -> Vec<Option<String>> {
+        let sim = race::load_sim(&options(mode, skin)).expect("the simulation half");
+        sim.slot_hulls
+            .into_iter()
+            .map(|worn| worn.skin.map(|skin| skin.to_lowercase()))
+            .collect()
+    };
+    for (skin, file) in [
+        ("Alternative", r"\ship_alt.dat"),
+        ("Eliminator", r"\ship_eliminator.dat"),
+    ] {
+        let worn = paints(Mode::SingleRace, Some(skin));
+        assert_eq!(worn.len(), 8);
+        let mut teams: Vec<String> = worn
+            .into_iter()
+            .map(|entry| entry.expect("the field takes the player's paint"))
+            .inspect(|entry| assert!(entry.ends_with(file), "{entry}"))
+            .collect();
+        teams.sort();
+        teams.dedup();
+        assert_eq!(teams.len(), 8, "each team wears its own file");
+    }
+    assert!(paints(Mode::SingleRace, None).iter().all(Option::is_none));
+    assert!(
+        paints(Mode::Eliminator, Some("Alternative"))
+            .iter()
+            .all(|entry| entry
+                .as_deref()
+                .is_some_and(|e| e.ends_with(r"\ship_eliminator.dat")))
+    );
+    assert!(
+        paints(Mode::Zone, Some("Alternative"))
+            .iter()
+            .all(Option::is_none)
+    );
+}

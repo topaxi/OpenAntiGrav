@@ -73,7 +73,7 @@ pub(super) fn capture(
         oag_ui::font::Pens,
     ),
 ) -> Result<(Vec<oag_ui::frontend::Draw>, TickerClip)> {
-    use crate::campaign::pure_chain::{Chain, present, present_main};
+    use oag_raceplay::campaign::pure_chain::{Chain, present, present_main};
     let race = race.context("--menu-page pure-chain needs a source open")?;
     let mut archives = open_for_previews(race)?;
     let campaign = oag_raceplay::campaign::pure_list::load(&mut archives, title)?;
@@ -110,7 +110,7 @@ pub(super) fn capture(
                 .map_or_else(String::new, |files| files.selection.to_string()),
             oag_tables::pure_flow::Step::Class.screen().to_string(),
         ),
-        crate::campaign::pure_art::Fills::of(chain.campaign(), title.name, records.rows()),
+        oag_raceplay::campaign::pure_art::Fills::of(chain.campaign(), title.name, records.rows()),
     );
     art.show(choice.selected_row().and_then(|row| chain.art_key(row.tag)));
     art.settle();
@@ -152,12 +152,12 @@ pub(super) fn capture(
 /// Answers each screen of `chain` in turn, as `--menu-page pure-chain:ANSWER:...` names them;
 /// returns the row `@N` puts the cursor on.
 fn walk(
-    chain: &mut crate::campaign::pure_chain::Chain,
+    chain: &mut oag_raceplay::campaign::pure_chain::Chain,
     answers: &str,
     title: &oag_title::Title,
     records: &oag_records::Store,
 ) -> Result<Option<usize>> {
-    use crate::campaign::pure_chain::{Chosen, choose};
+    use oag_raceplay::campaign::pure_chain::{Chosen, choose};
     let plain = |text: &str| {
         text.chars()
             .filter(char::is_ascii_alphanumeric)
