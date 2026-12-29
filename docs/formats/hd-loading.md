@@ -430,7 +430,7 @@ cargo run --release -p oag-game -- data/images/hdfury-ps3-eu-dec.iso \
 `--ticks 0` matters: a `DONE/TOTAL` whose halves are equal reads as finished,
 and a finished screen is fading, so any later tick captures it part-way out.
 `display.front_end_style` in `settings.toml` — or the FRONT END STYLE row on the
-DISPLAY page — chooses which styling is drawn.
+HUD page - chooses which styling is drawn.
 
 The original, for comparison:
 
