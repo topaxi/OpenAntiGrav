@@ -469,6 +469,9 @@ fn stamp(
 fn append_textured(model: &mut Model, plates: &Model) {
     let vertex_base = model.vertices.len() as u32;
     let texture_base = model.textures.len();
+    let anim_base = u32::try_from(model.anim_tracks.len()).unwrap_or(0);
+    // A per-slot model zips `material_slots` with `looks`, so the plates' entries start past it.
+    let look_base = model.looks.len().max(model.material_slots.len());
     let mut added = false;
     let lists = [
         (&plates.draws, &mut model.draws),
@@ -486,6 +489,13 @@ fn append_textured(model: &mut Model, plates: &Model) {
             let mut copy = draw.clone();
             copy.range = start..model.indices.len() as u32;
             copy.texture = draw.texture.map(|t| t + texture_base);
+            if draw.look.index != 0 {
+                copy.look.index = draw.look.index + u16::try_from(look_base).unwrap_or(0);
+                copy.look.vertices =
+                    draw.look.vertices.start + vertex_base..draw.look.vertices.end + vertex_base;
+            } else {
+                copy.look = Default::default();
+            }
             to.push(copy);
             added = true;
         }
@@ -493,7 +503,23 @@ fn append_textured(model: &mut Model, plates: &Model) {
     if !added {
         return;
     }
-    model.vertices.extend_from_slice(&plates.vertices);
+    model.vertices.extend(plates.vertices.iter().map(|v| {
+        let mut v = *v;
+        if v.anim != 0 {
+            v.anim += anim_base;
+        }
+        // Only the role bits: the other slot bits index the plates' own tables.
+        v.slots &= slots::ROLE_MASK;
+        v
+    }));
+    model.anim_tracks.extend(plates.anim_tracks.iter().cloned());
+    if !plates.looks.is_empty() {
+        model.looks.resize(
+            look_base,
+            mesh::material::Material::of(mesh::material::Surface::Lit),
+        );
+        model.looks.extend_from_slice(&plates.looks);
+    }
     for slots in [
         &mut model.lightmaps,
         &mut model.pad_masks,

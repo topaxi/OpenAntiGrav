@@ -160,6 +160,25 @@ fn check_partly_plated(source: &std::path::Path) {
         assert_eq!(weapon.node_vertex_ranges.len(), classes.len(), "{report}");
         assert!(weapon.node_vertex_ranges[0].is_empty());
     }
+    // What the draw path asserts: a draw's look covers the vertices its indices name.
+    for draw in weapon
+        .draws
+        .iter()
+        .chain(&weapon.alpha_tested_draws)
+        .chain(&weapon.transparent_draws)
+        .filter(|d| d.look.index != 0)
+    {
+        let range = draw.range.start as usize..draw.range.end as usize;
+        assert!(
+            usize::from(draw.look.index) <= weapon.looks.len()
+                && weapon.indices[range]
+                    .iter()
+                    .all(|i| draw.look.vertices.contains(i)),
+            "a stale look {:?} over {:?}",
+            draw.look,
+            draw.range
+        );
+    }
 }
 
 /// A host that cannot read its donor's pad art keeps the author's plates.
