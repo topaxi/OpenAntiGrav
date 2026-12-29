@@ -122,7 +122,7 @@ fn options_controls_view_config_opens_the_bindings_page_and_comes_back() {
         } else {
             press_release(&mut frontend, &mut input, Button::Cross);
         }
-        assert_eq!(page(&frontend).as_deref(), Some("controls"), "tap {tapped}");
+        assert_eq!(page(&frontend).as_deref(), Some("buttons"), "tap {tapped}");
         frontend.return_to_mode_grid();
         assert!(
             frontend.machine().is(w2048::OPTIONS_CONTROLS),

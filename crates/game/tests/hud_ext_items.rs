@@ -97,6 +97,7 @@ fn in_a_split_an_item_shows_only_in_the_view_of_the_slot_that_named_it() {
         ],
     };
     let view = |slot: usize, ext: Outputs| ViewDraw {
+        slot,
         cx: context(&layout, &strings, &sheet),
         readout: Readout {
             ext,

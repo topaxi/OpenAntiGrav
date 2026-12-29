@@ -1474,7 +1474,7 @@ reads `0.904`) or the front end scales differently; open.
 (one value for every title; `None` is the booted title's default) and moving the front end and the race HUD by it.
 HD's range, step and default (90) are the disc's own; the other four titles carry the same range with a default of
 **100**, so they draw as before until it is moved (**chosen, not measured**: their discs author no slider). The row is
-`assets/ui/menu.toml`'s `graphics.hud_safe_area` on the DISPLAY page, its values supplied from the booted title's
+`assets/ui/menu.toml`'s `graphics.hud_safe_area` on the HUD page, its values supplied from the booted title's
 `HudArt::safe_area` (`ValueSource::SafeAreas`), so the range is the title's data and not a list in the menu file; the
 menus' inset applies the moment a step lands (`Session::apply_setting`, `Renderer::set_inset`; the pointer reads the
 same inset back out), a race's HUD takes it from the settings every frame (`Overlay::set_safe_area`), so a race parked behind the menus (Start, then Circle) draws at the new size the frame it resumes, and the label is

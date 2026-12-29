@@ -164,8 +164,7 @@ height), and `Team Selection` lists eight teams (Feisar to Harimau) with its fou
 on the skin as Pure's own menu pages are drawn (the same frame, title and selected ink,
 `oag_ui_screens::pure_chain::draw_list`), draws the right-hand art the disc authors for the focused row
 ([below](#the-art-on-the-right-hand-side)) and draws the help line settled, not typed in (the disc's `Text->SCREEN->ITEM->VALUE` string, [`compare-page.md`](../tools/compare-page.md), "Menu pairs: Wipeout Pulse and Wipeout Pure"). Chosen, not measured: the medal word and its inks at a row's right
-edge, the context line (`SINGLE RACE - VENOM - ALPHA`) between the title and the first row,
-and (not captured) what `Zone Track Selection` hides on a fresh profile: Zone 2, 3 and 4
+edge, and (not captured) what `Zone Track Selection` hides on a fresh profile: Zone 2, 3 and 4
 are gated by medals and are hidden by the same rule. `Team Selection` is the race box's own
 screen (`oag_ui_screens::picker`), with the disc's two gated teams dropped until they open;
 a fresh profile there lists the original's eight (Feisar to Harimau), the roster's ten less `Zone` and `Medievil`
@@ -450,7 +449,7 @@ flash was seen in PPSSPP and Azahar, not on the real consoles.
 
 ## Chosen, not measured
 
-The medal word, its inks and the context line; what the screens omit (help line, art,
+The medal word and its inks; what the screens omit (help line, art,
 map); the opening rule for Flash, Rapier and Phantom; Free Play's plain race;
 counting each event's best medal once toward `MedalCount`; racing a time trial at the
 mode's default laps. See

@@ -55,6 +55,8 @@ pub fn dynamic_hud(
 /// where the HUD goes.
 #[derive(Debug)]
 pub struct ViewDraw<'a> {
+    /// Whose view this draws, the index into the screen's views.
+    pub slot: usize,
     /// The view's own context: the whole-screen layout, or the title's authored
     /// layout for this player.
     pub cx: Context<'a>,
@@ -167,7 +169,12 @@ fn with_tags(mut frame: Frame, cx: &Context<'_>, readout: &Readout) -> Frame {
 /// filled draws a **green** rectangle rather than nothing, the planes being zeroed
 /// rather than absent - see `crate::render`.
 pub struct Overlay {
+    /// [`Self::authored`] with its widgets moved to the edges of the screen drawn last.
     layout: Layout,
+    authored: Layout,
+    anchors: oag_hud::anchor::Anchors,
+    /// How far, in grid units, [`Self::layout`]'s top and bottom widgets have moved.
+    margin: f32,
     strings: oag_ui::language::StringTable,
     /// Every texture the layout names, packed into one sheet. Held rather than
     /// reduced to one origin, because a layout may name six - see
@@ -204,6 +211,8 @@ pub struct Overlay {
     split: Option<oag_hud::SplitAssets>,
     split_columns: Option<oag_hud::SplitAssets>,
     split_hud: Option<oag_hud::split_hud::SplitHudAssets>,
+    /// The split views' layouts moved to their views' edges, for the screen last drawn.
+    split_fit: Option<edges::SplitFit>,
     /// The player-tag face, [`Assets::tag_label`].
     tag_label: Option<oag_hud::Label>,
     /// The whole HUD's scale about the screen's centre, [`oag_title::HudArt::safe_area`] at the
@@ -344,6 +353,10 @@ impl Overlay {
             },
             strings: assets.strings.clone(),
             space: assets.space,
+            authored: layout.clone(),
+            anchors: assets.anchors.clone(),
+            margin: 0.0,
+            split_fit: None,
             layout,
             values,
             captions,
@@ -476,6 +489,8 @@ impl Overlay {
     /// screen the sway moves, like every sprite.
     #[must_use]
     pub fn place_rect(&self, rect: [f32; 4], lean_follower: f32) -> [f32; 4] {
+        let by = self.edge_shift(rect).offset[1];
+        let rect = [rect[0], rect[1] + by, rect[2], rect[3]];
         let slide = oag_hud::sway::offset(self.art, lean_follower);
         placed_rect(rect, slide, self.safe_area_scale, self.space.size)
     }
@@ -622,6 +637,7 @@ impl Overlay {
         countdown: Option<crate::hud_views::HudCount<'_>>,
         viewport: (f32, f32, f32, f32),
     ) -> Vec<oag_hud::boost_smear::GlowStamp> {
+        self.fit(viewport);
         self.retarget(device, queue, viewport);
         self.count_drawn = None;
         self.ghost_drawn = readout.ghost.as_ref().map(|ghost| ghost.name.clone());
@@ -633,13 +649,19 @@ impl Overlay {
             // follows it column by column.
             let size = self.space.size;
             let amplitude = self.warp_amplitude();
-            glow = glow
-                .iter()
-                .flat_map(|stamp| {
-                    oag_hud::concave::bent_columns(stamp.rect, size, amplitude)
-                        .map(|rect| oag_hud::boost_smear::GlowStamp { rect, ..*stamp })
-                })
-                .collect();
+            let margin = self.screen_margin();
+            let screen = (size.0, size.1 + 2.0 * margin);
+            glow =
+                glow.iter()
+                    .flat_map(|stamp| {
+                        let [x, y, w, h] = stamp.rect;
+                        oag_hud::concave::bent_columns([x, y + margin, w, h], screen, amplitude)
+                            .map(|[x, y, w, h]| oag_hud::boost_smear::GlowStamp {
+                                rect: [x, y - margin, w, h],
+                                ..*stamp
+                            })
+                    })
+                    .collect();
         }
         oag_gpu::perfprobe::mark("hud-frame");
         // The warp is the HUD's own; the look-back frame sits over craft and stays flat.
@@ -658,7 +680,8 @@ impl Overlay {
         viewport: (f32, f32, f32, f32),
     ) -> (Frame, Vec<oag_ui::frontend::Draw>) {
         let mut flat = Vec::new();
-        let bend = (self.bent && !readout.hud_bare).then(|| self.warp_amplitude());
+        let bend =
+            (self.bent && !readout.hud_bare).then(|| (self.warp_amplitude(), self.screen_margin()));
         let readout = &*anchor_to_craft(readout, self.safe_area_scale, self.space, bend);
         let mut frame = if self.hud_shown {
             let cx = self.context();
@@ -679,7 +702,7 @@ impl Overlay {
             } else {
                 lone_frame(&cx, readout)
             };
-            oag_hud::ext_draws::append(&mut list, &cx, &readout.ext, self.space.size);
+            edges::append_items(&mut list, &cx, &readout.ext, self.space.size, self.margin);
             self.safe_area(list)
         } else {
             Frame::default()
@@ -701,6 +724,12 @@ impl Overlay {
             .as_ref()
             .filter(|_| self.hud_shown && !self.song_line_held)
         {
+            // A display with no bar of its own is hung by its first line instead.
+            let hung = match marquee.lines.first() {
+                Some(line) if marquee.bar[3] <= 0.0 => [self.space.size.0 * 0.5, line.y, 0.0, 0.0],
+                _ => marquee.bar,
+            };
+            let marquee = marquee.placed(&self.edge_shift(hung));
             let at = self.safe_area_placement();
             let marquee = at.map_or_else(|| marquee.clone(), |at| marquee.placed(&at));
             oag_hud::now_playing::append(
@@ -736,10 +765,11 @@ impl Overlay {
     ) -> Vec<oag_hud::boost_smear::GlowStamp> {
         oag_gpu::perfprobe::mark("hud-readout");
         let count = readouts.len();
+        self.fit_views(count, cut, viewport);
         self.retarget(device, queue, viewport);
         self.count_drawn = None;
         let mut frame = if self.hud_shown {
-            views_frame(&crate::hud_views::view_draws(
+            let mut views = crate::hud_views::view_draws(
                 self.context(),
                 self.split.as_ref(),
                 self.split_columns.as_ref(),
@@ -748,7 +778,9 @@ impl Overlay {
                 cut,
                 viewport,
                 self.space,
-            ))
+            );
+            self.move_views(&mut views, viewport);
+            views_frame(&views)
         } else {
             Frame::default()
         };
@@ -789,8 +821,10 @@ impl Overlay {
             return;
         }
         let amplitude = self.warp_amplitude();
+        let screen_margin = self.screen_margin();
         let warp = |columns: Vec<[f32; 4]>, until: usize| {
             bent.is_some().then_some(crate::render::Warp {
+                margin: screen_margin,
                 columns,
                 until,
                 amplitude,
@@ -853,6 +887,7 @@ impl Overlay {
     }
 }
 
+mod edges;
 #[cfg(test)]
 mod placed_rect_tests {
     /// A HUD model slides with the drawn lean as the sprites under it do: HD's `-15` a unit,

@@ -1246,6 +1246,7 @@ fn a_warp_bends_its_draws_cuts_its_bars_and_is_spent() {
         renderer.quads.clone()
     };
     renderer.set_warp(Some(Warp {
+        margin: 0.0,
         columns: vec![bar],
         until: 2,
         amplitude: oag_hud::concave::AMPLITUDE,

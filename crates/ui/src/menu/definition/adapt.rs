@@ -136,8 +136,8 @@ impl Definition {
         self.drop_setting_row("graphics.chase_camera");
     }
 
-    /// Drops the 3D rows on a title with no eye law (`oag_title::Looks::stereo`): 2048 and
-    /// Omega. On HD 02.30 or later the on/off and power rows take the disc's own words
+    /// Drops the 3D rows, and the row that opens their page, on a title with no eye law
+    /// (`oag_title::Looks::stereo`). On HD 02.30 or later the on/off and power rows take the disc's own words
     /// (`3D`, `3D_STRENGTH`); before it they keep ours.
     pub fn adapt_stereo(&mut self, title: &oag_title::Title, strings: &StringTable) {
         if title.looks.stereo.is_none() {
@@ -147,6 +147,7 @@ impl Definition {
                 "stereo.output",
                 "stereo.swapped",
             ]);
+            self.drop_submenus_to("stereo");
             return;
         }
         for (setting, id) in [("stereo.mode", "3D"), ("stereo.power", "3D_STRENGTH")] {

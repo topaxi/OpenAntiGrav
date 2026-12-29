@@ -156,7 +156,6 @@ fn the_main_menu_is_the_discs_own_four_rows_each_described_under_its_screen() {
         ["SINGLE PLAYER", "MULTIPLAYER", "PROFILE", "ON LINE"]
     );
     assert_eq!(view.rows[2].description, "Main Menu>Mode>Profile");
-    assert!(view.context.is_empty());
 }
 
 #[test]
@@ -285,7 +284,6 @@ fn arcade_walks_class_league_circuit_and_starts_the_single_race_event() {
         ["ALPHA"],
         "the league that wants a medal is not offered, as on the original's fresh profile"
     );
-    assert_eq!(leagues.context, "ARCADE  -  VENOM");
     assert_eq!(
         pick(&mut chain, 1, &[]),
         Chosen::Refused,

@@ -103,7 +103,7 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
     press(&mut front, Button::Down);
-    // RACE CAMPAIGN, RACEBOX, OPTIONS: DISPLAY, GRAPHICS, then AUDIO; SFX VOLUME is that page's
+    // RACE CAMPAIGN, RACEBOX, OPTIONS: DISPLAY, HUD, then AUDIO; SFX VOLUME is that page's
     // second row.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
@@ -130,9 +130,10 @@ fn the_options_rows_change_and_are_handed_to_the_host() {
     assert_eq!(changed.audio.music_volume, 100);
     assert!(front.take_options().is_none(), "one save");
     assert!(front.flush_options().is_none(), "nothing left over");
-    // CONTROLS, all three rows, then the program is closed with the page open.
+    // CONTROLS, the three rows below BUTTONS, then the program is closed with the page open.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
+    press(&mut front, Button::Down);
     press(&mut front, Button::Right);
     press(&mut front, Button::Down);
     press(&mut front, Button::Right);
@@ -174,7 +175,7 @@ fn a_language_step_is_handed_to_the_host_to_reload_in() {
     // PLAYER TAG, LANGUAGE.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
-    for _ in 0..6 {
+    for _ in 0..5 {
         press(&mut front, Button::Down);
     }
     assert!(front.take_language().is_none(), "nothing picked yet");
@@ -190,12 +191,12 @@ fn the_camera_view_row_steps_through_the_desktops_three_views() {
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
     press(&mut front, Button::Down);
-    // RACE CAMPAIGN, RACEBOX, OPTIONS; GRAPHICS is its second row.
+    // RACE CAMPAIGN, RACEBOX, OPTIONS; DISPLAY and its CAMERA are first rows.
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
-    press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
-    assert_eq!(front.menu_mut().page().id, "graphics");
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "camera");
     press(&mut front, Button::Right);
     press(&mut front, Button::Circle);
     let changed = front.take_options().expect("the page was left");
@@ -260,7 +261,7 @@ fn the_menu_back_row_reads_as_the_3dss_buttons() {
     let mut front = Front::new(&offer, &offer.first(), &StringTable::default(), 16.0)
         .expect("the menu")
         .in_3ds_buttons();
-    // RACE CAMPAIGN, RACEBOX, OPTIONS, then CONTROLS.
+    // RACE CAMPAIGN, RACEBOX, OPTIONS, then CONTROLS and its BUTTONS.
     press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
@@ -268,7 +269,8 @@ fn the_menu_back_row_reads_as_the_3dss_buttons() {
     press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
-    assert_eq!(front.menu_mut().page().id, "controls");
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "buttons");
     let labels: Vec<String> = front
         .menu_mut()
         .page()

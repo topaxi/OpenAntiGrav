@@ -298,7 +298,7 @@ OAG_REMIX_CHECKING_DISC = { text = "checking the disc", human = false }
 # section for what the page draws below these two rows.
 OAG_RECORDS_PAGE_TITLE = { text = "RACE RECORDS", human = false }
 
-# OPTIONS and its five submenu rows. Reused as the *target* page's own title
+# OPTIONS and the rows that open its pages. Reused as the *target* page's own title
 # too - `OAG_OPTIONS_DISPLAY` covers both the OPTIONS row that opens DISPLAY
 # and the DISPLAY page's own title, since the two are the same word - the
 # AI PILOTS row below is the one exception, which reuses the pilots page's
@@ -309,6 +309,17 @@ OAG_OPTIONS_GRAPHICS = { text = "GRAPHICS", human = false }
 OAG_OPTIONS_AUDIO = { text = "AUDIO", human = false }
 OAG_OPTIONS_CONTROLS = { text = "CONTROLS", human = false }
 OAG_OPTIONS_LANGUAGE = { text = "LANGUAGE", human = false }
+OAG_OPTIONS_WINDOW = { text = "WINDOW", human = false }
+OAG_OPTIONS_PICTURE = { text = "PICTURE", human = false }
+OAG_OPTIONS_CAMERA = { text = "CAMERA", human = false }
+OAG_OPTIONS_3D = { text = "3D", human = false }
+OAG_OPTIONS_HUD = { text = "HUD", human = false }
+OAG_OPTIONS_GAME = { text = "GAME", human = false }
+OAG_OPTIONS_RESOLUTION = { text = "RESOLUTION", human = false }
+OAG_OPTIONS_DETAIL = { text = "DETAIL", human = false }
+OAG_OPTIONS_EFFECTS = { text = "EFFECTS", human = false }
+OAG_OPTIONS_SYSTEM = { text = "SYSTEM", human = false }
+OAG_OPTIONS_BUTTONS = { text = "BUTTONS", human = false }
 
 # DISPLAY's own rows - its title is `OAG_OPTIONS_DISPLAY` above.
 OAG_DISPLAY_MONITOR = { text = "MONITOR", human = false }
@@ -395,7 +406,6 @@ OAG_GRAPHICS_OWN_SHIELD = { text = "OWN SHIELD", human = false }
 OAG_GRAPHICS_QUAKE_FX = { text = "QUAKE LIFTS SHIPS", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "CPU GOVERNOR", human = false }
 OAG_GRAPHICS_PERFORMANCE_OVERLAY = { text = "PERFORMANCE OVERLAY", human = false }
-OAG_GRAPHICS_ADVANCED = { text = "ADVANCED", human = false }
 
 # AUDIO's own rows - its title is `OAG_OPTIONS_AUDIO` above.
 OAG_AUDIO_MUSIC_VOLUME = { text = "MUSIC VOLUME", human = false }
@@ -459,7 +469,7 @@ OAG_PILOT_BUILT_IN_SUFFIX = { text = " (built-in)", human = false }
 # page's own `back` row may reuse it once it is converted.
 OAG_MENU_BACK = { text = "BACK", human = false }
 
-# The CONTROLS page's key-capture prompt, drawn over the whole page while
+# The BUTTONS page's key-capture prompt, drawn over the whole page while
 # `Session::awaiting_binding` is `Some` - see `docs/architecture/menus.md`'s
 # Rebinding section. Read by Rust (`crate::rebind::prompt`, the pure half of
 # `session::draw`'s own lookup, and `capture::menu_page::prompt_draws`'s
@@ -478,7 +488,7 @@ OAG_MENU_BACK = { text = "BACK", human = false }
 # screen which is a different axis entirely.
 OAG_BINDING_CAPTURE_PROMPT = { text = "PRESS A KEY FOR %s - ESCAPE CANCELS", human = false }
 
-# CONTROLS page rows for `square` and `circle`. Chosen, not measured - neither
+# BUTTONS page rows for `square` and `circle`. Chosen, not measured - neither
 # PSP title's front-end XML authors this page - and picked to match the
 # game's own vocabulary rather than invent new words: `OAG_HINTS_RACE_KEYS`
 # below already says "C fires a pickup and Z absorbs it", matching what

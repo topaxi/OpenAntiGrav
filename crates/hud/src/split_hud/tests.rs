@@ -285,6 +285,7 @@ fn authored() -> crate::SplitAssets {
         layouts: [Layout::default(), Layout::default()],
         view: (1920.0, 540.0),
         step: (0.0, 540.0),
+        anchors: Default::default(),
     }
 }
 
@@ -298,6 +299,7 @@ fn a_players_region_is_one_step_on_from_the_last() {
     let columns = crate::SplitAssets {
         view: (960.0, 1080.0),
         step: (960.0, 0.0),
+        anchors: Default::default(),
         ..authored()
     };
     assert_eq!(columns.region(1), [960.0, 0.0, 960.0, 1080.0]);

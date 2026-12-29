@@ -1934,7 +1934,7 @@ the 1080p path's scene surface `0x148` above; [renderer.md](../ghidra/functions/
 RPCS3, which made every reference frame, binds `VK_FORMAT_B8G8R8A8_UNORM` there.
 
 **What changed.** `graphics.scene_precision` (`original` | `float`, default `original`, per-title
-render profile, `--scene-precision`; ADVANCED page, HD only, `Definition::drop_unavailable_scene_precision`).
+render profile, `--scene-precision`; GRAPHICS, SYSTEM page, HD only, `Definition::drop_unavailable_scene_precision`).
 Under `original` a scene that stores encoded values (`SceneStore::Encoded`) is drawn into
 `oag_gpu::formats::SCENE_FORMAT_8BIT` (`Rgba8Unorm`, with an `Rgba8UnormSrgb` view format), every
 draw writing the same encoded value it wrote into the float target; the attachment rounds it to a

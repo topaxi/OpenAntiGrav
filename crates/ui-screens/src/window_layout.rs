@@ -67,7 +67,7 @@ pub struct Labels {
 
 impl Labels {
     /// The words in the language `strings` is, English where an id is missing. The monitor and
-    /// window-mode words are the DISPLAY page's own rows.
+    /// window-mode words are the WINDOW page's own rows.
     #[must_use]
     pub fn read(strings: &oag_ui::language::StringTable) -> Self {
         let say = |id: &str, english: &str| strings.get_or_fallback(id, english).to_string();

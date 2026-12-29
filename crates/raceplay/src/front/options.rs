@@ -32,7 +32,7 @@ pub struct Options {
     pub display: Display,
 }
 
-/// The DISPLAY page's rows that are kept under `[display]`.
+/// The HUD page's rows that are kept under `[display]`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Display {
     /// The HUD STYLE row, the title's skin name or `OFF`; `None` until the row is changed.
