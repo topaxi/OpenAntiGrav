@@ -368,6 +368,8 @@ top of video memory, the gantry's first and the adverts' below it, inside what `
 free for them. An advert that gets no target is named in the result file and its quads keep the
 circuit's own texture. A circuit that authors no advert slot (03) has the gantry alone.
 The result file names each advert and ends with `advert cards painted N times`.
+On the PSP-3000 (2026-12-29, silent, all craft in a pack) the adverts take 0.33 ms a picture on
+`07_Track` and 0.24 ms on `16_Track`, and the hulls' glow with the boost plume 0.20 ms on both.
 
 A failed allocation appends `oom.txt` with the size wanted and the memory left. The race from
 the ISO lets the first race's pictures go before it loads, since a console has no room for
