@@ -310,6 +310,24 @@ minlength = 1
 type = "string"
 minlength = 1
 
+# Where else the picture is, tried in order when the first is not on the disc:
+# another platform's disc may keep it in another circuit or under another name.
+[types.host-reference.also]
+type = "array"
+itemtype = "types.host-name"
+optional = true
+
+[types.host-name]
+type = "table"
+
+[types.host-name.entry]
+type = "string"
+minlength = 1
+
+[types.host-name.name]
+type = "string"
+minlength = 1
+
 [types.host-texture]
 type = "table"
 

@@ -12,7 +12,6 @@
 //! meshes that name it are left out and the report says which (CLAUDE.md,
 //! "Never invent what the assets already author").
 
-use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -31,8 +30,10 @@ use crate::load::PadsArmed;
 mod big_screen;
 pub mod colour;
 pub mod host_export;
+mod host_lookup;
 pub mod motion;
 mod start_board;
+pub mod suggest;
 pub mod surfaces;
 mod visibility;
 
@@ -294,9 +295,11 @@ fn texture_slots(
 }
 
 /// A texture path as one spelling of it: lowercase, `/` a separator, no leading separator (a
-/// PS3 or PS4 material's path starts with one, a PSP node's does not).
+/// PS3 or PS4 material's path starts with one, a PSP node's does not) and without the build root
+/// a PS2 node's path starts with.
 fn canonical(path: &str) -> String {
-    path.trim_start_matches(['\\', '/'])
+    oag_formats::wad::ps2_strip_build_prefix(path)
+        .trim_start_matches(['\\', '/'])
         .replace('\\', "/")
         .to_ascii_lowercase()
 }
@@ -321,7 +324,7 @@ pub fn resolve_textures(
     archives: &mut Archives,
     report: &mut Vec<String>,
 ) -> TextureSlots {
-    let mut hosts: BTreeMap<String, Option<HostTable>> = BTreeMap::new();
+    let mut hosts = host_lookup::Hosts::new(art);
     let named: std::collections::BTreeSet<usize> = art
         .meshes
         .iter()
@@ -342,37 +345,17 @@ pub fn resolve_textures(
                     None
                 }
             },
-            TextureSource::Host { entry, name } => {
-                let table = hosts.entry(entry.clone()).or_insert_with(|| {
-                    host_table(archives, entry)
-                        .map_err(|e| {
-                            report.push(format!(
-                                "art: host circuit {entry} does not read on this disc ({e}); \
-                                 every texture named in it draws nothing"
-                            ));
-                        })
-                        .ok()
-                });
-                let found = table.as_mut().and_then(|t| {
-                    let (first, more) = t.find(archives, name)?;
-                    if more > 0 {
-                        report.push(format!(
-                            "art texture {i}: {name} names {} nodes of {entry}; the first is drawn",
-                            more + 1
-                        ));
-                    }
-                    t.texture(archives, first)
-                });
-                if found.is_none() && table.is_some() {
-                    report.push(format!(
-                        "art texture {i}: {entry} has no decodable texture {name}; draws nothing"
-                    ));
-                }
-                found
-            }
+            TextureSource::Host { entry, name, also } => hosts.picture(
+                archives,
+                &format!("art texture {i}"),
+                (entry, name),
+                also,
+                report,
+            ),
         };
         slots.push(slot);
     }
+    report.extend(hosts.summary());
     slots
 }
 
@@ -1271,6 +1254,7 @@ pub fn from_model(model: &Model, entry: &str, names: &[Option<String>]) -> Art {
                 .cloned()
                 .flatten()
                 .unwrap_or_else(|| format!("unnamed texture node {i}")),
+            also: Vec::new(),
         })
         .collect();
     Art {

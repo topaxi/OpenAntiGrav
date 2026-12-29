@@ -180,7 +180,8 @@ fn a_model_written_as_art_builds_the_same_draws_again() {
         again.textures,
         vec![TextureSource::Host {
             entry: "e".into(),
-            name: "t.png".into()
+            name: "t.png".into(),
+            also: Vec::new(),
         }]
     );
 }

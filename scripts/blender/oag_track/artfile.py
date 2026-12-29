@@ -60,7 +60,7 @@ def validate(art):
             raise ArtError(f"art texture {i}: exactly one of image or host")
         if t.image is not None and not t.image:
             raise ArtError(f"art texture {i}: an empty image file name")
-        if t.host is not None and not all(t.host):
+        if t.host is not None and not all(all(place) for place in (t.host, *t.also)):
             raise ArtError(f"art texture {i}: a host texture needs an entry and a name")
     for n, m in enumerate(art.meshes):
         what = f"art mesh {n} ({m.name})"
@@ -306,7 +306,9 @@ def manifest_lines(art):
         if t.image is not None:
             out.append(f"image = {_q(t.image)}")
         else:
-            out.append(f"host = {{ entry = {_q(t.host[0])}, name = {_q(t.host[1])} }}")
+            also = ", ".join(f"{{ entry = {_q(e)}, name = {_q(n)} }}" for e, n in t.also)
+            also = f", also = [{also}]" if also else ""
+            out.append(f"host = {{ entry = {_q(t.host[0])}, name = {_q(t.host[1])}{also} }}")
     for c in art.cameras:
         out += ["", "[[art.camera]]", f"eye = {_vec(c.eye)}", f"aim = {_vec(c.aim)}"]
     if art.screen is not None:
@@ -354,7 +356,9 @@ def from_manifest(table, meshes):
         if "image" in t:
             textures.append(Texture(image=t["image"]))
         else:
-            textures.append(Texture(host=(t["host"]["entry"], t["host"]["name"])))
+            host = t["host"]
+            also = tuple((h["entry"], h["name"]) for h in host.get("also", []))
+            textures.append(Texture(host=(host["entry"], host["name"]), also=also))
     lights = []
     for l in table.get("light", []):
         if l.get("kind") != "directional":
