@@ -2010,8 +2010,19 @@ the effects thread waits behind it for as long as the race keeps the processor. 
 PSP-3000 at 333 MHz with the decoder below the race (2026-12-29, an eight-craft race with music,
 heard as stutter and crackling once effects play): a mix took 17.4 ms on average and 1,047,830 us at
 worst, the longest decode 1,049,021 us, 462 of 2,217 grains were late and the music ran dry 249
-times. The same mix without music takes 2.8 ms, 5.5 at worst (2026-12-26). Confidence 90 on the
-cause; the race with the decoder ahead is not measured on a console yet.
+times. The same mix without music takes 2.8 ms, 5.5 at worst (2026-12-26). Confidence 95 on the
+cause: four eight-craft races on 03_Track in one start of the same console, the decoder's priority
+the only change (2026-12-29). Ahead of the race a mix took 3.1 ms on average and no grain was late;
+below it a mix took 12.0 ms, 777 of 5,443 grains were late and the music ran dry 255 times. A
+semaphore of our own around both calls changed nothing further.
+
+**A port steps the flyby's effects fade itself.** The flight over the grid takes the effects to
+silence and starts a fade back (`IntroCue`). The desktop's `Audio::tick` steps that fade; a console
+renders on its own chip or thread and never calls it, so `n3ds_drive::sound::Sound::tick` calls
+`Audio::tick_sfx_fade` once a race tick. Without it every race that opens with the flight stayed
+without effects, while a restart, which has no flight, was heard (real PSP, 2026-12-29). The PSP's
+report prints the loudest sample handed out every 256 grains, which tells an empty mix from a lost
+output.
 
 After a sleep the card read fails for good on the old descriptor: the file is opened again, and a
 failed open, read or decode is retried every 100 ms for up to 5 s. A thread that gives up stays

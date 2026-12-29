@@ -210,6 +210,7 @@ impl Sound {
                 IntroCue::Start(_) | IntroCue::Stop => {}
             }
         }
+        self.audio.tick_sfx_fade();
         // As the desktop's: under the flight a title that fades its effects in hears the
         // circuit, and any other stays silent.
         if field.race.flying_grid() && !field.race.intro_plays_race_sounds() {

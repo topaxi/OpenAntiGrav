@@ -83,6 +83,23 @@ struct Figures {
     last_error: AtomicU32,
     /// Silences carried out, for the race thread to wait on.
     silenced: AtomicU32,
+    /// The loudest sample handed out in each [`SPAN`] of grains.
+    loudest: [AtomicU32; SPANS],
+}
+
+/// Grains to a figure of loudness, about 4.5 s, and the figures kept.
+const SPAN: u32 = 256;
+const SPANS: usize = 40;
+
+/// The loudest of a few of `samples`, read past the cache, as the output reads them.
+fn loudest(samples: *const i16) -> u32 {
+    let raw = (samples as usize | 0x4000_0000) as *const i16;
+    (0..GRAIN * 2)
+        .step_by(17)
+        // SAFETY: the grain just mixed, at its uncached address.
+        .map(|at| u32::from(unsafe { raw.add(at).read_volatile() }.unsigned_abs()))
+        .max()
+        .unwrap_or(0)
 }
 
 static FIGURES: Figures = Figures {
@@ -95,6 +112,7 @@ static FIGURES: Figures = Figures {
     errors: AtomicU32::new(0),
     last_error: AtomicU32::new(0),
     silenced: AtomicU32::new(0),
+    loudest: [const { AtomicU32::new(0) }; SPANS],
 };
 
 static STARTED: AtomicBool = AtomicBool::new(false);
@@ -279,7 +297,10 @@ unsafe extern "C" fn play(_: usize, argument: *mut c_void) -> i32 {
         // SAFETY: as above.
         let ended = unsafe { sys::__sceSasGetEndFlag(keys.core) } as u32;
         let alive = (keys.on & !ended).count_ones();
-        FIGURES.grains.fetch_add(1, Ordering::Relaxed);
+        let grain = FIGURES.grains.fetch_add(1, Ordering::Relaxed);
+        if let Some(span) = FIGURES.loudest.get((grain / SPAN) as usize) {
+            span.fetch_max(loudest(samples), Ordering::Relaxed);
+        }
         FIGURES.sas_us.fetch_add(took, Ordering::Relaxed);
         FIGURES.sas_worst_us.fetch_max(took, Ordering::Relaxed);
         FIGURES.voices.fetch_add(alive, Ordering::Relaxed);
@@ -444,6 +465,9 @@ impl Player {
         ] {
             counter.store(0, Ordering::Relaxed);
         }
+        for span in &FIGURES.loudest {
+            span.store(0, Ordering::Relaxed);
+        }
         if let Some(report) = &report {
             self.missing = report.iter().filter(|l| l.contains("not loaded")).count();
         }
@@ -591,6 +615,13 @@ impl Player {
                 self.dropped,
                 read(&FIGURES.errors),
                 read(&FIGURES.last_error)
+            ),
+            format!(
+                "sound: loudest of 32768 every {SPAN} grains {:?}",
+                FIGURES.loudest[..(grains.div_ceil(SPAN) as usize).min(SPANS)]
+                    .iter()
+                    .map(read)
+                    .collect::<Vec<_>>()
             ),
             format!(
                 "sound: main thread us a tick mean {} worst {}, of which mixer mean {} worst {}",
