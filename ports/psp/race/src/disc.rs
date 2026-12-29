@@ -16,6 +16,8 @@ use oag_raceplay::craft_light::CraftLight;
 use oag_vex::vex;
 use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
 
+mod overlay;
+
 use crate::bands::Bands;
 use crate::scene::Weight;
 use crate::{camera, gu, lighting};
@@ -171,6 +173,8 @@ struct Piece {
     flap: Option<u8>,
     /// Opaque, then cut out, then the pads, then blended; within one, by the mesh's layer.
     order: (u8, u32),
+    /// The hull overlays cover it (`oag_fx::hull_overlay::node_overlaid`).
+    overlaid: bool,
     /// The weapon pad it is part of, by its place among the file's, and where its
     /// vertices keep their colour.
     pad: Option<(u16, Option<vex::VertexLayout>)>,
@@ -270,6 +274,9 @@ pub struct Circuit {
     bands: Bands,
     /// Each texture transform now: scale, then offset.
     uv: Vec<([f32; 2], [f32; 2])>,
+    /// What divides a model position into the overlays' texture input, where they can be
+    /// projected onto it.
+    overlay_scale: Option<f32>,
 }
 
 const LEVEL_NAMES: [MipmapLevel; 8] = [
@@ -320,6 +327,7 @@ impl Circuit {
             pad_pieces: Vec::new(),
             pads_shown: false,
             bands: Bands::default(),
+            overlay_scale: None,
         }
     }
 
@@ -627,6 +635,7 @@ impl Circuit {
                 weapon_pads - 1
             });
             let tier = tier(index);
+            let overlaid = overlay::covers(data, &nodes, classes, index);
             if !(is_sky || is_pad || Some(node.class_id) == classes.mesh)
                 || (!both && tier == Some(true))
             {
@@ -751,6 +760,7 @@ impl Circuit {
                         shine,
                         sections,
                         card: false,
+                        overlaid,
                         flap: brake.map(|(side, _)| side as u8),
                         culled: batch.is_culled(),
                         writes_depth: !is_sky && blend == pack::Blend::Opaque,
@@ -812,6 +822,7 @@ impl Circuit {
             pad_pieces,
             pads_shown: false,
             bands: Bands::default(),
+            overlay_scale: overlay::scale(data),
         };
         circuit.animate(0.0, EVERYWHERE);
         Ok(circuit)

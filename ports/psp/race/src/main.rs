@@ -814,7 +814,8 @@ impl Picture {
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
         let (Picture3d { view, fov, eye }, tan_y) = (lens.picture, lens.tan_y);
-        let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, camera::FAR);
+        let projection =
+            glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, camera::FAR);
         // From the ISO, the desktop's rule over the disc's sets; a converted folder has its
         // path's masks.
         let in_sight = if from_disc {
@@ -911,7 +912,9 @@ impl Picture {
                 if !parts.shadows {
                     return false;
                 }
-                let (at, radius) = session.field.shadow_room(slot, n3ds_drive::sight::CRAFT_RADIUS);
+                let (at, radius) = session
+                    .field
+                    .shadow_room(slot, n3ds_drive::sight::CRAFT_RADIUS);
                 slot == session.slot
                     || camera::sees_in(&view, tan_y * ASPECT, tan_y, at.to_array(), radius)
             })
@@ -1508,7 +1511,11 @@ fn race(
         let mut here = Spent::default();
         panel::Panel::tidy(&mut panel, &session.field);
         let lens = Lens::of(&session);
-        let (mut weight, craft) = picture.draw(&mut screen, (&session, &lens), from_disc, shown, &mut here);
+        let (mut weight, craft) =
+            picture.draw(&mut screen, (&session, &lens), from_disc, shown, &mut here);
+        if from_disc {
+            hull_overlays(&mut screen, &picture, &session.field.race, &flame);
+        }
         let mut from = now();
         if !nofx {
             let seen_from = (&session, &lens);
@@ -1527,7 +1534,8 @@ fn race(
             )
         };
         let board = session.field.race.core.results().is_some();
-        if let Some(said) = stand_in.line(board && overlay.is_some() && pausing.text_row().is_none())
+        if let Some(said) =
+            stand_in.line(board && overlay.is_some() && pausing.text_row().is_none())
         {
             report.say(said.into());
         }
@@ -1732,6 +1740,26 @@ struct Course {
     power: Power,
     /// The OPTIONS rows, as the menu holds them.
     options: Options,
+}
+
+/// The absorb and LeachBeam glows over the disc hulls that wear one now. A pass of its own,
+/// after [`Picture::draw`]: added over what is there, so its place among the craft does not
+/// show.
+#[inline(never)]
+fn hull_overlays(
+    screen: &mut gu::Gpu,
+    picture: &Picture,
+    race: &oag_raceplay::Race,
+    flame: &flame::Flame,
+) {
+    for (slot, ship) in race.core.sim.world.ships.iter().enumerate() {
+        let at = picture.slots.get(slot).copied().unwrap_or(0);
+        if picture.wreck_of(slot).is_none()
+            && let Some(hull) = picture.disc_hulls.get(at)
+        {
+            hull.draw_overlays_at(screen, hull_place(ship), (race, slot), flame);
+        }
+    }
 }
 
 /// Each craft's hull and, beside it, the wreck it becomes.

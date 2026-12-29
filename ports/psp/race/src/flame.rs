@@ -4,6 +4,7 @@
 
 use alloc::vec::Vec;
 use core::ffi::c_void;
+use oag_raceplay::craft_glow::Overlay;
 
 use glam::{Mat4, Vec3};
 use n3ds_drive::trail;
@@ -322,6 +323,16 @@ pub(crate) enum Mix {
     Over,
 }
 
+/// The hull overlays' pictures. Out of line: the load is as long as a branch reaches.
+#[inline(never)]
+fn overlays(
+    archives: &mut oag_assets::Archives,
+    said: &mut Vec<std::string::String>,
+) -> [Option<Picture>; 2] {
+    craft_fx::hull_overlay_art(archives, said)
+        .map(|texture| texture.map(|t| Picture::of(t.width, t.height, &t.rgba)))
+}
+
 pub struct Flame {
     /// The race's particles, `None` where their sprites did not load.
     effects: Option<effects::Effects>,
@@ -329,6 +340,8 @@ pub struct Flame {
     ribbon: Option<Picture>,
     /// The craft's ribbon being drawn.
     trail: Ribbon,
+    /// The hull overlays' textures, in the order of `Overlay::ALL`.
+    overlays: [Option<Picture>; 2],
     ps2: bool,
 }
 
@@ -350,6 +363,7 @@ impl Flame {
             ribbon: None,
             trail: Ribbon::default(),
             ps2: false,
+            overlays: [None, None],
         };
         let Ok(mut disc) = oag_source::title::open_source(source, Vec::new(), Vec::new()) else {
             return flame;
@@ -395,6 +409,9 @@ impl Flame {
             drop(art);
             crate::oag_trim_heap();
         }
+        if weapons {
+            flame.overlays = overlays(&mut disc.archives, &mut said);
+        }
         let art = craft_fx::exhaust_art(&mut disc.archives, disc.title, &mut said);
         let picture = |t: oag_fx::exhaust::FlareTexture| Picture::of(t.width, t.height, &t.rgba);
         flame.flare = art.flare.map(picture);
@@ -409,13 +426,23 @@ impl Flame {
     /// Copies the textures into `room`: the exhausts', then the effects'.
     pub fn into_video(&mut self, room: &mut Room) -> Put {
         let mut put = Put::default();
-        for picture in [&mut self.ribbon, &mut self.flare].into_iter().flatten() {
+        let overlays = self.overlays.iter_mut();
+        for picture in [&mut self.ribbon, &mut self.flare]
+            .into_iter()
+            .chain(overlays)
+            .flatten()
+        {
             picture.into_video(room, &mut put);
         }
         if let Some(effects) = &mut self.effects {
             effects.into_video(room, &mut put);
         }
         put
+    }
+
+    /// The texture the overlay `which` wears, when it loaded.
+    pub fn overlay(&self, which: Overlay) -> Option<&Picture> {
+        self.overlays[which as usize].as_ref()
     }
 
     /// The textures that loaded.
