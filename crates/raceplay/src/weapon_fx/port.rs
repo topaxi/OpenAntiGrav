@@ -365,7 +365,7 @@ impl PortWeaponFx {
         self.armed
     }
 
-    pub(super) fn leeches(&self) -> &Leeches {
+    pub(crate) fn leeches(&self) -> &Leeches {
         &self.leeches
     }
 

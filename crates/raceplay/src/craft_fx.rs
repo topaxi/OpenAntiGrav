@@ -359,6 +359,35 @@ pub fn leach_beam_art(
     crate::assets::leach_beam_texture(archives, false, true, report)
 }
 
+/// The absorb and LeachBeam hull overlays' textures out of `archives` (Pulse's), their texels
+/// prepared as the desktop's are ([`oag_fx::hull_overlay::glow_texels`]), in the order of
+/// [`crate::craft_glow::Overlay::ALL`].
+pub fn hull_overlay_art(
+    archives: &mut oag_assets::Archives,
+    report: &mut Vec<String>,
+) -> [Option<FlareTexture>; 2] {
+    [
+        (oag_pulse::race::OVERLAY_TEXTURE, "the absorb overlay"),
+        (
+            oag_pulse::race::LEACH_OVERLAY_TEXTURE,
+            "the LeachBeam overlay",
+        ),
+    ]
+    .map(
+        |(entry, what)| match crate::assets::exhaust_texture(archives, entry) {
+            Ok((mut texture, note)) => {
+                oag_fx::hull_overlay::glow_texels(&mut texture.rgba);
+                report.push(format!("{note} - {what}'s own texture"));
+                Some(texture)
+            }
+            Err(why) => {
+                report.push(format!("{why} - {what} draws nothing"));
+                None
+            }
+        },
+    )
+}
+
 /// The Cannon's bolt streak and muzzle flash textures out of `archives` (Pulse's), with what
 /// was read or missing added to `report`.
 pub fn cannon_art(
