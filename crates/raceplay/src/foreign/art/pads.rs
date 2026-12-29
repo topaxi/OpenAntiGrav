@@ -3,7 +3,11 @@
 
 use oag_mesh::mesh::Model;
 use oag_title::weapon_pad::ClassCycles;
+use oag_trackfile::art::{Art, ArtMaterial, ArtMesh, Blend, PadPlate, ShadowRole};
 use oag_vex::pads::{PadClass, PadVolume};
+use oag_vex::vex;
+
+use crate::load::PadsArmed;
 
 /// `class`'s colour `seconds` into its cycle, 2048's and Omega's tables clamped to what a flat
 /// vertex colour holds: yellow for offensive, green for defensive. `None` for a pad of no class,
@@ -56,5 +60,70 @@ pub fn colour_plates(plates: &mut Model, volumes: &[PadVolume]) {
         for &i in indices {
             plates.vertices[i as usize].colour[..3].copy_from_slice(&colour);
         }
+    }
+}
+
+/// A quad over each classed pad of `volumes`, in its class's colour, for a host that has no pad
+/// art and a file that lays no plate. `None` where no pad is classed.
+#[must_use]
+pub fn class_quads(volumes: &[PadVolume], report: &mut Vec<String>) -> Option<Model> {
+    let meshes: Vec<ArtMesh> = volumes
+        .iter()
+        .filter(|v| v.set.class != PadClass::Other)
+        .map(quad)
+        .collect();
+    let art = Art {
+        meshes,
+        ..Art::default()
+    };
+    let mut model = super::pad_model(
+        "weapon pad class quads",
+        &art,
+        Vec::new(),
+        PadPlate::Weapon,
+        &PadsArmed::default(),
+        report,
+    )?;
+    colour_plates(&mut model, volumes);
+    Some(model)
+}
+
+/// An untextured plate over the box of `volume`, lifted as the host's pads are.
+fn quad(volume: &PadVolume) -> ArtMesh {
+    let (min, max) = (volume.min, volume.max);
+    let positions = [
+        [min[0], min[2]],
+        [max[0], min[2]],
+        [max[0], max[2]],
+        [min[0], max[2]],
+    ]
+    .map(|[x, z]| vex::transform_point(&volume.to_world, [x, super::HOST_PAD_LIFT, z]))
+    .to_vec();
+    let up = [volume.to_world[4], volume.to_world[5], volume.to_world[6]];
+    ArtMesh {
+        name: "pad".to_string(),
+        positions,
+        normals: vec![up; 4],
+        texcoords: vec![[0.0; 2]; 4],
+        colours: vec![[1.0; 4]; 4],
+        indices: vec![0, 2, 1, 0, 3, 2],
+        material: ArtMaterial {
+            texture: None,
+            blend: Blend::Opaque,
+            culled: false,
+            lit: false,
+            alpha_ref: None,
+            glow: None,
+            shine: None,
+            water: None,
+        },
+        shadow: ShadowRole::Receive,
+        layer: 0,
+        scroll: None,
+        transform: None,
+        pad: Some(PadPlate::Weapon),
+        pad_index: None,
+        section: None,
+        shader: None,
     }
 }

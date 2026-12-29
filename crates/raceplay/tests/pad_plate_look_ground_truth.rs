@@ -158,6 +158,26 @@ fn check_plates_coloured(source: &std::path::Path) {
     assert_eq!(plain[0], plain[2], "as every pad of an unmarked file does");
 }
 
+/// A classed pad the file lays no plate on still shows where the host has no pad art.
+fn check_plateless_pads_show(source: &std::path::Path) {
+    let classes = [PadClass::Offensive, PadClass::Defensive, PadClass::Other];
+    let mut track = plated(&classes);
+    track.art = None;
+    let loaded = load(source, &track);
+    let report = loaded.report.join("\n");
+    let model = loaded
+        .weapon_pad_model
+        .as_ref()
+        .unwrap_or_else(|| panic!("no plate is drawn:\n{report}"));
+    assert_eq!(model.indices.len(), 12, "one quad on each classed pad");
+    let [yellow, green] = [
+        weapon_plate_colours(&loaded, 2)[0],
+        weapon_plate_colours(&loaded, 2)[1],
+    ];
+    assert!(yellow[0] > 0.9 && yellow[1] > 0.9, "{yellow:?}");
+    assert!(green[0] < 0.1 && green[1] > 0.9, "{green:?}");
+}
+
 macro_rules! kept {
     ($name:ident, $finder:ident, $path:literal) => {
         #[test]
@@ -168,6 +188,7 @@ macro_rules! kept {
             };
             check_plates_kept(&path);
             check_plates_coloured(&path);
+            check_plateless_pads_show(&path);
         }
     };
 }

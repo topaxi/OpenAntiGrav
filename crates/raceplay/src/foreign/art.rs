@@ -918,6 +918,9 @@ pub fn host_pads(
             )),
         }
     }
+    if extras.weapon_pads.is_none() {
+        extras.weapon_pads = pads::class_quads(weapon, report);
+    }
 }
 
 /// What `art`'s plates come to under `armed`, for the load report.
