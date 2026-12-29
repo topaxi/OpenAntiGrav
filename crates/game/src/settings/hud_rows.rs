@@ -67,7 +67,15 @@ pub fn shown(span: Span, setting: &str, space: Space, target: (f32, f32)) -> u8 
     } else {
         span.hud_height
     };
-    saved.unwrap_or_else(|| untouched(setting, space, target))
+    let lowest = if setting == WIDTH {
+        anchor::lowest_width(space, target)
+    } else {
+        anchor::MIN_HEIGHT
+    };
+    saved.map_or_else(
+        || untouched(setting, space, target),
+        |p| p.clamp(lowest, 100),
+    )
 }
 
 /// Takes the row `setting` stepped to `percent`. Stepping back onto what it showed untouched

@@ -164,7 +164,7 @@ fn a_row_spans_its_share_of_the_screen() {
     let space = Space::PSP;
     let target = (3440.0, 1440.0);
     let [scale, _] = oag_display::space::letterbox_in((3440, 1440), space.display_aspect);
-    for percent in [MIN_WIDTH, 80, 100] {
+    for percent in [lowest_width(space, target), MIN_WIDTH, 80, 100] {
         let span = Span {
             hud_width: Some(percent),
             hud_height: None,
@@ -181,7 +181,7 @@ fn a_row_spans_its_share_of_the_screen() {
         hud_height: Some(10),
     };
     let lowest = Span {
-        hud_width: Some(MIN_WIDTH),
+        hud_width: Some(lowest_width(space, target)),
         hud_height: Some(MIN_HEIGHT),
     };
     assert_eq!(below.margins(space, target), lowest.margins(space, target));
@@ -255,4 +255,34 @@ fn a_drawn_list_stops_the_height_row_higher() {
     assert_eq!(span.for_list(true).hud_height, Some(MIN_HEIGHT_LISTED));
     assert_eq!(span.for_list(true).hud_width, Some(70));
     assert_eq!(Span::default().for_list(true), Span::default());
+}
+
+#[test]
+fn the_lowest_width_follows_the_screens_shape() {
+    for (space, screen, lowest, untouched) in [
+        (Space::PSP, (1024.0, 768.0), 68, 100),
+        (Space::PSP, (1920.0, 1080.0), 68, 100),
+        (Space::PSP, (2560.0, 1080.0), 52, 74),
+        (Space::PSP, (3440.0, 1440.0), 52, 74),
+        (Space::PSP, (3840.0, 1080.0), 34, 50),
+    ] {
+        assert_eq!(lowest_width(space, screen), lowest, "{screen:?}");
+        assert_eq!(default_width(space, screen), untouched, "{screen:?}");
+    }
+}
+
+#[test]
+fn a_value_under_the_screens_lowest_is_drawn_at_it() {
+    let span = |width, height| Span {
+        hud_width: Some(width),
+        hud_height: Some(height),
+    };
+    let screen = (1024.0, 768.0);
+    assert_eq!(
+        span(40, 40).margins(Space::PSP, screen),
+        span(68, 70).margins(Space::PSP, screen)
+    );
+    assert_eq!(span(40, 40).on_screen(Space::PSP, screen), span(68, 70));
+    let ultrawide = (3840.0, 1080.0);
+    assert_eq!(span(40, 90).on_screen(Space::PSP, ultrawide), span(40, 90));
 }

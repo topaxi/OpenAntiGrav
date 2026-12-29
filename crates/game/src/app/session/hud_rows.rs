@@ -2,6 +2,7 @@
 //! window's shape ([`crate::settings::hud_rows`]).
 
 use oag_display::space::Space;
+use oag_hud::anchor;
 use oag_ui::menu::Value;
 
 use super::Session;
@@ -25,6 +26,14 @@ impl Session {
         if let Some((space, target)) = self.hud_shape() {
             let span = &mut self.settings.graphics.hud_span;
             hud_rows::set(span, setting, percent, space, target);
+        }
+    }
+
+    /// Takes off the HUD WIDTH row the values this window's shape does not draw, when a menu
+    /// is built.
+    pub(super) fn floor_hud_width(&self, model: &mut oag_ui::menu::Menu) {
+        if let Some((space, target)) = self.hud_shape() {
+            model.floor_choice(hud_rows::WIDTH, anchor::lowest_width(space, target));
         }
     }
 

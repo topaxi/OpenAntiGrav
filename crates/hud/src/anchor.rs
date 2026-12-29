@@ -150,6 +150,17 @@ impl Span {
         }
     }
 
+    /// The rows as a screen of `screen` pixels draws them: a value under the screen's lowest
+    /// ([`lowest_width`], [`MIN_HEIGHT`]) is drawn at that.
+    #[must_use]
+    pub fn on_screen(self, space: Space, screen: (f32, f32)) -> Self {
+        let lowest = lowest_width(space, screen);
+        Self {
+            hud_width: self.hud_width.map(|p| p.clamp(lowest, 100)),
+            hud_height: self.hud_height.map(|p| p.clamp(MIN_HEIGHT, 100)),
+        }
+    }
+
     /// The rows as a split view of `view` pixels on a screen of `screen` takes them. A view of
     /// half the height takes half the height row's pull towards the middle. A view of half the
     /// width takes [`NARROWED_SHARE`] of the width row's: its bottom groups start close together
@@ -177,8 +188,9 @@ impl Span {
             (f32::from(percent.clamp(lowest, 100)) / 100.0 * (size / share) - size) * 0.5
         };
         [
-            self.hud_width
-                .map_or(0.0, |p| of(p, MIN_WIDTH, space.size.0, scale_x)),
+            self.hud_width.map_or(0.0, |p| {
+                of(p, lowest_width(space, target), space.size.0, scale_x)
+            }),
             self.hud_height.map_or_else(
                 || vertical_margin(space, target),
                 |p| of(p, MIN_HEIGHT, space.size.1, scale_y),
@@ -187,12 +199,21 @@ impl Span {
     }
 }
 
+/// The lowest HUD WIDTH on a screen of `target` pixels: the width that [`MIN_WIDTH`] percent
+/// spans on a screen of the grid's own shape, as a share of this one, rounded up to the row's
+/// step of 2. A wider screen goes lower.
+#[must_use]
+pub fn lowest_width(space: Space, target: (f32, f32)) -> u8 {
+    let [scale_x, _] = letterbox_in((target.0 as u32, target.1 as u32), space.display_aspect);
+    (f32::from(MIN_WIDTH) / 2.0 * scale_x).ceil() as u8 * 2
+}
+
 /// What the HUD WIDTH row shows untouched on a screen of `target` pixels: the grid's share of
 /// its width, to the row's nearest step of 2.
 #[must_use]
 pub fn default_width(space: Space, target: (f32, f32)) -> u8 {
     let [scale_x, _] = letterbox_in((target.0 as u32, target.1 as u32), space.display_aspect);
-    ((scale_x * 50.0).round() as u8 * 2).clamp(MIN_WIDTH, 100)
+    ((scale_x * 50.0).round() as u8 * 2).clamp(lowest_width(space, target), 100)
 }
 
 /// The edges of every widget of a layout, read off its authored groups.

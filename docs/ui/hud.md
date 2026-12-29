@@ -1633,7 +1633,7 @@ for every title, applied live (also from the pause menu). SCREEN SIZE works on t
 
 | Row | Range | Untouched |
 | --- | --- | --- |
-| HUD WIDTH | 68 to 100 | The HUD stays on its grid: 100 up to 16:9, about 76 at 2560x1080, 74 at 3440x1440 |
+| HUD WIDTH | 68 to 100 up to 16:9, lower on a wider screen | The HUD stays on its grid: 100 up to 16:9, about 76 at 2560x1080, 74 at 3440x1440 |
 | HUD HEIGHT | 70 to 100 | The rule above: the groups reach the top and bottom edges |
 
 At 100 a group stands as far from the screen's edge as it does from the grid's edge on the
@@ -1646,10 +1646,17 @@ The groups are the ones the section above reads, with the same thresholds across
 reaching both sides of the screen stays where it is. The ring round the craft and everything
 projected from the world do not move.
 
+HUD WIDTH's lowest value follows the screen's shape, because what has to fit is an area measured
+against the HUD's own size: 68 % of a screen of the grid's shape, as a share of this one, rounded
+up to the step. That is 68 up to 16:9, 52 at 2560x1080 and 3440x1440, and 34 at 3840x1080, so the
+untouched value (50 at 3840x1080) is always on the row. A menu reads the shape when it opens. A
+stored value under the lowest is drawn at it and stays in the file. On Pulse `0 kmh` first meets
+the best time at about 60 at 4:3 and 16:9, 46 at 2560x1080 and 30 at 3840x1080.
+
 The lowest values are where the groups still clear each other, judged on rendered frames
 (chosen, not measured):
 
-- width below 68: Pulse's speed bar (PSP and PS2) runs into the lap times, and at 66 PS2's
+- width below 68 (at 16:9): Pulse's speed bar (PSP and PS2) runs into the lap times, and at 66 PS2's
   `0 kmh` stands 4 px off the best time on a 960 px wide frame;
 - height below 70: in HD's horizontal split `0 KM/H` closes on the position badge (on it at
   60), and below about 58 2048's lap times meet its shield gauge.
@@ -1665,6 +1672,10 @@ Three exceptions keep those values reachable:
   turns 70 into 85). A view of half the width takes 0.15 of the width row's (a vertical split
   turns 68 into 95): HD's and Omega's time plate and speed bar start 57 px apart in a 960 px
   wide view. Quadrants have the screen's shape and take the whole of both.
+
+Groups pulled towards the middle can lie over the craft: Pulse's speed bar starts just right of
+the hull, so it covers it from about 90 in width and lower. The rows are the player's to set and
+the picture follows at once, so the range is not cut for that.
 
 Two overlaps remain, neither in a resting race HUD: the track name and the song line, which
 show for a few seconds, can cross the times or the speed bar once the bottom groups are pulled

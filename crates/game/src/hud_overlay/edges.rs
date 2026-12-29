@@ -97,6 +97,7 @@ impl Overlay {
                 let span = self
                     .span
                     .for_list(listed)
+                    .on_screen(self.space, (viewport.2, viewport.3))
                     .in_view((w, h), (viewport.2, viewport.3));
                 let moved = |layout: &Layout, anchors: &Anchors, area: [f32; 4]| {
                     let mut margin = span.margins(anchor::region(self.space, area), (w, h));
@@ -106,14 +107,9 @@ impl Overlay {
                     (margin != [0.0; 2])
                         .then(|| (anchors.reflow(layout, area, margin, listed), margin))
                 };
-                let share = |percent: Option<u8>, lowest: u8| {
-                    percent.map_or(1.0, |p| f32::from(p.clamp(lowest, 100)) / 100.0)
-                };
+                let share = |percent: Option<u8>| percent.map_or(1.0, |p| f32::from(p) / 100.0);
                 ViewFit {
-                    spread: [
-                        share(span.hud_width, anchor::MIN_WIDTH),
-                        share(span.hud_height, anchor::MIN_HEIGHT),
-                    ],
+                    spread: [share(span.hud_width), share(span.hud_height)],
                     whole: moved(&self.authored, &self.anchors, whole(self.space.size)),
                     authored: columns.filter(|_| slot < 2).and_then(|split| {
                         moved(

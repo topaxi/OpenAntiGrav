@@ -44,3 +44,25 @@ fn the_saved_file_holds_only_what_the_player_set() {
     assert_eq!(read.graphics.hud_span, settings.graphics.hud_span);
     assert!(written.contains("hud_width = 70"), "{written}");
 }
+
+#[test]
+fn a_saved_value_under_the_screens_lowest_shows_as_drawn_and_stays_saved() {
+    let settings: Settings =
+        toml::from_str("[graphics]\nhud_width = 40\n").expect("reading the settings");
+    let span = settings.graphics.hud_span;
+    assert_eq!(shown(span, WIDTH, Space::PSP, (1024.0, 768.0)), 68);
+    assert_eq!(shown(span, WIDTH, Space::PSP, (3840.0, 1080.0)), 40);
+    let written = toml::to_string(&settings).expect("writing the settings");
+    assert!(written.contains("hud_width = 40"), "{written}");
+}
+
+#[test]
+fn the_width_row_offers_nothing_under_the_screens_lowest() {
+    let definition = oag_ui::menu::Definition::built_in(&oag_ui::language::StringTable::default())
+        .expect("the built-in menu");
+    let mut menu = oag_ui::menu::Menu::new(definition);
+    menu.floor_choice(WIDTH, 68);
+    assert!(!menu.seed(WIDTH, &Value::Text("66".into())));
+    assert!(menu.seed(WIDTH, &Value::Text("68".into())));
+    assert!(menu.seed(WIDTH, &Value::Text("100".into())));
+}
