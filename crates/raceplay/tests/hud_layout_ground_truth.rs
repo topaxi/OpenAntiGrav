@@ -517,15 +517,15 @@ fn no_two_live_widgets_share_an_anchor_on_any_shipped_layout() {
     };
 
     let readout = hud::Readout {
-        speed_kmh: 300.0,
+        speed_kmh: oag_hud::live::Live::new(300.0),
         shield: 50.0,
         shield_max: 100.0,
         lap: 2,
         laps: 3,
         place: 3,
         ships: 8,
-        race_ticks: 3600,
-        lap_ticks: 1200,
+        race_ticks: oag_hud::live::Live::new(3600),
+        lap_ticks: oag_hud::live::Live::new(1200),
         best_lap_ticks: Some(3000),
         wrong_way_lit: true,
         zone: 4,

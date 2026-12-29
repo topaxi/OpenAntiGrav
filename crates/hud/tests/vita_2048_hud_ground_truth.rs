@@ -514,11 +514,13 @@ fn the_played_single_race_places_the_radar_dots_by_the_law() {
     }
     let mut readout = oag_hud::Readout::blank();
     assert!(oag_hud::radar::dot_sprites(&layout, oag_2048::hud::ART, &readout).is_empty());
-    readout.radar_blips[5] = oag_hud::radar::Blip::from_offset(
+    let mut slots = readout.radar_blips.get();
+    slots[5] = oag_hud::radar::Blip::from_offset(
         [0.0, 0.0, oag_hud::radar::RANGE],
         [0.0, 0.0, -1.0],
         [1.0, 0.0, 0.0],
     );
+    readout.radar_blips = slots.into();
     let dots = oag_hud::radar::dot_sprites(&layout, oag_2048::hud::ART, &readout);
     let base = layout.sprite("RadarDot5").expect("RadarDot5");
     assert_eq!(dots.len(), 1);

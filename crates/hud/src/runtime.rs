@@ -65,7 +65,8 @@ fn flashing(shield: &ShieldReadout, readout: &Readout) -> bool {
 /// 0.9833 starts on an "off" phase (`floor(7.9)` is odd). The stored values were
 /// read off the running original; the off start follows from them.
 fn phase_on(shield: &ShieldReadout, readout: &Readout) -> bool {
-    let phase = (readout.shield_blink_phase_whole * shield.phases_per_second as f32).floor() as i64;
+    let phase =
+        (readout.shield_blink_phase_whole.get() * shield.phases_per_second as f32).floor() as i64;
     phase.rem_euclid(2) == 0
 }
 
@@ -269,7 +270,7 @@ pub(super) fn proximity_sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw
     };
     let near = super::proximity::nearest(
         &proximity.rule,
-        readout.proximity_craft.iter().flatten().copied(),
+        readout.proximity_craft.get().iter().flatten().copied(),
         readout.wrong_way,
     );
     let lit = super::proximity::lit(&proximity.rule, near);

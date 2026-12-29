@@ -103,7 +103,7 @@ fn quads(
     let mut readout = Readout::blank();
     readout.lap = 1;
     readout.laps = 3;
-    readout.lap_ticks = (current_s * 60.0).round() as u64;
+    readout.lap_ticks = oag_hud::live::Live::new((current_s * 60.0).round() as u64);
     readout.time_trial_pace = Some(TimeTrialPace {
         tier: PaceTier::Bronze,
         remaining_ticks: (countdown_s * 60.0).round() as u32,

@@ -109,8 +109,8 @@ pub fn readout(
         scene.zones_to_next_stage(u16::try_from(readout.zone).unwrap_or(u16::MAX));
     readout.time_trial_pace = oag_hud::pace_for(
         readout.mode,
-        readout.race_ticks,
-        readout.lap_ticks,
+        readout.race_ticks.get(),
+        readout.lap_ticks.get(),
         campaign,
         record_target,
     );

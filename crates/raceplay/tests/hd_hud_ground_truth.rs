@@ -1146,7 +1146,7 @@ fn a_leaning_hd_frame_is_the_still_frame_slid_along_x() {
 
     const FOLLOWER: f32 = 1.39815;
     let still = oag_hud::Readout {
-        speed_kmh: 420.0,
+        speed_kmh: oag_hud::live::Live::new(420.0),
         shield: 50.0,
         shield_max: 100.0,
         lap: 2,
@@ -1155,7 +1155,7 @@ fn a_leaning_hd_frame_is_the_still_frame_slid_along_x() {
         ..Default::default()
     };
     let leaning = oag_hud::Readout {
-        steer_lean_follower: FOLLOWER,
+        steer_lean_follower: oag_hud::live::Live::new(FOLLOWER),
         ..still.clone()
     };
     let before = hud::draw_list(&cx, &still);
@@ -1235,11 +1235,15 @@ fn a_held_stick_reaches_the_hud_as_the_drawn_leans_follower() {
     for _ in 0..400 {
         race.tick(&held(0.0));
     }
-    assert_eq!(race.readout().steer_lean_follower, 0.0, "a centred stick");
+    assert_eq!(
+        race.readout().steer_lean_follower.get(),
+        0.0,
+        "a centred stick"
+    );
     for _ in 0..240 {
         race.tick(&held(1.0));
     }
-    let follower = race.readout().steer_lean_follower;
+    let follower = race.readout().steer_lean_follower.get();
     assert_eq!(
         follower, race.core.sim.world.ships[0].physics.steer_lean_follower,
         "the HUD reads the hull's own follower"
@@ -1279,7 +1283,7 @@ fn lit_hud_quads_carry_the_captured_alpha_byte_and_the_outline_and_bars_do_not()
     let mut notes = Vec::new();
     let sheet = oag_hud::sprite::Sheet::build(&blobs, &mut notes);
     let readout = oag_hud::Readout {
-        speed_kmh: 420.0,
+        speed_kmh: oag_hud::live::Live::new(420.0),
         shield: 50.0,
         shield_max: 100.0,
         lap: 1,
@@ -1393,7 +1397,7 @@ fn every_lit_text_string_has_a_black_twin_one_unit_up_and_left_drawn_first() {
     let mut notes = Vec::new();
     let sheet = oag_hud::sprite::Sheet::build(&blobs, &mut notes);
     let readout = oag_hud::Readout {
-        speed_kmh: 420.0,
+        speed_kmh: oag_hud::live::Live::new(420.0),
         shield: 50.0,
         shield_max: 100.0,
         lap: 1,

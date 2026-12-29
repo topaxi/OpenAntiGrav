@@ -78,7 +78,7 @@ fn with_art<R>(art: &oag_title::HudArt, f: impl FnOnce(&Context<'_>) -> R) -> R 
 
 fn at(speed_kmh: f32, shield: f32) -> Readout {
     Readout {
-        speed_kmh,
+        speed_kmh: crate::live::Live::new(speed_kmh),
         shield,
         shield_max: 100.0,
         ..Readout::blank()

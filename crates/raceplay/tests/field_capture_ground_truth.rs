@@ -76,9 +76,12 @@ fn a_captured_field_and_hud_state_are_what_the_race_starts_with() {
     }
     let readout = race.readout();
     assert_eq!((readout.place, readout.lap), (5, 2));
-    assert_eq!((readout.lap_ticks, readout.race_ticks), (1_740, 2_333));
+    assert_eq!(
+        (readout.lap_ticks.get(), readout.race_ticks.get()),
+        (1_740, 2_333)
+    );
     assert_eq!(readout.best_lap_ticks, Some(3_380));
-    assert!((readout.speed_kmh - 463.0).abs() < 1e-3);
+    assert!((readout.speed_kmh.get() - 463.0).abs() < 1e-3);
     assert!((readout.shield - readout.shield_max * 0.99).abs() < 1e-3);
     // The running Autopilot's icon and `5.00`, on the readout alone: the race's own timer stays 0.
     assert_eq!(readout.pickup, Some(oag_tables::weapons::Weapon::Autopilot));
@@ -92,7 +95,7 @@ fn a_captured_field_and_hud_state_are_what_the_race_starts_with() {
         alone.core.sim.world.ship_count, 1,
         "a pose alone drops the grid"
     );
-    assert_ne!(alone.readout().race_ticks, 2_333);
+    assert_ne!(alone.readout().race_ticks.get(), 2_333);
 }
 
 #[test]
@@ -144,7 +147,7 @@ fn a_held_pickup_pin_puts_the_pickup_row_on_the_readout_alone() {
         (false, None, None),
         "the pin draws settled, not on the grant animation's first frame"
     );
-    assert!((readout.speed_kmh - 165.0).abs() < 1e-3);
+    assert!((readout.speed_kmh.get() - 165.0).abs() < 1e-3);
     let ship = &held.core.sim.world.ships[0];
     assert_eq!(
         ship.pickup.weapon, None,

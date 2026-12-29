@@ -19,10 +19,10 @@ fn bar_of<'a>(art: &'a oag_title::HudArt, name: &str) -> Option<(&'a BarTip, &'a
 
 /// The speed the bar shows: zero under the law's idle floor.
 fn shown_kmh(law: &BarTip, readout: &Readout) -> f32 {
-    if readout.speed_kmh < f32::from(law.idle_kmh) {
+    if readout.speed_kmh.get() < f32::from(law.idle_kmh) {
         0.0
     } else {
-        readout.speed_kmh
+        readout.speed_kmh.get()
     }
 }
 

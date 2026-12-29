@@ -61,8 +61,10 @@ pub use gift_cannon::GiftBar;
 mod event_rows;
 mod head_to_head;
 pub mod incoming;
+mod kept;
 pub mod kill_tags;
 mod lap_splits;
+pub mod live;
 pub mod loading_layout;
 pub mod messages;
 pub mod now_playing;
@@ -98,6 +100,7 @@ mod text_rules;
 pub mod time_gap;
 mod time_trial_pace;
 mod widget;
+mod widgets;
 pub mod xp_popup;
 pub mod zone_battle;
 pub mod zone_medal;
@@ -111,6 +114,7 @@ pub use detonator::{
 };
 pub use draw::{Context, Frame, Span, draw_list, draw_list_without_sight, sprite_draw};
 pub use head_to_head::HeadToHead;
+pub use kept::KeptAssets;
 pub use kill_tags::KillTag;
 pub use pickup::{IconFrame, mod_icon_size, pickup_icon_name};
 pub use pickup_figures::PickupFigures;
@@ -687,7 +691,7 @@ pub struct GhostRow {
 pub struct Readout {
     /// Speed in km/h - `|velocity| * 3.6`, using the recovered factor in
     /// [`oag_fx::exhaust::SPEED_TO_KMH`].
-    pub speed_kmh: f32,
+    pub speed_kmh: live::Live<f32>,
     /// Shield energy remaining.
     pub shield: f32,
     /// The pool it started from, from `<Misc shield/>`.
@@ -707,10 +711,10 @@ pub struct Readout {
     /// craft, zero throughout it - [`oag_race::race_clock_ticks`]. It is the
     /// clock the `TotalTime` readout and the medal pace read, **not** the raw
     /// tick the start gantry and the thrust gate ride.
-    pub race_ticks: u64,
+    pub race_ticks: live::Live<u64>,
     /// Ticks since the current lap began, likewise never counting the
     /// countdown - see [`oag_race::RaceState::lap_ticks`].
-    pub lap_ticks: u64,
+    pub lap_ticks: live::Live<u64>,
     /// The best lap so far, in ticks.
     pub best_lap_ticks: Option<u32>,
     /// Each completed lap's own time, in ticks, indexed by `lap - 1` - the same
@@ -869,11 +873,11 @@ pub struct Readout {
     /// whatever this holds, including a value frozen from an earlier blink
     /// that has since stopped. `0.0` on [`Self::blank`], which reads as the
     /// window's own start, **assumed for a fresh race**.
-    pub shield_blink_phase: f32,
+    pub shield_blink_phase: live::Live<f32>,
     /// HD's [`Self::shield_blink_phase`], `hud+0x1e8`: the accumulator the
     /// original runs `floor(t * 8)` parity on, gated on the whole-percent
     /// window. See [`shield_flash::ShieldFlash`].
-    pub shield_blink_phase_whole: f32,
+    pub shield_blink_phase_whole: live::Live<f32>,
     /// 2048's `EnergyBarDelay`: an exponentially-smoothed trail behind
     /// [`Self::shield_fraction`], `0..=1`.
     ///
@@ -1025,7 +1029,7 @@ pub struct Readout {
     /// [`oag_title::HudArt::sway`] slides its whole HUD by `x_per_lean` times this
     /// (`sway`). Display only: zero for a view with no craft of its own, and for
     /// every title with no sway the HUD ignores it.
-    pub steer_lean_follower: f32,
+    pub steer_lean_follower: live::Live<f32>,
     /// The player's exhaust boost timer over its length, `(0, 1]` while a speed pad's boost
     /// runs and `0` otherwise: what a title with a [`oag_title::HudArt::boost_smear`] smears
     /// its widgets by. Display only.
@@ -1041,11 +1045,11 @@ pub struct Readout {
     /// Each other craft as the 2048 dialect's radar places it, by grid slot (`RadarDotN` follows
     /// slot `N`); `None` hides the dot. Drawn by [`radar::dot_sprites`] on a title whose art draws
     /// the `Radar`.
-    pub radar_blips: [Option<radar::Blip>; radar::DOTS],
+    pub radar_blips: live::Live<[Option<radar::Blip>; radar::DOTS]>,
     /// Each other craft as HD's rear-proximity indicator sees it, by grid slot; `None` for the
     /// player's own slot and slots past the field. [`proximity::nearest`] picks the one the
     /// title's [`oag_title::hud::ProximityIdle`] rule watches.
-    pub proximity_craft: [Option<proximity::Candidate>; radar::DOTS],
+    pub proximity_craft: live::Live<[Option<proximity::Candidate>; radar::DOTS]>,
 }
 
 impl Readout {
@@ -1059,7 +1063,7 @@ impl Readout {
     /// [`oag_title::HudArt::speed_full_kmh`].
     #[must_use]
     pub fn speed_fraction(&self, full_kmh: f32) -> f32 {
-        fraction(self.speed_kmh, full_kmh)
+        fraction(self.speed_kmh.get(), full_kmh)
     }
 
     /// How full HD's thrust bar is, `0..=1` (the original does not clamp).
@@ -1127,7 +1131,7 @@ impl Readout {
     /// `* 8.0` and `& 1` in the decompile.
     #[must_use]
     pub fn shield_blink_phase_on(&self) -> bool {
-        let phase = (self.shield_blink_phase * 8.0).floor() as i64;
+        let phase = (self.shield_blink_phase.get() * 8.0).floor() as i64;
         phase.rem_euclid(2) == 0
     }
 }

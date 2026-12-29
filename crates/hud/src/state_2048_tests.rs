@@ -41,7 +41,7 @@ fn a_speed_segment_lights_at_its_multiple_of_140_kmh() {
         names(
             &layout,
             &Readout {
-                speed_kmh: kmh,
+                speed_kmh: crate::live::Live::new(kmh),
                 ..Readout::blank()
             },
             art,
@@ -191,7 +191,7 @@ fn the_running_shield_drains_its_widget_from_the_top() {
 fn no_other_title_draws_these() {
     let layout = layout();
     let loud = Readout {
-        speed_kmh: 900.0,
+        speed_kmh: crate::live::Live::new(900.0),
         thrust_chase_percent: 100.0,
         zone: 5,
         pilot_assist: true,
@@ -340,7 +340,7 @@ fn a_craft_with_a_pad_meter_draws_it_in_place_of_the_thrust_and_speed_bars() {
     let readout = Readout {
         pad_meter: Some(3),
         craft: Some(r"Feisar2048\4".to_string()),
-        speed_kmh: 700.0,
+        speed_kmh: crate::live::Live::new(700.0),
         thrust_chase_percent: 100.0,
         ..Readout::blank()
     };

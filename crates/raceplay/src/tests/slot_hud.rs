@@ -16,7 +16,7 @@ fn a_slots_readout_is_off_its_own_craft() {
 
     let (one, two) = (race.readout_for(1), race.readout_for(2));
     assert_eq!((one.shield, two.shield), (25.0, 75.0));
-    assert!(one.speed_kmh > two.speed_kmh);
+    assert!(one.speed_kmh.get() > two.speed_kmh.get());
     assert_eq!(one.place, u32::from(race.core.places()[1]));
     assert_eq!(two.place, u32::from(race.core.places()[2]));
     assert_eq!(race.readout(), race.readout_for(race.core.player_slot()));
@@ -332,9 +332,9 @@ fn a_readout_with_no_view_still_places_the_other_craft() {
         me.right().to_array(),
     );
     assert!(other.is_some(), "the fixture's craft are apart");
-    assert_eq!(bare.radar_blips[0], other);
+    assert_eq!(bare.radar_blips.get()[0], other);
     assert!(race.core.sim.course.is_some());
-    assert!(bare.proximity_craft.iter().any(Option::is_some));
+    assert!(bare.proximity_craft.get().iter().any(Option::is_some));
     assert_eq!(viewed.radar_blips, bare.radar_blips);
     assert_eq!(viewed.proximity_craft, bare.proximity_craft);
     assert_eq!(viewed.pickup_figures, bare.pickup_figures);

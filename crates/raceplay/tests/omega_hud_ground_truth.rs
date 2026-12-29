@@ -877,8 +877,10 @@ fn omega_2048_mode_draws_a_radar_dot_for_a_craft_behind() {
     let context = loaded.hud.context().expect("the layout parses");
     let mut readout = oag_hud::Readout::blank();
     let without = oag_hud::draw_list(&context, &readout);
-    readout.radar_blips[3] =
+    let mut slots = readout.radar_blips.get();
+    slots[3] =
         oag_hud::radar::Blip::from_offset([0.0, 0.0, 100.0], [0.0, 0.0, -1.0], [1.0, 0.0, 0.0]);
+    readout.radar_blips = slots.into();
     let with = oag_hud::draw_list(&context, &readout);
     assert_eq!(with.sprites.len(), without.sprites.len() + 1);
     let layout = loaded.hud.layout.as_ref().expect("the layout composes");
@@ -893,8 +895,10 @@ fn omega_2048_mode_draws_a_radar_dot_for_a_craft_behind() {
     };
     let scale = rect[2] / dot.rect[2];
     // At the rim (200 units) the same dot sits 27 layout pixels lower still and is 127/255 white.
-    readout.radar_blips[3] =
+    let mut slots = readout.radar_blips.get();
+    slots[3] =
         oag_hud::radar::Blip::from_offset([0.0, 0.0, 200.0], [0.0, 0.0, -1.0], [1.0, 0.0, 0.0]);
+    readout.radar_blips = slots.into();
     let rim = oag_hud::draw_list(&context, &readout);
     let oag_ui::frontend::Draw::Sprite {
         rect: rim_rect,

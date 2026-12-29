@@ -223,7 +223,7 @@ fn a_person_who_has_finished_sees_it_while_the_other_races_on() {
     assert_eq!(line(&finished).as_deref(), Some("OAG_SPLIT_FINISHED"));
     assert_eq!(
         finished.race_ticks,
-        oag_race::race_clock_ticks(5_000),
+        oag_hud::live::Live::new(oag_race::race_clock_ticks(5_000)),
         "the clock is held at the crossing, not running on"
     );
     assert_eq!(line(&race.readout_for(1)), None, "still racing");

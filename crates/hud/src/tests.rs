@@ -1196,8 +1196,8 @@ fn the_total_time_precision_follows_the_title() {
     );
     let strings = oag_ui::language::StringTable::default();
     let readout = Readout {
-        race_ticks: 178,
-        lap_ticks: 178,
+        race_ticks: crate::live::Live::new(178),
+        lap_ticks: crate::live::Live::new(178),
         ..Readout::blank()
     };
     let text = |name: &str, precision| {

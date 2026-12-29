@@ -121,7 +121,7 @@ pub fn dot_sprites(layout: &Layout, art: &HudArt, readout: &Readout) -> Vec<Spri
     };
     let half_size = [radar.rect[2] * 0.5, radar.rect[3] * 0.5];
     let mut out = Vec::new();
-    for (index, blip) in readout.radar_blips.iter().enumerate() {
+    for (index, blip) in readout.radar_blips.get().iter().enumerate() {
         let (Some(blip), Some(dot)) = (blip, layout.sprite(&format!("RadarDot{index}"))) else {
             continue;
         };

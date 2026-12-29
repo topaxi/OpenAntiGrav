@@ -192,7 +192,7 @@ fn the_speed_gauge_is_three_models_drawn_flat_where_the_original_draws_them() {
     readout.shield = 100.0;
     let rects = |speed: f32, shield: f32| -> Vec<[f32; 4]> {
         let mut readout = readout.clone();
-        readout.speed_kmh = speed;
+        readout.speed_kmh = oag_hud::live::Live::new(speed);
         readout.shield = shield;
         oag_hud::draw_list(&context, &readout)
             .sprites
@@ -225,7 +225,7 @@ fn the_speed_gauge_is_three_models_drawn_flat_where_the_original_draws_them() {
     // The digits: `0` in `SpeedR` alone at rest, `1` over `23` split across the two at 123.
     let digits = |speed: f32| -> Vec<(String, f32)> {
         let mut readout = readout.clone();
-        readout.speed_kmh = speed;
+        readout.speed_kmh = oag_hud::live::Live::new(speed);
         oag_hud::draw_list(&context, &readout)
             .hud_text
             .into_iter()

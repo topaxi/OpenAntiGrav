@@ -43,9 +43,9 @@ impl ShieldFlash {
     /// Puts what the bar shows into `readout`.
     pub fn show(&self, readout: &mut Readout) {
         readout.shield_flashing = self.timer > 0.0;
-        readout.shield_blink_phase = self.blink;
+        readout.shield_blink_phase = crate::live::Live::new(self.blink);
         readout.shield_flashing_whole = self.timer_whole > 0.0;
-        readout.shield_blink_phase_whole = self.blink_whole;
+        readout.shield_blink_phase_whole = crate::live::Live::new(self.blink_whole);
     }
 }
 

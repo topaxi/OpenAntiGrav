@@ -56,7 +56,7 @@ fn fill_at(kmh: f32) -> Option<([f32; 4], [f32; 4], [f32; 4])> {
         template_digit: None,
     };
     let readout = Readout {
-        speed_kmh: kmh,
+        speed_kmh: crate::live::Live::new(kmh),
         ..Readout::blank()
     };
     draw_list(&cx, &readout)
