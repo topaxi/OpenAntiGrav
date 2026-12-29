@@ -160,4 +160,16 @@ fn an_eliminator_field_names_the_paint_and_it_repaints_the_hull() {
             .collect()
     };
     assert_ne!(texels(&painted), texels(&unpainted));
+    let levels = |model: &oag_mesh::mesh::Model| -> Vec<usize> {
+        model
+            .textures
+            .iter()
+            .flatten()
+            .filter_map(|slot| match &slot.texels {
+                oag_mesh::mesh::Texels::Chain(levels) => Some(levels.len()),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(levels(&painted), levels(&unpainted));
 }

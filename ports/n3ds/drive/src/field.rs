@@ -172,14 +172,39 @@ pub fn worn_file(mode: oag_race::Mode, team: &str, worn: &SlotWorn) -> String {
 }
 
 /// Puts the paint in the archive entry `file`, whose bytes are `data`, over `hull`, as the
-/// desktop's loader does. Returns how many texture slots it repainted.
+/// desktop's loader does, and gives each repainted slot the box-filtered levels the desktop's
+/// upload builds, as many as the slot had. Returns how many texture slots it repainted.
 pub fn paint_hull(
     hull: &mut oag_mesh::mesh::Model,
     data: &[u8],
     file: &str,
 ) -> Result<usize, String> {
+    use oag_mesh::mesh::Texels;
     let skin = oag_texture::ship_skin::parse(data).map_err(|e| format!("{file}: {e}"))?;
-    Ok(oag_mesh::mesh::ship_skin::apply(hull, &skin, file))
+    let levels: Vec<usize> = hull
+        .textures
+        .iter()
+        .map(|slot| match slot.as_deref().map(|slot| &slot.texels) {
+            Some(Texels::Chain(levels)) => levels.len(),
+            _ => 1,
+        })
+        .collect();
+    let painted = oag_mesh::mesh::ship_skin::apply(hull, &skin, file);
+    for (slot, count) in hull.textures.iter_mut().zip(levels) {
+        let Some(slot) = slot else { continue };
+        let Texels::Rgba8(base) = &slot.texels else {
+            continue;
+        };
+        if count > 1 && oag_mesh::mesh::ship_skin::slot_of(&slot.label).is_some() {
+            let chain = oag_mesh::mesh::mip_chain(slot.width, slot.height, base)
+                .into_iter()
+                .take(count)
+                .map(|(_, _, texels)| texels)
+                .collect();
+            std::sync::Arc::make_mut(slot).texels = Texels::Chain(chain);
+        }
+    }
+    Ok(painted)
 }
 
 /// The data folder's name, without extension, for the packed wreck of [`wreck_entry`].
