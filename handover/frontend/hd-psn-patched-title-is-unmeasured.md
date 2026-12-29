@@ -2,12 +2,12 @@
 status: blocked-maintainer
 titles: [hd]
 updated: 2026-12-29
-summary: "A patched PSN HD mounts its chain but keeps the 3.00 Title rows; what 02.51 offers needs its EBOOT read with the player's licence"
+summary: "A patched PSN HD opens Track and Ship Select, keeps the other 3.00 Title rows; what else 02.51 offers needs its EBOOT read with the player's licence"
 size: M (50)
 difficulty: medium (50)
 ---
 
-# The patched PSN install keeps the 3.00 title data
+# The patched PSN install keeps the 3.00 title data except the two selection screens
 
 `docs/formats/hd-updates.md`, "The two sources after patching"; `docs/formats/hd-psn.md`, "A patched install".
 The chain mounts and `title_of` answers `PSN_UPDATED` (the two selection screens, data06 definition,

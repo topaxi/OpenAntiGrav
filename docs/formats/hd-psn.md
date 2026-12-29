@@ -229,7 +229,8 @@ both and not changed here.
   (`WO_PLASMA_FLASH`, `WO_SHIP_ENGINEFLARE`, `WO_TRAIL_HITSHIP_RED`,
   `WO_LEACHBEAM_ENERGY`, `WO_BLUE_WELDER`); the loader reports each as "will not be
   drawn".
-- **Fury craft variants** (`_c1`/`_n1`): absent, so a craft shows its base livery.
+- **Fury craft variants** (`_c1`/`_n1`): absent from the base download, so a craft shows
+  its base livery. An updated install's `data06` lists them.
 - **Ads**: `LSAD_*` flyer art is `DATA06`'s.
 
 ### The mount order decides more than the roster
@@ -279,10 +280,13 @@ The PSN 02.51 `EBOOT.BIN` is encrypted and was never run.
 
 On an updated install the race box opens Track Select and Ship Select where the base
 download has plain TRACK and TEAM rows (2026-12-29). Every circuit (eight, forward
-and reversed) and every team (twelve) the install ships is open, on pad, keyboard,
-mouse and touch, in single race, time trial, speed lap, zone, split screen (the
-second seat gets its own Ship Select) and a hosted LAN room. A stored circuit or
-team this install lacks falls back to the first one. The hull rows are the ones
+and reversed) and every team (twelve) the install ships is open. Driven on buttons,
+mouse and touch (the keyboard feeds the same button map as on every screen and was
+not driven by itself): single race, time trial, speed lap, zone, split screen (the
+second seat gets its own Ship Select), a hosted LAN room, and the campaign, where a
+cell opens Ship Select and Back returns to Cell Selection. A tournament cell was
+not driven; it takes the same launch path. A stored circuit or team this install
+lacks falls back to the first one. The hull rows are the ones
 `data06` lists, Fury `_c1` and `_n1` craft included; the variant row offered those
 before the screens were wired.
 
