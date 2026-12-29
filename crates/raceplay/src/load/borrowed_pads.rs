@@ -3,6 +3,7 @@
 //! (`docs/formats/track-file.md`, "Pads per race mode").
 
 use oag_assets::Archives;
+use oag_core::math::Vec3;
 use oag_mesh::mesh::rcs::psp2::circuit_pads::{HidePads, PadBar, PadTrigger};
 use oag_mesh::mesh::{self, DrawCall, Model, slots};
 use oag_vex::pads::{PadClass, PadVolume};
@@ -153,42 +154,65 @@ fn borrow(
                 Kind::Speed => mesh::rcs::build_pads,
                 Kind::Weapon => mesh::rcs::build_weapon_pads,
             };
-            // Outside any upload scope: a classed copy reads its mask's texels.
-            let (model, stats) = mesh::texture_offer::without_scope(|| {
-                build(
-                    &donor.entry,
-                    &donor.vex,
-                    &donor.geometry,
-                    // Only the pads' own pictures and lightmaps: the build would otherwise
-                    // decode every texture of the donor circuit.
-                    &mut |path: &str| {
-                        let lower = path.to_ascii_lowercase();
-                        let wanted = !lower.ends_with(".gtf")
-                            || ["speedup", "weaponup", "/lmaps/"]
-                                .iter()
-                                .any(|part| lower.contains(part));
-                        wanted
-                            .then(|| crate::stages::reader(archives)(path))
-                            .flatten()
-                    },
-                    store,
-                )
-            })
+            let (model, stats) = build(
+                &donor.entry,
+                &donor.vex,
+                &donor.geometry,
+                // Only the pads' own pictures and lightmaps: the build would otherwise
+                // decode every texture of the donor circuit.
+                &mut |path: &str| {
+                    let lower = path.to_ascii_lowercase();
+                    let wanted = !lower.ends_with(".gtf")
+                        || ["speedup", "weaponup", "/lmaps/"]
+                            .iter()
+                            .any(|part| lower.contains(part));
+                    wanted
+                        .then(|| crate::stages::reader(archives)(path))
+                        .flatten()
+                },
+                store,
+            )
             .map_err(|e| format!("{e:#}"))?;
             report.push(format!("host pads: {}: {}", donor.entry, stats.describe()));
             built = model;
             &built
         }
     };
+    let spline = oag_vex::track::from_vex(&donor.vex, &donor.entry)?;
+    let pads: Vec<DonorPad<'_>> = pads
+        .into_iter()
+        .map(|(name, volume)| DonorPad {
+            name,
+            back: faces_back(&spline, &volume),
+            volume,
+        })
+        .collect();
     stamp(template, kind, &pads, volumes)
+}
+
+/// Whether `pad`'s own z axis points against the donor's direction of travel. A track file's
+/// pads point along it, so such a pad (HD's weapon pads, whose lit slopes face the craft coming
+/// on) is turned half round in its copy.
+fn faces_back(spline: &oag_vex::track::AiTrack, pad: &PadVolume) -> bool {
+    let at = Vec3::new(pad.to_world[12], pad.to_world[13], pad.to_world[14]);
+    let along = Vec3::new(pad.to_world[8], pad.to_world[9], pad.to_world[10]);
+    oag_gameplay::grid_walk::locate(spline, at, oag_gameplay::grid_walk::RECORD_SCALE)
+        .is_some_and(|here| here.tangent.dot(along) < 0.0)
+}
+
+/// A donor pad and whether its copy is turned half round ([`faces_back`]).
+struct DonorPad<'a> {
+    name: &'a str,
+    volume: PadVolume,
+    back: bool,
 }
 
 /// The donor pad a volume of `class` takes: the first one whose name says so (never an
 /// elimination twin), else the first offensive one, else the first.
-fn donor_pad(pads: &[(&str, PadVolume)], class: PadClass) -> usize {
+fn donor_pad(pads: &[DonorPad<'_>], class: PadClass) -> usize {
     let named = |word: &str| {
-        pads.iter().position(|(name, _)| {
-            let name = name.to_ascii_lowercase();
+        pads.iter().position(|pad| {
+            let name = pad.name.to_ascii_lowercase();
             name.contains(word) && !name.contains("elim")
         })
     };
@@ -231,7 +255,8 @@ fn bar_of(template: &Model, entry: u32) -> Option<&PadBar> {
 }
 
 /// The draws of `template` that are the donor pad `(name, pad)`'s.
-fn cut<'a>(template: &'a Model, (name, pad): (&str, &PadVolume)) -> Result<Cut<'a>, String> {
+fn cut<'a>(template: &'a Model, donor: &DonorPad<'_>) -> Result<Cut<'a>, String> {
+    let (name, pad) = (donor.name, &donor.volume);
     let theirs = |draw: &DrawCall| {
         let indices = indices_of(template, draw);
         if indices.is_empty() {
@@ -260,7 +285,13 @@ fn cut<'a>(template: &'a Model, (name, pad): (&str, &PadVolume)) -> Result<Cut<'
     if draws.is_empty() {
         return Err(format!("no geometry of its own stands on pad {name}"));
     }
-    let local = inverse(&pad.to_world).ok_or("its pad's frame does not invert")?;
+    let mut local = inverse(&pad.to_world).ok_or("its pad's frame does not invert")?;
+    if donor.back {
+        for column in local.as_chunks_mut::<4>().0 {
+            column[0] = -column[0];
+            column[2] = -column[2];
+        }
+    }
     let (rise_x, rise_z, floor) = level(draws.iter().flat_map(|(_, d)| {
         indices_of(template, d)
             .iter()
@@ -280,13 +311,12 @@ fn cut<'a>(template: &'a Model, (name, pad): (&str, &PadVolume)) -> Result<Cut<'
 fn stamp(
     template: &Model,
     kind: Kind,
-    pads: &[(&str, PadVolume)],
+    pads: &[DonorPad<'_>],
     volumes: &[PadVolume],
 ) -> Result<Model, String> {
     let mut cuts = Vec::new();
     for volume in volumes {
-        let (name, pad) = &pads[donor_pad(pads, volume.set.class)];
-        cuts.push(cut(template, (name, pad))?);
+        cuts.push(cut(template, &pads[donor_pad(pads, volume.set.class)])?);
     }
     // A weapon pad's bars are recoloured pad by pad, so each copy takes entries of its own,
     // the bars' consecutive; a speed pad's copies share the donor's.
@@ -412,9 +442,6 @@ fn stamp(
         }
     }
     keep_drawn_textures(&mut model);
-    if kind == Kind::Weapon && !model.node_vertex_ranges.is_empty() {
-        light_whole_face(&mut model, volumes);
-    }
     model.mesh_count = volumes.len();
     let whole = bounds_of(&model.vertices);
     model.centre = whole.centre;
@@ -449,68 +476,6 @@ fn keep_drawn_textures(model: &mut Model) {
             }
         }
     }
-}
-
-/// How much of the glow colour the whole face of an HD classed pad takes, on top of the light
-/// bars its `_ne` mask lights: chosen so that the pad reads as its class's colour.
-const FACE_GLOW: u8 = 55;
-
-/// HD tints nothing but the thin light bars its mask marks, so a classed copy gets a mask of its
-/// own with a floor under the alpha: the whole face takes the class's cycle and goes dim with it.
-fn light_whole_face(model: &mut Model, volumes: &[PadVolume]) {
-    let each = model.draws.len() / volumes.len().max(1);
-    let mut lit: Vec<(usize, usize)> = Vec::new();
-    for (place, volume) in volumes.iter().enumerate() {
-        if volume.set.class == PadClass::Other {
-            continue;
-        }
-        for draw in place * each..(place + 1) * each {
-            let Some(slot) = model.draws.get(draw).and_then(|d| d.texture) else {
-                continue;
-            };
-            let known = lit.iter().find(|(from, _)| *from == slot);
-            let to = match known {
-                Some(&(_, to)) => Some(to),
-                None => add_lit_slot(model, slot).inspect(|&to| lit.push((slot, to))),
-            };
-            if let Some(to) = to {
-                model.draws[draw].texture = Some(to);
-            }
-        }
-    }
-}
-
-/// A copy of texture slot `slot` whose mask lights the whole face, and its index.
-fn add_lit_slot(model: &mut Model, slot: usize) -> Option<usize> {
-    let mask = model.pad_masks.get(slot)?.clone()?;
-    let mut texels = mask.to_rgba()?.into_owned();
-    for texel in texels.as_chunks_mut::<4>().0 {
-        texel[3] = texel[3].max(FACE_GLOW);
-    }
-    let lit = mesh::ModelTexture::rgba8(
-        format!("{} (whole face)", mask.label),
-        mask.width,
-        mask.height,
-        texels,
-        None,
-    );
-    let to = model.textures.len();
-    for slots in [
-        &mut model.textures,
-        &mut model.lightmaps,
-        &mut model.wave_maps,
-        &mut model.fifth_maps,
-        &mut model.sixth_maps,
-    ] {
-        if !slots.is_empty() {
-            slots.resize(to, None);
-            let same = slots.get(slot).cloned().flatten();
-            slots.push(same);
-        }
-    }
-    model.pad_masks.resize(to, None);
-    model.pad_masks.push(Some(std::sync::Arc::new(lit)));
-    Some(to)
 }
 
 /// How the donor's pad lies in its own frame: the slope along x and z of the road it was cooked
@@ -615,17 +580,16 @@ mod tests {
 
     #[test]
     fn each_class_takes_the_donor_pad_named_for_it() {
-        let pad = |name: &'static str| {
-            (
-                name,
-                PadVolume {
-                    to_world: [0.0; 16],
-                    min: [0.0; 3],
-                    max: [0.0; 3],
-                    set: Default::default(),
-                    disabled: Default::default(),
-                },
-            )
+        let pad = |name: &'static str| DonorPad {
+            name,
+            back: false,
+            volume: PadVolume {
+                to_world: [0.0; 16],
+                min: [0.0; 3],
+                max: [0.0; 3],
+                set: Default::default(),
+                disabled: Default::default(),
+            },
         };
         let pads = [
             pad("elim_weapon_pad_defensive_1"),

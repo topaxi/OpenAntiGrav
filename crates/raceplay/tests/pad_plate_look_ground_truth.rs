@@ -97,24 +97,36 @@ fn load(source: &std::path::Path, track: &oag_trackfile::Track) -> race::Loaded 
     .expect("loading the race")
 }
 
-/// HD lights only its pads' thin bars, so a classed copy's mask lights the whole face, which
-/// takes the class's cycle and dims with it; an unclassed copy keeps the disc's mask.
-fn check_hd_face_is_lit(weapon: &oag_mesh::mesh::Model) {
-    let floor = |draw: usize| {
-        let slot = weapon.draws[draw].texture.expect("a picture");
-        let mask = weapon.pad_masks[slot].as_ref().expect("a mask");
-        let texels = mask.to_rgba().expect("readable texels");
-        texels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|t| t[3])
-            .min()
-            .expect("texels")
-    };
-    assert_eq!(weapon.draws.len(), 3);
-    assert!(floor(0) > 0 && floor(1) > 0, "{} {}", floor(0), floor(1));
-    assert_eq!(floor(2), 0, "the unclassed copy keeps the disc's mask");
+/// HD's weapon pad is raised blocks lit on one side. Its copies show that side to the craft
+/// coming on, which drives along each volume's z: the donor authors the pad the other way.
+fn check_hd_lights_face_the_craft(weapon: &oag_mesh::mesh::Model, volumes: &[PadVolume]) {
+    let each = weapon.draws.len() / volumes.len();
+    for (place, volume) in volumes.iter().enumerate() {
+        let mut along = 0.0;
+        for draw in &weapon.draws[place * each..(place + 1) * each] {
+            let slot = draw.texture.expect("a picture");
+            let mask = weapon.pad_masks[slot].as_ref().expect("a mask");
+            let texels = mask.to_rgba().expect("readable texels");
+            let indices = &weapon.indices[draw.range.start as usize..draw.range.end as usize];
+            for triangle in indices.as_chunks::<3>().0 {
+                let corners = [0, 1, 2].map(|k| &weapon.vertices[triangle[k] as usize]);
+                let [u, v] = [0, 1].map(|axis| {
+                    (corners.iter().map(|c| c.texcoord[axis]).sum::<f32>() / 3.0).rem_euclid(1.0)
+                });
+                let x = (u * mask.width as f32) as usize;
+                let y = (v * mask.height as f32) as usize;
+                if texels[(y * mask.width as usize + x) * 4 + 3] <= 100 {
+                    continue;
+                }
+                for corner in corners {
+                    along += (0..3)
+                        .map(|k| corner.normal[k] * volume.to_world[8 + k])
+                        .sum::<f32>();
+                }
+            }
+        }
+        assert!(along < 0.0, "pad {place}'s lit faces look away: {along}");
+    }
 }
 
 /// A host that cannot read its donor's pad art keeps the author's plates.
@@ -173,7 +185,7 @@ fn check_borrowed_pads(source: &std::path::Path) {
             );
         }
         if weapon.node_vertex_ranges.len() == classes.len() {
-            check_hd_face_is_lit(weapon);
+            check_hd_lights_face_the_craft(weapon, &track.weapon_pads);
         }
         // The same pad on each of the three volumes.
         assert_eq!(weapon.indices.len() % classes.len(), 0, "{report}");
