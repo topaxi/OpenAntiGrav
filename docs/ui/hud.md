@@ -1682,8 +1682,13 @@ Lines that show for a few seconds can still cross a resting widget, and no rule 
 the track name and the song ticker cross the times or the speed bar once the bottom groups are
 pulled in, and in HD's and Omega's Zone mode the song ticker comes down onto the ladder's title
 when HUD HEIGHT is near 70 (it is top-anchored; the ladder spans the whole height and stays).
-On HD the lap-line time gap box hangs on the left group, so it moves towards the weapon box: it
-reaches it from about 94 in width and covers the held weapon's icon near the lowest value.
+On HD the lap-line time gap box (up 3.5 s after a crossing) hangs on the left group, so it moves
+towards the weapon box: it reaches it from about 94 in width and covers the held weapon's icon
+near the lowest value.
+
+**Open, HD only:** while a weapon is held HD prints its `DAMAGE` and `Absorb` pills, and the
+`LAP` and `POS` captions slide onto them. At 16:9 they are clear at 76 and wider, touch at 74 and
+cover the two figures from 72 down; 4:3 behaves alike. HUD WIDTH's lowest value is still 68.
 
 The console targets offer neither row.
 
