@@ -1991,11 +1991,13 @@ one view draws the mirror and the other does not, and those were captured before
 - **Split screen** (Fort Gale): the seats disagree in 633 of 7518 frames. 17 captures, 0
   differing pixels; an always-skip build changes 5 of them, so the drawing seat really shows water.
 - **3D** (`16_Track`, Blue Ridge, `06_Track`, Vineta K, Reservoir): the eyes disagree in 21, 6, 2
-  and 261 frames of the first four, and in some of Reservoir's (whose log also holds its big
-  screen's view); Fort Gale never does. 0 differing pixels in either eye. An always-skip build
-  changes none of the captured 3D poses either: the eyes are so close that they disagree only at
-  the margin, where no water pixel lands. No pose was found where one eye visibly shows water and
-  the other does not.
+  and 261 frames of the first four; Reservoir has 6 such two-view frames (its frames with a third
+  view are not counted, since which view is which was not logged). Fort Gale never does. 0
+  differing pixels in either eye. The 3D captures can see a missing mirror: 11 Moa Therma and Fort
+  Gale poses that differ against an always-skip build in mono differ in 3D too. That build changes
+  none of the poses where the eyes disagree, so there the difference in the decision is at the
+  margin, with no water pixel in the drawing eye. No pose was found where the eyes decide
+  differently and one of them visibly shows water.
 
 ### Enhanced: the waterfalls
 
