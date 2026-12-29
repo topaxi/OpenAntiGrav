@@ -41,6 +41,7 @@ mod bands;
 #[path = "../../../n3ds/app/src/camera.rs"]
 #[allow(dead_code)] // the eye law and the 3DS's screen
 mod camera;
+mod cards;
 mod cockpit_static;
 #[path = "../../circuit/src/compact.rs"]
 #[allow(dead_code)]
@@ -604,6 +605,8 @@ struct Picture {
     disc: disc::Circuit,
     /// The start gantry of the circuit from the ISO, where it authors one.
     gantry: Option<gantry::Gantry>,
+    /// Its advert cards.
+    cards: cards::Cards,
     sky: Option<scene::Scene>,
     weapons: weapons::Models,
     shadow_shape: HullShape,
@@ -718,17 +721,17 @@ impl Picture {
         let teams: Vec<String> = names.iter().map(|&team| team.clone()).collect();
         // Only a `disc` run draws it in the first race, and a console has no room to hold it
         // beside the card's circuit for nothing.
-        let mut gantry = None;
+        let (mut gantry, mut cards) = (None, cards::Cards::default());
         let disc = if quick().2 {
             let before = (now(), free());
             let loaded = gantry::circuit(&game_path(), n3ds_drive::field::TRACK, |line| {
                 report.say(line);
             });
-            let (disc, found) = match loaded {
+            let (disc, found, adverts) = match loaded {
                 Ok(loaded) => loaded,
                 Err(error) => report.stop(&error),
             };
-            gantry = found;
+            (gantry, cards) = (found, adverts);
             report.say(format!(
                 "disc circuit: {} batches, {} vertices, {} ms, {} B",
                 disc.batches(),
@@ -743,6 +746,7 @@ impl Picture {
         Self {
             disc,
             gantry,
+            cards,
             sky,
             weapons,
             shadow_shape: HullShape::default(),
@@ -790,6 +794,7 @@ impl Picture {
     fn release_card(&mut self) {
         self.circuit = None;
         self.gantry = None;
+        self.cards = Default::default();
         self.sky = None;
         self.hulls = Vec::new();
         self.far_hulls = Vec::new();
@@ -798,6 +803,27 @@ impl Picture {
         self.disc_wrecks = Vec::new();
         self.files = Vec::new();
         self.weapon_files = Vec::new();
+    }
+
+    /// Paints the billboard cards `seen` by the camera: the gantry's, and at most one
+    /// advert's. Kept out of [`Self::draw`], whose place in the instruction cache is searched
+    /// for by its size (`race/places.txt`).
+    #[inline(never)]
+    fn paint_cards(
+        &mut self,
+        screen: &mut gu::Gpu,
+        race: &oag_raceplay::Race,
+        (view, tan, in_sight): (&Mat4, (f32, f32), u64),
+    ) {
+        let carded = self.disc.cards_in_sight(view, tan, in_sight);
+        // The gantry's card is the circuit's first, where it has one.
+        if let Some(gantry) = &mut self.gantry {
+            gantry.paint(screen, race, carded & 1 != 0);
+        }
+        let seconds = n3ds_drive::gantry::scenery_seconds(race.core.sim.world.tick);
+        if let Some(bit) = self.cards.paint(screen, seconds, carded) {
+            self.disc.card_painted(bit);
+        }
     }
 
     /// Draws one frame; returns its weight and the craft in view.
@@ -835,14 +861,10 @@ impl Picture {
         let mut weight = scene::Weight::default();
         let mut craft = 0;
         screen.camera(projection.y_axis.y);
-        let carded = from_disc
-            && self.gantry.is_some()
-            && self
-                .disc
-                .card_in_sight(&view, (tan_y * ASPECT, tan_y), in_sight);
         screen.begin_frame_with(SKY, projection, view, |screen| {
-            if from_disc && let Some(gantry) = &mut self.gantry {
-                gantry.paint(screen, &session.field.race, carded);
+            if from_disc {
+                let seen = (&view, (tan_y * ASPECT, tan_y), in_sight);
+                self.paint_cards(screen, &session.field.race, seen);
             }
         });
         spent[0] += lap_of(&mut from);
@@ -1712,6 +1734,7 @@ fn race(
     if let Some(gantry) = &picture.gantry {
         report.say(format!("start gantry painted {} times", gantry.paints));
     }
+    report.say(format!("advert cards painted {} times", picture.cards.paints));
     report.say(format!("lowest free in the race: {} B", lowest_free()));
     let (fullest, size, refused) = gu::list_use();
     report.say(format!(
@@ -1825,7 +1848,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     let loaded = now();
     loaded_step(&mut report, "race data loaded");
     let circuit = gantry::circuit(&found, n3ds_drive::field::TRACK, |line| report.say(line));
-    (picture.disc, picture.gantry) = match circuit {
+    (picture.disc, picture.gantry, picture.cards) = match circuit {
         Ok(loaded) => loaded,
         Err(error) => report.stop(&error),
     };
