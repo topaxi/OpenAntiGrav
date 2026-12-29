@@ -671,6 +671,51 @@ fn a_race_paused_under_the_menus_survives_a_watch_from_replays() {
     );
 }
 
+/// A watched race is drawn by the settings of the player who watches it: WATER `enhanced` is on
+/// the recording of Fort Gale as it was on the race (`Session::take_drawing_settings`).
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and a GPU"]
+fn a_watched_race_is_drawn_with_the_players_water() {
+    const WATER: &str = "enhanced water";
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let profile = Profile::new("watched-water");
+    let config = profile.dir.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a config directory");
+    std::fs::write(
+        config.join("settings.toml"),
+        "[render_profiles.\"Wipeout Pulse (PSP)\"]\nwater = \"enhanced\"\n",
+    )
+    .expect("settings");
+    let mods = profile.dir.join("no-mods");
+    let env = [
+        ("OAG_MODS", mods.to_str().expect("a path")),
+        ("RUST_LOG", "warn,oag=debug"),
+    ];
+    let args = [
+        "--seed",
+        "7",
+        "--track",
+        "Data\\Environments\\14_Track\\track.vex",
+    ];
+    let race = format!("{TO_THE_RACE} ticks 280; hold cross 600; quit");
+    let (status, _) = profile.drive_with(&image, &race, &args, &env);
+    assert!(status.success());
+    assert_eq!(profile.replays().len(), 1);
+    assert!(profile.log().contains(WATER), "the race itself has it");
+    let watch = format!(
+        "{TO_THE_LIST} ticks 30; select watch_replay; press cross; \
+         until replay=playing within 4000; until stage=race within 4000; ticks 40; quit"
+    );
+    let (status, _) = profile.drive_with(&image, &watch, &args[..2], &env);
+    assert!(status.success());
+    assert!(
+        profile.log().contains(WATER),
+        "the watched race draws the original water"
+    );
+}
+
 /// A race a `--race` run builds records nothing unless it asks (decision 1).
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd and a GPU"]

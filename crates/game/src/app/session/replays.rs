@@ -600,19 +600,9 @@ impl Session {
         let (source, dlc) = (home.source.clone(), home.dlc.clone());
         let mut options = oag_raceplay::Options::for_replay(&replay.header, &source)
             .map_err(|e| format!("{e:#}"))?;
-        options.language = self.settings.language.clone();
-        options.hud_style = self.settings.display.hud_style_choice();
-        options.boost_zoom = self
-            .settings
-            .graphics
-            .boost_zoom
-            .then(oag_source::title::borrowed_zoom_ring);
-        options.wingtip_contrails = crate::launcher::wingtip_contrails_from(
-            self.settings.graphics.wingtip_contrails,
-            &self.titles,
-        );
-        options.own_shield = self.settings.graphics.own_shield;
-        options.quake_fx = self.settings.graphics.quake_fx;
+        self.take_drawing_settings(&mut options);
+        // How a circuit's screens open their movie is this program's, not the recording's.
+        options.screen_video = home.screen_video.clone();
         // The packs this machine has mounted, as the race box mounts them: the header's
         // `opponent_teams` may name a team only a pack ships, and a rebuild without the pack
         // fields another hull there. Whether the packs are the recording's is the tick-zero
