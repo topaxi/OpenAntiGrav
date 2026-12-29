@@ -238,12 +238,12 @@ impl Screens {
             .iter()
             .map(|(_, card)| (card.placed.y, &card.texture))
             .collect();
-        match pages {
-            Some(pages) if !pages.set_cards(&cards) => {
-                vec!["out of memory for the campaign's art".to_string()]
-            }
-            _ => Vec::new(),
+        if let Some(pages) = pages
+            && !pages.set_cards(&cards)
+        {
+            return vec!["out of memory for the campaign's art".to_string()];
         }
+        Vec::new()
     }
 
     /// Takes the campaign's new art, or reads the selected team's ship when the selection has
