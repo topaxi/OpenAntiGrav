@@ -191,6 +191,41 @@ screen alone; a higher `LIFT` would have moved the shadow. Two is **chosen, not 
 angle it covers the largest of those heights. The pass draws before the hulls, so it cannot put a shadow on a craft.
 `shadow_hull_depth.rs` counts the pixels.
 
+Measured again 2026-12-29 over every forward circuit of the three discs, as the height of each drawn near-level
+triangle's centre over the collision floor within 1 unit above and 2 below it (so no height over 2 can appear, and the
+worst place saturates there): the 95th percentile is 0.15 to 0.26 on Pure's circuits except Sebenco Climb at 0.92
+(99th 1.63), and 0.03 to 0.48 on Pulse's (PSP and PS2). The pull was not changed: the shadows missing at Vineta K
+were never uploaded ("Room for a full field's hulls").
+
+### Room for a full field's hulls
+
+A full field's shadows on Pure, Pulse PSP and Pulse PS2 were partly missing on the desktop: the last slots' hulls
+were never uploaded. The draw buffer held 1,968 hull vertices, a figure from before `HullShape::lay_on` split every
+triangle in four, and `Batch::refill` truncated without a word. The polygons were dropped, not buried: at Pure's
+Vineta K, 380 ticks of the autopilot, the eight hulls gather 2,520 vertices, so slot 5 was cut and slots 6 and 7 were
+absent.
+
+Measured 2026-12-29 on a full field over every forward circuit, 3,000 ticks of the autopilot, gathered every 20:
+
+| Title | Peak hull vertices | Over 1,968 |
+| --- | --- | --- |
+| Pure (8 circuits) | 2,808 to 3,048 | nearly every tick |
+| Pulse PS2 (16 circuits) | 2,064 to 2,280 | many ticks |
+| Pulse PSP (12 circuits) | 1,824 to 2,076 | a few ticks |
+
+The buffer is now `MAX_QUADS * MAX_LAID_VERTICES`, 9,216 vertices: room for every craft at
+`oag_mesh::craft_shadow::MAX_CAST_TRIANGLES` (96) cast triangles, four each once laid. The most measured on a drawn
+craft hull, over 4,000 light directions, is 74 triangles on Pure, 62 on Pulse PS2 and 42 on Pulse PSP, in up to 7
+rings (downloadable craft not measured); the margin above 74 is **chosen, not measured**. An overflow now warns once.
+`a_full_field_s_laid_hull_shadows_all_fit_the_draw_buffer` (`shadow_ground_truth.rs`) holds Pure's Vineta K and
+Pulse PS2's 09_Track to it. The fault is in v0.5.0, which has the split and the old room.
+
+2048 and Omega: **checked, differs**. The loader finds no occluder hull for any of the 8 slots on 2048 (nor on HD),
+so their `original` is the coverage map and never fills this buffer; Omega's `original` is `Unbuilt` and was not
+rendered. The 2048 and HD stills at tick 380 are identical before and after. The 3DS port keeps its own caps (7,296
+indices and 1,872 points over 16 rings); the fields measured here peak at 254 cast triangles, under both by
+arithmetic, not run.
+
 ### The occluder payload closes at `0x50 + 32n + 16m`
 
 `n` is a `u16` at `+0x00`, `m` a `u16` at `+0x02`, and that expression equals
