@@ -219,20 +219,17 @@ impl Playing {
         self.keep(mixer);
     }
 
+    /// The voices the handle has keyed that may still be sounding.
+    pub(super) fn ids(&self) -> impl Iterator<Item = VoiceId> {
+        self.voices.iter().map(|voice| voice.id)
+    }
+
     /// Ends the handle without its release: every voice it keyed stops,
     /// sounding or not yet. For leaving a race.
     pub fn stop(mut self, mixer: &mut Mixer) {
         self.retire(mixer);
         for voice in self.voices {
             mixer.stop(voice.id);
-        }
-    }
-
-    /// Freezes the handle's voices for a pause; the mixer's release of its held voices lets
-    /// them run on.
-    pub(super) fn hold(&self, mixer: &mut Mixer) {
-        for voice in &self.voices {
-            mixer.hold(voice.id);
         }
     }
 
@@ -375,6 +372,19 @@ pub struct Held {
 pub(super) const TICK_SECONDS: f64 = 1.0 / super::super::TICK_HZ as f64;
 
 impl Held {
+    /// Nothing held but an Autopilot's handle a pause kept.
+    pub(super) fn with_autopilot(autopilot: Option<Playing>) -> Self {
+        Self {
+            autopilot,
+            ..Self::default()
+        }
+    }
+
+    /// Hands the Autopilot's handle to a pause, open as it is.
+    pub(super) fn take_autopilot(&mut self) -> Option<Playing> {
+        self.autopilot.take()
+    }
+
     /// The player's `~SHIELD`: opened when the shield comes up and released when it
     /// drops. HD plays it on the craft's emitter (`Craft_ActivateShield`); this
     /// port plays the player's dry, the other crafts' on theirs
@@ -546,20 +556,6 @@ impl Held {
         } else {
             Play::once(sound, bus)
         });
-    }
-
-    /// Takes the `~AUTOPILOT` handle out, held, so that ending the race's other sounds leaves
-    /// it to the resume.
-    pub(super) fn hold_autopilot(&mut self, mixer: &mut Mixer) -> Option<Playing> {
-        if let Some(playing) = &self.autopilot {
-            playing.hold(mixer);
-        }
-        self.autopilot.take()
-    }
-
-    /// Gives back what [`Self::hold_autopilot`] took.
-    pub(super) fn restore_autopilot(&mut self, playing: Option<Playing>) {
-        self.autopilot = playing;
     }
 
     /// Releases every open handle, on leaving the race.

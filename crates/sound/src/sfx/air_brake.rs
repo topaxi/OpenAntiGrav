@@ -52,14 +52,15 @@ impl Handles {
         }
     }
 
-    /// Freezes every open handle's voices for a pause.
-    pub(super) fn hold(&self, mixer: &mut Mixer) {
-        for handle in self.0.iter().flatten().flatten() {
-            match handle {
-                Handle::List(playing) => playing.hold(mixer),
-                Handle::Loop(ids) => ids.iter().for_each(|&id| mixer.hold(id)),
-            }
-        }
+    /// Every open handle's voices.
+    pub(super) fn ids(&self) -> impl Iterator<Item = VoiceId> {
+        self.0.iter().flatten().flatten().flat_map(|handle| {
+            let (list, held): (Vec<VoiceId>, &[VoiceId]) = match handle {
+                Handle::List(playing) => (playing.ids().collect(), &[]),
+                Handle::Loop(ids) => (Vec::new(), ids),
+            };
+            list.into_iter().chain(held.iter().copied())
+        })
     }
 
     /// Ends every handle without its last sound, on leaving the race.
