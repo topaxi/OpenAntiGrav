@@ -748,10 +748,9 @@ fn shift_rule_y(draw: &Draw, dy: f32) -> Draw {
     }
 }
 
-/// Emits the screen's authored rules and extends them at `layout.pitch` when
-/// `shown` rows reach past the last authored rule.
+/// Emits the screen's authored rules down to the one under the last of `shown` rows, and
+/// extends them at `layout.pitch` when the rows reach past the last authored rule.
 fn push_settings_rules(layout: &super::frame::settings::Layout, shown: usize, out: &mut Vec<Draw>) {
-    out.extend(layout.rules.iter().cloned());
     let Some(first_y) = layout.rules.iter().filter_map(rule_y).reduce(f32::min) else {
         return;
     };
@@ -764,6 +763,8 @@ fn push_settings_rules(layout: &super::frame::settings::Layout, shown: usize, ou
         .filter(|d| rule_y(d).is_some_and(|y| (y - first_y).abs() < 0.5))
         .collect();
     let needed_end = first_y + shown as f32 * layout.pitch;
+    let under_rows = |rule: &&Draw| rule_y(rule).is_none_or(|y| y <= needed_end + 0.5);
+    out.extend(layout.rules.iter().filter(under_rows).cloned());
     let mut y = last_y + layout.pitch;
     while y <= needed_end + 0.5 {
         for draw in &template {
