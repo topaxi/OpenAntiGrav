@@ -49,9 +49,7 @@ impl HidePads {
             }
         }
     }
-}
 
-impl HidePads {
     /// Under [`Self::AllButPads`], drops every other submesh and the texture names of every
     /// material no pad is drawn with, before anything plans or decodes them.
     pub(super) fn strip(self, decoded: &mut psp2::Model) {

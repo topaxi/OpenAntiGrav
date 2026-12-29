@@ -785,9 +785,9 @@ pub struct PadVolumes<'a> {
 ///
 /// The donor is the first circuit the art itself borrows from (a host texture,
 /// then its sky), else the title's default circuit. A donor that authors no pad of
-/// the kind, will not read, or keeps its geometry in a `.rcsmodel` (HD, 2048 and
-/// Omega: the pads are baked in world space there, *checked, applies, not
-/// wired*) leaves the author's plates as they are, picture or not, and `report` says which.
+/// the kind or will not read leaves the author's plates as they are, picture or not, and
+/// `report` says which. HD, 2048 and Omega, whose pads are in the `.rcsmodel`, never come
+/// here: `load/borrowed_pads.rs` lends theirs.
 pub fn host_pads(
     extras: &mut Extras,
     art: Option<&Art>,
@@ -915,8 +915,7 @@ pub fn host_pads(
                 *slot = Some(m);
             }
             Err(e) => report.push(format!(
-                "host {} pads: {donor}: {e:#}; only the track's own {} plates are drawn (a pad is read \
-                 out of a `.vex`'s own geometry; a circuit whose pads are in a `.rcsmodel` is not wired)",
+                "host {} pads: {donor}: {e:#}; only the track's own {} plates are drawn",
                 kind.what, kind.what
             )),
         }

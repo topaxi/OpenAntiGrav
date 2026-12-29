@@ -124,7 +124,7 @@ impl Wanted {
             if plated.iter().all(|&drawn| drawn) {
                 return None;
             }
-            match borrow(&donor, kind, volumes, plated, self.title, archives, report) {
+            match borrow(&donor, kind, volumes, plated, self.title, archives) {
                 Ok(model) => {
                     report.push(format!(
                         "host {} pads: {entry}'s own pad on each of the file's {} volume(s) \
@@ -238,7 +238,7 @@ fn read(
             HidePads::AllButPads,
         )
         .map_err(|e| format!("{e:#}"))?;
-        report.push(format!("host pads: {entry}: {}", built.describe()));
+        log::debug!("host pads: {entry}: {}", built.describe());
         Some(model)
     } else {
         None
@@ -260,7 +260,6 @@ fn borrow(
     plated: &[bool],
     title: &'static oag_title::Title,
     archives: &mut Archives,
-    report: &mut Vec<String>,
 ) -> Result<Model, String> {
     let nodes = vex::nodes(&donor.vex).map_err(|e| format!("{e}"))?;
     let classes = vex::classes_of(&donor.vex).map_err(|e| format!("{e}"))?;
@@ -302,7 +301,7 @@ fn borrow(
                 store,
             )
             .map_err(|e| format!("{e:#}"))?;
-            report.push(format!("host pads: {}: {}", donor.entry, stats.describe()));
+            log::debug!("host pads: {}: {}", donor.entry, stats.describe());
             built = model;
             &built
         }
