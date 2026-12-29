@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::campaign::lock_line::lock_line;
 use crate::campaign::unlock::Lock;
+use crate::ship_select::livery_row::{hull_of, pick_on_skin_row, stored_on_skin_row};
 use crate::settings::{Ai, Race};
 use options::Options;
 use tuning::Tuning;
@@ -171,6 +172,8 @@ impl Offer {
             team: self.teams[0].id.clone(),
             variant: String::new(),
             hull: String::new(),
+            skin: String::new(),
+            worn: String::new(),
             class: self.classes[0].id.clone(),
             weapons: first_id(&self.weapons),
             driver: Ai::default().driver,
@@ -205,12 +208,18 @@ pub struct Pick {
     pub kills: String,
     pub circuit: String,
     pub team: String,
-    /// The hull stem picked on `Team Selection`, held for this run only; empty for the
-    /// ordinary hull. A settings file's `race.variant` is not read here.
+    /// The hull stem picked on `Team Selection`, kept in `race.variant`; empty for the
+    /// ordinary hull.
     pub variant: String,
     /// The stem the race flies: [`Self::variant`] where the team has it open, set by the
     /// host. Empty for the team's ordinary hull.
     pub hull: String,
+    /// The paint picked on `Team Selection` (a `PI_ModelSkin` name), kept in `race.skin`;
+    /// empty for `Classic`.
+    pub skin: String,
+    /// The paint the race flies: [`Self::skin`] where the team has it open, set by the host.
+    /// Empty for `Classic`.
+    pub worn: String,
     pub class: String,
     /// `On` or `Off`.
     pub weapons: String,
@@ -245,6 +254,8 @@ impl Pick {
         } else {
             &race.weapons
         };
+        let stored = stored_on_skin_row(offer.title(), race);
+        let hull = hull_of(offer.title(), stored);
         let circuits = offer.circuits.of(mode_of(&mode));
         let circuit = kept(circuits, &race.track, circuits[0].id.clone());
         Self {
@@ -252,8 +263,10 @@ impl Pick {
             kills: kept(&offer.kills, &race.kill_target, first.kills),
             circuit,
             team: kept(&offer.teams, &race.team, first.team),
-            variant: String::new(),
+            variant: hull.unwrap_or_default().to_string(),
             hull: String::new(),
+            skin: if hull.is_none() { stored } else { "" }.to_string(),
+            worn: String::new(),
             class: kept(&offer.classes, &race.class, first.class),
             weapons: kept(&offer.weapons, weapons, first.weapons),
             driver: ai.driver.clone(),
@@ -261,8 +274,34 @@ impl Pick {
         }
     }
 
+    /// What `Team Selection`'s livery row opens on: the picked hull, else the picked paint.
+    #[must_use]
+    pub fn livery(&self) -> &str {
+        if self.variant.is_empty() {
+            &self.skin
+        } else {
+            &self.variant
+        }
+    }
+
+    /// Puts `value`, what `Team Selection`'s livery row holds, on the pick.
+    pub fn choose_livery(&mut self, title: &oag_title::Title, value: &str) {
+        let hull = hull_of(title, value);
+        self.variant = hull.unwrap_or_default().to_string();
+        self.skin = if hull.is_none() { value } else { "" }.to_string();
+    }
+
     /// Puts the picks into the settings' sections. An empty driver leaves the file's own word.
-    pub fn store(&self, race: &mut Race, ai: &mut Ai) {
+    /// A title with no alternate hulls has no livery row on a port and leaves the file's.
+    pub fn store(&self, title: &oag_title::Title, race: &mut Race, ai: &mut Ai) {
+        if title.race.hull_variants.is_some() {
+            let row = if self.variant.is_empty() {
+                &self.skin
+            } else {
+                &self.variant
+            };
+            pick_on_skin_row(title, race, row);
+        }
         race.mode.clone_from(&self.mode);
         race.class = self.class.to_lowercase();
         race.team.clone_from(&self.team);

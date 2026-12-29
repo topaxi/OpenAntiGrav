@@ -96,7 +96,7 @@ moving-parts = ["oag-physics/moving-parts"]
 # docs/architecture/workspace-layout.md, "The lean race".
 # A port's front menu without what draws it (`src/front.rs`): the offer, the picks and what
 # the settings keep of them. No desktop build turns it on; the tests do.
-front = ["dep:oag-ui"]
+front = ["dep:oag-ui", "ship-select"]
 # Where each craft's shadow falls (`src/craft_shadow.rs`): `view`'s, and a port's that draws
 # with its own renderer. Not the server's (`check-dependency-rules.py`, rule 6).
 craft-shadow = ["dep:oag-mesh"]
