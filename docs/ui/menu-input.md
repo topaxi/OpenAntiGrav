@@ -2,7 +2,7 @@
 
 What the pad does in every front-end screen (menu lists, value rows, ship, team,
 track and class pickers, HD's hex grid, 2048's map, the pause menu and the end of
-a race) beyond a single press of the d-pad. One layer, `oag_input::repeat`,
+a race) beyond a single press of the d-pad. One layer, `oag_core::repeat`,
 runs in `Controls::player_snapshots` for the keyboard slot's pad while a menu
 has the input (`Session::menu_has_the_pad`); no screen has a timer of its own.
 A screen that reads each device apart (split-screen Ship Select, LAN and online:
@@ -46,6 +46,12 @@ Pulse list, and HD's constants need the decompile of `FUN_006770c8`.
   value together), and the stick's direction holds like a d-pad bit, so it repeats the same way. Up is
   `+y`. The thresholds are on the axis after `pad::resolve`'s deadzone and rescale, so a stick
   resting inside the 0.1 deadzone, or drifting short of 0.5, never steps.
+- **The consoles** run the same rule: each port feeds its menus through `MenuNav::feed`, one tick a
+  picture, so the 3DS and the PSP repeat as the desktop does.
+- **The name page** (`oag_ui_screens::tag_entry`) counts its own hold on Up and Down: the first
+  repeat after 10 ticks, then every 2, which is the original widget's
+  ([menu-sounds.md](../ghidra/functions/psp-pulse-usa/menu-sounds.md), confidence 88). That goes for
+  a keyboard too, and the rule above adds no step to it.
 - **Where it is off**: a running race (the stick steers, a direction is a held button), photo mode and
   the replay viewer (their own sticks and repeat, `oag_raceplay::photo`). The pause menu and the
   end-of-race screens have it.
@@ -55,7 +61,7 @@ Pulse list, and HD's constants need the decompile of `FUN_006770c8`.
 
 ## Checks
 
-- `oag_input::repeat::tests`: a held direction presses at once, then near 24 ticks, then every 7;
+- `oag_input::tests::repeat`: a held direction presses at once, then near 24 ticks, then every 7;
   nothing repeats outside a menu or on a keyboard direction; releasing restarts the delay; a stick
   inside the threshold steps nothing, one across it steps once then repeats, a diagonal presses
   one axis, and in between the two thresholds the press holds.

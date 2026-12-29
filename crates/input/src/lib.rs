@@ -20,11 +20,11 @@ pub mod music;
 pub mod pad;
 pub mod probe;
 pub mod prompt;
-pub mod repeat;
 pub mod rumble;
 pub mod touch;
 pub mod view;
 
+use oag_core::repeat::{DeviceNav, MenuNav};
 use oag_gameplay::InputSnapshot;
 use oag_gameplay::input::{Button, Input};
 use winit::keyboard::Key;
@@ -308,14 +308,14 @@ pub struct Controls {
     /// A pad that is not there, for a run with no device (`--drive`, a test): read like a real
     /// one, its triggers raising their buttons in the snapshot as a trigger does.
     injected: view::ViewRaw,
-    /// A menu has the input this tick, so the keyboard slot's pad gets [`repeat::MenuNav`]. See
+    /// A menu has the input this tick, so the keyboard slot's pad gets [`MenuNav`]. See
     /// [`Self::set_menu_nav`].
     menu_nav: bool,
-    nav: repeat::MenuNav,
+    nav: MenuNav,
     /// What each pad holds this tick, `(device, buttons, left stick)`, and the repeat and stick
     /// state each has for [`Self::device_presses`].
     device_pads: Vec<(lobby::Device, u32, (f32, f32))>,
-    device_nav: repeat::DeviceNav<lobby::Device>,
+    device_nav: DeviceNav<lobby::Device>,
 }
 
 /// What a keyboard seat after the first holds.
@@ -361,9 +361,9 @@ impl Controls {
             view: view::ViewReading::default(),
             injected: view::ViewRaw::default(),
             menu_nav: false,
-            nav: repeat::MenuNav::default(),
+            nav: MenuNav::default(),
             device_pads: Vec::new(),
-            device_nav: repeat::DeviceNav::default(),
+            device_nav: DeviceNav::default(),
         }
     }
 
@@ -977,9 +977,7 @@ impl Controls {
             }
             inputs.set(slot, self.merge(slot, keys, pad));
             if slot == keyboard_slot && repeats != 0 {
-                let mut masks = self.buttons[slot].masks();
-                masks[3] |= repeats;
-                self.buttons[slot] = Input::from_masks(masks);
+                self.buttons[slot].press_again(repeats);
             }
         }
         inputs

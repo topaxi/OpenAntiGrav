@@ -156,11 +156,10 @@ fn each_look_stands_its_focused_game_in_front_and_nothing_else() {
         assert!(!layers.is_empty(), "{look:?}");
         for layer in &layers {
             // The route's line slopes from the focused stop back to the next.
-            let slope = matches!(look, Look::Route) && (layer.depth - depth / 2.0).abs() < 1e-5;
-            assert!(
-                slope || (layer.depth - depth).abs() < 1e-5,
-                "{look:?} {layer:?}"
-            );
+            let slopes = matches!(look, Look::Route) && layer.to != layer.depth;
+            assert!(slopes || layer.to == layer.depth, "{look:?} {layer:?}");
+            let front = layer.depth.max(layer.to);
+            assert!((front - depth).abs() < 1e-5, "{look:?} {layer:?}");
         }
         let moved = apart(&mono, &layers, 1.0);
         assert!(moved.iter().any(|&m| m), "{look:?}");
@@ -204,7 +203,7 @@ fn each_look_stands_its_focused_game_in_front_and_nothing_else() {
         // Mid-way both games have part of the depth, between them as much as one.
         ticks(&mut chooser, Some(next(look)), 7);
         let (_, layers) = chooser.draw_layered(&sheet);
-        let mut depths: Vec<f32> = layers.iter().map(|layer| layer.depth).collect();
+        let mut depths: Vec<f32> = layers.iter().map(|l| l.depth.max(l.to)).collect();
         depths.sort_by(f32::total_cmp);
         depths.dedup_by(|a, b| (*a - *b).abs() < 1e-4);
         assert!(depths[0] > 0.0 && depths[0] < depth, "{look:?} {depths:?}");
@@ -231,8 +230,9 @@ fn purple_bar(draw: &Draw) -> bool {
         if rect[3] == 7.0 && color[1] < 0.2 && color[2] > 0.7)
 }
 
-/// The line has a piece at half depth to each neighbour of the focused stop, and it stays one line
-/// in either eye: a piece begins before the last one ends.
+/// The line is level and as near as the focused stop under it, on the screen under the others, and
+/// slopes beside it. It stays one line in either eye: a piece begins before the
+/// last one ends.
 #[test]
 fn the_route_line_follows_its_stops() {
     for (count, presses) in [(2, 0), (5, 0), (5, 1), (5, 2)] {
@@ -242,32 +242,46 @@ fn the_route_line_follows_its_stops() {
         }
         let focus = chooser.focused_card();
         let (mono, layers) = chooser.draw_layered(&sheet);
-        let sloping = layers
+        let slopes: Vec<(f32, f32)> = layers
             .iter()
-            .filter(|layer| (layer.depth - CARD / 2.0).abs() < 1e-5)
-            .count();
-        let neighbours = usize::from(focus > 0) + usize::from(focus + 1 < count);
-        assert_eq!(sloping, neighbours, "{count} at {focus}");
+            .filter(|layer| layer.depth != layer.to)
+            .map(|layer| (layer.depth, layer.to))
+            .collect();
+        assert_eq!(slopes, [(0.0, CARD), (CARD, 0.0)], "{count} at {focus}");
+        let near = |at: usize| {
+            layers
+                .iter()
+                .any(|l| l.range.contains(&at) && l.depth == CARD && l.to == CARD)
+        };
+        let level_near = (0..mono.len()).filter(|&at| purple_bar(&mono[at]) && near(at));
+        assert_eq!(level_near.count(), 2, "both halves under the focused stop");
         for left in [true, false] {
             let mut eye = mono.clone();
             shift(&mut eye, &layers, 1.0, 480.0, left);
-            let bars: Vec<(f32, f32)> = mono
+            let mut bars: Vec<(f32, f32)> = mono
                 .iter()
                 .zip(&eye)
                 .filter(|(draw, _)| purple_bar(draw))
                 .map(|(_, eye)| span(eye))
                 .collect();
+            bars.sort_by(|a, b| a.0.total_cmp(&b.0));
             assert!(bars.len() > count, "{bars:?}");
             // A step's sprite fills what is missing between two bars of one piece, at most 12
-            // units and its rounding.
+            // units, its rounding, and the 2.4 its ends part.
             for pair in bars.windows(2) {
-                assert!(pair[1].0 - pair[0].1 < 12.5, "{count} at {focus}: {bars:?}");
+                assert!(
+                    pair[1].0 - pair[0].1 < 14.95,
+                    "{count} at {focus}: {bars:?}"
+                );
             }
             assert!(
                 bars[0].0 <= 0.0 && bars[bars.len() - 1].1 >= 480.0,
                 "{bars:?}"
             );
-            let joints = bars.windows(2).filter(|pair| pair[1].0 < pair[0].1).count();
+            let joints = bars
+                .windows(2)
+                .filter(|pair| pair[1].0 < pair[0].1 - 1.0)
+                .count();
             assert_eq!(joints, count, "{count} at {focus}: {bars:?}");
         }
     }
