@@ -7,23 +7,42 @@ use oag_raceplay::front::Offer;
 use crate::session::Session;
 
 /// What the lower screen shows of the race that is loaded.
-#[derive(Default)]
 pub(crate) struct Lower {
     /// The text lines that stand there; empty before anything was written.
     pub(crate) lines: Vec<String>,
+    /// Whether this build shows the figures instead of the map.
+    figures: bool,
     /// The race's map, once it was asked for; `Some(None)` where the circuit has no line.
     map: Option<Option<Minimap>>,
 }
 
 impl Lower {
+    pub(crate) fn new(figures: bool) -> Self {
+        Self {
+            lines: Vec::new(),
+            figures,
+            map: None,
+        }
+    }
+
     /// Something else was written there, or another race was loaded.
     pub(crate) fn clear(&mut self) {
         self.lines.clear();
         self.map = None;
     }
 
+    /// Shows a race that was just loaded. Drawing the whole map takes several pictures' time,
+    /// so it is done before the race's clock starts.
+    pub(crate) fn load(&mut self, session: &Session, offer: &Offer) {
+        self.clear();
+        self.map(session, offer);
+    }
+
     /// Brings the map up to the race's tick. False where there is none to show.
     pub(crate) fn map(&mut self, session: &Session, offer: &Offer) -> bool {
+        if self.figures {
+            return false;
+        }
         let map = self.map.get_or_insert_with(|| {
             let circuits = &offer.circuits;
             let named = (circuits.race.iter().chain(&circuits.zone))

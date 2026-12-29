@@ -818,8 +818,7 @@ fn run(
     });
     last = now();
     let mut frame = meter::Frame::default();
-    let mut lower = Lower::default();
-    let figures_below = ROMFS.given("lowertext");
+    let mut lower = Lower::new(ROMFS.given("lowertext"));
     // Pictures of the learning message given to the screen so far.
     let mut said = 0_u32;
     // A test file: every race started flies itself, to reach its result.
@@ -1600,7 +1599,9 @@ fn run(
                 }
                 link.save();
                 println!("\x1b[2J");
-                lower.clear();
+                if let Some(Loaded { session, .. }) = &race {
+                    lower.load(session, &offer);
+                }
                 (last, owed, passed) = (now(), 0.0, tick_seconds);
             }
             last_pick = pick;
@@ -1626,7 +1627,7 @@ fn run(
                 link.line(&line);
             }
             println!("\x1b[2J");
-            lower.clear();
+            lower.load(session, &offer);
             (last, owed, passed) = (now(), 0.0, tick_seconds);
         }
         if fresh && let Some(Loaded { session, world }) = &mut race {
@@ -1977,7 +1978,7 @@ fn run(
             }
             report::keep_ends(&mut report, &mut left_out);
         }
-        let mapped = !figures_below && menu.is_none() && lower.map(session, &offer);
+        let mapped = menu.is_none() && lower.map(session, &offer);
         if frames % 12 == 3 && menu.is_none() && !mapped {
             let state = format!(
                 "slider {slider:.2} eyes {} v {VERSION}",
@@ -2057,7 +2058,7 @@ fn run(
         }
         fly_itself(session);
         println!("\x1b[2J");
-        lower.clear();
+        lower.load(session, &offer);
         (last, owed) = (now(), 0.0);
     }
     let in_pass = pass.is_some();
