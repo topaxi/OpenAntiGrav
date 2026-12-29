@@ -326,10 +326,12 @@ fn the_3d_button_is_read_in_and_switches_3d_anywhere() {
         "boot; ticks 30; mouse 952 150; click; until page=options; select display; \
          press cross; until page=display; select 3D; press cross; until page=stereo; \
          {press}; expect page=stereo; screenshot {unbound}; \
+         press circle; until page=display; press circle; until page=options; ticks 30; \
+         select controls; press cross; until page=controls; \
          select \"3D BUTTON\"; press cross; ticks 5; screenshot {asking}; \
          shortcut down South; shortcut up South; ticks 5; {press}; screenshot {bound}; \
          {press}; screenshot {on}; {press}; screenshot {off}; \
-         press circle; until page=display; press circle; until page=options; \
+         press circle; until page=options; \
          ticks 30; press circle; until page=main; ticks 60; mouse 480 148; click; until page=race; \
          select launch_race; press cross; until screen.id=track-select; ticks 30; press cross; until screen.id=ship-select; ticks 30; press cross; until stage=race within 6000; ticks 300; \
          {press}; ticks 30; screenshot {race}",

@@ -1,4 +1,4 @@
-//! The 3D page's 3D BUTTON row: reading the key, pad button or combination that switches 3D,
+//! The CONTROLS page's 3D BUTTON row: reading the key, pad button or combination that switches 3D,
 //! and switching it (`docs/architecture/menus.md`, "3D BUTTON").
 //!
 //! It works anywhere, in a race as in the menus, and flips `[stereo] mode` alone: the output,

@@ -88,7 +88,7 @@ pub enum Action {
     EditPlayerName,
     /// The OPTIONS page's PLAYER TAG row, on titles that use a tag.
     EditPlayerTag,
-    /// The 3D page's 3D BUTTON row: reads the key, pad button or combination that switches 3D
+    /// The CONTROLS page's 3D BUTTON row: reads the key, pad button or combination that switches 3D
     /// (`crate::app::session::stereo_button` in `oag-game`).
     BindStereoButton,
     /// The pause menu's PHOTO MODE row: resumes the parked race into the one photo mode
