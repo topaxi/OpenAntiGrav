@@ -258,7 +258,7 @@ unsafe fn blend(mix: Mix) {
     }
 }
 
-/// One craft's ribbon, its texture bound: each ring once, and [`trail::TRIANGLES`] over them.
+/// One craft's ribbon, its texture bound: each ring once, and [`trail::STRIP`] over them.
 /// A layer too dark for its largest colour to reach one in 255 adds nothing and is left out.
 ///
 /// # Safety
@@ -296,14 +296,14 @@ unsafe fn add_ribbon(ribbon: &Ribbon, weight: &mut Weight) {
             if !whole || lit == 0 {
                 continue;
             }
-            let indices = trail::LAYER_INDICES;
+            let indices = trail::STRIP_INDICES;
             weight.draws += 1;
             weight.vertices += indices as u32;
             sys::sceGuDrawArray(
-                GuPrimitive::Triangles,
+                GuPrimitive::TriangleStrip,
                 POINT | VertexType::INDEX_16BIT,
                 indices as i32,
-                trail::TRIANGLES.as_ptr().cast(),
+                trail::STRIP.as_ptr().cast(),
                 block.cast_const().cast(),
             );
         }
