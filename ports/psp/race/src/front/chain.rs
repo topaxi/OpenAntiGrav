@@ -23,7 +23,7 @@ use super::team::{Chooser, TeamPages};
 use super::{BODY, Front, ROWS, TITLE};
 use crate::Power;
 use crate::gu;
-use crate::pages::{Band, sheet_bands};
+use crate::pages::{Band, card_band, sheet_bands};
 use crate::records::Keeper;
 
 pub(super) struct ChainPages {
@@ -31,7 +31,9 @@ pub(super) struct ChainPages {
     campaign: Campaign,
     sheet: Vec<Band>,
     placed: Vec<(String, Placed)>,
-    /// The revision of the campaign's sheet `sheet` was made from.
+    /// The bands of the campaign's own sheet, which the row art's follow.
+    base: usize,
+    /// The revision of the campaign's art in `sheet`.
     revision: u32,
     pub(super) card: Keeper,
     /// `Team Selection`, while a picked event waits on its team.
@@ -47,19 +49,31 @@ impl ChainPages {
         self.team.as_ref().map_or(&self.sheet, |team| &team.sheet)
     }
 
-    /// Takes a newer sheet, the art of another row on it. Whether there was one.
-    fn upload(&mut self) -> Result<bool, String> {
-        let (sheet, revision) = self.campaign.sheet();
-        let newer = revision != self.revision;
-        if newer {
-            self.revision = revision;
-            let bands = sheet_bands(sheet)?;
-            // The last picture's list may still read the old bands.
-            gu::idle();
-            self.sheet = bands;
-            self.placed = sheet.entries().to_vec();
+    /// Takes newer row art: its stills alone are uploaded, over any given before. Returns
+    /// their bytes where there was newer art.
+    fn upload(&mut self, gpu: &mut gu::Gpu, lines: &mut Vec<String>) -> Option<usize> {
+        let (cards, revision) = self.campaign.art();
+        if revision == self.revision {
+            return None;
         }
-        Ok(newer)
+        self.revision = revision;
+        // The last picture's list may still read the old bands.
+        gpu.drain();
+        self.sheet.truncate(self.base);
+        let on_sheet = self.campaign.sheet().entries();
+        self.placed = cards
+            .iter()
+            .map(|(src, card)| (src.clone(), card.placed))
+            .chain(on_sheet.to_vec())
+            .collect();
+        for (src, card) in cards {
+            match card_band(card.placed.y, &card.texture) {
+                Some(band) => self.sheet.push(band),
+                None => lines.push(format!("{src}: too large for a texture")),
+            }
+        }
+        gpu.flush();
+        Some(self.sheet[self.base..].iter().map(Band::bytes).sum())
     }
 }
 
@@ -97,14 +111,14 @@ impl Front {
             card.records().store().clone(),
         )
         .and_then(|(campaign, lines)| {
-            let sheet = sheet_bands(campaign.sheet().0)?;
+            let sheet = sheet_bands(campaign.sheet())?;
             Ok((campaign, lines, sheet))
         });
         match opened {
             Ok((campaign, lines, sheet)) => {
                 self.lines.extend(lines);
-                let placed = campaign.sheet().0.entries().to_vec();
-                let revision = campaign.sheet().1;
+                let placed = campaign.sheet().entries().to_vec();
+                let revision = campaign.art().1;
                 self.lines.push(format!(
                     "Pure's campaign read in {} ms; heap grew by {} B",
                     crate::now().wrapping_sub(started) / 1000,
@@ -114,6 +128,7 @@ impl Front {
                 self.chain = Some(Box::new(ChainPages {
                     _chip: gu::Waits,
                     campaign,
+                    base: sheet.len(),
                     sheet,
                     placed,
                     revision,
@@ -183,16 +198,29 @@ impl Front {
         if let Some(chain) = &mut self.chain {
             let lines = chain.campaign.take_report();
             self.lines.extend(lines);
-            match chain.upload() {
-                Ok(false) => {}
-                Ok(true) => self.lines.push(format!(
-                    "a row's art held the menu for {} ms",
+            if chain.campaign.art().1 != chain.revision {
+                self.lines.push(format!(
+                    "a row's art read in {} ms",
                     crate::now().wrapping_sub(started) / 1000
-                )),
-                Err(error) => self.lines.push(error),
+                ));
             }
         }
         None
+    }
+
+    /// Uploads the art of the row the cursor rests on, where it has been read.
+    #[inline(never)]
+    pub(super) fn load_chain_art(&mut self, gpu: &mut gu::Gpu) {
+        let Some(chain) = &mut self.chain else {
+            return;
+        };
+        let started = crate::now();
+        if let Some(bytes) = chain.upload(gpu, &mut self.lines) {
+            self.lines.push(format!(
+                "a row's art uploaded in {} ms, {bytes} B",
+                crate::now().wrapping_sub(started) / 1000
+            ));
+        }
     }
 
     /// Opens `event`'s `Team Selection`; an event whose page does not open is raced with the

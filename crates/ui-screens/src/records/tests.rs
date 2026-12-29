@@ -308,3 +308,48 @@ mod records_table_tests {
         );
     }
 }
+
+/// REPLAYS keeps its first line empty for the note of a replay that cannot be watched. A band
+/// drawn there would cover the note.
+#[test]
+fn an_empty_line_draws_nothing_and_keeps_its_place() {
+    let definition = menu::Definition::parse(
+        r#"
+        toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
+        root = "replays"
+        [[page]]
+        id = "replays"
+        title = "REPLAYS"
+        [[page.entry]]
+        kind = "back"
+        label = "BACK"
+        "#,
+        &oag_ui::language::StringTable::default(),
+    )
+    .expect("parses");
+    let model = menu::Menu::new(definition);
+    let skin = Skin::new(
+        oag_pulse::FRONT_END.menu.unwrap(),
+        oag_display::space::Space::PSP,
+        22.0,
+    );
+    let row = |label: &str, value: &str| (label.to_string(), value.to_string());
+    let full = lines(
+        &model,
+        &skin,
+        None,
+        &[row("PLACE", "1"), row("CIRCUIT", "ALTIMA")],
+    );
+    let held = lines(
+        &model,
+        &skin,
+        None,
+        &[row("", ""), row("CIRCUIT", "ALTIMA")],
+    );
+    assert_eq!(full.len() % 2, 0);
+    assert_eq!(
+        format!("{held:?}"),
+        format!("{:?}", &full[full.len() / 2..]),
+        "the second line alone, where it always stands"
+    );
+}

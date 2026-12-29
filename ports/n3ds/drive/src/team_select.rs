@@ -221,6 +221,8 @@ impl TeamSelect {
         }
         let mut picker = page.picker(rows, selected, livery, &|_| Vec::new());
         picker.set_help_available(screen.layout.help.is_some());
+        // Pure lists nine teams and scrolls the rest (`docs/ui/selection-screens.md`).
+        picker.fit(&screen.layout);
         // Neither console has a music playlist to open.
         picker.hide_playlist_prompt();
         Ok((
@@ -301,6 +303,13 @@ impl TeamSelect {
     pub fn drop_cards(&mut self) {
         self.shown = None;
         self.cards.clear();
+    }
+
+    /// Counts the team under the cursor as shown with nothing, for a port whose disc did not
+    /// open: it asks again when the cursor moves, not on every picture.
+    pub fn give_up(&mut self) {
+        self.drop_cards();
+        self.shown = Some((self.picker.index(), None));
     }
 
     /// Reads the selected team's screen and its stills, and returns the loader's lines. A

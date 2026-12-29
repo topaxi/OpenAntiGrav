@@ -106,6 +106,29 @@ fn the_numbers_are_the_screens_own() {
     assert!((layout.band_offset() + 2.0).abs() < f32::EPSILON);
 }
 
+/// The authored lines under rows a short page has not are left out.
+#[test]
+fn a_page_shorter_than_the_screen_draws_no_lines_below_its_last_row() {
+    let mut frame = frame();
+    let layout = frame.settings.as_mut().expect("the fixture's layout");
+    let line = layout.rules[2].clone();
+    for row in 2..6 {
+        let mut line = line.clone();
+        if let Draw::GradientFill { rect, .. } = &mut line {
+            rect[1] = 33.0 + 23.0 * row as f32;
+        }
+        layout.rules.push(line);
+    }
+    let lowest = draw(&race_menu(), &frame)
+        .iter()
+        .filter_map(|draw| match draw {
+            Draw::GradientFill { rect, .. } => Some(rect[1]),
+            _ => None,
+        })
+        .reduce(f32::max);
+    assert_eq!(lowest, Some(33.0 + 3.0 * 23.0), "the line under START");
+}
+
 #[test]
 fn a_page_in_the_list_draws_rules_columns_and_arrows() {
     let menu = race_menu();

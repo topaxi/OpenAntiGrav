@@ -285,16 +285,22 @@ fn draw_list_rows(
             list.x - 18.0 * sx,
             list.y + shown as f32 * list.pitch + skin.message_gap(),
         ];
-        out.push(message_note(skin, at, row_scale, &message, measure));
+        out.push(message_note(menu, skin, at, row_scale, &message, measure));
     }
 
     out
 }
 
-/// The noted row's message under the rows, at `at`. One too long for the line breaks at the
-/// value column's edge and starts that much higher, so its last line ends where a single one
-/// would and clears the frame's footer.
+/// How much too long a note may be and still be shrunk to one line. **Chosen, not measured.**
+const NOTE_SHRINK: f32 = 1.15;
+
+/// The noted row's message under the rows, at `at`. One a little too long for the line is
+/// shrunk to it. A longer one breaks at the value column's edge and starts that much higher, so
+/// its last line ends where a single one would and clears the frame's footer. On a page with
+/// detail lines ([`Menu::set_lines_below`]) the next of them stands right under it: any length
+/// is shrunk there.
 fn message_note(
+    menu: &Menu,
     skin: &Skin,
     at: [f32; 2],
     row_scale: f32,
@@ -305,16 +311,23 @@ fn message_note(
     let text = format!("! {message}");
     let scale = row_scale * skin.message_scale();
     let width = skin.value_right() - x;
-    let broken = (measure(&text) * scale / width).ceil().max(1.0) - 1.0;
+    // Short of the full width: a face drawn on whole pixels runs up to 7 % wider than `measure`.
+    let over = measure(&text) * scale / (width * 0.92);
+    let one_line = over <= NOTE_SHRINK || menu.lines_below() > 0;
+    let raised = if one_line { 0.0 } else { over.ceil() - 1.0 };
     Draw::Text {
         x,
-        y: y - broken * skin.message_line() * row_scale,
-        scale,
+        y: y - raised * skin.message_line() * row_scale,
+        scale: if one_line {
+            scale / over.max(1.0)
+        } else {
+            scale
+        },
         color: WARNING,
         border: None,
         align: Align::Left,
         text,
-        wrap_width: Some(width),
+        wrap_width: (!one_line).then_some(width),
     }
 }
 
@@ -651,7 +664,7 @@ fn draw_text_rows(
     // a scrolled page puts it under the window rather than off the bottom.
     if let Some(message) = noted {
         let at = [margin_x - 18.0, column(menu, skin, frame).below(skin)];
-        out.push(message_note(skin, at, row_scale, &message, measure));
+        out.push(message_note(menu, skin, at, row_scale, &message, measure));
     }
 
     out
@@ -748,10 +761,9 @@ fn shift_rule_y(draw: &Draw, dy: f32) -> Draw {
     }
 }
 
-/// Emits the screen's authored rules and extends them at `layout.pitch` when
-/// `shown` rows reach past the last authored rule.
+/// Emits the screen's authored rules down to the one under the last of `shown` rows, and
+/// extends them at `layout.pitch` when the rows reach past the last authored rule.
 fn push_settings_rules(layout: &super::frame::settings::Layout, shown: usize, out: &mut Vec<Draw>) {
-    out.extend(layout.rules.iter().cloned());
     let Some(first_y) = layout.rules.iter().filter_map(rule_y).reduce(f32::min) else {
         return;
     };
@@ -764,6 +776,8 @@ fn push_settings_rules(layout: &super::frame::settings::Layout, shown: usize, ou
         .filter(|d| rule_y(d).is_some_and(|y| (y - first_y).abs() < 0.5))
         .collect();
     let needed_end = first_y + shown as f32 * layout.pitch;
+    let under_rows = |rule: &&Draw| rule_y(rule).is_none_or(|y| y <= needed_end + 0.5);
+    out.extend(layout.rules.iter().filter(under_rows).cloned());
     let mut y = last_y + layout.pitch;
     while y <= needed_end + 0.5 {
         for draw in &template {

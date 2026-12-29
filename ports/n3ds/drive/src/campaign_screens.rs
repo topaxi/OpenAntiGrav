@@ -2,6 +2,7 @@
 //! Pure's `SINGLE PLAYER` chain ([`crate::pure_campaign`]), behind one set of calls, so a
 //! port's screens hold either.
 
+use crate::track_select::Card;
 use oag_core::buttons::Input;
 use oag_hud::sprite::Sheet;
 use oag_records::Store;
@@ -123,12 +124,22 @@ impl Campaign {
         }
     }
 
-    /// The textures the screens are drawn from, and a number that moves when they change.
+    /// The textures the screens are drawn from.
     #[must_use]
-    pub fn sheet(&self) -> (&Sheet, u32) {
+    pub fn sheet(&self) -> &Sheet {
         match self {
-            Self::Grids(grids) => (grids.sheet(), 0),
+            Self::Grids(grids) => grids.sheet(),
             Self::Chain { chain, .. } => chain.sheet(),
+        }
+    }
+
+    /// The stills a port lays over [`Self::sheet`], and a number that moves when they are
+    /// others. Pulse's grids have none.
+    #[must_use]
+    pub fn art(&self) -> (&[(String, Card)], u32) {
+        match self {
+            Self::Grids(_) => (&[], 0),
+            Self::Chain { chain, .. } => chain.art(),
         }
     }
 

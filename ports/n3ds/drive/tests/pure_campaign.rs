@@ -6,11 +6,13 @@ use n3ds_drive::field::Field;
 use n3ds_drive::menu::{SUPPORT, cell_choice, flown};
 use n3ds_drive::pure_campaign::{Campaign, Look, Outcome};
 use n3ds_drive::pure_results::Pages;
+use n3ds_drive::pure_reveal::{Between, Reveals};
 use n3ds_drive::records::Records;
 use n3ds_drive::team_select::{Opening, TeamSelect};
 use n3ds_drive::{Button, Input, disc_offer, shell};
 use oag_raceplay::campaign::pure_list;
 use oag_raceplay::front::{Offer, Pick};
+use oag_source::extract;
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_campaign::{Event, free_play_event, is_free_play};
 use oag_tables::race_campaign::Difficulty;
@@ -98,6 +100,7 @@ fn a_tournament_medal_opens_the_next_league_after_the_records_are_read_again() {
     };
     let mut records = Records::default();
     assert_eq!(leagues(&records), ["ALPHA"]);
+    let mut between = Between::new(records.store().clone());
 
     let (mut campaign, _) = Campaign::open(
         source,
@@ -171,6 +174,72 @@ fn a_tournament_medal_opens_the_next_league_after_the_records_are_read_again() {
     again.edit(|held| *held = store);
     let after = leagues(&again);
     assert_eq!(after.len(), 2, "{after:?}");
+
+    // Back on the menu of a converted folder: what the series opened, then nothing.
+    let folder = oag_testdata::scratch::dir("reveal");
+    let data = converted(&image, title, folder.path());
+    let data = data.to_str().expect("a path");
+    let worded = shell::load(data, SUPPORT, title, None, &mut report).expect("the folder");
+    let back = |between: &mut Between| {
+        between
+            .returned(
+                worded.pure_pages.as_ref(),
+                data,
+                title,
+                &worded.strings,
+                again.store().clone(),
+                "VECTOR",
+            )
+            .expect("the reveal reads")
+    };
+    assert!(back(&mut between), "no page after the series");
+    let mut shown = Vec::new();
+    while let Some(pages) = between.pages() {
+        let drawn = format!("{:?}", pages.list(&|src| pages.sheet().get(src)));
+        assert!(drawn.contains(pages.words()), "{}", pages.words());
+        assert!(drawn.contains("Sprite"), "no picture");
+        shown.push(pages.words().to_string());
+        let mut input = Input::new();
+        assert!(!between.press(&mut input, false), "turned with no press");
+        input.inject_press(Button::Cross);
+        between.press(&mut input, false);
+    }
+    assert_eq!(shown, ["Beta League", "Beta Tournament"]);
+    assert!(!back(&mut between), "the pages came back");
+    assert!(
+        !back(&mut Between::new(again.store().clone())),
+        "the pages came back after a restart"
+    );
+}
+
+/// A data folder under `out` of the reads the converter makes for Pure's menu and chain.
+fn converted(
+    image: &std::path::Path,
+    title: &'static oag_title::Title,
+    out: &std::path::Path,
+) -> std::path::PathBuf {
+    let source = image.to_str().expect("a path");
+    oag_assets::record::start(image);
+    let mut report = Vec::new();
+    let worded = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let (mut campaign, _) = Campaign::open(
+        source,
+        title,
+        &worded.layout,
+        &worded.strings,
+        Default::default(),
+    )
+    .expect("the chain");
+    campaign.read_every_art();
+    let recording = oag_assets::record::stop().expect("a recording");
+    let data = out.join("disc");
+    let manifest = extract::Manifest {
+        title: title.name.to_string(),
+        files: extract::write_files(image, &recording, &data).expect("the files"),
+        ..Default::default()
+    };
+    std::fs::write(data.join(extract::MANIFEST), manifest.to_text()).expect("the manifest");
+    data
 }
 
 /// Red if Pure's `Team Selection` stops bringing the rested team's still, its stat bars or
@@ -254,9 +323,90 @@ fn team_selection_shows_the_rested_teams_still_bars_and_description() {
     let with = drawn(&page);
     page.drop_cards();
     let without = drawn(&page);
+    assert!(page.wants_load(), "a dropped team asks again");
+    page.give_up();
+    assert!(!page.wants_load(), "a disc that did not open is asked once");
     assert!(
         with.len() > without.len(),
         "the still and bars add nothing to the page"
+    );
+}
+
+/// Red if a team's name leaves the strip the disc's list stands in (`y` 45 to 207, over the
+/// dashed line and the description), or if the last team cannot be reached.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn team_selection_lists_nine_teams_and_scrolls_to_the_rest() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let offer = Offer::parse(&disc_offer::choices(source, None).expect("choices")).expect("offer");
+    assert!(offer.teams.len() > 9, "{}", offer.teams.len());
+    let (mut page, _) = TeamSelect::open(&Opening {
+        livery: "",
+        hulls_of: &|_| Vec::new(),
+        skins_of: &|_| Vec::new(),
+        source,
+        title,
+        layout: &front.layout,
+        strings: &front.strings,
+        records: &Default::default(),
+        teams: &offer.teams,
+        mode: oag_race::Mode::Tournament,
+        selected: &offer.teams[0].id,
+    })
+    .expect("Team Selection opens on a Pure disc");
+    let rows = front.atlases[0].as_ref().expect("the rows' face");
+    let names = |page: &TeamSelect| {
+        let list = page.draw(
+            &n3ds_drive::campaign::Look {
+                skin: &front.skin,
+                frame: &front.frame,
+                strings: &front.strings,
+            },
+            &|src| page.sheet().get(src),
+            &|text| text.len() as f32 * 8.0,
+            (rows, None, front.pens),
+        );
+        let mut names = Vec::new();
+        for draw in list {
+            if let Draw::Text { text, y, .. } = draw
+                && offer
+                    .teams
+                    .iter()
+                    .any(|team| team.label.eq_ignore_ascii_case(&text))
+                // The header's copy of the selected name stands above the strip.
+                && y >= 40.0
+            {
+                names.push((text, y));
+            }
+        }
+        names
+    };
+    let inside = |names: &[(String, f32)]| {
+        assert_eq!(names.len(), 9, "{names:?}");
+        for (name, y) in names {
+            assert!(*y + 18.0 <= 207.5, "{name} at {y} leaves the strip");
+        }
+    };
+    let first = names(&page);
+    inside(&first);
+    for _ in 0..offer.teams.len() + 2 {
+        let mut input = Input::new();
+        input.inject_press(Button::Down);
+        page.update(&mut input);
+    }
+    let last = names(&page);
+    inside(&last);
+    let bottom = &offer.teams[offer.teams.len() - 1].label;
+    assert!(
+        last.last()
+            .is_some_and(|(name, _)| name.eq_ignore_ascii_case(bottom)),
+        "{last:?}"
     );
 }
 
@@ -330,7 +480,7 @@ fn a_rested_row_shows_its_art_and_description() {
     // Arcade, Vector, the first league's screen.
     press(&mut campaign, skin, Button::Cross);
     press(&mut campaign, skin, Button::Cross);
-    let before = campaign.sheet().1;
+    let before = campaign.art().1;
     for _ in 0..90 {
         campaign.update(&mut Input::new(), skin);
     }
@@ -339,11 +489,14 @@ fn a_rested_row_shows_its_art_and_description() {
         !report.iter().any(|line| line.starts_with("art for")),
         "{report:?}"
     );
-    let (sheet, revision) = campaign.sheet();
+    let (cards, revision) = campaign.art();
     assert_ne!(before, revision, "the league's art is read");
     let pictures = std::cell::Cell::new(0);
     let placed = |src: &str| {
-        let found = sheet.get(src);
+        let found = cards
+            .iter()
+            .find(|(name, _)| name == src)
+            .map(|(_, card)| card.placed);
         pictures.set(pictures.get() + usize::from(found.is_some()));
         found
     };
@@ -352,6 +505,22 @@ fn a_rested_row_shows_its_art_and_description() {
     let line = &campaign.rows()[0].description;
     let word = line.split_whitespace().next().expect("a description");
     assert!(drawn.contains(word), "{word}: {drawn}");
+    let under = campaign.sheet().height;
+    assert!(cards.iter().all(|(_, card)| card.placed.y >= under));
+    // A step to another row draws no old art and uploads nothing.
+    press(&mut campaign, skin, Button::Circle);
+    for _ in 0..90 {
+        campaign.update(&mut Input::new(), skin);
+    }
+    let rested = campaign.art().1;
+    let under_cursor = format!("{:?}", campaign.draw(&look(&front), &|_| None));
+    press(&mut campaign, skin, Button::Down);
+    assert_ne!(
+        under_cursor,
+        format!("{:?}", campaign.draw(&look(&front), &|_| None)),
+        "the cursor stepped"
+    );
+    assert_eq!(campaign.art().1, rested, "a step moves no art");
 }
 
 fn look(front: &shell::Shell) -> Look<'_> {
@@ -525,4 +694,52 @@ fn the_shared_screens_hand_over_a_picked_event() {
         press(&mut screens, Button::Cross),
         n3ds_drive::campaign::Outcome::Race { .. }
     ));
+}
+
+/// Red if a first Alpha gold is not followed by a page naming what it opened.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn a_first_medal_is_followed_by_the_pages_of_what_it_opened() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let pure = front.pure_pages.as_ref().expect("Pure's pages");
+    let before = oag_records::Store::default();
+    let gold = "[[campaign]]\ntitle = \"wipeout pure\"\ncell = \"tournament/alpha/vector\"\n\
+                best_medal = \"gold\"\nbest_points = 3\nlast_medal = \"gold\"\n";
+    let after = oag_records::parse(gold).expect("a records file").0;
+    let open = |before, after| {
+        Reveals::open(
+            pure,
+            source,
+            title,
+            &front.strings,
+            (before, after),
+            "VECTOR",
+        )
+        .expect("the reveal reads")
+    };
+    assert!(open(&after, &after).is_none(), "nothing changed");
+    let mut pages = open(&before, &after).expect("a page");
+    let drawn = |pages: &Reveals| format!("{:?}", pages.list(&|src| pages.sheet().get(src)));
+    let mut seen = Vec::new();
+    loop {
+        assert!(drawn(&pages).contains(pages.words()), "{}", pages.words());
+        assert!(drawn(&pages).contains("Sprite"), "no picture");
+        seen.push(pages.words().to_string());
+        let mut input = Input::new();
+        input.inject_press(Button::Cross);
+        if pages.press(&mut input, false) {
+            break;
+        }
+    }
+    assert!(
+        seen.iter()
+            .any(|words| words.to_lowercase().contains("beta")),
+        "{seen:?}"
+    );
 }

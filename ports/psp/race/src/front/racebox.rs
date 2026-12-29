@@ -262,6 +262,7 @@ impl Front {
     #[inline(never)]
     pub fn load_cards(&mut self, gpu: &mut gu::Gpu) {
         self.load_team_cards(gpu);
+        self.load_chain_art(gpu);
         let Some(RaceBox::Track(track)) = &mut self.racebox else {
             return;
         };
