@@ -5,6 +5,7 @@
 use n3ds_drive::field::Field;
 use n3ds_drive::menu::{SUPPORT, cell_choice, flown};
 use n3ds_drive::pure_campaign::{Campaign, Look, Outcome};
+use n3ds_drive::pure_results::Pages;
 use n3ds_drive::records::Records;
 use n3ds_drive::team_select::{Opening, TeamSelect};
 use n3ds_drive::{Button, Input, disc_offer, shell};
@@ -15,6 +16,7 @@ use oag_tables::pure_campaign::{Event, free_play_event, is_free_play};
 use oag_tables::race_campaign::Difficulty;
 use oag_ui::menu::row_key;
 use oag_ui::roles::Roles;
+use std::rc::Rc;
 
 fn press(campaign: &mut Campaign, skin: &oag_ui::menu::Skin, button: Button) -> Outcome {
     let mut input = Input::new();
@@ -42,6 +44,22 @@ fn finish_first(field: &mut Field) {
     standing.finish_tick = Some(oag_race::COUNTDOWN_TICKS + 1);
     standing.best_lap_ticks = Some(1);
     field.race.core.sim.world.primary_race_mut().finished = true;
+}
+
+/// Confirms through a finished race's pages: whether they end in `Next Race`, and whether a
+/// cup was shown on the way.
+fn flip(mut pages: Pages) -> (bool, bool) {
+    let mut cup = false;
+    for tick in (0..).step_by(200).take(12) {
+        cup |= pages.cup(1_000_000 + tick).is_some();
+        let mut input = Input::new();
+        input.inject_press(Button::Cross);
+        let chosen = pages.press(&mut input, false, 1_000_000 + tick);
+        if chosen.next || chosen.leave || chosen.again {
+            return (chosen.next, cup);
+        }
+    }
+    panic!("the pages never ended");
 }
 
 /// Red if a confirmed event stops being raced as itself, if the finish stops filing the event's
@@ -108,16 +126,40 @@ fn a_tournament_medal_opens_the_next_league_after_the_records_are_read_again() {
     assert!(page.selected().is_some());
 
     let mut choice = cell_choice(&pick, &offer, &event.cell, Difficulty::Medium).expect("a race");
+    let pages = Rc::new(
+        front
+            .pure_pages
+            .as_ref()
+            .expect("Pure's pages")
+            .read(source, title, &front.strings)
+            .expect("the pages read"),
+    );
     let mut text = None;
+    let (mut offered, mut medals) = (Vec::new(), Vec::new());
     loop {
         let mut field = Field::load(source, &choice).expect("loads");
         field.tick(Default::default());
         finish_first(&mut field);
         field.tick(Default::default());
         text = records.file(&mut field).or(text);
+        let shown = Pages::of(&field, pages.clone(), &front.strings);
+        let (next_race, medal) = flip(shown);
+        offered.push(next_race);
+        medals.push(medal);
         let Some(next) = field.next_leg() else { break };
         choice = next;
     }
+    // Every leg but the last offers Next Race, and the series' medal is on the last alone.
+    let legs = offered.len();
+    assert!(legs > 1);
+    assert_eq!(
+        offered,
+        (1..=legs).map(|leg| leg < legs).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        medals,
+        (1..=legs).map(|leg| leg == legs).collect::<Vec<_>>()
+    );
 
     let (store, _) = oag_records::parse(&text.expect("a file")).expect("the text reads");
     let row = store
