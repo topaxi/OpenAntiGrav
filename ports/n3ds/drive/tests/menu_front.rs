@@ -351,13 +351,15 @@ fn the_player_name_row_opens_the_prompt_instead_of_starting_a_race() {
     let offer = Offer::parse(CHOICES).expect("choices");
     let mut front =
         Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
-    // RACE CAMPAIGN, RACEBOX, OPTIONS; PLAYER NAME is its fifth row.
+    // RACE CAMPAIGN, RACEBOX, OPTIONS; GAME is its fifth row, PLAYER NAME that page's first.
     press(&mut front, Button::Down);
     press(&mut front, Button::Down);
     press(&mut front, Button::Cross);
     for _ in 0..4 {
         press(&mut front, Button::Down);
     }
+    press(&mut front, Button::Cross);
+    assert_eq!(front.menu_mut().page().id, "game");
     assert!(press(&mut front, Button::Cross).is_none(), "no race");
     assert!(front.naming().is_open());
     // The grid's first cell, then accept: a name, and the tag follows.

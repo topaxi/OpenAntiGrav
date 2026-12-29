@@ -214,6 +214,7 @@ fn the_pause_pages_name_the_3dss_buttons_too() {
     };
     host.open_row("OPT_GAME_OPT");
     host.open_row("CONTROLS");
+    host.open_row("BUTTONS");
     let labels: Vec<String> = host
         .pause
         .menu()
