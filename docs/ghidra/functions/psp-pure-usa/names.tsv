@@ -425,3 +425,8 @@
 0x08867678	function	Shadow_DrawWipe	88	shadow-occluder.md
 0x0887d394	function	Shadow_RegisterClass	88	shadow-occluder.md
 0x0887d260	function	ShadowNode_Read	86	shadow-occluder.md
+0x08833ccc	function	Audio_OutputThread	85	sequencer-tick.md
+0x08838a90	function	Scream_MasterTick	88	sequencer-tick.md
+0x08837b94	function	Scream_TickHandlers	82	sequencer-tick.md
+0x0883c314	function	Scream_TickCommandList	88	sequencer-tick.md
+0x0883d694	function	Scream_StepCommandList	88	sequencer-tick.md
