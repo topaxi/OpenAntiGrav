@@ -362,8 +362,19 @@ fn a_rested_row_shows_its_art_and_description() {
     let under = campaign.sheet().height;
     assert!(cards.iter().all(|(_, card)| card.placed.y >= under));
     // A step to another row draws no old art and uploads nothing.
+    press(&mut campaign, skin, Button::Circle);
+    for _ in 0..90 {
+        campaign.update(&mut Input::new(), skin);
+    }
+    let rested = campaign.art().1;
+    let under_cursor = format!("{:?}", campaign.draw(&look(&front), &|_| None));
     press(&mut campaign, skin, Button::Down);
-    assert_eq!(campaign.art().1, revision, "a step moves no art");
+    assert_ne!(
+        under_cursor,
+        format!("{:?}", campaign.draw(&look(&front), &|_| None)),
+        "the cursor stepped"
+    );
+    assert_eq!(campaign.art().1, rested, "a step moves no art");
 }
 
 fn look(front: &shell::Shell) -> Look<'_> {
