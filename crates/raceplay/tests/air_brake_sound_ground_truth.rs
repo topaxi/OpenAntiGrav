@@ -1,15 +1,23 @@
-//! `~AIRBRAKE_MONO` off the discs, in a race whose air brake is held and let go
-//! (`docs/ghidra/functions/psp-pulse-usa/air-brake-sound.md`).
+//! The held cues off the discs whose stop plays a release: `~AIRBRAKE_MONO` in a race whose air
+//! brake is held and let go (`docs/ghidra/functions/psp-pulse-usa/air-brake-sound.md`), and
+//! `~AUTOPILOT` in the same race when the Autopilot ends
+//! (`docs/ghidra/functions/psp-pulse-usa/autopilot-sound-end.md`).
 //!
 //! **`#[ignore]`d and never run in CI**: it needs game content. Run with `just test-data`.
 
 use oag_gameplay::PlayerInputs;
+use oag_gameplay::cue::Cue;
 use oag_gameplay::input::InputSnapshot;
 use oag_raceplay::sound::{Ears, Queued, SoundRefs, frame_of};
 use oag_raceplay::{Options, Race};
 
 /// Enough for the press sound to end, and for the release sound.
 const SPAN: usize = 180;
+
+/// The `~AUTOPILOT` bank's three waveforms, in the order its list names them.
+const BLIP: usize = 0;
+const LOOP: usize = 1;
+const RELEASE: usize = 2;
 
 struct Heard {
     race: Race,
@@ -46,6 +54,49 @@ impl Heard {
         Some(Self { race, audio })
     }
 
+    /// Which of the `~AUTOPILOT` bank's waveforms sound, by the length and rate of each voice.
+    fn autopilot_voices(&self) -> Vec<usize> {
+        let banks = self.race.sounds();
+        let keys: Vec<(usize, u32)> = [BLIP, LOOP, RELEASE]
+            .map(|index| {
+                let (sound, _) = banks.pick_at(Cue::Autopilot, index).expect("waveform");
+                (sound.frames(), sound.sample_rate())
+            })
+            .to_vec();
+        let mut heard: Vec<usize> = self.audio.output().with_mixer(|mixer| {
+            mixer
+                .voices()
+                .filter(|voice| !voice.releasing)
+                .filter_map(|voice| {
+                    let key = (voice.sound.frames(), voice.sound.sample_rate());
+                    keys.iter().position(|k| *k == key)
+                })
+                .collect()
+        });
+        heard.sort_unstable();
+        heard
+    }
+
+    /// Arms the player's Autopilot for two seconds, and what of its cue sounds soon after it
+    /// starts, late in the stint, just after it ends, and long after.
+    fn autopilot(&mut self) -> [Vec<usize>; 4] {
+        let slot = self.race.core.player_slot();
+        self.race.core.sim.world.ships[slot].autopilot_timer = 2.0;
+        let mut at = [const { Vec::new() }; 4];
+        for tick in 1..=4 * 120 {
+            self.tick(false);
+            let which = match tick {
+                5 => 0,
+                100 => 1,
+                126 => 2,
+                480 => 3,
+                _ => continue,
+            };
+            at[which] = self.autopilot_voices();
+        }
+        at
+    }
+
     /// One tick, and the voices that sound after it. The queued cues are dropped, so what is
     /// left is the held voices.
     fn tick(&mut self, left: bool) -> usize {
@@ -78,8 +129,9 @@ impl Heard {
 }
 
 /// How many voices a held brake adds to the same race without one: soon after it goes down, at
-/// the end of a long hold, soon after it is let go, and long after.
-fn added(image: &str) -> Option<[usize; 4]> {
+/// the end of a long hold, soon after it is let go, and long after. The braked race comes back
+/// for the Autopilot.
+fn added(image: &str) -> Option<([usize; 4], Heard)> {
     let (mut braked, mut plain) = (Heard::new(image)?, Heard::new(image)?);
     let more: Vec<usize> = (0..3 * SPAN)
         .map(|tick| {
@@ -88,25 +140,35 @@ fn added(image: &str) -> Option<[usize; 4]> {
                 .expect("the brake took a voice away")
         })
         .collect();
-    Some([more[3], more[SPAN - 1], more[SPAN + 6], more[3 * SPAN - 1]])
+    let counts = [more[3], more[SPAN - 1], more[SPAN + 6], more[3 * SPAN - 1]];
+    Some((counts, braked))
 }
 
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn pulse_plays_a_press_a_loop_and_a_release() {
     for image in ["pulse-psp-eu.chd", "pulse-psp-usa.chd", "pulse-ps2-eu.chd"] {
-        if let Some(added) = added(image) {
+        if let Some((added, mut race)) = added(image) {
             assert_eq!(added, [2, 1, 1, 0], "{image}");
+            assert_eq!(
+                race.autopilot(),
+                [vec![BLIP], vec![LOOP], vec![RELEASE], vec![]],
+                "{image}: the Autopilot's cue"
+            );
         }
     }
 }
 
+/// Pure's list has the same release, and nothing here runs it: the title's sequence tick is
+/// unmeasured, so its Autopilot keeps one picked waveform and no release.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn pure_plays_one_loop() {
+fn pure_plays_one_loop_and_no_autopilot_release() {
     for image in ["pure-psp-eu.chd", "pure-psp-usa.chd"] {
-        if let Some(added) = added(image) {
+        if let Some((added, mut race)) = added(image) {
             assert_eq!(added, [1, 1, 0, 0], "{image}");
+            let [_, _, ended, after] = race.autopilot();
+            assert_eq!((ended, after), (vec![], vec![]), "{image}");
         }
     }
 }
