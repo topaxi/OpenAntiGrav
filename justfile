@@ -169,6 +169,10 @@ lint:
     # workspace run never compiles either (`docs/architecture/workspace-layout.md`).
     cargo clippy -p oag-raceplay --no-default-features --features fx --lib --test fx_ground_truth -- -D warnings
     cargo clippy -p oag-raceplay --no-default-features --features camera --lib -- -D warnings
+    # The features a port's menu turns on, alone: each names every crate its files use.
+    cargo clippy -p oag-raceplay --no-default-features --features endrace-pages --lib -- -D warnings
+    cargo clippy -p oag-raceplay --no-default-features --features ship-select --lib -- -D warnings
+    cargo clippy -p oag-raceplay --no-default-features --features front --lib -- -D warnings
 
 # The `ballisticng` feature (BallisticNG Workshop tracks as foreign circuits) is
 # off by default and enabled by no build, so nothing above compiles it. This

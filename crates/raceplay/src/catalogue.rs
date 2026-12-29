@@ -609,7 +609,7 @@ impl Team {
         std::iter::once(first).chain(second)
     }
 
-    #[cfg(any(feature = "hud", feature = "ship-select"))]
+    #[cfg(any(feature = "hud", feature = "endrace-pages"))]
     /// What to show a player for this team.
     ///
     /// **The order is the whole content of this function**, and the middle step
