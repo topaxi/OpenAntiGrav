@@ -21,7 +21,7 @@ pub(super) fn foreign_drawn(
     weapon_pads: &[oag_vex::pads::PadVolume],
     armed: &super::PadsArmed,
     water: oag_display::display::Water,
-    title: &'static oag_title::Title,
+    (title, options): (&'static oag_title::Title, &super::Options),
     archives: &mut Archives,
     report: &mut Vec<String>,
 ) -> (Model, crate::foreign::art::Extras) {
@@ -37,7 +37,7 @@ pub(super) fn foreign_drawn(
                 &mut extras,
                 Some(&art),
                 [speedup_pads, weapon_pads],
-                (armed, title),
+                (armed, title, options),
                 archives,
                 report,
             );
@@ -69,7 +69,7 @@ pub(super) fn foreign_drawn(
                 &mut extras,
                 None,
                 [speedup_pads, weapon_pads],
-                (armed, title),
+                (armed, title, options),
                 archives,
                 report,
             );
@@ -85,7 +85,11 @@ fn pads(
     extras: &mut crate::foreign::art::Extras,
     art: Option<&oag_trackfile::art::Art>,
     [speedup, weapon]: [&[oag_vex::pads::PadVolume]; 2],
-    (armed, title): (&super::PadsArmed, &'static oag_title::Title),
+    (armed, title, options): (
+        &super::PadsArmed,
+        &'static oag_title::Title,
+        &super::Options,
+    ),
     archives: &mut Archives,
     report: &mut Vec<String>,
 ) {
@@ -98,7 +102,7 @@ fn pads(
             .map(|volume| art.is_some_and(|a| has_textured_plate(a, kinds[k], volume)))
             .collect()
     });
-    if super::borrowed_pads::apply(extras, plated, volumes, title, archives, report) {
+    if super::borrowed_pads::apply(extras, plated, volumes, title, (options, archives)) {
         return;
     }
     crate::foreign::art::host_pads(

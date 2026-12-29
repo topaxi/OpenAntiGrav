@@ -42,6 +42,8 @@ pub use big_screen::hang as hang_screen;
 /// What of a track file's art is drawn beside its track model.
 #[derive(Debug, Default)]
 pub struct Extras {
+    /// The donor pads still being read for [`Self::pads`] and [`Self::weapon_pads`].
+    pub(crate) borrowed: Option<crate::load::borrowed_pads::Job>,
     /// The circuit `.vex` entry whose `Skycube` is the sky.
     pub sky: Option<String>,
     /// The track's own sky (`[art.skybox]`), built: [`own_sky`].
@@ -1006,6 +1008,7 @@ pub fn extras(
     );
     report_plates(art, armed, report);
     Extras {
+        borrowed: None,
         sections: visibility::table(art),
         surfaces: Vec::new(),
         from_art: true,

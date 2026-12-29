@@ -9,6 +9,7 @@ use oag_mesh::mesh::{self, DrawCall, Model, slots};
 use oag_vex::pads::{PadClass, PadVolume};
 use oag_vex::vex;
 
+use super::Options;
 use crate::foreign::art::{Extras, HOST_PAD_LIFT};
 
 /// One kind of pad to borrow.
@@ -40,15 +41,14 @@ struct Donor {
 /// done nothing, where the title keeps pad geometry in the `.vex` and
 /// [`crate::foreign::art::host_pads`] is the way.
 ///
-/// A kind whose plates carry a picture (`authored`) stays the author's. A kind that cannot be
-/// borrowed keeps what `extras` holds, and `report` says why.
+/// A pad with a textured plate (`plated`) stays the author's. The read runs beside the load;
+/// [`finish`] puts the pads in `extras`.
 pub(super) fn apply(
     extras: &mut Extras,
     plated: [Vec<bool>; 2],
     volumes: [&[PadVolume]; 2],
     title: &'static oag_title::Title,
-    archives: &mut Archives,
-    report: &mut Vec<String>,
+    (options, archives): (&Options, &mut Archives),
 ) -> bool {
     let entry = title.race.pad_donor.unwrap_or(title.race.track);
     let Ok(blob) = archives.read_name(entry) else {
@@ -60,42 +60,164 @@ pub(super) fn apply(
     if plated.iter().all(|kind| kind.iter().all(|&drawn| drawn)) {
         return true;
     }
-    let donor = match read(entry, blob, archives, report) {
-        Ok(donor) => donor,
-        Err(why) => {
-            report.push(format!("host pads: {entry}: {why}"));
-            return true;
-        }
+    extras.borrowed = Some(Job::start(
+        options,
+        Wanted {
+            blob,
+            plated,
+            volumes: volumes.map(<[PadVolume]>::to_vec),
+            title,
+        },
+    ));
+    true
+}
+
+/// Gives `extras` the donor's pads that [`apply`] started on, waiting for the thread that reads
+/// them; `archives` is the load's own, for the read where there is no thread.
+pub(super) fn finish(extras: &mut Extras, archives: &mut Archives, report: &mut Vec<String>) {
+    let Some(job) = extras.borrowed.take() else {
+        return;
     };
-    let slots = [
-        (Kind::Speed, &mut extras.pads),
-        (Kind::Weapon, &mut extras.weapon_pads),
-    ];
-    for (((kind, slot), volumes), plated) in slots.into_iter().zip(volumes).zip(plated) {
-        if plated.iter().all(|&drawn| drawn) {
-            continue;
+    let (borrowed, plated) = job.finish(archives, report);
+    let slots = [&mut extras.pads, &mut extras.weapon_pads];
+    for ((slot, mut model), plated) in slots.into_iter().zip(borrowed).zip(plated) {
+        if let Some(plates) = slot.as_ref()
+            && let Some(model) = model.as_mut()
+        {
+            append_textured(model, plates);
+            report.push(format!(
+                "host pads: {} triangle(s) with the plates, {} volume(s) with no textured plate",
+                model.indices.len() / 3,
+                plated.iter().filter(|&&drawn| !drawn).count()
+            ));
         }
-        match borrow(&donor, kind, volumes, &plated, title, archives, report) {
-            Ok(mut model) => {
-                if let Some(plates) = slot.as_ref() {
-                    append_textured(&mut model, plates);
-                }
-                report.push(format!(
-                    "host {} pads: {entry}'s own pad on each of the file's {} volume(s) \
-                     with no textured plate, {} triangle(s) with the plates",
-                    kind.name(),
-                    plated.iter().filter(|&&drawn| !drawn).count(),
-                    model.indices.len() / 3
-                ));
-                *slot = Some(model);
-            }
-            Err(why) => report.push(format!(
-                "host {} pads: {entry}: {why}; only the track's own plates are drawn",
-                kind.name()
-            )),
+        if model.is_some() {
+            *slot = model;
         }
     }
-    true
+}
+
+/// What a donor read needs, owned.
+#[derive(Clone)]
+struct Wanted {
+    blob: Vec<u8>,
+    plated: [Vec<bool>; 2],
+    volumes: [Vec<PadVolume>; 2],
+    title: &'static oag_title::Title,
+}
+
+impl Wanted {
+    /// The donor's pads, speed then weapon: `None` where every pad of the kind has the
+    /// author's plate, or where the donor cannot give them (`report` says why).
+    fn read(&self, archives: &mut Archives, report: &mut Vec<String>) -> [Option<Model>; 2] {
+        let entry = self.title.race.pad_donor.unwrap_or(self.title.race.track);
+        let donor = match read(entry, self.blob.clone(), archives, report) {
+            Ok(donor) => donor,
+            Err(why) => {
+                report.push(format!("host pads: {entry}: {why}"));
+                return [None, None];
+            }
+        };
+        [Kind::Speed, Kind::Weapon].map(|kind| {
+            let at = usize::from(kind == Kind::Weapon);
+            let (volumes, plated) = (&self.volumes[at], &self.plated[at]);
+            if plated.iter().all(|&drawn| drawn) {
+                return None;
+            }
+            match borrow(&donor, kind, volumes, plated, self.title, archives, report) {
+                Ok(model) => {
+                    report.push(format!(
+                        "host {} pads: {entry}'s own pad on each of the file's {} volume(s) \
+                         with no textured plate",
+                        kind.name(),
+                        plated.iter().filter(|&&drawn| !drawn).count()
+                    ));
+                    Some(model)
+                }
+                Err(why) => {
+                    report.push(format!(
+                        "host {} pads: {entry}: {why}; only the track's own plates are drawn",
+                        kind.name()
+                    ));
+                    None
+                }
+            }
+        })
+    }
+}
+
+/// What [`Job`]'s thread read: the models, the report lines and the layer answers of its reads.
+#[cfg(not(target_arch = "wasm32"))]
+struct Read {
+    models: [Option<Model>; 2],
+    report: Vec<String>,
+    layer_hits: Vec<oag_assets::layers::Hit>,
+}
+
+/// The donor's pads read on a thread of its own, on a second [`Archives`] handle, beside the
+/// livery and grid; the thread's textures go up through a sink of its own, as
+/// [`super::pads::PadsJob`]'s do. Where there is no second handle, or on the web,
+/// [`Self::finish`] reads them on the load's own.
+pub(crate) struct Job {
+    wanted: Wanted,
+    #[cfg(not(target_arch = "wasm32"))]
+    task: oag_thread::Task<Option<Read>>,
+}
+
+impl std::fmt::Debug for Job {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Job")
+    }
+}
+
+impl Job {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn start(options: &Options, wanted: Wanted) -> Self {
+        let (options, theirs) = (options.clone(), wanted.clone());
+        let sink = oag_mesh_render::mesh_render::current_texture_sink();
+        let guard = sink
+            .as_ref()
+            .map(|_| oag_thread::gpu_workers::Guard::enter("race-donor-pads"));
+        let task = oag_thread::Task::spawn("race-donor-pads", move || {
+            if let Some(guard) = guard {
+                guard.hold_to_thread_end();
+            }
+            let _trace = oag_assets::load_trace::join();
+            oag_assets::load_trace::phase("donor pads: open handle");
+            let mut archives = super::second_handle::open(&options)?;
+            oag_assets::load_trace::phase("donor pads: read");
+            let _scope = sink.as_ref().map(|(device, queue)| {
+                oag_mesh_render::mesh_render::TextureSinkScope::open(device, queue)
+            });
+            let mut report = Vec::new();
+            let models = theirs.read(&mut archives, &mut report);
+            Some(Read {
+                models,
+                report,
+                layer_hits: std::mem::take(&mut archives.layer_hits),
+            })
+        });
+        Self { wanted, task }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn start(_options: &Options, wanted: Wanted) -> Self {
+        Self { wanted }
+    }
+
+    fn finish(
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))] mut self,
+        archives: &mut Archives,
+        report: &mut Vec<String>,
+    ) -> ([Option<Model>; 2], [Vec<bool>; 2]) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(read) = self.task.join().and_then(Result::ok).flatten() {
+            super::second_handle::take_layer_hits(archives, read.layer_hits);
+            report.extend(read.report);
+            return (read.models, self.wanted.plated);
+        }
+        (self.wanted.read(archives, report), self.wanted.plated)
+    }
 }
 
 fn read(

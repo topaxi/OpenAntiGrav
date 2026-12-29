@@ -7,7 +7,7 @@ pub(crate) mod audio;
 #[cfg(feature = "view")]
 mod bloom_note;
 #[cfg(feature = "view")]
-mod borrowed_pads;
+pub(crate) mod borrowed_pads;
 #[cfg(feature = "camera")]
 pub(crate) mod cameras;
 #[cfg(feature = "view")]
