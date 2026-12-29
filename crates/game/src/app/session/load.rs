@@ -587,15 +587,6 @@ impl Session {
         );
         let options_mode = options.mode;
         let options_track = options.foreign_track.clone();
-        // **Refreshed here, not trusted from whenever `race_options` was last
-        // built or mutated** (boot, a two-title race page, a campaign cell launch): the
-        // OPTIONS page's LANGUAGE row writes `self.settings.language` without
-        // touching `race_options` at all, and every launch path funnels
-        // through this one function, so this is the one place a launch
-        // cannot race a value picked-then-abandoned earlier in the session.
-        // See `race::Options::language`'s own doc.
-        options.language = self.settings.language.clone();
-        options.hud_style = self.settings.display.hud_style_choice();
         self.raced_class = Some(options.class.clone());
         // A track file that borrows from another title's disc races as a two-title race
         // with that disc as the track source (ADR-0076 decision 13); RACE, a
@@ -616,46 +607,11 @@ impl Session {
             Ok(None) => {}
             Err(why) => log::warn!("{why}"),
         }
-        // A saved skin still locked draws the default. The menu launch only: `--race` and
-        // `--hud-style` name a skin outright and pass, as `--unlock-all` does.
-        if let Some(shell) = self.shell.as_ref() {
-            options.hud_style = oag_raceplay::campaign::unlock::available_hud_style(
-                options.hud_style.take(),
-                &self.records,
-                shell.title,
-            );
-        }
-        options.shadow_resolution = self.render_profile().shadow_resolution;
-        options.scene_precision = self.render_profile().scene_precision;
-        options.circuit_lighting = self.render_profile().circuit_lighting;
-        options.reflection_resolution = self.render_profile().reflection_resolution;
-        options.bloom = self.render_profile().bloom;
-        options.reflection_timed = Some(self.pass_stamps.is_some());
-        // And for the WATER row: the profile's choice, resolved against the discs this machine has.
-        if let Some(shell) = self.shell.as_ref() {
-            options.water = crate::water_setting::resolve(
-                self.render_profile().water,
-                shell.title,
-                &crate::menu_tree::disc_probe(),
-            );
-        }
-        // The same refresh, for the BOOST ZOOM row: a race reads it when it loads.
-        options.boost_zoom = self
-            .settings
-            .graphics
-            .boost_zoom
-            .then(oag_source::title::borrowed_zoom_ring);
-        options.wingtip_contrails = crate::launcher::wingtip_contrails_from(
-            self.settings.graphics.wingtip_contrails,
-            &self.titles,
-        );
-        options.own_shield = self.settings.graphics.own_shield;
+        self.take_drawing_settings(&mut options);
         // A replay draws its field as it recorded it.
         if options.recorded_mods.is_none() {
             options.opponent_paint = self.settings.display.opponent_paint;
         }
-        options.quake_fx = self.settings.graphics.quake_fx;
-        options.advert_cards = self.settings.graphics.advert_cards;
         // The join screen's seats, or the seats a restart kept: the load reads a
         // title's authored two-player split HUD, so it needs the view count
         // before `split_screen::seat_for_launch` cuts the screen. See `race::Options::views`.

@@ -36,6 +36,7 @@ mod device_lost;
 pub(crate) mod devrun;
 pub(crate) mod disc_data;
 mod draw;
+mod drawing_settings;
 pub(crate) mod endrace;
 mod own_circuits;
 // `Session::escape` and `Session::resume_race` - split out of `menus.rs`

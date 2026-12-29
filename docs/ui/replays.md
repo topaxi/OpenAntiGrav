@@ -184,6 +184,14 @@ lighter part is the built prefix and playback waits at its edge until the pass h
 second (a frame of a 6,142-tick Pulse Time Trial opened from the end-of-race row showed the built
 part at about 77 percent three seconds in).
 
+### Whose graphics settings
+
+A replay file holds no graphics setting. The race is drawn by the settings of the player who
+watches it, on the machine that watches it: water, shadows, bloom, reflections, circuit lighting,
+adverts, contrails, HUD style and language, through the one function a race's launch uses
+(`Session::take_drawing_settings`). The paint of the field (OPPONENT PAINT) is the recording's. Test:
+`a_watched_race_is_drawn_with_the_players_water`.
+
 ### Touch
 
 While a finger spoke last the viewer draws `replay_view::touch_layout` instead of the key legend: EXIT top
