@@ -12,9 +12,22 @@ use oag_trackfile::art::motion::Repeat;
 
 use crate::loopback::{Pace, drive, params, pilot};
 
+/// What the gate of the race does.
+#[derive(Clone, Copy, PartialEq)]
+enum Goes {
+    /// Starts when somebody is in the first box.
+    Once,
+    /// And is sent back by the second, in the middle of its way.
+    Back,
+    /// Is shut, and gives way to whoever waits.
+    ByItself,
+    /// Is sent to and fro by the race's clock, where the race's seed says so.
+    ByTheClock,
+}
+
 /// The Blender add-on's example, with its gate started by a box two points of the line past the
-/// grid.
-fn circuit() -> oag_trackfile::Track {
+/// grid, and a second box two points further on.
+fn circuit(gate_goes: Goes) -> oag_trackfile::Track {
     let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../trackfile/tests/fixtures/blender_moving.track.toml");
     let mut track = oag_trackfile::read(&file).expect("the example").track;
@@ -34,21 +47,73 @@ fn circuit() -> oag_trackfile::Track {
     for axis in 0..4 {
         to_world[axis * 5] = 1.0;
     }
-    to_world[12..15].copy_from_slice(&line[(nearest + 2) % line.len()].pos);
-    track.channels = vec![channel.clone()];
-    track.triggers = vec![oag_trackfile::props::Trigger {
-        name: "past the grid".into(),
-        to_world,
-        min: [-40.0; 3],
-        max: [40.0; 3],
-        props: Default::default(),
-        emits: Some(channel),
-    }];
+    let trigger = |points: usize, channel: &str| {
+        let mut to_world = to_world;
+        to_world[12..15].copy_from_slice(&line[(nearest + points) % line.len()].pos);
+        oag_trackfile::props::Trigger {
+            name: format!("{points} past the grid"),
+            to_world,
+            min: [-40.0; 3],
+            max: [40.0; 3],
+            props: Default::default(),
+            emits: Some(channel.to_owned()),
+        }
+    };
+    let mut triggers = vec![trigger(2, &channel)];
+    let mut channels = vec![channel];
+    if gate_goes == Goes::Back {
+        let open = format!("{}/open", track.id);
+        triggers.push(trigger(4, &open));
+        gate.back = Some(oag_trackfile::art::motion::Back {
+            on: open.clone(),
+            value: None,
+            gives_way: oag_trackfile::art::motion::Back::GIVES_WAY,
+        });
+        channels.push(open);
+    }
+    if gate_goes == Goes::ByItself {
+        // Shut from the start to one second after its order, which nobody gives.
+        let part = &mut gate.parts[0];
+        let open = oag_core::math::Vec3::from(part.moves[0].1);
+        let away = |to: [f32; 3]| oag_core::math::Vec3::from(to).distance(open);
+        let shut = (part.moves.iter().map(|key| key.1))
+            .max_by(|&a, &b| away(a).total_cmp(&away(b)))
+            .expect("it moves");
+        part.moves = vec![(0.0, shut), (1.0, open.to_array())];
+        part.translation = shut;
+        gate.back = Some(oag_trackfile::art::motion::Back {
+            on: format!("{}/open", track.id),
+            value: None,
+            gives_way: 2.0,
+        });
+        triggers.clear();
+    }
+    if gate_goes == Goes::ByTheClock {
+        let open = format!("{}/open", track.id);
+        gate.on_value = Some(2.0);
+        gate.back = Some(oag_trackfile::art::motion::Back {
+            on: open.clone(),
+            value: None,
+            gives_way: 0.0,
+        });
+        let send = |channel: &str, after, values: &[f32]| oag_trackfile::sends::Send {
+            channel: channel.to_owned(),
+            on: oag_trackfile::sends::On::Go,
+            after,
+            every: Some(2.0),
+            values: values.to_vec(),
+        };
+        track.sends = vec![send(&channels[0], 1.0, &[1.0, 2.0]), send(&open, 1.5, &[])];
+        channels.push(open);
+        triggers.clear();
+    }
+    track.triggers = triggers;
+    track.channels = channels;
     track
 }
 
-fn race(params: &RaceParams) -> Box<Race> {
-    let track = circuit();
+fn race(params: &RaceParams, gate_goes: Goes) -> Box<Race> {
+    let track = circuit(gate_goes);
     let props = TrackProps {
         triggers: track.triggers.clone(),
         ..TrackProps::default()
@@ -72,12 +137,43 @@ fn race(params: &RaceParams) -> Box<Race> {
 /// confirmed tick, corrections and all, and all three have the gate started on the same tick.
 #[test]
 fn a_network_race_agrees_on_what_moves() {
+    agrees(Goes::Once);
+}
+
+/// And on a gate that is sent back while it moves.
+#[test]
+fn a_network_race_agrees_on_a_gate_that_turns_round() {
+    let words = agrees(Goes::Back);
+    assert_eq!(words[2] & 3, 2, "it never went back: {words:?}");
+    assert!(
+        words[1] > 0 && words[2] >> 2 == 1,
+        "not in mid-movement: {words:?}"
+    );
+}
+
+/// And on the tick one gives way to somebody who has waited for it.
+#[test]
+fn a_network_race_agrees_on_a_gate_that_gives_way() {
+    let words = agrees(Goes::ByItself);
+    // The lights go out at tick 272.
+    assert!(words[0] > 272 + 120, "too soon: {words:?}");
+}
+
+/// And on one that goes by the race's clock and a value picked from its seed.
+#[test]
+fn a_network_race_agrees_on_what_the_clock_sends() {
+    let words = agrees(Goes::ByTheClock);
+    // Two orders at the least, one of them back.
+    assert!(words[0] > 272 + 120 && words[2] >> 2 == 1, "{words:?}");
+}
+
+fn agrees(gate_goes: Goes) -> Vec<u64> {
     let params = params(2);
     let clock = Clock::default();
-    let mut host = Host::new(race(&params), params.clone());
+    let mut host = Host::new(race(&params, gate_goes), params.clone());
     let mut clients: Vec<_> = (0..2u32)
         .map(|n| {
-            let raced = race(&params);
+            let raced = race(&params, gate_goes);
             let (server_end, client_end) = Loopback::pair();
             host.join(Box::new(server_end));
             let link: Box<dyn Link> = Box::new(Shim::with_clock(
@@ -97,15 +193,22 @@ fn a_network_race_agrees_on_what_moves() {
         })
         .collect();
     let pace = Pace::Virtual(clock, std::time::Duration::from_micros(16_667));
-    let totals = drive(&mut host, &mut clients, 900, &pace);
-    let started = host.race().core.sim.mover_starts().to_vec();
-    assert!(started[0].is_some(), "nobody set the gate off");
+    // An opponent has to be half way round for the last.
+    let ticks = if gate_goes == Goes::ByItself {
+        2400
+    } else {
+        900
+    };
+    let totals = drive(&mut host, &mut clients, ticks, &pace);
+    let started = host.race().core.sim.mover_words().collect::<Vec<_>>();
+    assert!(started[0] > 0, "the gate never moved");
     for ((_, race, _), total) in clients.iter().zip(&totals) {
         assert_eq!(total.hash_mismatches, 0, "{total:?}");
         assert!(total.hash_matches > 500, "{total:?}");
         assert!(total.corrections > 0, "nothing was corrected: {total:?}");
-        assert_eq!(race.core.sim.mover_starts(), started);
+        assert_eq!(race.core.sim.mover_words().collect::<Vec<_>>(), started);
     }
+    started
 }
 
 /// A gate somebody else has set off is a difference the client corrects by itself: it may move no
@@ -113,23 +216,23 @@ fn a_network_race_agrees_on_what_moves() {
 #[test]
 fn the_digest_knows_a_gate_that_was_set_off() {
     let params = params(1);
-    let mut ran = race(&params);
+    let mut ran = race(&params, Goes::Once);
     let before = oag_net::weapon_sync::digest(&ran.core.sim);
     let state = ran.core.sim.server_state();
     let mut held = oag_gameplay::InputSnapshot::EMPTY;
-    while ran.core.sim.mover_starts()[0].is_none() {
+    while ran.core.sim.mover_words().next() == Some(0) {
         held.buttons
             .begin_frame(oag_gameplay::input::Button::Cross.bit());
         ran.tick(&oag_gameplay::PlayerInputs::single(held));
         ran.core.sim.drain_cues();
         assert!(ran.core.sim.world.tick < 1200, "nobody set it off");
     }
-    let mut world = race(&params);
+    let mut world = race(&params, Goes::Once);
     world.core.sim.adopt_server_state(&state).expect("its own");
     assert_eq!(oag_net::weapon_sync::digest(&world.core.sim), before);
     // The same world but for the start.
-    let after = ran.core.sim.mover_starts().to_vec();
+    let after = ran.core.sim.mover_words().collect::<Vec<_>>();
     ran.core.sim.world = world.core.sim.world.clone();
-    assert_eq!(ran.core.sim.mover_starts(), after);
+    assert_eq!(ran.core.sim.mover_words().collect::<Vec<_>>(), after);
     assert_ne!(oag_net::weapon_sync::digest(&ran.core.sim), before);
 }

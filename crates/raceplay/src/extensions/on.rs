@@ -570,15 +570,15 @@ impl On {
         }
     }
 
-    /// A craft entered a trigger that sends `channel`: queued for the next call, from
+    /// The track sends `channel` about craft `slot`: queued for the next call, from
     /// the track.
-    pub(super) fn mail_from_track(&mut self, slot: usize, channel: u32) {
+    pub(super) fn mail_from_track(&mut self, slot: usize, channel: u32, value: f32) {
         if !self.slots.is_empty() {
             self.mail.push(super::channel::Mail {
                 slot: slot as u8,
                 from: oag_ext_abi::TRACK_SENDER,
                 channel,
-                value: 1.0,
+                value,
             });
         }
     }

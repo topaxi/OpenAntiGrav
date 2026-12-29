@@ -9,7 +9,7 @@ import math
 import struct
 
 from . import motionfile
-from .model import Mover, Part
+from .model import GIVES_WAY_RANGE, Mover, Part
 
 FASTEST = 120.0
 LONGEST = 120.0
@@ -148,6 +148,29 @@ def called(track, index):
     return f"oag/collision/{index}" if name is None else f"{name!r} (oag/collision/{index})"
 
 
+def _check_back(what, mover):
+    if mover.back is None:
+        return
+    channel, value, gives_way = mover.back
+    least, most = GIVES_WAY_RANGE
+    if gives_way != 0.0 and not least <= gives_way <= most:
+        raise MovingError(
+            f"{what}: oag_gives_way is {gives_way:g}: write {least:g} to {most:g} seconds, or 0 for a gate that never "
+            "opens by itself"
+        )
+    if mover.on is None:
+        raise MovingError(f"{what}: oag_off needs an oag_on: say what starts it too")
+    if mover.repeat == "loop":
+        raise MovingError(
+            f'{what}: a loop cannot go back: let it hold its last key (oag_loop "clamp"), or take oag_off away'
+        )
+    if channel == mover.on and (value is None or mover.on_value is None or value == mover.on_value):
+        raise MovingError(
+            f"{what}: one event would start it and send it back: give oag_off another channel than oag_on, or each "
+            "its own value"
+        )
+
+
 def check(track):
     """The checks `oag_trackfile::moving::check` makes."""
     if track.trapped not in TRAPPED:
@@ -160,9 +183,12 @@ def check(track):
         if mover.name in names or len(drawn) > 1:
             raise MovingError(f"{what}: two animations have this name and one of them moves collision: give each its own")
         names.add(mover.name)
-        clock = (mover.repeat, mover.on, mover.on_value)
-        if any((a.repeat, a.on, a.on_value) != clock for a in drawn):
-            raise MovingError(f"{what}: its art and its collision disagree on oag_loop, oag_on or oag_on_value")
+        clock = (mover.repeat, mover.on, mover.on_value, mover.back)
+        if any((a.repeat, a.on, a.on_value, a.back) != clock for a in drawn):
+            raise MovingError(
+                f"{what}: its art and its collision disagree on oag_loop, oag_on or oag_off, or on their values"
+            )
+        _check_back(what, mover)
         for part in mover.parts:
             if part.node in moved:
                 raise MovingError(f"{called(track, part.node)}: two animations move it: put its keys into one")
@@ -224,7 +250,7 @@ def split(animations, rests):
             else:
                 parts[n].turns = keys
         if parts:
-            movers.append(Mover(anim.name, list(parts.values()), anim.repeat, anim.on, anim.on_value))
+            movers.append(Mover(anim.name, list(parts.values()), anim.repeat, anim.on, anim.on_value, anim.back))
         if kept or not parts:
             anim.channels = kept
             art.append(anim)

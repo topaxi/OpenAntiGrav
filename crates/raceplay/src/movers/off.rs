@@ -7,6 +7,10 @@ use oag_physics::{CollisionWorld, ShipControls};
 use crate::RaceSim;
 use crate::routes::RouteLine;
 
+/// How far each triggered animation has got: there is none.
+#[derive(Debug)]
+pub(crate) struct Runs;
+
 /// What moves on the circuit: nothing.
 #[derive(Debug, Clone, Default)]
 pub struct Movers(());
@@ -26,12 +30,14 @@ impl Movers {
 
     pub(crate) fn hash_rules(&self, _: &mut impl std::fmt::Write) {}
 
-    pub(crate) fn hash_starts(&self, _: &mut oag_core::hash::StateHasher) {}
+    pub(crate) fn hash_runs(&self, _: &mut oag_core::hash::StateHasher) {}
 
-    /// The tick each triggered animation started at.
-    #[must_use]
-    pub fn starts(&self) -> &[Option<u64>] {
-        &[]
+    pub(crate) fn words(&self) -> impl Iterator<Item = u64> + '_ {
+        std::iter::empty()
+    }
+
+    pub(crate) fn runs_of(&self, _: &[u64], _: u64) -> Option<Runs> {
+        Some(Runs)
     }
 
     #[cfg(feature = "view")]
@@ -54,7 +60,10 @@ impl RaceSim {
 
     pub(crate) fn start_movers(&mut self) {}
 
-    pub(crate) fn adopt_starts(&mut self, _: Vec<Option<u64>>) {}
+    #[inline(always)]
+    pub(crate) fn send_orders(&mut self, _: &[u32; oag_gameplay::MAX_SHIPS]) {}
+
+    pub(crate) fn adopt_runs(&mut self, _: Runs) {}
 
     pub(crate) fn in_the_way(&self, _: Vec3) -> bool {
         false

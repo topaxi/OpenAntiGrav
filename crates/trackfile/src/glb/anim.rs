@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use super::moving;
 use super::{ARRAY_BUFFER, Bin, Error, FLOAT};
 use crate::art::Art;
-use crate::art::motion::{Animation, Channel, Interpolation, Keys, Repeat, Target, Trs};
+use crate::art::motion::{Animation, Back, Channel, Interpolation, Keys, Repeat, Target, Trs};
 use crate::moving::Mover;
 
 /// The sun's node: no mesh, a rest rotation.
@@ -237,30 +237,30 @@ pub(super) fn read(
                 moving::add_keys(&mut parts[at], &nodes[of], interpolation, times, keys)?;
             }
         }
-        let on = match extras.as_ref().and_then(|e| e.get("oag_on")) {
-            None => None,
-            Some(v) => Some(v.as_str().map(str::to_owned).ok_or_else(|| {
-                Error::accessor(&what, "oag_on", format!("{v} is not a channel name"))
-            })?),
-        };
-        let on_value = match extras.as_ref().and_then(|e| e.get("oag_on_value")) {
-            None => None,
-            Some(v) => {
-                let value = v.as_f64().map(|f| f as f32).filter(|f| f.is_finite());
-                if on.is_none() {
-                    return Err(Error::accessor(&what, "oag_on_value", "needs an oag_on"));
-                }
-                Some(value.ok_or_else(|| {
-                    Error::accessor(&what, "oag_on_value", format!("{v} is not a finite number"))
-                })?)
+        let on = channel_name(&what, extras.as_ref(), "oag_on")?;
+        let on_value = number(&what, extras.as_ref(), "oag_on_value")?;
+        if on.is_none() && on_value.is_some() {
+            return Err(Error::accessor(&what, "oag_on_value", "needs an oag_on"));
+        }
+        let off_value = number(&what, extras.as_ref(), "oag_off_value")?;
+        let gives_way = number(&what, extras.as_ref(), "oag_gives_way")?;
+        let back = channel_name(&what, extras.as_ref(), "oag_off")?.map(|on| Back {
+            on,
+            value: off_value,
+            gives_way: gives_way.unwrap_or(Back::GIVES_WAY),
+        });
+        for (key, given) in [("oag_off_value", off_value), ("oag_gives_way", gives_way)] {
+            if back.is_none() && given.is_some() {
+                return Err(Error::accessor(&what, key, "needs an oag_off"));
             }
-        };
+        }
         let animation = Animation {
             name,
             repeat,
             channels,
             on,
             on_value,
+            back,
             moves_collision: !parts.is_empty(),
         };
         if !parts.is_empty() {
@@ -274,13 +274,46 @@ pub(super) fn read(
     Ok((out, movers))
 }
 
-/// An animation's extras: `oag_loop`, and `oag_on` when a channel starts it.
+/// The channel an extra of an animation names.
+fn channel_name(
+    what: &str,
+    extras: Option<&Value>,
+    key: &'static str,
+) -> Result<Option<String>, Error> {
+    extras.and_then(|e| e.get(key)).map_or(Ok(None), |v| {
+        let name = v.as_str().map(str::to_owned);
+        name.map(Some)
+            .ok_or_else(|| Error::accessor(what, key, format!("{v} is not a channel name")))
+    })
+}
+
+/// The number an extra of an animation gives.
+fn number(what: &str, extras: Option<&Value>, key: &'static str) -> Result<Option<f32>, Error> {
+    extras.and_then(|e| e.get(key)).map_or(Ok(None), |v| {
+        let value = v.as_f64().map(|f| f as f32).filter(|f| f.is_finite());
+        value
+            .map(Some)
+            .ok_or_else(|| Error::accessor(what, key, format!("{v} is not a finite number")))
+    })
+}
+
+/// An animation's extras: `oag_loop`, `oag_on` when a channel starts it, and `oag_off` when one
+/// sends it back.
 fn anim_extras(anim: &Animation) -> Value {
     let mut extras = json!({ "oag_loop": anim.repeat.tag() });
     if let Some(on) = &anim.on {
         extras["oag_on"] = json!(on);
         if let Some(value) = anim.on_value {
             extras["oag_on_value"] = json!(value);
+        }
+    }
+    if let Some(back) = &anim.back {
+        extras["oag_off"] = json!(back.on);
+        if let Some(value) = back.value {
+            extras["oag_off_value"] = json!(value);
+        }
+        if back.gives_way != Back::GIVES_WAY {
+            extras["oag_gives_way"] = json!(back.gives_way);
         }
     }
     extras

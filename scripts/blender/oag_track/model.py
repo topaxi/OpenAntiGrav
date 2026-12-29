@@ -121,6 +121,12 @@ class Part:
     carries: bool = True
 
 
+# The seconds a gate that can be sent back keeps a craft waiting before it opens by itself, and the
+# fewest and most a file may set; 0 is never.
+GIVES_WAY = 15.0
+GIVES_WAY_RANGE = (1.0, 600.0)
+
+
 @dataclass
 class Mover:
     """One animation that moves colliders; the art's half is the `Animation` of the same name."""
@@ -130,6 +136,7 @@ class Mover:
     repeat: str = "loop"
     on: str = None
     on_value: float = None
+    back: tuple = None
 
 
 # The titles a track may name as its host (`[track] host`) or offer itself on
@@ -173,8 +180,19 @@ class Track:
     # The collision that moves, and `[track] trapped`: what happens to a craft it leaves no room.
     movers: list = field(default_factory=list)
     trapped: str = "put_back"
+    # What the race sends on `channels` by itself (`[[channels.send]]`).
+    sends: list = field(default_factory=list)
     # What the scene says that an author should look at; never written.
     warnings: list = field(default_factory=list)
+
+
+@dataclass
+class Send:
+    channel: str
+    on: str  # "leader_lap", "craft_lap" or "go"
+    after: float  # laps completed, or seconds after GO
+    every: float = None  # and again every so many; None sends once
+    values: list = field(default_factory=list)  # one is picked for each send; empty is 1
 
 
 # The art section (ADR-0076): what the renderer draws and the simulation never reads.
@@ -238,6 +256,9 @@ class Animation:
     on: str = None
     # With `on`: only an event carrying exactly this value starts it (`oag_on_value`); None, any.
     on_value: float = None
+    # With `on`, and only where it moves collision: what plays it backwards, as (channel, value or
+    # None for any, seconds until it gives way) (`oag_off`, `oag_off_value`, `oag_gives_way`).
+    back: tuple = None
 
 
 @dataclass

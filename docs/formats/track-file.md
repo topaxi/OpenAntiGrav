@@ -31,7 +31,7 @@ directory. Raced with `oag-game --track-file <manifest>` (host title's ship, rul
 | `[counts]` | `collision_nodes`, `speedup_pads`, `weapon_pads`, checked against the glb; `art_meshes` only when the track has art; `triggers` only when it has triggers. |
 | `[props]` | Optional: the track's own properties for a simulation mod, name to number or bool ([below](#properties-and-triggers-for-simulation-mods)). Absent when there are none. |
 | `[pads.<mode>]` | Optional: which pads a race of that mode arms ([below](#pads-per-race-mode)). Absent leaves the host title's rules. |
-| `[channels]` | Optional: `publishes = ["<mod id>/<name>", ...]`, the event channels the track sends ([below](#channels-events-between-a-track-and-mods)). Absent when it sends none. |
+| `[channels]` | Optional: `publishes = ["<mod id>/<name>", ...]`, the event channels the track sends, and `[[channels.send]]` rows for what the race sends by itself ([below](#channels-events-between-a-track-and-mods)). Absent when it sends none. |
 | `[preview]` | Optional: `pictures = ["one.png", ...]`, the stills a track screen shows of the circuit ([menus](../architecture/menus.md#own-circuits-in-pulses-track-creation)). Each is a file inside the track's folder (no `..`, never absolute), checked on read and write. Absent, the screen shows the outline alone. |
 | `[loading]` | Optional ([ADR-0081](../architecture/adr/0081-screen-layouts-are-files-and-a-track-may-carry-its-loading-screen.md)): the track's own loading screen. All keys optional, each falling back on its own to the running title's: `layout` (a `screen = "loading"` [screen-layout file](screen-layout.md), relative to the manifest), `caption` (the circuit's name on the caption line), `feature_image` (a PNG, relative), `feature_title`, `feature_heading`, `feature_text`. A file must be inside the track's folder (no `..`, never absolute); naming any feature key makes the track the feature. Absent, the file is what it was. |
 | `[art]` | Optional (ADR-0076). Absent, the file is byte for byte what 1.0 wrote. `sky`: a host circuit's `.vex` entry whose `Skycube` is drawn (it pins the disc, so `track.host` is required). `ambient`: linear RGB, the hull rig's ambient. `draw_collision`: `true` draws the flat-shaded floor and walls under the art (decision 16); absent is `false`, the art alone. |
@@ -184,18 +184,69 @@ with no module at all:
 | Field | Meaning |
 | --- | --- |
 | `[channels] publishes` (manifest) | the channels the track sends. Repeats and names hashing alike are refused |
+| `[[channels.send]]` (manifest) | optional: what the race sends by itself, by lap or by the time since GO ([below](#by-lap-and-by-the-clock)) |
 | a trigger's `oag_emits[i]` (glb, on `oag/triggers`) | the channel a craft sends by **entering** trigger *i*; it must be in `publishes`. Raised for every craft, a person's or the AI's, on the tick it enters; the race raises it itself (`oag_raceplay::extensions`, `Beacons`) |
 | an animation's `oag_on` (glb, see Motion) | the channel that starts it; any valid name, from a mod or from this track |
 | an animation's `oag_on_value` (glb, with `oag_on`) | optional: start only on an event whose value equals this number (a finite float, compared exactly); absent starts on any value. A trigger's event carries `1` |
+| an animation's `oag_off`, `oag_off_value`, `oag_gives_way` (glb, with `oag_on`) | optional, only where the animation moves collision: the channel, and the value, that plays it backwards, and the seconds after which it opens by itself ([below](#moving-collision)) |
 
 Every module that runs in the race hears a trigger's channel on the next tick as an `Event::Mod`
-whose `from` is `TRACK_SENDER`; the view starts each `oag_on` animation at the tick its channel
-last fired (`Race::channel_started`), render only: collision never moves, and nothing here is in a
-hash of a race with no module. Refused by name on read and write (`oag_trackfile::props`): a
+whose `from` is `TRACK_SENDER`. The view starts each `oag_on` animation of art alone at the tick its
+channel last fired (`Race::channel_started`), render only, and that is in no hash. An animation that
+moves collision is started by the race itself, and its state is in the race's hash. Refused by name on read and write (`oag_trackfile::props`): a
 malformed name, a trigger naming a channel the track does not publish. In Blender: a trigger's
-**Emit**, an object's **Start on**, **Start on value** and the scene's **Channels published**
+**Emit**, an object's **Start on**, **Back on** and their values, and the scene's **Channels published**
 ([the add-on](../tools/blender.md)); `roundtrip.py channels` proves the round trip headless.
 The manifest key is in `schemas/v1/track.tosd`.
+
+#### By lap and by the clock
+
+The race sends a channel by itself, with no trigger and no module
+([ADR-0142](../architecture/adr/0142-a-track-sends-by-lap-and-by-the-clock.md)):
+
+```toml
+[channels]
+publishes = ["me.track/shut", "me.track/open", "me.track/way"]
+
+[[channels.send]]          # when the leader has completed two laps, and every three laps after that
+channel = "me.track/shut"
+on = "leader_lap"
+after = 2
+every = 3
+
+[[channels.send]]          # half a minute after GO, once
+channel = "me.track/open"
+on = "go"
+after = 30
+
+[[channels.send]]          # every lap of the leader, a way for the next one
+channel = "me.track/way"
+on = "leader_lap"
+after = 1
+every = 1
+values = [1, 2, 3]
+```
+
+| Key | Meaning |
+| --- | --- |
+| `channel` | one of `publishes` |
+| `on` | `leader_lap`: the first craft to complete the lap. `craft_lap`: every craft that completes it, so a full field sends it eight times within seconds, and a gate follows the first ([below](#moving-collision)). `go`: the race's clock |
+| `after` | how many laps have to be **completed**, 1 to 999: `after = 1` is the moment the second lap begins. For `go` the seconds after GO, 0 to 3600 |
+| `every` | optional: and again every so many laps, or seconds from 1. Absent: once, and with `craft_lap` once for each craft |
+| `values` | optional, 1 to 16 numbers: the race picks one for each send, and an `oag_on_value` or `oag_off_value` waits for its own. Absent: `1`, as from a trigger |
+
+- The pick comes from the race's seed, the row's place in the file and which send of the row it is.
+  It is the same on every machine, in a replay and after a rewind, and the same for every craft of a
+  `craft_lap`. Another race has other picks. The same value may come twice in a row.
+- A gate moves from the tick after the one that sent it, as after a trigger. With an order from a
+  trigger in the same tick, `oag_on` wins.
+- A module hears it on its next tick, about the craft whose lap it was (craft 0 for `go`), and art
+  starts on it.
+- Up to 16 rows. Refused with the row's number: a channel that is not in `publishes`, a number out of
+  range, half a lap, a value that is not finite (`oag_trackfile::sends`).
+- A lap cannot open a road that is shut: nobody completes one there. The loader's warnings about a
+  gate that nothing opens count `go` and not laps.
+- A build with no moving parts (the consoles) sends nothing.
 
 ### Motion (glTF `animations`, ADR-0076 decision 10, since 2026-10-29)
 
@@ -228,7 +279,19 @@ them triggered`).
 | A moving `oag/collision/<n>` node's `translation`, `rotation` | its rest pose. Its vertices are then in the node's own space. A `scale` or a `matrix` is refused, and so is a pose on a node no animation moves |
 | `extras.oag_carries` | on a floor that moves: `false` lets it slide away under a craft, `true` or absent takes the craft along. A floor that rises lifts the craft either way. Refused on anything else |
 | `extras.oag_name` | what every message calls the object |
-| The animation's `oag_loop`, `oag_on`, `oag_on_value` | as for art, and the same for both. Without `oag_on` it starts at the race's first tick. With it, a start is ignored while it runs. When it has ended, another start plays it again if it ended where it began; one that ended elsewhere (a gate that stays open) has played its one time |
+| The animation's `oag_loop`, `oag_on`, `oag_on_value` | as for art, and the same for both. Without `oag_on` it starts at the race's first tick. With it, a start is ignored while it runs. When it has ended, another start plays it again if it ended where it began; one that ended elsewhere (a gate that stays open) has played its one time, unless something sends it back |
+| The animation's `oag_off`, `oag_off_value` | Optional ([ADR-0141](../architecture/adr/0141-a-moving-part-may-be-sent-back.md)). A channel, and the one value it has to carry; without the value any will do. It plays the same keys backwards from wherever the animation is, and `oag_on` turns it forwards again, any number of times |
+| The animation's `oag_gives_way` | Optional, needs `oag_off`. How many seconds a craft waits at the gate, shut for good, before it opens by itself: 1 to 600, **15** when absent, 0 for never ([how it is counted](../physics/moving-collision.md#in-a-race)) |
+
+**A gate that opens and shuts** has `oag_on`, `oag_off` and `oag_loop = "clamp"`, and its keys say
+one way only: shut at the first key and open at the last, or the reverse.
+
+- An order takes effect at once, in the middle of a movement too: the gate turns round where it is,
+  and needs as long for the way back as it has gone.
+- An order to go where it is going already, or where it stands, does nothing. A full field that
+  crosses one trigger sends eight orders within seconds, and the first of them counts.
+- Both orders in one tick: `oag_on` wins, whichever craft gave which.
+- A craft in the way of a gate that turns round is pushed or caught as by any other wall.
 
 An animation is as long as the latest key of anything it moves, art included, so a collider and its
 picture start again together. Names are the link: an animation that moves collision has a name no
@@ -241,13 +304,25 @@ other has. A viewer or a map takes the collision as it starts with `Track::stand
 - any point faster than **120 units a second**. The message says how fast and between which seconds;
 - an animation longer than **120 seconds**, by the last key of anything it moves, art included;
 - a loop that ends somewhere else than it began;
+- `oag_off` on a loop, without an `oag_on`, on an animation that moves no collision, or where one
+  event would start the animation and send it back;
+- `oag_gives_way` without an `oag_off`, or neither 0 nor from 1 to 600;
 - `STEP` keys, an animated size, and two animations for one collider;
 - more than 64 colliders that move.
 
-**What gets a warning** and is read all the same (`Loaded::warnings`, in the loader report): a wall
-that waits for a trigger, starts shut across the line, and has no trigger that opens it between the
-grid and itself, whichever way round a fork a craft takes. A module that sends the channel is not
-seen, so a warning there may be ignored.
+**What gets a warning** and is read all the same (`Loaded::warnings`, in the loader report), for a
+wall that waits for a trigger:
+
+- it starts shut across the line, and has no trigger that opens it between the grid and itself,
+  whichever way round a fork a craft takes;
+- its order shuts the only road, no trigger of the track sends what would open it, and it does not
+  give way;
+- it is across the line less than **3.5 seconds** after its order, which is what the fastest craft of
+  any title needs to stop or to be through
+  ([the figures](../physics/moving-collision.md#in-a-race)). Let the first keys stand still, and show
+  a light or a sign that starts with them.
+
+A module that sends the channel is not seen, so there the first two may be ignored.
 
 **Advice for makers.** The figures are from the tests of the
 [physics](../physics/moving-collision.md) with one craft of Pulse's.
@@ -259,8 +334,9 @@ seen, so a warning there may be ignored.
 - **Let the race find the road open.** At time zero the line has to be drivable: a gate starts
   open, and a sliding floor starts where it joins the road.
 - **Put a gate's trigger before the gate**, a good way before it. Opponents wait at a gate that is
-  shut, know when one on the race's clock opens, and cannot know that a trigger is missing: after 20
-  seconds the race treats them as stuck.
+  shut, know when one on the race's clock opens, and cannot know that a trigger is missing. A gate
+  with an `oag_off` gives way to them after its seconds; at any other the race treats them as stuck
+  after 20.
 - **Leave 330 units of road before a fork** if one of its arms has a gate. Up to there an opponent
   changes to the open arm.
 - **Opponents do not ride.** A floor on their line that is away at times is a gate to them, which

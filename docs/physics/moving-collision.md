@@ -127,13 +127,66 @@ correct itself. The circuit's fingerprint has each part's shape, path and start,
 the rules' fingerprint has `trapped`. A circuit where nothing moves adds nothing to any of them, so
 its hashes and its fingerprint are what they were.
 
+**Sent back.** An animation with an `oag_off` turns round wherever it is
+([track-file.md](../formats/track-file.md#moving-collision)). Its state is then a `Run`
+(`oag_physics::collide::moving::Run`): the tick of the last order, how far into the animation it was,
+which way it goes, and which way it went in the tick before the order. Those four say where the part
+is, was a tick ago and was two ticks ago, which is what its speed and the change of its speed are
+taken from; no walk through the ticks is needed. Only such an animation adds the last three to the
+hash, the digest and a server's state, in two words, and only a circuit that has one adds anything to
+its fingerprint. In the tick after a turn the change of speed is twice the speed, and a craft on the
+part is handed it once.
+
+**By lap and by the clock.** A track's `[[channels.send]]` rows
+([track-file.md](../formats/track-file.md#by-lap-and-by-the-clock)) are looked at after the laps of
+the tick are counted, and what they send counts as sent in that tick: the orders of the tick are gone
+through once more, with the same rule for two at once. Nothing is stored for them. A lap is a craft's
+lap before the tick against its lap after it, GO is tick 272 in every race, and a picked value is the
+first number of a generator seeded with the race's seed, the row and which send it is. The rows are in
+the circuit's fingerprint where there are any. Code: `crates/raceplay/src/movers/sends.rs`, tests
+`crates/raceplay/src/tests/sends.rs` and `crates/net/tests/moving_parts.rs`.
+
 **A caught craft** is taken away in the tick it is caught:
 
 | `track.trapped` | What happens |
 | --- | --- |
 | `put_back` | The reset: up to 5 shield for a person, and back onto the oldest crumb |
 | `destroyed` | A wreck by the mode's own rules, nobody credited |
+| `destroyed`, for an opponent while half the field or more is wrecked | Put back |
 | either, in a Time Trial or a Speed Lap | Put back. The run goes on and the lap counts |
+
+A person always gets what the author wrote, on every machine of a network race and in every half of a
+split screen: the rule asks who flies the craft (`Controller`), not at which machine.
+
+**Gives way.** A gate with an `oag_off` that stands shut for good, so that only an order would open
+it, opens by itself for a craft that has waited 15 seconds, or as long as its `oag_gives_way` says;
+0 is never. It plays to whichever end is open. Code: `crates/raceplay/src/movers/give_way.rs`.
+
+- An opponent waits while it stands still at the gate. A person waits while the craft is racing
+  within 120 units of the gate and before it, at rest or not, so a Time Trial with nobody else on the
+  road is never closed for good.
+- An order in the same tick comes first. An author who sends the shutting order in every tick keeps
+  the gate shut, and the rescue after 20 seconds is what is left
+  ([ai.md](../gameplay/ai.md#at-a-gate-that-is-shut)).
+- The wait is counted in `stalled_ticks`, which was in the snapshot and in the hash before. A
+  server's state for a room of mixed titles does not carry it, as for the rescue: a machine that
+  joins there counts from what it has, and takes the opening from the server's next state.
+
+**Fair warning.** A craft that sees the gate start to shut has to be able to stop, or to be through.
+At `v` units a second, braking at 45 units a second squared to a stop 22 units short, that takes
+`v / 90 + 22 / v` seconds. A field of eight in PHANTOM with weapons and pads, 90 seconds on every
+circuit of each title (2026-12-29), speeds over all craft and ticks:
+
+| Title | Median | 99 % | 99.9 % | Fastest |
+| --- | --- | --- | --- | --- |
+| Pulse (PSP) | 177 | 252 | 273 | 364 |
+| Pure | 120 | 255 | 281 | 316 |
+| HD/Fury | 187 | 250 | 267 | 376 |
+| 2048 | 187 | 266 | 297 | 428 |
+| Omega | 196 | 251 | 277 | 459 |
+
+3 seconds are enough up to 262 units a second, 3.5 up to 308. The loader therefore warns below
+**3.5 seconds**. What is faster than that is a moment after a Turbo or a fall.
 
 **Put back where nothing moves.** A crumb is laid only where no part ever gets to, with 12 units to
 spare, and a respawn onto the line goes to a crumb instead if its place is in some part's way. The first
@@ -150,8 +203,10 @@ through the flyby too.
 
 What pins it, all without a disc: `oag-raceplay`'s `tests::movers` (the same hash straight through,
 after a rewind, after a server's state and in a replay; caught in both ways and against the clock;
-crumbs; the picture), and `oag-net`'s `moving_parts` (two people over a link with 40 ms and 10 %
-loss, every confirmed tick equal).
+crumbs; the picture; all of the first over a turn in mid-movement) and `tests::gives_way` (who waits
+and for how long, the same tick after a rewind and after a server's state, half a field), and
+`oag-net`'s `moving_parts` (two people over a link with 40 ms and 10 % loss, every confirmed tick
+equal, with a gate that turns round and one that gives way too).
 
 ## The feature
 

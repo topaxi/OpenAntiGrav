@@ -343,23 +343,14 @@ def collect(context, depsgraph, plate_index, clocks=()):
                 meshes[n].transform = trs[0]
                 chans += scene_motion.channels(n, times, trs)
             owner = scene_motion.owner(o)
-            name, repeat, on, on_value = scene_motion.clock(owner if owner in clocks else o)
-            groups.append((name, repeat, chans, on, on_value))
+            groups.append((scene_motion.clock(owner if owner in clocks else o), chans))
         sun_rotation = None
         sun_pose = moving.get(sun_obj) if sun_obj is not None else None
         if sun_pose is not None:
             chans = scene_motion.channels("sun", *sun_pose, paths=("rotation",))
             if chans:
                 sun_rotation = sun_pose[1][0][1]
-                groups.append(
-                    (
-                        scene_motion.anim_name(sun_obj),
-                        sun_obj.oag_loop,
-                        chans,
-                        sun_obj.oag_on.strip() or None,
-                        scene_motion.on_value(sun_obj),
-                    )
-                )
+                groups.append((scene_motion.clock(sun_obj), chans))
         try:
             animations = scene_motion.build(groups)
         except ValueError as e:

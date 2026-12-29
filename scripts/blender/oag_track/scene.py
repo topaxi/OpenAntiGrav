@@ -26,7 +26,19 @@ import re
 import bpy
 from mathutils import Matrix, Vector
 
-from . import derive, f32, images, padfile, racing_line, scene_art, scene_motion, scene_moving, scene_pads, trackfile
+from . import (
+    derive,
+    f32,
+    images,
+    padfile,
+    racing_line,
+    scene_art,
+    scene_motion,
+    scene_moving,
+    scene_pads,
+    scene_sends,
+    trackfile,
+)
 from .model import (
     COLLISION_KINDS,
     HEADER_WORD,
@@ -447,7 +459,7 @@ def collect(context):
     """The `Track` the scene authors. Raises `TrackFileError`/`AuthoringError` by name."""
     try:
         return _collect(context)
-    except MovingError as e:
+    except (MovingError, scene_motion.SettingError) as e:
         raise TrackFileError(str(e)) from e
 
 
@@ -551,6 +563,7 @@ def _collect(context):
         previews=[n.strip() for n in scene.oag_track_previews.split(",") if n.strip()],
         movers=scene_moving.movers(parts),
         trapped=scene.oag_track_trapped,
+        sends=scene_sends.collect(scene),
     )
 
 
@@ -801,6 +814,7 @@ def populate(context, track, manifest_dir=".", host_folder=""):
         for kind, pads in (("speedup", track.speedup_pads), ("weapon", track.weapon_pads))
     }
     scene_pads.populate_rules(scene, track.pad_rules)
+    scene_sends.populate(scene, track.sends)
     for trigger in track.triggers:
         make_trigger_object(context, trigger)
     for key, value in track.props.items():

@@ -17,7 +17,7 @@ import re
 import struct
 import tomllib
 
-from . import artfile, f32, motionfile, movingfile, padfile
+from . import artfile, f32, motionfile, movingfile, padfile, sendfile
 from .model import (
     AIR_SECONDS,
     COLLISION_KINDS,
@@ -125,13 +125,23 @@ def _check_all(track):
                 )
     for name in track.channels:
         check_channel("channels publishes", name)
+    try:
+        sendfile.check(track.sends, track.channels)
+    except sendfile.SendError as e:
+        raise TrackFileError(str(e)) from e
     if track.art is not None:
         for a in track.art.animations:
             if a.on is not None:
                 check_channel(f"animation {a.name!r} oag_on", a.on)
             elif a.on_value is not None:
                 raise TrackFileError(f"animation {a.name!r}: oag_on_value needs an oag_on")
+            if a.back is not None and all(m.name != a.name for m in track.movers):
+                raise TrackFileError(
+                    f"animation {a.name!r}: oag_off: it moves no collision, and only what does goes back"
+                )
     for m in track.movers:
+        if m.back is not None:
+            check_channel(f"animation {m.name!r} oag_off", m.back[0])
         if m.on is not None:
             check_channel(f"animation {m.name!r} oag_on", m.on)
         elif m.on_value is not None:
@@ -503,6 +513,7 @@ def write_manifest(track, glb_name):
         lines.append(f"triggers = {len(track.triggers)}")
     if track.channels:
         lines += ["", "[channels]", "publishes = [" + ", ".join(_quote(n) for n in track.channels) + "]"]
+        lines += sendfile.manifest_lines(track.sends, _quote)
     if track.props:
         lines += ["", "[props]"]
         lines += [f"{_key(k)} = {float(track.props[k])!r}" for k in sorted(track.props)]
@@ -836,6 +847,7 @@ def read(manifest_path):
         previews=list((m.get("preview") or {}).get("pictures", [])),
         movers=movers,
         trapped=t.get("trapped", movingfile.TRAPPED[0]),
+        sends=sendfile.from_manifest(m.get("channels")),
     )
     try:
         movingfile.check(track)

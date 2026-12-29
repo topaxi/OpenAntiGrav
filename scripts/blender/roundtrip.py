@@ -692,6 +692,27 @@ def channel_checks(out_dir):
     else:
         raise AssertionError("a trigger naming an unpublished channel was written")
     ctx.scene.oag_track_channels = channel
+    # What the race sends by itself: a row naming another channel, half a lap and a word among the
+    # values are refused, then two rows of either kind.
+    assert bpy.ops.oag.add_send() == {"FINISHED"} and bpy.ops.oag.add_send() == {"FINISHED"}
+    lap, clock = ctx.scene.oag_sends
+    assert lap.channel == channel and lap.on == "leader_lap" and lap.after == 1.0
+    for key, wrong, says in (
+        ("channel", "test.gate/other", "publishes"),
+        ("after", 1.5, "whole number"),
+        ("values", "1, left", "left"),
+    ):
+        right = getattr(lap, key)
+        setattr(lap, key, wrong)
+        try:
+            scene.write_track(ctx, path)
+        except trackfile.TrackFileError as e:
+            assert "row 1" in str(e) and says in str(e), str(e)
+        else:
+            raise AssertionError(f"a row with {key} {wrong!r} was written")
+        setattr(lap, key, right)
+    lap.after, lap.every = 2.0, 3.0
+    clock.on, clock.after, clock.values = "go", 0.1, "1, 2.5"
     ctx.scene.oag_track_air_seconds = 0.5
     try:
         scene.write_track(ctx, path)
@@ -705,6 +726,10 @@ def channel_checks(out_dir):
     assert [a.on for a in track.art.animations] == [channel, None], [a.on for a in track.art.animations]
     assert [a.on_value for a in track.art.animations] == [2.0, None], [a.on_value for a in track.art.animations]
     again = trackfile.read(path)
+    rows = [(s.on, s.after, s.every, s.values) for s in track.sends]
+    assert rows[0] == ("leader_lap", 2.0, 3.0, []), rows
+    assert rows[1] == ("go", clock.after, None, [1.0, 2.5]), rows
+    assert again.sends == track.sends, again.sends
     assert [t.emits for t in again.triggers] == [channel] and again.channels == [channel]
     assert [a.on for a in again.art.animations] == [channel, None]
     assert [a.on_value for a in again.art.animations] == [2.0, None]
@@ -726,7 +751,7 @@ def channel_checks(out_dir):
         assert "'gate'" in str(e) and "<mod id>/<name>" in str(e), str(e)
     else:
         raise AssertionError("a malformed channel name was written")
-    print("event channels: trigger oag_emit, animation oag_on, track publishes, export, import, re-export: ok")
+    print("event channels: trigger oag_emit, animation oag_on, track publishes and sends, export, import, re-export: ok")
 
 
 def moving_checks(out_dir):
@@ -753,15 +778,16 @@ def moving_checks(out_dir):
     bridge.oag_carries = False
     bridge.scale = (1.0, 0.98, 1.0)
     gate.oag_on, gate.oag_on_value, gate.oag_loop = "test.gate/open", "2", "clamp"
+    gate.oag_off, gate.oag_off_value, gate.oag_gives_way = "test.gate/open", "3", 7.1
     ctx.scene.oag_track_trapped = "destroyed"
     path = os.path.join(out_dir, "moving.track.toml")
     track = scene.write_track(ctx, path)
     again = trackfile.read(path)
     assert again.trapped == "destroyed" and names(again)["bridge"] == ("bridge", False)
-    clock = {m.name: (m.repeat, m.on, m.on_value) for m in again.movers}
-    assert clock["gate"] == ("clamp", "test.gate/open", 2.0), clock
+    clock = {m.name: (m.repeat, m.on, m.on_value, m.back) for m in again.movers}
+    assert clock["gate"] == ("clamp", "test.gate/open", 2.0, ("test.gate/open", 3.0, 7.1)), clock
     # The picture hangs on the gate and says nothing itself: it has the gate's name and settings.
-    drawn = {a.name: (a.repeat, a.on, a.on_value) for a in again.art.animations}
+    drawn = {a.name: (a.repeat, a.on, a.on_value, a.back) for a in again.art.animations}
     assert drawn == clock, (drawn, clock)
     assert again.nodes == track.nodes and again.movers == track.movers
 
@@ -773,6 +799,7 @@ def moving_checks(out_dir):
     scene.write_track(ctx, path2)
     b = trackfile.read(path2)
     assert names(b) == names(again)
+    assert {m.name: (m.repeat, m.on, m.on_value, m.back) for m in b.movers} == clock
     flat = lambda t: [v for m in t.movers for p in m.parts for k in (*p.moves, *p.turns) for v in (k[0], *k[1])]
     assert len(flat(b)) == len(flat(again))
     worst = max(abs(x - y) for x, y in zip(flat(b), flat(again)))
@@ -803,6 +830,25 @@ def moving_checks(out_dir):
     pad.animation_data_clear()
     pad.location = rest
     o = by_name("gate")
+    for prop, value, says in (
+        ("oag_loop", "loop", "a loop cannot go back"),
+        ("oag_on", "", "needs an oag_on"),
+        ("oag_off_value", "2.0", "one event would start it and send it back"),
+        ("oag_off", "", "oag_off_value needs an oag_off"),
+        ("oag_off", "gate", "<mod id>/<name>"),
+        ("oag_gives_way", 0.5, "write 1 to 600 seconds"),
+    ):
+        # Its picture was imported with keys of its own, and has the same settings.
+        same = [x for x in ctx.scene.objects if x.get("oag_anim") == "gate"]
+        was = getattr(o, prop), o.oag_on_value
+        for x in same:
+            setattr(x, prop, value)
+            if prop == "oag_on":
+                x.oag_on_value = ""
+        refused(says)
+        for x in same:
+            setattr(x, prop, was[0])
+            x.oag_on_value = was[1]
     o.location.z += 60.0
     o.keyframe_insert("location", frame=10)
     refused("'gate'", "units a second", "give it more time")
