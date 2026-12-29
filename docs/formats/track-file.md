@@ -121,6 +121,11 @@ the file; an unknown key inside a table is reported as unread.
   all armed, each with its own class, unless the track's `[pads]` table says otherwise.
 - A disc circuit exported to a track file keeps the classes its pads' names give it (HD's and
   2048's circuits have them), so the export is a marked file.
+- **The classes look the same on the add-on's default (untextured) plates** (seen 2026-12-29):
+  the add-on gives every weapon plate one amber colour, Pulse (PSP and PS2) and Pure draw the
+  host's one weapon pad art on both, and HD, 2048 and Omega draw no pad at all (the host pad art
+  below does not read from their circuits, and the plates are dropped with it). A plate with a
+  picture of its own is kept as authored.
 
 The filtering is in the race load's simulation half, so `oag-server` applies it, and the extension
 ABI is unchanged.
