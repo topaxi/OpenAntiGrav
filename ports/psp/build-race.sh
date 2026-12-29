@@ -59,7 +59,7 @@ tools=$(dirname "$(command -v cargo-psp)")
 python3 -I memsize.py "$out/psp-race.PARAM.SFO"
 python3 -I fix-prx.py "$out/psp-race.prx"
 "$tools/pack-pbp" "$out/psp-race.EBOOT.PBP" "$out/psp-race.PARAM.SFO" NULL NULL NULL NULL NULL "$out/psp-race.prx" NULL
-# Late, where a warning is still on the screen.
-python3 -I order.py --check "$out/psp-race" race/places.txt
 # The program may not grow past its row (`README.md`, "The memory ratchet").
 python3 -I check-memory.py --program "$out/psp-race.EBOOT.PBP"
+# The program is whole by now: the search that repairs this needs it.
+python3 -I order.py --check "$out/psp-race" race/places.txt

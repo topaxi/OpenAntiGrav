@@ -15,7 +15,7 @@ cd model && cargo test --target-dir ../../target/tools
 
 ## Making `race/places.txt` again
 
-After a change that adds, renames or much enlarges functions a picture runs. The build warns when it
+After a change that adds, renames or much enlarges functions a picture runs. The build fails when it
 is due.
 
 ```sh
@@ -35,10 +35,16 @@ beside push each other's code out, so neither is placed alone.
 ### When the places are stale
 
 `race/places.txt` also keeps, for each function, its share of the lines that ran in the search and
-its length then. The build adds up the shares of the functions that are gone or have another length
-now, prints the sum, and from 5 % on prints a warning with the most run of them: search again before
-such a build is timed. The 5 % are chosen: a change of the cage and of the textures' order (three
-functions gone, six of another length) came to 8 %. A function that is new is not counted, only the ones it took over from.
+its length then. The build adds up the shares of those that are gone, renamed or longer now, prints
+the sum, and fails from 2 % on with the most run of them and the commands above. The program is
+built all the same, so the search can take it. A new function is not counted, only what it took
+over from.
+
+Of ten commits in a row it would have failed one, the cage's, which wrote hot code anew (4.9 %);
+the others came to 0.5 % or less, a player's build against the test build's list to 0.3 %.
+
+Too little to fail does not mean free: the sum grows until the next search, so search again before
+a build is timed against another. `python3 -I test_order.py` tests the counting.
 
 Compare whole races, not the taken steps: `race/places.txt` is one list for every race.
 
