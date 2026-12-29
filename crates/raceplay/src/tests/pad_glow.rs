@@ -2,6 +2,7 @@
 //! others keep cycling (`docs/rendering/pads.md`, "2048 and Omega"), and every drawn pad has its
 //! own trigger. Off the real discs, `#[ignore]`d.
 
+use super::craft_cull::target;
 use super::scene_build::{livery, scene_with_billboards, test_gpu};
 use super::*;
 use crate::drawable::Uploads;
@@ -439,4 +440,121 @@ fn eliminator_checks(drive: &mut Drive<'_>) {
     for (at, &colour) in colours.iter().enumerate() {
         assert!(close(colour, drive.cycling(at, drive.now())), "{at}");
     }
+}
+
+/// A track file's two classed weapon pads on `source`: lit in their class's colour, and the one
+/// taken goes dark while the other stays lit, through the frame's own writes.
+fn a_borrowed_pad_dims_alone(source: &std::path::Path) {
+    let mut file = oag_trackfile::fixture::oval();
+    let template = file.weapon_pads[0];
+    file.weapon_pads = [PadClass::Offensive, PadClass::Defensive]
+        .into_iter()
+        .enumerate()
+        .map(|(i, class)| {
+            let mut volume = template;
+            volume.set.class = class;
+            volume.to_world[13] += 30.0 * i as f32;
+            volume
+        })
+        .collect();
+    let dir = oag_testdata::scratch::dir("borrowed-pads-dim");
+    let manifest = dir.child("t.track.toml");
+    oag_trackfile::write(&file, &manifest).expect("writable");
+    let Some((device, queue)) = test_gpu() else {
+        return;
+    };
+    let loaded = crate::load(&Options {
+        source: source.display().to_string(),
+        foreign_track: Some(manifest.to_path_buf()),
+        mode: Mode::SingleRace,
+        no_effects: true,
+        class: "VENOM".to_string(),
+        ..Options::default()
+    })
+    .expect("loading the track file");
+    let scene = scene_with_billboards(
+        &device,
+        &queue,
+        loaded.track_model,
+        &[livery()],
+        oag_display::display::Msaa::Off,
+        (None, None, None),
+        Default::default(),
+        loaded.weapon_pad_model,
+    );
+    let mut race = Race::start(loaded.setup, loaded.view, loaded.modules);
+    let view = target(&device);
+    let lit = |race: &Race| {
+        let mut encoder = device.create_command_encoder(&Default::default());
+        scene.render(
+            Encoding {
+                gpu: Gpu {
+                    device: &device,
+                    queue: &queue,
+                    view: &view,
+                },
+                encoder: &mut encoder,
+            },
+            race,
+            (0.0, 0.0, 64.0, 64.0),
+            ViewSettings {
+                fov: oag_display::display::Fov::AUTHORED,
+                cull: true,
+                pvs_cull: true,
+                anim_seconds: Some(0.5),
+                shadows: oag_display::display::Shadows::Off,
+                camera_jitter: None,
+                zone_spectrum: &[],
+                portal: None,
+            },
+            WindowEffects {
+                motion_blur: oag_display::display::MotionBlur::Off,
+                ..Default::default()
+            },
+        );
+        queue.submit([encoder.finish()]);
+        let pads = scene.weapon_pad_drawable().expect("weapon pads");
+        pads.pad_bar_colours()
+    };
+    let ready = lit(&race);
+    race.core.sim.weapon_pad_refresh_left[0] = 5.0;
+    let taken = lit(&race);
+    let sum = |c: [f32; 3]| c.iter().sum::<f32>();
+    assert!(ready.len() >= 2, "{ready:?}");
+    let (yellow, green) = (ready[0], ready[ready.len() / 2]);
+    assert!(yellow[0] > yellow[2] && yellow[1] > yellow[2], "{yellow:?}");
+    assert!(green[1] > green[0] && green[1] > green[2], "{green:?}");
+    assert!(sum(taken[0]) < sum(ready[0]) * 0.25, "{taken:?} {ready:?}");
+    assert_eq!(
+        taken[ready.len() / 2],
+        ready[ready.len() / 2],
+        "the other pad"
+    );
+}
+
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn an_hd_track_files_taken_pad_dims_alone() {
+    let Some(source) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    a_borrowed_pad_dims_alone(&source);
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_2048_track_files_taken_pad_dims_alone() {
+    let Some(source) = oag_testdata::exact(VITA) else {
+        return;
+    };
+    a_borrowed_pad_dims_alone(&source);
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4"]
+fn an_omega_track_files_taken_pad_dims_alone() {
+    let Some(source) = oag_testdata::exact(PS4) else {
+        return;
+    };
+    a_borrowed_pad_dims_alone(&source);
 }

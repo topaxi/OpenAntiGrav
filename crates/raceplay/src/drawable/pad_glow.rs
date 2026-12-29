@@ -101,6 +101,9 @@ impl Drawable {
         let gap = state.gap(seconds, 0.0);
         let mut table = mesh_render::Emissives::of(&self.model);
         for (i, range) in self.model.node_vertex_ranges.iter().enumerate() {
+            if range.is_empty() {
+                continue;
+            }
             let Some(vertex) = self.model.vertices.get(range.start as usize) else {
                 continue;
             };
@@ -108,13 +111,35 @@ impl Drawable {
             if entry == 0 || entry >= table.tint_offset.len() {
                 continue;
             }
-            let (position, colour) = cycle.step(
-                state.position[i],
-                ready.get(i).copied().unwrap_or(true),
-                gap,
-            );
+            // A copy borrowed for a classed pad names its class and takes that class's colour,
+            // dark while it cools down; a disc pad names none.
+            let own = entry
+                .checked_sub(1)
+                .and_then(|at| self.model.materials.get(at))
+                .and_then(|m| m.pad_bars)
+                .filter(|&class| class != oag_vex::pads::PadClass::Other);
+            let is_ready = ready.get(i).copied().unwrap_or(true);
+            let (position, colour) = match own {
+                // Dark as 2048's and Omega's are when taken, not Pulse's grey.
+                Some(class) => (
+                    state.position[i],
+                    if is_ready {
+                        super::pad_tint::pad_colour(class, seconds, true)
+                    } else {
+                        oag_title::weapon_pad::ClassCycles::LINEAGE
+                            .offensive
+                            .cooling
+                    },
+                ),
+                None => cycle.step(state.position[i], is_ready, gap),
+            };
             state.position[i] = position;
             table.tint_offset[entry][..3].copy_from_slice(&colour);
+            #[cfg(test)]
+            {
+                state.written.truncate(i);
+                state.written.push([colour[0], colour[1], colour[2], 0.0]);
+            }
         }
         queue.write_buffer(
             &self.emissive,
