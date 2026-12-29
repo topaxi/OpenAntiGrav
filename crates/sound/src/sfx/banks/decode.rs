@@ -185,6 +185,7 @@ pub(super) fn load_cue(
     let program = if cue.repeats()
         || runs_vita_list
         || (tick == oag_title::SequenceTick::Ps3 && cue.runs_hd_list())
+        || (tick == oag_title::SequenceTick::Psp && cue.plays_tail_on_psp())
     {
         layers::program(
             &bank,

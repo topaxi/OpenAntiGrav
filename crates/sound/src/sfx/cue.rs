@@ -81,14 +81,16 @@ pub trait CueTables: Copy {
     /// `~MISSILETVL`, `~SHURIKENTRAVEL` and `~QUAKETRAVEL`, and `~SHIELD`,
     /// `~LEACHATTACH` and `~SHIP_DESTROYED`, whose lists start modulators
     /// (`docs/ghidra/functions/ps3-hdfury-eu/cue-variables.md`, "Held cues the
-    /// game starts and stops" and "Modulators (`0x04`)"). Pulse's lists of
-    /// these names are unread, so they keep their one waveform.
+    /// game starts and stops" and "Modulators (`0x04`)"). Pulse runs `~AUTOPILOT`'s own list
+    /// through [`Self::plays_tail_on_psp`]; its lists of the other names are unread, so they
+    /// keep their one waveform.
     #[must_use]
     fn runs_hd_list(self) -> bool;
 
-    /// Whether Pulse's list of the cue plays its bend and its release sound here
-    /// ([`oag_formats::sblk::timeline::WalkModel::held_tail`]). `~AUTOPILOT` authors a release
-    /// sound too, which this port does not play on Pulse.
+    /// Whether Pulse's list of the cue runs as it plays and keeps its bend and its release
+    /// sound ([`oag_formats::sblk::timeline::WalkModel::held_tail`]): `~AIRBRAKE_MONO` and
+    /// `~AUTOPILOT`, whose handle stop runs the commands behind the list's `0x2b`
+    /// (`docs/ghidra/functions/psp-pulse-usa/autopilot-sound-end.md`).
     #[must_use]
     fn plays_tail_on_psp(self) -> bool;
 
@@ -444,7 +446,7 @@ impl CueTables for Cue {
     }
 
     fn plays_tail_on_psp(self) -> bool {
-        self == Self::AirBrake
+        matches!(self, Self::AirBrake | Self::Autopilot)
     }
 
     fn runs_hd_list(self) -> bool {
