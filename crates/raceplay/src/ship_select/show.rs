@@ -201,6 +201,24 @@ pub fn slideshow(
     strings: &oag_ui::language::StringTable,
     report: &mut Vec<String>,
 ) -> Result<(Slideshow, Vec<Still>)> {
+    let show = chain(archives, location, zone, globals, strings)?;
+    let blobs = read_stills(archives, show.sources(), report);
+    Ok((show, blobs))
+}
+
+/// [`slideshow`] without its stills, for a caller that looks at the chain before it pays for
+/// the pictures.
+///
+/// # Errors
+///
+/// No screen of the entry holds a chain to read.
+pub fn chain(
+    archives: &mut oag_assets::Archives,
+    location: &str,
+    zone: bool,
+    globals: &[(&str, &str)],
+    strings: &oag_ui::language::StringTable,
+) -> Result<Slideshow> {
     let read = |archives: &mut oag_assets::Archives, file: &str, start: &str| {
         let entry = format!(r"{location}\{file}");
         let blob = archives.read_name(&entry).ok()?;
@@ -211,7 +229,7 @@ pub fn slideshow(
         };
         Slideshow::read(&xml, location, start, globals, strings)
     };
-    let show = if zone {
+    if zone {
         read(archives, "screen_zone.xml", "Zone")
             .or_else(|| read(archives, "screen_z.xml", "Info"))
             .or_else(|| read(archives, "screen.xml", "Zone"))
@@ -219,9 +237,7 @@ pub fn slideshow(
     } else {
         read(archives, "screen.xml", "Info")
     }
-    .with_context(|| format!(r"{location}\screen.xml: no slideshow chain to read"))?;
-    let blobs = read_stills(archives, show.sources(), report);
-    Ok((show, blobs))
+    .with_context(|| format!(r"{location}\screen.xml: no slideshow chain to read"))
 }
 
 /// Reads each of `sources` off the disc, in order. One that will not read is
