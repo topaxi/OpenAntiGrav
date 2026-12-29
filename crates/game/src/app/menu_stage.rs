@@ -1,6 +1,5 @@
 //! The menu stage, and the looping picture drawn behind it.
 
-use super::hud_preview::MakeWay;
 use crate::app::screen_stage::Screen;
 use anyhow::Result;
 use log::error;
@@ -1080,11 +1079,6 @@ impl MenuStage {
             arriving.chrome = drawn.chrome;
             arriving.body = drawn.body;
         }
-        // While the `hud` page shows the race HUD, the page's rows may get out of its way.
-        let hud_shown = hud.is_ready() && self.menu.page().id == super::hud_preview::PAGE;
-        if hud_shown {
-            arriving = arriving.make_way(self.skin.space().size, hud.yields());
-        }
         let backdrop_draws = arriving.backdrop.len();
         // The last step of a change is blended into the page that arrived too, where the draw
         // is between steps; at the step itself the page has arrived and nothing is held.
@@ -1270,7 +1264,8 @@ impl MenuStage {
         } else {
             wgpu::LoadOp::Clear(wgpu::Color::BLACK)
         };
-        if !hud_shown || self.prompt.is_some() || binding_prompt.is_some() {
+        let aside = hud.alpha();
+        if aside <= 0.0 || self.prompt.is_some() || binding_prompt.is_some() {
             if !extra_clips.is_empty() {
                 self.renderer.set_clips(extra_clips);
             }
@@ -1286,22 +1281,29 @@ impl MenuStage {
             );
             return Ok(());
         }
-        // The HUD goes between the dimmed picture and the rows. A parked race's scrim is
-        // already first in the list; the front end's backdrop gets the same tint.
-        let mut list = list;
-        let under = if frozen_race { 1 } else { backdrop_draws };
-        let rows = list.split_off(under.min(list.len()));
+        // The menu steps aside: the picture behind it, darkened, then the HUD, then what is
+        // left of the menu and the stepped row.
+        // The page's own furniture ends the backdrop's draws, and steps aside with the rest.
+        let marks = self
+            .frame
+            .backdrops(self.skin.space(), self.skin.background(), None, true)
+            .len();
+        let split = backdrop_draws.saturating_sub(marks) + usize::from(frozen_race);
         let mut under = list;
-        if !frozen_race {
-            under.push(Draw::Fill {
-                rect: self
-                    .skin
-                    .space()
-                    .covering((viewport.2 as u32, viewport.3 as u32)),
-                color: self.frozen_scrim(),
-            });
+        let mut over = under.split_off(split.min(under.len()));
+        if aside >= 1.0 {
+            over.clear();
         }
-        let split = if frozen_race { 1 } else { backdrop_draws };
+        over.iter_mut().for_each(|draw| draw.fade(1.0 - aside));
+        let covering = self
+            .skin
+            .space()
+            .covering((viewport.2 as u32, viewport.3 as u32));
+        let veil = preview_veil(frozen_race.then(|| self.frozen_scrim()[3]));
+        under.push(Draw::Fill {
+            rect: covering,
+            color: [0.0, 0.0, 0.0, veil * aside],
+        });
         self.renderer.render_with(
             load,
             &gpu.device,
@@ -1313,12 +1315,19 @@ impl MenuStage {
             None,
         );
         hud.draw(gpu, encoder, view, viewport);
+        let kept = over.len();
+        over.extend(self.preview_row(hud, covering, aside, bound_keys));
         // A second pass into the same encoder: its quads need a buffer of their own.
         self.renderer.renew_quad_buffer(&gpu.device);
         // The marquee's clips index the list the rows are drawn from, the second half.
         let mut extra_clips = extra_clips;
-        extra_clips
-            .retain_mut(|(index, ..)| index.checked_sub(split).map(|at| *index = at).is_some());
+        extra_clips.retain_mut(|(index, ..)| {
+            index
+                .checked_sub(split)
+                .filter(|at| *at < kept)
+                .map(|at| *index = at)
+                .is_some()
+        });
         if !extra_clips.is_empty() {
             self.renderer.set_clips(extra_clips);
         }
@@ -1328,11 +1337,95 @@ impl MenuStage {
             &gpu.queue,
             encoder,
             view,
-            &rows,
+            &over,
             viewport,
-            clip.and_then(|(index, left, right)| Some((index.checked_sub(split)?, left, right))),
+            clip.and_then(|(index, left, right)| {
+                let at = index.checked_sub(split).filter(|at| *at < kept)?;
+                Some((at, left, right))
+            }),
         );
         Ok(())
+    }
+
+    /// The stepped row on its strip, in the middle of the screen.
+    fn preview_row(
+        &self,
+        hud: &mut super::hud_preview::HudPreview,
+        covering: [f32; 4],
+        alpha: f32,
+        bound_keys: &dyn Fn(Button) -> Vec<&'static str>,
+    ) -> Vec<Draw> {
+        let Some(row) = hud.row() else {
+            return Vec::new();
+        };
+        let measure = oag_ui_screens::shell::fonts::text_ink(&self.text_atlas, self.pens);
+        let [left, top, right, bottom] =
+            menu::pointer::regions(row, &self.skin, &self.frame, &measure)
+                .iter()
+                // The footer's reset mark is not part of the row.
+                .filter(|region| region.part != menu::pointer::Part::Reset)
+                .fold(
+                    [f32::MAX, f32::MAX, f32::MIN, f32::MIN],
+                    |[left, top, right, bottom], region| {
+                        let [x, y, width, height] = region.rect;
+                        [
+                            left.min(x),
+                            top.min(y),
+                            right.max(x + width),
+                            bottom.max(y + height),
+                        ]
+                    },
+                );
+        if top > bottom {
+            return Vec::new();
+        }
+        let height = bottom - top;
+        let size = self.skin.space().size;
+        // A little above the middle: 2048's shield figure stands as high as the middle row.
+        let shift = size.1 * ROW_AT - (top + bottom) * 0.5;
+        let across = size.0 * 0.5 - (left + right) * 0.5;
+        let strip = Draw::Fill {
+            rect: [
+                covering[0],
+                top + shift - height * 0.2,
+                covering[2],
+                height * 1.4,
+            ],
+            color: [0.0, 0.0, 0.0, 0.75 * alpha],
+        };
+        let drawn = menu::draw_list(
+            row,
+            &self.skin,
+            bound_keys,
+            &measure,
+            None,
+            &self.frame,
+            true,
+        );
+        let body = drawn.body.into_iter().map(|mut draw| {
+            draw.shift_x(across);
+            draw.shift_y(shift);
+            draw.fade(alpha);
+            draw
+        });
+        let draws = std::iter::once(strip).chain(body).collect();
+        hud.place([top, height, shift, across]);
+        draws
+    }
+}
+
+/// Where the stepped row's middle stands, down the screen. **Chosen, not measured.**
+const ROW_AT: f32 = 0.45;
+
+/// How dark the picture behind the preview goes, over the parked race's own tint where there
+/// is one (`scrim`, its alpha).
+fn preview_veil(scrim: Option<f32>) -> f32 {
+    match scrim {
+        // A front end's page can be white (Pure, Omega).
+        None => 0.72,
+        // The usual pause tint is dark enough; a pause page that barely dims gets the rest.
+        Some(scrim) if scrim >= 0.5 => 0.0,
+        Some(scrim) => 1.0 - 0.4 / (1.0 - scrim),
     }
 }
 

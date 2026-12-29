@@ -157,7 +157,7 @@ impl Session {
         if let Some(parked) = self.stack.paused_race_mut().filter(|_| in_menus) {
             for pass in parked.closing() {
                 match pass {
-                    CallerPass::Hud if hud_under_tint && !self.hud_preview.is_ready() => {
+                    CallerPass::Hud if hud_under_tint && self.hud_preview.alpha() <= 0.0 => {
                         if let Some(hud) = &mut parked.hud {
                             hud.hold_song_line(song_line_held);
                         }

@@ -16,6 +16,10 @@ impl Session {
             return;
         };
         if !on_page {
+            // A page left while the preview is up fades it out first.
+            if self.hud_preview.alpha() > 0.0 && matches!(self.stack.top(), Stage::Menu(_)) {
+                return;
+            }
             self.hud_preview.close();
             return;
         }

@@ -9,6 +9,8 @@ use std::path::PathBuf;
 use log::{debug, warn};
 use oag_hud::Readout;
 use oag_race::Mode;
+use oag_ui::menu::Menu;
+use oag_ui::pointer::Pointer;
 
 use super::gpu::{Gpu, GpuContext};
 use crate::hud_overlay::Overlay;
@@ -17,30 +19,19 @@ use crate::settings::Settings;
 /// The page the preview belongs to.
 pub(crate) const PAGE: &str = "hud";
 
-/// How long after a row is stepped the menu gets out of the HUD's way.
-const STEPPED_SECONDS: f32 = 1.5;
+/// Menu ticks the menu stays aside after the last step: 1.5 s.
+const UP_TICKS: u32 = 90;
 
-/// What the menu does while a row was stepped a moment ago, from `OAG_HUD_PREVIEW`. Two
-/// ways of keeping the rows readable over the HUD, for comparison.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Yield {
-    /// The menu stays as it is.
-    Stay,
-    /// The menu's page fades out.
-    Fade,
-    /// The menu's page shrinks towards the middle.
-    Shrink,
-}
+/// How far the change in or out goes in one menu tick: 0.15 s end to end.
+const FADE_PER_TICK: f32 = 1.0 / 9.0;
 
-impl Yield {
-    fn chosen() -> Self {
-        match std::env::var("OAG_HUD_PREVIEW").as_deref() {
-            Ok("fade") => Self::Fade,
-            Ok("shrink") => Self::Shrink,
-            _ => Self::Stay,
-        }
-    }
-}
+/// The settings whose rows bring the preview up when stepped.
+const SETTINGS: [&str; 4] = [
+    "graphics.hud_safe_area",
+    "graphics.hud_width",
+    "graphics.hud_height",
+    "display.hud_style",
+];
 
 /// What picks the files the HUD is read from. A change loads them again.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,9 +61,15 @@ pub(crate) struct HudPreview {
     /// A load that produced no HUD, so it is not asked for again every frame.
     failed: Option<Key>,
     readout: Readout,
-    /// The row values last seen, and when one of them last moved.
-    rows: Option<(crate::settings::HudRows, Option<String>)>,
-    stepped: Option<web_time::Instant>,
+    /// The page as it was at the last step, drawing that row alone.
+    row: Option<Box<Menu>>,
+    /// Menu ticks since that step.
+    age: u32,
+    /// How far the menu has stepped aside, 0 to 1.
+    alpha: f32,
+    /// Where the row was last drawn: its top, its height, and how far it was moved down and
+    /// across.
+    placed: Option<[f32; 4]>,
 }
 
 impl HudPreview {
@@ -84,11 +81,6 @@ impl HudPreview {
     /// Whether a load is on its worker.
     pub(crate) fn is_loading(&self) -> bool {
         self.loading.is_some()
-    }
-
-    /// Whether there is a HUD to draw.
-    pub(crate) fn is_ready(&self) -> bool {
-        self.ready.is_some()
     }
 
     /// Called every frame the page is up: starts or takes a load, applies the rows to the
@@ -103,14 +95,6 @@ impl HudPreview {
         cockpit: bool,
     ) {
         self.readout = readout;
-        let rows = (
-            settings.graphics.hud_rows(),
-            settings.display.hud_style_choice(),
-        );
-        if self.rows.as_ref().is_some_and(|seen| *seen != rows) {
-            self.stepped = Some(web_time::Instant::now());
-        }
-        self.rows = Some(rows);
         self.load(gpu, settings, key, request);
         if let Some((_, overlay)) = &mut self.ready {
             overlay.set_safe_area(settings.graphics.hud_safe_area);
@@ -165,16 +149,82 @@ impl HudPreview {
         self.loading = Some((key, task));
     }
 
-    /// What the menu does this frame.
-    pub(crate) fn yields(&self) -> Yield {
-        let recent = self
-            .stepped
-            .is_some_and(|at| at.elapsed().as_secs_f32() < STEPPED_SECONDS);
-        if recent && self.is_ready() {
-            Yield::chosen()
-        } else {
-            Yield::Stay
+    /// Takes what a menu tick's presses did: `changed` the settings it moved, `menu` the
+    /// page after them, `dismissed` whether a press that ends the preview was among them.
+    pub(crate) fn pressed<'a>(
+        &mut self,
+        mut changed: impl Iterator<Item = &'a str>,
+        menu: &Menu,
+        dismissed: bool,
+    ) {
+        if dismissed {
+            self.dismiss();
+        } else if menu.page().id == PAGE && changed.any(|setting| SETTINGS.contains(&setting)) {
+            self.row = Some(Box::new(menu.solo()));
+            self.age = 0;
         }
+    }
+
+    pub(crate) fn dismiss(&mut self) {
+        self.age = self.age.max(UP_TICKS);
+    }
+
+    /// Whether the menu is aside, or on its way there.
+    pub(crate) fn is_up(&self) -> bool {
+        self.ready.is_some() && self.row.is_some() && self.age < UP_TICKS
+    }
+
+    /// One menu tick. The menu only goes once there is a HUD to show.
+    pub(crate) fn tick(&mut self) {
+        let up = self.is_up();
+        self.age = self.age.saturating_add(1);
+        let step = if up { FADE_PER_TICK } else { -FADE_PER_TICK };
+        self.alpha = (self.alpha + step).clamp(0.0, 1.0);
+    }
+
+    pub(crate) fn alpha(&self) -> f32 {
+        if self.ready.is_some() {
+            self.alpha
+        } else {
+            0.0
+        }
+    }
+
+    /// The row left on screen, drawing alone.
+    pub(crate) fn row(&self) -> Option<&Menu> {
+        self.row.as_deref()
+    }
+
+    /// Notes where the row was drawn, so a pointer on it reaches it.
+    pub(crate) fn place(&mut self, placed: [f32; 4]) {
+        self.placed = Some(placed);
+    }
+
+    /// What the menu under the preview is given of `pointer`: a click on the row moved back
+    /// to where the page holds it, a back or a wheel as they are, and nothing otherwise. A
+    /// click off the row only brings the menu back.
+    pub(crate) fn pointer(&mut self, pointer: Pointer) -> Option<Pointer> {
+        if !self.is_up() {
+            return Some(pointer);
+        }
+        if pointer.back || pointer.scroll != 0 {
+            self.dismiss();
+            return Some(pointer);
+        }
+        if !pointer.clicked {
+            return None;
+        }
+        let ([top, height, shift, across], Some((x, y))) = (self.placed?, pointer.at) else {
+            return None;
+        };
+        if (y - shift - top) < 0.0 || (y - shift - top) > height {
+            self.dismiss();
+            return None;
+        }
+        Some(Pointer {
+            at: Some((x - across, y - shift)),
+            ..pointer
+        })
     }
 
     /// Draws the HUD over `view`.
@@ -185,7 +235,9 @@ impl HudPreview {
         view: &wgpu::TextureView,
         viewport: (f32, f32, f32, f32),
     ) {
+        let alpha = self.alpha;
         if let Some((_, overlay)) = &mut self.ready {
+            overlay.set_alpha(alpha);
             overlay.draw(
                 gpu.device(),
                 gpu.queue(),
@@ -237,22 +289,5 @@ pub(crate) fn sample() -> Readout {
         lap_splits,
         pickup: Some(oag_tables::weapons::Weapon::Rocket),
         ..Readout::default()
-    }
-}
-
-/// A menu page's rows moved out of the HUD's way.
-pub(crate) trait MakeWay {
-    /// `self` on a grid of `size`, yielding as `how` says.
-    fn make_way(self, size: (f32, f32), how: Yield) -> Self;
-}
-
-impl MakeWay for oag_ui::menu::Layers {
-    fn make_way(self, size: (f32, f32), how: Yield) -> Self {
-        let centre = (size.0 * 0.5, size.1 * 0.5);
-        match how {
-            Yield::Stay => self,
-            Yield::Fade => self.zoomed(centre, 1.0, 0.3),
-            Yield::Shrink => self.zoomed(centre, 0.55, 1.0),
-        }
     }
 }

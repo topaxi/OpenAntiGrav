@@ -172,6 +172,8 @@ fn with_tags(mut frame: Frame, cx: &Context<'_>, readout: &Readout) -> Frame {
 /// filled draws a **green** rectangle rather than nothing, the planes being zeroed
 /// rather than absent - see `crate::render`.
 pub struct Overlay {
+    /// How opaque the whole HUD is drawn. See [`Self::set_alpha`].
+    alpha: f32,
     /// [`Self::authored`] with its widgets moved to the edges of the screen drawn last.
     layout: Layout,
     authored: Layout,
@@ -351,6 +353,7 @@ impl Overlay {
         }
 
         Ok(Some(Self {
+            alpha: 1.0,
             hud_line_height: assets.font.line_height,
             small_line_height: assets.small_font.line_height,
             default_line_height: assets.default_font.line_height,
@@ -445,6 +448,11 @@ impl Overlay {
     /// ([`oag_title::HudArt::dynamic_hud`]); `concave` bends the HUD on every title; `default`
     /// bends it where the title's own default does (Pulse: in the cockpit view). Idempotent, so
     /// the frame loop sets it every frame and both the menu row and a camera change apply live.
+    /// Fades everything the next [`Self::draw`] paints.
+    pub fn set_alpha(&mut self, alpha: f32) {
+        self.alpha = alpha;
+    }
+
     pub fn set_dynamic_hud(&mut self, choice: oag_display::display::DynamicHud, cockpit: bool) {
         let (shown, bent) = dynamic_hud(self.art, choice, cockpit);
         self.hud_shown = shown && !self.style_off;
@@ -677,7 +685,19 @@ impl Overlay {
         self.count_drawn = None;
         self.ghost_drawn = readout.ghost.as_ref().map(|ghost| ghost.name.clone());
         oag_gpu::perfprobe::mark("hud-readout");
-        let (frame, flat) = self.build_frame(readout, countdown, viewport);
+        let (mut frame, mut flat) = self.build_frame(readout, countdown, viewport);
+        if self.alpha < 1.0 {
+            for list in [
+                &mut frame.sprites,
+                &mut frame.hud_text,
+                &mut frame.small_text,
+                &mut frame.default_text,
+                &mut frame.skin_text,
+                &mut flat,
+            ] {
+                list.iter_mut().for_each(|draw| draw.fade(self.alpha));
+            }
+        }
         let mut glow = frame.glow.clone();
         if self.bent {
             // The stamp chain reads the HUD's pixels inside a rectangle, so a bent bar's stamp
