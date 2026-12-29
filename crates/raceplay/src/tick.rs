@@ -61,6 +61,8 @@ impl Race {
             self.advance_port_camera();
         }
         self.post_air_brake_cue(inputs);
+        #[cfg(feature = "sound")]
+        self.follow_air_brakes(inputs);
         // Before the race-over line, so an asked-for end is announced like a crossing's.
         #[cfg(feature = "view")]
         if std::mem::take(&mut self.view.end_session_asked) {

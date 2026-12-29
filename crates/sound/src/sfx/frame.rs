@@ -83,6 +83,9 @@ pub struct RaceFrame<'a> {
     pub energy: f32,
     /// Whether the player's own Autopilot pickup is active.
     pub autopilot_active: bool,
+    /// Each slot's held air brakes, left then right: the angle its sound was started at, `None`
+    /// for one that makes none. Only a person at this machine has any.
+    pub air_brakes: [[Option<i32>; 2]; oag_gameplay::MAX_SHIPS],
     /// Whether the grid is still held on the countdown (thrust gated).
     pub thrust_gated: bool,
     /// What the lock-on reticle is doing.

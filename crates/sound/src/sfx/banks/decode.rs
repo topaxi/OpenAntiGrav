@@ -130,9 +130,10 @@ pub(super) fn load_cue(
         load_named_cue(&bank, name)?
     };
     // The engine is driven by one voice's per-tick pitch and volume, and how
-    // that law spreads over layers is unread: it keeps its flat set.
+    // that law spreads over layers is unread: it keeps its flat set. The air brake plays its
+    // list or its one loop ([`air_brake`](crate::sfx::air_brake)), never a timeline.
     let variables = |view| hashed_cues::variables(read.emitters, cue, view);
-    let timeline = if cue == Cue::Engine {
+    let timeline = if matches!(cue, Cue::Engine | Cue::AirBrake) {
         Ok(None)
     } else if tick.walks_cue_variables() && cue.walks_variables() {
         race_variants(&bank, name, tick, variables, |variables| layers::Walking {
@@ -185,7 +186,14 @@ pub(super) fn load_cue(
         || runs_vita_list
         || (tick == oag_title::SequenceTick::Ps3 && cue.runs_hd_list())
     {
-        layers::program(&bank, name, tick, variables(View::Player), hashed)
+        layers::program(
+            &bank,
+            name,
+            tick,
+            variables(View::Player),
+            hashed,
+            cue.plays_tail_on_psp(),
+        )
     } else {
         Ok(None)
     };
@@ -193,13 +201,13 @@ pub(super) fn load_cue(
         && tick.vita_handlers()
         && variables(View::Cockpit) != variables(View::Player)
     {
-        layers::program(&bank, name, tick, variables(View::Cockpit), hashed)
+        layers::program(&bank, name, tick, variables(View::Cockpit), hashed, false)
     } else {
         Ok(None)
     };
     let others_program =
         if cue == Cue::Shield && (tick == oag_title::SequenceTick::Ps3 || tick.vita_handlers()) {
-            layers::program(&bank, name, tick, variables(View::Other), hashed)
+            layers::program(&bank, name, tick, variables(View::Other), hashed, false)
         } else {
             Ok(None)
         };

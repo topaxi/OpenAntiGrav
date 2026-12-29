@@ -28,6 +28,9 @@ pub struct SimRace {
     /// Not state: cleared at every tick's start.
     #[cfg(feature = "hud")]
     pub(crate) incoming: Vec<oag_hud::incoming::Look>,
+    /// The air brakes that sound ([`crate::air_brake_sound`]). Not state.
+    #[cfg(feature = "sound")]
+    pub(crate) air_brakes: crate::air_brake_sound::Sides,
 }
 
 impl SimRace {

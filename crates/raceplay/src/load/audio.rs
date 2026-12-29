@@ -327,6 +327,10 @@ pub(crate) fn banks_and_announcers(
             },
         }
     }
+    if cfg.banks.air_brake {
+        let cue = oag_gameplay::cue::Cue::AirBrake;
+        sounds.load_named(archives, cfg.banks.hud, tick, &[(cue, "~AIRBRAKE_MONO")]);
+    }
     match cfg.banks.pad_refused {
         Some(oag_title::PadRefusedCue::Wwise { bank, event }) => {
             let mut rng = oag_core::rng::Rng::new(0);

@@ -802,6 +802,12 @@ pub enum Cue {
     FlapLeft,
     /// The right air brake. See [`Self::FlapLeft`].
     FlapRight,
+    /// An air brake's sound while it is held: `~AIRBRAKE_MONO`, one handle a side, dry and
+    /// turned towards its side (`docs/ghidra/functions/psp-pulse-usa/air-brake-sound.md`,
+    /// confidence 90; Pure's `air-brake-sound.md` has the same calls). A level the sound layer
+    /// follows, never raised as an event. Not in [`Self::ALL`]: it loads only where
+    /// `oag_title::SoundBanks::air_brake` says so.
+    AirBrake,
     /// 2048's Zone stage wave starting: `ZONE_Wave` out of the Zone ship bank, posted dry
     /// (`Zone_UpdateStage`, `0x81044cfc`; `docs/rendering/2048-zone-growing.md`, "When the
     /// front runs"). Raised only where the circuit's law has a pulse; not in [`Self::ALL`].

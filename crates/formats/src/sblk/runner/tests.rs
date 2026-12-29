@@ -437,3 +437,45 @@ fn hd_s_modulator_keeps_running_after_its_list_has_ended() {
     assert!(runner.pan_offset() <= -179, "{}", runner.pan_offset());
     assert_eq!(runner.tick_count(), 200);
 }
+
+/// Pulse's `~AIRBRAKE_MONO`: a bend, two key-ons, the end marker and a tail at a delay.
+#[test]
+fn a_held_tail_model_bends_and_plays_the_tail_on_the_stop() {
+    let data = build(&[Spec(
+        "A",
+        100,
+        vec![
+            raw(0x1b, 0x46, 0),
+            key(0, 0, 0),
+            key(16, 0, 0),
+            raw(0x2b, 0, 0),
+            key(32, 0, 100),
+        ],
+    )]);
+    let bank = Bank::parse(&data).expect("parse");
+    let cue = bank.cue_named("A").expect("cue");
+    assert!(
+        bank.cue_runner(&cue).is_none(),
+        "the bend is not run unasked"
+    );
+    let model = WalkModel {
+        held_tail: true,
+        ..WalkModel::default()
+    };
+    let mut runner = bank.cue_runner_modelled(&cue, model).expect("runs");
+    let offsets = |grains: Vec<crate::sblk::timeline::Grain>| -> Vec<u32> {
+        grains.iter().map(|g| g.sound.offset).collect()
+    };
+    assert_eq!(offsets(runner.start(&mut || 0x7ffe)), vec![0, 16]);
+    assert_eq!(
+        runner.bend(),
+        crate::sblk::pitch::random_bend_word(0x7ffe, 70)
+    );
+    assert_ne!(runner.bend(), 0);
+    // The tail waits for the stop, however long the hold.
+    for _ in 0..500 {
+        assert!(runner.tick(&mut no_rand).is_empty());
+    }
+    assert_eq!(offsets(runner.release(&mut no_rand)), vec![32]);
+    assert!(runner.ended());
+}

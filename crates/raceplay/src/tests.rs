@@ -19,6 +19,7 @@ use oag_vex::track;
 
 mod add_on_pads;
 mod advert_views;
+mod air_brake_sound;
 mod autopilot;
 mod between_ticks;
 pub(crate) mod bindless;

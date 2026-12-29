@@ -184,6 +184,11 @@ pub struct WalkModel {
     /// Pass a `0x1a` random wait that nothing audible follows. Off by default so
     /// no other cue's census moves; the countdown's `HBEAT` ends on one.
     pub tail_waits: bool,
+    /// Run the list of a cue its game holds a handle to as Pulse's PSP handlers do: a
+    /// [`Runner`](super::runner::Runner) then draws a `0x1b` and plays what lies after the
+    /// first `0x2b` on the stop (`docs/ghidra/functions/psp-pulse-usa/air-brake-sound.md`,
+    /// "What stops it"). Off by default so no other held cue's sound moves; a walk ignores it.
+    pub held_tail: bool,
     /// Pass a `0x1a` whose operand is zero. The handler adds
     /// `rand16 % (operand + 1)` ticks to the next command's delay, so a zero
     /// operand adds exactly nothing and the wait is deterministic (HD's

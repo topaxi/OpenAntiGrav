@@ -437,6 +437,7 @@ const GOTO_MODEL: WalkModel = WalkModel {
     tail_waits: false,
     zero_waits: false,
     cue_variables: None,
+    held_tail: false,
 };
 
 /// Wipeout HD's `c_CLEAR`: a goto and the marker it lands on, nothing else.
@@ -671,6 +672,7 @@ const VITA_MODEL: WalkModel = WalkModel {
     tail_waits: false,
     zero_waits: false,
     cue_variables: None,
+    held_tail: false,
 };
 
 /// 2048's marker id is the operand's low byte: a goto to marker 2 lands on the

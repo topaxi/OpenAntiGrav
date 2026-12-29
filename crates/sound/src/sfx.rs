@@ -77,6 +77,7 @@ use super::{Audio, TICK_HZ};
 mod frame;
 pub use frame::RaceFrame;
 
+mod air_brake;
 mod announcer;
 mod bank_name;
 mod banks;
@@ -228,6 +229,8 @@ pub(super) struct SfxVoices {
     /// The explosion's and the lock-on tone's repeating handles, on a title
     /// whose bank plays them as the list runs. See [`repeating::Held`].
     repeating: repeating::Held,
+    /// The air brakes' handles.
+    air_brakes: air_brake::Handles,
     /// The shield's held voice, while one is up and the alternate drawn was a
     /// loop. See [`Cue::Shield`].
     shield: Vec<VoiceId>,
@@ -340,6 +343,7 @@ impl Audio {
             exploding,
             energy,
             autopilot_active,
+            air_brakes,
             thrust_gated,
             sight,
             quake_points,
@@ -395,6 +399,7 @@ impl Audio {
                 ambience_rng: Rng::new(AMBIENCE_SEED),
                 last_listener: None,
                 repeating: repeating::Held::default(),
+                air_brakes: air_brake::Handles::default(),
                 shield: Vec::new(),
                 shield_open: false,
                 blowup: Vec::new(),
@@ -775,6 +780,10 @@ impl Audio {
                 }
                 _ => {}
             }
+
+            voices
+                .air_brakes
+                .drive(&air_brakes, banks, mixer, &mut voices.rng);
 
             // Every held travel voice, one call per weapon ([`TravelVoices`]; not
             // the shield/blowup shape, see [`SfxVoices::plasma_travel`]). Each reads
@@ -1171,6 +1180,7 @@ impl Audio {
                 }
                 voices.blowup_open = false;
                 voices.repeating.stop_all(mixer);
+                voices.air_brakes.stop_all(mixer);
                 for id in voices.autopilot.drain(..) {
                     mixer.stop(id);
                 }

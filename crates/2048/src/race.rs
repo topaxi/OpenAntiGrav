@@ -945,6 +945,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     vr: None,
     hashed_cues: Some(ngp_cues::WEAPON_CUES),
     hashed_contact_cues: Some(contact_cues::SHIP_CONTACT_CUES),
+    air_brake: false,
     pad_refused: None,
     weapon_copies: None,
     streamed_speech: Some(STREAMED_SPEECH),

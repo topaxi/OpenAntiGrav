@@ -180,6 +180,8 @@ pub mod advert_slots;
 pub mod adverts;
 pub mod ai_driver;
 mod ai_kill_floor;
+#[cfg(feature = "sound")]
+mod air_brake_sound;
 pub mod airbrake_flaps;
 mod assets;
 #[cfg(feature = "view")]
