@@ -23,8 +23,8 @@ values at `+0x50` and `+0x54`, read on a breakpoint in the player input update `
 | Autopilot list not restarted on resume | by analogy with the brake handles; its handle was not read | 70 | the same |
 | Quit, brake held | both handles dead; the menu's audio afterwards matches a quit that never braked | 85 | stopped with the race's sound |
 | Restart, brake held | both handles dead, not through `FUN_08835ea0` (seen once) | 80 | stopped with the race's sound |
-| Finish, brake held | read only, below | 60 | held until let go, silent once the world stands still |
-| Finish, Autopilot running | **open**, not read and not run | - | follows the timer alone: it releases when the timer runs out, and while the world stands still under the end screens with time left it keeps looping until the race is left |
+| Finish, brake held | read only, below | 60 | held until the pad lets go; where our world stands still under the end screens it is let go with its release (chosen) |
+| Finish, Autopilot running | **open**, not read and not run | - | follows the timer while the world runs on; where our world stands still under the end screens it is released, so the list's tail plays (chosen) |
 
 ## The finish, from the code
 
