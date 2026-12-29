@@ -92,7 +92,7 @@ pub use track_stats::{authored_length, circuit_stats, stats_entry};
 pub use view::load_view;
 mod variant;
 #[cfg(feature = "view")]
-mod water;
+pub(crate) mod water;
 #[cfg(feature = "view")]
 mod weapon_models;
 mod zone_cameras;

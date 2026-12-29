@@ -230,6 +230,8 @@ pub const VIEW: bool = cfg!(feature = "view");
 mod ammo_gauge;
 #[cfg(feature = "view")]
 pub mod big_screen;
+#[cfg(feature = "view")]
+pub mod branch_light;
 #[cfg(feature = "camera")]
 mod cockpit_hit;
 #[cfg(feature = "camera")]

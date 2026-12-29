@@ -3452,3 +3452,18 @@ moments of one strobe** (confidence 85).
 
 Nothing is wired: matching a tour picture would fit the phase to one frame rate and one capture. The
 board-box scores of these three places move with the phase of the grab, not with a fault.
+
+## A track file's board
+
+A track file names a mesh of its own as the board (`[art.start_board]`,
+[track-file.md](../formats/track-file.md#the-board-over-the-start-line)). Nothing here is new to the card: the loader
+gives the mesh a texture slot labelled `billboard8` (`oag_raceplay::foreign::art::start_board`), and slot 8's own path
+does the rest: the card the host's default circuit names in its `trackstartup.xml`, the mode boards, the clock of
+the title's family, the target. The quad's `v` is turned at load so the card's top row is up, and `flip_v` is not
+applied to it. Only slot 8 of the manifest is read, and only when the file has a board. The simulation is not told.
+
+| Host | What the board shows |
+| --- | --- |
+| Pulse PSP and PS2 | `3 2 1 GO`, then the lap loop, on the measured clock |
+| HD/Fury, 2048, Omega | the title's card on the race manager's clock, Zone, Zone Battle and Detonator boards included |
+| Pure | nothing, and a line in the loader report: its gantry is a model with a place in the world, not a card (`adverts` is `None`) |

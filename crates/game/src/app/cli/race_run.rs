@@ -30,9 +30,9 @@ pub(crate) struct RaceRunArgs {
     /// Seed the world generator, instead of `race::SEED` (`--race`, headless) or a fresh
     /// seed per race (the front end).
     ///
-    /// A verification aid - see `race::Options::seed`. The one thing in a race
-    /// that draws from the generator today is which pickup a weapon pad hands
-    /// over, so this is how a capture is made to show a chosen weapon.
+    /// A verification aid - see `race::Options::seed`. It decides which pickup a
+    /// weapon pad hands over and which way each opponent takes at a fork, so
+    /// this is how a capture is made to show a chosen weapon or road.
     #[cfg(feature = "dev-cli")]
     #[arg(long)]
     pub(crate) seed: Option<u64>,

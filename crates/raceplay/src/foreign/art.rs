@@ -32,11 +32,13 @@ pub mod colour;
 pub mod host_export;
 mod host_lookup;
 pub mod motion;
+mod start_board;
 pub mod suggest;
 pub mod surfaces;
 mod visibility;
 
 pub use big_screen::hang as hang_screen;
+pub use start_board::hang as hang_start_board;
 
 /// What of a track file's art is drawn beside its track model.
 #[derive(Debug, Default)]
@@ -71,6 +73,8 @@ pub struct Extras {
     pub effects: Vec<oag_trackfile::art::effect::Effect>,
     /// The screen that shows the race ([`big_screen`]).
     pub big_screen: Option<crate::big_screen::Setup>,
+    /// Whether a mesh waits for the host title's counting card ([`start_board`]).
+    pub start_board: bool,
     /// What can be seen from where ([`visibility`]), `None` where the file says nothing.
     pub sections: Option<oag_vex::pvs::TrackPvs>,
     /// Whether these come from a track file's art section (default: not).
@@ -1011,6 +1015,7 @@ pub fn extras(
         cameras: big_screen::cameras(art, report),
         effects: art.effects.clone(),
         big_screen: None,
+        start_board: false,
         pads,
         weapon_pads,
         sky: art.sky.clone(),

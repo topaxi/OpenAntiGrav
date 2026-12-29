@@ -132,14 +132,16 @@ impl Race {
 
     /// The four light-scale bytes under a craft: the spline's blend at the
     /// craft's own place, [`oag_race::Course::light_scale_at`], or `None` for a
-    /// craft the course has not located or a circuit with no course.
+    /// craft the course has not located or a circuit with no course. On a track file's side road
+    /// it is that road's ([`crate::branch_light`]).
     fn hull_light_scale(&self, slot: usize) -> Option<[u8; 4]> {
         let at = self.view.ship_model_matrix_of(&self.core, slot).w_axis;
         let at = oag_core::math::Vec3::new(at.x, at.y, at.z);
         // Without the fallback search a craft no tick has located reads the default 255 and
         // the hull is at full light inside a tunnel the original darkens (`scene-light.md`,
         // "The scales").
-        crate::craft_light::light_scale(&self.core, slot, at, None)
+        let ring = crate::craft_light::light_scale(&self.core, slot, at, None);
+        self.view.scenery_fx.branch_light(at).or(ring)
     }
 
     /// The point and spot lights Pulse's GE list gives a craft's hull in the slots its

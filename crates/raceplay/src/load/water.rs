@@ -124,7 +124,7 @@ const OWN_REACH: f32 = 400.0;
 /// The planar reflection `enhanced` water samples, where `track_model` has water: the
 /// circuit above the water mirrored into HD's reflection target (`scene::behind_glass`,
 /// [`crate::scene::behind_glass::Mirror::enhanced`]).
-fn reflection(
+pub(crate) fn reflection(
     track_model: &Model,
     law: Water,
     track: &str,

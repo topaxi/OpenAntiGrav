@@ -41,6 +41,7 @@ directory. Raced with `oag-game --track-file <manifest>` (host title's ship, rul
 | `[art.lensflare]` | Pure's sun flare: `atlas` (an index into the texture rows), optional `colour` (linear) and `direction` (unit) overriding the sun's. Refused without a sun unless both overrides are given. |
 | `[[art.camera]]` | A trackside camera: `eye` and `aim` ([below](#trackside-cameras-and-a-screen)). |
 | `[art.screen]` | `mesh`: the name of the art mesh the running race is shown on ([below](#trackside-cameras-and-a-screen)). |
+| `[art.start_board]` | `mesh`: the name of the art mesh the start is counted down on ([below](#the-board-over-the-start-line)). |
 | `[[art.effect]]` | A particle effect of the host title in the scenery: `name`, `position`, `up`, optional `bursts` and `light` ([below](#particle-effects-in-the-scenery)). |
 | `[[art.section]]` | The visibility table: `id`, `min`, `max`, `sees` ([below](#what-can-be-seen-from-where)). |
 | `[[art.texture]]` | Exactly one of `image = "file.png"` (the author's picture beside the manifest; the only form a committed fixture may use) or `host = { entry = "...", name = "..." }` (a `Texture` node of a circuit on the host title's disc, by its runtime asset path, or by file name alone when `name` has no directory). `host` takes an optional `also = [{ entry = "...", name = "..." }, ...]`: where else the picture is, tried in order ([below](#another-platforms-disc)). |
@@ -264,7 +265,7 @@ draws:
 | Sky | The named circuit's `Skycube`, through the disc circuit's own sky path. |
 | Colours | `COLOR_0` is converted once, by sRGB's piecewise curve, to the gamma bytes the renderer draws (`byte / 255`), **rounded** to the nearest byte (chosen, not measured: the curve's last-bit error would drop an exact byte a step). Alpha is on no curve and is quantised the same way. A mesh with `oag_lit` set takes no byte grid: its colour is no PSP vertex colour (the `.vex` path gives such a vertex an invented grey no byte spells), so it is the curve's gamma float. All of it is `oag_raceplay::foreign::art::colour`, render-side: `oag-trackfile` stores the linear numbers untouched and does no `powf` (`check-determinism`). |
 | Sun | Its direction is the `mapped` shadow tier's when `shadows` is set; otherwise that tier keeps the host title's axis. |
-| Hull lights | Pulse and Pure on the PSP (the host title's `hull_lights` rule): the GE rig (`oag_mesh::hull_lights::HullLights`) from `[art.ambient]`, the sun as directional 0 and the directional `[[art.light]]` rows after it, four at most, each colour times its intensity converted to its gamma byte and clipped to `255`, built at the bare scale as `HullLights::from_track` builds a circuit's; a direction is taken as written. The craft's own darkening is the spline's `_OAG_LIGHT_SCALE` bytes, read through `oag_race::Course::light_scale_at` as on a disc circuit. An HD-family host's authored-light equation (`Light::authored`) is not fed the sun yet. |
+| Hull lights | Pulse and Pure on the PSP (the host title's `hull_lights` rule): the GE rig (`oag_mesh::hull_lights::HullLights`) from `[art.ambient]`, the sun as directional 0 and the directional `[[art.light]]` rows after it, four at most, each colour times its intensity converted to its gamma byte and clipped to `255`, built at the bare scale as `HullLights::from_track` builds a circuit's; a direction is taken as written. The craft's own darkening is the spline's `_OAG_LIGHT_SCALE` bytes, read through `oag_race::Course::light_scale_at` as on a disc circuit. On a side road they are that road's own (`oag_raceplay::branch_light`: the nearest road, height counted); on a disc circuit the ring's stand, as the original's do. An HD-family host's authored-light equation (`Light::authored`) is not fed the sun yet. |
 | Lens flare | Pure's flare (`oag_fx::lens_flare`) along the sun, or its own `direction`, in the sun's colour unless the flare names one (converted from linear to the gamma float the ring law steps), with the atlas row's picture. |
 | Motion | Each moving mesh becomes a node of the model's `anim_nodes` table, its vertices tagged with the slot (`GpuVertex::xform`), so the per-frame node matrices, the unculled moving-draw path and the `mapped` tier's moving casters take it as they take a disc circuit's `Anim Transform`. Meshes with identical rest pose and channels (one Blender object's material slots) share a node; past the table's 384 the rest stand at their rest pose, reported. The model sphere reaches every moving vertex at each key time. A turning sun turns the `mapped` shadows' direction and a flare without its own direction (`SceneryFx::sun`, `lens_flare_direction`); the hull rig keeps the pose at time zero. The loader report says `art motion: N animation(s), M mesh(es) on K node(s)`. |
 
@@ -336,6 +337,23 @@ that cuts between the track's cameras (`oag_raceplay::big_screen`, drawn by `sce
   then holds its last picture.
 - The race, its hash, a replay and the player's camera never see any of it.
 
+## The board over the start line
+
+`[art.start_board] mesh = "<name>"` puts the host title's own counting card on that mesh: `3 2 1 GO`
+with the race's countdown, and in the laps after what the title's own circuits show there. The card
+is the one the title's default circuit names, drawn and clocked by the path a disc circuit's board
+takes ([start-gantry.md](../rendering/start-gantry.md#a-track-files-board)); a mode that swaps the
+board on the disc swaps it here.
+
+- The mesh is one flat 4 by 1 rectangle, its texture coordinates running 0 to 1 across it, `v`
+  either way up. A name no mesh has, one two meshes share, a mesh that moves or the one that is the
+  screen is refused.
+- Its vertex colours tint the card, so leave them white. Its own texture is what an engine that does
+  not know the key shows there.
+- A title with no such card draws nothing there and the report says so: stand the board before a
+  panel, not before a hole.
+- The race, its hash and a replay never see it.
+
 ## Particle effects in the scenery
 
 `[[art.effect]]` plays one of the host title's particle effects at a place in the scenery. The file
@@ -350,7 +368,9 @@ holds the **name**; the effect is read from the player's disc.
 | `light` | optional `{ colour, inner, outer }`: the light it throws on a craft while it plays, full inside `inner` and gone at `outer`. Drawn where the host lights its hulls from placed lights (Pulse and Pure on the PSP) |
 
 **At most one burst may begin within any second** (`oag_trackfile::art::effect::MAX_STARTS_PER_SECOND`),
-counted across the end of a round too; a file that asks for more is refused. More than three flashes
+all effects of the file counted together, wherever they stand, and across the end of a round too; a
+file that asks for more is refused. Effects with bursts share one `every`: rounds of different
+lengths would drift until two bursts met. More than three flashes
 in a second can hurt a player sensitive to them, and one burst may flare more than once. Bursts that
 overlap or leave the round are refused as well.
 
@@ -593,9 +613,13 @@ so a file gets nothing of them (drawn as nothing, as above).
 
 ## Open
 
-- With the autopilot on a track file, HD, Pure and Pulse's PS2 disc respawn the craft once at tick 44,
-  Pulse's PSP discs do not (a time trial shows it too, so not Zone-specific; Omega and 2048 also show one
-  respawn within 7,000 ticks, their tick not measured). Not investigated.
+- **A grid on a bend can stand beside the road on Pulse's PS2 disc and Pure.** On the example
+  `practice-octagon` one craft (two in a full field) starts 52 units from the road's middle with no
+  ground under it, falls, and the distance rule puts it back before `GO`; the log names it
+  (`put back: craft 0, distance`, at `debug`). Pulse's PSP disc walks its grid along the curve
+  (`oag_gameplay::grid_walk`) and HD stands on the road there too. A track with a straight road behind
+  its line has no such place. The offset is not traced. Omega and 2048 showed one put-back within
+  7,000 ticks, not looked at.
 - Authoring: [the Blender add-on](../tools/blender.md) writes this form (2026-10-12). Blender 5.2.2's own
   glTF importer cannot open the file (it raises on the pad `_OAG_TO_WORLD` `MAT4`); the add-on has its
   own importer. Banking and per-point width are not authored yet.
