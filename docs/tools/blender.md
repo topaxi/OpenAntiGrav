@@ -465,6 +465,7 @@ writes them, so both keep every part (`scene_scenery.py`).
 | A mesh's `oag_glow` (0 to 255), `oag_water` (true, or units per wave tile), `oag_scroll` (two numbers), `oag_section` (a section's `id`) | the same key on its art nodes |
 | A mesh's `oag_shine`: an image, not a number | `oag_shine`, the image's texture row |
 | A mesh's `oag_screen`: true, on one mesh only | `[art.screen]` |
+| A mesh's `oag_start_board`: true, on one other mesh | `[art.start_board]` |
 | A Camera object with a *Track To* constraint on an Empty | an `[[art.camera]]` row: the camera is the `eye`, the Empty the `aim`. A camera without one is not written |
 | An Empty with `oag_effect` (the effect's name); its place, and its local +Z | an `[[art.effect]]` row: `position` and `up` |
 | That Empty's `oag_bursts`, `{"every": 5, "at": [[0.5, 0.2]]}`, and `oag_light`, `{"colour": [1, 1, 1], "inner": 4, "outer": 40}`, as JSON text | its `bursts` and `light` |

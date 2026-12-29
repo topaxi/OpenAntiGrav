@@ -65,6 +65,9 @@ pub struct Plan {
     pub sun_flare: Option<Box<oag_fx::sun_flare::Setup>>,
     /// The screen in a track file's scenery that shows the race ([`crate::big_screen`]).
     pub big_screen: Option<Box<crate::big_screen::Setup>>,
+    /// The light on a track file's side roads ([`crate::branch_light`]).
+    #[cfg(feature = "view")]
+    pub branch_light: crate::branch_light::BranchLight,
     /// The effects a track file places.
     pub bursts: bursts::Setup,
     /// The PSP bloom's composite lands before the HUD, on a title whose
@@ -100,6 +103,8 @@ pub struct SceneryFx {
     lens_flare: Option<Box<oag_fx::lens_flare::Setup>>,
     sun_flare: Option<Box<oag_fx::sun_flare::Setup>>,
     big_screen: Option<Box<crate::big_screen::Setup>>,
+    #[cfg(feature = "view")]
+    branch_light: crate::branch_light::BranchLight,
     bloom_under_hud: bool,
     sun: Option<[f32; 3]>,
     sun_turn: Option<crate::foreign::art::motion::SunTurn>,
@@ -128,6 +133,8 @@ impl SceneryFx {
             lens_flare,
             sun_flare,
             big_screen,
+            #[cfg(feature = "view")]
+            branch_light,
             bursts,
             bloom_under_hud,
             sun,
@@ -139,6 +146,8 @@ impl SceneryFx {
             lens_flare,
             sun_flare,
             big_screen,
+            #[cfg(feature = "view")]
+            branch_light,
             bloom_under_hud,
             sun,
             sun_turn,
@@ -185,6 +194,13 @@ impl SceneryFx {
     #[must_use]
     pub fn burst_light(&self, seconds: f32) -> Option<oag_mesh::hull_points::HullPointLights> {
         self.bursts.light(seconds)
+    }
+
+    /// The light scale of the side road a craft at `at` is on, on a track file that forks.
+    #[cfg(feature = "view")]
+    #[must_use]
+    pub fn branch_light(&self, at: Vec3) -> Option<[u8; 4]> {
+        self.branch_light.at(at)
     }
 
     /// The circuit's sun flare, when its title draws one and the circuit authors it.

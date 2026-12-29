@@ -2,7 +2,8 @@
 (docs/tools/blender.md, "Cameras, a screen, effects and sections").
 
 - A mesh's `oag_glow`, `oag_shine` (an image), `oag_water`, `oag_scroll` and `oag_section` are
-  custom properties of its object, `oag_screen` marks the one that shows the running race.
+  custom properties of its object, `oag_screen` marks the one that shows the running race and
+  `oag_start_board` the one the start is counted down on.
 - A trackside camera is a Camera object with a Track To constraint on an Empty: the camera is
   the `eye`, the Empty the `aim`.
 - An effect is an Empty with `oag_effect` (its name): its place, and its local +Z as `up`.
@@ -62,18 +63,23 @@ def _aim(camera):
     return next((c.target for c in camera.constraints if c.type == "TRACK_TO" and c.target is not None), None)
 
 
+def _the_one(objs, key, what):
+    marked = [o for o in objs if o.get(key)]
+    if len(marked) > 1:
+        raise ArtError(f"several {what} ({', '.join(o.name for o in marked)}): a track has one")
+    return (marked[0].get("oag_name") or marked[0].name) if marked else None
+
+
 def collect(scene, objs, order, to_format, direction):
-    """The cameras, the screen's mesh name, the effects and the sections the scene authors."""
+    """The cameras, the screen's and the start board's mesh names, the effects and the sections the
+    scene authors."""
     placed = sorted((o for o in scene.objects if not o.hide_render), key=order)
     cameras = [
         Camera(_place(o, to_format), _place(_aim(o), to_format))
         for o in placed
         if o.type == "CAMERA" and _aim(o) is not None
     ]
-    screens = [o for o in objs if o.get("oag_screen")]
-    if len(screens) > 1:
-        raise ArtError(f"several screens ({', '.join(o.name for o in screens)}): a track has one")
-    screen = (screens[0].get("oag_name") or screens[0].name) if screens else None
+    screen, start_board = _the_one(objs, "oag_screen", "screens"), _the_one(objs, "oag_start_board", "start boards")
     effects = []
     for o in placed:
         name = o.get("oag_effect")
@@ -103,7 +109,7 @@ def collect(scene, objs, order, to_format, direction):
             ]
         except (KeyError, TypeError) as e:
             raise ArtError(f"scene: oag_sections lacks a part: {e}") from e
-    return cameras, screen, effects, sections
+    return cameras, screen, start_board, effects, sections
 
 
 def populate(context, art, objs, link, to_blender):
@@ -121,6 +127,8 @@ def populate(context, art, objs, link, to_blender):
     for obj, mesh in zip(objs, art.meshes):
         if art.screen is not None and mesh.name == art.screen:
             obj["oag_screen"] = True
+        if art.start_board is not None and mesh.name == art.start_board:
+            obj["oag_start_board"] = True
     for n, e in enumerate(art.effects):
         obj = bpy.data.objects.new(f"oag/effect/{n}", None)
         obj.empty_display_type = "SINGLE_ARROW"

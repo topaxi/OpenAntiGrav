@@ -339,6 +339,15 @@ type = "table"
 type = "string"
 minlength = 1
 
+# The board over the start line that the host title's own counting card is drawn on: the name of
+# one still art mesh whose texture coordinates run 0..1 across it.
+[types.start-board]
+type = "table"
+
+[types.start-board.mesh]
+type = "string"
+minlength = 1
+
 # One section of what can be seen from where: its number, the box that holds its meshes, and
 # the other sections drawn from inside it. The reader checks that a number named is a section.
 [types.section]
@@ -476,6 +485,10 @@ optional = true
 
 [types.art.screen]
 type = "types.screen"
+optional = true
+
+[types.art.start_board]
+type = "types.start-board"
 optional = true
 
 [elements]

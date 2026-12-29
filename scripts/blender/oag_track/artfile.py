@@ -142,18 +142,22 @@ def validate(art):
 
 
 def _validate_scenery(art):
-    """The cameras, the screen and the effects, as `oag_trackfile` checks them."""
+    """The cameras, the screen, the start board and the effects, as `oag_trackfile` checks them."""
     for i, c in enumerate(art.cameras):
         _finite(f"art camera {i}", (*c.eye, *c.aim))
-    if art.screen is not None:
-        named = [m for m in art.meshes if m.name == art.screen]
-        what = f"art screen: mesh {art.screen!r}"
+    for key, name in (("screen", art.screen), ("start_board", art.start_board)):
+        if name is None:
+            continue
+        named = [m for m in art.meshes if m.name == name]
+        what = f"art {key}: mesh {name!r}"
         if len(named) != 1:
             raise ArtError(f"{what} " + ("names more than one art mesh" if named else "is no art mesh"))
-        if named[0].texture is None:
+        if key == "screen" and named[0].texture is None:
             raise ArtError(f"{what} has no texture")
         if named[0].transform is not None:
             raise ArtError(f"{what} moves")
+    if art.screen is not None and art.screen == art.start_board:
+        raise ArtError(f"art start_board: mesh {art.screen!r} is the screen")
     for i, e in enumerate(art.effects):
         what = f"art effect {i}"
         _finite(what, (*e.position, *e.up))
@@ -307,6 +311,8 @@ def manifest_lines(art):
         out += ["", "[[art.camera]]", f"eye = {_vec(c.eye)}", f"aim = {_vec(c.aim)}"]
     if art.screen is not None:
         out += ["", "[art.screen]", f"mesh = {_q(art.screen)}"]
+    if art.start_board is not None:
+        out += ["", "[art.start_board]", f"mesh = {_q(art.start_board)}"]
     for e in art.effects:
         out += ["", "[[art.effect]]", f"name = {_q(e.name)}", f"position = {_vec(e.position)}", f"up = {_vec(e.up)}"]
         if e.every is not None:
@@ -362,6 +368,7 @@ def from_manifest(table, meshes):
         sections=sections,
         cameras=[Camera(_floats3(c["eye"]), _floats3(c["aim"])) for c in table.get("camera", [])],
         screen=table["screen"]["mesh"] if "screen" in table else None,
+        start_board=table["start_board"]["mesh"] if "start_board" in table else None,
         effects=[_effect(e) for e in table.get("effect", [])],
         textures=textures,
         sky=table.get("sky"),

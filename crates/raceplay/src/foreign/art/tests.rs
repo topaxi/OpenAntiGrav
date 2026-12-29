@@ -2,7 +2,7 @@ use super::*;
 use oag_mesh::mesh::Cue;
 
 /// A unit quad, project-authored.
-fn quad(at: f32, texture: Option<usize>, blend: Blend, lit: bool) -> ArtMesh {
+pub(super) fn quad(at: f32, texture: Option<usize>, blend: Blend, lit: bool) -> ArtMesh {
     ArtMesh {
         name: format!("quad {at}"),
         positions: vec![

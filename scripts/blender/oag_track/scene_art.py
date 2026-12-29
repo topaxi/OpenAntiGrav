@@ -388,7 +388,7 @@ def collect(context, depsgraph, plate_index, clocks=()):
             _r3(tuple(scene.oag_sky_zenith)) if gradient else None,
             _r3(tuple(scene.oag_sky_horizon)) if gradient else None,
         )
-    cameras, screen, effects, sections = scene_scenery.collect(
+    cameras, screen, start_board, effects, sections = scene_scenery.collect(
         scene, objs, lambda o: _natural(o.name), to_format, _lamp_direction
     )
     lights = []
@@ -411,6 +411,7 @@ def collect(context, depsgraph, plate_index, clocks=()):
         draw_collision=bool(scene.oag_draw_collision),
         cameras=cameras,
         screen=screen,
+        start_board=start_board,
         effects=effects,
         sections=sections,
     )

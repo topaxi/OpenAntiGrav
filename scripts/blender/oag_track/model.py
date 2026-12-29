@@ -325,6 +325,7 @@ class Art:
     sections: list = field(default_factory=list)  # the visibility table; empty draws everything
     cameras: list = field(default_factory=list)
     screen: str = None  # the name of the art mesh that shows the running race
+    start_board: str = None  # the name of the art mesh the start is counted down on
     effects: list = field(default_factory=list)
     animations: list = field(default_factory=list)
     sun_rotation: tuple = None  # the oag/sun node's rest rotation, exactly when the sun turns

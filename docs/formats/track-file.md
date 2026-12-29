@@ -41,6 +41,7 @@ directory. Raced with `oag-game --track-file <manifest>` (host title's ship, rul
 | `[art.lensflare]` | Pure's sun flare: `atlas` (an index into the texture rows), optional `colour` (linear) and `direction` (unit) overriding the sun's. Refused without a sun unless both overrides are given. |
 | `[[art.camera]]` | A trackside camera: `eye` and `aim` ([below](#trackside-cameras-and-a-screen)). |
 | `[art.screen]` | `mesh`: the name of the art mesh the running race is shown on ([below](#trackside-cameras-and-a-screen)). |
+| `[art.start_board]` | `mesh`: the name of the art mesh the start is counted down on ([below](#the-board-over-the-start-line)). |
 | `[[art.effect]]` | A particle effect of the host title in the scenery: `name`, `position`, `up`, optional `bursts` and `light` ([below](#particle-effects-in-the-scenery)). |
 | `[[art.section]]` | The visibility table: `id`, `min`, `max`, `sees` ([below](#what-can-be-seen-from-where)). |
 | `[[art.texture]]` | Exactly one of `image = "file.png"` (the author's picture beside the manifest; the only form a committed fixture may use) or `host = { entry = "...", name = "..." }` (a `Texture` node of a circuit on the host title's disc, by its runtime asset path, or by file name alone when `name` has no directory). |
@@ -264,7 +265,7 @@ draws:
 | Sky | The named circuit's `Skycube`, through the disc circuit's own sky path. |
 | Colours | `COLOR_0` is converted once, by sRGB's piecewise curve, to the gamma bytes the renderer draws (`byte / 255`), **rounded** to the nearest byte (chosen, not measured: the curve's last-bit error would drop an exact byte a step). Alpha is on no curve and is quantised the same way. A mesh with `oag_lit` set takes no byte grid: its colour is no PSP vertex colour (the `.vex` path gives such a vertex an invented grey no byte spells), so it is the curve's gamma float. All of it is `oag_raceplay::foreign::art::colour`, render-side: `oag-trackfile` stores the linear numbers untouched and does no `powf` (`check-determinism`). |
 | Sun | Its direction is the `mapped` shadow tier's when `shadows` is set; otherwise that tier keeps the host title's axis. |
-| Hull lights | Pulse and Pure on the PSP (the host title's `hull_lights` rule): the GE rig (`oag_mesh::hull_lights::HullLights`) from `[art.ambient]`, the sun as directional 0 and the directional `[[art.light]]` rows after it, four at most, each colour times its intensity converted to its gamma byte and clipped to `255`, built at the bare scale as `HullLights::from_track` builds a circuit's; a direction is taken as written. The craft's own darkening is the spline's `_OAG_LIGHT_SCALE` bytes, read through `oag_race::Course::light_scale_at` as on a disc circuit. An HD-family host's authored-light equation (`Light::authored`) is not fed the sun yet. |
+| Hull lights | Pulse and Pure on the PSP (the host title's `hull_lights` rule): the GE rig (`oag_mesh::hull_lights::HullLights`) from `[art.ambient]`, the sun as directional 0 and the directional `[[art.light]]` rows after it, four at most, each colour times its intensity converted to its gamma byte and clipped to `255`, built at the bare scale as `HullLights::from_track` builds a circuit's; a direction is taken as written. The craft's own darkening is the spline's `_OAG_LIGHT_SCALE` bytes, read through `oag_race::Course::light_scale_at` as on a disc circuit. On a side road they are that road's own (`oag_raceplay::branch_light`: the nearest road, height counted); on a disc circuit the ring's stand, as the original's do. An HD-family host's authored-light equation (`Light::authored`) is not fed the sun yet. |
 | Lens flare | Pure's flare (`oag_fx::lens_flare`) along the sun, or its own `direction`, in the sun's colour unless the flare names one (converted from linear to the gamma float the ring law steps), with the atlas row's picture. |
 | Motion | Each moving mesh becomes a node of the model's `anim_nodes` table, its vertices tagged with the slot (`GpuVertex::xform`), so the per-frame node matrices, the unculled moving-draw path and the `mapped` tier's moving casters take it as they take a disc circuit's `Anim Transform`. Meshes with identical rest pose and channels (one Blender object's material slots) share a node; past the table's 384 the rest stand at their rest pose, reported. The model sphere reaches every moving vertex at each key time. A turning sun turns the `mapped` shadows' direction and a flare without its own direction (`SceneryFx::sun`, `lens_flare_direction`); the hull rig keeps the pose at time zero. The loader report says `art motion: N animation(s), M mesh(es) on K node(s)`. |
 
@@ -304,6 +305,23 @@ that cuts between the track's cameras (`oag_raceplay::big_screen`, drawn by `sce
   before it, within 900 units, with it in the picture. A mod's `portal_view` goes first; the screen
   then holds its last picture.
 - The race, its hash, a replay and the player's camera never see any of it.
+
+## The board over the start line
+
+`[art.start_board] mesh = "<name>"` puts the host title's own counting card on that mesh: `3 2 1 GO`
+with the race's countdown, and in the laps after what the title's own circuits show there. The card
+is the one the title's default circuit names, drawn and clocked by the path a disc circuit's board
+takes ([start-gantry.md](../rendering/start-gantry.md#a-track-files-board)); a mode that swaps the
+board on the disc swaps it here.
+
+- The mesh is one flat 4 by 1 rectangle, its texture coordinates running 0 to 1 across it, `v`
+  either way up. A name no mesh has, one two meshes share, a mesh that moves or the one that is the
+  screen is refused.
+- Its vertex colours tint the card, so leave them white. Its own texture is what an engine that does
+  not know the key shows there.
+- A title with no such card draws nothing there and the report says so: stand the board before a
+  panel, not before a hole.
+- The race, its hash and a replay never see it.
 
 ## Particle effects in the scenery
 

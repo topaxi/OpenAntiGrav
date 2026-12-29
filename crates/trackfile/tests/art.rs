@@ -84,6 +84,7 @@ pub(crate) fn art() -> Art {
             aim: [0.5, 1.0, 3.0],
         }],
         screen: None,
+        start_board: None,
         sections: Vec::new(),
         effects: vec![oag_trackfile::art::effect::Effect {
             name: "WO_BLUE_WELDER".into(),
@@ -320,10 +321,13 @@ fn draw_collision_is_a_switch_absent_meaning_off() {
 }
 
 #[test]
-fn the_schema_takes_the_screen_and_the_visibility_table() {
+fn the_schema_takes_the_screen_the_start_board_and_the_visibility_table() {
     let mut a = art();
     a.screen = Some(oag_trackfile::art::broadcast::Screen {
         mesh: "kerb".into(),
+    });
+    a.start_board = Some(oag_trackfile::art::broadcast::StartBoard {
+        mesh: "bare".into(),
     });
     a.sections = vec![section(0, &[1]), section(1, &[])];
     let track = with_art(a);
@@ -469,6 +473,33 @@ fn a_screen_names_one_still_textured_mesh_or_is_refused() {
         named(a, "kerb").transform = Some(oag_trackfile::art::motion::Trs::IDENTITY);
     });
     assert!(moving.contains("moves"), "{moving}");
+}
+
+#[test]
+fn a_start_board_names_one_still_mesh_of_its_own_or_is_refused() {
+    use oag_trackfile::art::broadcast::{Screen, StartBoard};
+    let board = |mesh: &str| Some(StartBoard { mesh: mesh.into() });
+    assert!(refusal(&|a| a.start_board = board("nowhere")).contains("is no art mesh"));
+    let twice = refusal(&|a| {
+        a.start_board = board("kerb");
+        a.meshes[1].name = "kerb".into();
+    });
+    assert!(twice.contains("more than one"), "{twice}");
+    let moving = refusal(&|a| {
+        a.start_board = board("kerb");
+        named(a, "kerb").transform = Some(oag_trackfile::art::motion::Trs::IDENTITY);
+    });
+    assert!(
+        moving.contains("start_board") && moving.contains("moves"),
+        "{moving}"
+    );
+    let shared = refusal(&|a| {
+        a.start_board = board("kerb");
+        a.screen = Some(Screen {
+            mesh: "kerb".into(),
+        });
+    });
+    assert!(shared.contains("is the screen"), "{shared}");
 }
 
 #[test]

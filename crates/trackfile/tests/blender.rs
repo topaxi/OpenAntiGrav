@@ -318,6 +318,8 @@ fn cameras_screen_effects_and_sections_authored_in_blender_read_back() {
         ]
     );
     assert_eq!(art.screen.as_ref().expect("a screen").mesh, "screen");
+    let board = art.start_board.as_ref().expect("a start board");
+    assert_eq!(board.mesh, "start board");
     let [sparks, steam] = art.effects.as_slice() else {
         panic!("{:?}", art.effects);
     };

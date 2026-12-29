@@ -56,6 +56,8 @@ pub struct Art {
     pub cameras: Vec<broadcast::Camera>,
     /// The mesh the running race is shown on (`[art.screen]`).
     pub screen: Option<broadcast::Screen>,
+    /// The mesh the start is counted down on (`[art.start_board]`).
+    pub start_board: Option<broadcast::StartBoard>,
     /// The particle effects in the scenery (`[[art.effect]]`).
     pub effects: Vec<effect::Effect>,
     /// What can be seen from where (`[[art.section]]`): empty draws everything.
@@ -397,6 +399,8 @@ pub(crate) struct ArtTable {
     pub lensflare: Option<LensFlare>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub screen: Option<broadcast::Screen>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_board: Option<broadcast::StartBoard>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub camera: Vec<broadcast::Camera>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -421,6 +425,7 @@ impl ArtTable {
             sun: art.sun,
             lensflare: art.lens_flare,
             screen: art.screen.clone(),
+            start_board: art.start_board.clone(),
             camera: art.cameras.clone(),
             section: art.sections.clone(),
             effect: art.effects.clone(),
@@ -445,6 +450,7 @@ impl ArtTable {
             sun_rotation: None,
             cameras: self.camera,
             screen: self.screen,
+            start_board: self.start_board,
             sections: self.section,
             effects: self.effect,
         })

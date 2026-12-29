@@ -365,7 +365,7 @@ pub(crate) fn straight_track_in_sections(
     track::parse(&out).expect("the synthetic track must parse")
 }
 
-fn setup(handling: Handling) -> SimSetup {
+pub(crate) fn setup(handling: Handling) -> SimSetup {
     let ai = straight_track();
     let spline = Spline::from_track(&ai);
     // **This does produce a ring, and the comment here said otherwise until

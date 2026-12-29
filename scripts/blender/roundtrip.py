@@ -420,6 +420,9 @@ def scenery_checks(out_dir):
     pool["oag_scroll"] = (0.1, -0.25)
     pool["oag_section"] = 1
 
+    board = quad_with(ctx, "start board", checker, 200.0)
+    board["oag_start_board"] = True
+
     def empty(name, at):
         obj = bpy.data.objects.new(name, None)
         ctx.collection.objects.link(obj)
@@ -459,6 +462,8 @@ def scenery_checks(out_dir):
             owner[key] = kept
 
     refused(pool, "oag_screen", True, "a track has one")
+    refused(pool, "oag_start_board", True, "a track has one")
+    refused(board, "oag_screen", True, "a track has one")
     refused(pool, "oag_section", 7, "is no section")
     refused(steam, "oag_bursts", '{"every": 5.0, "at": [[1.0, 0.1]]}', "counted together")
     refused(steam, "oag_bursts", '{"every": 4.0, "at": [[1.0, 0.1]]}', "share one `every`")
