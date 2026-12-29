@@ -14,7 +14,6 @@ Both ports show the desktop's icon and SAVE FAILED
 
 - Neither console has been tried: the icon, the question, and a save ended by the power switch.
 - A records save has not been ended half way on an emulator (the card tests cover the copies).
-- The SAVE FAILED corner line has not been looked at with SCREEN SIZE below 100.
 - Pure's boot notice has not been seen on a real console.
 
 ## Next Steps

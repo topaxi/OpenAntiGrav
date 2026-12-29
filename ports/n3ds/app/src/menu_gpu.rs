@@ -154,7 +154,7 @@ impl Pages {
     }
 
     /// Lays `list` out. Call once a frame, before drawing either eye.
-    pub fn lay(&mut self, shell: &Shell, list: &[Draw], screen_scale: f32, rules: HudStretch) {
+    pub fn lay(&mut self, shell: &Shell, list: &[Draw], rules: HudStretch) {
         let Some(rows) = shell.atlases[ROWS].as_ref() else {
             return;
         };
@@ -172,9 +172,7 @@ impl Pages {
             ),
         };
         self.next = 1 - self.next;
-        let space = shell.skin.space();
-        let list = oag_hud::safe_area::inset_list(list, screen_scale, space);
-        self.lay_slot(self.next, space.size, &list, &faces);
+        self.lay_slot(self.next, shell.skin.space().size, list, &faces);
     }
 
     /// [`Self::lay_slot`] into the buffers the last picture is not reading.

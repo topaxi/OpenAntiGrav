@@ -275,8 +275,6 @@ pub struct Field {
     /// The track panel over the flight; `None` once it has faded, and where the title and
     /// disc have none.
     pub panel: Option<Box<oag_raceplay::track_panel::Assets>>,
-    /// The SCREEN SIZE row's scale of the HUD about the centre of its grid.
-    screen_scale: f32,
     /// The FIELD OF VIEW row, which a draw composes into the camera.
     pub fov: oag_display::display::Fov,
     /// What a Time Trial's or Speed Lap's HUD chases: the circuit's `stats.xml` figure, and
@@ -437,7 +435,6 @@ impl Field {
             stats,
             filing,
             hud,
-            screen_scale: 1.0,
             fov: Default::default(),
             outlines: RefCell::new(hulls.iter().map(|_| OutlineScratch::default()).collect()),
             hulls,
@@ -532,16 +529,11 @@ impl Field {
             default_border: layout.default_border(),
             tag_label: hud.tag_label.as_ref(),
         };
-        // HUD STYLE OFF keeps the start word, which the desktop draws with its countdown,
-        // outside the Safe Area Setting.
+        // HUD STYLE OFF keeps the start word, which the desktop draws with its countdown.
         let mut frame = if hud.hidden {
             oag_hud::Frame::default()
         } else {
-            let readout = self.readout();
-            let readout =
-                oag_hud::safe_area::anchor_to_craft(&readout, self.screen_scale, hud.space, None);
-            let list = oag_hud::draw_list(&cx, &readout);
-            oag_hud::safe_area::safe_area_frame(list, self.screen_scale, hud.space.size)
+            oag_hud::draw_list(&cx, &self.readout())
         };
         if !bare {
             self.append_start_word(&mut frame, &cx);
@@ -575,11 +567,6 @@ impl Field {
         self.race
             .set_chase_camera(graphics.chase_camera.flown(sinks));
         self.race.set_boost_fov_kick(graphics.boost_fov_kick);
-    }
-
-    /// Draws the HUD at the SCREEN SIZE row's `percent` (`None`: the title's default).
-    pub fn set_screen_size(&mut self, percent: Option<u8>) {
-        self.screen_scale = self.hud.art.safe_area_scale(percent);
     }
 
     /// The start's word widget (`ReadyText`, `GoText`), put in the HUD's frame as the
