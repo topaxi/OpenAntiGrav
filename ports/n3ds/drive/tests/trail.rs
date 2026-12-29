@@ -31,7 +31,7 @@ fn the_shared_corners_make_the_engines_own_triangles() {
     field.race.core.sim.set_autopilot(true);
     let (right, up) = (Vec3::new(0.8, 0.0, 0.6), Vec3::new(-0.36, 0.8, 0.48));
     let mut kept = Ribbon::default();
-    let mut compared = 0;
+    let (mut compared, mut farthest) = (0, 0.0_f32);
     for tick in 0..900 {
         field.tick(InputSnapshot::EMPTY);
         if tick % 30 != 0 {
@@ -39,6 +39,10 @@ fn the_shared_corners_make_the_engines_own_triangles() {
         }
         for slot in 0..usize::from(field.race.core.sim.world.ship_count) {
             let position = field.race.nozzle_of(slot).expect("a nozzle");
+            let place = field.race.core.sim.world.ships[slot].physics.body.position;
+            let reach = position.distance(place);
+            assert!(reach < trail::NOZZLE_REACH, "craft {slot}: {reach}");
+            farthest = farthest.max(reach);
             let head = Some(TrailHead {
                 position,
                 alpha: 1.0,
@@ -74,5 +78,6 @@ fn the_shared_corners_make_the_engines_own_triangles() {
             }
         }
     }
+    println!("the farthest nozzle is {farthest} away");
     assert!(compared > 50_000, "only {compared} corners compared");
 }

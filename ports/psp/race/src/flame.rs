@@ -357,13 +357,14 @@ impl Flame {
     }
 
     /// The race's particles and every craft's exhaust, but those `seen` says are out of the
-    /// picture. Call after what writes depth.
+    /// picture wherever within the given reach of the point they start. Call after what writes
+    /// depth.
     pub fn draw(
         &mut self,
         screen: &mut gu::Gpu,
         race: &Race,
         camera: &Camera,
-        seen: impl Fn(usize, Vec3) -> bool,
+        seen: impl Fn(usize, Vec3, f32) -> bool,
         has_wreck: impl Fn(usize) -> bool,
         weight: &mut Weight,
     ) {
@@ -374,10 +375,15 @@ impl Flame {
             effects.draw(screen, race, camera, weight);
         }
         for slot in 0..usize::from(race.core.sim.world.ship_count) {
+            // Told off the craft's place, before its matrix is worked out for the nozzle's.
+            let craft = race.core.sim.world.ships[slot].physics.body.position;
+            if !seen(slot, craft, trail::NOZZLE_REACH) {
+                continue;
+            }
             let Some(nozzle) = race.nozzle_of(slot) else {
                 continue;
             };
-            if !seen(slot, nozzle) {
+            if !seen(slot, nozzle, 0.0) {
                 continue;
             }
             let exhaust = race.exhaust_of(slot);

@@ -3,7 +3,7 @@
 //! The longer ribbon is an enhancement of this project's, not the original's. It keeps what the
 //! preset authors - the head width, the colour fade's curve, the taper's curve and the
 //! stencil ramp - and stretches each across the whole ring, by reading it at an age scaled to
-//! the original's ten ([`Exhaust::shape_age`]). The texture still steps once per sample, so
+//! the original's ten ([`Exhaust::shape_scale`]). The texture still steps once per sample, so
 //! the noise keeps its size along the ribbon. `docs/rendering/trail-ribbon.md`, "A longer ribbon".
 
 use super::{Exhaust, LAYERS, TRAIL_FINS, TRAIL_SAMPLES, hd};
@@ -41,11 +41,11 @@ impl Exhaust {
         self.trail_cap
     }
 
-    /// A sample's age as the preset's laws read it: its real age, scaled so the ring's last
-    /// sample lands where the original's does at ten. Exactly the age itself at ten.
+    /// What takes a sample's age to the one the preset's laws read: the ring's last sample
+    /// lands where the original's does at ten. Exactly one at ten.
     #[must_use]
-    pub(super) fn shape_age(&self, age: f32) -> f32 {
-        age * ((TRAIL_SAMPLES - 1) as f32 / (self.trail_cap - 1) as f32)
+    pub(super) fn shape_scale(&self) -> f32 {
+        (TRAIL_SAMPLES - 1) as f32 / (self.trail_cap - 1) as f32
     }
 
     /// The vertices one ribbon of the length now set can draw, with the extra segment of a

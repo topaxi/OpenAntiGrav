@@ -216,6 +216,21 @@ const REST: usize = 3;
 const CRAFT_RADIUS: f32 = 8.0;
 /// Around a nozzle, for the exhaust: wider than a ribbon is long.
 const TRAIL_RADIUS: f32 = 40.0;
+
+/// A picture's camera and the tangent of half its field of view.
+struct Lens {
+    picture: Picture3d,
+    tan_y: f32,
+}
+
+impl Lens {
+    #[inline(never)]
+    fn of(session: &Session) -> Self {
+        let picture = session.picture();
+        let tan_y = (picture.fov * 0.5).tan();
+        Self { picture, tan_y }
+    }
+}
 /// Frames the start table stays up before the race flies itself.
 const WAIT_FRAMES: u32 = 900;
 /// The race is written out this long after the person's craft finished, or after `MOST_SECONDS`.
@@ -775,7 +790,7 @@ impl Picture {
     fn draw(
         &mut self,
         screen: &mut gu::Gpu,
-        session: &Session,
+        (session, lens): (&Session, &Lens),
         from_disc: bool,
         parts: parts::Parts,
         spent: &mut Spent,
@@ -783,8 +798,7 @@ impl Picture {
         let mut from = now();
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
-        let Picture3d { view, fov, eye } = session.picture();
-        let tan_y = (fov * 0.5).tan();
+        let (Picture3d { view, fov, eye }, tan_y) = (lens.picture, lens.tan_y);
         let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, FAR);
         // From the ISO, the desktop's rule over the disc's sets; a converted folder has its
         // path's masks.
@@ -1077,14 +1091,13 @@ fn hull_place(ship: &oag_gameplay::Ship) -> oag_core::math::Mat4 {
 fn exhaust(
     screen: &mut gu::Gpu,
     flame: &mut flame::Flame,
-    session: &Session,
+    (session, lens): (&Session, &Lens),
     picture: &Picture,
     weight: &mut scene::Weight,
 ) {
     let (look_back, own) = (session.field.race.looking_back(), session.slot);
     let world = &session.field.race.core.sim.world;
-    let Picture3d { view, fov, eye } = session.picture();
-    let tan_y = (fov * 0.5).tan();
+    let (Picture3d { view, eye, .. }, tan_y) = (lens.picture, lens.tan_y);
     flame.draw(
         screen,
         &session.field.race,
@@ -1093,14 +1106,14 @@ fn exhaust(
             eye,
             tan: [tan_y * ASPECT, tan_y],
         },
-        |slot, nozzle| {
+        |slot, at, reach| {
             !(look_back && slot == own)
                 && camera::sees_in(
                     &view,
                     tan_y * ASPECT,
                     tan_y,
-                    nozzle.to_array(),
-                    TRAIL_RADIUS,
+                    at.to_array(),
+                    TRAIL_RADIUS + reach,
                 )
         },
         |slot| picture.wreck_of(slot).is_some(),
@@ -1469,10 +1482,12 @@ fn race(
         let shown = parts::Parts::of(lap, manual || unattended);
         let mut here = Spent::default();
         panel::Panel::tidy(&mut panel, &session.field);
-        let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown, &mut here);
+        let lens = Lens::of(&session);
+        let (mut weight, craft) = picture.draw(&mut screen, (&session, &lens), from_disc, shown, &mut here);
         let mut from = now();
         if !nofx {
-            exhaust(&mut screen, &mut flame, &session, &picture, &mut weight);
+            let seen_from = (&session, &lens);
+            exhaust(&mut screen, &mut flame, seen_from, &picture, &mut weight);
             hit_static.draw(&session.field.race, &mut weight);
         }
         here[8] = lap_of(&mut from);

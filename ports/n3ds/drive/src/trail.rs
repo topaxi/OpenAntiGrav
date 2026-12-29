@@ -16,6 +16,9 @@ pub const LAYER_CORNERS: usize = RINGS * AROUND;
 /// The indices of a layer.
 pub const LAYER_INDICES: usize = (RINGS - 1) * TRAIL_FINS * 6;
 
+/// No craft's nozzle is farther than this from the craft's place.
+pub const NOZZLE_REACH: f32 = 8.0;
+
 /// The triangles of every layer in the engine's order, over layers that follow each other.
 pub static TRIANGLES: [u16; LAYERS * LAYER_INDICES] = {
     let mut indices = [0; LAYERS * LAYER_INDICES];
