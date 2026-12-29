@@ -145,3 +145,42 @@ impl ModelGate {
         loyalty && medals && grid
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A model asking for loyalty a fresh profile does not have.
+    fn locked_model() -> TeamModel {
+        TeamModel {
+            name: "concept1".into(),
+            model_location: r"Data\Ships\Feisar_c1".into(),
+            rating_tenths: None,
+            length_milli: None,
+            has_unlock: true,
+            unlock: vec![ModelUnlock {
+                team: None,
+                loyalty: Some(6000),
+                medals: None,
+                grid: None,
+            }],
+            texture_location: None,
+            livery_number: None,
+        }
+    }
+
+    #[test]
+    fn only_an_all_open_gate_offers_a_model_whose_row_fails() {
+        let gate = ModelGate::on_grids(Vec::new(), "wipeout hd");
+        let offered = |gate: &ModelGate| {
+            gate.offers(&locked_model(), "Feisar", &Store::default(), oag_hd::TITLE)
+        };
+        assert!(!offered(&gate));
+        assert!(offered(&ModelGate {
+            all_open: true,
+            ..gate
+        }));
+        assert!(!oag_hd::TITLE.campaign.models_all_open);
+        assert!(oag_hd::psn::PSN_UPDATED.campaign.models_all_open);
+    }
+}
