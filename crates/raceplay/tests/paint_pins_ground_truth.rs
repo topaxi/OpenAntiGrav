@@ -112,6 +112,8 @@ enum Field {
     Seated,
     /// The Concept hull picked.
     Concept,
+    /// One team, and a paint of the disc's own picked.
+    OneTeamInADiscPaint,
 }
 
 fn worn(
@@ -132,10 +134,15 @@ fn worn(
         class: "VENOM".to_string(),
         mode,
         team: Some("Assegai".to_string()),
-        skin: Some("user:Mine".to_string()),
+        skin: Some(match field {
+            Field::OneTeamInADiscPaint => "Alternative".to_string(),
+            _ => "user:Mine".to_string(),
+        }),
         opponent_paint: opponents,
         opponent_teams: match field {
-            Field::OneTeam | Field::Seated => vec!["Assegai".to_string()],
+            Field::OneTeam | Field::OneTeamInADiscPaint | Field::Seated => {
+                vec!["Assegai".to_string()]
+            }
             Field::Declared | Field::Concept => Vec::new(),
         },
         seat_picks: match field {
@@ -203,4 +210,5 @@ pins! {
     the_concept_hull_on_the_grid: None, Concept, Grid, SingleRace, Original, [0xdd1feef1c62f28b0, 0xf82378ce8c399fd1, 0x57303696f476aa2d, 0xd07adc52d5a48733, 0xa8cd124c02f5a5b9, 0xa16c9d40fb3af62c, 0xed6d547b3f3539f6, 0x52d81031433bf5d0];
     the_concept_hull_in_an_eliminator: None, Concept, Grid, Eliminator, Original, [0x80c21932fd282fd8, 0x8c43316bd61a4753, 0x545eda2c94524185, 0xd2d345862e6754b5, 0x796cd15bbc919e6c, 0x15487426f7ca46e7, 0x10d2ce28bf4a3592, 0xe2ccbbe5efd1b244];
     the_concept_hull_in_a_network_eliminator: None, Concept, Network, Eliminator, Original, [0x80c21932fd282fd8, 0x8c43316bd61a4753, 0x545eda2c94524185, 0xd2d345862e6754b5, 0x796cd15bbc919e6c, 0x15487426f7ca46e7, 0x10d2ce28bf4a3592, 0xe2ccbbe5efd1b244];
+    a_grid_of_one_team_in_a_disc_paint_over_the_network: None, OneTeamInADiscPaint, Network, SingleRace, Original, [0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c];
 }

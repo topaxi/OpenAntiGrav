@@ -98,7 +98,7 @@ fn slot_variant<'a>(
     options: &'a crate::Options,
     hull_variant: Option<&'a str>,
 ) -> Option<&'a str> {
-    let forced = options.mode == oag_race::Mode::Eliminator && title.race.eliminator_skin.is_some();
+    let forced = super::looks::mode_forces_skin(title.race, options.mode);
     match slot {
         _ if forced => None,
         0 => hull_variant,

@@ -66,6 +66,7 @@ pub(crate) mod sim;
 #[cfg(feature = "view")]
 mod sun_flare;
 pub use sim::{ModsDiffer, PadsArmed, SimLoad, load_sim};
+mod looks;
 mod opponent_paint;
 #[cfg(feature = "view")]
 mod skin;

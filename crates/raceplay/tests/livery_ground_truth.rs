@@ -416,7 +416,7 @@ fn an_hd_hull_takes_its_locators_from_the_file_beside_it() {
             absorb_shell: false,
             own_shield: false,
             zone_liveries: &[],
-            forced_skins: &[],
+            painted_field: false,
             circuit_hull: None,
             player_livery: None,
         },
