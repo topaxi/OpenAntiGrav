@@ -721,13 +721,15 @@ chrome, header, tile art, dots and music buttons are the disc's screens and text
 project's (the disc authors four panels, not nine tiles).
 
 - **Tiles**: CAMERA, AUDIO, CONTROLS, PILOT ASSIST, GRAPHICS, DISPLAY, HUD, GAME, LANGUAGE. A tile with several
-  menu pages steps through them by arrows, L and R, with dots under the content. A row that opens a page shows it
+  menu pages steps through them by arrows, L and R, with dots under the content (a dot is also a click
+  target: on a page with a bar along the bottom, AUDIO's, there are no arrows). A row that opens a page shows it
   in the same column; CIRCLE returns to the row.
 - **CAMERA** draws CLOSE, FAR and INTERNAL as the disc's three pictures in place of the CAMERA VIEW row. **AUDIO**
   keeps the disc's volume sliders and SEQUENTIAL and RANDOM; in a race it also shows the playing song and SKIP
   TRACK (under RANDOM the race's own next pick, starting on return to the race).
 - **GAME**'s last page holds what hangs beside OPTIONS on the main page (RECORDS, MODS, BENCHMARK, LICENCES);
-  those pages keep the list look. QUIT is not a tile: the pause page has its own leave-race tile.
+  those pages keep the list look. They are on the front end's GAME tile only: the pause tree does not hang
+  them. QUIT is not a tile: the pause page has its own leave-race tile.
 - `--original-menu` keeps the disc's panels and the list.
 
 **Omega: not checkable as shared** - its front end and pause are HD's screens, it names no `OptionsHub`, and its

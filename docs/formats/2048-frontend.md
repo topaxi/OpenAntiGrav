@@ -1142,7 +1142,8 @@ tiles).
 95 at (430, 275), `redirect="OptionsControlsConfig"`) is drawn. The disc's
 `OptionsControlsConfig` is a `vitacontrols` picture of the Vita's own buttons with
 the motion list, wrong for a rebound pad or a keyboard, so it is not drawn: the
-page of tiles' CONTROLS opens this build's `controls` page instead.
+page of tiles' CONTROLS opens this build's `controls` page instead. Under
+`--original-menu`: `vita_2048_options_ground_truth::options_controls_view_config_opens_the_bindings_page_and_comes_back`.
 **Omega: checked, differs** (HD's menu).
 
 ### What baking the button shapes costs

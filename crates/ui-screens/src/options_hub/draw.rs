@@ -18,6 +18,19 @@ pub(super) const ARROW_BACK: [f32; 4] = [430.0, 440.0, 44.0, 48.0];
 pub(super) const ARROW_FORWARD: [f32; 4] = [774.0, 440.0, 44.0, 48.0];
 /// The middle of the content column, between the arrows.
 const MIDDLE: f32 = 621.0;
+
+/// The click target of the dot standing for page `n` of `len`: as wide as the dots' pitch.
+/// On a page with a bar along the bottom the dots are the only way a pointer turns the page.
+pub(super) fn dot_rect(sheet: &Sheet, n: usize, len: usize) -> [f32; 4] {
+    let y = if over_bar(sheet) { 422.5 } else { 495.0 };
+    let x = MIDDLE + (n as f32 - len.saturating_sub(1) as f32 * 0.5) * 20.0;
+    [x - 10.0, y - 12.0, 20.0, 24.0]
+}
+
+/// Whether the page has a bar where the arrows and the page's name would stand.
+fn over_bar(sheet: &Sheet) -> bool {
+    sheet.audio || sheet.items.iter().any(|item| item.kind == Kind::Slider)
+}
 /// The disc's grid.
 const GRID: [f32; 2] = [960.0, 544.0];
 /// The widest a tile's word is drawn: the tiles' pitch less a gap.
@@ -476,14 +489,13 @@ impl Hub {
             return;
         }
         let ink = self.screens.ink;
-        let over_bar = sheet.audio || sheet.items.iter().any(|item| item.kind == Kind::Slider);
-        let y = if over_bar { 422.5 } else { 495.0 };
+        let over_bar = over_bar(sheet);
         let pages = if sheets.len() < 2 { 0 } else { sheets.len() };
         for n in 0..pages {
-            let x = MIDDLE + (n as f32 - (sheets.len() - 1) as f32 * 0.5) * 20.0;
+            let [x, y, w, h] = dot_rect(sheet, n, pages);
             paint.picture(
                 self.screens.table.dot,
-                [x - 5.0, y - 5.0, 10.0, 10.0],
+                [x + w * 0.5 - 5.0, y + h * 0.5 - 5.0, 10.0, 10.0],
                 1.0,
                 false,
                 if n == self.sheet {

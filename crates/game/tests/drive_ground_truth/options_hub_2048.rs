@@ -1,6 +1,8 @@
 //! 2048's OPTIONS drawn as tiles (`docs/ui/pause-menu.md`, "2048"), walked by pad. The tree's
 //! current page is the tile the hub stands on, so a tile that shows the list, or no page, fails.
 
+/// The taps are pixels of a drive's 1440 by 816 window, one and a half times the grid.
+///
 /// The nine tiles from the first, by the moves that reach each, and the page it shows.
 /// LANGUAGE is a row of OPTIONS itself.
 const TILES: [(&str, &str); 9] = [
@@ -26,12 +28,14 @@ fn run(tag: &str, script: &str) {
     let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
         return;
     };
-    let run = super::drive_run(&source, tag, script, None, &[], &[], false);
+    // MUSIC stands only with a second source of songs, so the soundtrack survey is left on.
+    let run = super::drive_run(&source, tag, script, None, &[], &[], true);
     assert!(run.output.status.success(), "{}", run.stderr());
 }
 
 /// In the pause every tile stands, a row's own page stays in the column and back returns to it,
-/// and leaving the tiles is the pause page.
+/// and leaving the tiles is the pause page. AUDIO's dots turn its pages by pointer: MUSIC is
+/// on the second.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn every_2048_options_tile_stands_in_the_pause() {
@@ -41,6 +45,9 @@ fn every_2048_options_tile_stands_in_the_pause() {
             "boot; ticks 100; press start; until stage=menu; expect page=pause; ticks 5; \
              select pause_options; press cross; ticks 30; {}\
              press left; press left; press up; press up; ticks 5; expect page=camera; \
+             press right; ticks 5; touch tap 946 634; ticks 5; touch tap 1026 591; ticks 5; \
+             expect page=music; press circle; ticks 5; expect page=audio; \
+             mouse 916 634; click; ticks 5; touch tap 142 234; ticks 5; expect page=camera; \
              press right; press right; ticks 5; expect page=controls; press cross; press cross; \
              ticks 5; expect page=buttons; press circle; ticks 5; expect page=controls; \
              press circle; press circle; ticks 30; expect page=pause",

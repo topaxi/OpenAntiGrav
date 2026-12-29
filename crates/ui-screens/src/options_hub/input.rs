@@ -10,7 +10,7 @@ use oag_ui::menu::nav::{Dir, Nav};
 use oag_ui::menu::{Entry, Menu, MenuEvent};
 use oag_ui::pointer::{Pointer, contains};
 
-use super::draw::{ARROW_BACK, ARROW_FORWARD, TICK, tile_rect};
+use super::draw::{ARROW_BACK, ARROW_FORWARD, TICK, dot_rect, tile_rect};
 use super::sheets::{Item, Kind, Sheet};
 use super::{BASE, Hub};
 
@@ -311,6 +311,8 @@ impl Hub {
             menu.note_nav(Nav::Accept);
         } else if contains(TICK, at) {
             self.leave(menu, &mut out);
+        } else if let Some(page) = self.dot_at(&sheets, at) {
+            self.turn(menu, page as isize - self.sheet as isize);
         } else if sheets.len() > 1 && contains(ARROW_BACK, at) {
             self.turn(menu, -1);
         } else if sheets.len() > 1 && contains(ARROW_FORWARD, at) {
@@ -319,6 +321,12 @@ impl Hub {
             self.click_item(menu, at, &mut out);
         }
         out
+    }
+
+    /// The page whose dot is under `at`, on a tile with more than one.
+    fn dot_at(&self, sheets: &[Sheet], at: (f32, f32)) -> Option<usize> {
+        let sheet = sheets.get(self.sheet).filter(|_| sheets.len() > 1)?;
+        (0..sheets.len()).find(|&n| contains(dot_rect(sheet, n, sheets.len()), at))
     }
 
     fn click_item(&mut self, menu: &mut Menu, at: (f32, f32), out: &mut Vec<MenuEvent>) {
