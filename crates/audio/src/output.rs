@@ -21,7 +21,7 @@ use anyhow::Result;
 #[cfg(feature = "device")]
 use cpal::traits::StreamTrait;
 #[cfg(feature = "device")]
-use log::{debug, error, info, warn};
+use log::{error, info, warn};
 
 #[cfg(all(test, feature = "device"))]
 use crate::mixer::CHANNELS;

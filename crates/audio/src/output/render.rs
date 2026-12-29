@@ -70,11 +70,13 @@ pub(crate) struct Demand {
     /// The most frames one callback has asked for, or the device's burst.
     largest: AtomicUsize,
     /// The device's burst in frames, 0 where it names none.
+    #[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "native only"))]
     burst: AtomicUsize,
     told: AtomicBool,
 }
 
 /// How much audio the ring can grow to hold.
+#[cfg(not(target_arch = "wasm32"))]
 const MOST_AHEAD: Duration = Duration::from_millis(500);
 
 impl Demand {

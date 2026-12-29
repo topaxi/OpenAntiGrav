@@ -1,7 +1,9 @@
 //! The device half of [`Output`]: opening a `cpal` stream (or the page's worklet), the
 //! callback that copies out of the ring, and what it reports.
 
+#[cfg(not(target_arch = "wasm32"))]
 use super::feed::{Feed, Pace};
+#[cfg(not(target_arch = "wasm32"))]
 use super::render::Demand;
 use super::*;
 use crate::mixer::CHANNELS;
@@ -253,7 +255,7 @@ impl Output {
 
         // On AAudio the burst; elsewhere whatever the host calls one buffer.
         let buffer_frames = stream.buffer_size().ok();
-        debug!(
+        log::debug!(
             "audio: stream {sample_rate} Hz, {} channel(s), {format}, device buffer {} frame(s)",
             config.channels,
             buffer_frames.map_or_else(|| "unknown".to_string(), |n| n.to_string()),
