@@ -1,5 +1,5 @@
 //! The OPTIONS page of tiles over a paused race (`oag_ui_screens::options_hub`): whether it is
-//! what the menus show, and its draw.
+//! what the menus show, and the pause pages' draw.
 
 use oag_ui::menu;
 use oag_ui_screens::options_hub::HubView;
@@ -26,7 +26,33 @@ impl MenuStage {
         self.hub_shown
     }
 
-    pub(super) fn hub_draw(&self) -> Option<menu::Layers> {
+    /// The page on screen drawn from the disc's own pause or confirm screen, when it is one.
+    pub(crate) fn pause_draw(&self) -> Option<menu::Layers> {
+        if let Some(layers) = self.hub_draw() {
+            return Some(layers);
+        }
+        let (view, screen) = (self.pause_view.as_ref()?, self.pause_screen_on_page()?);
+        let card = view.card_draws(screen, Some(&self.text_atlas));
+        Some(oag_ui_screens::pause::draw_list_for(
+            screen,
+            view.table,
+            &self.menu,
+            &self.skin,
+            &self.frame,
+            &|src| {
+                view.sprites
+                    .iter()
+                    .find(|(path, _)| path == src)
+                    .map(|(_, placed)| *placed)
+            },
+            oag_ui_screens::pause::TileView {
+                pad_cursor: self.pad_cursor,
+                card: &card,
+            },
+        ))
+    }
+
+    fn hub_draw(&self) -> Option<menu::Layers> {
         if !self.hub_shown() {
             return None;
         }

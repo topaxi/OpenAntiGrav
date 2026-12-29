@@ -225,32 +225,6 @@ impl MenuStage {
         page_tint.unwrap_or_else(|| self.pause_scrim.unwrap_or(PAUSE_OVERLAY))
     }
 
-    /// The page on screen drawn from the disc's own pause or confirm screen, when it is one.
-    pub(crate) fn pause_draw(&self) -> Option<menu::Layers> {
-        if let Some(layers) = self.hub_draw() {
-            return Some(layers);
-        }
-        let (view, screen) = (self.pause_view.as_ref()?, self.pause_screen_on_page()?);
-        let card = view.card_draws(screen, Some(&self.text_atlas));
-        Some(oag_ui_screens::pause::draw_list_for(
-            screen,
-            view.table,
-            &self.menu,
-            &self.skin,
-            &self.frame,
-            &|src| {
-                view.sprites
-                    .iter()
-                    .find(|(path, _)| path == src)
-                    .map(|(_, placed)| *placed)
-            },
-            oag_ui_screens::pause::TileView {
-                pad_cursor: self.pad_cursor,
-                card: &card,
-            },
-        ))
-    }
-
     /// On a pause screen of tiles the pad's LEFT and RIGHT move the cursor to the tile that way
     /// along its row; UP and DOWN stay the menu's, walking every tile in the file's order, which is
     /// what keeps every tile reachable and a drive's `select` working. A press is taken only when a
