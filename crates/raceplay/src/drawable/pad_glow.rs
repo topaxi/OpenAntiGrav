@@ -108,6 +108,20 @@ impl Drawable {
             if entry == 0 || entry >= table.tint_offset.len() {
                 continue;
             }
+            // A copy borrowed for a classed pad names its class; a disc pad names none.
+            let own = entry
+                .checked_sub(1)
+                .and_then(|at| self.model.materials.get(at))
+                .and_then(|m| m.pad_bars);
+            let cycle = match own {
+                Some(oag_vex::pads::PadClass::Offensive) => {
+                    &oag_title::weapon_pad::ClassCycles::LINEAGE.offensive
+                }
+                Some(oag_vex::pads::PadClass::Defensive) => {
+                    &oag_title::weapon_pad::ClassCycles::LINEAGE.defensive
+                }
+                _ => cycle,
+            };
             let (position, colour) = cycle.step(
                 state.position[i],
                 ready.get(i).copied().unwrap_or(true),

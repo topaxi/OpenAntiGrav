@@ -33,15 +33,11 @@ pub(super) fn foreign_drawn(
             let mut textures = art::resolve_textures(&art, dir, archives, report);
             let mut extras = art::extras(&art, &textures, armed, report);
             extras.big_screen = art::hang_screen(&mut art, &mut textures, report);
-            art::host_pads(
+            pads(
                 &mut extras,
                 Some(&art),
-                art::PadVolumes {
-                    speedup: speedup_pads,
-                    weapon: weapon_pads,
-                    armed,
-                },
-                title.race.track,
+                [speedup_pads, weapon_pads],
+                (armed, title),
                 archives,
                 report,
             );
@@ -69,21 +65,53 @@ pub(super) fn foreign_drawn(
                     .into(),
             );
             let mut extras = crate::foreign::art::Extras::default();
-            crate::foreign::art::host_pads(
+            pads(
                 &mut extras,
                 None,
-                crate::foreign::art::PadVolumes {
-                    speedup: speedup_pads,
-                    weapon: weapon_pads,
-                    armed,
-                },
-                title.race.track,
+                [speedup_pads, weapon_pads],
+                (armed, title),
                 archives,
                 report,
             );
             (flat, extras)
         }
     }
+}
+
+/// The pads of a track file in the host title's own art: borrowed from a circuit where the
+/// title keeps pad geometry outside the `.vex`, else [`crate::foreign::art::host_pads`].
+fn pads(
+    extras: &mut crate::foreign::art::Extras,
+    art: Option<&oag_trackfile::art::Art>,
+    [speedup, weapon]: [&[oag_vex::pads::PadVolume]; 2],
+    (armed, title): (&super::PadsArmed, &'static oag_title::Title),
+    archives: &mut Archives,
+    report: &mut Vec<String>,
+) {
+    use oag_trackfile::art::PadPlate;
+    let authored = [PadPlate::Speedup, PadPlate::Weapon].map(|kind| {
+        art.is_some_and(|a| {
+            a.meshes
+                .iter()
+                .any(|m| m.pad == Some(kind) && m.material.texture.is_some())
+        })
+    });
+    let volumes = [speedup, weapon];
+    if super::borrowed_pads::apply(extras, authored, volumes, title, archives, report) {
+        return;
+    }
+    crate::foreign::art::host_pads(
+        extras,
+        art,
+        crate::foreign::art::PadVolumes {
+            speedup,
+            weapon,
+            armed,
+        },
+        title.race.track,
+        archives,
+        report,
+    );
 }
 
 /// A disc circuit as a track in this project's own format: the same inputs

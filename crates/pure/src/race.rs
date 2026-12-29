@@ -144,6 +144,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // `None` for the same reason as Pulse's.
     zone_sky: None,
     detonator: None,
+    pad_donor: None,
     zone_battle: None,
     // Pure authors one roster and no numbered variant of anything in it.
     team_variants: None,

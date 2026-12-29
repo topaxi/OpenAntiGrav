@@ -86,3 +86,28 @@ fn a_pad_past_the_vertices_is_skipped_and_its_colour_with_it() {
         per_pad(&[0..3, 3..6], &base, &[COLOURS[0], COLOURS[2]])
     );
 }
+
+#[test]
+fn an_unclassed_pad_takes_pulses_own_colours_to_the_bit() {
+    use oag_vex::pads::PadClass;
+    let bits = |c: [f32; 3]| c.map(f32::to_bits);
+    for seconds in [0.0, 0.1, 0.5, 1.25, 7.3] {
+        assert_eq!(
+            bits(pad_colour(PadClass::Other, seconds, true)),
+            bits(oag_mesh::weapon_pad::ready_colour(seconds))
+        );
+        for class in [PadClass::Other, PadClass::Offensive, PadClass::Defensive] {
+            assert_eq!(
+                bits(pad_colour(class, seconds, false)),
+                bits(oag_mesh::weapon_pad::COOLDOWN_COLOUR)
+            );
+        }
+    }
+    let yellow = pad_colour(PadClass::Offensive, 0.0, true);
+    let green = pad_colour(PadClass::Defensive, 0.0, true);
+    assert!(
+        yellow[0] > 0.9 && yellow[1] > 0.9 && yellow[2] < 0.3,
+        "{yellow:?}"
+    );
+    assert!(green[0] < 0.1 && green[1] > 0.9, "{green:?}");
+}

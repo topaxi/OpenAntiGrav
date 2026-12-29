@@ -72,23 +72,28 @@ impl Scene {
         if let oag_title::weapon_pad::WeaponPadGlow::ByClass(classes) =
             race.core.sim.weapon_pad_glow
         {
-            self.track
-                .glow_pad_bars(queue, seconds, classes, pads_ready);
+            // A track file's borrowed pads are the weapon pad model, not the track's.
+            for drawable in [Some(&self.track), self.weapon_pads.as_ref()]
+                .into_iter()
+                .flatten()
+            {
+                drawable.glow_pad_bars(queue, seconds, classes, pads_ready);
+            }
         }
         if let Some(weapon_pads) = &self.weapon_pads {
+            // A disc circuit's sets carry classes too, and keep its own colours.
+            let marked = race.core.sim.weapon_pad_sets
+                == Some(oag_title::weapon_pad::WeaponPadSets::AUTHORED);
+            let class_of = |i: usize| {
+                let pad = marked.then(|| race.core.sim.weapon_pads.get(i)).flatten();
+                pad.map_or_else(Default::default, |pad| pad.set.class)
+            };
             match race.core.sim.weapon_pad_glow {
                 oag_title::weapon_pad::WeaponPadGlow::Cycle(cycle) => {
                     weapon_pads.glow_weapon_pads(queue, seconds, cycle, pads_ready);
                 }
                 oag_title::weapon_pad::WeaponPadGlow::Authored
                 | oag_title::weapon_pad::WeaponPadGlow::ByClass(_) => {
-                    // A disc circuit's sets carry classes too, and keep its own colours.
-                    let marked = race.core.sim.weapon_pad_sets
-                        == Some(oag_title::weapon_pad::WeaponPadSets::AUTHORED);
-                    let class_of = |i: usize| {
-                        let pad = race.core.sim.weapon_pads.get(i).filter(|_| marked);
-                        pad.map_or_else(Default::default, |pad| pad.set.class)
-                    };
                     weapon_pads.tint_weapon_pads(queue, seconds, pads_ready, class_of, recoloured);
                 }
             }

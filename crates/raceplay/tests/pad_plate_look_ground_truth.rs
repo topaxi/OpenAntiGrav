@@ -97,114 +97,139 @@ fn load(source: &std::path::Path, track: &oag_trackfile::Track) -> race::Loaded 
     .expect("loading the race")
 }
 
+/// HD lights only its pads' thin bars, so a classed copy's mask lights the whole face, which
+/// takes the class's cycle and dims with it; an unclassed copy keeps the disc's mask.
+fn check_hd_face_is_lit(weapon: &oag_mesh::mesh::Model) {
+    let floor = |draw: usize| {
+        let slot = weapon.draws[draw].texture.expect("a picture");
+        let mask = weapon.pad_masks[slot].as_ref().expect("a mask");
+        let texels = mask.to_rgba().expect("readable texels");
+        texels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|t| t[3])
+            .min()
+            .expect("texels")
+    };
+    assert_eq!(weapon.draws.len(), 3);
+    assert!(floor(0) > 0 && floor(1) > 0, "{} {}", floor(0), floor(1));
+    assert_eq!(floor(2), 0, "the unclassed copy keeps the disc's mask");
+}
+
 /// A host that cannot read its donor's pad art keeps the author's plates.
-fn check_plates_kept(source: &std::path::Path) {
-    let loaded = load(source, &plated(&[PadClass::Other]));
-    let report = loaded.report.join("\n");
-    for (name, model) in [
-        ("speed", &loaded.pad_model),
-        ("weapon", &loaded.weapon_pad_model),
-    ] {
+fn check_plates_kept(source: &std::path::Path, title: &'static oag_title::Title) {
+    let track = plated(&[PadClass::Other]);
+    let art = track.art.as_ref().expect("plates");
+    let armed = race::PadsArmed::default();
+    let mut report = Vec::new();
+    let mut extras = race::foreign::art::extras(art, &Vec::new(), &armed, &mut report);
+    let mut archives =
+        oag_assets::Archives::open(&source.display().to_string(), title).expect("a source");
+    race::foreign::art::host_pads(
+        &mut extras,
+        Some(art),
+        race::foreign::art::PadVolumes {
+            speedup: &track.speedup_pads,
+            weapon: &track.weapon_pads,
+            armed: &armed,
+        },
+        "no/such/circuit/track.vex",
+        &mut archives,
+        &mut report,
+    );
+    for (name, model) in [("speed", &extras.pads), ("weapon", &extras.weapon_pads)] {
         let model = model
             .as_ref()
-            .unwrap_or_else(|| panic!("no {name} plate is drawn:\n{report}"));
+            .unwrap_or_else(|| panic!("no {name} plate is drawn: {report:?}"));
         assert_eq!(
             model.indices.len(),
             6,
-            "{name}: the author's quad\n{report}"
+            "{name}: the author's quad {report:?}"
         );
     }
 }
 
-/// Each weapon plate's colour, lowest pad first. The plates stand 30 units apart in height.
-fn weapon_plate_colours(loaded: &race::Loaded, pads: usize) -> Vec<[f32; 3]> {
-    let model = loaded.weapon_pad_model.as_ref().expect("weapon plates");
-    let low = model
-        .vertices
-        .iter()
-        .map(|v| v.position[1])
-        .fold(f32::INFINITY, f32::min);
-    (0..pads)
-        .map(|i| {
-            let height = low + 30.0 * i as f32;
-            let v = model
-                .vertices
+/// Where the host reads its pads out of a `.rcsmodel`, a track file's pads are a copy of one of
+/// the host's own on each volume, with the disc's picture and, for a classed one, the class.
+fn check_borrowed_pads(source: &std::path::Path) {
+    let classes = [PadClass::Offensive, PadClass::Defensive, PadClass::Other];
+    for art in [true, false] {
+        let mut track = plated(&classes);
+        if !art {
+            track.art = None;
+        }
+        let loaded = load(source, &track);
+        let report = loaded.report.join("\n");
+        let speed = loaded.pad_model.as_ref().expect("a speed pad");
+        let weapon = loaded
+            .weapon_pad_model
+            .as_ref()
+            .unwrap_or_else(|| panic!("no weapon pads:\n{report}"));
+        for (name, model) in [("speed", speed), ("weapon", weapon)] {
+            assert!(
+                model.textures.iter().any(Option::is_some),
+                "{name}: the disc's picture\n{report}"
+            );
+        }
+        if weapon.node_vertex_ranges.len() == classes.len() {
+            check_hd_face_is_lit(weapon);
+        }
+        // The same pad on each of the three volumes.
+        assert_eq!(weapon.indices.len() % classes.len(), 0, "{report}");
+        let each = weapon.vertices.len() / classes.len();
+        for (i, copy) in weapon.vertices.chunks_exact(each).enumerate() {
+            let height = copy.iter().map(|v| v.position[1]).sum::<f32>() / each as f32;
+            let want = weapon.vertices[..each]
                 .iter()
-                .find(|v| (v.position[1] - height).abs() < 1.0)
-                .expect("a plate at each pad");
-            [v.colour[0], v.colour[1], v.colour[2]]
-        })
-        .collect()
-}
-
-/// A classed pad's plain plate is yellow or green; an unclassed one keeps the author's colour.
-fn check_plates_coloured(source: &std::path::Path) {
-    let classes = [PadClass::Offensive, PadClass::Defensive, PadClass::Other];
-    let marked = weapon_plate_colours(&load(source, &plated(&classes)), 3);
-    let plain = weapon_plate_colours(&load(source, &plated(&[PadClass::Other; 3])), 3);
-    let [yellow, green, other] = [marked[0], marked[1], marked[2]];
-    assert!(
-        yellow[0] > 0.9 && yellow[1] > 0.9 && yellow[2] < 0.3,
-        "offensive is yellow: {yellow:?}"
-    );
-    assert!(
-        green[0] < 0.1 && green[1] > 0.9 && green[2] < 0.1,
-        "defensive is green: {green:?}"
-    );
-    assert_eq!(
-        other, plain[2],
-        "an unclassed pad keeps the author's colour"
-    );
-    assert_eq!(plain[0], plain[2], "as every pad of an unmarked file does");
-}
-
-/// A classed pad the file lays no plate on still shows where the host has no pad art.
-fn check_plateless_pads_show(source: &std::path::Path) {
-    let classes = [PadClass::Offensive, PadClass::Defensive, PadClass::Other];
-    let mut track = plated(&classes);
-    track.art = None;
-    let loaded = load(source, &track);
-    let report = loaded.report.join("\n");
-    let model = loaded
-        .weapon_pad_model
-        .as_ref()
-        .unwrap_or_else(|| panic!("no plate is drawn:\n{report}"));
-    assert_eq!(model.indices.len(), 12, "one quad on each classed pad");
-    let [yellow, green] = [
-        weapon_plate_colours(&loaded, 2)[0],
-        weapon_plate_colours(&loaded, 2)[1],
-    ];
-    assert!(yellow[0] > 0.9 && yellow[1] > 0.9, "{yellow:?}");
-    assert!(green[0] < 0.1 && green[1] > 0.9, "{green:?}");
+                .map(|v| v.position[1])
+                .sum::<f32>()
+                / each as f32
+                + 30.0 * i as f32;
+            assert!(
+                (height - want).abs() < 0.5,
+                "copy {i} at {height}, not {want}"
+            );
+            let entry = oag_mesh::mesh::slots::material_index(copy[0].slots) as usize;
+            let class = entry
+                .checked_sub(1)
+                .and_then(|at| weapon.materials.get(at))
+                .and_then(|m| m.pad_bars);
+            let named = class.unwrap_or(PadClass::Other);
+            assert_eq!(named, classes[i], "copy {i}'s bars\n{report}");
+        }
+    }
 }
 
 macro_rules! kept {
-    ($name:ident, $finder:ident, $path:literal) => {
+    ($name:ident, $finder:ident, $path:literal, $title:expr) => {
         #[test]
         #[ignore = "needs game content"]
         fn $name() {
             let Some(path) = oag_testdata::$finder($path) else {
                 return;
             };
-            check_plates_kept(&path);
-            check_plates_coloured(&path);
-            check_plateless_pads_show(&path);
+            check_borrowed_pads(&path);
+            check_plates_kept(&path, $title);
         }
     };
 }
 
 kept!(
-    hd_keeps_and_colours_the_authors_plates,
+    hd_marked_pads_are_the_hosts_own,
     image,
-    "hdfury-ps3-eu-dec.iso"
+    "hdfury-ps3-eu-dec.iso",
+    oag_hd::TITLE
 );
 kept!(
-    vita_2048_keeps_and_colours_the_authors_plates,
+    vita_2048_marked_pads_are_the_hosts_own,
     exact,
-    "data/extracted/vita/PCSF00007"
+    "data/extracted/vita/PCSF00007",
+    oag_2048::TITLE
 );
 kept!(
-    omega_keeps_and_colours_the_authors_plates,
+    omega_marked_pads_are_the_hosts_own,
     exact,
-    "data/extracted/ps4"
+    "data/extracted/ps4",
+    oag_omega::TITLE
 );

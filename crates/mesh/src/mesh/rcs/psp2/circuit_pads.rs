@@ -30,6 +30,9 @@ pub enum HidePads {
     /// speed pads off (`docs/gameplay/pickups.md`, "2048's pad sets"). A mask of `0b1111`
     /// hides the speed pads alone.
     SpeedAndUnarmed(u8),
+    /// Everything but the speed and weapon pads, and the textures no pad binds are not read:
+    /// the build that lends a circuit's pads to a track file.
+    AllButPads,
 }
 
 impl HidePads {
@@ -38,12 +41,31 @@ impl HidePads {
             Self::None => false,
             Self::Weapon => is_weapon_pad(decoded, submesh),
             Self::All => is_circuit_pad(decoded, submesh),
+            Self::AllButPads => !is_circuit_pad(decoded, submesh),
             Self::Unarmed(mask) => is_unarmed(decoded, submesh, mask),
             Self::SpeedAndUnarmed(mask) => {
                 is_unarmed(decoded, submesh, mask)
                     || is_circuit_pad(decoded, submesh) && !is_weapon_pad(decoded, submesh)
             }
         }
+    }
+}
+
+impl HidePads {
+    /// Under [`Self::AllButPads`], drops every other submesh and the texture names of every
+    /// material no pad is drawn with, before anything plans or decodes them.
+    pub(super) fn strip(self, decoded: &mut psp2::Model) {
+        if self != Self::AllButPads {
+            return;
+        }
+        let mut submeshes = std::mem::take(&mut decoded.submeshes);
+        submeshes.retain(|submesh| is_circuit_pad(decoded, submesh));
+        for (index, material) in decoded.materials.iter_mut().enumerate() {
+            if !submeshes.iter().any(|s| s.material == Some(index)) {
+                material.textures.clear();
+            }
+        }
+        decoded.submeshes = submeshes;
     }
 }
 

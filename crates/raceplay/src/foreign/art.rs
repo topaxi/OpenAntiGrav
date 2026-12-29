@@ -828,9 +828,6 @@ pub fn host_pads(
         })
         .unwrap_or_else(|| default_entry.to_string());
     let mut blob: Option<Option<Vec<u8>>> = None;
-    if let Some(plates) = extras.weapon_pads.as_mut() {
-        pads::colour_plates(plates, weapon);
-    }
     for (kind, volumes) in kinds {
         let authored = art.is_some_and(|a| {
             a.meshes
@@ -917,9 +914,6 @@ pub fn host_pads(
                 kind.what, kind.what
             )),
         }
-    }
-    if extras.weapon_pads.is_none() {
-        extras.weapon_pads = pads::class_quads(weapon, report);
     }
 }
 

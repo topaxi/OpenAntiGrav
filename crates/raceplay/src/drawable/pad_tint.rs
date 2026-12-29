@@ -49,14 +49,10 @@ impl Drawable {
         }
         self.recolour_nodes(
             queue,
-            ready.iter().enumerate().map(|(i, &is_ready)| {
-                if is_ready {
-                    crate::foreign::art::pads::class_colour(class_of(i), seconds)
-                        .unwrap_or_else(|| oag_mesh::weapon_pad::ready_colour(seconds))
-                } else {
-                    oag_mesh::weapon_pad::COOLDOWN_COLOUR
-                }
-            }),
+            ready
+                .iter()
+                .enumerate()
+                .map(|(i, &is_ready)| pad_colour(class_of(i), seconds, is_ready)),
             tinted,
         );
     }
@@ -97,6 +93,16 @@ impl Drawable {
             tinted,
             |first, vertices| self.geometry.write(queue, first, vertices),
         );
+    }
+}
+
+/// A pad's colour: its class's cycle or Pulse's own where ready, dark while it cools down.
+fn pad_colour(class: oag_vex::pads::PadClass, seconds: f32, ready: bool) -> [f32; 3] {
+    if ready {
+        crate::foreign::art::pads::class_colour(class, seconds)
+            .unwrap_or_else(|| oag_mesh::weapon_pad::ready_colour(seconds))
+    } else {
+        oag_mesh::weapon_pad::COOLDOWN_COLOUR
     }
 }
 
