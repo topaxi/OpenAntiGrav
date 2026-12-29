@@ -28,18 +28,18 @@ pub(super) fn scale(data: &[u8]) -> Option<f32> {
 }
 
 impl Circuit {
-    /// Every overlay the craft of `slot` wears now, over its hull. Out of line: the race's
-    /// drawing is as long as a branch reaches.
+    /// The overlays the craft of `slot` wears now, `glows` in the order of [`Overlay::ALL`], over
+    /// its hull. Out of line: the race's drawing is as long as a branch reaches.
     #[inline(never)]
     pub fn draw_overlays_at(
         &self,
         screen: &mut gu::Gpu,
         place: Mat4,
         (race, slot): (&Race, usize),
-        flame: &flame::Flame,
+        (glows, flame): ([Option<HullGlow>; Overlay::ALL.len()], &flame::Flame),
     ) {
-        for which in Overlay::ALL {
-            if let Some(glow) = race.hull_glow(slot, which)
+        for (which, glow) in Overlay::ALL.into_iter().zip(glows) {
+            if let Some(glow) = glow
                 && let Some(picture) = flame.overlay(which)
             {
                 let levels = match race.craft_dressing(slot, false).flaps {
