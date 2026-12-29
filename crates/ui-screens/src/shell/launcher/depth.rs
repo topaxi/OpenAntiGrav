@@ -24,12 +24,20 @@ const EASE_TICKS: f32 = 12.0;
 pub struct Layer {
     pub range: Range<usize>,
     pub depth: f32,
+    /// The depth of the draws' right end, [`Self::depth`] being their left end's. A bar or a
+    /// turned sprite slopes from one to the other; for anything else the two are the same.
+    pub to: f32,
 }
 
 /// Lists the draws `range` at `depth`, unless there is nothing to move.
 pub(super) fn push(layers: &mut Vec<Layer>, range: Range<usize>, depth: f32) {
-    if depth > 0.0 && !range.is_empty() {
-        layers.push(Layer { range, depth });
+    push_slope(layers, range, depth, depth);
+}
+
+/// [`push`] for a piece whose left end stands at `depth` and whose right end stands at `to`.
+pub(super) fn push_slope(layers: &mut Vec<Layer>, range: Range<usize>, depth: f32, to: f32) {
+    if depth.max(to) > 0.0 && !range.is_empty() {
+        layers.push(Layer { range, depth, to });
     }
 }
 
@@ -45,12 +53,35 @@ pub fn offset(depth: f32, share: f32, width: f32, left_eye: bool) -> f32 {
 /// Moves `draws` to where one eye sees them.
 pub fn shift(draws: &mut [Draw], layers: &[Layer], share: f32, width: f32, left_eye: bool) {
     for layer in layers {
-        let dx = offset(layer.depth, share, width, left_eye);
-        if dx != 0.0 {
-            for draw in &mut draws[layer.range.clone()] {
-                draw.shift_x(dx);
+        let left = offset(layer.depth, share, width, left_eye);
+        let right = offset(layer.to, share, width, left_eye);
+        for draw in &mut draws[layer.range.clone()] {
+            if left == right {
+                draw.shift_x(left);
+            } else {
+                shift_ends(draw, left, right);
             }
         }
+    }
+}
+
+/// Moves the left end of a bar or a turned sprite by `left` and its right end by `right`.
+fn shift_ends(draw: &mut Draw, left: f32, right: f32) {
+    match draw {
+        Draw::Fill { rect, .. } => {
+            rect[0] += left;
+            rect[2] += right - left;
+        }
+        Draw::RotatedSprite { rect, rotation, .. } => {
+            let along = [rotation.cos() * rect[2], rotation.sin() * rect[2]];
+            let run = along[0] + right - left;
+            let length = run.hypot(along[1]);
+            // Its middle moves by the mean of its ends.
+            rect[0] += f32::midpoint(left, right) + (rect[2] - length) / 2.0;
+            rect[2] = length;
+            *rotation = along[1].atan2(run);
+        }
+        other => other.shift_x(f32::midpoint(left, right)),
     }
 }
 

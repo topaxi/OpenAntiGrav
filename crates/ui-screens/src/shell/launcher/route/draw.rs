@@ -492,8 +492,9 @@ fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels, layers: &m
     let level = |i: usize| levels.ground - outline(i).foot * levels.step + TRACK / 2.0;
     let centre = |i: usize| stops[i][0] + stops[i][2] / 2.0;
     let [left, _, wide, _] = view.visible();
-    // From stop to stop, each piece half way between the depths of its two ends. The pieces
-    // overlap under the stops by more than they part.
+    // Under a stop the line is level and stands as deep as the stop. In the gap to the next it
+    // steps up or down and goes from the one's depth to the other's, and beside the outermost
+    // stops it goes back to the screen, whose edge would cut a line in front of it.
     let count = stops.len();
     let mut points: Vec<[f32; 2]> = Vec::new();
     for piece in 0..=count {
@@ -502,23 +503,38 @@ fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels, layers: &m
         let to = after.map_or(left + wide + TRACK, centre);
         let a = before.or(after).map_or(levels.ground, level);
         let b = after.or(before).map_or(levels.ground, level);
-        let mut line = vec![[from - TRACK / 2.0, a]];
-        let mut share = 0.0;
-        if let (Some(before), Some(after)) = (before, after) {
-            share = f32::midpoint(lift(view, before), lift(view, after));
-            let run = (a - b).abs();
-            if run > 0.5 {
+        let step = match (before, after) {
+            (Some(_), Some(after)) => {
+                let rise = (a - b).abs();
                 // 45 degrees, across the gap between the two.
-                let from = stops[after][0] - GAP / 2.0 - run / 2.0;
-                line.extend([[from, a], [from + run, b]]);
+                let run = if rise > 0.5 { rise } else { GAP };
+                let left = stops[after][0] - GAP / 2.0 - run / 2.0;
+                [[left, a], [left + run, b]]
             }
+            (Some(last), None) => [[stops[last][0] + stops[last][2], a], [left + wide, b]],
+            (None, Some(first)) => [[left, a], [stops[first][0], b]],
+            (None, None) => [[left, a], [left + wide, b]],
+        };
+        let deep = |stop: Option<usize>| stop.map_or(0.0, |stop| lift(view, stop));
+        for (line, stop) in [
+            ([[from - TRACK / 2.0, a], step[0]], before),
+            ([step[1], [to + TRACK / 2.0, b]], after),
+        ] {
+            let start = ink.out.len();
+            ink.line(&line, TRACK, view.theme.line);
+            depth::push(layers, start..ink.out.len(), deep(stop));
         }
-        line.push([to + TRACK / 2.0, b]);
         let start = ink.out.len();
-        ink.line(&line, TRACK, view.theme.line);
-        depth::push(layers, start..ink.out.len(), share);
-        points.extend(line);
+        ink.segment(step, TRACK, view.theme.line);
+        depth::push_slope(layers, start..ink.out.len(), deep(before), deep(after));
+        points.extend(step);
     }
+    let points = [
+        &[[left - TRACK, points[0][1]]],
+        &points[..],
+        &[[left + wide + TRACK, points[points.len() - 1][1]]],
+    ]
+    .concat();
 
     for (i, card) in view.cards.iter().enumerate() {
         let at = [centre(i), level(i)];
