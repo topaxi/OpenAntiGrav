@@ -45,6 +45,11 @@ use std::collections::HashMap;
 
 use oag_tables::fexml::{self, Node};
 
+// The console targets never draw taller than the grid (`anchor_absent.rs`).
+#[cfg_attr(
+    any(target_os = "psp", target_os = "horizon"),
+    path = "anchor_absent.rs"
+)]
 pub mod anchor;
 mod assets;
 pub mod assist;

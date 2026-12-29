@@ -14,7 +14,8 @@ fn image(name: &str, y: i32, height: i32) -> String {
 fn read(body: &str) -> (Layout, Anchors) {
     let tree = parse(&format!("<Screen>{body}</Screen>"));
     let layout = Layout::from_tree(&tree);
-    (layout, Anchors::read(&tree, AREA, Vec::new()))
+    let anchors = Anchors::read(&Authored::keep(tree), AREA, Vec::new());
+    (layout, anchors)
 }
 
 fn edge(layout: &Layout, anchors: &Anchors, name: &str) -> Edge {
@@ -88,7 +89,7 @@ fn what_rings_the_craft_stays() {
         image("ProxBackground", 250, 10)
     ));
     let layout = Layout::from_tree(&tree);
-    let anchors = Anchors::read(&tree, AREA, vec!["Prox"]);
+    let anchors = Anchors::read(&Authored::keep(tree), AREA, vec!["Prox"]);
     assert_eq!(edge(&layout, &anchors, "ProxBackground"), Edge::Middle);
 }
 
@@ -96,7 +97,7 @@ fn what_rings_the_craft_stays() {
 fn a_screen_of_the_grids_shape_or_wider_moves_nothing() {
     let space = Space::PSP;
     for target in [(480.0, 272.0), (960.0, 544.0), (2560.0, 1080.0)] {
-        assert_eq!(margin(space, target), 0.0, "{target:?}");
+        assert_eq!(vertical_margin(space, target), 0.0, "{target:?}");
     }
     let body = format!("{}{}", image("High", 10, 10), image("Low", 250, 10));
     let (layout, anchors) = read(&body);
@@ -110,7 +111,7 @@ fn a_screen_of_the_grids_shape_or_wider_moves_nothing() {
 #[test]
 fn a_taller_screen_moves_each_group_out_by_the_letterbox() {
     let space = Space::PSP;
-    let margin = margin(space, (1024.0, 768.0));
+    let margin = vertical_margin(space, (1024.0, 768.0));
     // 1024 wide fits the grid at 1024 x 580, so 94 px are left above and below it: 44 grid units.
     assert!((margin - 44.0).abs() < 0.5, "{margin}");
     let body = format!("{}{}", image("High", 10, 10), image("Low", 250, 10));

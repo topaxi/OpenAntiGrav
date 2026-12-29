@@ -24,6 +24,18 @@ use oag_tables::fexml::Node;
 
 use crate::Layout;
 
+/// The tree a layout was read from, kept for [`Anchors::read`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Authored(Node);
+
+impl Authored {
+    /// Keeps `tree`.
+    #[must_use]
+    pub fn keep(tree: Node) -> Self {
+        Self(tree)
+    }
+}
+
 /// The screen edge a widget keeps its distance from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Edge {
@@ -48,20 +60,14 @@ impl Edge {
     }
 }
 
-/// A widget as the parser placed it: its name and its authored point, as bits.
-type Key = (String, u32, u32);
-
-fn key(name: &str, x: f32, y: f32) -> Key {
-    (name.to_string(), x.to_bits(), y.to_bits())
-}
-
 /// The edge of every widget of a layout, read off its authored groups.
 ///
 /// A widget added after the parse (a spliced indicator, a tier's copy of a badge) has no entry
 /// and takes the edge its own place gives it.
 #[derive(Debug, Clone, Default)]
 pub struct Anchors {
-    edges: HashMap<Key, Edge>,
+    /// By name, then by the authored point's bits: looked up every frame, without allocating.
+    edges: HashMap<String, Vec<(u32, u32, Edge)>>,
     /// Name prefixes of the widgets that stay ([`around_craft`]).
     staying: Vec<&'static str>,
 }
@@ -86,7 +92,7 @@ pub fn around_craft(art: &oag_title::HudArt) -> Vec<&'static str> {
     out
 }
 
-/// The grid of one split view's `region` of `space`'s screen, for [`margin`].
+/// The grid of one split view's `region` of `space`'s screen, for [`vertical_margin`].
 #[must_use]
 pub fn region(space: Space, region: [f32; 4]) -> Space {
     let [_, _, width, height] = region;
@@ -100,7 +106,7 @@ pub fn region(space: Space, region: [f32; 4]) -> Space {
 /// How far beyond each of the grid's top and bottom edges a screen of `target` pixels reaches,
 /// in grid units; `0.0` for a screen of the grid's own shape or wider.
 #[must_use]
-pub fn margin(space: Space, target: (f32, f32)) -> f32 {
+pub fn vertical_margin(space: Space, target: (f32, f32)) -> f32 {
     let [_, scale_y] = letterbox_in((target.0 as u32, target.1 as u32), space.display_aspect);
     (space.size.1 / scale_y - space.size.1).max(0.0) * 0.5
 }
@@ -215,16 +221,12 @@ impl Anchors {
     /// Reads the groups of a layout's composed tree, authored to fill `area`
     /// (`[x, y, width, height]`): the whole grid, or a split view's part of it.
     #[must_use]
-    pub fn read(root: &Node, area: [f32; 4], staying: Vec<&'static str>) -> Self {
+    pub fn read(authored: &Authored, area: [f32; 4], staying: Vec<&'static str>) -> Self {
         let mut out = Self {
             staying,
             ..Self::default()
         };
-        // A port draws the grid's own shape and never reflows, so it does not pay for the read.
-        if cfg!(any(target_os = "psp", target_os = "horizon")) {
-            return out;
-        }
-        out.walk(root, &mut Vec::new(), area);
+        out.walk(&authored.0, &mut Vec::new(), area);
         out
     }
 
@@ -261,7 +263,12 @@ impl Anchors {
         let on = |rect: [f32; 4]| centre(rect, area).is_some();
         let mut put = |name: &str, x: f32, y: f32, shown: bool| {
             let edge = if shown { edge } else { Edge::Middle };
-            self.edges.insert(key(name, x, y), edge);
+            let at = (x.to_bits(), y.to_bits());
+            let same = self.edges.entry(name.to_string()).or_default();
+            match same.iter_mut().find(|(x, y, _)| (*x, *y) == at) {
+                Some(held) => held.2 = edge,
+                None => same.push((at.0, at.1, edge)),
+            }
         };
         for s in &layout.sprites {
             put(&s.name, s.rect[0], s.rect[1], on(s.rect));
@@ -287,7 +294,12 @@ impl Anchors {
         if self.staying.iter().any(|prefix| name.starts_with(prefix)) {
             return Edge::Middle;
         }
-        if let Some(&edge) = self.edges.get(&key(name, rect[0], rect[1])) {
+        let at = (rect[0].to_bits(), rect[1].to_bits());
+        if let Some(&(_, _, edge)) = self
+            .edges
+            .get(name)
+            .and_then(|same| same.iter().find(|(x, y, _)| (*x, *y) == at))
+        {
             return edge;
         }
         centre(rect, area)

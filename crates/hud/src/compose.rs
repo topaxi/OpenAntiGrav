@@ -64,7 +64,7 @@ pub struct Composed {
     pub missing: Vec<String>,
     /// The tree the layout was read from, includes spliced in: the authored groups
     /// [`crate::anchor::Anchors`] reads.
-    pub tree: Node,
+    pub tree: crate::anchor::Authored,
 }
 
 /// Reads a root layout and splices in everything it includes.
@@ -98,7 +98,7 @@ where
     splice(&mut tree, root, &mut stack, &mut read, &mut out);
 
     out.layout = Layout::from_tree(&tree);
-    out.tree = tree;
+    out.tree = crate::anchor::Authored::keep(tree);
     Some(out)
 }
 

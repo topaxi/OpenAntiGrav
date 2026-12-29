@@ -15,8 +15,6 @@ pub(super) struct SplitFit {
 }
 
 struct ViewFit {
-    /// The view in the layouts' grid, what its `Placement` clips to.
-    clip: [f32; 4],
     /// The whole-screen layout, and how far it moved.
     whole: Option<(Layout, f32)>,
     /// This slot's authored split layout, and how far it moved.
@@ -28,7 +26,8 @@ impl Overlay {
     /// when its shape has changed them. Before the safe area, which scales about the centre:
     /// divided by it here, so the widget moves by the screen's own margin.
     pub(crate) fn fit(&mut self, viewport: (f32, f32, f32, f32)) {
-        let margin = anchor::margin(self.space, (viewport.2, viewport.3)) / self.safe_area_scale;
+        let margin =
+            anchor::vertical_margin(self.space, (viewport.2, viewport.3)) / self.safe_area_scale;
         self.fit_to(margin);
     }
 
@@ -70,29 +69,17 @@ impl Overlay {
         if self.split_fit.as_ref().is_some_and(|fit| fit.key == key) {
             return;
         }
-        let tall = anchor::margin(self.space, (viewport.2, viewport.3)) > 0.0;
-        let covering = self.space.covering((viewport.2 as u32, viewport.3 as u32));
-        let per = (viewport.2 / covering[2], viewport.3 / covering[3]);
-        let origin = (
-            viewport.0 - covering[0] * per.0,
-            viewport.1 - covering[1] * per.1,
-        );
+        let tall = anchor::vertical_margin(self.space, (viewport.2, viewport.3)) > 0.0;
         let views = oag_render::viewport::layout(count, viewport, cut)
             .into_iter()
             .enumerate()
             .filter(|_| tall)
-            .map(|(slot, (x, y, w, h))| {
+            .map(|(slot, (_, _, w, h))| {
                 let moved = |layout: &Layout, anchors: &Anchors, area: [f32; 4]| {
-                    let margin = anchor::margin(anchor::region(self.space, area), (w, h));
+                    let margin = anchor::vertical_margin(anchor::region(self.space, area), (w, h));
                     (margin > 0.0).then(|| (anchors.reflow(layout, area, margin), margin))
                 };
                 ViewFit {
-                    clip: [
-                        (x - origin.0) / per.0,
-                        (y - origin.1) / per.1,
-                        w / per.0,
-                        h / per.1,
-                    ],
                     whole: moved(&self.authored, &self.anchors, whole(self.space.size)),
                     authored: columns.filter(|_| slot < 2).and_then(|split| {
                         moved(
@@ -123,14 +110,8 @@ impl Overlay {
             fit.key.1 == Cut::Vertical,
         );
         for view in views {
-            let near = |a: f32, b: f32| (a - b).abs() < 0.5;
-            let Some((slot, fitted)) = fit.views.iter().enumerate().find(|(_, fitted)| {
-                fitted
-                    .clip
-                    .iter()
-                    .zip(view.placement.clip)
-                    .all(|(a, b)| near(*a, b))
-            }) else {
+            let slot = view.slot;
+            let Some(fitted) = fit.views.get(slot) else {
                 continue;
             };
             let shown: &Layout = view.cx.layout;

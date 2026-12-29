@@ -55,6 +55,8 @@ pub fn dynamic_hud(
 /// where the HUD goes.
 #[derive(Debug)]
 pub struct ViewDraw<'a> {
+    /// Whose view this draws, the index into the screen's views.
+    pub slot: usize,
     /// The view's own context: the whole-screen layout, or the title's authored
     /// layout for this player.
     pub cx: Context<'a>,
