@@ -344,24 +344,36 @@ fn an_unusable_option_is_listed_dimmed_with_its_reason_and_can_be_left() {
     let events = press(&mut menu, &[Button::Right]);
     assert_eq!(events.len(), 1, "the row steps onto the unusable option");
     let on_bad = drawn(&menu);
-    assert!(
-        on_bad.iter().any(|d| matches!(
-            d,
-            Draw::Text { text, wrap_width: Some(_), .. } if text.starts_with("! ")
-        )),
-        "a long reason breaks rather than running off the screen"
-    );
-    let note_y = |draws: &[Draw]| {
+    let note_of = |draws: &[Draw]| {
         draws.iter().find_map(|d| match d {
-            Draw::Text { text, y, .. } if text.starts_with("! ") => Some(*y),
+            Draw::Text {
+                text,
+                y,
+                scale,
+                wrap_width,
+                ..
+            } if text.starts_with("! ") => Some((*y, *scale, wrap_width.is_some())),
             _ => None,
         })
     };
+    let (short_y, short_scale, short_breaks) = note_of(&on_bad).expect("a note");
+    assert!(!short_breaks, "a reason that fits is one line");
     let mut further = menu.clone();
     press(&mut further, &[Button::Right]);
+    let (long_y, _, long_breaks) = note_of(&drawn(&further)).expect("a note");
     assert!(
-        note_y(&drawn(&further)) < note_y(&on_bad),
+        long_breaks,
+        "a long reason breaks rather than running off the screen"
+    );
+    assert!(
+        long_y < short_y,
         "a note of two lines starts higher, clear of the footer"
+    );
+    further.set_lines_below(2);
+    let (kept_y, kept_scale, kept_breaks) = note_of(&drawn(&further)).expect("a note");
+    assert!(
+        !kept_breaks && kept_y == short_y && kept_scale < short_scale,
+        "over detail lines a long reason is shrunk to the one line it has"
     );
     assert!(note(&on_bad), "its reason shows under the rows");
     assert_eq!(value_color(&on_bad, "BAD"), Some(DIMMED));
