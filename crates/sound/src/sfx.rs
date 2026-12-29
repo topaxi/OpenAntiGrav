@@ -1170,7 +1170,8 @@ impl Audio {
     }
 
     /// Parks the race's sound for a pause screen that keeps the race: the continuous voices
-    /// (engines, shield, ambience) end, to be rebuilt from the state on resume, a cue's words
+    /// (engines, shield, ambience) end, to be rebuilt from the state on resume, the air brakes'
+    /// and the Autopilot's handles are held silent and given back, a cue's words
     /// that have not begun (the countdown's `ready` and `go`, an announcer line) wait with their
     /// delays, and the word already sounding plays out, as in the original. The flyby's
     /// voice-over, which belongs to the music player, freezes. A sound started after this call,
@@ -1219,7 +1220,8 @@ impl Audio {
     /// carried-over [`SfxVoices`] would hold a `VoiceId` into a reused pool and
     /// an engine past its rising-edge snap.
     pub fn stop_race_sfx(&mut self) {
-        self.parked = Parked::default();
+        let dropped = std::mem::take(&mut self.parked);
+        self.output.with_mixer(|mixer| dropped.handles.stop(mixer));
         self.stop_held_race_voices();
         // The flyby's voice-over is a race voice too: quitting from the pause menu mid-flyby
         // must not leave it over the front end.

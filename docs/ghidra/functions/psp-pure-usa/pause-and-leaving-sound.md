@@ -16,26 +16,29 @@ values at `+0x50` and `+0x54`, read on a breakpoint in the player input update `
 
 | Ending | Original | Confidence | Ours |
 | --- | --- | --- | --- |
-| Pause, brake held or not | silent within about a second (rms about 1 against about 3000 running), sound back on resume; three pauses, one with the brake let go during it | 90 | the handles' voices are held, silent, and run on |
-| Resume, brake still held | the same two handles, so the loop is not restarted | 90 | the same handles are given back |
-| Resume, brake let go in the pause | the input update does not run in the pause; on the resume it stops both | 90 | released on the first tick after the resume |
-| Pause, Autopilot running | silent; its record stays running with the timer frozen (12.53 to 12.27 across 6 s); sound back on resume | 80 | held, so `autopilot_eng` does not play again and the list runs on |
+| Pause, brake held or not | silent within about a second (rms about 1 against about 3000 running), sound back on resume; three pauses, one with the brake let go during it | 85 | the handles' voices are held, silent, and run on |
+| Resume, brake still held | the same two handles, so the loop is not restarted | 80 | the same handles are given back |
+| Resume, brake let go in the pause | the input update does not run in the pause; on the resume it stops both | 80 | released on the first tick after the resume |
+| Pause, Autopilot running | silent; its record stays running with the timer frozen (12.53 to 12.27 across 6 s); sound back on resume | 75 | held, so `autopilot_eng` does not play again and the list runs on |
 | Autopilot list not restarted on resume | by analogy with the brake handles; its handle was not read | 70 | the same |
-| Quit, brake held | both handles dead; the menu's audio afterwards matches a quit that never braked | 90 | stopped with the race's sound |
-| Restart, brake held | both handles dead, not through `FUN_08835ea0` | 90 | stopped with the race's sound |
+| Quit, brake held | both handles dead; the menu's audio afterwards matches a quit that never braked | 85 | stopped with the race's sound |
+| Restart, brake held | both handles dead, not through `FUN_08835ea0` (seen once) | 80 | stopped with the race's sound |
 | Finish, brake held | read only, below | 60 | held until let go, silent once the world stands still |
+| Finish, Autopilot running | **open**, not read and not run | - | follows the timer alone: it releases when the timer runs out, and while the world stands still under the end screens with time left it keeps looping until the race is left |
 
 ## The finish, from the code
 
 `FUN_089249e0`, the brake sound's play call, opens a handle only when the craft is local
 (`craft+0x488 == 0`), the race is running (`race manager+0x1e4c == 2`) and it is not the demo. A
-brake pressed after the finish therefore opens nothing. The stop is `FUN_08835ea0` from the input
-update `0x08922c28` alone, on the brake value falling below 100, so a brake held through the line
+brake pressed after the finish therefore opens nothing. During a race the only stop read is
+`FUN_08835ea0` from the input update `0x08922c28`, on the brake value falling below 100, so a brake held through the line
 keeps its handle until it is let go. Confidence **85** for the gate.
 
 `0x08922c28` returns at once, before it looks at the brakes, when bit 2 of the word at
 `[0x08a8e364]+0x2c` is set. What sets that bit, and whether it is set after the finish, is not
 read: if it is, a held handle stays open until the race's teardown. **Open.**
+
+All live rows come from one boot, so none is scored above 85.
 
 ## Open
 

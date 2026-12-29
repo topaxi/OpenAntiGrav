@@ -3,8 +3,8 @@
 //! sounds and at which angle is the race's to say ([`super::RaceFrame::air_brakes`]).
 //!
 //! Pulse's list keys a press sound and a loop together, detuned by one draw, and a last sound
-//! when the handle is let go. Pure's is one loop, on a build whose sequencer tick is unread, so
-//! no list runs there and its loop is held as it is.
+//! when the handle is let go. Pure's is one loop; its list is not run and the loop is held as it
+//! is.
 
 use oag_audio::{Mixer, VoiceId};
 use oag_core::Rng;
