@@ -293,6 +293,10 @@ in turn, eight craft on the autopilot, everything drawn on every lap, figures in
 `result-menu.txt`, then the menu. `quick.txt` is then renamed to `quick-done.txt`, so the next
 start is a player's, on the launcher.
 
+`pack=5` beside `race=` measures a race in the middle of the field: the autopilot eases off and
+catches up to stay behind the first five rivals, who fly as they always do. The race is another
+one, so its state hash is not the plain race's.
+
 Pulse's and Pure's boot notice about saving comes before the menu (`docs/ui/save-notice.md`, "Boot
 notice"), until OK, DON'T SHOW AGAIN is taken. A run with a `quick.txt` skips it unless the file holds the word `notice`.
 
