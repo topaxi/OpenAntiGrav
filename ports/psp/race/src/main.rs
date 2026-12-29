@@ -869,8 +869,8 @@ impl Picture {
         }
         spent[3] += lap_of(&mut from);
         // The craft whose shadow may be in sight cast theirs, and the person's own in the rear view too.
-        // All stay flat on the plane under their craft: laying one on the road is two thirds of
-        // what the eight cost together.
+        // All stay flat on the plane under their craft, as laying one on the road costs too much
+        // (`ports/psp/README.md`, "Flat shadows").
         let drawn: Vec<usize> = (0..usize::from(world.ship_count))
             .filter(|&slot| {
                 if !parts.shadows {
