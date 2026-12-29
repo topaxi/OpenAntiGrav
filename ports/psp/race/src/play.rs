@@ -10,6 +10,7 @@ use n3ds_drive::field::Choice;
 use n3ds_drive::luck::Dealer;
 use n3ds_drive::{Input, TICK_SECONDS};
 use oag_core::repeat::MenuNav;
+use oag_raceplay::SlotWorn;
 use oag_raceplay::flow::{Flow, Press};
 use oag_ui::frontend::Player;
 use psp::sys::{CtrlButtons, SceCtrlLatch};
@@ -505,7 +506,7 @@ impl Picture {
         let flown = loaded.slot_hulls.clone();
         // A run without weapons races a field that was not loaded with them.
         let spare = (!has_word("noweapons")).then_some(loaded);
-        let mut crafts: Vec<(String, Option<String>)> = Vec::new();
+        let mut crafts: Vec<(String, SlotWorn)> = Vec::new();
         let slots = teams
             .iter()
             .zip(flown)

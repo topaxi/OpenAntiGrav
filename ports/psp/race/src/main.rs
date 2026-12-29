@@ -24,6 +24,7 @@ use n3ds_drive::words;
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullShape;
+use oag_raceplay::SlotWorn;
 use oag_raceplay::craft_edges::CraftModel;
 use oag_raceplay::craft_light;
 use oag_raceplay::flow::{Flow, Step};
@@ -1708,28 +1709,39 @@ struct Course {
 /// Each craft's hull and, beside it, the wreck it becomes.
 type Hulls = (Vec<disc::Circuit>, Vec<Option<disc::Circuit>>);
 
-/// The hull of each of `crafts`, a team and the hull file it flies, in their order.
+/// The hull of each of `crafts`, a team and what its slot wears, in their order.
 fn hulls_of(
     source: &str,
     mode: oag_race::Mode,
-    crafts: &[(String, Option<String>)],
+    crafts: &[(String, SlotWorn)],
     mut say: impl FnMut(String),
 ) -> Result<Hulls, String> {
     let mut disc = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .map_err(|e| format!("{e:#}"))?;
     crafts
         .iter()
-        .map(|(team, hull)| {
+        .map(|(team, worn)| {
             let model = disc
                 .archives
-                .read_name(&n3ds_drive::field::hull_entry(
+                .read_name(&oag_raceplay::hull_entry(
                     disc.title,
                     mode,
                     team,
-                    hull.as_deref(),
+                    worn.hull.as_deref(),
                 ))
                 .map_err(|e| e.to_string())?;
-            let hull = disc::Circuit::from_vex(&model, true)?;
+            let mut hull = disc::Circuit::from_vex(&model, true)?;
+            if let Some(skin) = &worn.skin {
+                match disc
+                    .archives
+                    .read_name(skin)
+                    .map_err(|e| e.to_string())
+                    .and_then(|data| hull.paint(&model, &data))
+                {
+                    Ok(painted) => say(format!("{skin}: {painted} texture slot(s) repainted")),
+                    Err(why) => say(format!("{skin}: {why}, the craft keeps its plain paint")),
+                }
+            }
             let wreck = n3ds_drive::field::wreck_entry(disc.title, mode, team);
             let wreck = match disc.archives.read_name(&wreck) {
                 Ok(model) => disc::Circuit::from_vex(&model, true)
@@ -1793,7 +1805,11 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
     loaded_step(&mut report, "circuit loaded");
     picture.weapons = weapons::Models::disc(&found, &oag_pulse::TITLE, |line| report.say(line));
     loaded_step(&mut report, "weapon models loaded");
-    let ordinary: Vec<_> = picture.teams.iter().map(|t| (t.clone(), None)).collect();
+    let ordinary: Vec<_> = picture
+        .teams
+        .iter()
+        .map(|t| (t.clone(), SlotWorn::default()))
+        .collect();
     (picture.disc_hulls, picture.disc_wrecks) =
         match hulls_of(&found, oag_race::Mode::SingleRace, &ordinary, |line| {
             report.say(line)

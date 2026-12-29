@@ -65,7 +65,7 @@ const INSTANCES: usize = 40;
 pub struct Grid<'a> {
     pub mode: oag_race::Mode,
     pub teams: &'a [String],
-    pub hulls: &'a [Option<String>],
+    pub hulls: &'a [oag_raceplay::SlotWorn],
 }
 
 impl Grid<'_> {
@@ -76,9 +76,9 @@ impl Grid<'_> {
         slot: usize,
     ) -> Option<Vec<u8>> {
         let team = self.teams.get(slot)?;
-        let own = self.hulls.get(slot).and_then(Option::as_deref);
+        let own = self.hulls.get(slot).and_then(|worn| worn.hull.as_deref());
         archives
-            .read_name(&crate::field::hull_entry(title, self.mode, team, own))
+            .read_name(&oag_raceplay::hull_entry(title, self.mode, team, own))
             .ok()
     }
 

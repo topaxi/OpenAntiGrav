@@ -10,7 +10,7 @@ use oag_mesh::craft_shadow::{Cast, HullShape, Placement};
 use oag_raceplay::craft_light::HullRig;
 use oag_raceplay::craft_shadow::CastScratch;
 use oag_raceplay::tournament::Progress;
-use oag_raceplay::{Options, Race, ViewSetup};
+use oag_raceplay::{Options, Race, SlotWorn, ViewSetup, hull_entry};
 use oag_vex::shadow_occluder::{Occluder, OutlineScratch};
 
 pub const TRACK: &str = r"Data\Environments\16_Track\track.vex";
@@ -146,24 +146,6 @@ pub fn options(source: &str, choice: &Choice) -> Options {
     options
 }
 
-/// The `.vex` of `team`'s hull in a race of `mode`: the mode's own craft where the title has
-/// one (Zone), else the hull file named (`hull`, [`Field::slot_hulls`]), as
-/// the desktop picks it (`oag_raceplay::shadow`).
-#[must_use]
-pub fn hull_entry(
-    title: &oag_title::Title,
-    mode: oag_race::Mode,
-    team: &str,
-    hull: Option<&str>,
-) -> String {
-    let ships = title.race.ships_for(team);
-    let craft = ships.own_craft(
-        mode == oag_race::Mode::Zone,
-        mode == oag_race::Mode::Detonator,
-    );
-    ships.hull_entry_name(team, craft, hull)
-}
-
 /// The `.vex` of the wreck `team`'s hull becomes in a race of `mode`
 /// (`docs/ghidra/functions/psp-pulse-usa/ship-wreck-model.md`): Pulse's Zone craft has its own.
 #[must_use]
@@ -178,13 +160,36 @@ pub fn wreck_entry(title: &oag_title::Title, mode: oag_race::Mode, team: &str) -
     ships.hull_entry_name(team, None, Some(stem))
 }
 
+/// The data folder's name, without extension, for the packed hull `worn` is drawn with: the
+/// paint a mode forces over it is a pack of its own.
+#[must_use]
+pub fn worn_file(mode: oag_race::Mode, team: &str, worn: &SlotWorn) -> String {
+    let plain = hull_file(mode, team, worn.hull.as_deref());
+    match worn.skin {
+        Some(_) => format!("{plain}-paint"),
+        None => plain,
+    }
+}
+
+/// Puts the paint in the archive entry `file`, whose bytes are `data`, over `hull`, as the
+/// desktop's loader does. Returns how many texture slots it repainted.
+pub fn paint_hull(
+    hull: &mut oag_mesh::mesh::Model,
+    data: &[u8],
+    file: &str,
+) -> Result<usize, String> {
+    let skin = oag_texture::ship_skin::parse(data).map_err(|e| format!("{file}: {e}"))?;
+    Ok(oag_mesh::mesh::ship_skin::apply(hull, &skin, file))
+}
+
 /// The data folder's name, without extension, for the packed wreck of [`wreck_entry`].
 #[must_use]
 pub fn wreck_file(mode: oag_race::Mode, team: &str) -> String {
     format!("{}-wreck", hull_file(mode, team, None))
 }
 
-/// The data folder's name, without extension, for the packed hull of [`hull_entry`].
+/// The data folder's name, without extension, for the packed hull of
+/// [`oag_raceplay::hull_entry`].
 #[must_use]
 pub fn hull_file(mode: oag_race::Mode, team: &str, hull: Option<&str>) -> String {
     let team = team.to_lowercase();
@@ -215,7 +220,7 @@ pub struct Field {
     /// The hull every craft flies on this circuit, where the title swaps it.
     pub circuit_hull: Option<&'static str>,
     /// Each grid slot's hull file in place of its team's ordinary one.
-    pub slot_hulls: Vec<Option<String>>,
+    pub slot_hulls: Vec<SlotWorn>,
     /// Each grid slot's team, for its hull.
     pub teams: Vec<String>,
     /// Each grid slot's authored shadow hull, where its ship model carries one.
@@ -334,10 +339,11 @@ impl Field {
         let mut hulls: Vec<Option<Occluder>> = teams
             .iter()
             .zip(&slot_hulls)
-            .map(|(team, hull)| {
+            .map(|(team, worn)| {
+                let hull = worn.hull.as_deref();
                 let model = disc
                     .archives
-                    .read_name(&hull_entry(disc.title, choice.mode, team, hull.as_deref()))
+                    .read_name(&hull_entry(disc.title, choice.mode, team, hull))
                     .map_err(|e| e.to_string())?;
                 locators.push(Race::hull_locators(&model));
                 Ok(Occluder::of_model(&model).map(|found| found.0))

@@ -19,6 +19,7 @@ use n3ds_drive::field::{self, Choice, Field};
 use n3ds_drive::plans;
 use n3ds_drive::sound::{self, Sound};
 use oag_console_pack::DATA_VERSION;
+use oag_raceplay::SlotWorn;
 use oag_raceplay::front::tuning::{self, Tuning};
 use oag_raceplay::front::{Circuits, Item, Offer};
 use oag_source::extract::{self, MANIFEST, Manifest};
@@ -337,7 +338,7 @@ fn main() -> Result<()> {
     }
     // A player's race deals its grid afresh, out of a roster that may be larger than one.
     for team in title.teams {
-        let entry = field::hull_entry(title, oag_race::Mode::SingleRace, team.id, None);
+        let entry = oag_raceplay::hull_entry(title, oag_race::Mode::SingleRace, team.id, None);
         if disc.archives.locate(&entry).is_some() && !dealt.contains(&team.id.to_lowercase()) {
             let choice = choice(
                 oag_race::Mode::SingleRace,
@@ -602,15 +603,21 @@ fn main() -> Result<()> {
     }
     // The whole grid's hulls, whichever team the person flies.
     let kept = oag_source::title::open_source(disc, Vec::new(), Vec::new())?.archives;
+    // The paint a mode forces over each hull.
+    let paints = {
+        let mut archives = oag_assets::Archives::open(image, title)?;
+        oag_raceplay::offered_skins(&mut archives, title, &lists.modes, &mut Vec::new())
+    };
     // Zone flies a hull of its own per team.
     let hulled = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
     for team in &dealt {
         for mode in hulled.into_iter().filter(|mode| lists.modes.contains(mode)) {
+            let zone = mode == oag_race::Mode::Zone;
             // Zone's craft is the mode's, on whatever circuit.
             let circuits = circuit_hulls
                 .iter()
                 .copied()
-                .filter(|_| mode != oag_race::Mode::Zone)
+                .filter(|_| !zone)
                 .map(Some);
             // And the VARIANT row's other hulls, where the team ships them.
             let ordinary = title.race.ships_for(&team).hull;
@@ -620,17 +627,34 @@ fn main() -> Result<()> {
                 .into_iter()
                 .flatten()
                 .map(|variant| variant.stem)
-                .filter(|stem| mode != oag_race::Mode::Zone && !stem.eq_ignore_ascii_case(ordinary))
+                .filter(|stem| !zone && !stem.eq_ignore_ascii_case(ordinary))
                 .filter(|stem| {
                     let ships = title.race.ships_for(&team);
                     let entry = ships.hull_entry_name(&team, None, Some(stem));
                     kept.locate(&entry).is_some()
                 })
                 .map(Some);
+            let paint = paints
+                .iter()
+                .find(|(id, _)| !zone && id.eq_ignore_ascii_case(&team))
+                .map(|(_, skin)| skin.as_str());
             for hull in std::iter::once(None).chain(circuits).chain(variants) {
-                let to = PathBuf::from(format!("{}.pack", field::hull_file(mode, &team, hull)));
-                let entry = field::hull_entry(title, mode, &team, hull);
+                let worn = SlotWorn {
+                    hull: hull.map(String::from),
+                    skin: None,
+                };
+                let to = PathBuf::from(format!("{}.pack", field::worn_file(mode, &team, &worn)));
+                let entry = oag_raceplay::hull_entry(title, mode, &team, hull);
                 pack(out, image, &entry, to, &["--hull"])?;
+                if let Some(skin) = paint {
+                    let worn = SlotWorn {
+                        skin: Some(skin.to_string()),
+                        ..worn
+                    };
+                    let to = format!("{}.pack", field::worn_file(mode, &team, &worn));
+                    let more = ["--hull", "--paint", skin];
+                    pack(out, image, &entry, PathBuf::from(to), &more)?;
+                }
             }
             // What the hull becomes once it has blown up; a team without one keeps its hull.
             let entry = field::wreck_entry(title, mode, &team);

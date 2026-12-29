@@ -2,11 +2,12 @@
 //! loads.
 
 use n3ds_drive::disc_offer;
-use n3ds_drive::field::{Field, hull_entry};
+use n3ds_drive::field::Field;
 use n3ds_drive::menu::{Front, choice};
 use n3ds_drive::team_select::Chosen;
 use n3ds_drive::variants::Variants;
 use oag_raceplay::front::{Offer, Pick};
+use oag_raceplay::hull_entry;
 use oag_raceplay::settings::{Ai, Race};
 use oag_records::Store;
 use oag_ui::language::StringTable;
@@ -58,7 +59,7 @@ fn a_concept_pick_is_offered_when_earned_and_raced() {
             && field
                 .slot_hulls
                 .iter()
-                .all(|hull| hull.as_deref() == Some("extra")),
+                .all(|worn| worn.hull.as_deref() == Some("extra")),
         "{:?}",
         field.slot_hulls
     );
@@ -66,7 +67,7 @@ fn a_concept_pick_is_offered_when_earned_and_raced() {
         title,
         oag_race::Mode::SingleRace,
         &team,
-        field.slot_hulls[0].as_deref(),
+        field.slot_hulls[0].hull.as_deref(),
     );
     assert_eq!(entry, format!(r"Data\Ships\{team}\extra.vex"));
 
@@ -102,8 +103,61 @@ fn a_concept_pick_is_offered_when_earned_and_raced() {
         ("extra", "Ship")
     );
     assert!(
-        field.slot_hulls.iter().all(Option::is_none),
+        field.slot_hulls.iter().all(|worn| worn.hull.is_none()),
         "{:?}",
         field.slot_hulls
     );
+}
+
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn an_eliminator_field_names_the_paint_and_it_repaints_the_hull() {
+    let (image, offer) = pulse();
+    let title = offer.title();
+    let mut wanted = offer.first();
+    wanted.mode = oag_race::Mode::Eliminator.name().into();
+    let (_, field) = raced(&image, &offer, &Store::default(), &wanted);
+    let skins: Vec<_> = field
+        .slot_hulls
+        .iter()
+        .map(|worn| {
+            worn.skin
+                .as_deref()
+                .expect("every team of the grid has one")
+        })
+        .collect();
+    assert!(
+        skins.iter().all(|skin| skin.contains("eliminator")),
+        "{skins:?}"
+    );
+
+    wanted.mode = oag_race::Mode::SingleRace.name().into();
+    let (_, plain) = raced(&image, &offer, &Store::default(), &wanted);
+    assert!(plain.slot_hulls.iter().all(|worn| worn.skin.is_none()));
+
+    // What the converter's `--paint` and the PSP's loader put over the hull.
+    let mut archives = oag_assets::Archives::open(&image, title).expect("the disc");
+    let team = &field.teams[0];
+    let entry = hull_entry(title, oag_race::Mode::Eliminator, team, None);
+    let blob = archives.read_name(&entry).expect("the hull");
+    let data = archives.read_name(skins[0]).expect("the skin");
+    let unpainted = oag_mesh::mesh::build_with_textures(&entry, &blob, None).expect("the hull");
+    let mut painted = oag_mesh::mesh::build_with_textures(&entry, &blob, None).expect("the hull");
+    assert_eq!(
+        n3ds_drive::field::paint_hull(&mut painted, &data, skins[0]),
+        Ok(4)
+    );
+    let texels = |model: &oag_mesh::mesh::Model| -> Vec<Vec<u8>> {
+        model
+            .textures
+            .iter()
+            .flatten()
+            .filter_map(|slot| match &slot.texels {
+                oag_mesh::mesh::Texels::Rgba8(pixels) => Some(pixels.to_vec()),
+                oag_mesh::mesh::Texels::Chain(levels) => levels.first().map(|l| l.to_vec()),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_ne!(texels(&painted), texels(&unpainted));
 }
