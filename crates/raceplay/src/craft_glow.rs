@@ -36,6 +36,18 @@ pub struct PlumeUv {
     pub offset: (f32, f32),
 }
 
+/// Whether `title`'s hulls wear each overlay, in the order of [`Overlay::ALL`]: the absorb
+/// one where the title's looks say so, the LeachBeam one only if it has that weapon too.
+#[must_use]
+pub fn overlays_worn(title: &oag_title::Title) -> [bool; 2] {
+    let absorb = oag_fx::hull_overlay::DRAWN && title.looks.hull_overlay.applies_everywhere();
+    let leach = absorb
+        && title
+            .effect_on(oag_title::Trigger::LeachbeamEnergy)
+            .is_some();
+    [absorb, leach]
+}
+
 impl Race {
     /// The absorb overlay's pulse on `slot` this tick - see [`oag_fx::hull_overlay::pulse`] -
     /// or `None` when it draws nothing.

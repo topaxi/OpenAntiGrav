@@ -147,7 +147,7 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
     let picked = session.field.slot_hulls[session.field.race.core.player_slot()]
         .hull
         .clone();
-    let glowing = n3ds_drive::fx::throws_effects(session.title, session.weapons);
+    let glowing = session.weapons && oag_raceplay::craft_glow::overlays_worn(session.title)[0];
     for (team, worn) in session.field.teams.iter().zip(&session.field.slot_hulls) {
         let mut file = field::worn_file(session.choice.mode, team, worn);
         if worn.skin.is_some() && std::fs::metadata(format!("{file}.pack")).is_err() {

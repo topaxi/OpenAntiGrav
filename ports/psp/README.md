@@ -283,9 +283,9 @@ race says they stand (`race/src/weapons.rs`, `oag_raceplay`'s `weapon_poses`), f
 the first race and from the disc in the second. A Cannon round is its own model, its bolt streak
 and its muzzle flash (`oag_raceplay::cannon_quads`), and its wall sparks are a particle effect.
 Flares, smoke, blasts, the LeachBeam's beam and the shield's shell are drawn too, for Pulse only
-(see above). In Pulse's disc race the hull glows after an absorb and during the own LeachBeam and
-a boosting craft shows its plume, by `oag_raceplay::craft_glow`, the desktop's rule (Pure's absorb
-glow is not drawn). The overlays are projected by the GE's texture matrix and the plume scrolls by
+(see above). In a disc race the hull glows after an absorb (Pulse and Pure) and during the own
+LeachBeam, and a boosting craft shows its plume (both Pulse's), by `oag_raceplay::craft_glow`, the
+desktop's rule. The overlays are projected by the GE's texture matrix and the plume scrolls by
 its texture offset. Not drawn: the hull's shine pass, the missile lock reticle and the Quake's road
 ripple. Both races draw the circuit's speed pads and weapon pads in
 the race's colours (`race/src/pads.rs`).

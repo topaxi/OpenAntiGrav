@@ -81,3 +81,12 @@ fn a_plume_is_down_before_any_boost_and_its_texture_follows_the_authored_track()
         }
     );
 }
+
+/// Pure has the absorb overlay and no LeachBeam, so no second picture to look for.
+#[test]
+fn a_title_wears_the_overlays_its_looks_and_weapons_give() {
+    use crate::craft_glow::overlays_worn;
+    assert_eq!(overlays_worn(oag_pulse::TITLE), [true, true]);
+    assert_eq!(overlays_worn(oag_pure::TITLE), [true, false]);
+    assert_eq!(overlays_worn(oag_hd::TITLE), [false, false]);
+}

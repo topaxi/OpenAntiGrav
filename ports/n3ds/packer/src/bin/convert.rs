@@ -712,7 +712,7 @@ fn main() -> Result<()> {
                     pack(out, image, &name, to, &["--plume"])?;
                 }
                 // The absorb and LeachBeam glows over it, whatever it is painted.
-                if n3ds_drive::fx::throws_effects(title, true) {
+                if oag_raceplay::craft_glow::overlays_worn(title)[0] {
                     let hull_file = field::hull_file(mode, &team, worn.hull.as_deref());
                     let to = PathBuf::from(format!("{hull_file}.glow.pack"));
                     pack(out, image, &entry, to, &["--glow"])?;

@@ -711,11 +711,8 @@ pub(super) fn grid(
             race: craft_title.race,
             mode: options.mode,
             flare: craft_title.flare,
-            hull_overlay: oag_fx::hull_overlay::DRAWN
-                && craft_title.looks.hull_overlay.applies_everywhere(),
-            leach_overlay: craft_title
-                .effect_on(oag_title::Trigger::LeachbeamEnergy)
-                .is_some(),
+            hull_overlay: crate::craft_glow::overlays_worn(craft_title)[0],
+            leach_overlay: crate::craft_glow::overlays_worn(craft_title)[1],
             hull_shine: oag_render::shine::DRAWN
                 && options.hull_shine
                 && craft_title

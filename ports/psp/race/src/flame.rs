@@ -327,9 +327,10 @@ pub(crate) enum Mix {
 #[inline(never)]
 fn overlays(
     archives: &mut oag_assets::Archives,
+    title: &oag_title::Title,
     said: &mut Vec<std::string::String>,
 ) -> [Option<Picture>; 2] {
-    craft_fx::hull_overlay_art(archives, said)
+    craft_fx::hull_overlay_art(archives, title, said)
         .map(|texture| texture.map(|t| Picture::of(t.width, t.height, &t.rgba)))
 }
 
@@ -370,6 +371,9 @@ impl Flame {
         };
         let grid = n3ds_drive::fx::Grid { mode, teams, hulls };
         grid.set_nozzles(race, &mut disc.archives, disc.title);
+        // The race's own, before the effects' title gate narrows it: the hulls glow by
+        // the title's looks.
+        let armed = weapons;
         let weapons = n3ds_drive::fx::throws_effects(disc.title, weapons);
         let player = race.core.player_slot();
         let flown = teams.get(player).is_some_and(|team| {
@@ -409,8 +413,8 @@ impl Flame {
             drop(art);
             crate::oag_trim_heap();
         }
-        if weapons {
-            flame.overlays = overlays(&mut disc.archives, &mut said);
+        if armed {
+            flame.overlays = overlays(&mut disc.archives, disc.title, &mut said);
         }
         let art = craft_fx::exhaust_art(&mut disc.archives, disc.title, &mut said);
         let picture = |t: oag_fx::exhaust::FlareTexture| Picture::of(t.width, t.height, &t.rgba);

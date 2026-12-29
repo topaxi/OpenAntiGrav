@@ -30,11 +30,15 @@ impl Glow {
         let title = oag_source::title::open_source(image, Vec::new(), Vec::new())?.title;
         let mut archives = oag_assets::Archives::open(image, title)?;
         let mut report = Vec::new();
-        let art = oag_raceplay::craft_fx::hull_overlay_art(&mut archives, &mut report);
+        let art = oag_raceplay::craft_fx::hull_overlay_art(&mut archives, title, &mut report);
+        let worn = oag_raceplay::craft_glow::overlays_worn(title);
         report.iter().for_each(|line| println!("{line}"));
+        // The absorb one is first, so a title without the second keeps its place.
         let textures = art
             .into_iter()
-            .map(|art| {
+            .zip(worn)
+            .filter(|(_, worn)| *worn)
+            .map(|(art, _)| {
                 let art = art.context("an overlay's texture is not on the disc")?;
                 let (width, height) = (art.width as usize, art.height as usize);
                 anyhow::ensure!(

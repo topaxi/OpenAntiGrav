@@ -340,14 +340,13 @@ row's word (`single_race` flies eight craft).
 
 ## Hull glow and boost plume
 
-Pulse only. After an absorb and during the own LeachBeam the hull glows, and a boosting craft
-shows its plume. Who, when, how strong and where the texture has slid to are
+After an absorb the hull glows (Pulse and Pure); during the own LeachBeam it glows too, and a
+boosting craft shows its plume (both Pulse's). Who, when, how strong and where the texture has slid to are
 `oag_raceplay::craft_glow`'s, shared with the desktop and the PSP; the 3DS only draws. `convert`
 writes a `.glow` pack per hull (the covered meshes with the desktop's projection as texture
 coordinates) and a `.plume` pack with its texture track in the `.move` file (`app/src/craft.rs`).
 A folder converted earlier draws neither and logs one line for each. A test build's `fly` file
-takes `force-absorb@<tick>:<slot>` and `force-leach@<tick>:<target>`. Pure's absorb glow, which
-the desktop draws, is not drawn on the consoles.
+takes `force-absorb@<tick>:<slot>` and `force-leach@<tick>:<target>`.
 
 ## Craft lights
 
