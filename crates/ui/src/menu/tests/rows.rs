@@ -323,6 +323,7 @@ fn an_unusable_option_is_listed_dimmed_with_its_reason_and_can_be_left() {
         &[
             Choice::labelled("good", "GOOD"),
             Choice::labelled("bad", "BAD").unusable("no lap loop"),
+            Choice::labelled("long", "LONG").unusable("win a medal first ".repeat(6)),
         ],
     );
     let drawn = |menu: &Menu| list(menu, &no_bindings, None);
@@ -343,6 +344,25 @@ fn an_unusable_option_is_listed_dimmed_with_its_reason_and_can_be_left() {
     let events = press(&mut menu, &[Button::Right]);
     assert_eq!(events.len(), 1, "the row steps onto the unusable option");
     let on_bad = drawn(&menu);
+    assert!(
+        on_bad.iter().any(|d| matches!(
+            d,
+            Draw::Text { text, wrap_width: Some(_), .. } if text.starts_with("! ")
+        )),
+        "a long reason breaks rather than running off the screen"
+    );
+    let note_y = |draws: &[Draw]| {
+        draws.iter().find_map(|d| match d {
+            Draw::Text { text, y, .. } if text.starts_with("! ") => Some(*y),
+            _ => None,
+        })
+    };
+    let mut further = menu.clone();
+    press(&mut further, &[Button::Right]);
+    assert!(
+        note_y(&drawn(&further)) < note_y(&on_bad),
+        "a note of two lines starts higher, clear of the footer"
+    );
     assert!(note(&on_bad), "its reason shows under the rows");
     assert_eq!(value_color(&on_bad, "BAD"), Some(DIMMED));
     assert!(
