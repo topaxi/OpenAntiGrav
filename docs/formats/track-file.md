@@ -613,9 +613,13 @@ so a file gets nothing of them (drawn as nothing, as above).
 
 ## Open
 
-- With the autopilot on a track file, HD, Pure and Pulse's PS2 disc respawn the craft once at tick 44,
-  Pulse's PSP discs do not (a time trial shows it too, so not Zone-specific; Omega and 2048 also show one
-  respawn within 7,000 ticks, their tick not measured). Not investigated.
+- **A grid on a bend can stand beside the road on Pulse's PS2 disc and Pure.** On the example
+  `practice-octagon` one craft (two in a full field) starts 52 units from the road's middle with no
+  ground under it, falls, and the distance rule puts it back before `GO`; the log names it
+  (`put back: craft 0, distance`, at `debug`). Pulse's PSP disc walks its grid along the curve
+  (`oag_gameplay::grid_walk`) and HD stands on the road there too. A track with a straight road behind
+  its line has no such place. The offset is not traced. Omega and 2048 showed one put-back within
+  7,000 ticks, not looked at.
 - Authoring: [the Blender add-on](../tools/blender.md) writes this form (2026-10-12). Blender 5.2.2's own
   glTF importer cannot open the file (it raises on the pad `_OAG_TO_WORLD` `MAT4`); the add-on has its
   own importer. Banking and per-point width are not authored yet.
