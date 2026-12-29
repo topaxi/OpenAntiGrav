@@ -389,6 +389,7 @@ fn main() -> Result<()> {
             &mut Vec::new(),
         )
         .map_err(|e| anyhow!("the disc's front end in {language}: {e}"))?;
+        let hulls = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
         // Pulse's RACE CAMPAIGN screens read on the console what they read here.
         if title.name == oag_pulse::TITLE.name {
             n3ds_drive::campaign::Campaign::open(
@@ -407,7 +408,6 @@ fn main() -> Result<()> {
         }
         if title.name == oag_pulse::TITLE.name || title.campaign.list_entry.is_some() {
             // And the Team Selection a cell or an event opens, with each team's screen and hull.
-            let hulls = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
             // The hulls `Team Selection` may show: each team's ordinary one and the VARIANT
             // row's others.
             let stems: Vec<Option<&str>> = std::iter::once(None)
@@ -457,7 +457,6 @@ fn main() -> Result<()> {
             }
         }
         if title.name == oag_pulse::TITLE.name {
-            let hulls = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
             let mut archives = oag_assets::Archives::open(image, title)?;
             // And `Track Creation`, with every circuit's stills, outline and length.
             let (locks, _) = n3ds_drive::locks::Locks::read(image, title);
