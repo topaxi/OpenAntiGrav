@@ -285,16 +285,22 @@ fn draw_list_rows(
             list.x - 18.0 * sx,
             list.y + shown as f32 * list.pitch + skin.message_gap(),
         ];
-        out.push(message_note(skin, at, row_scale, &message, measure));
+        out.push(message_note(menu, skin, at, row_scale, &message, measure));
     }
 
     out
 }
 
-/// The noted row's message under the rows, at `at`. One too long for the line breaks at the
-/// value column's edge and starts that much higher, so its last line ends where a single one
-/// would and clears the frame's footer.
+/// How much too long a note may be and still be shrunk to one line. **Chosen, not measured.**
+const NOTE_SHRINK: f32 = 1.15;
+
+/// The noted row's message under the rows, at `at`. One a little too long for the line is
+/// shrunk to it. A longer one breaks at the value column's edge and starts that much higher, so
+/// its last line ends where a single one would and clears the frame's footer. On a page with
+/// detail lines ([`Menu::set_lines_below`]) the next of them stands right under it: any length
+/// is shrunk there.
 fn message_note(
+    menu: &Menu,
     skin: &Skin,
     at: [f32; 2],
     row_scale: f32,
@@ -305,16 +311,23 @@ fn message_note(
     let text = format!("! {message}");
     let scale = row_scale * skin.message_scale();
     let width = skin.value_right() - x;
-    let broken = (measure(&text) * scale / width).ceil().max(1.0) - 1.0;
+    // Short of the full width: a face drawn on whole pixels runs up to 7 % wider than `measure`.
+    let over = measure(&text) * scale / (width * 0.92);
+    let one_line = over <= NOTE_SHRINK || menu.lines_below() > 0;
+    let raised = if one_line { 0.0 } else { over.ceil() - 1.0 };
     Draw::Text {
         x,
-        y: y - broken * skin.message_line() * row_scale,
-        scale,
+        y: y - raised * skin.message_line() * row_scale,
+        scale: if one_line {
+            scale / over.max(1.0)
+        } else {
+            scale
+        },
         color: WARNING,
         border: None,
         align: Align::Left,
         text,
-        wrap_width: Some(width),
+        wrap_width: (!one_line).then_some(width),
     }
 }
 
@@ -651,7 +664,7 @@ fn draw_text_rows(
     // a scrolled page puts it under the window rather than off the bottom.
     if let Some(message) = noted {
         let at = [margin_x - 18.0, column(menu, skin, frame).below(skin)];
-        out.push(message_note(skin, at, row_scale, &message, measure));
+        out.push(message_note(menu, skin, at, row_scale, &message, measure));
     }
 
     out
