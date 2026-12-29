@@ -12,7 +12,6 @@ use oag_ui_screens::endrace::{Loyalty, Rewards};
 
 use crate::field::{Choice, Field};
 
-/// One race's part in the records file.
 /// A campaign cell, the rung it is raced at and its campaign's name in the records.
 pub(crate) type RacedCell = (
     oag_tables::race_campaign::Cell,
@@ -36,6 +35,7 @@ pub(crate) fn cell_run<'a>(
     })
 }
 
+/// One race's part in the records file.
 pub(crate) struct Filing {
     key: Key,
     mode: oag_race::Mode,

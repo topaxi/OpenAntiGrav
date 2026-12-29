@@ -252,8 +252,15 @@ impl Screens {
         let Some(team) = &mut self.team else {
             return self.upload(host, screen, pages);
         };
+        let Some(archives) = &mut team.archives else {
+            return Vec::new();
+        };
+        if team.for_cell.page().wants_load() {
+            let page = team.for_cell.page_mut();
+            return load_stills(page, archives, &host.shell.strings, screen, pages);
+        }
         let page = team.for_cell.page();
-        let (Some(selected), Some(archives)) = (page.selected(), &mut team.archives) else {
+        let Some(selected) = page.selected() else {
             return Vec::new();
         };
         let space = host.shell.skin.space();
@@ -328,4 +335,26 @@ impl Screens {
         }
         Some(list)
     }
+}
+
+/// Reads the stills of the team `page`'s cursor rests on into `pages`' textures, the GPU
+/// waited for first: it may still read the last team's.
+pub(crate) fn load_stills(
+    page: &mut TeamSelect,
+    archives: &mut oag_assets::Archives,
+    strings: &oag_ui::language::StringTable,
+    screen: &mut gpu::Gpu,
+    pages: &mut Option<Pages>,
+) -> Vec<String> {
+    screen.settle();
+    let mut lines = page.load(archives, strings);
+    let cards: Vec<_> = (page.cards().iter())
+        .map(|(_, card)| (card.placed.y, &card.texture))
+        .collect();
+    if let Some(pages) = pages
+        && !pages.set_cards(&cards)
+    {
+        lines.push("out of memory for the team's stills".into());
+    }
+    lines
 }

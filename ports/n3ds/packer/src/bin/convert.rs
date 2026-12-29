@@ -440,7 +440,7 @@ fn main() -> Result<()> {
                 .collect();
             for mode in hulls.into_iter().filter(|mode| lists.modes.contains(mode)) {
                 {
-                    let (page, _) = n3ds_drive::team_select::TeamSelect::open(
+                    let (mut page, _) = n3ds_drive::team_select::TeamSelect::open(
                         &n3ds_drive::team_select::Opening {
                             livery: "",
                             hulls_of: &|_| Vec::new(),
@@ -456,6 +456,10 @@ fn main() -> Result<()> {
                         },
                     )
                     .map_err(|e| anyhow!("the disc's Team Selection in {language}: {e}"))?;
+                    // A team's still and stat bars, where its screen authors them.
+                    for line in page.load_every(&mut archives, &worded.strings) {
+                        println!("{line}");
+                    }
                     for team in &lists.teams {
                         let paints = skins
                             .iter()
@@ -664,11 +668,7 @@ fn main() -> Result<()> {
         for mode in hulled.into_iter().filter(|mode| lists.modes.contains(mode)) {
             let zone = mode == oag_race::Mode::Zone;
             // Zone's craft is the mode's, on whatever circuit.
-            let circuits = circuit_hulls
-                .iter()
-                .copied()
-                .filter(|_| !zone)
-                .map(Some);
+            let circuits = circuit_hulls.iter().copied().filter(|_| !zone).map(Some);
             // And the VARIANT row's other hulls, where the team ships them.
             let ordinary = title.race.ships_for(&team).hull;
             let variants = title
