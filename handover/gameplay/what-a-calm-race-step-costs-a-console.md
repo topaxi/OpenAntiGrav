@@ -22,7 +22,7 @@ What is left, in microseconds of one step and one picture on 07 by the model:
 | Part | Cost | Idea, same bits and pictures |
 | --- | ---: | --- |
 | HUD (`oag_hud::draw::list` and the painter) | 2,150 | the list is built again each picture and finds its widgets by name; look the names up once at load. The painter copies every corner into the list each picture though most stay |
-| Flat shadows (`hull_corners`, `floor_above_in`) | 900 | not read |
+| Flat shadows (`HullShape`, `floor_above_in`) | 900 before each point was laid once | the rays onto the road are what is left |
 | `CageTrack::locate`, eight craft | 320 | start from the last tick's run |
 | `f64` in `sincosf`, `exp2f` (`__muldf3`) | 250 | software on a PSP; the engine pitch's is sound and may be `f32`, the simulation's may not change |
 
