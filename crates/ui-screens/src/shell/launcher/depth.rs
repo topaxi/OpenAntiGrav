@@ -4,6 +4,7 @@
 
 use std::ops::Range;
 
+use oag_core::math;
 use oag_ui::frontend::Draw;
 
 /// The crossed disparity of a part at depth 1, as a share of the visible width, at `3D DEPTH`
@@ -73,13 +74,14 @@ fn shift_ends(draw: &mut Draw, left: f32, right: f32) {
             rect[2] += right - left;
         }
         Draw::RotatedSprite { rect, rotation, .. } => {
-            let along = [rotation.cos() * rect[2], rotation.sin() * rect[2]];
-            let run = along[0] + right - left;
-            let length = run.hypot(along[1]);
+            let (sin, cos) = math::sin_cos(*rotation);
+            let rise = sin * rect[2];
+            let run = cos * rect[2] + right - left;
+            let length = (run * run + rise * rise).sqrt();
             // Its middle moves by the mean of its ends.
             rect[0] += f32::midpoint(left, right) + (rect[2] - length) / 2.0;
             rect[2] = length;
-            *rotation = along[1].atan2(run);
+            *rotation = math::atan2(rise, run);
         }
         other => other.shift_x(f32::midpoint(left, right)),
     }
