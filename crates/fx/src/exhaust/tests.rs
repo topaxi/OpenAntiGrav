@@ -700,7 +700,7 @@ fn the_lit_age_is_where_the_drawn_fade_reaches_the_floor() {
     let exhaust = a_full_ribbon();
     let lit = exhaust.trail_lit_age();
     assert!(lit > 4.9 && lit < 5.0, "{lit}");
-    let fade = trail_fade_at(exhaust.shape_age(lit));
+    let fade = trail_fade_at(lit * exhaust.shape_scale());
     assert!((fade - TRAIL_HIT_MIN_BRIGHTNESS).abs() < 1e-4, "{fade}");
 }
 
@@ -722,7 +722,7 @@ fn the_lit_age_scales_with_a_longer_ring() {
         "{share}"
     );
     assert!(lit > 25.0, "{lit}");
-    let fade = trail_fade_at(exhaust.shape_age(lit));
+    let fade = trail_fade_at(lit * exhaust.shape_scale());
     assert!((fade - TRAIL_HIT_MIN_BRIGHTNESS).abs() < 1e-4, "{fade}");
     // One unit a sample: a point at the lit age is on the line, one past it is held at the end.
     let (on, _) = exhaust

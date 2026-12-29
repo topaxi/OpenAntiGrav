@@ -292,23 +292,15 @@ pub fn livery_variant(suffix: &str, livery: Option<&str>) -> String {
 /// the file list without printing the `Unlock` loyalty numbers themselves,
 /// which are shipped tuning data.
 ///
-/// **A third declared model, `PI_TeamModel name="Zone"` (`Values
-/// location="zone01"`), is deliberately not one of [`RaceDefaults::hull_variants`]'s
-/// entries.** `Data\Ships\<Team>\zone01.vex` really does exist for all eight
-/// teams, but it is not what a Zone race loads: that is `Zone.vex`, reached
-/// through a recovered selector
-/// (`docs/ghidra/functions/psp-pulse-usa/zone-mode.md`), and the two files
-/// are not identical. What `zone01.vex` is for is not established, so
-/// offering it here would be authoring a stand-in for something the disc
-/// already specifies differently - the rule `CLAUDE.md`'s "never invent what
-/// the assets already author" section states outright. Left as an open
-/// question on the handover thread instead.
+/// **A third declared model, `PI_TeamModel name="Zone"` (`location="zone01"`)**, is offered the
+/// same way: the original lists it on Team Selection with the other two
+/// (`docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`, "The hulls on the livery row"). It
+/// is not what a Zone race loads, which is `Zone.vex`, reached through a recovered selector
+/// (`docs/ghidra/functions/psp-pulse-usa/zone-mode.md`).
 ///
-/// **There is no save or progression system in this project**, so `Unlock`'s
-/// `loyalty` thresholds cannot be modelled - the same gap
-/// [`TeamVariant`]/[`GuestRoster`] already leave for HD's and 2048's own
-/// reskins. Every variant is offered unconditionally, chosen rather than
-/// measured.
+/// Whether a team offers a hull is its own definition's: a team whose rows name no
+/// `PI_TeamModel` for a stem does not (PS2 Pulse authors no Concept), and one that does is opened
+/// by that row's `<Unlock>` loyalty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HullVariant {
     /// The file stem inside the team's own directory, always spelled out -

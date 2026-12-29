@@ -1,6 +1,10 @@
 //! How a score Eliminator's opponents spend their weapons, so a race reaches its target at about
 //! the original's length (`docs/gameplay/race-modes.md`, "The pace of a score Eliminator").
 //!
+//! **The terms are ours, for this project's driver.** Opponents fighting on the original's fire
+//! law ([`crate::FireLaw::Original`]) spend by that law alone ([`RaceSim::spending_pace`]), in
+//! every score Eliminator that has an original.
+//!
 //! **Chosen, not measured.** The original's Novice race on Vineta K took ten laps to reach 200
 //! (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-score.md`); the terms below hold ours near it.
 //! Opponent behaviour is a design axis: these are tuned for a race, not read off the original.
@@ -41,6 +45,8 @@ pub struct ScorePace {
     pub trigger_share: f32,
     /// Ticks a Mine, Bomb or Cannon is held before it is spent on the Shield, or `None`.
     pub stale_ticks: Option<u32>,
+    /// [`ScorePaceTerms::binds_original_law`].
+    pub binds_original_law: bool,
 }
 
 impl ScorePace {
@@ -55,6 +61,7 @@ impl ScorePace {
             hold_ticks: hold_seconds * 60,
             trigger_share: terms.trigger_share,
             stale_ticks: terms.stale_seconds.map(|seconds| seconds * 60),
+            binds_original_law: terms.binds_original_law,
         }
     }
 
@@ -91,6 +98,18 @@ impl ScorePace {
             ),
             ..tempered
         }
+    }
+}
+
+impl crate::RaceSim {
+    /// The terms this race's opponents spend weapons on now: `None` outside a score Eliminator,
+    /// and for opponents on [`crate::FireLaw::Original`] wherever the terms do not bind it.
+    ///
+    /// Read at the tick, not at load: the driver is chosen after the race is built, and the law
+    /// follows the driver.
+    pub(crate) fn spending_pace(&self) -> Option<ScorePace> {
+        self.score_pace
+            .filter(|pace| pace.binds_original_law || self.fire_law() == crate::FireLaw::Ours)
     }
 }
 

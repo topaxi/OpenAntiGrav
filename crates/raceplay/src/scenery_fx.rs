@@ -65,8 +65,13 @@ pub struct Plan {
     pub sun_flare: Option<Box<oag_fx::sun_flare::Setup>>,
     /// The screen in a track file's scenery that shows the race ([`crate::big_screen`]).
     pub big_screen: Option<Box<crate::big_screen::Setup>>,
+    /// The light on a track file's side roads ([`crate::branch_light`]).
+    #[cfg(feature = "view")]
+    pub branch_light: crate::branch_light::BranchLight,
     /// The effects a track file places.
     pub bursts: bursts::Setup,
+    /// The circuit's waterfalls, taken out of the track model under `enhanced` water.
+    pub falls: Option<Box<oag_mesh::mesh::vex_falls::Falls>>,
     /// The PSP bloom's composite lands before the HUD, on a title whose
     /// `Looks::bloom_under_hud` applies.
     pub bloom_under_hud: bool,
@@ -99,7 +104,10 @@ pub struct SceneryFx {
     weather: Weather,
     lens_flare: Option<Box<oag_fx::lens_flare::Setup>>,
     sun_flare: Option<Box<oag_fx::sun_flare::Setup>>,
+    pub(crate) falls: Option<Box<oag_mesh::mesh::vex_falls::Falls>>,
     big_screen: Option<Box<crate::big_screen::Setup>>,
+    #[cfg(feature = "view")]
+    branch_light: crate::branch_light::BranchLight,
     bloom_under_hud: bool,
     sun: Option<[f32; 3]>,
     sun_turn: Option<crate::foreign::art::motion::SunTurn>,
@@ -128,7 +136,10 @@ impl SceneryFx {
             lens_flare,
             sun_flare,
             big_screen,
+            #[cfg(feature = "view")]
+            branch_light,
             bursts,
+            falls,
             bloom_under_hud,
             sun,
             sun_turn,
@@ -138,7 +149,10 @@ impl SceneryFx {
         Self {
             lens_flare,
             sun_flare,
+            falls,
             big_screen,
+            #[cfg(feature = "view")]
+            branch_light,
             bloom_under_hud,
             sun,
             sun_turn,
@@ -187,6 +201,13 @@ impl SceneryFx {
         self.bursts.light(seconds)
     }
 
+    /// The light scale of the side road a craft at `at` is on, on a track file that forks.
+    #[cfg(feature = "view")]
+    #[must_use]
+    pub fn branch_light(&self, at: Vec3) -> Option<[u8; 4]> {
+        self.branch_light.at(at)
+    }
+
     /// The circuit's sun flare, when its title draws one and the circuit authors it.
     #[must_use]
     pub fn lens_flare(&self) -> Option<&oag_fx::lens_flare::Setup> {
@@ -197,6 +218,12 @@ impl SceneryFx {
     #[must_use]
     pub fn sun_flare(&self) -> Option<&oag_fx::sun_flare::Setup> {
         self.sun_flare.as_deref()
+    }
+
+    /// The circuit's waterfalls, where `enhanced` water took them out of the track model.
+    #[must_use]
+    pub fn falls(&self) -> Option<&oag_mesh::mesh::vex_falls::Falls> {
+        self.falls.as_deref()
     }
 
     /// The scenery's screen, where a track file marks one.

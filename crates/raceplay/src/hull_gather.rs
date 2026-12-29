@@ -220,14 +220,16 @@ fn project(
             continue;
         };
         let first = vertices.len();
-        race.core.sim.cast_hull(
+        let cast = oag_mesh::craft_shadow::Cast {
             hull,
-            model(placement.silhouette),
+            model: model(placement.silhouette),
             axis,
-            placement,
-            vertices,
-            scratch,
-        );
+            contact: placement.contact,
+            normal: placement.normal,
+            strength: placement.strength,
+        };
+        race.core.sim.cast_hull(&cast, scratch);
+        scratch.shape.append_to(cast.darkness(), vertices);
         slots.push((placement.silhouette, first..vertices.len()));
     }
 }

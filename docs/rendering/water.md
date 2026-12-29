@@ -1901,8 +1901,9 @@ original`, `enhanced` against `original` water. The circuit is Moa Therma (Pulse
 | Pure, `enhanced` | 0.55 to 0.57 ms | 0.16 ms | 0.46 to 0.47 ms | |
 
 About +0.17 ms a frame on Pulse and +0.07 ms on Pure, most of it CPU: the pass records the
-circuit a second time, and runs whenever the eye is above the water, whether the water is in view
-or not. The difference includes the `enhanced` water shader, not the pass alone. The load average
+circuit a second time. These figures were taken before the pass was limited to views that show
+water ("The mirror is drawn only where water shows"), so they are what a frame with water in view
+costs. The difference includes the `enhanced` water shader, not the pass alone. The load average
 was 4 to 12 over one minute during the runs (15 to 32 over fifteen: other builds ran beforehand),
 so the absolute figures are not an idle machine's; the two arms are within one run of each other.
 Not measured: split screen, the Steam Deck, a phone, 4K.
@@ -1922,6 +1923,130 @@ case "$*" in
 esac
 exec "$PWD/target/release/oag-game" "$@" --track "$track" --reflection-resolution original
 ```
+
+### The mirror is drawn only where water shows
+
+2026-12-29, lane `water-mirror`. **This project's own optimisation** of the mirror above (and of
+a track file's own water); the picture does not change. A view draws the pass only if a pixel of
+water can show in it (`mesh::vex_water::in_view`):
+
+1. A water draw passes the main view's own test: visibility sections, chunks and the draw's
+   sphere against the frustum (`oag_mesh::pvs::visible`).
+2. One of the draw's boxes also reaches the view. The boxes hold the water triangles, grouped on a
+   128 unit grid at load, and are tested against a frustum 1 % wider than the view's, so a jittered
+   frame's edge samples are covered. A draw that moves after load (animated node, the Quake's lift)
+   has no box, so only step 1 judges it.
+
+There is no distance or occlusion test. Each view decides for itself: split screen seats, both
+eyes of a 3D race (each eye records its own mirror before its own scene), a mod's portal view and
+a track file's big screen. A skipped view neither draws nor clears the target: it keeps its last picture,
+which nothing in that view samples.
+
+**HD's two targets are unchanged**: the sea's mirror and Vineta K's glass are drawn every view
+(`Mirror::surface` is `None` for the first, and the second has no mirror). Lineage: HD, 2048 and
+Omega, **checked, differs**: the test is on `enhanced` water's `ENHANCED_KIND` entries, which
+their `.rcsmodel` circuits do not carry.
+
+**How often it skips** (autopilot single race, seed 1, 1280x720, the whole race, share of
+frames). Below the water plane the pass only ever cleared the target, so the two columns differ
+where a camera goes under it: the first is the frames in which the circuit is no longer drawn a
+second time, the second the frames with no pass at all.
+
+| Circuit | Circuit no longer drawn | No pass at all |
+| --- | ---: | ---: |
+| Pulse `16_Track` | 81 % | 83 % |
+| Reservoir (track file; share of view renders, 11562 in 10087 frames) | 69 % | 69 % |
+| Pure Blue Ridge | 58 % | 84 % |
+| Pulse Fort Gale (`14_Track`) | 52 % | 52 % |
+| Pure Vineta K | 19 % | 19 % |
+| Pulse `06_Track` | 15 % | 15 % |
+| Pulse Moa Therma | 0 % | 0 % |
+
+**GPU time** (mean of the `glass` pass in microseconds, whole race, release, RX 7800 XT, load
+average 23 to 33, so read the pass counts before the times). "One pass" is the mean over the
+frames that drew it after the change; "per frame" spreads it over every frame.
+
+| Circuit | One pass | Per frame before | Per frame after | Passes before to after |
+| --- | ---: | ---: | ---: | --- |
+| `16_Track` | 386 | 349 | 66 | 6922 to 1187 |
+| Blue Ridge | 146 | 120 | 23 | 7195 to 1168 |
+| Reservoir | 188 | 164 | 68 | 10027 to 3645 |
+| Fort Gale | 140 | 148 | 67 | 7601 to 3634 |
+| `06_Track` | 235 | 229 | 200 | 5994 to 5100 |
+| Vineta K | 44 | 57 | 36 | 6139 to 5000 |
+| Moa Therma | 157 | 156 | 157 | 7189 to 7189 |
+
+Vineta K's passes include the clear-only ones of a camera under the water. The scene pass's GPU
+time is unchanged. The CPU time of recording the second circuit was not measured apart from load.
+
+**Pixels** (2026-12-29): 94 captures (106 images, the 3D race writing each eye too) across Fort
+Gale, Moa Therma, Blue Ridge, Reservoir, `16_Track`, a split and a 3D race, before and after,
+0 differing pixels in each. As a control, a build that always skips the mirror changes 2 of 16
+Fort Gale captures, 9 of 16 Moa Therma, 3 of 16 Reservoir and 6 of 10 Blue Ridge captures taken
+with water in view, so the mirror is visible in the set.
+
+**Two views that disagree** (2026-12-29). A whole race was logged per view to find frames where
+one view draws the mirror and the other does not, and those were captured before and after:
+
+- **Split screen** (Fort Gale): the seats disagree in 633 of 7518 frames. 17 captures, 0
+  differing pixels; an always-skip build changes 5 of them, so the drawing seat really shows water.
+- **3D** (`16_Track`, Blue Ridge, `06_Track`, Vineta K, Reservoir): the eyes disagree in 21, 6, 2
+  and 261 frames of the first four; Reservoir has 6 such two-view frames (its frames with a third
+  view are not counted, since which view is which was not logged). Fort Gale never does. 0
+  differing pixels in either eye. The 3D captures can see a missing mirror: 11 Moa Therma and Fort
+  Gale poses that differ against an always-skip build in mono differ in 3D too. That build changes
+  none of the poses where the eyes disagree, so there the difference in the decision is at the
+  margin, with no water pixel in the drawing eye. No pose was found where the eyes decide
+  differently and one of them visibly shows water.
+
+### Enhanced: the waterfalls
+
+2026-12-28, lane `enhanced-falls`. **This project's own look, chosen, not measured**: under
+WATER `enhanced` the waterfalls of Pulse's Fort Gale (`14_Track`) and Pure's Blue Ridge
+(`07_Blue_Ridge`) are drawn by their own pass (`mesh::vex_falls`, `fx_render::falls`,
+`falls.wesl`). `original` and `off` are unchanged. The geometry, texture coordinates, vertex
+colour, alpha and scroll rate are the disc's; the listed textures are
+`oag_title::water::Circuit::falls`, so the generic crates name no title.
+
+| Circuit | Textures | What is drawn |
+| --- | --- | --- |
+| Fort Gale | `NWaterfall1`, `NWaterfall2` | the authored columns, shaded as falling water, with foam and mist on the sea |
+| Blue Ridge wall | `Waterfall_Ani`, `Waterfall_Ani_Noalpha` | a fine mesh over the authored sheet that moves, breaks round the rocks, throws drops and mist |
+| Blue Ridge pipes | the same | each ribbon replaced by a round jet along the same line, with drops and a splash |
+
+- **Under SCENERY SORT `depth` the circuit's draws the pass lies over lay no depth.** The sort's
+  depth pass would otherwise write the authored sheet's solid texels and cover the live sheet
+  wherever that sheet moves behind it. Pinned by
+  `depth_leaves_the_live_waterfall_over_its_authored_sheet`
+  (`crates/game/tests/scenery_sort_ground_truth.rs`); at the wall and pipes of Blue Ridge and at
+  Fort Gale's columns the two sorts give matching pictures.
+- **A draw the pass cannot rebuild stays the circuit's.** Non-finite positions, an index out of
+  range, an empty draw or a ribbon with fewer than two rows are refused.
+- **Fort Gale's Zone tracks bind neither texture**, so they are unchanged; its reversed track
+  binds both and is drawn. Every other circuit is unchanged, including those with textures of
+  the same name (Moa Therma's later variants, Staten Park in Pure's Gamma Pack): no list names
+  them, so they are open.
+- **The motion is from the race clock alone**, in the vertex and fragment shaders: nothing
+  enters the simulation, and two views of one tick agree.
+- **Cost** (RX 7800 XT, 1920x1080, race pass median of 300 runs, three alternating runs,
+  against main with WATER `enhanced`): Blue Ridge's wall 181 to 426 us, its pipes 175 to 231 us.
+  `original` is 175 us on both builds.
+- **Where the close view's time goes** (RX 7800 XT under load, so read the differences): of
+  about 250 us over `original`, the live falls are all of it; their drops and puffs take about
+  75, the sheet's pixels about 110, vertex work and raster about 40. Texture reads are a small
+  part (constant reads in the sheet save 15). Reads are skipped where the result is under one
+  part in a thousand (about 13 us, mean difference 0 of 255, largest 1). Cheaper than that
+  needs a visible change: fewer puffs, half-size falls or no live sheet.
+- **The falls' own four pipelines** are compiled at race load, 42 to 49 ms with a cold cache
+  on that desktop.
+- **On a phone** (Galaxy S21, 2320x1080, camera held on the close view, medians of the race's
+  frame log): WATER `enhanced` 71 fps, 14.0 ms a frame, 8.25 ms GPU (three runs); `original`
+  98 fps, 10.2 ms, 6.22 ms GPU (two runs; a third read 86 fps and 7.28 ms, cause unknown).
+  This compares all of `enhanced` water with `original`, not the falls alone. Over a normal
+  lap on the S21 and a Galaxy S24 the falls are barely on screen, and the lap showed no
+  measurable difference.
+- **Other titles:** checked, differs. 2048, Omega and HD draw their falls from their own
+  materials ("Lineage, per finding"), and `Title::water` lists no falls there.
 
 ## Lineage, per finding
 

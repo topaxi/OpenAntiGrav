@@ -230,6 +230,8 @@ pub const VIEW: bool = cfg!(feature = "view");
 mod ammo_gauge;
 #[cfg(feature = "view")]
 pub mod big_screen;
+#[cfg(feature = "view")]
+pub mod branch_light;
 #[cfg(feature = "camera")]
 mod cockpit_hit;
 #[cfg(feature = "camera")]
@@ -238,6 +240,7 @@ pub use cockpit_hit::load_noise as load_cockpit_hit_noise;
 pub use load::load_flight;
 #[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 pub use load::load_panel as load_track_panel;
+pub use load::mode_forces_skin;
 #[cfg(feature = "view")]
 mod contact_fx;
 #[cfg(feature = "fx")]
@@ -584,7 +587,9 @@ pub use scene::behind_glass::BehindGlassModels;
 #[cfg(feature = "view")]
 pub use scene::early::{Armed as EarlyArmed, EarlyPipelines, SceneTarget, arm as arm_early};
 #[cfg(feature = "view")]
-pub use scene::{CallerPass, Closing, Encoding, Gpu, Placement, ViewSettings, WindowEffects};
+pub use scene::{
+    Build, CallerPass, Closing, Encoding, Gpu, Placement, ViewSettings, WindowEffects,
+};
 #[cfg(feature = "view")]
 pub use scene::{Scene, SceneBuild};
 pub use sim::RaceSim;

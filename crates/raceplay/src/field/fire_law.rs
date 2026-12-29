@@ -286,10 +286,10 @@ impl RaceSim {
     }
 
     /// Whether the original's law decides a Mine, a Bomb and a Cannon as well:
-    /// [`FireLaw::Original`], outside a score Eliminator, whose opponents spend those three
-    /// on terms of its own (`crate::score_pace`).
+    /// [`FireLaw::Original`], unless the race's score terms bind it too
+    /// (`Self::spending_pace`, `crate::score_pace`).
     pub(crate) fn original_law_spends_all(&self) -> bool {
-        self.fire_law() == FireLaw::Original && self.score_pace.is_none()
+        self.fire_law() == FireLaw::Original && self.spending_pace().is_none()
     }
 
     /// Whether opponent `slot`'s Cannon trigger is held under the original's law, `None`

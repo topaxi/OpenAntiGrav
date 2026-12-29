@@ -121,6 +121,8 @@ pub(super) struct EffectsDrawn {
     pub(super) clouds: Option<oag_fx_render::cloud::Drawn>,
     pub(super) weapon_quads: oag_fx_render::weapon_quads::Drawn,
     pub(super) mist: Option<oag_fx_render::mist::Drawn>,
+    /// Drawn among the circuit's blended list, not with the effects after it.
+    pub(super) falls: Option<oag_fx_render::falls::Drawn>,
     pub(super) mod_shaders: Option<oag_fx_render::mod_shader::Drawn>,
 }
 

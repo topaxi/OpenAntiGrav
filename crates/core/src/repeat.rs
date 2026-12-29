@@ -1,14 +1,13 @@
 //! What a pad does for a front end that steps on a direction's press: the left
 //! stick as a d-pad, and a held direction that fires again.
 //!
-//! Every screen reads a direction as a press edge on the keyboard slot's
-//! [`oag_gameplay::input::Input`] (`take`, `is_pressed`), so the one place that
-//! makes a hold step is here, before any screen looks. [`crate::Controls`] runs
-//! a [`MenuNav`] each tick while a menu has the input
-//! ([`crate::Controls::set_menu_nav`]) and never in a race, where the stick
-//! steers and a direction is a held button. A screen that reads each device
-//! apart (a split-screen Ship Select, LAN and online) gets the same from a
-//! [`DeviceNav`], on [`crate::Controls::device_presses`].
+//! Every screen reads a direction as a press edge on an [`Input`] (`take`,
+//! `is_pressed`), so the one place that makes a hold step is here, before any
+//! screen looks. The desktop's `oag_input::Controls` and each console port run a
+//! [`MenuNav`] a tick while a menu has the input, and never in a race, where the
+//! stick steers and a direction is a held button. A screen that reads each
+//! device apart (a split-screen Ship Select, LAN and online) gets the same from
+//! a [`DeviceNav`].
 //!
 //! - **The repeat** is Omega's: a held direction fires again after [`REPEAT_FIRST`]
 //!   and then every [`REPEAT_EVERY`] (`pad+0x10d0` and `+0x10d4`,
@@ -18,13 +17,16 @@
 //! - **The stick** presses the direction of its dominant axis once it is past
 //!   [`STICK_ENTER`] and lets go below [`STICK_LEAVE`], so a stick resting
 //!   between the two never flickers a press. Both are on the deadzoned,
-//!   rescaled axis (`pad::resolve`), so the raw deflection that presses is a
+//!   rescaled axis (`oag_input::pad::resolve`), so the raw deflection that presses is a
 //!   little larger. **Chosen, not measured.**
 //!
 //! A keyboard direction takes no part: the operating system already repeats a
 //! held key.
 
-use oag_gameplay::input::Button;
+#[cfg(target_os = "psp")]
+use alloc::vec::Vec;
+
+use crate::buttons::{Button, Input};
 
 /// Seconds a direction is held before it fires again.
 pub const REPEAT_FIRST: f32 = 0.4;
@@ -122,10 +124,18 @@ impl MenuNav {
         self.was_down = held;
         Step { held, fires }
     }
+
+    /// One tick of a console's menus: `input` takes `pad_held`, and a direction that fires again
+    /// as one more press. A console's stick is already in `pad_held` where it steps a menu.
+    pub fn feed(&mut self, dt: f32, pad_held: u32, input: &mut Input) {
+        let step = self.step(dt, pad_held, (0.0, 0.0));
+        input.begin_frame(pad_held);
+        input.press_again(step.fires);
+    }
 }
 
 /// A [`MenuNav`] per device, for the screens that read each device's presses
-/// ([`crate::Controls::device_presses`]) and not the merged snapshot.
+/// (`oag_input::Controls::device_presses`) and not the merged snapshot.
 #[derive(Debug, Clone)]
 pub struct DeviceNav<D> {
     devices: Vec<(D, MenuNav)>,
@@ -188,4 +198,25 @@ fn stick_direction(current: Option<usize>, (x, y): (f32, f32)) -> Option<usize> 
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    /// What a console's menu loop does: the press, then nothing for the delay, then steps.
+    #[test]
+    fn a_fed_direction_repeats_and_no_other_button_does() {
+        let dt = 1.0 / 60.0;
+        let (mut nav, mut input) = (MenuNav::default(), Input::default());
+        let mut pressed = |held: u32, button| {
+            (0..60)
+                .filter(|_| {
+                    nav.feed(dt, held, &mut input);
+                    input.is_pressed(button)
+                })
+                .count()
+        };
+        // 1, then from 0.4 s every 0.12 s for the rest of the second.
+        assert!((5..=7).contains(&pressed(Button::Down.bit(), Button::Down)));
+        assert_eq!(pressed(0, Button::Down), 0);
+        assert_eq!(pressed(Button::Cross.bit(), Button::Cross), 1);
+    }
+}

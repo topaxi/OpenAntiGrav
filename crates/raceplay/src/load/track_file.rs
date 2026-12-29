@@ -9,6 +9,11 @@ use crate::foreign::art::Extras;
 pub(super) fn finish(loaded: &mut Loaded, art: &mut Extras, hull_rig: bool) {
     let scenery = &mut loaded.view.scenery_fx;
     scenery.big_screen = art.big_screen.take().map(Box::new);
+    if let Some(course) = &loaded.setup.course
+        && loaded.setup.foreign.is_some()
+    {
+        scenery.branch_light = crate::branch_light::BranchLight::new(&loaded.setup.ai, course);
+    }
     if art.lens_flare.is_some() {
         scenery.lens_flare = art.lens_flare.take().map(Box::new);
     }

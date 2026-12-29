@@ -11,6 +11,7 @@ fn main() {
             "cockpit_hit",
             "distort",
             "exhaust",
+            "falls",
             "flash",
             "lens_flare",
             "sun_flare",

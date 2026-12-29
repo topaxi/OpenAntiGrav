@@ -795,6 +795,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
         vex_geometry,
         gantry_visibility::adverts_for(title, options.mode, fallback),
         gantry_visibility::gantry_card(title),
+        foreign_art.start_board.then_some(title.race.track),
         gantry_visibility::zone_shares_texture(title, options.mode, fallback),
         fallback.is_some(),
         options,
@@ -1424,6 +1425,16 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     };
     if own_surfaces {
         water::attach_reflection(&mut loaded, options, &track);
+    }
+    if vex_geometry {
+        loaded.view.scenery_fx.falls = water::falls(
+            &mut loaded.track_model,
+            options.water,
+            title,
+            &track,
+            loaded.visibility.as_mut(),
+            &mut loaded.report,
+        );
     }
     caustic::attach(
         &mut loaded,

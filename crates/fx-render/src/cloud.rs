@@ -50,12 +50,11 @@ impl Pipeline {
         sample_count: u32,
         look: &oag_title::clouds::CloudLook,
     ) -> Self {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("cloud"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/cloud.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pipeline::shader(
+            device,
+            "cloud",
+            include_str!(concat!(env!("OUT_DIR"), "/cloud.wgsl")),
+        );
 
         let mut constants = oag_mesh_render::mesh_render::linear_constants(format, store).to_vec();
         if look.linear_vertex_colour {

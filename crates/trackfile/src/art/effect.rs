@@ -7,9 +7,10 @@ use serde::{Deserialize, Serialize};
 use super::{Art, finite, unit};
 use crate::Error;
 
-/// The most bursts that may begin within any one second. More than three flashes in a second can
-/// hurt a player sensitive to them, and an effect may flare twice in one burst, so two bursts in
-/// a second could already pass that. A file that asks for more is refused.
+/// The most bursts that may begin within any one second, all of a file's effects counted
+/// together: two of them can stand in one view. More than three flashes in a second can hurt a
+/// player sensitive to them, and an effect may flare twice in one burst, so two bursts in a
+/// second could already pass that. A file that asks for more is refused.
 pub const MAX_STARTS_PER_SECOND: usize = 1;
 
 /// One placed effect.
@@ -65,8 +66,8 @@ pub struct Glow {
     pub outer: f32,
 }
 
-/// Every effect has a name, a place and a direction, its bursts are in order and stay under
-/// [`MAX_STARTS_PER_SECOND`] across the end of a round too, and its light has a reach.
+/// Every effect has a name, a place and a direction, its bursts are in order and its light has a
+/// reach. All bursts together stay under [`MAX_STARTS_PER_SECOND`].
 pub(super) fn validate(art: &Art) -> Result<(), Error> {
     for (index, effect) in art.effects.iter().enumerate() {
         let what = format!("art effect {index}");
@@ -99,11 +100,6 @@ pub(super) fn validate(art: &Art) -> Result<(), Error> {
             if bursts.at.is_empty() {
                 return refuse("has a round without a burst".into());
             }
-            if let Some(start) = crowded(bursts) {
-                return refuse(format!(
-                    "more than {MAX_STARTS_PER_SECOND} burst begins within a second from {start} s"
-                ));
-            }
         }
         if let Some(light) = &effect.light {
             finite(&what, "light", light.colour)?;
@@ -113,16 +109,48 @@ pub(super) fn validate(art: &Art) -> Result<(), Error> {
             }
         }
     }
-    Ok(())
+    calm(art)
 }
 
-/// The start of a second that holds too many bursts, the round repeated.
-fn crowded(bursts: &Bursts) -> Option<f32> {
-    let n = bursts.at.len();
+/// Refuses a file whose effects together begin more than [`MAX_STARTS_PER_SECOND`] bursts within
+/// a second. Rounds of different lengths drift against each other until two bursts meet, so all
+/// effects with bursts share one length.
+fn calm(art: &Art) -> Result<(), Error> {
+    let refuse = |why: String| {
+        Err(Error::Range {
+            what: "art effects".into(),
+            why,
+        })
+    };
+    let rounds = || art.effects.iter().filter_map(|e| e.bursts.as_ref());
+    let Some(every) = rounds().map(|b| b.every).next() else {
+        return Ok(());
+    };
+    if let Some(other) = rounds().map(|b| b.every).find(|&e| e != every) {
+        return refuse(format!(
+            "rounds of {every} s and {other} s: effects with bursts share one `every`, or their \
+             bursts would meet at some moment of the race"
+        ));
+    }
+    let mut starts: Vec<f32> = rounds().flat_map(|b| b.at.iter().map(|b| b[0])).collect();
+    starts.sort_by(f32::total_cmp);
+    match crowded(&starts, every) {
+        Some(start) => refuse(format!(
+            "more than {MAX_STARTS_PER_SECOND} burst begins within a second from {start} s, all \
+             effects of the file counted together"
+        )),
+        None => Ok(()),
+    }
+}
+
+/// The start of a second that holds too many of the sorted `starts`, the round of `every` seconds
+/// repeated.
+fn crowded(starts: &[f32], every: f32) -> Option<f32> {
+    let n = starts.len();
     (0..n).find_map(|first| {
         let later = first + MAX_STARTS_PER_SECOND;
-        let start = bursts.at[later % n][0] + bursts.every * (later / n) as f32;
-        (start - bursts.at[first][0] < 1.0).then_some(bursts.at[first][0])
+        let start = starts[later % n] + every * (later / n) as f32;
+        (start - starts[first] < 1.0).then_some(starts[first])
     })
 }
 
@@ -180,6 +208,23 @@ mod tests {
         assert!(validate(&art(4.0, &[[0.0, 0.1], [3.0, 0.1]])).is_ok());
         assert!(validate(&art(1.0, &[[0.0, 0.1]])).is_ok());
         assert!(validate(&art(0.3, &[[0.0, 0.1]])).is_err());
+    }
+
+    #[test]
+    fn the_bursts_of_all_effects_are_counted_together() {
+        let two = |every: f32, start: f32| {
+            let mut art = art(4.0, &[[0.5, 0.1]]);
+            art.effects
+                .extend(self::art(every, &[[start, 0.1]]).effects);
+            validate(&art)
+        };
+        assert!(two(4.0, 1.5).is_ok());
+        let why = two(4.0, 1.4).unwrap_err().to_string();
+        assert!(why.contains("all effects of the file"), "{why}");
+        // The second effect's burst ends a round, the first one's begins the next.
+        assert!(two(4.0, 3.6).is_err());
+        let why = two(4.5, 2.0).unwrap_err().to_string();
+        assert!(why.contains("share one `every`"), "{why}");
     }
 
     #[test]

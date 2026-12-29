@@ -29,6 +29,7 @@ pub(crate) fn opened(race: &mut Race, axis: LiveryAxis, variant: Option<&str>, f
 /// The player stepped to another team. Wipeout HD/Fury's screen keeps the model row across the
 /// step (`across`, `Picker::land_on`) and every other picker restarts the livery.
 pub(crate) fn stepped(
+    title: &oag_title::Title,
     race: &mut Race,
     axis: LiveryAxis,
     kept: Option<String>,
@@ -39,7 +40,10 @@ pub(crate) fn stepped(
         return;
     }
     match (axis, kept) {
-        (LiveryAxis::Skin, _) => race.skin = String::new(),
+        (LiveryAxis::Skin, _) => {
+            race.skin = String::new();
+            oag_raceplay::ship_select::livery_row::clear_hull(title, race);
+        }
         (LiveryAxis::Variant, Some(id)) if across => race.variant = id,
         (LiveryAxis::Variant, _) => race.variant = String::new(),
     }
@@ -88,7 +92,14 @@ mod tests {
             for across in [false, true] {
                 let mut race = saved();
                 opened(&mut race, axis, Some(""), true);
-                stepped(&mut race, axis, Some(String::new()), across, true);
+                stepped(
+                    oag_pulse::TITLE,
+                    &mut race,
+                    axis,
+                    Some(String::new()),
+                    across,
+                    true,
+                );
                 confirmed(&mut race, axis, true, false);
                 assert_eq!(race.variant, "_c1", "{axis:?} across {across}");
                 assert_eq!(race.skin, "Alternative", "{axis:?} across {across}");
@@ -111,6 +122,27 @@ mod tests {
         assert_eq!(race.skin, "");
     }
 
+    /// A team step on Pulse's skin row resets to `Classic`: the picked hull goes with the skin,
+    /// another title's model stays.
+    #[test]
+    fn a_team_step_takes_the_picked_hull_back_out() {
+        for (stored, after) in [("extra", ""), ("zone01", ""), ("_c1", "_c1")] {
+            let mut race = Race {
+                variant: stored.to_string(),
+                ..Race::default()
+            };
+            stepped(
+                oag_pulse::TITLE,
+                &mut race,
+                LiveryAxis::Skin,
+                None,
+                false,
+                false,
+            );
+            assert_eq!(race.variant, after, "{stored}");
+        }
+    }
+
     /// And the open row's own rules still hold where the player picks the livery.
     #[test]
     fn a_picked_row_writes_as_it_always_did() {
@@ -123,6 +155,7 @@ mod tests {
 
         let mut stepping = saved();
         stepped(
+            oag_hd::TITLE,
             &mut stepping,
             LiveryAxis::Variant,
             Some("_n1".to_string()),
@@ -131,6 +164,7 @@ mod tests {
         );
         assert_eq!(stepping.variant, "_n1", "HD keeps the model row");
         stepped(
+            oag_hd::TITLE,
             &mut stepping,
             LiveryAxis::Variant,
             Some("_n1".to_string()),
@@ -138,7 +172,14 @@ mod tests {
             false,
         );
         assert_eq!(stepping.variant, "", "every other picker restarts it");
-        stepped(&mut stepping, LiveryAxis::Skin, None, false, false);
+        stepped(
+            oag_pulse::TITLE,
+            &mut stepping,
+            LiveryAxis::Skin,
+            None,
+            false,
+            false,
+        );
         assert_eq!(stepping.skin, "");
 
         let mut confirming = Race::default();

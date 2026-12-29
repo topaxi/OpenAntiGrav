@@ -1,5 +1,5 @@
-use super::*;
-use crate::{Controls, pad};
+use crate::{Button, Controls, pad};
+use oag_core::repeat::{DeviceNav, MenuNav, REPEAT_EVERY, REPEAT_FIRST};
 use winit::keyboard::{Key, NamedKey};
 
 const DT: f32 = 1.0 / 60.0;

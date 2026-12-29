@@ -368,25 +368,31 @@ impl Occluder {
     #[must_use]
     pub fn silhouette(&self, direction: [f32; 3]) -> Vec<(u16, u16)> {
         let mut out = Vec::new();
-        self.each_silhouette_edge(direction, &mut Vec::new(), |from, to| out.push((from, to)));
+        let mut facing = Vec::new();
+        self.note_facing(direction, &mut facing);
+        self.each_silhouette_edge(&facing, |from, to| out.push((from, to)));
         out
     }
 
-    /// [`Self::silhouette`]'s edges handed to `edge` in order, without a list. Which faces face
-    /// `direction` is noted in `facing`, once for all the edges they share.
-    fn each_silhouette_edge(
-        &self,
-        direction: [f32; 3],
-        facing: &mut Vec<bool>,
-        mut edge: impl FnMut(u16, u16),
-    ) {
-        facing.clear();
-        facing.extend(self.faces.iter().map(|face| {
-            face.normal[0] * direction[0]
+    /// Notes in `facing` which faces face `direction`, and says whether that differs from what
+    /// it held.
+    fn note_facing(&self, direction: [f32; 3], facing: &mut Vec<bool>) -> bool {
+        let mut changed = facing.len() != self.faces.len();
+        facing.resize(self.faces.len(), false);
+        for (faces, face) in facing.iter_mut().zip(&self.faces) {
+            let now = face.normal[0] * direction[0]
                 + face.normal[1] * direction[1]
                 + face.normal[2] * direction[2]
-                > 0.0
-        }));
+                > 0.0;
+            changed |= *faces != now;
+            *faces = now;
+        }
+        changed
+    }
+
+    /// [`Self::silhouette`]'s edges handed to `edge` in order, without a list, for the faces
+    /// that `facing` says face the direction.
+    fn each_silhouette_edge(&self, facing: &[bool], mut edge: impl FnMut(u16, u16)) {
         for (face, faces_it) in self.faces.iter().zip(facing.iter()) {
             if !faces_it {
                 continue;
@@ -431,28 +437,22 @@ impl Occluder {
     /// outline in its own space.
     #[must_use]
     pub fn silhouette_loops(&self, direction: [f32; 3]) -> Vec<Loop> {
-        let mut out = Vec::new();
-        self.each_loop(
-            direction,
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &mut Vec::new(),
-            |ring, closed| {
-                out.push(Loop {
-                    vertices: ring.to_vec(),
-                    closed,
-                });
-            },
-        );
+        let (mut out, mut facing) = (Vec::new(), Vec::new());
+        self.note_facing(direction, &mut facing);
+        self.each_loop(&facing, &mut Vec::new(), &mut Vec::new(), |ring, closed| {
+            out.push(Loop {
+                vertices: ring.to_vec(),
+                closed,
+            });
+        });
         out
     }
 
     /// [`Self::silhouette_loops`]' rings handed to `each` in order as `(vertices, closed)`,
-    /// walked in `facing`, `edges` and `ring`, which are cleared first and kept by the caller.
+    /// walked in `edges` and `ring`, which are cleared first and kept by the caller.
     fn each_loop(
         &self,
-        direction: [f32; 3],
-        facing: &mut Vec<bool>,
+        facing: &[bool],
         edges: &mut Vec<(u16, u16, bool)>,
         ring: &mut Vec<u16>,
         mut each: impl FnMut(&[u16], bool),
@@ -461,7 +461,7 @@ impl Occluder {
         // silhouette, a list so a misbehaving hull gives short rings instead of
         // losing edges silently.
         edges.clear();
-        self.each_silhouette_edge(direction, facing, |from, to| edges.push((from, to, false)));
+        self.each_silhouette_edge(facing, |from, to| edges.push((from, to, false)));
         for start in 0..edges.len() {
             if edges[start].2 {
                 continue;
@@ -573,6 +573,14 @@ impl Occluder {
     /// rings are [`OutlineScratch::rings`] until the next call. What a per-tick caller uses,
     /// so a warm scratch outlines a hull without allocating.
     pub fn outline_into(&self, direction: [f32; 3], scratch: &mut OutlineScratch) {
+        scratch.forget();
+        self.outline_again(direction, scratch);
+    }
+
+    /// [`Self::outline_into`] a scratch that is new or was last used for this same hull, whose
+    /// rings are walked again only where another set of faces faces `direction`: nothing else
+    /// about it decides them.
+    pub fn outline_again(&self, direction: [f32; 3], scratch: &mut OutlineScratch) {
         let OutlineScratch {
             facing,
             edges,
@@ -581,10 +589,13 @@ impl Occluder {
             sorted,
             rings,
         } = scratch;
+        if !self.note_facing(direction, facing) {
+            return;
+        }
         vertices.clear();
         sorted.clear();
         rings.clear();
-        self.each_loop(direction, facing, edges, ring, |ring, closed| {
+        self.each_loop(facing, edges, ring, |ring, closed| {
             if !closed {
                 return;
             }
@@ -623,6 +634,13 @@ pub struct OutlineScratch {
 }
 
 impl OutlineScratch {
+    /// Makes the scratch fit for another hull, its lists kept.
+    pub fn forget(&mut self) {
+        self.facing.clear();
+        self.vertices.clear();
+        self.rings.clear();
+    }
+
     /// The last [`Occluder::outline_into`]'s rings, in order.
     pub fn rings(&self) -> impl Iterator<Item = &[u16]> {
         self.rings.iter().map(|range| &self.vertices[range.clone()])

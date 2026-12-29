@@ -726,9 +726,15 @@ impl Stage {
             view.scenery_fx.big_screen.as_deref(),
         );
         let wakes = view.wakes.contains(&true);
-        scene.attach_wakes(gpu.device(), gpu.format(), wakes);
+        let build = oag_raceplay::Build {
+            device: gpu.device(),
+            queue: gpu.queue(),
+            format: gpu.format(),
+        };
+        scene.attach_falls(build, view.scenery_fx.falls.as_deref());
+        scene.attach_wakes(build, wakes);
         let bursts = !view.scenery_fx.bursts.effects.is_empty();
-        scene.attach_bursts(gpu.device(), gpu.format(), bursts);
+        scene.attach_bursts(build, bursts);
         scene.attach_mod_shaders(
             gpu.device(),
             gpu.queue(),

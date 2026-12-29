@@ -3,7 +3,9 @@
 
 use oag_tables::race_campaign::Medal;
 
-use super::Rewards;
+use oag_ui::screen::Mode3dModel;
+
+use super::{Layout, Rewards};
 
 /// Radians a second `EndRaceRewards_Update` (`0x088dd2b8`) turns Pulse's three trophies about
 /// their vertical axis (`docs/ui/endrace-screens.md`, "The trophy").
@@ -18,6 +20,22 @@ pub struct TrophyPose {
     pub seconds: f32,
     /// The camera's vertical field of view, radians.
     pub fov_y: f32,
+}
+
+/// The medal models a page places, in the file's order. Which medal one is comes off its widget
+/// name, the switch `EndRaceRewards_OnEnter` (`0x088dbbd4`) makes on the medal ordinal: `0`
+/// shows `g_trophy`, `1` `s_trophy`, `2` `b_trophy`
+/// (`docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`, confidence 80).
+pub fn placed(page: &Layout) -> impl Iterator<Item = (Medal, &Mode3dModel)> {
+    page.screen.models.iter().filter_map(|placed| {
+        let medal = match placed.name.as_deref()? {
+            "g_trophy" | "gold_trophy" => Medal::Gold,
+            "s_trophy" | "silver_trophy" => Medal::Silver,
+            "b_trophy" | "bronze_trophy" => Medal::Bronze,
+            _ => return None,
+        };
+        Some((medal, placed))
+    })
 }
 
 /// The trophy a race shows, as an index into the medals the disc places: the one whose

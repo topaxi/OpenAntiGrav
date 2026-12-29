@@ -9,6 +9,8 @@
 #   blender_motion.reexport.* that imported and exported again
 #   blender_pads.*          the loop with pad sets, a mode table and a plate on each pad
 #   blender_pads.reexport.* that imported and exported again
+#   blender_scenery.*       the loop with cameras, a screen, effects, sections and their mesh keys
+#   blender_scenery.reexport.* that imported and exported again
 #   blender_moving.*        the example with collision that moves (moving_parts.py)
 #   oval.reexport.*         the committed oval, imported by the add-on and exported again
 #   Detonator_Pulse/hull*.glb the own hulls of the official mod oag.detonator-pulse, imported
@@ -41,6 +43,8 @@ run() {
 run loop "$out"
 run pads "$out"
 run reexport "$out/blender_pads.track.toml" "$out"
+run scenery "$out"
+run reexport "$out/blender_scenery.track.toml" "$out"
 run line "$out"
 run props "$out"
 run channels "$out"
@@ -60,6 +64,8 @@ for f in blender_loop.track.toml blender_loop.glb blender_checker.png \
   blender_motion.reexport.track.toml blender_motion.reexport.glb \
   blender_pads.track.toml blender_pads.glb \
   blender_pads.reexport.track.toml blender_pads.reexport.glb \
+  blender_scenery.track.toml blender_scenery.glb \
+  blender_scenery.reexport.track.toml blender_scenery.reexport.glb \
   blender_moving.track.toml blender_moving.glb \
   oval.reexport.track.toml oval.reexport.glb; do
   if [ "${1:-}" = "--update" ]; then

@@ -53,6 +53,7 @@
 //! below `h` there is unread, so this clears it to black and draws nothing.
 
 use super::*;
+use oag_mesh::mesh::vex_water::in_view::WaterBounds;
 
 /// The original's target, in pixels: measured, and kept at that size whatever
 /// the window's, so the glass's picture is as soft as the original's at its own
@@ -223,6 +224,9 @@ pub(super) struct Target {
     alternate_fog: Option<mesh_render::Fog>,
     mirror: Option<Mirror>,
     sky_floor: Option<f32>,
+    /// `enhanced` water's surfaces: a view that shows none draws no mirror. `None` for HD's
+    /// own targets, which are drawn every view.
+    water: Option<WaterBounds>,
 }
 
 /// What a frame puts in the target.
@@ -320,14 +324,20 @@ impl Target {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         models: BehindGlassModels,
-        sky: Option<&Model>,
+        (sky, track): (Option<&Model>, &Model),
         options: mesh_render::BuildOptions<'_>,
     ) -> Result<Option<Self>> {
         let Some(texture) = colour_texture(device, &models, options.format) else {
             return Ok(None);
         };
         let sky = sky.cloned();
-        Self::new(device, queue, texture, models, sky, options).map(Some)
+        let water = models
+            .mirror
+            .and_then(|mirror| mirror.surface)
+            .map(|_| WaterBounds::of(track));
+        let mut target = Self::new(device, queue, texture, models, sky, options)?;
+        target.water = water;
+        Ok(Some(target))
     }
 
     /// The colour texture the circuit's glass reads.
@@ -410,6 +420,7 @@ impl Target {
             alternate_fog,
             mirror,
             sky_floor,
+            water: None,
         })
     }
 
@@ -608,10 +619,10 @@ impl Scene {
         cull: crate::drawable::TrackCull<'_>,
     ) -> SceneStats {
         let crate::drawable::TrackCull {
+            sections,
             set,
             chunks,
             frustum,
-            ..
         } = cull;
         let Some(target) = &self.behind_glass else {
             return SceneStats::default();
@@ -632,6 +643,18 @@ impl Scene {
             };
             return target.render(encoder, block, set, chunks, frustum, draws);
         };
+        // A skipped mirror leaves the last picture in the target, which only water samples, and
+        // this view shows none.
+        if target.water.as_ref().is_some_and(|water| {
+            let model = self.track.model();
+            !water.in_view(model, sections, set, chunks, frustum, matrix)
+        }) {
+            return SceneStats::default();
+        }
+        self.frame_work.update(|w| super::FrameWork {
+            mirrors: w.mirrors + 1,
+            ..w
+        });
         // The reflect job runs only while the eye is above the plane height
         // (`Scene_PrepareFrame`, `0x003ac014`..`0x003ac030`); below it the target is cleared.
         // The plan decided it (`frame_plan::glass_view`).

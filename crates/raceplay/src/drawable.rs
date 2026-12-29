@@ -66,6 +66,8 @@ pub(super) struct Drawable {
         (oag_mesh::mesh::Blend, bool),
         [oag_mesh_render::mesh_render::Pipeline; 2],
     )>,
+    /// The blended draws that lay no foliage depth ([`Self::lay_no_foliage_depth`]).
+    no_foliage_depth: std::sync::OnceLock<Vec<usize>>,
     /// `mesh_render::Built::plain_blend`.
     plain_blend: Option<mesh_render::PlainBlend>,
     /// The depth prepass pair, for the one drawable built with it - Wipeout
@@ -197,6 +199,11 @@ impl std::fmt::Debug for Drawable {
 }
 
 impl Drawable {
+    /// The model this draws.
+    pub(super) fn model(&self) -> &Model {
+        &self.model
+    }
+
     /// Asks the open `BuildCacheScope` for the pipelines [`Self::new`] would build `model`
     /// with under `options`, and builds nothing else (`mesh_render::request_pipelines`).
     pub(super) fn request_pipelines(
@@ -349,6 +356,7 @@ impl Drawable {
             unblended_pipeline,
             authored_pipelines,
             plain_blend,
+            no_foliage_depth: std::sync::OnceLock::new(),
             stamp_pipeline,
             foliage,
             foliage_later,

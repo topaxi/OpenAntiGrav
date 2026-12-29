@@ -17,6 +17,10 @@ pub struct HudStretch {
     /// Whether each glyph's ink edge steps up to a whole grid unit, see
     /// `Renderer::set_snapped_pens`.
     pub snapped_pens: bool,
+    /// With [`Self::snapped_pens`], whether each glyph keeps its fractional size on the snapped
+    /// pen instead of the whole-unit sprite: a screen that draws the grid below one pixel a unit
+    /// can lose a one-unit sprite.
+    pub unsnapped_quads: bool,
     /// Whether the pen starts at the first glyph's ink and steps by bearing, see
     /// `Renderer::set_bearing_pens`.
     pub bearing_pens: bool,
@@ -45,6 +49,7 @@ impl Default for HudStretch {
             pixels_per_grid: 0.0,
             whole_advances: false,
             snapped_pens: false,
+            unsnapped_quads: false,
             bearing_pens: false,
             ink_aligned: false,
             half_unit_glyphs: false,

@@ -695,6 +695,13 @@ impl Scene {
             self.write_view_hulls(uploads, &camera, &scenes);
         }
         let weapon_scene = scenes.weapon_scene;
+        self.upload_falls(
+            queue,
+            view_projection,
+            &scenes.scene.fog,
+            seconds,
+            visible_set.as_ref(),
+        );
         // Cleared by the scene uniforms' composition.
         let mut scratch = self.scratch.borrow_mut();
         let super::Scratch {

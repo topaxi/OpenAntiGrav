@@ -227,3 +227,71 @@ fn switching_to_depth_in_the_pause_menu_builds_the_foliage_before_a_frame_needs_
         String::from_utf8_lossy(&run.stderr)
     );
 }
+
+/// The frame at Blue Ridge's waterfall wall under `enhanced` water and `sort`, RGBA.
+fn wall(image: &Path, sort: &str) -> Vec<u8> {
+    let dir = scratch();
+    let out = dir.join(format!("wall-{sort}.png"));
+    let config = dir.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a config directory");
+    std::fs::write(
+        config.join("settings.toml"),
+        "[render_profiles.\"Wipeout Pure (PSP)\"]\nwater = \"enhanced\"\n",
+    )
+    .expect("settings");
+    let run = Command::new(env!("CARGO_BIN_EXE_oag-game"))
+        .arg(image)
+        .args(["--race", "--no-audio", "--no-soundtrack", "--no-effects"])
+        .args([
+            "--size",
+            "1280x720",
+            "--render-scale",
+            "100",
+            "--msaa",
+            "off",
+        ])
+        .args(["--motion-blur", "off", "--screen-filter", "off"])
+        .args(["--anisotropy", "off", "--pvs", "false"])
+        .args(["--track", "Data\\Environments\\07_Blue_Ridge\\track.vex"])
+        .args(["--camera-pose=330,30,140,0,-0.1,1,0,1,0", "--ticks", "700"])
+        .args(["--seed", "1", "--scenery-sort", sort])
+        .arg("--screenshot")
+        .arg(&out)
+        .env("XDG_CONFIG_HOME", dir.join("config"))
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .output()
+        .expect("running oag-game");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot"))
+        .expect("a PNG")
+        .rgba
+}
+
+/// A live waterfall lies over the circuit's own sheet, moving in front of it and behind it.
+/// Under `depth` that sheet must not lay depth, or it covers the live one wherever the live one
+/// is behind it.
+#[test]
+#[ignore = "needs a Pure disc image in data/images/ and a GPU adapter"]
+fn depth_leaves_the_live_waterfall_over_its_authored_sheet() {
+    let Some(image) = oag_testdata::image("data/images/pure-psp-eu.chd") else {
+        return;
+    };
+    let (original, depth) = (wall(&image, "original"), wall(&image, "depth"));
+    // The wall fills this box; the trees either sort changes are outside it.
+    let mut changed = 0;
+    for y in 200..560 {
+        for x in 240..1040 {
+            let at = (y * 1280 + x) * 4;
+            changed += usize::from((0..3).any(|c| original[at + c].abs_diff(depth[at + c]) > 8));
+        }
+    }
+    assert!(
+        changed < 500,
+        "`depth` changed {changed} pixels of the wall"
+    );
+}

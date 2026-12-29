@@ -11,8 +11,11 @@
 //!
 //! **`#[ignore]`d and never run in CI**: it needs `pulse-psp-eu.chd` and `pure-psp-eu.chd`.
 
+use oag_core::math::frustum::Frustum;
+use oag_core::math::{Vec3, camera};
 use oag_display::display::Water;
-use oag_mesh::mesh::{Model, slots};
+use oag_mesh::mesh::vex_water::in_view::WaterBounds;
+use oag_mesh::mesh::{BlendedView, Model, draw_key, slots};
 use oag_mesh::mesh::{vex_sea, vex_water};
 use oag_mesh_render::mesh_render::encode::Program;
 
@@ -499,6 +502,134 @@ fn a_circuit_with_no_listed_sea_is_untouched() {
     assert!(!vex_water::is_tagged(&loaded.track_model));
 }
 
+/// The draws of each of `model`'s three lists, as the file names of their textures.
+fn drawn(model: &Model) -> [Vec<String>; 3] {
+    [
+        &model.draws,
+        &model.alpha_tested_draws,
+        &model.transparent_draws,
+    ]
+    .map(|list| {
+        let mut labels: Vec<String> = list
+            .iter()
+            .map(|d| stem(d.texture.and_then(|t| model.textures[t].as_ref())))
+            .collect();
+        labels.sort();
+        labels
+    })
+}
+
+fn stem(texture: Option<&std::sync::Arc<oag_mesh::mesh::ModelTexture>>) -> String {
+    let label = texture.map_or("", |t| t.label.as_str());
+    let file = label.rsplit(['\\', '/']).next().unwrap_or(label);
+    file.split('.').next().unwrap_or(file).to_ascii_lowercase()
+}
+
+/// `enhanced` builds falls on the circuit's listed textures alone: `original` and `off` build
+/// none and keep every draw, and what leaves the model under `enhanced` binds a listed name.
+/// `jets` says whether the circuit's falls are pipes' or walls' and seas'.
+fn check_falls(image: &str, class: &str, track: &str, title: &oag_title::Title, jets: bool) {
+    let names: Vec<String> = title
+        .water
+        .falls_of(track)
+        .expect("the circuit lists its falls")
+        .iter()
+        .map(|n| n.to_ascii_lowercase())
+        .collect();
+    let Some(original) = load(image, class, track, Water::Original) else {
+        return;
+    };
+    let off = load(image, class, track, Water::Off).expect("loaded above");
+    let enhanced = load(image, class, track, Water::Enhanced).expect("loaded above");
+    for (law, loaded) in [("original", &original), ("off", &off)] {
+        assert!(loaded.view.scenery_fx.falls.is_none(), "{track}: {law}");
+        assert_eq!(
+            drawn(&loaded.track_model),
+            drawn(&original.track_model),
+            "{track}: {law} keeps every draw"
+        );
+    }
+    let falls = enhanced
+        .view
+        .scenery_fx
+        .falls
+        .as_deref()
+        .expect("the circuit's falls are taken");
+    // A sheet the pass lays over the circuit's own draw takes its place after it in the
+    // blended list, which both scenery sorts draw in, from any camera.
+    let model = &enhanced.track_model;
+    for eye in [[0.0, 0.0, 0.0], [330.0, 30.0, 140.0], [-500.0, 90.0, 600.0]] {
+        let view = BlendedView {
+            eye,
+            depth_plane: [0.0, 0.0, -1.0, eye[2]],
+        };
+        let order = model
+            .blended_sorted(view)
+            .expect("the circuit's list has depth");
+        for &under in &falls.lies_over {
+            let draw = &model.transparent_draws[under];
+            let bound = draw.texture.and_then(|slot| model.textures[slot].as_ref());
+            assert!(names.contains(&stem(bound)), "{track}: {under} is a fall");
+            let drawn = order.order.iter().position(|&i| i as usize == under);
+            let over = order.position_of(draw_key(view, draw.layer, draw.depth_point));
+            assert!(drawn.is_some_and(|drawn| drawn < over), "{track}: {under}");
+        }
+    }
+    for sheet in &falls.sheets {
+        let name = stem(Some(&sheet.texture));
+        assert!(names.contains(&name), "{track}: a sheet of {name}");
+    }
+    for (before, after) in drawn(&original.track_model)
+        .into_iter()
+        .zip(drawn(&enhanced.track_model))
+    {
+        let mut left = after;
+        for label in before {
+            match left.iter().position(|l| *l == label) {
+                Some(at) => {
+                    left.swap_remove(at);
+                }
+                None => assert!(names.contains(&label), "{track}: {label} left the model"),
+            }
+        }
+        assert!(left.is_empty(), "{track}: draws appeared: {left:?}");
+    }
+    let tubes = falls
+        .vertices
+        .iter()
+        .any(|v| v.kind == oag_mesh::mesh::vex_falls::pipe::TUBE);
+    assert_eq!(tubes, jets, "{track}: jets");
+    assert!(falls.vertices.iter().all(|v| {
+        v.position
+            .iter()
+            .chain(&v.normal)
+            .chain(&v.frame)
+            .chain(&v.span)
+            .all(|x| x.is_finite())
+    }));
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn fort_gale_s_falls_are_built_under_enhanced_alone() {
+    let track = r"Data\Environments\14_Track\track.vex";
+    check_falls(PULSE, "VENOM", track, oag_pulse::TITLE, false);
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-ps2-eu.chd"]
+fn the_ps2_pressing_builds_fort_gale_s_falls() {
+    let track = r"Data\Environments\14_Track\track.vex";
+    check_falls("pulse-ps2-eu.chd", "VENOM", track, oag_pulse::TITLE, false);
+}
+
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn blue_ridge_s_pipes_are_built_as_jets() {
+    let track = r"Data\Environments\07_Blue_Ridge\track.vex";
+    check_falls(PURE, "VECTOR", track, oag_pure::TITLE, true);
+}
+
 /// What each listed surface's authored texture-offset track makes of its waves: the world
 /// velocity (`x`, `z`, units a second) per circuit and texture, `None` where the surface has no
 /// steady track (`docs/rendering/water.md`, "Enhanced: the water flows"). A river runs one way
@@ -592,4 +723,54 @@ fn the_waves_of_every_listed_surface_flow_as_its_authored_offset_does() {
             assert_eq!(forward.map(|v| v.4), Some(*flow), "{dir} {texture}");
         }
     }
+}
+
+/// A mirror is planned only for a view that shows water (`docs/rendering/water.md`, "The
+/// mirror is drawn only where water shows"): an eye over Fort Gale's sea looking down sees it,
+/// the same eye looking straight up does not, and Talon's Junction, with no water, has neither
+/// a mirror nor any water to see.
+#[test]
+#[ignore = "needs pulse-psp-eu.chd"]
+fn the_mirror_is_drawn_only_where_the_view_shows_water() {
+    let enhanced = |track| load("pulse-psp-eu.chd", "Venom", track, Water::Enhanced);
+    let Some(fort_gale) = enhanced(r"Data\Environments\14_Track\track.vex") else {
+        return;
+    };
+    let model = &fort_gale.track_model;
+    let water = WaterBounds::of(model);
+    let entry = |v: &oag_mesh::mesh::GpuVertex| v.slots >> slots::MATERIAL_SHIFT;
+    let sheet = model
+        .vertices
+        .iter()
+        .find(|v| entry(v) != 0 && v.tangent != 0)
+        .expect("a water vertex");
+    let eye = Vec3::from_array(sheet.position) + Vec3::Y * 2000.0;
+    let view = |forward, up| {
+        let projection = camera::perspective(core::f32::consts::FRAC_PI_2, 1.0, 1.0, 5000.0);
+        projection * camera::look_at(eye, eye + forward, up)
+    };
+    let seen = |matrix| {
+        let frustum = Frustum::from_view_projection(matrix);
+        water.in_view(model, None, None, None, Some(&frustum), matrix)
+    };
+    assert!(fort_gale.behind_glass.mirror.is_some());
+    assert!(
+        seen(view(Vec3::NEG_Y, Vec3::X)),
+        "over the sea, looking down"
+    );
+    assert!(!seen(view(Vec3::Y, Vec3::X)), "the same place, looking up");
+
+    let talons = enhanced(r"Data\Environments\02_Track\track.vex").expect("the disc");
+    assert!(talons.behind_glass.mirror.is_none(), "no water, no mirror");
+    let dry = WaterBounds::of(&talons.track_model);
+    let matrix = view(Vec3::NEG_Y, Vec3::X);
+    let frustum = Frustum::from_view_projection(matrix);
+    assert!(!dry.in_view(
+        &talons.track_model,
+        None,
+        None,
+        None,
+        Some(&frustum),
+        matrix
+    ));
 }

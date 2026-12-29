@@ -279,3 +279,52 @@ fn triangles_weld_into_a_closed_hull_with_reciprocal_neighbours() {
     }
     assert_eq!(hull.bounds, ([0.0; 3], [1.0; 3]));
 }
+
+/// Red if an outline kept from the direction before outlives a face that turned, or one of
+/// another hull is not walked anew by [`Occluder::outline_into`].
+#[test]
+fn a_kept_outline_is_the_one_walked_anew() {
+    let hull = Occluder::parse(&tetrahedron(), ByteOrder::Little).expect("closes");
+    let mut kept = OutlineScratch::default();
+    let mut walked = 0;
+    let mut last = Vec::new();
+    for step in 0..400 {
+        let angle = step as f32 * 0.02;
+        let direction = [angle.sin(), (angle * 0.7).cos(), (angle * 1.3).sin()];
+        hull.outline_again(direction, &mut kept);
+        let anew = hull.outline(direction);
+        assert_eq!(
+            kept.rings().map(<[u16]>::to_vec).collect::<Vec<_>>(),
+            anew,
+            "{direction:?}"
+        );
+        walked += usize::from(anew != last);
+        last = anew;
+    }
+    assert!(walked > 5, "the outline changed only {walked} times");
+}
+
+/// Red if [`Occluder::outline_into`] takes another hull's outline for this one's where the
+/// same faces of both face the direction.
+#[test]
+fn a_scratch_shared_by_hulls_keeps_no_outline() {
+    let hull = Occluder::parse(&tetrahedron(), ByteOrder::Little).expect("closes");
+    let mut renumbered = hull.clone();
+    renumbered.vertices.swap(0, 1);
+    for corner in renumbered
+        .faces
+        .iter_mut()
+        .flat_map(|face| &mut face.vertices)
+    {
+        *corner = [1, 0, 2, 3][usize::from(*corner)];
+    }
+    let hulls = [hull, renumbered];
+    let direction = [0.0, -1.0, 0.0];
+    let anew = hulls.each_ref().map(|hull| hull.outline(direction));
+    assert_ne!(anew[0], anew[1], "the hulls number their corners alike");
+    let mut scratch = OutlineScratch::default();
+    for (hull, anew) in hulls.iter().zip(&anew) {
+        hull.outline_into(direction, &mut scratch);
+        assert!(scratch.rings().eq(anew.iter().map(Vec::as_slice)));
+    }
+}

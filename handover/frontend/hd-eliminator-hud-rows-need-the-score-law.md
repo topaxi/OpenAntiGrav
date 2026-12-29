@@ -24,7 +24,8 @@ summary: "HD, Omega and 2048 Eliminators are won on score and drawn by their own
   Their row format is unread.
 - **2048's opponent scale table:** which of the two the race reads is unconfirmed; ours takes the
   loaded `WeaponAIStats` row.
-- **Pace on 2048 and Omega** is HD's, tuned on HD alone.
+- **Pace on 2048 and Omega** is HD's, tuned on HD alone. Since 2026-12-29 it binds this project's
+  driver only (`docs/gameplay/race-modes.md`, "The original driver takes no pace term").
 - **Flip outside an Eliminator** (`race_eliminator_flip`, Omega's event `+0x21c`), 2048's stick
   trigger and the opponents' flip (`eliminator-flip.md`, "Per title").
 - **The 2048 and Omega lane's play report:** which Omega circuit the maintainer flew is unknown.

@@ -41,7 +41,7 @@ pub(crate) fn bind(
     shape: Option<&FlareTexture>,
 ) -> wgpu::BindGroup {
     let texture = upload(flare, device, queue, label);
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let view = texture.create_view(&Default::default());
     // The ribbon's state list sets `sceGuTexWrap(GU_REPEAT, GU_REPEAT)`, and
     // it needs both: `u` tiles `LAYER_TEX_SCALE_U` times along the trail
     // plus a scroll offset, and `v` runs once around the diamond tube plus
@@ -67,7 +67,7 @@ pub(crate) fn bind(
     let shape_texture = shape.map(|shape| upload(shape, device, queue, label));
     let shape_view = shape_texture
         .as_ref()
-        .map(|texture| texture.create_view(&wgpu::TextureViewDescriptor::default()));
+        .map(|texture| texture.create_view(&Default::default()));
     crate::pipeline::bind_group(
         device,
         label,

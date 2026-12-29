@@ -151,10 +151,7 @@ fn shader(
     } else {
         source.to_owned()
     };
-    device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some(label),
-        source: wgpu::ShaderSource::Wgsl(source.into()),
-    })
+    crate::pipeline::shader(device, label, &source)
 }
 
 impl Pipeline {

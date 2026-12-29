@@ -64,7 +64,7 @@ pub const TRAIL_HIT_MIN_BRIGHTNESS: f32 = 0.1;
 impl Exhaust {
     /// The age, in samples back from the head, at which the drawn ribbon falls to
     /// [`TRAIL_HIT_MIN_BRIGHTNESS`] of the head's brightness: the colour fade
-    /// ([`trail_fade_at`]) read at the preset's scaled age ([`Self::shape_age`]), inverted.
+    /// ([`trail_fade_at`]) read at the preset's scaled age ([`Self::shape_scale`]), inverted.
     ///
     /// The ratio to the head is the same on both laws: the PSP scales every layer by the grey
     /// ramp and the PS2 by the GS colour scale, one constant a law, and the PS2 leaving layer 0

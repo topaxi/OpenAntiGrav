@@ -53,12 +53,11 @@ impl Pipeline {
         sample_count: u32,
         velocity: Velocity,
     ) -> Self {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("mist"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/mist.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pipeline::shader(
+            device,
+            "mist",
+            include_str!(concat!(env!("OUT_DIR"), "/mist.wgsl")),
+        );
         let layout = pipeline::bind_group_layout(
             device,
             "mist",

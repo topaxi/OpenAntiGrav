@@ -1,12 +1,13 @@
 use super::*;
 
 /// Every factor, each with the GPU value of the same name.
-fn factors() -> [(BlendFactor, wgpu::BlendFactor); 5] {
+fn factors() -> [(BlendFactor, wgpu::BlendFactor); 6] {
     // No wildcard: a new variant stops compiling here until it is listed below.
     let exhaustive = |factor: BlendFactor| match factor {
         BlendFactor::Zero
         | BlendFactor::One
         | BlendFactor::Src
+        | BlendFactor::Dst
         | BlendFactor::SrcAlpha
         | BlendFactor::OneMinusSrcAlpha => {}
     };
@@ -14,6 +15,7 @@ fn factors() -> [(BlendFactor, wgpu::BlendFactor); 5] {
         (BlendFactor::Zero, wgpu::BlendFactor::Zero),
         (BlendFactor::One, wgpu::BlendFactor::One),
         (BlendFactor::Src, wgpu::BlendFactor::Src),
+        (BlendFactor::Dst, wgpu::BlendFactor::Dst),
         (BlendFactor::SrcAlpha, wgpu::BlendFactor::SrcAlpha),
         (
             BlendFactor::OneMinusSrcAlpha,
@@ -79,7 +81,7 @@ fn lowering_is_injective_over_every_blend() {
             }
         }
     }
-    assert_eq!(seen.len(), 625);
+    assert_eq!(seen.len(), 1296);
 }
 
 /// The two recovered equations, spelled out as the GPU states they were built as before they

@@ -33,6 +33,7 @@ pub(super) fn foreign_drawn(
             let mut textures = art::resolve_textures(&art, dir, archives, report);
             let mut extras = art::extras(&art, &textures, armed, report);
             extras.big_screen = art::hang_screen(&mut art, &mut textures, report);
+            extras.start_board = art::hang_start_board(&mut art, &mut textures, report);
             pads(
                 &mut extras,
                 Some(&art),

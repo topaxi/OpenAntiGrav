@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-25
+updated: 2026-12-29
 summary: "Water: Omega/2048 planar reflection, borrowed laws on Pulse and Pure (lane 8), Omega Zone model and several frame checks open"
 categories: [rendering, frontend]
 size: XL (60)
@@ -156,7 +156,10 @@ its own; `Title::water.enhanced` empty keeps it unoffered there).
   captured: the `16_Track` river and a reversed circuit (their load tests assert the pass). Craft
   are not mirrored. No frame cost on the Deck, a phone, at 4K or in split screen. On Pulse's menu
   skin the REFLECTION RESOLUTION label runs into the row's arrows, as SCREEN FILTER STRENGTH's does
-  there: a label-fit question for the skin.
+  there: a label-fit question for the skin. Since 2026-12-29 the pass runs only where a view shows
+  water (water.md, "The mirror is drawn only where water shows"); water hidden behind scenery still
+  draws it, so Moa Therma saves nothing. Not captured with the skip: look-back, photo mode, replay,
+  wreck and finish cameras, a mod's portal view.
 
 - **2048's Moa Therma, Ubermall and Chenghou seas miss their planar reflection** (`Reflectivity *
   tex(screenSpaceReflectionTex)^2`, water.md, "2048's Vineta K"): taps, colour and highlight are drawn, the target is

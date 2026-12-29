@@ -149,6 +149,33 @@ pub fn boost_entry_name(
     ))
 }
 
+/// The plume files to try for a craft, best first: the picked hull's own, then [`boost_entry_name`]'s.
+///
+/// `team_model` is the player's hull stem and names **every** craft's plume, as it does the shield
+/// shell: `ExhaustFlare_Init` formats `%s\%sboost.vex` from the `FE_TeamModel` registry value
+/// (`docs/ghidra/functions/psp-pulse-usa/exhaust.md`, "The plume follows the picked hull"). A mode
+/// that flies a craft of its own keeps that craft's plume.
+#[must_use]
+pub fn boost_entry_names(
+    paths: oag_title::race::ShipPaths,
+    team: &str,
+    mode: Mode,
+    team_model: Option<&str>,
+) -> Vec<String> {
+    let Some(default) = boost_entry_name(paths, team, mode) else {
+        return Vec::new();
+    };
+    let mut names = Vec::new();
+    if let Some(model) = team_model.filter(|_| own_craft(paths, mode).is_none()) {
+        let picked = oag_title::race::entry_name_in(paths.dir, team, &format!("{model}boost"));
+        if !picked.eq_ignore_ascii_case(&default) {
+            names.push(picked);
+        }
+    }
+    names.push(default);
+    names
+}
+
 /// Reads and decodes a model's external PS2 texture set, from the archive
 /// entry directly before it.
 ///

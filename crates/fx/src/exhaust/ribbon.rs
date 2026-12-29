@@ -41,10 +41,7 @@ pub struct TrailHead {
 
 /// The ring's points at their ages, newest first, into `out`; returns how many.
 ///
-/// `samples` is the ring newest first, `dropped` the sample the last push
-/// pushed off it (`None` while there is none), `head` the drawn nozzle (`None`
-/// draws the ring as recorded). `with_position` puts a position on a sample,
-/// `lerp` blends two. `out` holds at least `samples.len() + 1`.
+/// [`each_aged`] for a ring in a slice; `out` holds at least `samples.len() + 1`.
 pub(crate) fn aged<T: Copy>(
     samples: &[T],
     dropped: Option<T>,
@@ -53,32 +50,45 @@ pub(crate) fn aged<T: Copy>(
     lerp: impl Fn(T, T, f32) -> T,
     out: &mut [(T, f32)],
 ) -> usize {
-    let n = samples.len();
-    for (k, sample) in samples.iter().enumerate() {
-        out[k] = (*sample, k as f32);
+    let mut count = 0;
+    let samples = samples.iter().copied();
+    each_aged(samples, dropped, head, with_position, lerp, |point, age| {
+        out[count] = (point, age);
+        count += 1;
+    });
+    count
+}
+
+/// Hands `put` the ring's points and their ages, newest first.
+///
+/// `samples` is the ring newest first, `dropped` the sample the last push
+/// pushed off it (`None` while there is none), `head` the drawn nozzle (`None`
+/// draws the ring as recorded). `with_position` puts a position on a sample,
+/// `lerp` blends two.
+fn each_aged<T: Copy>(
+    samples: impl Iterator<Item = T>,
+    dropped: Option<T>,
+    head: Option<TrailHead>,
+    with_position: impl Fn(T, Vec3) -> T,
+    lerp: impl Fn(T, T, f32) -> T,
+    mut put: impl FnMut(T, f32),
+) {
+    let between = head.map(|head| head.alpha).filter(|alpha| *alpha < 1.0);
+    let mut last = None;
+    for (k, sample) in samples.enumerate() {
+        let point = match head {
+            Some(head) if k == 0 => with_position(sample, head.position),
+            _ => sample,
+        };
+        let age = match between {
+            Some(alpha) if k > 0 => (k - 1) as f32 + alpha,
+            _ => k as f32,
+        };
+        put(point, age);
+        last = Some((sample, k as f32));
     }
-    let Some(head) = head else {
-        return n;
-    };
-    if n == 0 {
-        return 0;
-    }
-    out[0].0 = with_position(samples[0], head.position);
-    if head.alpha >= 1.0 {
-        return n;
-    }
-    for (k, point) in out.iter_mut().enumerate().take(n).skip(1) {
-        point.1 = (k - 1) as f32 + head.alpha;
-    }
-    match dropped {
-        Some(dropped) => {
-            out[n] = (
-                lerp(samples[n - 1], dropped, 1.0 - head.alpha),
-                (n - 1) as f32,
-            );
-            n + 1
-        }
-        None => n,
+    if let (Some(alpha), Some(dropped), Some((oldest, age))) = (between, dropped, last) {
+        put(lerp(oldest, dropped, 1.0 - alpha), age);
     }
 }
 
@@ -96,8 +106,6 @@ pub struct TrailRing {
     /// The texture coordinate along the ribbon, and the one around it at each rim entry.
     pub u: f32,
     pub v: [f32; TRAIL_FINS + 1],
-    /// The glow mask of the segment that starts here, constant over it.
-    pub glow: f32,
 }
 
 /// A trail as one frame draws it, [`Exhaust::ribbon`]: its layers' rings, for a renderer with
@@ -106,12 +114,14 @@ pub struct TrailRing {
 pub struct Ribbon {
     points: [Shaped; TRAIL_CAPACITY + 1],
     count: usize,
-    sides: [Vec3; TRAIL_FINS + 1],
+    sides: [Vec3; TRAIL_FINS],
     first_layer: usize,
     ramps: [f32; LAYERS],
     width_scale: f32,
     /// The texture's place in each layer.
     scroll: [[f32; 2]; LAYERS],
+    /// The exhaust's intensity and [`Exhaust::shape_scale`], where the law stamps a glow.
+    glow: Option<[f32; 2]>,
 }
 
 impl Default for Ribbon {
@@ -120,11 +130,12 @@ impl Default for Ribbon {
         Self {
             points: [Shaped::default(); TRAIL_CAPACITY + 1],
             count: 0,
-            sides: [Vec3::ZERO; TRAIL_FINS + 1],
+            sides: [Vec3::ZERO; TRAIL_FINS],
             first_layer: 0,
             ramps: [0.0; LAYERS],
             width_scale: 0.0,
             scroll: [[0.0; 2]; LAYERS],
+            glow: None,
         }
     }
 }
@@ -151,14 +162,32 @@ impl Ribbon {
         self.points[..self.count].iter().map(move |point| {
             let width = base_width * point.taper;
             let fade = ramp * point.fade;
+            let [a, b, c, d] = self.sides.map(|side| point.position + side * width);
             TrailRing {
-                rim: self.sides.map(|side| point.position + side * width),
+                rim: [a, b, c, d, a],
                 colour: [colour[0] * fade, colour[1] * fade, colour[2] * fade],
                 u: point.age * TRAIL_FADE_STEP * TEXCOORD_U16_GAIN * su + ou,
                 v,
-                glow: point.glow,
             }
         })
+    }
+
+    /// The glow mask of the segment that starts at ring `ring`, the same in every layer.
+    ///
+    /// One stencil byte per segment, not interpolated across it: [`trail_stencil`], read at
+    /// the segment's start age so the mask slides with the ribbon between ticks (at a tick
+    /// the age is the segment index and the byte is the recorded one).
+    #[must_use]
+    pub fn glow(&self, ring: usize) -> f32 {
+        let Some([intensity, scale]) = self.glow else {
+            return 0.0;
+        };
+        let last = (TRAIL_SAMPLES - 2) as f32;
+        let at = (self.points[ring].age * scale).min(last);
+        let whole = at.floor();
+        let low = trail_stencil(intensity, whole as usize);
+        let high = trail_stencil(intensity, (whole + 1.0).min(last) as usize);
+        low + (high - low) * (at - whole)
     }
 }
 
@@ -169,7 +198,6 @@ struct Shaped {
     age: f32,
     taper: f32,
     fade: f32,
-    glow: f32,
 }
 
 impl Exhaust {
@@ -201,11 +229,12 @@ impl Exhaust {
             let Some(mut a) = rings.next() else {
                 continue;
             };
-            for b in rings {
+            for (segment, b) in rings.enumerate() {
+                // The segment's own, so the same at both its ends.
+                let glow = ribbon.glow(segment);
                 for fin in 0..TRAIL_FINS {
-                    // The glow is the segment's, so its first ring's at both ends.
                     let of = |ring: &TrailRing, at: usize| {
-                        rib_vertex(ring.rim[at], ring.colour, ring.u, ring.v[at], a.glow)
+                        rib_vertex(ring.rim[at], ring.colour, ring.u, ring.v[at], glow)
                     };
                     let (a0, a1) = (of(&a, fin), of(&a, fin + 1));
                     let (b0, b1) = (of(&b, fin), of(&b, fin + 1));
@@ -249,22 +278,27 @@ impl Exhaust {
             TrailLaw::Ramped => (self.layer_alphas(), 0, true),
             TrailLaw::Baked => ([PS2_GS_COLOUR_SCALE; LAYERS], PS2_FIRST_LAYER, false),
         };
-        let mut ring = [(Vec3::ZERO, Vec3::ZERO); TRAIL_CAPACITY];
-        for (slot, sample) in ring.iter_mut().zip(self.trail_samples()) {
-            *slot = sample;
-        }
-        let mut aged_points = [((Vec3::ZERO, Vec3::ZERO), 0.0); TRAIL_CAPACITY + 1];
-        let count = aged::<RibbonPoint>(
-            &ring[..self.trail_cap],
+        let scale = self.shape_scale();
+        let mut count = 0;
+        each_aged::<RibbonPoint>(
+            self.trail_samples(),
             self.trail_dropped,
             head,
             |(_, back), position| (position, back),
             |(a, back_a), (b, back_b), t| (a.lerp(b, t), back_a.lerp(back_b, t)),
-            &mut aged_points,
+            |(position, back), age| {
+                // The laws read the age scaled to the preset's ten samples, so a longer ring
+                // stretches them rather than running them out.
+                let shape = age * scale;
+                ribbon.points[count] = Shaped {
+                    position: position + back * trail_stretch_at(shape),
+                    age,
+                    taper: trail_taper_at(shape),
+                    fade: trail_fade_at(shape),
+                };
+                count += 1;
+            },
         );
-        for (to, &((position, back), age)) in ribbon.points.iter_mut().zip(&aged_points[..count]) {
-            *to = self.shaped(position, back, age, glow_stamp);
-        }
         // Between ticks the scroll is a share of its last step back, the
         // step [`Exhaust::advance`] takes each tick at the fixed `dt`.
         let mut scroll = self.scroll;
@@ -277,41 +311,15 @@ impl Exhaust {
             }
         }
         ribbon.count = count;
-        // The rim, in `Trail_DrawRibbon`'s own order. The fifth entry closes
-        // the tube; `v` runs 0..1 once around it in quarters.
-        ribbon.sides = [up, right, -up, -right, up];
+        // The rim, in `Trail_DrawRibbon`'s own order. A fifth entry, the
+        // first again, closes the tube; `v` runs 0..1 once around it in quarters.
+        ribbon.sides = [up, right, -up, -right];
         ribbon.first_layer = first_layer;
         ribbon.ramps = ramps;
         ribbon.width_scale = self.intensity * TRAIL_WIDTH_GAIN + TRAIL_WIDTH_BASE;
         ribbon.scroll = scroll;
+        ribbon.glow = glow_stamp.then_some([self.intensity, scale]);
         true
-    }
-
-    /// The preset's laws at a point laid down at `position`, facing `back`.
-    fn shaped(&self, position: Vec3, back: Vec3, age: f32, glow_stamp: bool) -> Shaped {
-        // The laws read the age scaled to the preset's ten samples, so a longer ring stretches
-        // them rather than running them out ([`Exhaust::shape_age`]).
-        let shape = self.shape_age(age);
-        // One stencil byte per segment, not interpolated across it: [`trail_stencil`], read at
-        // the segment's start age so the mask slides with the ribbon between ticks (at a tick
-        // the age is the segment index and the byte is the recorded one).
-        let glow = if glow_stamp {
-            let last = (TRAIL_SAMPLES - 2) as f32;
-            let at = shape.min(last);
-            let whole = at.floor();
-            let low = trail_stencil(self.intensity, whole as usize);
-            let high = trail_stencil(self.intensity, (whole + 1.0).min(last) as usize);
-            low + (high - low) * (at - whole)
-        } else {
-            0.0
-        };
-        Shaped {
-            position: position + back * trail_stretch_at(shape),
-            age,
-            taper: trail_taper_at(shape),
-            fade: trail_fade_at(shape),
-            glow,
-        }
     }
 }
 

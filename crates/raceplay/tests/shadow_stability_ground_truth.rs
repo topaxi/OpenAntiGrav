@@ -75,30 +75,23 @@ fn measure(mode: oag_race::Mode, warm: u64, conform: bool) -> Option<Window> {
         let Some(p) = placements.iter().find(|p| p.silhouette == 0) else {
             continue;
         };
-        let mut v = Vec::new();
-        oag_mesh::craft_shadow::hull_triangles(
-            &oag_mesh::craft_shadow::Cast {
-                hull: &hull,
-                model: race.view_state().ship_model_matrix_of(&race.core, 0),
-                axis,
-                contact: p.contact,
-                normal: p.normal,
-                strength: p.strength,
-            },
-            &mut v,
-        );
+        let mut shape = oag_mesh::craft_shadow::HullShape::default();
+        shape.cast(&oag_mesh::craft_shadow::Cast {
+            hull: &hull,
+            model: race.view_state().ship_model_matrix_of(&race.core, 0),
+            axis,
+            contact: p.contact,
+            normal: p.normal,
+            strength: p.strength,
+        });
         if conform {
-            oag_mesh::craft_shadow::conform_to_floor(&mut v, 0, |at, normal| {
-                race.core.sim.floor_above(at, normal)
-            });
+            shape.lay_on(|at, normal| race.core.sim.floor_above(at, normal));
         }
-        let mut points: Vec<Vec3> = v.iter().map(|x| Vec3::from_array(x.position)).collect();
-        points.extend(
-            v.as_chunks::<3>()
-                .0
-                .iter()
-                .map(|t| t.iter().map(|x| Vec3::from_array(x.position)).sum::<Vec3>() / 3.0),
-        );
+        let mut points = shape.points().to_vec();
+        points.extend(shape.triangles().iter().map(|corners| {
+            let corners = corners.map(|at| shape.points()[at as usize]);
+            corners.iter().sum::<Vec3>() / 3.0
+        }));
         let mut deepest = 0.0f32;
         for at in points {
             // The floor above a point, measured along the polygon's own normal.
@@ -117,7 +110,7 @@ fn measure(mode: oag_race::Mode, warm: u64, conform: bool) -> Option<Window> {
 
 /// The shadow polygon stays clear of the road it is drawn on, tick after tick.
 ///
-/// Before [`oag_mesh::craft_shadow::conform_to_floor`] existed this measured the
+/// Before [`oag_mesh::craft_shadow::HullShape::lay_on`] existed this measured the
 /// polygon up to 0.6 units under the road in Zone late in a lap, on several
 /// ticks in a minute; `docs/rendering/shadows.md` has the table. On the
 /// original's autopilot the unconformed polygon reaches 0.69 in the single race.

@@ -6,7 +6,7 @@
 //! `race/tests/respawn.rs`.
 
 use super::*;
-use log::warn;
+use log::{debug, warn};
 
 /// Which of the four triggers put a craft back, for a caller measuring where
 /// craft leave the track.
@@ -679,6 +679,11 @@ impl Race {
         #[cfg(all(feature = "fx", not(feature = "view")))]
         self.fx.weapons.flash_player_reset(&self.core, slot);
         self.core.sim.extensions.put_back(slot);
+        debug!(
+            "put back: craft {slot}, {}, at {:?}",
+            self.core.sim.last_respawn_cause[slot].map_or("no cause", RespawnCause::label),
+            pose.position.to_array(),
+        );
         self.core.sim.respawns[slot] += 1;
         self.core.sim.respawns_in_a_row[slot] += 1;
         self.core.sim.respawn_cooldown[slot] = self.core.sim.reset_triggers.cooldown_ticks;

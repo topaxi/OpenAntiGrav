@@ -7,7 +7,7 @@ use super::*;
 
 impl Scene {
     /// Builds the wakes' pass for a race that lays any.
-    pub fn attach_wakes(&self, device: &wgpu::Device, format: wgpu::TextureFormat, laid: bool) {
+    pub fn attach_wakes(&self, Build { device, format, .. }: Build<'_>, laid: bool) {
         *self.wakes.borrow_mut() = laid.then(|| {
             oag_fx_render::exhaust::wake::Pipeline::new(
                 device,
