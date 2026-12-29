@@ -302,6 +302,7 @@ pub(super) fn timelines(
         parameters: parameters.unwrap_or_default(),
         vita: tick.vita_handlers(),
         tail_waits: replace_with_child,
+        held_tail: false,
         zero_waits,
         cue_variables,
     };
@@ -588,7 +589,7 @@ pub struct Program {
 /// `name` as a [`Program`], when the title runs on the PSP or PS3 tick, the
 /// list is one a runner of that layout runs and every waveform it keys on
 /// decodes and pans. `variables` are the four cue variables an HD or 2048 list
-/// starts with; the PSP's list takes none.
+/// starts with; the PSP's list takes none. `held_tail` is [`WalkModel::held_tail`].
 ///
 /// # Errors
 ///
@@ -599,12 +600,19 @@ pub(super) fn program(
     tick: SequenceTick,
     variables: [i8; 4],
     hashed: bool,
+    held_tail: bool,
 ) -> anyhow::Result<Option<Program>> {
     // The runner's semantics are Pulse PSP's (PS2 lends its tick, as the
     // timelines do), HD's PS3 build's and 2048's. A title on another tick keeps
     // the one-shot path.
     let (model, rear) = match tick {
-        SequenceTick::Psp => (WalkModel::default(), RearPan::Front),
+        SequenceTick::Psp => (
+            WalkModel {
+                held_tail,
+                ..WalkModel::default()
+            },
+            RearPan::Front,
+        ),
         SequenceTick::Ps3 => (
             WalkModel {
                 cue_variables: Some(variables),
@@ -669,6 +677,16 @@ pub(super) fn program(
 }
 
 impl Program {
+    /// The list with every voice turned by `angle` degrees: the angle a play is started at.
+    pub(super) fn turned(&self, angle: i32) -> Self {
+        let mut program = self.clone();
+        for layer in program.layers.values_mut() {
+            layer.angle += angle;
+        }
+        program.panned |= angle != 0;
+        program
+    }
+
     /// The list as a held loop the player relies on runs it ([`Banks::spares_player_loops`]).
     pub(super) fn for_player(&self, banks: &Banks) -> Self {
         let mut program = self.clone();

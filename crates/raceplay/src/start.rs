@@ -1091,6 +1091,8 @@ impl Race {
                     ..Default::default()
                 },
                 plans: None,
+                #[cfg(feature = "sound")]
+                air_brakes: Default::default(),
             },
             #[cfg(feature = "view")]
             view: Box::new(RaceView {
