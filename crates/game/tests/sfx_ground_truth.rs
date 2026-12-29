@@ -1408,6 +1408,11 @@ fn pure_resumes_a_held_autopilot_and_air_brake_without_replaying_them() {
     );
 
     audio.park_race_sfx();
+    assert_eq!(
+        audio.held_race_voices(),
+        before,
+        "both loops are held, not ended"
+    );
     for _ in 0..60 {
         audio.tick();
     }
