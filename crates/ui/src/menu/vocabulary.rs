@@ -88,6 +88,9 @@ pub enum Action {
     EditPlayerName,
     /// The OPTIONS page's PLAYER TAG row, on titles that use a tag.
     EditPlayerTag,
+    /// The CONTROLS page's 3D BUTTON row: reads the key, pad button or combination that switches 3D
+    /// (`crate::app::session::stereo_button` in `oag-game`).
+    BindStereoButton,
     /// The pause menu's PHOTO MODE row: resumes the parked race into the one photo mode
     /// (`crate::app::session::photo` in `oag-game`). The row is on the page only while a
     /// race with one view is parked ([`super::Menu::offer`]).
@@ -150,6 +153,7 @@ impl Action {
             Self::OnlineLobby => "online_lobby",
             Self::EditPlayerName => "edit_player_name",
             Self::EditPlayerTag => "edit_player_tag",
+            Self::BindStereoButton => "bind_stereo_button",
             Self::PhotoMode => "photo_mode",
             Self::RestartRace => "restart_race",
             Self::QuitRace => "quit_race",
@@ -199,6 +203,7 @@ impl Action {
             "online_lobby" => Some(Self::OnlineLobby),
             "edit_player_name" => Some(Self::EditPlayerName),
             "edit_player_tag" => Some(Self::EditPlayerTag),
+            "bind_stereo_button" => Some(Self::BindStereoButton),
             "photo_mode" => Some(Self::PhotoMode),
             "restart_race" => Some(Self::RestartRace),
             "quit_race" => Some(Self::QuitRace),
@@ -216,7 +221,7 @@ impl Action {
 
     /// Every action, for error messages and for the integrity check.
     #[must_use]
-    pub fn all() -> [Self; 30] {
+    pub fn all() -> [Self; 31] {
         [
             Self::LaunchRace,
             Self::Quit,
@@ -237,6 +242,7 @@ impl Action {
             Self::OnlineLobby,
             Self::EditPlayerName,
             Self::EditPlayerTag,
+            Self::BindStereoButton,
             Self::PhotoMode,
             Self::RestartRace,
             Self::QuitRace,

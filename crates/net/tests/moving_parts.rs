@@ -6,7 +6,7 @@ use oag_net::client::Client;
 use oag_net::host::Host;
 use oag_net::link::{Clock, Conditions, Link, Loopback, Shim};
 use oag_net::wire::RaceParams;
-use oag_raceplay::extensions::{Prepared, Track, TrackProps, prepare};
+use oag_raceplay::extensions::{Declared, Prepared, Scope, Source, Track, TrackProps, prepare};
 use oag_raceplay::{Race, ViewSetup, track_race};
 use oag_trackfile::art::motion::Repeat;
 
@@ -23,6 +23,8 @@ enum Goes {
     ByItself,
     /// Is sent to and fro by the race's clock, where the race's seed says so.
     ByTheClock,
+    /// Is sent on and back by a mod's module.
+    ByAModule,
 }
 
 /// The Blender add-on's example, with its gate started by a box two points of the line past the
@@ -107,9 +109,76 @@ fn circuit(gate_goes: Goes) -> oag_trackfile::Track {
         channels.push(open);
         triggers.clear();
     }
+    if gate_goes == Goes::ByAModule {
+        gate.on = Some("test.gate/shut".into());
+        gate.back = Some(oag_trackfile::art::motion::Back {
+            on: "test.gate/open".into(),
+            value: None,
+            gives_way: 0.0,
+        });
+        triggers.clear();
+        channels.clear();
+    }
     track.triggers = triggers;
     track.channels = channels;
     track
+}
+
+/// A module that sends the gate on in tick 400 and back in tick 440, half way.
+fn module() -> Source {
+    const IO: usize = 1024;
+    const REPLY: usize = IO + oag_ext_abi::REPLY_AT;
+    let send = |tick: u32, channel: &str| {
+        format!(
+            "(if (i64.eq (i64.load (i32.const {at})) (i64.const {tick}))
+               (then (i32.store (i32.const {REPLY}) (i32.const 1))
+                     (i32.store8 (i32.const {command}) (i32.const 23))
+                     (f32.store (i32.const {value}) (f32.const 1))
+                     (i32.store (i32.const {word}) (i32.const {key}))))",
+            at = IO + oag_ext_abi::TICK_AT,
+            command = REPLY + 4,
+            value = REPLY + 4 + oag_ext_abi::COMMAND_VALUE,
+            word = REPLY + 4 + oag_ext_abi::COMMAND_WORD,
+            key = oag_ext_abi::channel_key(channel) as i32,
+        )
+    };
+    let publishes = ["test.gate/shut", "test.gate/open"];
+    let wasm = wat::parse_str(format!(
+        r#"(module (memory (export "memory") 1)
+            (func (export "oag_abi") (result i32) i32.const {abi})
+            (func (export "oag_io") (result i32) i32.const {IO})
+            (func (export "tick") (result i32) {on} {back} i32.const 0))"#,
+        abi = oag_ext_abi::ABI_WORD,
+        on = send(400, publishes[0]),
+        back = send(440, publishes[1]),
+    ))
+    .expect("the guest assembles");
+    Source {
+        mod_id: "test.gate".to_owned(),
+        version: "1.0.0".to_owned(),
+        module: "test.wasm".to_owned(),
+        titles: Vec::new(),
+        api: 1,
+        memory_pages: 1,
+        state_bytes: 0,
+        drives_ai_pickup: false,
+        scope: Scope::Rules,
+        read: std::sync::Arc::new(move || Ok(wasm.clone())),
+        strings: std::sync::Arc::new(|_| Default::default()),
+        icons: Vec::new(),
+        effects: Vec::new(),
+        shaders: Vec::new(),
+        sounds: Vec::new(),
+        files: std::sync::Arc::new(|_| Err("no files".into())),
+        pickup: None,
+        pickup_titles: Vec::new(),
+        pickup_odds: Vec::new(),
+        options: Default::default(),
+        channels: Declared {
+            publishes: publishes.map(str::to_owned).to_vec(),
+            listens: Vec::new(),
+        },
+    }
 }
 
 fn race(params: &RaceParams, gate_goes: Goes) -> Box<Race> {
@@ -126,7 +195,14 @@ fn race(params: &RaceParams, gate_goes: Goes) -> Box<Race> {
         paths: &[],
         routes: &[],
     };
-    let modules: Prepared = prepare(&[], "wipeout-pulse", None, modded, None, &mut Vec::new());
+    let sources = if gate_goes == Goes::ByAModule {
+        vec![module()]
+    } else {
+        Vec::new()
+    };
+    let mut report = Vec::new();
+    let modules: Prepared = prepare(&sources, "wipeout-pulse", None, modded, None, &mut report);
+    assert!(report.iter().all(|l| !l.contains("left out")), "{report:?}");
     let setup = track_race::setup(track, track_race::ship(), params.seed);
     let mut race = Box::new(Race::start(setup, ViewSetup::headless(), modules));
     oag_net::race::prepare(&mut race, params).expect("prepares");
@@ -165,6 +241,14 @@ fn a_network_race_agrees_on_what_the_clock_sends() {
     let words = agrees(Goes::ByTheClock);
     // Two orders at the least, one of them back.
     assert!(words[0] > 272 + 120 && words[2] >> 2 == 1, "{words:?}");
+}
+
+/// And on one a module of the host's mods sends, where every machine runs the module.
+#[test]
+fn a_network_race_agrees_on_what_a_module_sends() {
+    let words = agrees(Goes::ByAModule);
+    assert_eq!(words[0], 441, "sent back in tick 440: {words:?}");
+    assert_eq!((words[1], words[2] & 3), (40, 2), "{words:?}");
 }
 
 fn agrees(gate_goes: Goes) -> Vec<u64> {

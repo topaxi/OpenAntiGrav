@@ -403,6 +403,14 @@ impl Driver {
                 self.session.demo.key = true;
                 self.frame(None)?;
             }
+            Step::ShortcutPad { control, down } => {
+                self.session.controls.shortcut_mut().pad(
+                    oag_input::shortcut::Device::Pad(0),
+                    *control,
+                    *down,
+                );
+                self.frame(None)?;
+            }
             Step::Wreck(slot) => {
                 self.wreck(*slot)?;
                 self.frame(None)?;
@@ -1343,6 +1351,10 @@ fn page_screen(stage: &MenuStage) -> Screen {
                 Entry::Back { .. } => ("back", None, None, Vec::new()),
                 Entry::Binding { .. } => ("binding", None, None, Vec::new()),
                 Entry::Inert { .. } => ("inert", None, None, Vec::new()),
+                Entry::Shortcut { setting, bound, .. } => {
+                    let bound = (!bound.is_empty()).then(|| bound.clone());
+                    ("shortcut", Some(setting.clone()), bound, Vec::new())
+                }
                 Entry::Choice {
                     setting,
                     values,

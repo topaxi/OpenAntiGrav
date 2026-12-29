@@ -116,6 +116,16 @@ impl PadControl {
             })
     }
 
+    /// The control a pad event came from.
+    #[must_use]
+    pub fn of(button: gilrs::Button, code: u32) -> Self {
+        if button == gilrs::Button::Unknown {
+            Self::Raw(code)
+        } else {
+            Self::Named(button)
+        }
+    }
+
     /// The value that parses back to this control; what `--probe-pad` prints.
     #[must_use]
     pub fn describe(button: gilrs::Button, code: u32) -> String {

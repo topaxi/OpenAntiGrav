@@ -452,6 +452,20 @@ pub enum Entry {
         /// Abstract button.
         button: Button,
     },
+    /// Shows the controls bound to a switch of the program and, confirmed, fires the action
+    /// that reads new ones. Unlike [`Self::Binding`] what it holds is a setting.
+    Shortcut {
+        /// Row label.
+        label: String,
+        /// The settings key the composition root knows this by.
+        setting: String,
+        /// What is bound, as the row shows it. Seeded by [`Menu::seed`]; empty is unbound.
+        bound: String,
+        /// The word an unbound row shows.
+        unbound: String,
+        /// What a confirm fires.
+        action: Action,
+    },
     /// Goes back to the previous page, or leaves the menus from the root.
     Back {
         /// Row label.
@@ -475,6 +489,7 @@ impl Entry {
             | Self::Choice { label, .. }
             | Self::Toggle { label, .. }
             | Self::Binding { label, .. }
+            | Self::Shortcut { label, .. }
             | Self::Inert { label }
             | Self::Back { label } => label,
         }
@@ -484,7 +499,9 @@ impl Entry {
     #[must_use]
     pub fn setting(&self) -> Option<&str> {
         match self {
-            Self::Choice { setting, .. } | Self::Toggle { setting, .. } => Some(setting),
+            Self::Choice { setting, .. }
+            | Self::Toggle { setting, .. }
+            | Self::Shortcut { setting, .. } => Some(setting),
             _ => None,
         }
     }
@@ -502,6 +519,9 @@ impl Entry {
                 .get(*current)
                 .map(|option| Value::Text(option.label.clone())),
             Self::Toggle { on, .. } => Some(Value::Flag(*on)),
+            Self::Shortcut { bound, unbound, .. } => Some(Value::Text(
+                if bound.is_empty() { unbound } else { bound }.clone(),
+            )),
             _ => None,
         }
     }
@@ -808,6 +828,17 @@ impl Menu {
                         Value::Flag(flag),
                     ) if key == setting => {
                         *on = *flag;
+                        seeded = true;
+                    }
+                    (
+                        Entry::Shortcut {
+                            setting: key,
+                            bound,
+                            ..
+                        },
+                        Value::Text(text),
+                    ) if key == setting => {
+                        bound.clone_from(text);
                         seeded = true;
                     }
                     _ => {}

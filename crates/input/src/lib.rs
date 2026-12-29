@@ -21,6 +21,7 @@ pub mod pad;
 pub mod probe;
 pub mod prompt;
 pub mod rumble;
+pub mod shortcut;
 pub mod touch;
 pub mod view;
 
@@ -710,6 +711,7 @@ impl Controls {
     pub fn release_all(&mut self) {
         self.each_keyboard().for_each(Keyboard::release_all);
         self.android.release_all();
+        self.pad.shortcut_mut().release(None);
         self.touch = Reading::default();
     }
 
@@ -718,6 +720,13 @@ impl Controls {
     /// as a tap too, so one shorter than a tick still reaches the menus.
     pub fn android_key(&mut self, code: u32, pressed: bool) -> bool {
         let spent = self.android.key(code, pressed);
+        if let Some(button) = android::pad_button(code) {
+            self.pad.shortcut_mut().pad(
+                shortcut::Device::Android,
+                music::PadControl::Named(button),
+                pressed,
+            );
+        }
         self.android_spoke |= spent;
         if spent
             && pressed
@@ -766,6 +775,41 @@ impl Controls {
     /// Binds the pad's music controls. See [`Pad::set_music_bindings`].
     pub fn set_music_bindings(&mut self, bindings: music::MusicBindings) {
         self.pad.set_music_bindings(bindings);
+    }
+
+    /// The program's own shortcut, fed by every device. See [`shortcut`].
+    pub fn shortcut_mut(&mut self) -> &mut shortcut::Tracker {
+        self.pad.shortcut_mut()
+    }
+
+    /// The game button `control` is, if it is one.
+    #[must_use]
+    pub fn button_of(&self, control: &shortcut::Control) -> Option<Button> {
+        match control {
+            shortcut::Control::Key(name) => keys::candidates()
+                .iter()
+                .find(|(candidate, _)| candidate == name)
+                .and_then(|(_, key)| self.bindings().resolve(key)),
+            shortcut::Control::Pad(music::PadControl::Named(button)) => pad::map_button(*button),
+            shortcut::Control::Pad(music::PadControl::Raw(_)) => None,
+        }
+    }
+
+    /// Whether the game itself reads `control`: a bound button, or an analog trigger.
+    #[must_use]
+    pub fn plays(&self, control: &shortcut::Control) -> bool {
+        use gilrs::Button::{LeftTrigger2, RightTrigger2};
+        self.button_of(control).is_some()
+            || matches!(
+                control,
+                shortcut::Control::Pad(music::PadControl::Named(LeftTrigger2 | RightTrigger2))
+            )
+    }
+
+    /// See [`Self::shortcut_mut`].
+    #[must_use]
+    pub fn shortcut(&self) -> &shortcut::Tracker {
+        self.pad.shortcut()
     }
 
     /// The pad, to drive its motors.

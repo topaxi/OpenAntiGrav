@@ -314,7 +314,8 @@ other has. A viewer or a map takes the collision as it starts with `Track::stand
 wall that waits for a trigger:
 
 - it starts shut across the line, and has no trigger that opens it between the grid and itself,
-  whichever way round a fork a craft takes;
+  whichever way round a fork a craft takes. A gate across one arm of a fork whose other arm is open
+  may be opened by anything the track sends, a lap too;
 - its order shuts the only road, no trigger of the track sends what would open it, and it does not
   give way;
 - it is across the line less than **3.5 seconds** after its order, which is what the fastest craft of

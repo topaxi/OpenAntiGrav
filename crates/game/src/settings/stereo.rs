@@ -6,6 +6,7 @@
 //! 02.30's"). The output and the eye order are ours, a desktop's displays needing them.
 
 use oag_display::stereo::Layout;
+use oag_input::shortcut::Shortcut;
 use oag_ui::menu::Value;
 use serde::{Deserialize, Serialize};
 
@@ -13,7 +14,7 @@ use serde::{Deserialize, Serialize};
 pub const PREFIX: &str = "stereo.";
 
 /// The player's choice of stereo 3D.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Stereo3d {
     /// `3D Mode`.
@@ -24,6 +25,9 @@ pub struct Stereo3d {
     pub output: Layout,
     /// The right eye drawn where the left one goes.
     pub swapped: bool,
+    /// The key, pad button or combination that switches [`Self::mode`], each `key:NAME` or
+    /// `pad:NAME` (`oag_input::shortcut`). Empty, the default, is none.
+    pub button: Vec<String>,
 }
 
 impl Default for Stereo3d {
@@ -33,13 +37,14 @@ impl Default for Stereo3d {
             power: 100,
             output: Layout::default(),
             swapped: false,
+            button: Vec::new(),
         }
     }
 }
 
 impl Stereo3d {
     /// The rows' values, keyed as `assets/ui/menu.toml` names them.
-    pub(super) fn seeds(self) -> [(&'static str, Value); 4] {
+    pub(super) fn seeds(&self) -> [(&'static str, Value); 5] {
         let text = |value: &str| Value::Text(value.to_string());
         [
             ("stereo.mode", text(if self.mode { "on" } else { "off" })),
@@ -49,7 +54,26 @@ impl Stereo3d {
                 "stereo.swapped",
                 text(if self.swapped { "swapped" } else { "normal" }),
             ),
+            (
+                "stereo.button",
+                text(
+                    &self
+                        .shortcut()
+                        .unwrap_or_default()
+                        .label()
+                        .unwrap_or_default(),
+                ),
+            ),
         ]
+    }
+
+    /// [`Self::button`] as the reader takes it.
+    ///
+    /// # Errors
+    ///
+    /// Says what is wrong with an entry that does not read.
+    pub fn shortcut(&self) -> Result<Shortcut, String> {
+        Shortcut::from_store(&self.button)
     }
 
     /// Takes a moved row's value.
@@ -85,9 +109,15 @@ mod tests {
             power: 35,
             output: Layout::FramePacked,
             swapped: true,
+            button: Vec::new(),
         };
         let mut read = Stereo3d::default();
-        for (key, value) in moved.seeds() {
+        // The button is read off the devices, not off a row's values.
+        let rows = moved
+            .seeds()
+            .into_iter()
+            .filter(|(key, _)| *key != "stereo.button");
+        for (key, value) in rows {
             let Value::Text(value) = value else {
                 panic!("{key} is not text");
             };

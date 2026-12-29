@@ -20,7 +20,9 @@ use super::{Definition, Entry, RowMeta};
 #[must_use]
 pub fn key(definition: &Definition, entry: &Entry) -> Option<String> {
     Some(match entry {
-        Entry::Choice { setting, .. } | Entry::Toggle { setting, .. } => {
+        Entry::Choice { setting, .. }
+        | Entry::Toggle { setting, .. }
+        | Entry::Shortcut { setting, .. } => {
             format!("setting:{setting}")
         }
         Entry::Run { action, .. } => format!("action:{}", action.name()),
