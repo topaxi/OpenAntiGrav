@@ -1259,8 +1259,9 @@ impl MenuStage {
         // resolved its scene into `view` this frame, and clearing here would
         // erase it. `Renderer::render`'s own black clear is right the rest
         // of the time, when this stage owns the frame outright.
+        let keep = wgpu::LoadOp::Load;
         let load = if frozen_race {
-            wgpu::LoadOp::Load
+            keep
         } else {
             wgpu::LoadOp::Clear(wgpu::Color::BLACK)
         };
@@ -1314,7 +1315,17 @@ impl MenuStage {
             viewport,
             None,
         );
-        hud.draw(gpu, encoder, view, viewport);
+        if let Some((overlay, readout)) = hud.hud() {
+            overlay.draw(
+                &gpu.device,
+                &gpu.queue,
+                encoder,
+                view,
+                readout,
+                None,
+                viewport,
+            );
+        }
         let kept = over.len();
         over.extend(self.preview_row(hud, covering, aside, bound_keys));
         // A second pass into the same encoder: its quads need a buffer of their own.
@@ -1332,7 +1343,7 @@ impl MenuStage {
             self.renderer.set_clips(extra_clips);
         }
         self.renderer.render_with(
-            wgpu::LoadOp::Load,
+            keep,
             &gpu.device,
             &gpu.queue,
             encoder,

@@ -2,7 +2,7 @@
 //! settings page"): the menu stands aside for a stepped row, the row answers pointer and
 //! touch, and nothing is shown over a split screen.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::Value;
 
@@ -68,10 +68,6 @@ fn leftmost_of_the_hud(image: &Image) -> usize {
         .expect("no HUD in the top third")
 }
 
-fn shot(path: &PathBuf) -> Image {
-    super::stereo::shot(path)
-}
-
 /// Stepping a row puts the menu aside and it comes back; the HUD moves with the value while
 /// it is aside; up and down bring the menu back at once; a held button goes on stepping.
 #[test]
@@ -98,7 +94,8 @@ fn a_stepped_row_puts_the_menu_aside_and_the_hud_follows_it() {
         widths.len() > 6,
         "a held button did not go on stepping: {widths:?}"
     );
-    let [wide, narrow] = [&wide, &narrow].map(|path| leftmost_of_the_hud(&shot(path)));
+    let [wide, narrow] =
+        [&wide, &narrow].map(|path| leftmost_of_the_hud(&super::stereo::shot(path)));
     assert!(
         narrow > wide + 40,
         "the HUD did not follow HUD WIDTH: it starts at {wide} and then at {narrow}"

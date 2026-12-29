@@ -141,7 +141,20 @@ impl HudPreview {
         let guard = oag_thread::gpu_workers::Guard::enter("hud-preview");
         let task = oag_thread::Task::spawn("hud-preview", move || {
             guard.hold_to_thread_end();
-            let assets = read(request)?;
+            let Request {
+                key,
+                title,
+                dlc,
+                options,
+            } = request;
+            let mut archives = crate::preview::open_archives(&key.source, &dlc)
+                .map_err(|error| warn!("HUD preview: {error:#}"))
+                .ok()?;
+            let mut report = Vec::new();
+            let assets = oag_raceplay::race_hud(&mut archives, title, &options, &mut report);
+            for line in report {
+                debug!("HUD preview: {line}");
+            }
             Overlay::new(&device, &queue, format, &assets, scale)
                 .map_err(|error| warn!("HUD preview: {error:#}"))
                 .ok()
@@ -236,47 +249,12 @@ impl HudPreview {
         })
     }
 
-    /// Draws the HUD over `view`.
-    pub(crate) fn draw(
-        &mut self,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        viewport: (f32, f32, f32, f32),
-    ) {
-        let alpha = self.alpha;
-        if let Some((_, overlay)) = &mut self.ready {
-            overlay.set_alpha(alpha);
-            overlay.draw(
-                gpu.device(),
-                gpu.queue(),
-                encoder,
-                view,
-                &self.readout,
-                None,
-                viewport,
-            );
-        }
+    /// The HUD to draw at the preview's opacity, with the values it shows.
+    pub(crate) fn hud(&mut self) -> Option<(&mut Overlay, &Readout)> {
+        let (_, overlay) = self.ready.as_mut()?;
+        overlay.set_alpha(self.alpha);
+        Some((overlay, &self.readout))
     }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn read(request: Request) -> Option<Box<oag_hud::Assets>> {
-    let Request {
-        key,
-        title,
-        dlc,
-        options,
-    } = request;
-    let mut archives = crate::preview::open_archives(&key.source, &dlc)
-        .map_err(|error| warn!("HUD preview: {error:#}"))
-        .ok()?;
-    let mut report = Vec::new();
-    let assets = oag_raceplay::race_hud(&mut archives, title, &options, &mut report);
-    for line in report {
-        debug!("HUD preview: {line}");
-    }
-    Some(Box::new(assets))
 }
 
 /// The values a front end's preview shows.
