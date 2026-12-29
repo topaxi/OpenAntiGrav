@@ -1021,7 +1021,8 @@ fn a_race_resumed_from_the_pause_menu_draws_its_hud_at_the_new_width() {
 }
 
 /// HUD WIDTH and HUD HEIGHT, stepped the way a pad steps them: each opens on 100 on a 16:9
-/// window, a step saves its key, and a step back onto the untouched value forgets it.
+/// window, a step saves its key, a step back onto the untouched value forgets it, and HUD
+/// WIDTH offers nothing under the window's lowest.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_hud_width_and_height_rows_save_only_what_was_changed() {
@@ -1033,6 +1034,7 @@ fn the_hud_width_and_height_rows_save_only_what_was_changed() {
         "hud-span",
         "boot; select options; press cross; until page=options; \
          select hud; press cross; until page=hud; \
+         set graphics.hud_width=68; press left; ticks 5; \
          set graphics.hud_width=70; set graphics.hud_height=80; ticks 5; \
          set graphics.hud_width=100; ticks 5; expect page=hud",
         None,
@@ -1048,6 +1050,12 @@ fn the_hud_width_and_height_rows_save_only_what_was_changed() {
         let first = run.states.iter().find_map(|state| value(state, setting));
         assert_eq!(first.as_deref(), Some("100"), "{setting} opens untouched");
     }
+    assert!(
+        !run.states
+            .iter()
+            .any(|state| value(state, "graphics.hud_width").as_deref() == Some("66")),
+        "a step under 68 is offered on a 16:9 window"
+    );
     let saved = std::fs::read_to_string(run.profile.join("config/oag/settings.toml"))
         .expect("the run saved its settings");
     let saved: toml::Table = saved.parse().unwrap();
