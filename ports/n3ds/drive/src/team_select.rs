@@ -221,6 +221,8 @@ impl TeamSelect {
         }
         let mut picker = page.picker(rows, selected, livery, &|_| Vec::new());
         picker.set_help_available(screen.layout.help.is_some());
+        // Pure lists nine teams and scrolls the rest (`docs/ui/selection-screens.md`).
+        picker.fit(&screen.layout);
         // Neither console has a music playlist to open.
         picker.hide_playlist_prompt();
         Ok((
