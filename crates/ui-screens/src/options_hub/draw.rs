@@ -20,6 +20,8 @@ pub(super) const ARROW_FORWARD: [f32; 4] = [774.0, 440.0, 44.0, 48.0];
 const MIDDLE: f32 = 621.0;
 /// The disc's grid.
 const GRID: [f32; 2] = [960.0, 544.0];
+/// The widest a tile's word is drawn: the tiles' pitch less a gap.
+const LABEL_WIDTH: f32 = 116.0;
 /// Text scales against the menus' face, and how far the pen stands above a capital at scale 1.
 const ROW_SCALE: f32 = 0.5;
 const PEN_ABOVE_CAPS: f32 = 10.0;
@@ -254,9 +256,13 @@ impl Hub {
                         .map(|entry| entry.label().to_string()),
                 });
             if let Some(word) = word {
-                paint
-                    .out
-                    .push(label_under_tile(rect, word, ink.rest, None, true, None));
+                let mut label = label_under_tile(rect, word, ink.rest, None, true, None);
+                // A long word shrinks before it reaches its neighbour's.
+                if let Draw::Text { text, scale, .. } = &mut label {
+                    let wide = (paint.view.measure)(text) * *scale;
+                    *scale *= (LABEL_WIDTH / wide).min(1.0);
+                }
+                paint.out.push(label);
             }
         }
     }
