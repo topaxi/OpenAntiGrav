@@ -166,6 +166,7 @@ lacks setting:race.tournament_races no network and no split screen
 lacks setting:race.variant Team Selection picks the hull
 lacks setting:race.zone_target Pulse has no Zone Battle
 lacks setting:replays.selected no replays are recorded
+lacks setting:stereo.button no 3D screen
 lacks setting:stereo.mode no 3D screen
 lacks setting:stereo.output no 3D screen
 lacks setting:stereo.power no 3D screen
