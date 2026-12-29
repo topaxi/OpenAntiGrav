@@ -141,14 +141,21 @@ fn the_race_page_reads_the_racebox_settings_screen_off_both_pressings() {
                 .iter()
                 .filter(|d| matches!(d, Draw::GradientFill { .. }))
                 .count();
+            let labels = list
+                .iter()
+                .filter(|d| matches!(d, Draw::FacedText { role: "Title", x, .. } if *x == 50.0))
+                .count();
             assert!(
-                rules >= 12,
-                "{label}: the {page} page draws the rules ({rules})"
-            );
-            assert!(
-                list.iter()
-                    .any(|d| matches!(d, Draw::FacedText { role: "Title", x, .. } if *x == 50.0)),
+                labels > 0,
                 "{label}: the {page} labels draw in the Title face at the label column"
+            );
+            // The heading stands at the label column too, so the rows are one fewer. A rule is
+            // two gradients: one over the first row and one under each.
+            let rows = labels - 1;
+            assert_eq!(
+                rules,
+                2 * (rows + 1),
+                "{label}: the {page} page draws a rule around each of its {rows} rows and no more"
             );
         }
         menu.open("options");
