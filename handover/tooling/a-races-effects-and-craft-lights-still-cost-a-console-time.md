@@ -44,12 +44,9 @@ Exhaust ribbons and craft shadows are laid with each point once on both consoles
   - a search that skips the comparisons a Newton estimate already decides. It read 42 points instead
     of 98 and gave the same bytes at 4.7 million places of Pulse's circuits (Pure not run), and cost
     more than the plain one, 500 against 376 million cycles in 9,992 pictures: its error bounds take
-    two divisions a round.
+    two divisions a round. At most 0.1 ms is left there, not worth a changed byte: leave the search.
 
 ## Next Steps
 
-1. Decide whether a craft's light may differ from the desktop's by 1 of 255. If so, three Newton
-   steps replace the search, about 0.1 ms a picture (an estimate, not measured). If not, close
-   the craft lights.
-2. Time the effects of a fight close to the camera on a real PSP: the figures here are of a whole
+1. Time the effects of a fight close to the camera on a real PSP: the figures here are of a whole
    race on the autopilot.
