@@ -431,11 +431,15 @@ class OAG_PT_track(Panel):
                 layout.prop(obj, "oag_loop")
                 layout.prop(obj, "oag_on")
                 layout.prop(obj, "oag_on_value")
+                layout.prop(obj, "oag_off")
+                layout.prop(obj, "oag_off_value")
         elif obj.type == "EMPTY" and obj.animation_data is not None:
             layout.label(text="Moves what hangs on it:")
             layout.prop(obj, "oag_loop")
             layout.prop(obj, "oag_on")
             layout.prop(obj, "oag_on_value")
+            layout.prop(obj, "oag_off")
+            layout.prop(obj, "oag_off_value")
         elif scene_art.is_art(obj):
             layout.label(text="Art mesh (untagged):")
             layout.prop(obj, "oag_shadow")
@@ -642,6 +646,16 @@ def _props():
         description="With Start on: only an event carrying exactly this number (glTF oag_on_value) starts the "
         "animation, e.g. a checkpoint's gate number. Empty starts on any value",
     )
+    ob.oag_off = StringProperty(
+        name="Back on",
+        description="With Start on, for what moves collision: the channel that plays the animation backwards from "
+        "wherever it is (glTF oag_off), so a gate shuts again. Needs Motion clamp. Empty never goes back",
+    )
+    ob.oag_off_value = StringProperty(
+        name="Back on value",
+        description="With Back on: only an event carrying exactly this number (glTF oag_off_value) sends it back. "
+        "Empty goes back on any value",
+    )
     ob.oag_intensity = FloatProperty(
         name="Intensity",
         description="The file's intensity (a multiplier on the colour for the ships' light), not Blender's strength",
@@ -730,6 +744,8 @@ def _unprops():
         "oag_emit",
         "oag_on",
         "oag_on_value",
+        "oag_off",
+        "oag_off_value",
         "oag_pad",
         "oag_shader",
         "oag_intensity",

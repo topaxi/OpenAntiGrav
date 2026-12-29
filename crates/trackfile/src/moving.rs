@@ -9,7 +9,7 @@
 
 use oag_vex::collision::{CollisionNode, SurfaceKind};
 
-use crate::art::motion::{Repeat, unit_length};
+use crate::art::motion::{Back, Repeat, unit_length};
 use crate::{Error, Track};
 
 pub(crate) mod shut;
@@ -39,6 +39,8 @@ pub struct Mover {
     pub on: Option<String>,
     /// `oag_on_value`: with [`Self::on`], start only on an event carrying exactly this value.
     pub on_value: Option<f32>,
+    /// `oag_off`: with [`Self::on`], what plays it backwards.
+    pub back: Option<Back>,
     /// The colliders it moves.
     pub parts: Vec<Part>,
 }
@@ -93,8 +95,9 @@ impl Trapped {
 }
 
 impl Mover {
-    /// Whether another start plays it again. One that stops elsewhere than it began plays once:
-    /// starting over would take its colliders through whatever stands between.
+    /// Whether another start plays it again, where nothing sends it back. One that stops elsewhere
+    /// than it began plays once: starting over would take its colliders through whatever stands
+    /// between.
     #[must_use]
     pub fn plays_again(&self, nodes: &[CollisionNode]) -> bool {
         self.repeat == Repeat::Clamp
@@ -286,6 +289,15 @@ fn refuse(what: &str, why: impl Into<String>) -> Error {
 /// than [`LONGEST`].
 pub(crate) fn check(track: &Track) -> Result<(), Error> {
     let mut moved: Vec<usize> = Vec::new();
+    for animation in track.art.iter().flat_map(|art| &art.animations) {
+        let moves = track.movers.iter().any(|m| m.name == animation.name);
+        if animation.back.is_some() && !moves {
+            return Err(refuse(
+                &format!("animation {:?}", animation.name),
+                "oag_off: it moves no collision, and only what does goes back",
+            ));
+        }
+    }
     for (index, mover) in track.movers.iter().enumerate() {
         let what = format!("animation {:?}", mover.name);
         check_animation(track, index, mover, &what)?;
@@ -359,6 +371,9 @@ fn check_animation(track: &Track, index: usize, mover: &Mover, what: &str) -> Re
     if mover.on_value.is_some() && mover.on.is_none() {
         return Err(refuse(what, "oag_on_value needs an oag_on"));
     }
+    if let Some(back) = &mover.back {
+        check_back(what, mover, back)?;
+    }
     let art: Vec<_> = track
         .art
         .iter()
@@ -379,11 +394,40 @@ fn check_animation(track: &Track, index: usize, mover: &Mover, what: &str) -> Re
         animation.repeat == mover.repeat
             && animation.on == mover.on
             && animation.on_value == mover.on_value
+            && animation.back == mover.back
     };
     if !art.into_iter().all(same) {
         return Err(refuse(
             what,
-            "its art and its collision disagree on oag_loop, oag_on or oag_on_value",
+            "its art and its collision disagree on oag_loop, oag_on or oag_off, or on their values",
+        ));
+    }
+    Ok(())
+}
+
+fn check_back(what: &str, mover: &Mover, back: &Back) -> Result<(), Error> {
+    crate::props::check_channel(what, "oag_off", &back.on)?;
+    if back.value.is_some_and(|value| !value.is_finite()) {
+        return Err(refuse(what, "oag_off_value is not a finite number"));
+    }
+    let Some(on) = &mover.on else {
+        return Err(refuse(
+            what,
+            "oag_off needs an oag_on: say what starts it too",
+        ));
+    };
+    if mover.repeat == Repeat::Loop {
+        return Err(refuse(
+            what,
+            "a loop cannot go back: let it hold its last key (oag_loop \"clamp\"), or take oag_off \
+             away",
+        ));
+    }
+    if back.hears(on, mover.on_value) {
+        return Err(refuse(
+            what,
+            "one event would start it and send it back: give oag_off another channel than oag_on, \
+             or each its own value",
         ));
     }
     Ok(())

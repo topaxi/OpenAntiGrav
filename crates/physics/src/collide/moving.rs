@@ -7,6 +7,7 @@
 //! (`docs/physics/moving-collision.md`).
 
 mod path;
+mod run;
 
 #[cfg(target_os = "psp")]
 use alloc::{sync::Arc, vec::Vec};
@@ -19,6 +20,7 @@ use oag_core::math::Vec3;
 use super::{Aabb, Ray, RaycastHit, Raycaster, Surface, Tie, TriangleSoup};
 
 pub use path::{Keys, Path, Place};
+pub use run::{Run, Way};
 
 /// What a part's motion counts its ticks from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -26,8 +28,8 @@ pub enum Start {
     /// The race's first tick.
     #[default]
     Clock,
-    /// The start with this index of those [`super::CollisionWorld::move_parts_to`] is given. The
-    /// part stands at its beginning until there is one.
+    /// The run with this index of those [`super::CollisionWorld::move_parts_to`] is given. The
+    /// part stands at its beginning where there is none.
     Trigger(usize),
 }
 
@@ -87,17 +89,20 @@ impl Part {
         Some(outside(&hit, &ray, &place))
     }
 
-    /// Ticks into the motion at `tick`, `starts` as [`super::CollisionWorld::move_parts_to`]
-    /// takes them.
+    /// The run it goes by, of those [`super::CollisionWorld::move_parts_to`] takes; `None` for one
+    /// that goes by the clock.
     #[must_use]
-    pub fn elapsed(&self, tick: u64, starts: &[Option<u64>]) -> u64 {
+    pub fn run(&self, runs: &[Run]) -> Option<Run> {
         match self.start {
-            Start::Clock => tick,
-            Start::Trigger(index) => match starts.get(index) {
-                Some(&Some(start)) => tick.saturating_sub(start),
-                _ => 0,
-            },
+            Start::Clock => None,
+            Start::Trigger(index) => Some(runs.get(index).copied().unwrap_or_default()),
         }
+    }
+
+    /// Ticks into the motion at `tick`.
+    #[must_use]
+    pub fn elapsed(&self, tick: u64, runs: &[Run]) -> u64 {
+        self.run(runs).map_or(tick, |run| run.elapsed(tick))
     }
 }
 
@@ -167,12 +172,12 @@ impl Moving {
         floors.cloned().collect()
     }
 
-    pub(super) fn move_to(&mut self, tick: u64, starts: &[Option<u64>]) {
+    pub(super) fn move_to(&mut self, tick: u64, runs: &[Run]) {
         self.placed.clear();
         self.placed.extend(self.parts.iter().map(|part| {
-            let elapsed = part.elapsed(tick, starts);
-            let now = part.path.place(elapsed);
-            let before = [1, 2].map(|ticks| part.path.place(elapsed.saturating_sub(ticks)));
+            let at = |tick| part.path.place(part.elapsed(tick, runs));
+            let now = at(tick);
+            let before = [1, 2].map(|ticks| at(tick.saturating_sub(ticks)));
             let round = bounds(&part.soup, &now);
             let mut swept = bounds(&part.soup, &before[0]);
             swept.expand(round.min);

@@ -13,8 +13,8 @@ use oag_trackfile::art::motion::Repeat;
 use crate::loopback::{Pace, drive, params, pilot};
 
 /// The Blender add-on's example, with its gate started by a box two points of the line past the
-/// grid.
-fn circuit() -> oag_trackfile::Track {
+/// grid, and with `back` sent back by one two points further on, in the middle of its way.
+fn circuit(back: bool) -> oag_trackfile::Track {
     let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../trackfile/tests/fixtures/blender_moving.track.toml");
     let mut track = oag_trackfile::read(&file).expect("the example").track;
@@ -34,21 +34,36 @@ fn circuit() -> oag_trackfile::Track {
     for axis in 0..4 {
         to_world[axis * 5] = 1.0;
     }
-    to_world[12..15].copy_from_slice(&line[(nearest + 2) % line.len()].pos);
-    track.channels = vec![channel.clone()];
-    track.triggers = vec![oag_trackfile::props::Trigger {
-        name: "past the grid".into(),
-        to_world,
-        min: [-40.0; 3],
-        max: [40.0; 3],
-        props: Default::default(),
-        emits: Some(channel),
-    }];
+    let trigger = |points: usize, channel: &str| {
+        let mut to_world = to_world;
+        to_world[12..15].copy_from_slice(&line[(nearest + points) % line.len()].pos);
+        oag_trackfile::props::Trigger {
+            name: format!("{points} past the grid"),
+            to_world,
+            min: [-40.0; 3],
+            max: [40.0; 3],
+            props: Default::default(),
+            emits: Some(channel.to_owned()),
+        }
+    };
+    let mut triggers = vec![trigger(2, &channel)];
+    let mut channels = vec![channel];
+    if back {
+        let open = format!("{}/open", track.id);
+        triggers.push(trigger(4, &open));
+        gate.back = Some(oag_trackfile::art::motion::Back {
+            on: open.clone(),
+            value: None,
+        });
+        channels.push(open);
+    }
+    track.triggers = triggers;
+    track.channels = channels;
     track
 }
 
-fn race(params: &RaceParams) -> Box<Race> {
-    let track = circuit();
+fn race(params: &RaceParams, back: bool) -> Box<Race> {
+    let track = circuit(back);
     let props = TrackProps {
         triggers: track.triggers.clone(),
         ..TrackProps::default()
@@ -72,12 +87,27 @@ fn race(params: &RaceParams) -> Box<Race> {
 /// confirmed tick, corrections and all, and all three have the gate started on the same tick.
 #[test]
 fn a_network_race_agrees_on_what_moves() {
+    agrees(false);
+}
+
+/// And on a gate that is sent back while it moves.
+#[test]
+fn a_network_race_agrees_on_a_gate_that_turns_round() {
+    let words = agrees(true);
+    assert_eq!(words[2] & 3, 2, "it never went back: {words:?}");
+    assert!(
+        words[1] > 0 && words[2] >> 2 == 1,
+        "not in mid-movement: {words:?}"
+    );
+}
+
+fn agrees(back: bool) -> Vec<u64> {
     let params = params(2);
     let clock = Clock::default();
-    let mut host = Host::new(race(&params), params.clone());
+    let mut host = Host::new(race(&params, back), params.clone());
     let mut clients: Vec<_> = (0..2u32)
         .map(|n| {
-            let raced = race(&params);
+            let raced = race(&params, back);
             let (server_end, client_end) = Loopback::pair();
             host.join(Box::new(server_end));
             let link: Box<dyn Link> = Box::new(Shim::with_clock(
@@ -98,14 +128,15 @@ fn a_network_race_agrees_on_what_moves() {
         .collect();
     let pace = Pace::Virtual(clock, std::time::Duration::from_micros(16_667));
     let totals = drive(&mut host, &mut clients, 900, &pace);
-    let started = host.race().core.sim.mover_starts().to_vec();
-    assert!(started[0].is_some(), "nobody set the gate off");
+    let started = host.race().core.sim.mover_words().collect::<Vec<_>>();
+    assert!(started[0] > 0, "nobody set the gate off");
     for ((_, race, _), total) in clients.iter().zip(&totals) {
         assert_eq!(total.hash_mismatches, 0, "{total:?}");
         assert!(total.hash_matches > 500, "{total:?}");
         assert!(total.corrections > 0, "nothing was corrected: {total:?}");
-        assert_eq!(race.core.sim.mover_starts(), started);
+        assert_eq!(race.core.sim.mover_words().collect::<Vec<_>>(), started);
     }
+    started
 }
 
 /// A gate somebody else has set off is a difference the client corrects by itself: it may move no
@@ -113,23 +144,23 @@ fn a_network_race_agrees_on_what_moves() {
 #[test]
 fn the_digest_knows_a_gate_that_was_set_off() {
     let params = params(1);
-    let mut ran = race(&params);
+    let mut ran = race(&params, false);
     let before = oag_net::weapon_sync::digest(&ran.core.sim);
     let state = ran.core.sim.server_state();
     let mut held = oag_gameplay::InputSnapshot::EMPTY;
-    while ran.core.sim.mover_starts()[0].is_none() {
+    while ran.core.sim.mover_words().next() == Some(0) {
         held.buttons
             .begin_frame(oag_gameplay::input::Button::Cross.bit());
         ran.tick(&oag_gameplay::PlayerInputs::single(held));
         ran.core.sim.drain_cues();
         assert!(ran.core.sim.world.tick < 1200, "nobody set it off");
     }
-    let mut world = race(&params);
+    let mut world = race(&params, false);
     world.core.sim.adopt_server_state(&state).expect("its own");
     assert_eq!(oag_net::weapon_sync::digest(&world.core.sim), before);
     // The same world but for the start.
-    let after = ran.core.sim.mover_starts().to_vec();
+    let after = ran.core.sim.mover_words().collect::<Vec<_>>();
     ran.core.sim.world = world.core.sim.world.clone();
-    assert_eq!(ran.core.sim.mover_starts(), after);
+    assert_eq!(ran.core.sim.mover_words().collect::<Vec<_>>(), after);
     assert_ne!(oag_net::weapon_sync::digest(&ran.core.sim), before);
 }

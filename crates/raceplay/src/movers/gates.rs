@@ -8,7 +8,7 @@
 
 use oag_ai::Line;
 use oag_core::math::Vec3;
-use oag_physics::collide::moving::Part;
+use oag_physics::collide::moving::{Part, Run, Way};
 use oag_physics::collide::{Aabb, Raycaster};
 use oag_physics::{CollisionWorld, Ray, ShipControls, Surface};
 
@@ -73,6 +73,8 @@ struct Gate {
     to: usize,
     /// When it is shut.
     shut: Shut,
+    /// When it is on its way back, counted from its last key.
+    shut_back: Shut,
 }
 
 /// How the gate each craft is coming to holds it up: `None` where none does.
@@ -273,29 +275,40 @@ impl Gate {
         let shut: Vec<bool> = (0..shut.len())
             .map(|look| shut[look.saturating_sub(1)..(look + 2).min(shut.len())].contains(&true))
             .collect();
+        let shut = Shut::of(&shut, STEP, path, LATE);
         Some(Self {
             part: index,
             from: places[first] % line.len(),
             to: (places[last] + STRIDE) % line.len(),
-            shut: Shut::of(&shut, STEP, path, LATE),
+            shut_back: if path.repeats() {
+                Shut::default()
+            } else {
+                shut.backwards(path)
+            },
+            shut,
         })
     }
 
     /// Whether it stays open from one tick to another, as far as anybody can tell now.
-    fn open(&self, part: &Part, starts: &[Option<u64>], from: u64, to: u64) -> bool {
-        self.opens(part, starts, from, to.saturating_sub(from)) == Some(from)
+    fn open(&self, part: &Part, runs: &[Run], from: u64, to: u64) -> bool {
+        self.opens(part, runs, from, to.saturating_sub(from)) == Some(from)
     }
 
     /// The first tick from `from` on at which it is open and stays so for `ticks`: `None` where
     /// that never comes unless somebody starts it.
-    fn opens(&self, part: &Part, starts: &[Option<u64>], from: u64, ticks: u64) -> Option<u64> {
-        let (path, elapsed) = (part.path(), part.elapsed(from, starts));
+    fn opens(&self, part: &Part, runs: &[Run], from: u64, ticks: u64) -> Option<u64> {
+        let (path, elapsed) = (part.path(), part.elapsed(from, runs));
         let phase = path.phase(elapsed);
         // One that waits for its trigger stays as it is.
-        if part.elapsed(from + 1, starts) == elapsed {
+        if part.elapsed(from + 1, runs) == elapsed {
             return self.shut.open(path, phase, 0).then_some(from);
         }
-        let wait = self.shut.opens(path, phase, ticks)?;
+        let back = part.run(runs).is_some_and(|run| run.way() == Way::Back);
+        let wait = if back {
+            (self.shut_back).opens(path, path.ticks() - phase, ticks)?
+        } else {
+            self.shut.opens(path, phase, ticks)?
+        };
         Some(from + wait)
     }
 }
@@ -380,13 +393,13 @@ impl RaceSim {
     /// What `gate`, which is `long`, does to a craft `distance` before it at `speed`.
     fn hold(&self, gate: &Gate, distance: f32, long: f32, speed: f32) -> Option<Hold> {
         let part = &self.collision.parts()[gate.part];
-        let (starts, now) = (self.movers.starts(), self.world.tick);
+        let (runs, now) = (self.movers.runs(), self.world.tick);
         let pace = speed.max(PASSING);
         let arrives = now + ticks(distance, pace) as u64;
         let gone = now + ticks(distance + long + BEFORE, pace) as u64;
         if gate.open(
             part,
-            starts,
+            runs,
             arrives.saturating_sub(EARLY).max(now),
             gone + LATE,
         ) {
@@ -396,7 +409,7 @@ impl RaceSim {
         let still = braking(stop, 0.0) * room(stop);
         // From the stopping place it takes a run-up; a craft that arrives as it opens needs less.
         let across = ticks(BEFORE + long + BEFORE, PASSING) as u64 + LATE;
-        let opens = gate.opens(part, starts, now, across);
+        let opens = gate.opens(part, runs, now, across);
         let to = |ceiling| Hold {
             ceiling,
             for_good: false,
@@ -509,7 +522,7 @@ impl RaceSim {
     /// waits at its gates.
     fn time_to(&self, line: u16, from: usize, to: usize, speed: f32) -> Trip {
         let line = &self.movers.gates.0[usize::from(line)];
-        let (starts, now) = (self.movers.starts(), self.world.tick);
+        let (runs, now) = (self.movers.runs(), self.world.tick);
         let length = match line.ahead(from, to) {
             // A whole round where both ends are one sample.
             0.0 => line.length,
@@ -525,7 +538,7 @@ impl RaceSim {
             let part = &self.collision.parts()[gate.part];
             let arrives = now + (ticks(distance, speed) + waits) as u64;
             let across = ticks(line.ahead(gate.from, gate.to) + BEFORE, speed) as u64 + LATE;
-            match gate.opens(part, starts, arrives, across) {
+            match gate.opens(part, runs, arrives, across) {
                 Some(opens) => waits += (opens - arrives) as f32,
                 None => waits = f32::INFINITY,
             }

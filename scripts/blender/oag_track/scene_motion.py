@@ -160,9 +160,13 @@ def anim_name(obj):
     return obj.get("oag_anim") or obj.name
 
 
-def on_value(obj):
-    """The object's `oag_on_value` as a float, None when empty; ValueError when not a finite number."""
-    text = obj.oag_on_value.strip()
+class SettingError(ValueError):
+    """A setting on an object that the export cannot write."""
+
+
+def event_value(obj, key):
+    """The object's `key` as a float, None when empty; refused when not a finite number."""
+    text = getattr(obj, key).strip()
     if not text:
         return None
     try:
@@ -170,24 +174,33 @@ def on_value(obj):
     except ValueError:
         value = float("nan")
     if not math.isfinite(value):
-        raise ValueError(f"{obj.name!r}: oag_on_value {text!r} is not a finite number")
+        raise SettingError(f"{obj.name!r}: {key} {text!r} is not a finite number")
     return value
 
 
+def back(obj):
+    """(channel, value) of what plays the object's animation backwards, None for nothing."""
+    channel, value = obj.oag_off.strip(), event_value(obj, "oag_off_value")
+    if not channel and value is not None:
+        raise SettingError(f"{obj.name!r}: oag_off_value needs an oag_off")
+    return (channel, value) if channel else None
+
+
 def clock(obj):
-    """(name, repeat, on, on_value) of the animation the settings on `obj` describe."""
-    return anim_name(obj), obj.oag_loop, obj.oag_on.strip() or None, on_value(obj)
+    """(name, repeat, on, on_value, back) of the animation the settings on `obj` describe."""
+    return anim_name(obj), obj.oag_loop, obj.oag_on.strip() or None, event_value(obj, "oag_on_value"), back(obj)
 
 
 def build(groups):
-    """Animations from [(name, repeat, [Channel], on, on_value)] in first-seen order, merged by name."""
+    """Animations from [((name, repeat, on, on_value, back), [Channel])] in first-seen order, merged
+    by name."""
     out, by_name = [], {}
-    for name, repeat, chans, on, on_value in groups:
+    for (name, repeat, on, on_value, back), chans in groups:
         if not chans:
             continue
         anim = by_name.get(name)
         if anim is None:
-            anim = by_name[name] = Animation(name, [], repeat, on, on_value)
+            anim = by_name[name] = Animation(name, [], repeat, on, on_value, back)
             out.append(anim)
         elif anim.repeat != repeat:
             raise ValueError(f"animation {name!r}: objects disagree on oag_loop")
@@ -195,6 +208,8 @@ def build(groups):
             raise ValueError(f"animation {name!r}: objects disagree on oag_on")
         elif anim.on_value != on_value:
             raise ValueError(f"animation {name!r}: objects disagree on oag_on_value")
+        elif anim.back != back:
+            raise ValueError(f"animation {name!r}: objects disagree on oag_off or oag_off_value")
         anim.channels += chans
     return out
 
@@ -245,6 +260,9 @@ class Keyed:
         obj.oag_loop = anim.repeat
         obj.oag_on = anim.on or ""
         obj.oag_on_value = "" if anim.on_value is None else repr(anim.on_value)
+        off, off_value = anim.back or ("", None)
+        obj.oag_off = off
+        obj.oag_off_value = "" if off_value is None else repr(off_value)
 
     def keys(self, obj, path, times, values, interpolation="LINEAR"):
         obj.rotation_mode = "QUATERNION"

@@ -35,6 +35,17 @@ impl Shut {
         Self(shut)
     }
 
+    /// The same stretches as an animation played backwards has them, counted from its last key:
+    /// `path` ends, and does not repeat.
+    pub(super) fn backwards(&self, path: &Path) -> Self {
+        let end = path.ticks();
+        let stretches = self.0.iter().rev().map(|&(from, to)| {
+            let past = if from == 0 { u64::MAX } else { end - from + 1 };
+            ((end + 1).saturating_sub(to), past)
+        });
+        Self(stretches.collect())
+    }
+
     /// Ticks from `phase` of `path` to where it is shut: 0 where it is, `None` where it never is
     /// again.
     fn after(&self, path: &Path, phase: u64) -> Option<u64> {
@@ -100,7 +111,7 @@ mod tests {
     #[test]
     fn the_stretches_say_what_a_walk_over_every_tick_says() {
         let mut rng = Rng::new(11);
-        let mut waits = [0; 3];
+        let (mut waits, mut backs) = ([0; 3], 0);
         for case in 0..400 {
             let path = path(1 + u64::from(rng.next_u32() % 200), case % 2 == 0);
             let mut shut = false;
@@ -130,9 +141,19 @@ mod tests {
                     "{looks:?} at {phase} of {} for {ticks}",
                     path.ticks()
                 );
+                if !path.repeats() {
+                    let back = gate.backwards(&path);
+                    // Counted from the last key, and standing on the first one at the end.
+                    let is_shut = |gone: u64| is_shut(path.ticks().saturating_sub(gone));
+                    let open = |from: u64| (from..=from + ticks).all(|tick| !is_shut(tick));
+                    let opens = (0..=path.ticks() + ticks).find(|wait| open(phase + wait));
+                    assert_eq!(back.opens(&path, phase, ticks), opens, "{looks:?} back");
+                    backs += u32::from(opens.is_some_and(|wait| wait > 0));
+                }
                 waits[opens.map_or(0, |wait| 1 + usize::from(wait > 0))] += 1;
             }
         }
         assert!(waits.iter().all(|&seen| seen > 1000), "{waits:?}");
+        assert!(backs > 1000, "{backs}");
     }
 }

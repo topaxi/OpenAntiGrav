@@ -130,6 +130,7 @@ class Mover:
     repeat: str = "loop"
     on: str = None
     on_value: float = None
+    back: tuple = None
 
 
 # The titles a track may name as its host (`[track] host`) or offer itself on
@@ -238,6 +239,9 @@ class Animation:
     on: str = None
     # With `on`: only an event carrying exactly this value starts it (`oag_on_value`); None, any.
     on_value: float = None
+    # With `on`, and only where it moves collision: (channel, value or None for any) of what plays it
+    # backwards (`oag_off`, `oag_off_value`).
+    back: tuple = None
 
 
 @dataclass

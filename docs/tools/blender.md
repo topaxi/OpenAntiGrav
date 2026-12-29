@@ -372,6 +372,7 @@ rotation, scale, in the Dope Sheet or with `keyframe_insert`); the export does t
 | *Motion* (`oag_loop`: `loop`, `clamp`) | the animation's `oag_loop` extra |
 | *Start on* (`oag_on`, a channel `<mod id>/<name>`) | the animation's `oag_on` extra: it holds its first key until the channel fires ([track-file.md](../formats/track-file.md#channels-events-between-a-track-and-mods)). Objects sharing an `oag_anim` name must agree |
 | *Start on value* (`oag_on_value`, a number) | the animation's `oag_on_value` extra: with *Start on*, only an event carrying exactly this value starts it (a checkpoint's gate number); empty starts on any. Objects sharing an `oag_anim` name must agree |
+| *Back on*, *Back on value* (`oag_off`, `oag_off_value`) | the extras of those names, for what moves collision: the channel that plays the animation backwards ([track-file.md](../formats/track-file.md#moving-collision)). Needs *Start on* and *Motion* `clamp` |
 | a trigger Empty's *Emit* (`oag_emit`) | the glb's `oag_emits` entry: the channel a craft entering it sends; the scene's *Channels published* (`oag_track_channels`, comma-separated) is the manifest's `[channels] publishes` and must name it |
 | The sun lamp's rotation over time | an `oag/sun` node with the rest rotation and a rotation channel; `[art.sun] direction` is the direction at `frame_start`, turned in the race by the rotation from rest |
 
@@ -411,8 +412,9 @@ Code: `scene_moving.py` and `movingfile.py`.
 
 1. Tag the mesh `floor` or `wall` as usual, and give it location or rotation keyframes.
 2. Parent its picture to it. The picture is then part of the same animation and needs no settings.
-3. Set *Motion*, *Start on* and *Start on value* on **the object that has the keyframes**. Colliders
-   that hang on one keyframed object, or on an Empty, move by its one animation, named after it.
+3. Set *Motion*, *Start on* and *Back on* on **the object that has the keyframes**. Colliders
+   that hang on one keyframed object, or on an Empty, move by its one animation, named after it. For
+   a gate that opens and shuts, keyframe the one way, set *Motion* to `clamp` and name both channels.
 4. For a floor, clear *Takes craft along* to let it slide away under a craft.
 5. In the scene, *Caught by a moving part* says whether a craft with no room left is put back or
    destroyed.

@@ -2,7 +2,9 @@
 //! bit and byte-stable beside the art its animation moves, a file without it is what it was, and
 //! every way it is refused names the object and says what to change.
 
-use oag_trackfile::art::motion::{Animation, Channel, Interpolation, Keys, Repeat, Target, Trs};
+use oag_trackfile::art::motion::{
+    Animation, Back, Channel, Interpolation, Keys, Repeat, Target, Trs,
+};
 use oag_trackfile::moving::{FASTEST, LONGEST, MOST_PARTS, Mover, Part};
 use oag_trackfile::{Track, Trapped, from_parts, to_parts};
 use oag_vex::collision::{CollisionGeometry, CollisionMesh, CollisionNode, SurfaceKind};
@@ -66,6 +68,7 @@ fn mover(name: &str, parts: Vec<Part>) -> Mover {
         repeat: Repeat::Loop,
         on: None,
         on_value: None,
+        back: None,
         parts,
     }
 }
@@ -88,6 +91,7 @@ fn moving() -> Track {
         repeat: Repeat::Loop,
         on: None,
         on_value: None,
+        back: None,
         moves_collision: true,
         channels: vec![Channel {
             target: Target::Mesh(1),
@@ -106,6 +110,10 @@ fn moving() -> Track {
         repeat: Repeat::Clamp,
         on: Some("test.gate/open".into()),
         on_value: Some(2.0),
+        back: Some(Back {
+            on: "test.gate/open".into(),
+            value: Some(3.0),
+        }),
         ..mover(
             "gate",
             vec![Part {
@@ -246,6 +254,51 @@ fn refused(change: impl FnOnce(&mut Track), says: &[&str]) {
     for says in says {
         assert!(err.contains(says), "{says:?} is not in: {err}");
     }
+}
+
+#[test]
+fn a_way_back_that_cannot_be_is_refused_with_what_to_change() {
+    let gate = |change: fn(&mut Mover), says: &str| {
+        refused(|t| change(&mut t.movers[1]), &["\"gate\"", says]);
+    };
+    gate(|m| m.repeat = Repeat::Loop, "a loop cannot go back");
+    gate(
+        |m| (m.on, m.on_value) = (None, None),
+        "oag_off needs an oag_on",
+    );
+    let value = |m: &mut Mover, value| m.back.as_mut().unwrap().value = value;
+    for same in [None, Some(2.0)] {
+        refused(
+            |t| value(&mut t.movers[1], same),
+            &["one event would start it and send it back"],
+        );
+    }
+    refused(
+        |t| value(&mut t.movers[1], Some(f32::NAN)),
+        &["oag_off_value is not a finite number"],
+    );
+    gate(
+        |m| m.back.as_mut().unwrap().on = "gate".into(),
+        "oag_off \"gate\" is not a channel name",
+    );
+    let back = || {
+        Some(Back {
+            on: "test.gate/shut".into(),
+            value: None,
+        })
+    };
+    // The picture of the lift says it goes back, and the lift does not.
+    refused(
+        |t| t.art.as_mut().unwrap().animations[0].back = back(),
+        &["\"lift\"", "disagree"],
+    );
+    refused(
+        |t| {
+            t.movers.remove(0);
+            t.art.as_mut().unwrap().animations[0].back = back();
+        },
+        &["\"lift\"", "it moves no collision"],
+    );
 }
 
 #[test]

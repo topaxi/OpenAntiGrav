@@ -3,7 +3,7 @@
 A floor or wall whose own keyframes, or an ancestor's, move it is exported as a moving collider:
 sampled at every frame like the art (`scene_motion`), its vertices in its own space with the
 object's scale in them. The object that has the keyframes also has the settings (*Motion*, *Start
-on*), and names the animation; art that hangs on the same object is part of the same animation,
+on*, *Back on*), and names the animation; art that hangs on the same object is part of the same animation,
 which is how a lift's picture stays on its floor.
 """
 
@@ -64,8 +64,10 @@ def movers(parts):
         mover = out.get(clock[0])
         if mover is None:
             mover = out[clock[0]] = Mover(clock[0], [], *clock[1:])
-        elif (mover.repeat, mover.on, mover.on_value) != clock[1:]:
-            raise MovingError(f"animation {clock[0]!r}: {obj.name!r} disagrees on Motion, Start on or Start on value")
+        elif (mover.repeat, mover.on, mover.on_value, mover.back) != clock[1:]:
+            raise MovingError(
+                f"animation {clock[0]!r}: {obj.name!r} disagrees on Motion, Start on or Back on, or on their values"
+            )
         mover.parts.append(part)
     return list(out.values())
 

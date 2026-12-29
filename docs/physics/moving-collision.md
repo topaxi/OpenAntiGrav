@@ -127,6 +127,16 @@ correct itself. The circuit's fingerprint has each part's shape, path and start,
 the rules' fingerprint has `trapped`. A circuit where nothing moves adds nothing to any of them, so
 its hashes and its fingerprint are what they were.
 
+**Sent back.** An animation with an `oag_off` turns round wherever it is
+([track-file.md](../formats/track-file.md#moving-collision)). Its state is then a `Run`
+(`oag_physics::collide::moving::Run`): the tick of the last order, how far into the animation it was,
+which way it goes, and which way it went in the tick before the order. Those four say where the part
+is, was a tick ago and was two ticks ago, which is what its speed and the change of its speed are
+taken from; no walk through the ticks is needed. Only such an animation adds the last three to the
+hash, the digest and a server's state, in two words, and only a circuit that has one adds anything to
+its fingerprint. In the tick after a turn the change of speed is twice the speed, and a craft on the
+part is handed it once.
+
 **A caught craft** is taken away in the tick it is caught:
 
 | `track.trapped` | What happens |
@@ -150,8 +160,9 @@ through the flyby too.
 
 What pins it, all without a disc: `oag-raceplay`'s `tests::movers` (the same hash straight through,
 after a rewind, after a server's state and in a replay; caught in both ways and against the clock;
-crumbs; the picture), and `oag-net`'s `moving_parts` (two people over a link with 40 ms and 10 %
-loss, every confirmed tick equal).
+crumbs; the picture; all of the first over a turn in mid-movement), and `oag-net`'s `moving_parts`
+(two people over a link with 40 ms and 10 % loss, every confirmed tick equal, with a gate that turns
+round too).
 
 ## The feature
 

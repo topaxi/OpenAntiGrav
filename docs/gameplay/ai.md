@@ -10827,7 +10827,8 @@ route's, is looked along for parts that take the road away: a wall across it (th
 two heights), or a floor under it that is not always there while no still floor is. For each such
 gate a table says for every tenth of a second of its animation whether it is shut. A driver looks
 its arrival up in that table, as somebody would who has raced the circuit before. A gate on a
-trigger is known by the ticks it has been started at so far.
+trigger is known by the orders it has had so far, and one on its way back by the same table read from
+the end. What somebody will order next, no driver knows.
 
 **What it does.** The law sits after whichever driver flies, ours, the original's or an autopilot,
 and only takes throttle away and puts airbrakes on. The craft brakes with its own physics.
