@@ -367,9 +367,9 @@ pub fn hull_overlay_art(
     report: &mut Vec<String>,
 ) -> [Option<FlareTexture>; 2] {
     [
-        (oag_pulse::race::OVERLAY_TEXTURE, "the absorb overlay"),
+        (oag_fx::hull_overlay::OVERLAY_TEXTURE, "the absorb overlay"),
         (
-            oag_pulse::race::LEACH_OVERLAY_TEXTURE,
+            oag_fx::hull_overlay::LEACH_OVERLAY_TEXTURE,
             "the LeachBeam overlay",
         ),
     ]

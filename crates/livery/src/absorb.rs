@@ -60,9 +60,9 @@ fn positions(blob: &[u8]) -> Vec<Vec3> {
 
 /// Which of the two hull overlays [`overlay`] builds: its texture entry and
 /// the word the load report names it by.
-pub(super) const ABSORB: (&str, &str) = (oag_pulse::race::OVERLAY_TEXTURE, "absorb");
+pub(super) const ABSORB: (&str, &str) = (oag_fx::hull_overlay::OVERLAY_TEXTURE, "absorb");
 /// See [`ABSORB`].
-pub(super) const LEACH: (&str, &str) = (oag_pulse::race::LEACH_OVERLAY_TEXTURE, "LeachBeam");
+pub(super) const LEACH: (&str, &str) = (oag_fx::hull_overlay::LEACH_OVERLAY_TEXTURE, "LeachBeam");
 
 /// The hull redrawn under one of the two hull-overlay textures -
 /// `oag_fx::hull_overlay`, [`ABSORB`] or [`LEACH`] - or `None`, reported,
