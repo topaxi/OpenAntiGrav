@@ -559,10 +559,18 @@ pub const CULLED_SEAS: &[&str] = &["01_Vineta_K"];
 /// The circuits whose sea `enhanced` water draws on, and the embedded textures it is drawn on
 /// (`oag_title::water`): Vineta K's two seas. Blue Ridge embeds a texture named `Water` that no
 /// batch binds, so it is not listed (`docs/rendering/water.md`, "Enhanced").
-pub const WATER_CIRCUITS: &[oag_title::water::Circuit] = &[oag_title::water::Circuit {
-    directory: "01_Vineta_K",
-    textures: &["AAdc_Water", "AAdc_WaterDark"],
-}];
+pub const WATER_CIRCUITS: &[oag_title::water::Circuit] = &[
+    oag_title::water::Circuit {
+        directory: "01_Vineta_K",
+        textures: &["AAdc_Water", "AAdc_WaterDark"],
+        falls: &[],
+    },
+    oag_title::water::Circuit {
+        directory: "07_Blue_Ridge",
+        textures: &[],
+        falls: &["Waterfall_Ani", "Waterfall_Ani_Noalpha"],
+    },
+];
 
 /// The team whose `handlingstats.xml` and model a race uses by default.
 ///

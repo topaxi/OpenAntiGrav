@@ -67,6 +67,8 @@ pub struct Plan {
     pub big_screen: Option<Box<crate::big_screen::Setup>>,
     /// The effects a track file places.
     pub bursts: bursts::Setup,
+    /// The circuit's waterfalls, taken out of the track model under `enhanced` water.
+    pub falls: Option<Box<oag_mesh::mesh::vex_falls::Falls>>,
     /// The PSP bloom's composite lands before the HUD, on a title whose
     /// `Looks::bloom_under_hud` applies.
     pub bloom_under_hud: bool,
@@ -99,6 +101,7 @@ pub struct SceneryFx {
     weather: Weather,
     lens_flare: Option<Box<oag_fx::lens_flare::Setup>>,
     sun_flare: Option<Box<oag_fx::sun_flare::Setup>>,
+    pub(crate) falls: Option<Box<oag_mesh::mesh::vex_falls::Falls>>,
     big_screen: Option<Box<crate::big_screen::Setup>>,
     bloom_under_hud: bool,
     sun: Option<[f32; 3]>,
@@ -129,6 +132,7 @@ impl SceneryFx {
             sun_flare,
             big_screen,
             bursts,
+            falls,
             bloom_under_hud,
             sun,
             sun_turn,
@@ -138,6 +142,7 @@ impl SceneryFx {
         Self {
             lens_flare,
             sun_flare,
+            falls,
             big_screen,
             bloom_under_hud,
             sun,
@@ -197,6 +202,12 @@ impl SceneryFx {
     #[must_use]
     pub fn sun_flare(&self) -> Option<&oag_fx::sun_flare::Setup> {
         self.sun_flare.as_deref()
+    }
+
+    /// The circuit's waterfalls, where `enhanced` water took them out of the track model.
+    #[must_use]
+    pub fn falls(&self) -> Option<&oag_mesh::mesh::vex_falls::Falls> {
+        self.falls.as_deref()
     }
 
     /// The scenery's screen, where a track file marks one.

@@ -134,12 +134,11 @@ impl Pipeline {
         } else {
             oag_fx::psys::sprite::ATLAS_LEVELS
         };
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("psys"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/psys.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pipeline::shader(
+            device,
+            "psys",
+            include_str!(concat!(env!("OUT_DIR"), "/psys.wgsl")),
+        );
 
         let layout = pipeline::bind_group_layout(
             device,

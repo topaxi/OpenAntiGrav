@@ -134,20 +134,24 @@ fn order_blended(draws: &[DrawCall], view: BlendedView) -> Option<BlendedOrder> 
     let mut keyed: Vec<(u32, u32)> = draws
         .iter()
         .zip(0u32..)
-        .map(|(draw, index)| {
-            let key = match draw.depth_point {
-                Some(DepthPoint::ViewDepth(p)) => draw.layer | view_depth_key(view.depth_plane, p),
-                Some(DepthPoint::EyeDistance(p)) => eye_distance_key(view.eye, p),
-                None => draw.layer,
-            };
-            (key, index)
-        })
+        .map(|(draw, index)| (draw_key(view, draw.layer, draw.depth_point), index))
         .collect();
     keyed.sort_unstable();
     Some(BlendedOrder {
         keys: keyed.iter().map(|&(key, _)| key).collect(),
         order: keyed.into_iter().map(|(_, index)| index).collect(),
     })
+}
+
+/// The queue key a blended draw of this layer and depth point sorts at, for a drawable that
+/// takes a draw's place in the list from outside it.
+#[must_use]
+pub fn draw_key(view: BlendedView, layer: u32, depth_point: Option<DepthPoint>) -> u32 {
+    match depth_point {
+        Some(DepthPoint::ViewDepth(p)) => layer | view_depth_key(view.depth_plane, p),
+        Some(DepthPoint::EyeDistance(p)) => eye_distance_key(view.eye, p),
+        None => layer,
+    }
 }
 
 /// The layer of a scene mesh's list-B batches and of a craft's flare: `0x4d000000`.

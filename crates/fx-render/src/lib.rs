@@ -12,6 +12,7 @@ pub mod beam;
 pub mod cloud;
 pub mod cockpit_hit;
 pub mod exhaust;
+pub mod falls;
 pub mod flash;
 pub mod hull_overlay;
 pub mod lens_flare;

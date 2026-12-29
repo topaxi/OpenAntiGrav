@@ -22,6 +22,7 @@ pub const fn lower_blend_factor(factor: BlendFactor) -> wgpu::BlendFactor {
         BlendFactor::Zero => wgpu::BlendFactor::Zero,
         BlendFactor::One => wgpu::BlendFactor::One,
         BlendFactor::Src => wgpu::BlendFactor::Src,
+        BlendFactor::Dst => wgpu::BlendFactor::Dst,
         BlendFactor::SrcAlpha => wgpu::BlendFactor::SrcAlpha,
         BlendFactor::OneMinusSrcAlpha => wgpu::BlendFactor::OneMinusSrcAlpha,
     }

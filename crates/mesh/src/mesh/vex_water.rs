@@ -367,6 +367,33 @@ pub fn height(model: &Model) -> Option<f32> {
     })
 }
 
+/// The highest water surface lying under any of `points` (x, z), if one does.
+pub(crate) fn level_under(model: &Model, points: &[[f32; 2]]) -> Option<f32> {
+    let mut level: Option<f32> = None;
+    for draw in model.draws.iter() {
+        let indices = &model.indices[draw.range.start as usize..draw.range.end as usize];
+        for tri in indices.as_chunks::<3>().0 {
+            let v = tri.map(|i| &model.vertices[i as usize]);
+            if !is_water_vertex(model, v[0]) {
+                continue;
+            }
+            let [a, b, c] = v.map(|v| v.position);
+            let covers = points.iter().any(|&[x, z]| {
+                let side = |p: [f32; 3], q: [f32; 3]| {
+                    (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0])
+                };
+                let sides = [side(a, b), side(b, c), side(c, a)];
+                sides.iter().all(|&s| s >= 0.0) || sides.iter().all(|&s| s <= 0.0)
+            });
+            if covers {
+                let y = (a[1] + b[1] + c[1]) / 3.0;
+                level = Some(level.map_or(y, |old| old.max(y)));
+            }
+        }
+    }
+    level
+}
+
 /// What a planar reflection of water at `height` draws: `model` without its water and without
 /// the draws that lie wholly below the plane. A `.vex` circuit authors no reflect set, so this
 /// is the whole circuit above the water, or what of it stands within `reach` units of the

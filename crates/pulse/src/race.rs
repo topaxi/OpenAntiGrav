@@ -341,18 +341,22 @@ pub const WATER_CIRCUITS: &[oag_title::water::Circuit] = &[
     oag_title::water::Circuit {
         directory: "03_Track",
         textures: &["NewSeaTest"],
+        falls: &[],
     },
     oag_title::water::Circuit {
         directory: "06_Track",
         textures: &["sea"],
+        falls: &[],
     },
     oag_title::water::Circuit {
         directory: "14_Track",
         textures: &["NewSeaTest"],
+        falls: &["NWaterfall1", "NWaterfall2"],
     },
     oag_title::water::Circuit {
         directory: "16_Track",
         textures: &["water"],
+        falls: &[],
     },
 ];
 
