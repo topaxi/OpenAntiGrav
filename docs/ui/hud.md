@@ -1668,19 +1668,22 @@ Three exceptions keep those values reachable:
 - A top group reaching past the middle of the screen (the group holding the Eliminator's
   `PosTag0`-`7` column) keeps its place while that list is drawn, so only the other groups come
   down. In a race with no list it comes down with them.
-- A view of half the height takes half the height row's pull (a horizontal two-player split
+- (Chosen, not measured.) A view of half the height takes half the height row's pull (a horizontal two-player split
   turns 70 into 85). A view of half the width takes 0.15 of the width row's (a vertical split
   turns 68 into 95): HD's and Omega's time plate and speed bar start 57 px apart in a 960 px
   wide view. Quadrants have the screen's shape and take the whole of both.
 
-Groups pulled towards the middle can lie over the craft: Pulse's speed bar starts just right of
-the hull, so it covers it from about 90 in width and lower. The rows are the player's to set and
-the picture follows at once, so the range is not cut for that.
+Groups pulled towards the middle can lie over the craft. On Pulse at 16:9 (grid frame) the speed
+bar starts clear of the hull from 94 in width and covers part of it below that; the `0 kmh` label
+lies over the hull at every width, the untouched one included. The rows are the player's to set
+and the picture follows at once, so the range is not cut for that.
 
-Two overlaps remain, neither in a resting race HUD: the track name and the song line, which
-show for a few seconds, can cross the times or the speed bar once the bottom groups are pulled
-in; and in HD's Zone mode the clipped `Machine Gun` sample line comes down onto the ladder's
-title below about 86, because the ladder spans the whole height and stays where it is.
+Lines that show for a few seconds can still cross a resting widget, and no rule covers them:
+the track name and the song ticker cross the times or the speed bar once the bottom groups are
+pulled in, and in HD's and Omega's Zone mode the song ticker comes down onto the ladder's title
+when HUD HEIGHT is near 70 (it is top-anchored; the ladder spans the whole height and stays).
+On HD the lap-line time gap box hangs on the left group, so it moves towards the weapon box: it
+reaches it from about 94 in width and covers the held weapon's icon near the lowest value.
 
 The console targets offer neither row.
 
