@@ -42,6 +42,7 @@ pub(super) fn assets() -> oag_hud::Assets {
     );
     let font = oag_ui::font::Atlas::build();
     let mut assets = oag_hud::Assets {
+        anchors: Default::default(),
         tag_label: None,
         layout: Some(layout),
         sheet,

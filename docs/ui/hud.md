@@ -1580,3 +1580,35 @@ law puts its own digits.
 HUD engine and fonts, unchanged. A Pulse PSP grid pair, an HD race pair and three Pure menu pairs render
 pixel-identical before and after. Pure's pause screen draws the HUD behind it and moves with it
 (`menu-pause` edge correlation 0.934 to 0.964).
+
+## The HUD on a screen taller than its grid
+
+Decided 2026-12-29: on a screen taller than the title's HUD grid (16:10, 4:3, 5:4) every element
+stands as far from its own screen edge as it does on 16:9. Position changes; size and shape do
+not. No original does this: each draws one screen shape. On the grid's own shape and on wider
+ones nothing moves, and a test holds that.
+
+The grid is fitted into the middle of the screen (`letterbox_in`), so a taller screen leaves an
+equal band above and below. `oag_hud::anchor` moves each element out by that band, according to
+the edge its authored group hangs from. The edge is read once, at load, from the authored tree:
+
+| Rule | Why |
+| --- | --- |
+| An element with `OffsetX`/`OffsetY` and everything under it is one group | Pulse's clock icon and its times, HD's LAP hexagon and plate, the energy and speed bars are authored that way |
+| Top: the highest widget centre is in the top quarter and the lowest above four fifths | The place column runs well down the screen |
+| Bottom: the lowest is in the bottom quarter and none in the top one | |
+| From the top quarter to the bottom fifth: each child is asked again | HD's `InfoTextParent` spans the screen |
+| Otherwise it stays | Messages, `WRONG WAY`, the countdown |
+| A widget far off the grid, or parked at its origin, stays | Placeholders the runtime places |
+| The ring round the craft stays | HD and Omega's proximity arc with the assist indicator inside it, and 2048's radar, are drawn about the craft |
+| An element with no `<Values>` takes no part in a group's extent | 2048's message stack hangs under an invisible holder |
+
+The song title ticker is drawn from the playing song and not from the layout: it hangs by its bar,
+or by its first line where it has none (Pure). Elements projected from the world (reticle, name
+tags, rear markers, score popups) do not move.
+
+2048 and Omega: **ported**. Both run the same reader over their own layouts
+(`crates/raceplay/tests/hud_anchor_ground_truth.rs`).
+
+Not covered: screens wider than the grid, where the same rule on `x` would be needed; menus,
+results pages and photo mode, which lay out through their own grids.

@@ -304,6 +304,7 @@ pub(super) fn load_hud(
     // with it.
     let countdown = art.runtime.and_then(|runtime| runtime.shield.countdown);
     let composed = oag_hud::compose(entry, |path| read_layout(archives, path, countdown));
+    let mut tree = None;
     let mut layout = match composed {
         Some(composed) => {
             let layout = composed.layout;
@@ -324,6 +325,7 @@ pub(super) fn load_hud(
             for note in &layout.skipped {
                 report.push(format!("HUD: skipped {note}"));
             }
+            tree = Some(composed.tree);
             Some(layout)
         }
         None => {
@@ -400,11 +402,18 @@ pub(super) fn load_hud(
         .unwrap_or(archives.layout.platform);
     let space = oag_display::space::Space::of(skin.and_then(|skin| skin.grid).unwrap_or(own_grid));
     let grid_scale = space.size.0 / oag_display::space::Space::of(own_grid).size.0;
+    let anchors = tree.map_or_else(Default::default, |tree| {
+        oag_hud::anchor::Anchors::read(
+            &tree,
+            [0.0, 0.0, space.size.0, space.size.1],
+            oag_hud::anchor::around_craft(art),
+        )
+    });
     let layout = layout.map(|layout| splice_assist_indicator(archives, title, layout, space, mode));
     let layout = layout
         .map(|layout| splice_field_strip(archives, title, layout, space, options, mode, report));
 
-    let (split, split_columns) = split_assets(archives, hud, mode, views, space, report);
+    let (split, split_columns) = split_assets(archives, hud, mode, views, space, art, report);
     // The sheet packs the textures of every layout this race can draw, the
     // whole-screen one first so a race with no split packs what it always did.
     let sheet = match (
@@ -578,6 +587,7 @@ pub(super) fn load_hud(
 
     let mut assets = oag_hud::Assets {
         tag_label,
+        anchors,
         layout,
         sheet,
         font,
@@ -754,6 +764,7 @@ fn split_assets(
     mode: Mode,
     views: SplitViews,
     space: oag_display::space::Space,
+    art: &oag_title::HudArt,
     report: &mut Vec<String>,
 ) -> (Option<oag_hud::SplitAssets>, Option<oag_hud::SplitAssets>) {
     let SplitViews {
@@ -777,7 +788,7 @@ fn split_assets(
     };
     let rows = pick((authored.arcade, authored.elimination)).and_then(|roots| {
         let view = (space.size.0, authored.view_height as f32);
-        compose_family(archives, &roots, view, (0.0, view.1), report)
+        compose_family(archives, &roots, view, (0.0, view.1), art, report)
     });
     let columns = authored.vertical.and_then(|vertical| {
         let roots = pick((vertical.arcade, vertical.elimination))?;
@@ -787,6 +798,7 @@ fn split_assets(
             &roots,
             (width, space.size.1),
             (width, 0.0),
+            art,
             report,
         )
     });
@@ -800,10 +812,12 @@ fn compose_family(
     roots: &[&str; 2],
     view: (f32, f32),
     step: (f32, f32),
+    art: &oag_title::HudArt,
     report: &mut Vec<String>,
 ) -> Option<oag_hud::SplitAssets> {
     let mut layouts = Vec::new();
-    for root in roots {
+    let mut anchors = Vec::new();
+    for (player, root) in roots.iter().enumerate() {
         let composed = oag_hud::compose(root, |path| archives.read_name(path).ok());
         let Some(composed) = composed.filter(|c| c.missing.is_empty()) else {
             report.push(format!(
@@ -817,10 +831,19 @@ fn compose_family(
             composed.layout.labels.len(),
             composed.files.len()
         ));
+        let n = player as f32;
+        let region = [step.0 * n, step.1 * n, view.0, view.1];
+        anchors.push(oag_hud::anchor::Anchors::read(
+            &composed.tree,
+            region,
+            oag_hud::anchor::around_craft(art),
+        ));
         layouts.push(composed.layout);
     }
     let layouts: [oag_hud::Layout; 2] = layouts.try_into().ok()?;
+    let anchors = anchors.try_into().ok()?;
     Some(oag_hud::SplitAssets {
+        anchors,
         layouts,
         view,
         step,

@@ -1,0 +1,146 @@
+//! Which screen edge each title's authored HUD hangs from on a screen taller than its grid, off
+//! the real discs.
+//!
+//! **`#[ignore]`d and never run in CI.** It needs game content, which this
+//! project does not ship. See
+//! `docs/architecture/adr/0006-no-copyrighted-content.md`.
+//!
+//! What this fails on: a race loaded with no anchors read, a group split across two edges, or an
+//! indicator that rings the craft pulled off it (`docs/ui/hud.md`, "The HUD on a screen taller
+//! than its grid").
+
+use oag_hud::anchor::Edge::{self, Bottom, Middle, Top};
+use oag_raceplay as race;
+
+/// The widgets named in `expected` hang where it says, in the race `source` loads.
+fn check(source: &str, expected: &[(&str, Edge)]) {
+    let Some(image) = oag_testdata::image(source) else {
+        return;
+    };
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        mode: oag_race::Mode::SingleRace,
+        no_effects: true,
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let hud = &loaded.hud;
+    let layout = hud.layout.as_ref().expect("the race's layout");
+    let area = [0.0, 0.0, hud.space.size.0, hud.space.size.1];
+    for &(name, edge) in expected {
+        let rect = layout
+            .sprites
+            .iter()
+            .find(|sprite| sprite.name == name)
+            .map(|sprite| sprite.rect)
+            .or_else(|| {
+                layout
+                    .labels
+                    .iter()
+                    .find(|label| label.name == name)
+                    .map(|label| [label.x, label.y, 0.0, 0.0])
+            })
+            .unwrap_or_else(|| panic!("{source}: no widget {name}"));
+        assert_eq!(
+            hud.anchors.edge(name, rect, area),
+            edge,
+            "{source}: {name} at {rect:?}"
+        );
+    }
+}
+
+const PULSE: &[(&str, Edge)] = &[
+    ("LapTxt", Top),
+    ("Lap", Top),
+    ("PositionTxt", Top),
+    ("PickupBackground", Top),
+    ("TimeIcon", Bottom),
+    ("CurrentTime", Bottom),
+    ("BestTime", Bottom),
+    ("SpeedBar", Bottom),
+    ("ShieldBar", Bottom),
+    ("WrongWay", Middle),
+];
+
+#[test]
+#[ignore = "needs a disc image"]
+fn pulse_psp_groups_hang_from_their_edges() {
+    check("data/images/pulse-psp-eu.chd", PULSE);
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn pulse_ps2_groups_hang_from_their_edges() {
+    check(
+        "data/images/pulse-ps2-eu.chd",
+        &[
+            ("LapTxt", Top),
+            ("BestTime", Bottom),
+            ("SpeedBar", Bottom),
+            ("TimeIcon", Bottom),
+        ],
+    );
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn pure_groups_hang_from_their_edges() {
+    check(
+        "data/images/pure-psp-eu.chd",
+        &[
+            // Authored a unit above the grid: on the screen all the same.
+            ("CurrentTimeTxt", Top),
+            ("CurrentTime", Top),
+            ("PositionTxt", Top),
+            ("Position", Top),
+            ("LapTxt", Bottom),
+            ("Lap", Bottom),
+        ],
+    );
+}
+
+const HD: &[(&str, Edge)] = &[
+    ("Lap", Top),
+    ("LapTxt", Top),
+    ("Position", Top),
+    ("BestTime", Bottom),
+    ("CurrentTime", Bottom),
+    ("SpeedBar", Bottom),
+    ("ThrustBar", Bottom),
+    ("ProximityBar", Middle),
+    ("ProxBackground", Middle),
+    ("Prox0", Middle),
+    ("AssistIndicatorBG", Middle),
+    ("WrongWay", Middle),
+];
+
+#[test]
+#[ignore = "needs a disc image"]
+fn hd_groups_hang_from_their_edges_and_the_craft_keeps_its_ring() {
+    check("data/images/hdfury-ps3-eu-dec.iso", HD);
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn omega_groups_hang_as_hds_do() {
+    check("data/images/omega-ps4-eu.pkg", HD);
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn vita_2048_groups_hang_from_their_edges_and_the_radar_stays() {
+    check(
+        "data/extracted/vita/PCSA00015",
+        &[
+            ("LapTxt", Top),
+            ("PositionTxt", Top),
+            ("EnergyBg", Bottom),
+            ("EnergyText", Bottom),
+            ("ThrustBar", Bottom),
+            ("SpeedBar0", Bottom),
+            ("Radar", Middle),
+            ("PlayerDot", Middle),
+            ("RadarDot0", Middle),
+        ],
+    );
+}

@@ -45,6 +45,7 @@ use std::collections::HashMap;
 
 use oag_tables::fexml::{self, Node};
 
+pub mod anchor;
 mod assets;
 pub mod assist;
 mod bar_models;

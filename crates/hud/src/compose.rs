@@ -62,6 +62,9 @@ pub struct Composed {
     /// is: a fragment that silently fails to load takes its widgets with it and
     /// leaves a HUD that looks deliberate.
     pub missing: Vec<String>,
+    /// The tree the layout was read from, includes spliced in: the authored groups
+    /// [`crate::anchor::Anchors`] reads.
+    pub tree: Node,
 }
 
 /// Reads a root layout and splices in everything it includes.
@@ -95,6 +98,7 @@ where
     splice(&mut tree, root, &mut stack, &mut read, &mut out);
 
     out.layout = Layout::from_tree(&tree);
+    out.tree = tree;
     Some(out)
 }
 
