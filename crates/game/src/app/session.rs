@@ -50,6 +50,7 @@ pub(crate) mod frame_timing;
 mod front_choices;
 mod hints;
 mod hosted_map;
+mod hud_preview;
 mod hud_rows;
 mod join;
 mod join_raced;
@@ -681,6 +682,8 @@ pub(crate) struct Session {
     /// The source the race box's selection screens read, opened on a worker on the first menu
     /// frame - see `session::menu_source`.
     pub(crate) menu_source: menu_source::MenuSource,
+    /// The HUD the `hud` settings page shows while it is up.
+    pub(crate) hud_preview: super::hud_preview::HudPreview,
     /// What Track Select and Ship Select would open on, read ahead - see
     /// `session::opening_reads`.
     pub(crate) opening_reads: opening_reads::OpeningReads,

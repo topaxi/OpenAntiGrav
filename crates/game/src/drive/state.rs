@@ -363,6 +363,10 @@ pub struct State {
     /// menus were built over a held race.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub root: Option<String>,
+    /// `up` while the `hud` page's menu stands aside for the race HUD under it, `ready` once
+    /// that HUD is read and the menu is in place; absent with no preview.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hud_preview: Option<String>,
     /// `on` or `off`: whether the race on screen draws its HUD, on `stage=race`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hud: Option<String>,
@@ -413,7 +417,7 @@ impl State {
     /// focused row's id, setting and label, so `focus=launch` and `focus="LAUNCH RACE"` both hold.
     ///
     /// Keys: `stage`, `frontend`, `map_event`, `event_card` (the open card's page number), `page`, `screen` (the overlay kind, `page` when none),
-    /// `screen.id`, `screen.zoom` (`forward`, `back` or `none` while a page change runs), `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `screen.liveries` (how many rows the livery row has), `screen.repaints` (how often the craft was built again for the same pick), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `endrace_headline`, `endrace_page`, `loyalty_reveal`, `standings` (a network Tournament's standings page, `shown` or `hidden`), `benchmark`, `race_load`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `race_seed` (the seed the race started from, on `stage=race`), `race_difficulty` (the rung a campaign race is judged on), `campaign_skill` (the AI skill scale its opponents were set to), `event_medal` (the medal a Wipeout 2048 campaign event has met so far), `race_voices_held` (how many voices a pause holds still, `0` when none), `speech_voices` (how many voices sound on the speech bus), `humans`, `craft_names` (the team names the board calls the craft nobody flew), `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `scenery_sort` (the sort that race draws with), `count` (the countdown the last frame drew: `art`, the word, or `none`), `ghost_row` (the name on the HUD's ghost row), `footnote` (the line under a join screen's rows), `background_reads` and `pipelines_ahead` (`busy` or `idle`), `loading_threads` (how many threads the `dev` overlay lists), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target` (`mode` is the running race's once one is on screen, the launch options' before).
+    /// `screen.id`, `screen.zoom` (`forward`, `back` or `none` while a page change runs), `screen.help` (`open` or `closed`, where the screen has a Help), `screen.window` (the listed rows on screen), `screen.preview` and `screen.partner_preview` (the entry whose mesh each half of a selection screen draws), `screen.liveries` (how many rows the livery row has), `screen.repaints` (how often the craft was built again for the same pick), `title`, `focus` (on a licence text, `id` is the first line on screen), `opening_reads`, `demo`, `tournament` (`leg/legs`), `tournament_points`, `tournament_grid`, `endrace_options` and `endrace_option` (`EndRace Menu`'s rows and cursor, by idstring), `endrace_headline`, `endrace_page`, `loyalty_reveal`, `standings` (a network Tournament's standings page, `shown` or `hidden`), `benchmark`, `race_load`, `root` (the menu tree's root page, on `stage=menu`), `rows` (the label, id and action of every row on screen, so `rows!=photo_mode` asserts an absent row), `sim_tick` (the world's tick, on `stage=race`), `race_seed` (the seed the race started from, on `stage=race`), `race_difficulty` (the rung a campaign race is judged on), `campaign_skill` (the AI skill scale its opponents were set to), `event_medal` (the medal a Wipeout 2048 campaign event has met so far), `race_voices_held` (how many voices a pause holds still, `0` when none), `speech_voices` (how many voices sound on the speech bus), `humans`, `craft_names` (the team names the board calls the craft nobody flew), `foliage_pending` and `foliage_missed` (the race scene's, paused or not), `scenery_sort` (the sort that race draws with), `count` (the countdown the last frame drew: `art`, the word, or `none`), `ghost_row` (the name on the HUD's ghost row), `hud_preview` (`up` or `ready`, the `hud` page's live preview), `footnote` (the line under a join screen's rows), `background_reads` and `pipelines_ahead` (`busy` or `idle`), `loading_threads` (how many threads the `dev` overlay lists), `stored_team`, `hints` (the buttons the hints on screen depict), and `race.title|track|track_file|team|variant|seat_teams|mode|source|craft_source|target` (`mode` is the running race's once one is on screen, the launch options' before).
     #[must_use]
     pub fn get(&self, key: &str) -> Vec<String> {
         let screen = self.screen.as_ref();
@@ -471,6 +475,7 @@ impl State {
             "race_voices_held" => vec![self.race_voices_held.unwrap_or(0).to_string()],
             "speech_voices" => vec![self.speech_voices.unwrap_or(0).to_string()],
             "hud" => one(self.hud.clone()),
+            "hud_preview" => one(self.hud_preview.clone()),
             "ghost_row" => one(self.ghost_row.clone()),
             "humans" => one(self.humans.map(|humans| humans.to_string())),
             "craft_names" => one(self.craft_names.clone()),
@@ -590,6 +595,7 @@ impl State {
                 | "race_voices_held"
                 | "speech_voices"
                 | "hud"
+                | "hud_preview"
                 | "ghost_row"
                 | "humans"
                 | "craft_names"

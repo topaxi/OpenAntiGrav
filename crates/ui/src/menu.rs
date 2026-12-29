@@ -667,6 +667,8 @@ pub struct Menu {
     pointed: Vec<Option<usize>>,
     /// How many rows fit on screen. See [`Self::set_visible_rows`].
     visible: usize,
+    /// Whether only the selected row is drawn. See [`Self::solo`].
+    solo: bool,
     /// Whether this title draws navigation pages as a strip. See
     /// [`Self::set_strip_layout`].
     strip_layout: bool,
@@ -754,6 +756,7 @@ impl Menu {
             scroll,
             pointed,
             visible: DEFAULT_VISIBLE_ROWS,
+            solo: false,
             lines_below: 0,
             // A column until a title says otherwise, which is what both PSP
             // discs measurably say.
@@ -1084,6 +1087,9 @@ impl Menu {
     /// the rule and for why the list moves on the second-last visible row.
     #[must_use]
     pub fn scroll(&self) -> usize {
+        if self.solo {
+            return self.selected();
+        }
         let pointed = self.pointed[self.current()] == Some(self.selected());
         window_start(
             self.scroll[self.current()],
@@ -1107,7 +1113,21 @@ impl Menu {
     /// What [`Self::set_visible_rows`] last said.
     #[must_use]
     pub fn visible_rows(&self) -> usize {
-        self.visible
+        if self.solo { 1 } else { self.visible }
+    }
+
+    /// A copy that draws the selected row alone, where the first row stands: no other row,
+    /// no note under it and no scroll arrows.
+    #[must_use]
+    pub fn solo(&self) -> Self {
+        Self {
+            solo: true,
+            ..self.clone()
+        }
+    }
+
+    pub(super) fn is_solo(&self) -> bool {
+        self.solo
     }
 
     /// How many detail lines the caller draws under this page's rows: the selected row's
@@ -1485,11 +1505,13 @@ pub fn draw_list(
     if let Some(art) = &frame.music_list {
         music_list::draw(menu, skin, frame, art, &mut layers.body);
     }
-    layers.body.extend(frame.scroll_arrows_for(
-        menu.scroll(),
-        menu.visible_rows(),
-        page.entries.len(),
-    ));
+    if !menu.is_solo() {
+        layers.body.extend(frame.scroll_arrows_for(
+            menu.scroll(),
+            menu.visible_rows(),
+            page.entries.len(),
+        ));
+    }
 
     layers
 }
