@@ -20,7 +20,7 @@ use crate::power::{self, Power};
 use crate::saver;
 use crate::{
     Course, MENU_SUPPORT, Picture, Report, WAIT_FRAMES, film, free, front, gu, has_word, hulls_of,
-    iso, launcher, now, pad, race, recorded, scene, script, sight, weapons,
+    iso, launcher, now, pad, race, recorded, scene, script, weapons,
 };
 
 /// The menu until a race is picked, then that race, and the menu again. Returns when the
@@ -535,7 +535,7 @@ impl Picture {
             files: Vec::new(),
             weapon_files: Vec::new(),
             // No packed path: a race from the ISO culls by the disc's own sets.
-            sight: sight::Sight::new(&[]),
+            sight: n3ds_drive::sight::Sight::new(&[]),
             hulls: Vec::<scene::Scene>::new(),
             far_hulls: Vec::new(),
             disc_hulls,

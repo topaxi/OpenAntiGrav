@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use oag_console_pack as pack;
 
 use crate::camera;
+use crate::eyes;
 
 #[derive(Clone, Copy, Default)]
 struct View {
@@ -25,7 +26,7 @@ fn view(built: &pack::Pack<'_>, path: &camera::Path<'_>, distance: f32, sets: bo
     let mut seen = View::default();
     let mut kinds = BTreeSet::new();
     for draw in &built.draws {
-        if draw.sections & in_sight != 0 && camera::sees(&eye, draw.centre, draw.radius) {
+        if draw.sections & in_sight != 0 && eyes::sees(&eye, draw.centre, draw.radius) {
             seen.draws += 1;
             seen.triangles += draw.indices / 3;
             kinds.insert((

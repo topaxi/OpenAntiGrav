@@ -190,12 +190,25 @@ before, 1.9 to 5.2 after; the lowest free memory 60 KB lower for the kept corner
 3D the timer that holds the panel fell from 6.2 to 6.6 ms to 0.0, 2.7 in the second with the fade.
 
 A craft's exhaust ribbon and its shadow are laid with each point once, and the triangles are
-corner numbers over them. The 3DS draws both with an index buffer (`ports/n3ds/drive/src/trail.rs`,
-`ports/n3ds/app/src/{flame,shadow}.rs`), the PSP the shadow (`ports/psp/race/src/main.rs`). Both
-consoles take the shadow from `oag_mesh::craft_shadow::HullShape`. The PSP also keeps a hull's outline while the hull and the
+corner numbers over them. The 3DS draws both with an index buffer
+(`ports/n3ds/drive/src/trail.rs`, `ports/n3ds/app/src/{flame,shadow}.rs`), the PSP the shadow
+(`ports/psp/race/src/main.rs`). Both consoles take the shadow from
+`oag_mesh::craft_shadow::HullShape`. The PSP also keeps a hull's outline while the hull and the
 light stand the same to each other (`Occluder::outline_again`), which 96 of 100 casts of a race on
-16_Track do. The triangles, their order and every vertex's bytes are as before, checked against the
-old layout on real craft. On a New 3DS the effects' timer of a driven picture fell from 3.1 to
+16_Track do. The triangles, their order and every vertex's bytes are as before, checked against
+the old layout on real craft. On a New 3DS the effects' timer of a driven picture fell from 3.1 to
 0.7 ms and the shadows' from 1.8 to 0.9. A PSP draws 16_Track with weapons at 53.7 pictures a
 second instead of 52.4 and 03_Track at 53.1 instead of 51.9.
 
+## Copies a console keeps
+
+Code or behaviour is copied into a port only where the console leaves no other
+way, and each copy has its reason here. A rule is not such a reason: it is
+decided in a shared crate and passed to the port
+([`renderer-decides-nothing.md`](renderer-decides-nothing.md)).
+
+| Copy | Where | Why it is kept |
+| --- | --- | --- |
+| Results table stand-in | `ports/n3ds/drive/src/screens.rs` | A finished race has no table where the disc's own end-of-race screens do not load (a converted folder without them, a race from packs). Its time format is the shared one. Logged when shown. |
+| Countdown words stand-in | `ports/psp/race/src/main.rs` (`countdown`) | A race has no visible countdown where neither the start gantry nor the disc's HUD countdown loads. |
+| Swizzle in place | `ports/psp/race/src/texels.rs` (`into_blocks`) | `oag_formats::swizzle::swizzle` fills a second buffer, and a PSP race load has no memory for one. |

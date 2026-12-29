@@ -98,7 +98,6 @@ mod saver;
 mod scene;
 mod script;
 mod settings;
-mod sight;
 mod sound;
 mod texels;
 mod weapons;
@@ -111,7 +110,6 @@ const NAME: &str = "OpenAntiGrav test 27";
 /// The original's near plane (`docs/ghidra/functions/psp-pulse-usa/section-view-cull.md`): a farther
 /// one cuts the exhaust's ribbon and the walls beside the camera.
 const NEAR: f32 = oag_fx::psys::guard::NEAR_PLANE;
-const FAR: f32 = 4000.0;
 const ASPECT: f32 = gu::WIDTH as f32 / gu::HEIGHT as f32;
 const SKY: u32 = 0xff70_4830;
 const WHITE: u32 = 0xffff_ffff;
@@ -212,8 +210,6 @@ const PHYSICS: usize = 0;
 const AI: usize = 1;
 const COLLISION: usize = 2;
 const REST: usize = 3;
-/// Around a craft, for the view test.
-const CRAFT_RADIUS: f32 = 8.0;
 /// Around a nozzle, for the exhaust: wider than a ribbon is long.
 const TRAIL_RADIUS: f32 = 40.0;
 
@@ -487,12 +483,7 @@ fn start_sound(
 /// The OPTIONS rows on the race about to start, and on the sound that plays it.
 #[inline(never)]
 fn apply_options(session: &mut Session, picture: &mut Picture, options: &Options) {
-    options.apply(&mut session.field.race.core.sim);
-    session
-        .field
-        .set_screen_size(options.graphics.hud_safe_area);
-    session.field.follow_display(&options.display);
-    session.field.load_camera(&options.graphics);
+    session.field.apply_options(options);
     if let Some(sound) = &mut picture.sound {
         sound.set_mix(&options.audio);
     }
@@ -596,7 +587,7 @@ struct Picture {
     /// The card's files the scenes read their textures from, dropped with them.
     files: Vec<pack_file::PackFile>,
     weapon_files: Vec<Vec<u8>>,
-    sight: sight::Sight,
+    sight: n3ds_drive::sight::Sight,
     hulls: Vec<scene::Scene>,
     /// Each hull's coarse tier, from its `-far.pack`, and when it draws.
     far_hulls: Vec<Option<(scene::Scene, disc::Far)>>,
@@ -650,7 +641,7 @@ impl Picture {
             codes().filter(|c| *c < 0.0).count(),
             codes().filter(|c| *c == 0.0).count()
         ));
-        let sight = sight::Sight::new(&source.path);
+        let sight = n3ds_drive::sight::Sight::new(&source.path);
         let mut circuit = scene::Scene::load(&source, &mut video_at, progress);
         // Without these the clear colour stands for the sky and nothing moves.
         if let Ok(bytes) = std::fs::read("circuit.move") {
@@ -799,7 +790,7 @@ impl Picture {
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
         let (Picture3d { view, fov, eye }, tan_y) = (lens.picture, lens.tan_y);
-        let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, FAR);
+        let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, camera::FAR);
         // From the ISO, the desktop's rule over the disc's sets; a converted folder has its
         // path's masks.
         let in_sight = if from_disc {
@@ -889,14 +880,14 @@ impl Picture {
         }
         spent[3] += lap_of(&mut from);
         // The craft whose shadow may be in sight cast theirs, and the person's own in the rear view too.
-        // All stay flat on the plane under their craft: laying one on the road is two thirds of
-        // what the eight cost together.
+        // All stay flat on the plane under their craft, as laying one on the road costs too much
+        // (`ports/psp/README.md`, "Flat shadows").
         let drawn: Vec<usize> = (0..usize::from(world.ship_count))
             .filter(|&slot| {
                 if !parts.shadows {
                     return false;
                 }
-                let (at, radius) = session.field.shadow_room(slot, CRAFT_RADIUS);
+                let (at, radius) = session.field.shadow_room(slot, n3ds_drive::sight::CRAFT_RADIUS);
                 slot == session.slot
                     || camera::sees_in(&view, tan_y * ASPECT, tan_y, at.to_array(), radius)
             })
@@ -926,7 +917,7 @@ impl Picture {
                     tan_y * ASPECT,
                     tan_y,
                     ship.body.position.to_array(),
-                    CRAFT_RADIUS,
+                    n3ds_drive::sight::CRAFT_RADIUS,
                 )
             {
                 continue;
@@ -992,7 +983,8 @@ fn quick() -> (u32, u64, bool) {
 }
 
 /// `3`, `2`, `1` over the last three seconds of the grid's hold, then `GO` for one. A
-/// stand-in for a race with no gantry drawn: the original shows these on the start gantry.
+/// stand-in only where neither the start gantry nor the disc's HUD countdown loads: the
+/// original shows these on the gantry.
 fn countdown(tick: u64) -> Option<screens::Overlay> {
     let go = oag_raceplay::countdown::GO_TICK;
     let said = if tick >= go + 60 || tick < oag_raceplay::countdown::READY_TICK {
@@ -1269,6 +1261,10 @@ fn race(
     let mut counted = (from_disc && picture.gantry.is_none())
         .then(|| countdown::load(&course.source, &session.field.hud, |line| report.say(line)))
         .flatten();
+    if !(from_disc && (picture.gantry.is_some() || counted.is_some())) {
+        report.say("countdown: the disc's own did not load, words stand in".into());
+    }
+    let mut stand_in = screens::StandIn::default();
     let mut screen = gu::Gpu::new();
     // Two lists, the GE a frame behind, unless `quick.txt` asks for the one-list path.
     let (onelist, slow) = switches();
@@ -1502,6 +1498,10 @@ fn race(
             )
         };
         let board = session.field.race.core.results().is_some();
+        if let Some(said) = stand_in.line(board && overlay.is_some() && pausing.text_row().is_none())
+        {
+            report.say(said.into());
+        }
         // The countdown's models are under the display, its words in it.
         if !board
             && pausing.text_row().is_none()

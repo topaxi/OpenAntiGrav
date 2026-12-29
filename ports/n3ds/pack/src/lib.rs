@@ -98,6 +98,12 @@ impl Material {
     }
 }
 
+/// How far from the eye a sky's furthest vertex is put: inside the far plane, and far
+/// enough that neither eye's offset shows against it. **Chosen**: the authored box is tens
+/// of units, and the desktop draws it about the camera with its depth pinned to the far
+/// plane.
+pub const SKY_REACH: f32 = 3500.0;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PathPoint {
     pub position: [f32; 3],

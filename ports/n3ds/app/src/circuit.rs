@@ -11,6 +11,8 @@ use oag_console_pack as pack;
 
 mod bench;
 mod camera;
+#[allow(dead_code)] // the race program's halves
+mod eyes;
 #[path = "camera_math.rs"]
 mod math;
 #[allow(dead_code)] // the overlapped frames are the drive program's
@@ -217,7 +219,7 @@ fn main() {
         };
         let visible: Vec<usize> = (0..draws.len())
             .filter(|&i| draws[i].sections & in_sight != 0)
-            .filter(|&i| !culling || camera::sees(&view, draws[i].centre, draws[i].radius))
+            .filter(|&i| !culling || eyes::sees(&view, draws[i].centre, draws[i].radius))
             .collect();
         let mut seen = Seen::default();
         for &i in &visible {
@@ -233,7 +235,7 @@ fn main() {
             &[(0, 0.0)]
         };
         for &(eye, side) in eyes {
-            screen.eye(eye, SKY, camera::eye_rows(view, side, slider));
+            screen.eye(eye, SKY, eyes::eye_rows(view, side, slider));
             let mut state = None;
             let mut bound = None;
             for &i in &visible {

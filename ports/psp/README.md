@@ -216,6 +216,15 @@ Needs: `rustup toolchain install nightly-2026-10-08 -c rust-src`, `cargo-psp` as
 4. `memsize.py` asks for the large memory and `fix-prx.py` repairs the section offsets
    `cargo psp` gets wrong for this program.
 
+### Flat shadows
+
+A craft's shadow is a flat picture on the plane under it, where the desktop lays it on the
+road. Kept for its cost on the PSP.
+
+| What | Cost on a real PSP | Needed at |
+| --- | --- | --- |
+| laying the eight craft's shadows on the road | figure to be measured | `race/src/main.rs`, where the craft whose shadows are cast are picked |
+
 ### Where the hot functions stand
 
 The processor's instruction cache holds 16 KB, two lines to a set, and a picture runs far more

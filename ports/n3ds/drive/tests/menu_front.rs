@@ -1,9 +1,10 @@
 //! The console's menu, driven by presses: RACEBOX, AI DRIVER, AI DIFFICULTY, START.
 
-use n3ds_drive::menu::{Front, choice};
+use n3ds_drive::menu::{Front, cell_choice, choice};
 use n3ds_drive::{Button, Input};
 use oag_display::display::CameraView;
 use oag_raceplay::front::{Offer, Pick};
+use oag_tables::race_campaign::{Cell, Difficulty, Mode};
 use oag_ui::language::StringTable;
 
 const CHOICES: &str = "title\tWipeout Pulse\tWipeout Pulse\n\
@@ -51,6 +52,21 @@ fn start_takes_the_picked_driver() {
     let choice = choice(&pick, &offer);
     assert!(choice.ai_ours);
     assert_eq!(choice.difficulty, oag_ai::Difficulty::Ace);
+}
+
+/// The AI DRIVER row is the race box's: a campaign cell flies the original's driver.
+#[test]
+fn a_campaign_cell_does_not_take_the_picked_driver() {
+    let offer = Offer::parse(CHOICES).expect("choices");
+    let pick = Pick {
+        driver: "openantigrav".to_owned(),
+        ..offer.first()
+    };
+    assert!(choice(&pick, &offer).ai_ours, "a race box race does");
+    let mut cell = Cell::authored("grid0_0_0".to_owned(), Mode::Race, "Venom".to_owned());
+    cell.track = Some("16_Track".to_owned());
+    let flown = cell_choice(&pick, &offer, &cell, Difficulty::Medium).expect("a race");
+    assert!(!flown.ai_ours);
 }
 
 #[test]

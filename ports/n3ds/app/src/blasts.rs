@@ -7,7 +7,7 @@ use oag_raceplay::Race;
 use oag_raceplay::port_arming::{EffectModel, shield_file};
 use oag_raceplay::weapon_fx::placed::models::{self, Standing, Which};
 
-use crate::camera;
+use crate::eyes;
 use crate::gpu;
 use crate::moving::Moving;
 use crate::scene::{Scene, Textures};
@@ -130,7 +130,7 @@ impl Blasts {
             .filter(|stood| {
                 self.model(stood.which).is_some_and(|model| {
                     let at = stood.place.w_axis.truncate().to_array();
-                    camera::sees_at(view, at, model.reach * models::stretch(stood.place), fov)
+                    eyes::sees_at(view, at, model.reach * models::stretch(stood.place), fov)
                 })
             })
             .collect()
