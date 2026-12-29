@@ -28,21 +28,19 @@ fn the_picks_come_back_from_the_settings_they_were_kept_in() {
         team: "Feisar".into(),
         variant: "extra".into(),
         hull: String::new(),
+        skin: String::new(),
+        worn: String::new(),
         class: "FLASH".into(),
         weapons: "Off".into(),
         driver: "openantigrav".into(),
         difficulty: "ace".into(),
     };
     let mut kept = Kept::default();
-    pick.store(&mut kept.race, &mut kept.ai);
+    pick.store(offer.title(), &mut kept.race, &mut kept.ai);
     let back = Kept::read(&kept.text_over("").expect("writes")).expect("reads");
-    // The hull is not a setting here: it is neither written nor read back.
-    let kept_pick = Pick {
-        variant: String::new(),
-        ..pick
-    };
-    assert_eq!(Pick::kept(&offer, &back.race, &back.ai), kept_pick);
-    assert!(back.race.variant.is_empty());
+    assert_eq!(Pick::kept(&offer, &back.race, &back.ai), pick);
+    assert_eq!(back.race.variant, "extra");
+    assert!(back.race.skin.is_empty());
     assert_eq!(back.race.class, "flash");
 }
 
@@ -53,7 +51,7 @@ fn a_port_without_the_driver_row_leaves_the_files_driver() {
     kept.ai.driver = "openantigrav".into();
     let mut pick = Pick::kept(&offer, &kept.race, &kept.ai);
     pick.driver.clear();
-    pick.store(&mut kept.race, &mut kept.ai);
+    pick.store(offer.title(), &mut kept.race, &mut kept.ai);
     assert_eq!(kept.ai.driver, "openantigrav");
 }
 
@@ -120,7 +118,7 @@ fn a_title_with_no_race_setup_offers_no_kills_or_weapons_and_keeps_the_files_wor
     kept.race.kill_target = "10".into();
     let pick = Pick::kept(&offer, &kept.race, &kept.ai);
     assert_eq!((&*pick.weapons, &*pick.kills), ("Off", "10"));
-    pick.store(&mut kept.race, &mut kept.ai);
+    pick.store(offer.title(), &mut kept.race, &mut kept.ai);
     assert_eq!(kept.race.weapons, "Off");
 
     let pulse_without = CHOICES
