@@ -103,10 +103,11 @@ mode, class, league or tournament, circuit, team), filled off `records.toml` as 
 (`docs/formats/pure-campaign.md`). Only what the records open is listed. An event is raced at the
 medal rung `pure_campaign::RUNG`, files its medal, and its race ends on the menu. A tournament runs
 leg by leg with `Next Race`. `convert` walks every screen of the chain for its art, so a Pure
-folder converted before the chain has to be converted again (about 2.6 MB more). Not on the
-console: the desktop's `Show Unlocks` pages; `Team Selection` draws the team list alone, without
-the ship, stat bars and description. An event on a circuit the folder was not converted with
-is refused with a line in the log. The app half of this has not been built or run on a 3DS.
+folder converted before the chain has to be converted again (about 2.6 MB more). After a race
+that opened something, the desktop's `Show Unlocks` pages stand over the menu, one per entry
+(`n3ds_drive::pure_reveal`, `docs/formats/pure-campaign.md`, "What this build shows"), and are
+left with A or START. They are not kept: after a restart they do not come back. An event on a
+circuit the folder was not converted with is refused with a line in the log.
 
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
 circuit the records have not opened is listed with the line on what opens it and is not started,
