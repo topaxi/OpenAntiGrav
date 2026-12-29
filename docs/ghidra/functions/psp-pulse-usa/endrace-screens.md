@@ -300,8 +300,8 @@ else:
 
 All three trophies start with their own inner-node flag cleared at setup
 (`&= ~4`), then exactly one gets it set (`|= 4`) inside the ordinal switch -
-the trophies are `StartPaused="yes"` in the XML, so this reads as an
-unpause-the-correct-one pattern rather than a hide/show one. `MedalImg`
+the trophies are `StartPaused="yes"` in the XML, but bit 4 is the widget's visible bit, so this
+is a hide/show pattern: the hidden two turn as well. `MedalImg`
 itself (`Data\FE\Images\reward_icons.mip`, a single fixed 32x32 icon, not
 re-sourced to a different sub-rect anywhere in this function) is left at its
 baseline-visible state in every gold/silver/bronze branch, and is only
@@ -310,6 +310,15 @@ mechanism; 55 for "MedalImg is the no-medal glyph specifically, and stays
 hidden under an earned trophy" - the one capture this pass has is itself a
 no-medal run, so it cannot show whether a medal-earning run leaves `MedalImg`
 visible underneath the trophy by some code this pass did not reach.
+
+**The trophies turn in code (2026-12-29, confidence 92).** `EndRaceRewards_Update` (`0x088dd2b8`)
+keeps the three widgets at `+0xe0`/`+0xe4`/`+0xe8` and every tick adds `dt * 3.0` to each one's
+`+0xa8`, subtracts `2 pi` once it is past a turn, and calls `Model_BuildTransform`
+(`0x088b98b4`), where `+0xa4`/`+0xa8`/`+0xac` are the angles about X, Y and Z in radians (the
+`vcst` constant 5 is `2/pi`, ahead of `vcos`/`vsin`). So one turn takes 2.094 s, shown or hidden.
+`dt` is doubled while button 5 is held, and multiplied by four again while more than five
+bonus reasons are left. So `StartPaused` holds back nothing here: the models have no animated
+node, and the `|= 4` below is the visible bit alone.
 
 ### The loyalty ticker: where `90 Points` and `Total loyalty` actually come from
 
