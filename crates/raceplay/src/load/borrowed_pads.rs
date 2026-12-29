@@ -320,12 +320,7 @@ fn stamp(
     model.pad_bars.clear();
     model.materials.clear();
     let mut shared: Vec<(u32, u32)> = Vec::new();
-    for &entry in cuts
-        .iter()
-        .flat_map(|c| entries_of(c))
-        .collect::<Vec<_>>()
-        .iter()
-    {
+    for &entry in cuts.iter().flat_map(&entries_of).collect::<Vec<_>>().iter() {
         if !per_copy(entry)
             && shared.iter().all(|&(old, _)| old != entry)
             && let Some(material) = template.materials.get(entry as usize - 1)
