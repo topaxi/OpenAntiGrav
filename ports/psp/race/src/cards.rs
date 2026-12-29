@@ -93,13 +93,6 @@ impl Cards {
         (cards, bindings)
     }
 
-    /// Writes each card's state as lists, once. Before the first [`Self::paint`].
-    pub fn record(&mut self, screen: &mut gu::Gpu) {
-        for card in &mut self.cards {
-            card.art.record(screen);
-        }
-    }
-
     /// Paints at most one target and returns its card's bit. A target never painted goes
     /// first, one that `seen` has a bit for before the rest; after that the cards in sight
     /// take turns, those whose picture at `seconds` has changed. Call every frame in
@@ -151,7 +144,7 @@ impl Cards {
             screen.clear_depth();
             // SAFETY: a state call inside a frame.
             unsafe { psp::sys::sceGuEnable(psp::sys::GuState::DepthTest) };
-            art.draw_listed(screen);
+            art.draw_pieces(screen, &[], &mut Weight::default());
         });
         card.bit
     }

@@ -94,27 +94,6 @@ impl Circuit {
         seen
     }
 
-    /// Every piece in its order from its list, where its node now stands, with no camera of
-    /// its own. After [`Circuit::record`]; draws nothing before it.
-    pub fn draw_listed(&self, screen: &mut gu::Gpu) {
-        let mut bound = None;
-        for (piece, &list) in self.pieces.iter().zip(&self.list_at) {
-            self.bind(screen, piece.texture, &mut bound);
-            if piece.scroll.is_some() {
-                self.scroll(piece);
-            }
-            if let Some(world) = piece.node.and_then(|node| self.worlds.get(node)) {
-                let model = *world * piece.model;
-                // SAFETY: a state call inside a frame.
-                unsafe {
-                    psp::sys::sceGuSetMatrix(psp::sys::MatrixMode::Model, &gu::matrix(model))
-                };
-            }
-            // SAFETY: a list `record` wrote, which lives as long as `self`.
-            unsafe { screen.call(self.lists.as_ptr().add(list as usize)) };
-        }
-    }
-
     /// Lets the file go but for the pieces' vertices, and says how many bytes of it are
     /// kept. For a model with no sky.
     pub fn keep_vertices_alone(&mut self) -> usize {

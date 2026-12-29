@@ -359,7 +359,7 @@ those in view whose parts have moved, so a second card in view stands a few pict
 target not yet painted goes first, and its quads keep the circuit's own texture until it is. The
 start gantry's card is painted as before, on its own. An advert's parts are depth tested against
 each other; the gantry's card, whose parts lie flat, is not. Of an advert's file only the
-vertices are kept, and its state is written as lists (`Circuit::record`). The targets lie at the
+vertices are kept. The targets lie at the
 top of video memory, the gantry's first and the adverts' below it, inside what `video.rs` leaves
 free for them. An advert that gets no target is named in the result file and its quads keep the
 circuit's own texture. A circuit that authors no advert slot (03) has the gantry alone.

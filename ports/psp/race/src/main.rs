@@ -1340,7 +1340,6 @@ fn race(
         circuit.record(&mut screen);
     }
     picture.disc.record(&mut screen);
-    picture.cards.record(&mut screen);
     for hull in picture
         .disc_hulls
         .iter_mut()
