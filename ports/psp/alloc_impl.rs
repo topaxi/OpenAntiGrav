@@ -81,6 +81,13 @@ pub unsafe fn oag_trim_heap() {
     }
 }
 
+/// What the newest chunk still has to cut: free to the program, taken to the kernel.
+#[no_mangle]
+pub unsafe fn oag_uncut() -> usize {
+    let state = &*ALLOC.0.get();
+    state.end as usize - state.next as usize
+}
+
 /// The least the kernel has had free since the program last wrote its own figure here.
 #[no_mangle]
 pub static OAG_LOWEST_FREE: AtomicUsize = AtomicUsize::new(usize::MAX);
