@@ -351,7 +351,8 @@ file has it, or gives way.
 
 The example is `blender_moving.track.toml` among the crate's fixtures, built by
 `scripts/blender/moving_parts.py`: a floor sliding over a gap, a lift to a deck, and a gate. The
-mod examples have it as `moving-parts`.
+mod examples have it as `moving-parts`. Gates that open and shut again, by lap, by the clock, by a
+trigger and from a module, are in the mod examples' `switchyard`, built by its own `switchyard.py`.
 
 ## What format 1.x carries no field for
 

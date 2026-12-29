@@ -130,6 +130,7 @@ fn the_committed_examples_load_and_run_a_full_grid_in_budget() {
         "checkpoint-circuit",
         "milestones",
         "rival-cue",
+        "switchyard",
     ] {
         let Some(module) = example(dir) else {
             eprintln!("{dir}: the mod-examples submodule is not checked out; skipped");
