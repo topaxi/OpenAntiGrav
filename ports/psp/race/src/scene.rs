@@ -62,8 +62,9 @@ impl Scene {
         }
         let mut order: Vec<usize> = (0..textures.len()).collect();
         order.sort_by_key(|&i| core::cmp::Reverse(uses[i]));
-        // The top of video memory is the billboard cards' (`gu::VideoRoom`).
-        let size = gu::video_bytes() - gu::TARGET_ROOM;
+        // The top of video memory is the billboard cards' targets (`gantry.rs`, `cards.rs`): the
+        // gantry's and at most seven adverts'.
+        let size = gu::video_bytes() - 8 * gu::CARD_BYTES;
         let mut video: Vec<Option<gu::Texture>> = textures.iter().map(|_| None).collect();
         for i in order {
             let bytes = gu::Texture::bytes(&textures[i]);

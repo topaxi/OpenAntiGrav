@@ -805,6 +805,27 @@ impl Picture {
         self.weapon_files = Vec::new();
     }
 
+    /// Paints the billboard cards `seen` by the camera: the gantry's, and at most one
+    /// advert's. Kept out of [`Self::draw`], whose place in the instruction cache is searched
+    /// for by its size (`race/places.txt`).
+    #[inline(never)]
+    fn paint_cards(
+        &mut self,
+        screen: &mut gu::Gpu,
+        race: &oag_raceplay::Race,
+        (view, tan, in_sight): (&Mat4, (f32, f32), u64),
+    ) {
+        let carded = self.disc.cards_in_sight(view, tan, in_sight);
+        // The gantry's card is the circuit's first, where it has one.
+        if let Some(gantry) = &mut self.gantry {
+            gantry.paint(screen, race, carded & 1 != 0);
+        }
+        let seconds = n3ds_drive::gantry::scenery_seconds(race.core.sim.world.tick);
+        if let Some(bit) = self.cards.paint(screen, seconds, carded) {
+            self.disc.card_painted(bit);
+        }
+    }
+
     /// Draws one frame; returns its weight and the craft in view.
     #[inline(never)]
     fn draw(
@@ -840,25 +861,16 @@ impl Picture {
         let mut weight = scene::Weight::default();
         let mut craft = 0;
         screen.camera(projection.y_axis.y);
-        let carded = if from_disc {
-            self.disc
-                .cards_in_sight(&view, (tan_y * ASPECT, tan_y), in_sight)
-        } else {
-            0
-        };
-        let seconds = n3ds_drive::gantry::scenery_seconds(world.tick);
         screen.begin_frame_with(SKY, projection, view, |screen| {
             if from_disc {
-                // The gantry's card is the circuit's first, where it has one.
-                if let Some(gantry) = &mut self.gantry {
-                    gantry.paint(screen, &session.field.race, carded & 1 != 0);
-                }
-                self.cards.paint(screen, seconds, carded);
+                let seen = (&view, (tan_y * ASPECT, tan_y), in_sight);
+                self.paint_cards(screen, &session.field.race, seen);
             }
         });
         spent[0] += lap_of(&mut from);
         // Held still, what moves stays where it last stood.
         if parts.motion {
+            let seconds = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
             if from_disc {
                 self.disc.animate(seconds, in_sight);
             } else if let Some(circuit) = &mut self.circuit {
@@ -1328,6 +1340,7 @@ fn race(
         circuit.record(&mut screen);
     }
     picture.disc.record(&mut screen);
+    picture.cards.record(&mut screen);
     for hull in picture
         .disc_hulls
         .iter_mut()

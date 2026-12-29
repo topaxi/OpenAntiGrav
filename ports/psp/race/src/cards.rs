@@ -28,6 +28,8 @@ pub struct Cards {
     cards: Vec<Card>,
     /// The placing now, held from picture to picture.
     placing: Vec<u32>,
+    /// Where the next picture's turn starts.
+    turn: usize,
     /// Targets painted so far.
     pub paints: u32,
 }
@@ -36,7 +38,7 @@ pub struct Cards {
 pub type Binding = (Vec<usize>, usize);
 
 impl Cards {
-    /// The adverts of the circuit `road`, their targets taken from `room`, with what the
+    /// The adverts of the circuit `road`, their targets stacked below `top`, with what the
     /// circuit binds to each, after `bound` cards already there. What does not read or has
     /// no room is said and left out, its quads drawn with the circuit's own texture.
     #[inline(never)]
@@ -44,7 +46,7 @@ impl Cards {
         archives: &mut Archives,
         title: &oag_title::Title,
         (track, road): (&str, &[u8]),
-        (room, bound): (&mut gu::VideoRoom, usize),
+        (top, bound): (usize, usize),
         mut say: impl FnMut(String),
     ) -> (Self, Vec<Binding>) {
         let loaded = adverts(archives, title, track, road, &mut say).unwrap_or_else(|error| {
@@ -56,7 +58,9 @@ impl Cards {
         for advert in loaded {
             match model(archives, &advert.name).and_then(|model| card(title, &model)) {
                 Ok((mut card, kept)) => {
-                    let Some(target) = room.target(gu::CARD_BYTES) else {
+                    let below = (bindings.len() + 1) * gu::CARD_BYTES;
+                    let Some(target) = top.checked_sub(below).filter(|at| *at >= gu::TEXTURES_AT)
+                    else {
                         say(alloc::format!("{} not drawn: no video memory", advert.name));
                         continue;
                     };
@@ -89,34 +93,67 @@ impl Cards {
         (cards, bindings)
     }
 
-    /// Paints each card `seen` has a bit for whose picture at `seconds` differs from the one
-    /// in its target. Call every frame in [`gu::Gpu::begin_frame_with`].
-    pub fn paint(&mut self, screen: &mut gu::Gpu, seconds: f32, seen: u32) {
+    /// Writes each card's state as lists, once. Before the first [`Self::paint`].
+    pub fn record(&mut self, screen: &mut gu::Gpu) {
         for card in &mut self.cards {
-            let still = card.art.is_still();
-            if seen & card.bit == 0 || (still && !card.painted.is_empty()) {
-                continue;
-            }
-            card.art.animate(seconds, disc::EVERYWHERE);
-            self.placing.clear();
-            self.placing.push(u32::MAX);
-            card.art.placing(&mut self.placing);
-            if self.placing == card.painted {
-                continue;
-            }
-            card.painted.clone_from(&self.placing);
-            self.paints += 1;
-            let art = &card.art;
-            screen.card(card.target, card.view_projection, |screen| {
-                // An advert's parts lie over one another, out of draw order, so they are
-                // tested against each other as on the desktop. The square's depth is
-                // cleared again with the frame's.
-                screen.clear_depth();
-                // SAFETY: a state call inside a frame.
-                unsafe { psp::sys::sceGuEnable(psp::sys::GuState::DepthTest) };
-                art.draw_pieces(screen, &[], &mut Weight::default());
-            });
+            card.art.record(screen);
         }
+    }
+
+    /// Paints at most one target and returns its card's bit. A target never painted goes
+    /// first, one that `seen` has a bit for before the rest; after that the cards in sight
+    /// take turns, those whose picture at `seconds` has changed. Call every frame in
+    /// [`gu::Gpu::begin_frame_with`].
+    pub fn paint(&mut self, screen: &mut gu::Gpu, seconds: f32, seen: u32) -> Option<u32> {
+        let count = self.cards.len();
+        let unpainted = |card: &Card| card.painted.is_empty();
+        let first = (self.cards.iter())
+            .position(|card| unpainted(card) && seen & card.bit != 0)
+            .or_else(|| self.cards.iter().position(unpainted));
+        if let Some(at) = first {
+            self.compose(at, seconds);
+            return Some(self.put(screen, at));
+        }
+        for step in 0..count {
+            let at = (self.turn + step) % count;
+            let card = &self.cards[at];
+            if seen & card.bit == 0 || card.art.is_still() {
+                continue;
+            }
+            self.compose(at, seconds);
+            if self.placing != self.cards[at].painted {
+                self.turn = at + 1;
+                return Some(self.put(screen, at));
+            }
+        }
+        None
+    }
+
+    /// Stands card `at` at `seconds` and notes its placing.
+    fn compose(&mut self, at: usize, seconds: f32) {
+        let card = &mut self.cards[at];
+        card.art.animate(seconds, disc::EVERYWHERE);
+        self.placing.clear();
+        self.placing.push(u32::MAX);
+        card.art.placing(&mut self.placing);
+    }
+
+    /// Paints card `at` as it stands.
+    fn put(&mut self, screen: &mut gu::Gpu, at: usize) -> u32 {
+        let card = &mut self.cards[at];
+        card.painted.clone_from(&self.placing);
+        self.paints += 1;
+        let art = &card.art;
+        screen.card(card.target, card.view_projection, |screen| {
+            // An advert's parts lie over one another, out of draw order, so they are
+            // tested against each other as on the desktop. The square's depth is
+            // cleared again with the frame's.
+            screen.clear_depth();
+            // SAFETY: a state call inside a frame.
+            unsafe { psp::sys::sceGuEnable(psp::sys::GuState::DepthTest) };
+            art.draw_listed(screen);
+        });
+        card.bit
     }
 }
 
