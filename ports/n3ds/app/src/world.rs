@@ -3,8 +3,9 @@
 
 use n3ds_drive::TICK_SECONDS;
 use n3ds_drive::field;
+use n3ds_drive::sight::{CRAFT_RADIUS, Sight};
 use oag_console_pack as pack;
-use oag_core::math::{Vec3, Vec4};
+use oag_core::math::Vec4;
 use oag_raceplay::craft_edges::CraftModel;
 use oag_raceplay::hull_pose::model_matrix_of;
 use oag_raceplay::race_camera::Picture;
@@ -13,13 +14,11 @@ use oag_raceplay::weapon_fx::placed::models::Standing;
 use crate::session::Session;
 use crate::variant::Variant;
 use crate::{
-    blasts, camera, cards, cockpit_static, countdown, craft, flame, gpu, hud, menu_gpu, moving,
+    blasts, cards, cockpit_static, countdown, craft, eyes, flame, gpu, hud, menu_gpu, moving,
     panel, scene::Scene, shadow, ship, weapons,
 };
 
 const SKY: u32 = 0x3048_70ff;
-/// Around a craft, for the view test.
-const CRAFT_RADIUS: f32 = 8.0;
 /// Another craft's shadow is laid on the road only this close to the camera; farther ones
 /// stay flat on their plane. **Ours**: the desktop fits every one.
 const FITTED_WITHIN: f32 = 35.0;
@@ -30,7 +29,7 @@ pub(crate) struct World {
     pub(crate) cards: cards::Cards,
     /// The HUD's own countdown, where the circuit stands no gantry.
     pub(crate) countdown: Option<countdown::Countdown>,
-    pub(crate) points: Vec<pack::PathPoint>,
+    pub(crate) sight: Sight,
     /// One per team, and each grid slot's among them; the wrecks after the hulls.
     pub(crate) hulls: Vec<Scene>,
     pub(crate) slots: Vec<usize>,
@@ -149,7 +148,7 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
     let blasts = blasts::Blasts::load(session.weapons, &session.field.teams, own, &mut notes)?;
 
     Ok(World {
-        points: circuit.path.clone(),
+        sight: Sight::new(&circuit.path),
         circuit: road,
         cards,
         countdown,
@@ -186,33 +185,24 @@ impl World {
         } = session.picture();
         let world = &session.field.race.core.sim.world;
         let slot = session.field.race.core.player_slot();
-        let visible_from = |p: Vec3| {
-            self.points
-                .iter()
-                .min_by(|a, b| {
-                    let d = |q: &pack::PathPoint| Vec3::from_array(q.position).distance_squared(p);
-                    d(a).total_cmp(&d(b))
-                })
-                .map_or(u64::MAX, |point| point.visible)
-        };
         // A camera away from the craft draws by where it is, not by the craft.
         let in_sight = if session.field.race.off_craft_camera() {
-            visible_from(eye_at)
+            self.sight.from(eye_at)
         } else {
-            visible_from(eye_at) | visible_from(world.ships[slot].physics.body.position)
+            self.sight.from(eye_at) | self.sight.from(world.ships[slot].physics.body.position)
         };
         let circuit = (0..self.circuit.draws.len())
             .filter(|&i| {
                 let draw = &self.circuit.draws[i];
                 draw.sections & in_sight != 0
-                    && camera::sees_at(&view, draw.centre, draw.radius, fov)
+                    && eyes::sees_at(&view, draw.centre, draw.radius, fov)
             })
             .collect();
         let craft = (0..usize::from(world.ship_count))
             .filter(|&i| i != slot || session.field.race.draws_own_ship())
             .filter(|&i| {
                 let at = world.ships[i].physics.body.position.to_array();
-                camera::sees_at(&view, at, CRAFT_RADIUS, fov)
+                eyes::sees_at(&view, at, CRAFT_RADIUS, fov)
             })
             .collect();
         let weapons = self.weapons.seen(&session.field.race, &view, fov);
@@ -306,7 +296,7 @@ impl World {
             &[(0, 0.0)]
         };
         if let (Some(ship), true) = (ship, self.page_up) {
-            let rows = camera::eye_rows_at(view, 0.0, slider, fov);
+            let rows = eyes::eye_rows_at(view, 0.0, slider, fov);
             for &(eye, _) in eyes {
                 screen.eye(eye, SKY, rows);
                 if let Some(pages) = &mut pages {
@@ -323,7 +313,7 @@ impl World {
             .partition(|&&i| self.circuit.draws[i].list != pack::List::Transparent);
         self.circuit.order_blended(&mut blended, &view);
         self.variant.order(&mut solid, &self.circuit.draws, eye_at);
-        let rows = |m| camera::eye_rows_at(m, 0.0, slider, fov);
+        let rows = |m| eyes::eye_rows_at(m, 0.0, slider, fov);
         let clock = session.field.race.core.sim.world.tick as f32 * TICK_SECONDS;
         self.cards.draw(
             screen,
@@ -341,7 +331,7 @@ impl World {
         let mut recorded = None;
         for &(eye, side) in eyes {
             screen.eye(eye, SKY, rows(view));
-            let (per_w, plain) = camera::eye_shift(side, slider, fov);
+            let (per_w, plain) = eyes::eye_shift(side, slider, fov);
             screen.shift(per_w, plain);
             if let Some(span) = recorded {
                 screen.again(span);

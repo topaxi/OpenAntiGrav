@@ -4,26 +4,24 @@ use oag_console_pack as pack;
 
 use super::Texture;
 
-/// The GE's swizzle: blocks of 16 bytes by 8 rows, one row of blocks after another.
+/// RGBA8 to the GE's 16-bit texels, in its swizzled order.
 fn swizzle(width: usize, height: usize, rgba: &[u8], format: pack::PspFormat) -> Vec<u8> {
-    let row = width * 2;
-    let mut out = vec![0; row * height];
-    for y in 0..height {
-        for x in 0..width {
-            let p = &rgba[(y * width + x) * 4..][..4];
-            let [r, g, b, a] = [p[0], p[1], p[2], p[3]].map(u16::from);
+    let linear: Vec<u8> = rgba[..width * height * 4]
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|p| {
+            let [r, g, b, a] = p.map(u16::from);
             let texel = match format {
                 pack::PspFormat::Rgb565 => (b >> 3) << 11 | (g >> 2) << 5 | r >> 3,
                 pack::PspFormat::Rgba4444 => {
                     (a >> 4) << 12 | (b >> 4) << 8 | (g >> 4) << 4 | r >> 4
                 }
             };
-            let byte = x * 2;
-            let at = (y / 8 * (row / 16) + byte / 16) * 128 + (y % 8) * 16 + byte % 16;
-            out[at..][..2].copy_from_slice(&texel.to_le_bytes());
-        }
-    }
-    out
+            texel.to_le_bytes()
+        })
+        .collect();
+    oag_formats::swizzle::swizzle(&linear, width * 2, height)
 }
 
 struct Swizzled {

@@ -214,7 +214,7 @@ pub struct Circuit {
     texture_at: Vec<Option<u32>>,
     /// Whether each of `nodes` moves something in `near`.
     moves: Vec<bool>,
-    /// The sky's batches, scaled out to [`SKY_REACH`] about the eye.
+    /// The sky's batches, scaled out to [`pack::SKY_REACH`] about the eye.
     sky: Vec<Piece>,
     pub vertices: usize,
     nodes: Vec<AnimNode>,
@@ -235,10 +235,6 @@ pub struct Circuit {
     /// Each texture transform now: scale, then offset.
     uv: Vec<([f32; 2], [f32; 2])>,
 }
-
-/// How far from the eye a sky's furthest corner is put, as the converter puts its furthest
-/// vertex.
-const SKY_REACH: f32 = 3500.0;
 
 const LEVEL_NAMES: [MipmapLevel; 8] = [
     MipmapLevel::None,
@@ -696,7 +692,7 @@ impl Circuit {
         pieces.sort_by_key(|p| p.order);
         sky.sort_by_key(|p| p.order);
         // The authored box is tens of units; it is drawn about the eye, out to the reach.
-        let grow = Mat4::from_scale(Vec3::splat(SKY_REACH / furthest.max(1e-3)));
+        let grow = Mat4::from_scale(Vec3::splat(pack::SKY_REACH / furthest.max(1e-3)));
         for piece in &mut sky {
             piece.model = grow * piece.model;
         }

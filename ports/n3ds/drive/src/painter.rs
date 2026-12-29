@@ -74,7 +74,7 @@ pub struct Run {
 
 /// The face each list is set in, by its place in [`faces`]: the HUD's sprites and its four
 /// texts, then the two of a screen laid over it.
-const FACES: [usize; 7] = [0, 0, 1, 2, 3, 2, 0];
+pub const FACES: [usize; 7] = [0, 0, 1, 2, 3, 2, 0];
 
 /// The HUD's faces in the order [`Page::Glyphs`] numbers them.
 #[must_use]

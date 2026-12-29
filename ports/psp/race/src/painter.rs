@@ -5,6 +5,7 @@ use alloc::vec::Vec;
 use core::ffi::c_void;
 
 use n3ds_drive::field::Field;
+use n3ds_drive::painter::FACES;
 use n3ds_drive::screens::Overlay;
 use n3ds_drive::ui::Screen;
 use oag_ui::frontend::Draw;
@@ -183,9 +184,6 @@ pub(crate) fn packed(color: [f32; 4]) -> u32 {
     u32::from_le_bytes(color.map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8))
 }
 
-/// The faces the lists are set in, by their place in [`Painter::fonts`]: the HUD's sprites
-/// and its four texts, then the two of a screen laid over it.
-const FACES: [usize; 7] = [0, 0, 1, 2, 3, 2, 0];
 
 /// Triangles that one set of the GE's texture state draws.
 #[derive(Clone, Copy, PartialEq)]

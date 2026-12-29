@@ -189,3 +189,15 @@ On the consoles, 16_Track with its opening flight, one race before and one after
 before, 1.9 to 5.2 after; the lowest free memory 60 KB lower for the kept corners. On a New 3DS in
 3D the timer that holds the panel fell from 6.2 to 6.6 ms to 0.0, 2.7 in the second with the fade.
 
+## Copies a console keeps
+
+Code or behaviour is copied into a port only where the console leaves no other
+way, and each copy has its reason here. A rule is not such a reason: it is
+decided in a shared crate and passed to the port
+([`renderer-decides-nothing.md`](renderer-decides-nothing.md)).
+
+| Copy | Where | Why it is kept |
+| --- | --- | --- |
+| Results table stand-in | `ports/n3ds/drive/src/screens.rs` | A finished race has no table where the disc's own end-of-race screens do not load (a converted folder without them, a race from packs). Its time format is the shared one. Logged when shown. |
+| Countdown words stand-in | `ports/psp/race/src/main.rs` (`countdown`) | A race has no visible countdown where neither the start gantry nor the disc's HUD countdown loads. |
+| Swizzle in place | `ports/psp/race/src/texels.rs` (`into_blocks`) | `oag_formats::swizzle::swizzle` fills a second buffer, and a PSP race load has no memory for one. |

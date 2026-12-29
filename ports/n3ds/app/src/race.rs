@@ -51,6 +51,8 @@ use oag_ui_screens::tag_entry::Rows;
 mod blasts;
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
+#[allow(dead_code)] // the circuit program's halves
+mod eyes;
 mod campaign;
 mod cards;
 mod cockpit_static;
@@ -543,12 +545,7 @@ fn turned<'a>(
 
 /// The OPTIONS rows on the race about to start, and on the sound that plays it.
 fn apply_options(options: &Options, session: &mut Session, audio: &mut sound::Audio) {
-    options.apply(&mut session.field.race.core.sim);
-    session
-        .field
-        .set_screen_size(options.graphics.hud_safe_area);
-    session.field.follow_display(&options.display);
-    session.field.load_camera(&options.graphics);
+    session.field.apply_options(options);
     session.look_from(options.graphics.camera_view);
     audio.set_mix(&options.audio);
 }
@@ -872,6 +869,7 @@ fn run(
     let mut grid_cell: Option<String> = None;
     // The disc's results screens over a finished race.
     let mut board: Option<Finished> = None;
+    let mut stand_in = screens::StandIn::default();
     let mut pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
     // The disc's pause page, where the data folder has the menu's extract.
     let mut disc_pause: Option<(Pause, Naming)> = None;
@@ -1856,6 +1854,15 @@ fn run(
             listed = shown.list(shell);
             results_listed = true;
         }
+        let results = session.field.race.core.results();
+        let tabled = listed.is_none()
+            && !learning
+            && menu.is_none()
+            && !flow.paused()
+            && results.is_some();
+        if let Some(said) = stand_in.line(tabled) {
+            link.line(said);
+        }
         let overlay: Option<Overlay> = if listed.is_some() {
             None
         } else if learning {
@@ -1866,12 +1873,7 @@ fn run(
         } else if flow.paused() {
             Some(screens::pause(strings, flow.row()))
         } else {
-            session
-                .field
-                .race
-                .core
-                .results()
-                .map(|board| screens::result(strings, board, &session.field.teams))
+            results.map(|board| screens::result(strings, board, &session.field.teams))
         };
         frame.shadow = shadowed as f32;
         let laying = now();
