@@ -103,13 +103,14 @@ beyond the reading:
   button.
 - **A second person at the same machine has a pair of their own**, as on the PS2. Their view is
   always the far camera, or the look back.
-- **When the world stands still under the end screens the sound ends** (chosen, not measured):
+- **When the world stands still under the end screens the handle is let go, so the release
+  plays** (chosen, not measured):
   no tick is left there to see the button go up. Our own endings that stop the world are the
   only ones; the original's keeps ticking ([below](#pause-and-end-screens)).
 
 ## Pause and end screens
 
-Measured 2026-12-29, PPSSPP v1.20.4, Pulse USA, Time Trial, one run each.
+Measured 2026-12-29, PPSSPP v1.20.4, Pulse USA, Time Trial, one boot, one run each.
 
 | Ending | Original | Confidence | Ours, Pulse |
 | --- | --- | --- | --- |

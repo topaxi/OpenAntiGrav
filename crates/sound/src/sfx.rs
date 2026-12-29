@@ -197,6 +197,18 @@ impl Loops {
             flap_rng: voices.flap_rng.clone(),
         }
     }
+
+    /// Ends what was held, for a race that is not resumed where it was parked. A held voice
+    /// nobody owns would loop for ever once the mixer lets its held voices go.
+    fn stop(mut self, mixer: &mut Mixer) {
+        self.air_brakes.stop_all(mixer);
+        for &id in &self.autopilot_voices {
+            mixer.stop(id);
+        }
+        if let Some(playing) = self.autopilot {
+            playing.stop(mixer);
+        }
+    }
 }
 
 impl Parked {
@@ -1141,6 +1153,9 @@ impl Audio {
         self.stop_pre_race_voice();
         self.stop_continuous_race_sfx();
         self.sfx = None;
+        if let Some(loops) = self.parked.loops.take() {
+            self.output.with_mixer(|mixer| loops.stop(mixer));
+        }
         self.parked = Parked::at_seek();
         self.engine_warm_ticks = tick;
         self.race_tick(frame);

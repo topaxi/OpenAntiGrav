@@ -154,3 +154,22 @@ fn a_world_standing_still_sounds_neither_brake_nor_autopilot() {
         crate::air_brake_sound::Sides::default()
     );
 }
+
+/// The end screens' own ticks, on a race whose line was crossed: the world runs on.
+#[test]
+fn the_end_screens_ticks_keep_a_brake_the_pad_still_holds() {
+    let mut race = running(CameraView::Close);
+    let brake = PlayerInputs::single(HeldButtons::new(Button::L.bit()).snapshot());
+    assert_eq!(hold(&mut race, &[Button::L]), [Some(330), None]);
+    race.core.sim.world.race[0].finished = true;
+    race.core.sim.world.ships[0].standing.finish_tick = Some(race.core.sim.world.tick);
+    assert!(race.core.runs_on_after_the_end());
+    for _ in 0..3 {
+        race.note_brakes_under_the_end_screens(&brake);
+        race.tick_finished();
+        assert_eq!(race.core.sounding_air_brakes()[0], [Some(330), None]);
+    }
+    race.note_brakes_under_the_end_screens(&PlayerInputs::none());
+    race.tick_finished();
+    assert_eq!(race.core.sounding_air_brakes()[0], [None, None]);
+}

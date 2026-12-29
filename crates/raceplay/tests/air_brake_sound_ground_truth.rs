@@ -19,6 +19,12 @@ const BLIP: usize = 0;
 const LOOP: usize = 1;
 const RELEASE: usize = 2;
 
+#[derive(Clone, Copy)]
+enum How {
+    Tick,
+    Rebuild,
+}
+
 struct Heard {
     race: Race,
     audio: oag_sound::Audio,
@@ -147,15 +153,8 @@ impl Heard {
         held
     }
 
-    /// One tick, and the voices that sound after it. The queued cues are dropped, so what is
-    /// left is the held voices.
-    fn tick(&mut self, left: bool) -> usize {
-        let snapshot = InputSnapshot {
-            airbrake_left: if left { 1.0 } else { 0.0 },
-            ..InputSnapshot::default()
-        };
-        self.race.tick(&PlayerInputs::single(snapshot));
-        drop(self.race.core.sim.drain_cues());
+    /// The race's sounds as they stand, handed to a tick or to a seek's rebuild.
+    fn sound(&mut self, how: How) {
         let race = &self.race;
         let sounds = SoundRefs {
             banks: race.sounds(),
@@ -169,8 +168,27 @@ impl Heard {
             sight: oag_race::sight::State::Absent,
             quake_points: [None; 2],
         };
-        self.audio
-            .race_tick(frame_of(&race.core, sounds, ears, Queued::default()));
+        let frame = frame_of(&race.core, sounds, ears, Queued::default());
+        match how {
+            How::Tick => self.audio.race_tick(frame),
+            How::Rebuild => self.audio.rebuild_race_sfx(frame, race.core.sim.world.tick),
+        }
+    }
+
+    fn rebuild(&mut self) {
+        self.sound(How::Rebuild);
+    }
+
+    /// One tick, and the voices that sound after it. The queued cues are dropped, so what is
+    /// left is the held voices.
+    fn tick(&mut self, left: bool) -> usize {
+        let snapshot = InputSnapshot {
+            airbrake_left: if left { 1.0 } else { 0.0 },
+            ..InputSnapshot::default()
+        };
+        self.race.tick(&PlayerInputs::single(snapshot));
+        drop(self.race.core.sim.drain_cues());
+        self.sound(How::Tick);
         self.audio.tick();
         self.audio
             .output()
@@ -260,6 +278,19 @@ fn pulse_holds_the_brake_and_the_autopilot_through_a_pause() {
         assert!(
             kept.held_cue_voices().contains(&(Cue::AirBrake, 0)),
             "{image}: the press after the resume"
+        );
+
+        // A rewind from the pause screen's photo mode rebuilds the race's sounds and leaves
+        // no held loop behind it.
+        kept.hold_brake_and_autopilot();
+        kept.audio.park_race_sfx();
+        kept.rebuild();
+        kept.audio.resume_race_voices();
+        kept.audio.stop_race_sfx();
+        assert_eq!(
+            kept.held_cue_voices(),
+            vec![],
+            "{image}: the rewind left a loop"
         );
 
         // Restart and quit cut everything at once.
