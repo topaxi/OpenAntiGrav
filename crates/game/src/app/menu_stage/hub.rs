@@ -27,8 +27,11 @@ impl MenuStage {
     }
 
     /// The page on screen drawn from the disc's own pause or confirm screen, when it is one.
-    pub(crate) fn pause_draw(&self) -> Option<menu::Layers> {
-        if let Some(layers) = self.hub_draw() {
+    pub(crate) fn pause_draw(
+        &self,
+        bound_keys: &dyn Fn(crate::input::Button) -> Vec<&'static str>,
+    ) -> Option<menu::Layers> {
+        if let Some(layers) = self.hub_draw(bound_keys) {
             return Some(layers);
         }
         let (view, screen) = (self.pause_view.as_ref()?, self.pause_screen_on_page()?);
@@ -52,7 +55,10 @@ impl MenuStage {
         ))
     }
 
-    fn hub_draw(&self) -> Option<menu::Layers> {
+    fn hub_draw(
+        &self,
+        bound_keys: &dyn Fn(crate::input::Button) -> Vec<&'static str>,
+    ) -> Option<menu::Layers> {
         if !self.hub_shown() {
             return None;
         }
@@ -69,6 +75,7 @@ impl MenuStage {
                 },
                 measure: &oag_ui_screens::shell::fonts::text_ink(&self.text_atlas, self.pens),
                 pad_cursor: self.pad_cursor,
+                bound: bound_keys,
             },
         ))
     }

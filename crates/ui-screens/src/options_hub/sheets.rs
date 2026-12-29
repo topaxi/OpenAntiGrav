@@ -56,6 +56,8 @@ pub(super) struct Sheet {
     pub items: Vec<Item>,
     /// Whether this is AUDIO's first page, which carries the order buttons and SKIP TRACK.
     pub audio: bool,
+    /// Whether this is a page a row of the tile opened, which back leaves for the tile's own.
+    pub opened: bool,
 }
 
 fn page_at(menu: &Menu, id: &str) -> Option<usize> {
@@ -111,8 +113,28 @@ impl Hub {
             .collect()
     }
 
-    /// The tile's short pages, in order. Empty where this build has nothing for it.
+    /// The short pages in the content column, in order: the tile's own, or those of the page
+    /// one of its rows opened. Empty where this build has nothing for the tile.
     pub(super) fn sheets(&self, menu: &Menu, tile: usize) -> Vec<Sheet> {
+        let own = self.tile_sheets(menu, tile);
+        let chain = menu.chain_above(BASE);
+        let under = matches!(
+            self.screens.table.tiles.get(tile).map(|tile| tile.source),
+            Some(HubSource::Page(id)) if chain.first().copied() == page_at(menu, id)
+        );
+        if !under || chain.len() < 2 || own.iter().any(|sheet| sheet.chain == chain) {
+            return own;
+        }
+        let page = menu.page();
+        let rows = self.rows_of(menu, page);
+        let mut sheets = chunk(chain, Some(&page.title), &rows, ROWS);
+        for sheet in &mut sheets {
+            sheet.opened = true;
+        }
+        sheets
+    }
+
+    fn tile_sheets(&self, menu: &Menu, tile: usize) -> Vec<Sheet> {
         let Some(tile) = self.screens.table.tiles.get(tile) else {
             return Vec::new();
         };
@@ -312,6 +334,7 @@ fn chunk(chain: &[usize], name: Option<&String>, rows: &[usize], size: usize) ->
                 .map(|(n, &row)| row_item(row, TOP + n as f32 * PITCH))
                 .collect(),
             audio: false,
+            opened: false,
         })
         .collect()
 }

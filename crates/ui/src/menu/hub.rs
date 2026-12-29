@@ -28,6 +28,15 @@ impl Menu {
         self.move_to_row(row);
     }
 
+    /// The pages above `base`, as indices into [`super::Definition::pages`].
+    #[must_use]
+    pub fn chain_above(&self, base: &str) -> &[usize] {
+        self.stack
+            .iter()
+            .position(|&page| self.definition.pages[page].id == base)
+            .map_or(&[], |at| &self.stack[at + 1..])
+    }
+
     /// Leaves the page `base` and everything above it.
     pub fn leave(&mut self, base: &str) -> Vec<MenuEvent> {
         self.show_under(base, &[], self.selected());

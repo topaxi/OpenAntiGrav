@@ -52,7 +52,7 @@ impl MenuStage {
         let tiles = self
             .pause_screen_on_page()
             .is_some_and(|screen| screen.is_tiles());
-        if let Some(drawn) = self.pause_draw().filter(|_| tiles) {
+        if let Some(drawn) = self.pause_draw(bound_keys).filter(|_| tiles) {
             leaving.chrome = drawn.chrome;
             leaving.body = drawn.body;
         }
@@ -92,6 +92,10 @@ impl MenuStage {
     pub(crate) fn begin_change(&mut self, leaving: menu::Layers) {
         let step = self.menu.take_step();
         self.change_tail = None;
+        // The hub walks the tree's pages under one picture, so a step inside it is no change.
+        if self.hub_shown && self.sync_hub() {
+            return;
+        }
         self.change = Some(PageChange {
             leaving,
             tween: oag_ui::anim::Tween::new(self.skin.transition_secs()),

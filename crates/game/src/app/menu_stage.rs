@@ -1061,7 +1061,7 @@ impl MenuStage {
             frozen_race,
         );
         // The pause screen is the disc's own widgets where the title carries them.
-        if let Some(drawn) = self.pause_draw() {
+        if let Some(drawn) = self.pause_draw(bound_keys) {
             arriving.chrome = drawn.chrome;
             arriving.body = drawn.body;
         }

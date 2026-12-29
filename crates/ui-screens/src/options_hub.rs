@@ -10,6 +10,7 @@ mod draw;
 mod input;
 mod sheets;
 
+use oag_core::buttons::Button;
 use oag_title::pause_menu::options_hub::OptionsHub;
 use oag_ui::frontend::Placed;
 use oag_ui::language::StringTable;
@@ -147,6 +148,7 @@ pub struct Hub {
     song: Option<String>,
     /// The pictures cut to their visible pixels, which stand in for the sheet's placements.
     icons: Vec<(String, Placed)>,
+    binding: Option<Button>,
 }
 
 impl Hub {
@@ -162,6 +164,7 @@ impl Hub {
             entered: false,
             song: None,
             icons: Vec::new(),
+            binding: None,
         }
     }
 
@@ -183,6 +186,11 @@ impl Hub {
     /// The song the bar under AUDIO names.
     pub fn set_song(&mut self, song: Option<String>) {
         self.song = song;
+    }
+
+    /// The button a click asked to be given a new key, once.
+    pub fn take_binding(&mut self) -> Option<Button> {
+        self.binding.take()
     }
 
     /// The song the bar names, if it has one.

@@ -1,5 +1,6 @@
 //! The hub as a draw list, on the disc's 960 by 544 grid.
 
+use oag_core::buttons::Button;
 use oag_title::pause_menu::options_hub::HubSource;
 use oag_ui::frontend::{Align, Draw, Placed, label_under_tile};
 use oag_ui::menu::{Entry, Layers, Menu, Value};
@@ -51,6 +52,8 @@ pub struct HubView<'a> {
     pub measure: &'a dyn Fn(&str) -> f32,
     /// Whether the pad spoke last: the cursor shows only then.
     pub pad_cursor: bool,
+    /// The keys bound to a button, for a binding row.
+    pub bound: &'a dyn Fn(Button) -> Vec<&'static str>,
 }
 
 impl std::fmt::Debug for HubView<'_> {
@@ -459,13 +462,14 @@ impl Hub {
     }
 
     fn page_controls(&self, sheets: &[Sheet], sheet: &Sheet, paint: &mut Painter<'_, '_>) {
-        if sheets.len() < 2 {
+        if sheets.len() < 2 && !sheet.opened {
             return;
         }
         let ink = self.screens.ink;
         let over_bar = sheet.audio || sheet.items.iter().any(|item| item.kind == Kind::Slider);
         let y = if over_bar { 422.5 } else { 495.0 };
-        for n in 0..sheets.len() {
+        let pages = if sheets.len() < 2 { 0 } else { sheets.len() };
+        for n in 0..pages {
             let x = MIDDLE + (n as f32 - (sheets.len() - 1) as f32 * 0.5) * 20.0;
             paint.picture(
                 self.screens.table.dot,
@@ -482,8 +486,10 @@ impl Hub {
         if over_bar {
             return;
         }
-        paint.picture(ARROW, ARROW_BACK, 0.7, false, ink.rest);
-        paint.picture(ARROW, ARROW_FORWARD, 0.7, true, ink.rest);
+        if pages > 0 {
+            paint.picture(ARROW, ARROW_BACK, 0.7, false, ink.rest);
+            paint.picture(ARROW, ARROW_FORWARD, 0.7, true, ink.rest);
+        }
         if let Some(name) = &sheet.name {
             paint.out.push(Draw::Text {
                 x: MIDDLE,
@@ -521,7 +527,18 @@ fn row(
     };
     paint.fill(item.rect, color);
     let middle = y + h * 0.5;
-    let value = shown(entry, switch).or(summary);
+    let value = match entry {
+        Entry::Binding { button, .. } => {
+            let keys = (paint.view.bound)(*button);
+            // The list's own word for a button with no key.
+            Some(if keys.is_empty() {
+                "UNBOUND".to_string()
+            } else {
+                keys.join(" / ")
+            })
+        }
+        _ => shown(entry, switch).or(summary),
+    };
     let taken = value
         .as_ref()
         .map_or(0.0, |v| (paint.view.measure)(v) * ROW_SCALE + 60.0);

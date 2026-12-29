@@ -7,7 +7,7 @@
 
 use oag_core::buttons::{Button, Input};
 use oag_ui::menu::nav::{Dir, Nav};
-use oag_ui::menu::{Menu, MenuEvent};
+use oag_ui::menu::{Entry, Menu, MenuEvent};
 use oag_ui::pointer::{Pointer, contains};
 
 use super::draw::{ARROW_BACK, ARROW_FORWARD, TICK, tile_rect};
@@ -56,6 +56,7 @@ impl Hub {
     }
 
     fn select(&mut self, menu: &mut Menu, tile: usize) {
+        menu.show_under(BASE, &[], 0);
         self.tile = tile;
         self.sheet = 0;
         self.item = 0;
@@ -138,6 +139,31 @@ impl Hub {
         }
     }
 
+    /// Whether the content is a page a row opened.
+    fn opened(&self, menu: &Menu) -> bool {
+        self.sheets(menu, self.tile)
+            .get(self.sheet)
+            .is_some_and(|sheet| sheet.opened)
+    }
+
+    /// Back out of an opened page, onto the row that opened it.
+    fn close(&mut self, menu: &mut Menu, out: &mut Vec<MenuEvent>) {
+        let child = menu.chain_above(BASE).last().copied();
+        out.extend(menu.back());
+        let held = self.sheets(menu, self.tile);
+        let at = held.iter().enumerate().find_map(|(s, sheet)| {
+            sheet.items.iter().enumerate().find_map(|(i, item)| {
+                matches!(
+                    menu.page().entries.get(item.row),
+                    Some(Entry::Submenu { target, .. }) if Some(*target) == child
+                )
+                .then_some((s, i))
+            })
+        });
+        (self.sheet, self.item) = at.unwrap_or((0, 0));
+        self.show(menu);
+    }
+
     fn leave(&mut self, menu: &mut Menu, out: &mut Vec<MenuEvent>) {
         self.entered = false;
         out.extend(menu.leave(BASE));
@@ -149,7 +175,14 @@ impl Hub {
                 out.push(MenuEvent::SkipSong);
                 menu.note_nav(Nav::Accept);
             }
-            Some(_) => out.extend(menu.confirm_row()),
+            Some(_) => {
+                let before = menu.page().id.clone();
+                out.extend(menu.confirm_row());
+                if menu.page().id != before && menu.is_within(BASE) {
+                    (self.sheet, self.item) = (0, 0);
+                    self.show(menu);
+                }
+            }
             None => {}
         }
     }
@@ -226,6 +259,8 @@ impl Hub {
         }
         if start {
             self.leave(menu, &mut out);
+        } else if back && self.opened(menu) {
+            self.close(menu, &mut out);
         } else if back {
             self.on_tiles = true;
             menu.note_nav(Nav::Decline);
@@ -237,7 +272,11 @@ impl Hub {
     pub fn pointer(&mut self, menu: &mut Menu, pointer: &Pointer) -> Vec<MenuEvent> {
         let mut out = Vec::new();
         if pointer.back {
-            self.leave(menu, &mut out);
+            if self.opened(menu) {
+                self.close(menu, &mut out);
+            } else {
+                self.leave(menu, &mut out);
+            }
             return out;
         }
         let Some(at) = pointer.at else {
@@ -295,7 +334,13 @@ impl Hub {
             }
             // The left arrow of a row's value steps back; anywhere else is a confirm.
             Kind::Row if (0.5..0.75).contains(&share) => out.extend(menu.step_row(-1)),
-            Kind::Row => out.extend(menu.confirm_row()),
+            Kind::Row => {
+                if let Some(Entry::Binding { button, .. }) = menu.page().entries.get(item.row) {
+                    self.binding = Some(*button);
+                } else {
+                    self.confirm(menu, out);
+                }
+            }
         }
     }
 }

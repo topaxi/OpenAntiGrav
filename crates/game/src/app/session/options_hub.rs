@@ -22,11 +22,22 @@ pub(super) fn update(
 }
 
 /// The pointer on the same page.
-pub(super) fn pointer(stage: &mut MenuStage, pointer: &Pointer) -> Vec<MenuEvent> {
-    match stage.pause_view.as_mut().and_then(|view| view.hub.as_mut()) {
-        Some(hub) => hub.pointer(&mut stage.menu, pointer),
-        None => Vec::new(),
+pub(super) fn pointer(
+    stage: &mut MenuStage,
+    pointer: &Pointer,
+    awaiting_binding: &mut Option<Button>,
+    controls: &mut Controls,
+) -> Vec<MenuEvent> {
+    let Some(hub) = stage.pause_view.as_mut().and_then(|view| view.hub.as_mut()) else {
+        return Vec::new();
+    };
+    let events = hub.pointer(&mut stage.menu, pointer);
+    // A clicked binding row waits for its key, as the list's does.
+    if let Some(button) = hub.take_binding() {
+        *awaiting_binding = Some(button);
+        controls.release_all();
     }
+    events
 }
 
 impl Session {

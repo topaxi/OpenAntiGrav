@@ -124,7 +124,7 @@ pub(super) fn menu_pointer(
         return Vec::new();
     }
     if stage.sync_hub() {
-        return super::options_hub::pointer(stage, pointer);
+        return super::options_hub::pointer(stage, pointer, awaiting_binding, controls);
     }
     let regions = match (stage.pause_view.as_ref(), stage.pause_screen_on_page()) {
         (Some(view), Some(screen)) => {
