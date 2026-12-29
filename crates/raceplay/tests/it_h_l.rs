@@ -63,6 +63,7 @@ mod hillside_rain_ground_truth;
 mod hit_effects_inherit_ground_truth;
 mod host_export_ground_truth;
 mod host_lookup_ground_truth;
+mod hud_anchor_ground_truth;
 mod hud_layout_ground_truth;
 mod hud_style_ground_truth;
 mod hull_gather_ground_truth;

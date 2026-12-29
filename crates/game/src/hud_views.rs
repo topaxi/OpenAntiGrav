@@ -296,6 +296,7 @@ pub fn view_draws<'a>(
                 let (width, height) = split.view;
                 let region = split.region(slot);
                 out.push(ViewDraw {
+                    slot,
                     cx: Context {
                         layout,
                         default_border: layout.default_border(),
@@ -308,6 +309,7 @@ pub fn view_draws<'a>(
                     items: None,
                 });
                 out.extend(item_view(
+                    slot,
                     Context {
                         layout,
                         default_border: layout.default_border(),
@@ -322,6 +324,7 @@ pub fn view_draws<'a>(
                 let rect = grid_rect(view, viewport, space);
                 for piece in pieces {
                     out.push(ViewDraw {
+                        slot,
                         cx: Context {
                             layout: &piece.layout,
                             ..cx
@@ -338,6 +341,7 @@ pub fn view_draws<'a>(
                     });
                 }
                 out.push(ViewDraw {
+                    slot,
                     cx,
                     placement: place_into(view, whole, viewport, space),
                     sight: Some(place_into(view, whole, viewport, space)),
@@ -346,6 +350,7 @@ pub fn view_draws<'a>(
                     items: None,
                 });
                 out.extend(item_view(
+                    slot,
                     cx,
                     &items_readout,
                     place_into(view, whole, viewport, space),
@@ -353,6 +358,7 @@ pub fn view_draws<'a>(
                 ));
             }
             oag_hud::split_hud::Source::Scaled => out.push(ViewDraw {
+                slot,
                 cx,
                 readout,
                 placement: place_into(view, whole, viewport, space),
@@ -369,12 +375,14 @@ pub fn view_draws<'a>(
 /// `placement`; `None` when the slot has none. A view of its own so a layout split into
 /// pieces draws each item once.
 fn item_view<'a>(
+    slot: usize,
     cx: Context<'a>,
     readout: &Readout,
     placement: Placement,
     grid: (f32, f32),
 ) -> Option<ViewDraw<'a>> {
     (!readout.ext.items.is_empty()).then(|| ViewDraw {
+        slot,
         cx,
         readout: readout.clone(),
         placement,
