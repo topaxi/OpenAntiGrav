@@ -282,6 +282,15 @@ The departures that already save time:
 | Craft farther than 35 units cast their shadow on their own plane, not fitted to the road | every shadow fitted | the shadow step 11.3 to 3.7 ms a frame (emulator, both eyes, 600 ticks) | 1 pixel at ticks 200, 400 and 1500 |
 | Textures are 16 bits (RGB565, or RGBA4444 where there is alpha) | 32 bits | about half the texture memory; 32 bits would not fit beside the targets | banding in smooth gradients; no switch |
 
+## The level a texture is read at
+
+The original picks a texture's level by its distance and the texture's own bias
+(`docs/ghidra/functions/psp-pulse-usa/mesh-draw.md`, "The per-texture level bias"). The PICA200
+cannot: it goes by the direction the picture is squeezed most in, so a floor seen flat fell to its
+coarse levels right ahead of the craft and looked blurred. Every circuit and hull texture with
+levels is therefore read one level finer than the unit asks (`LEVEL_BIAS` in `app/src/gpu.rs`,
+chosen, not measured; the textures' own biases are not used).
+
 ## Exhaust and wall sparks
 
 Each craft in view draws its flare and ribbon, and the person's craft its wall sparks, from
