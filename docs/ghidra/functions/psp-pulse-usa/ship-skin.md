@@ -463,8 +463,8 @@ maps the file name to a whole sibling atlas beside the hull's one
 ## Mip levels on the PSP port
 
 A hull's `texture1`..`texture4` carry levels of their own on the disc: 128x128 with 5
-levels for the first three, 64x64 with 4 for the fourth, read off the eight team hulls
-on `pulse-psp-usa.chd`. A skin file holds one level a block (`oag_texture::ship_skin::FILE_LEN`
+levels for the first three, 64x64 with 4 for the fourth, read off the Assegai, Feisar,
+Piranha, Qirex and Triakis hulls on `pulse-psp-usa.chd` (confidence 95). A skin file holds one level a block (`oag_texture::ship_skin::FILE_LEN`
 is fixed). The PSP port therefore draws a painted slot at level 0 alone:
 keeping the hull's own lower levels would show the unpainted colours on a far craft.
 This is the port's choice, not a measurement of the original.
