@@ -68,7 +68,7 @@ pub fn dismiss(key: String) {
 
 /// Writes `pick` and `options` to the card. A card that takes nothing leaves them for this
 /// run alone.
-pub fn keep(pick: &Pick, options: &Options) {
+pub fn keep(title: &oag_title::Title, pick: &Pick, options: &Options) {
     let previous = text();
     let mut kept = Kept::read(&previous).unwrap_or_default();
     pick.store(title, &mut kept.race, &mut kept.ai);
