@@ -60,39 +60,13 @@ pub(crate) fn glyph_bands(atlas: &Atlas) -> Result<Vec<Band>, String> {
 /// fit one palette.
 const SHEET_BAND: u32 = 256;
 
-/// RGBA8888 `texels` as their colours and a byte a texel, or `None` past 256 colours.
-fn indexed(texels: &[u8]) -> Option<(Vec<[u8; 4]>, Vec<u8>)> {
-    // Colour number plus one by a hash of the colour; nought is free.
-    let mut slots = [0_u16; 1024];
-    let mut colours: Vec<[u8; 4]> = Vec::new();
-    let mut indices = Vec::with_capacity(texels.len() / 4);
-    for texel in texels.chunks_exact(4) {
-        let colour = [texel[0], texel[1], texel[2], texel[3]];
-        let mut slot = (u32::from_le_bytes(colour).wrapping_mul(0x9E37_79B1) >> 22) as usize;
-        let index = loop {
-            match usize::from(slots[slot]) {
-                0 if colours.len() == 256 => return None,
-                0 => {
-                    colours.push(colour);
-                    slots[slot] = colours.len() as u16;
-                    break colours.len() - 1;
-                }
-                found if colours[found - 1] == colour => break found - 1,
-                _ => slot = (slot + 1) % slots.len(),
-            }
-        };
-        indices.push(index as u8);
-    }
-    Some((colours, indices))
-}
-
 /// The sheet copied into pages of the GE's own.
 pub(crate) fn sheet_bands(sheet: &oag_hud::sprite::Sheet) -> Result<Vec<Band>, String> {
     let mut bands = Vec::new();
     for (top, end) in n3ds_drive::painter::cuts(sheet, SHEET_BAND) {
         let first = (top * sheet.width) as usize;
         let texels = &sheet.rgba[first * 4..(end * sheet.width) as usize * 4];
-        let picture = match indexed(texels) {
+        let picture = match crate::texels::indexed(texels) {
             Some((colours, indices)) => {
                 painter::picture(sheet.width, end - top, TexturePixelFormat::PsmT8, 1, |at| {
                     [indices[at], 0, 0, 0]

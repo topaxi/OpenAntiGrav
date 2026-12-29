@@ -11,9 +11,9 @@ use oag_fx::exhaust::{Ribbon, TrailHead, TrailLaw};
 use oag_raceplay::weapon_fx::placed::Camera;
 use oag_raceplay::{Race, craft_fx};
 use psp::sys::{
-    self, BlendFactor, BlendOp, GuPrimitive, GuState, GuTexWrapMode, MatrixMode, MipmapLevel,
-    TextureColorComponent, TextureEffect, TextureFilter, TextureLevelMode, TexturePixelFormat,
-    VertexType,
+    self, BlendFactor, BlendOp, ClutPixelFormat, GuPrimitive, GuState, GuTexWrapMode, MatrixMode,
+    MipmapLevel, TextureColorComponent, TextureEffect, TextureFilter, TextureLevelMode,
+    TexturePixelFormat, VertexType,
 };
 
 use crate::effects;
@@ -26,16 +26,36 @@ pub(crate) struct Picture {
     width: i32,
     height: i32,
     texels: Vec<u128>,
+    /// The RGBA8888 colours the bytes of a `PsmT8` texture name.
+    palette: Vec<u128>,
+}
+
+/// `bytes` on sixteen bytes, a whole number of `blocks` sixteens.
+fn sixteens(bytes: &[u8], blocks: usize) -> Vec<u128> {
+    let mut to = vec![0_u128; bytes.len().div_ceil(16).next_multiple_of(blocks)];
+    // SAFETY: the blocks hold at least `bytes.len()` bytes.
+    unsafe {
+        core::ptr::copy_nonoverlapping(bytes.as_ptr(), to.as_mut_ptr().cast(), bytes.len());
+    }
+    to
 }
 
 impl Picture {
+    /// RGBA8888 texels, a byte each with a palette where they have at most 256 colours, as the
+    /// discs store most: the same picture off a quarter of the bytes.
     pub(crate) fn of(width: u32, height: u32, rgba: &[u8]) -> Self {
-        let mut texels = vec![0_u128; rgba.len().div_ceil(16)];
-        // SAFETY: the blocks hold at least `rgba.len()` bytes.
-        unsafe {
-            core::ptr::copy_nonoverlapping(rgba.as_ptr(), texels.as_mut_ptr().cast(), rgba.len());
+        // `nopal` in `quick.txt` leaves them at four bytes, to compare.
+        if width >= 16
+            && !n3ds_drive::words::quick().has("nopal")
+            && let Some((colours, names)) = crate::texels::indexed(rgba)
+        {
+            let format = TexturePixelFormat::PsmT8;
+            // The chip loads a palette in blocks of eight colours.
+            let palette = sixteens(colours.as_flattened(), 2);
+            return Self::upload(format, width, height, sixteens(&names, 1), palette);
         }
-        Self::upload(TexturePixelFormat::Psm8888, width, height, texels)
+        let format = TexturePixelFormat::Psm8888;
+        Self::upload(format, width, height, sixteens(rgba, 1), Vec::new())
     }
 
     /// RGBA8888 texels kept as four bits a channel, half the memory and the bus.
@@ -51,29 +71,44 @@ impl Picture {
             // SAFETY: the blocks hold two bytes a texel.
             unsafe { texels.as_mut_ptr().cast::<u16>().add(i).write(packed) };
         }
-        Self::upload(TexturePixelFormat::Psm4444, width, height, texels)
+        Self::upload(
+            TexturePixelFormat::Psm4444,
+            width,
+            height,
+            texels,
+            Vec::new(),
+        )
     }
 
     pub(crate) fn height(&self) -> u32 {
         self.height as u32
     }
 
-    fn upload(format: TexturePixelFormat, width: u32, height: u32, mut texels: Vec<u128>) -> Self {
-        let bytes = if matches!(format, TexturePixelFormat::Psm8888) {
-            4
-        } else {
-            2
+    fn upload(
+        format: TexturePixelFormat,
+        width: u32,
+        height: u32,
+        mut texels: Vec<u128>,
+        palette: Vec<u128>,
+    ) -> Self {
+        let bytes = match format {
+            TexturePixelFormat::Psm8888 => 4,
+            TexturePixelFormat::PsmT8 => 1,
+            _ => 2,
         };
         crate::texels::into_blocks(&mut texels, width as usize * bytes / 16);
-        // SAFETY: the texture's own bytes.
-        unsafe {
-            sys::sceKernelDcacheWritebackRange(texels.as_ptr().cast(), texels.len() as u32 * 16);
+        for block in [&texels, &palette] {
+            // SAFETY: the texture's own bytes.
+            unsafe {
+                sys::sceKernelDcacheWritebackRange(block.as_ptr().cast(), block.len() as u32 * 16);
+            }
         }
         Self {
             format,
             width: width as i32,
             height: height as i32,
             texels,
+            palette,
         }
     }
 
@@ -82,6 +117,10 @@ impl Picture {
         // SAFETY: the caller's; the texels outlive the list.
         unsafe {
             sys::sceGuEnable(GuState::Texture2D);
+            if !self.palette.is_empty() {
+                sys::sceGuClutMode(ClutPixelFormat::Psm8888, 0, 0xff, 0);
+                sys::sceGuClutLoad(self.palette.len() as i32 / 2, self.palette.as_ptr().cast());
+            }
             sys::sceGuTexMode(self.format, 0, 0, 1);
             sys::sceGuTexImage(
                 MipmapLevel::None,
