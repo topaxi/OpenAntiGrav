@@ -119,7 +119,7 @@ def code_part(line: str) -> str:
     return re.sub(r'\s//[^"]*$', "", line)
 
 
-def counted_lines(path: Path) -> list[tuple[int, str]]:
+def counted_lines(path: Path, pattern: re.Pattern[str] = REACH) -> list[tuple[int, str]]:
     found: list[tuple[int, str]] = []
     skip_depth = 0
     pending_cfg_test = False
@@ -145,7 +145,7 @@ def counted_lines(path: Path) -> list[tuple[int, str]]:
             continue
         if line.strip() and not line.strip().startswith("#["):
             pending_cfg_test = False
-        if REACH.search(line):
+        if pattern.search(line):
             found.append((number, raw.strip()))
     return found
 

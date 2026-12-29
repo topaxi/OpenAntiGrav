@@ -69,6 +69,7 @@ Then, depending on what you are here to do:
 | Know how the program itself is kept from being read off the drive in a race | [Program pages](architecture/program-pages.md) |
 | Keep disc and file reads off the frame thread | [Frame-thread reads](architecture/frame-thread-reads.md) |
 | Know what compiles for a console target | [Console targets](architecture/console-targets.md) |
+| Know what drawing code may decide | [The renderer decides nothing](architecture/renderer-decides-nothing.md) |
 | Add or change a menu | [Menus](architecture/menus.md) |
 | Know what survives a switch between menus, races and replays | [Navigation map](architecture/navigation-map.md) |
 | Persist something to a player's own machine | [Persistence](architecture/persistence.md) |

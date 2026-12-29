@@ -55,7 +55,7 @@ fn load(wreck: bool, mode: Mode) -> Option<(Vec<livery::Livery>, Vec<String>)> {
             absorb_shell: false,
             own_shield: false,
             zone_liveries: &[],
-            forced_skins: &[],
+            painted_field: false,
             slot_paints: &[],
             circuit_hull: None,
             player_livery: None,
