@@ -3,6 +3,7 @@
 
 use n3ds_drive::TICK_SECONDS;
 use n3ds_drive::field;
+use n3ds_drive::sight::Sight;
 use oag_console_pack as pack;
 use oag_core::math::{Vec3, Vec4};
 use oag_raceplay::craft_edges::CraftModel;
@@ -30,7 +31,7 @@ pub(crate) struct World {
     pub(crate) cards: cards::Cards,
     /// The HUD's own countdown, where the circuit stands no gantry.
     pub(crate) countdown: Option<countdown::Countdown>,
-    pub(crate) points: Vec<pack::PathPoint>,
+    pub(crate) sight: Sight,
     /// One per team, and each grid slot's among them; the wrecks after the hulls.
     pub(crate) hulls: Vec<Scene>,
     pub(crate) slots: Vec<usize>,
@@ -149,7 +150,7 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
     let blasts = blasts::Blasts::load(session.weapons, &session.field.teams, own, &mut notes)?;
 
     Ok(World {
-        points: circuit.path.clone(),
+        sight: Sight::new(&circuit.path),
         circuit: road,
         cards,
         countdown,
@@ -186,20 +187,11 @@ impl World {
         } = session.picture();
         let world = &session.field.race.core.sim.world;
         let slot = session.field.race.core.player_slot();
-        let visible_from = |p: Vec3| {
-            self.points
-                .iter()
-                .min_by(|a, b| {
-                    let d = |q: &pack::PathPoint| Vec3::from_array(q.position).distance_squared(p);
-                    d(a).total_cmp(&d(b))
-                })
-                .map_or(u64::MAX, |point| point.visible)
-        };
         // A camera away from the craft draws by where it is, not by the craft.
         let in_sight = if session.field.race.off_craft_camera() {
-            visible_from(eye_at)
+            self.sight.from(eye_at)
         } else {
-            visible_from(eye_at) | visible_from(world.ships[slot].physics.body.position)
+            self.sight.from(eye_at) | self.sight.from(world.ships[slot].physics.body.position)
         };
         let circuit = (0..self.circuit.draws.len())
             .filter(|&i| {

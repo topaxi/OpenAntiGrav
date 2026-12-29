@@ -98,7 +98,6 @@ mod saver;
 mod scene;
 mod script;
 mod settings;
-mod sight;
 mod sound;
 mod texels;
 mod weapons;
@@ -581,7 +580,7 @@ struct Picture {
     /// The card's files the scenes read their textures from, dropped with them.
     files: Vec<pack_file::PackFile>,
     weapon_files: Vec<Vec<u8>>,
-    sight: sight::Sight,
+    sight: n3ds_drive::sight::Sight,
     hulls: Vec<scene::Scene>,
     /// Each hull's coarse tier, from its `-far.pack`, and when it draws.
     far_hulls: Vec<Option<(scene::Scene, disc::Far)>>,
@@ -637,7 +636,7 @@ impl Picture {
             codes().filter(|c| *c < 0.0).count(),
             codes().filter(|c| *c == 0.0).count()
         ));
-        let sight = sight::Sight::new(&source.path);
+        let sight = n3ds_drive::sight::Sight::new(&source.path);
         let mut circuit = scene::Scene::load(&source, &mut video_at, progress);
         // Without these the clear colour stands for the sky and nothing moves.
         if let Ok(bytes) = std::fs::read("circuit.move") {
