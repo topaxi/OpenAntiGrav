@@ -186,6 +186,7 @@ fn words(
     } else {
         match read_pulse(archives, &strings, layout.faces, layout.grid, &globals) {
             Ok(screens) => Some(Screens {
+                cups: crate::cup::Cups::read(archives, &screens.rewards),
                 results: screens.results,
                 menu: screens.menu,
                 rewards: screens.rewards,

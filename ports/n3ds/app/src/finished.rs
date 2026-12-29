@@ -16,11 +16,11 @@ use crate::ship::Ship;
 use crate::{machine, menu_gpu, ms, now};
 
 pub enum Finished {
-    Table(Board),
+    Table(Board, Option<Box<CupModel>>),
     Pure(Box<Pages>, Option<Box<CupModel>>),
 }
 
-/// The converted model of the cup a page of Pure's shows.
+/// The converted model of the medal or cup a page shows.
 pub struct CupModel {
     entry: String,
     /// `None` when its files did not read.
@@ -67,7 +67,7 @@ impl Finished {
                 Box::new(Pages::of(field, loaded.clone(), &shell.strings)),
                 None,
             ),
-            None => Self::Table(Board::of(field)),
+            None => Self::Table(Board::of(field), None),
         }
     }
 
@@ -80,7 +80,7 @@ impl Finished {
         start: bool,
     ) -> Chosen {
         match self {
-            Self::Table(board) => board.press(input, start),
+            Self::Table(board, _) => board.press(input, start),
             Self::Pure(pages, _) => {
                 pages.refresh(field, &shell.strings);
                 pages.press(input, start, field.race.core.sim.world.tick)
@@ -88,21 +88,20 @@ impl Finished {
         }
     }
 
-    /// The cup the page shows at race tick `tick`, over a page of `grid`: its model is read
-    /// the first time the page shows it, with the screen up and the finish done.
+    /// The medal or cup the page of `shell` shows at race tick `tick`: its model is read the
+    /// first time the page shows it, with the screen up and the finish done.
     pub fn cup(
         &mut self,
         tick: u64,
-        grid: (f32, f32),
+        shell: &Shell,
         say: &mut dyn FnMut(&str),
     ) -> Option<&mut Ship> {
-        let Self::Pure(pages, model) = self else {
-            return None;
+        let (cup, model) = match self {
+            Self::Table(board, model) => (board.cup(shell.end_race.as_ref()?)?, model),
+            Self::Pure(pages, model) => (pages.cup(tick)?, model),
         };
-        let cup = pages.cup(tick)?;
         if model.as_ref().is_none_or(|model| model.entry != cup.entry) {
-            let pack = n3ds_drive::pure_results::cup_pack(&cup.entry);
-            let ship = Ship::cup(&pack, cup.view_projection, cup.place, grid);
+            let ship = Ship::cup(&cup, shell.skin.space().size);
             if let Err(error) = &ship {
                 say(&format!("no cup: {error}"));
             }
@@ -121,19 +120,19 @@ impl Finished {
 
     /// Whether a model is held that the GPU may still be reading.
     pub fn holds_a_model(&self) -> bool {
-        matches!(self, Self::Pure(_, Some(_)))
+        matches!(self, Self::Table(_, Some(_)) | Self::Pure(_, Some(_)))
     }
 
     /// `seconds` passed with the screen up.
     pub fn advance(&mut self, seconds: f32) {
-        if let Self::Table(board) = self {
+        if let Self::Table(board, _) = self {
             board.advance(seconds);
         }
     }
 
     pub fn list(&self, shell: &mut Shell) -> Option<Vec<Draw>> {
         match self {
-            Self::Table(board) => menu_gpu::board_page(board, shell),
+            Self::Table(board, _) => menu_gpu::board_page(board, shell),
             Self::Pure(pages, _) => Some(pages.list(&shell.strings)),
         }
     }

@@ -341,6 +341,11 @@ Captures: `--menu-page endrace-rewards-gold`/`-silver`/`-bronze` (new page
 names), and a live campaign race that earned bronze -
 `p11a.png`/`p11b.png` (gitignored).
 
+Both console ports draw it too, by the same lookup and pose (`n3ds_drive::cup`): the PSP reads the
+three files (9 KB each) with the menu's screens and draws the `.vex`, the 3DS draws the `cup-*`
+packs its converter writes. A 3DS folder converted before 2026-12-29 has no such packs for Pulse:
+the page then shows no medal model.
+
 ### `EndRace Menu`
 
 | Widget | Draws | Why |
