@@ -2537,8 +2537,8 @@ Qirex's gifted Cannon is fired (9 rounds in a two minute VENOM race on the first
 circuit of the list) and its empty `<WeaponSet>` already keeps the craft off
 classed weapon pads. Not weighed, and open: nobody aims differently at a craft
 that regenerates (Auricom) or takes no slowdown or push, and a score
-Eliminator's stale rule turns a long-held gifted Cannon into a Shield as it does
-any other.
+Eliminator's stale rule, which binds this project's driver only, turns a
+long-held gifted Cannon into a Shield as it does any other.
 
 A race without such a craft ticks bit for bit as it did: the state hashes of
 2048 and Pulse single races and Eliminators (seeds 1 and 2) match at ticks 2000,

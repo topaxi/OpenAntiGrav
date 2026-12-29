@@ -89,6 +89,7 @@ mod detonator_lap_ground_truth;
 mod detonator_loop_ground_truth;
 mod difficulty_ground_truth;
 mod eliminator_finish_ground_truth;
+mod eliminator_original_law_ground_truth;
 mod eliminator_pad_stamp_ground_truth;
 mod eliminator_pads_ground_truth;
 mod emitter_ranges_ground_truth;
