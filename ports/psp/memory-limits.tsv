@@ -2,7 +2,7 @@
 # Two PPSSPP starts of one build give the same bytes, `load 07_Track` excepted. The slack is room for small
 # additions: the limit stays, so they cannot add up to more than it.
 program	10524148	131072
-race 07_Track	17118464	131072
+race 07_Track	16962816	131072
 race 03_Track	17400832	131072
 race 16_Track	16412416	131072
 load 07_Track	20700416	131072
