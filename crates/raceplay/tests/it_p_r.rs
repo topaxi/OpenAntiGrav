@@ -18,6 +18,7 @@
 mod in_parallel;
 mod pack_reference_ground_truth;
 mod pad_class_census_ground_truth;
+mod paint_pins_ground_truth;
 mod pair_law_sweep;
 mod particle_sheet_ground_truth;
 mod perturb;
@@ -64,6 +65,7 @@ mod rebalance_ground_truth;
 mod recommit_board;
 mod reflection_resolution_ground_truth;
 mod replay_ground_truth;
+mod replay_hull_plasma_ground_truth;
 mod replay_picks_ground_truth;
 mod replay_timeline_ground_truth;
 mod repulser_fork_ground_truth;

@@ -24,7 +24,7 @@ impl Offer {
     pub(crate) fn new(title: &oag_title::Title, mode: Mode, circuit: Option<&'static str>) -> Self {
         Self {
             mode: Some(mode),
-            painted: title.race.eliminator_skin.is_some(),
+            painted: oag_raceplay::mode_forces_skin(title.race, mode),
             hull: title
                 .race
                 .player_skins

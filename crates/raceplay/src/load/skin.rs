@@ -52,7 +52,7 @@ pub(super) fn resolve(
         return own(title, team, name, (mode, circuit_hull), report);
     }
     // An Eliminator forces its own skin on every craft, whatever was asked: see [`forced`].
-    if mode == Mode::Eliminator && title.race.eliminator_skin.is_some() {
+    if super::looks::mode_forces_skin(title.race, mode) {
         report.push(format!(
             "--skin {asked}: ignored on an Eliminator race - every craft flies its forced skin"
         ));

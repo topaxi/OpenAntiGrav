@@ -388,6 +388,26 @@ constructor formats that template and calls
 and `0x08912890`, when `engine_on && boost_timer > 0.2`, and hides it again 1.5 s
 later. So it is **the boost visual, parented to the engine-flare node**.
 
+### The plume follows the picked hull
+
+`ExhaustFlare_Init` (`0x08905308`) formats `"%s\%sboost.vex"` (`0x08a84ccc`) from two
+values (decompiled 2026-12-28, confidence **85**, static): the team directory of the craft
+it sits on (`craft+0x370`, then `+0x94`), and the registry value `FE_TeamModel`
+(`0x08a84cbc`), with `"ship"` (`0x08a84cb4`) where the registry holds none. The stem is the
+player's, so every craft of the field raises the plume of the hull the player picked, the
+same law as the shield shell (`shield-pickup.md`, "The PSP's shell follows the Concept
+model").
+
+The PSP USA and PS2 EU discs carry `extraboost.vex` and `zone01boost.vex` beside
+`shipboost.vex` under each of the eight base teams. The desktop loads
+`<FE_TeamModel>boost.vex` and falls back to `shipboost.vex` where a source has no such
+file (`oag_livery::entry::boost_entry_names`,
+`hull_boost_ground_truth::each_picked_hull_loads_its_own_boost_plume_and_the_others_keep_the_ships`).
+A Zone race keeps `Zoneboost.vex`.
+
+Open: what the PS2 executable formats here is unread (its shield is a fixed
+`extrashield.vex`); the PSP and 3DS ports load no boost plume at all.
+
 ## `Trail`
 
 | | |

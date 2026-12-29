@@ -16,6 +16,7 @@ pub mod buttons;
 pub mod hash;
 pub mod math;
 pub mod probe;
+pub mod repeat;
 pub mod rng;
 pub mod tick;
 

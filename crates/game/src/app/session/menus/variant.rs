@@ -50,6 +50,10 @@ pub(crate) fn combine_variant(
     let Some(hull_variants) = title.race.hull_variants else {
         return (team.to_string(), None, None);
     };
+    // No stored pick: the ordinary hull, nothing to report.
+    if stored.is_empty() {
+        return (team.to_string(), None, None);
+    }
     let (stem, warning) = match hull_variants.iter().find(|v| v.stem == stored) {
         Some(variant) => (variant.stem, None),
         None => (

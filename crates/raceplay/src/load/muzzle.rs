@@ -12,7 +12,7 @@ use oag_core::math::Vec3;
 
 /// One locator per slot of `slot_teams`, through the hull file the slot's livery is
 /// built from (slot 0's own variant pick, a seated person's own, none under an
-/// Eliminator's forced skin, as `oag_livery::load` resolves them): `None` where the
+/// Eliminator's forced skin, as `load/looks.rs` answers them): `None` where the
 /// hull authors none, where the version's class id is unread, or where the
 /// hull cannot be read at all (reported).
 #[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
@@ -29,12 +29,13 @@ pub(super) fn per_slot(
         .iter()
         .enumerate()
         .map(|(slot, team)| {
-            let mut name = hull_entry(title, team, slot, options, (hull_variant, circuit_hull));
+            let mut name =
+                super::looks::entry(title, team, slot, options, (hull_variant, circuit_hull));
             // A team that ships no hull of the player's model flies its own.
             if super::opponent_paint::is_opponent(slot, options)
                 && archives.read_name(&name).is_err()
             {
-                name = hull_entry(title, team, slot, options, (None, circuit_hull));
+                name = super::looks::entry(title, team, slot, options, (None, circuit_hull));
             }
             match archives.read_name(&name) {
                 Ok(blob) => oag_vex::vex::ship_muzzle(&blob)
@@ -50,86 +51,6 @@ pub(super) fn per_slot(
             }
         })
         .collect()
-}
-
-/// The hull file every slot flies in place of its team's ordinary one, `None` for the
-/// ordinary one: the circuit's own, else the slot's variant where the team ships it. A mode
-/// with a craft of its own swaps none.
-#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
-#[inline(never)]
-pub(super) fn slot_hulls(
-    archives: &mut oag_assets::Archives,
-    title: &oag_title::Title,
-    slot_teams: &[String],
-    options: &crate::Options,
-    (hull_variant, circuit_hull): (Option<&str>, Option<&'static str>),
-) -> Vec<Option<String>> {
-    slot_teams
-        .iter()
-        .enumerate()
-        .map(|(slot, team)| {
-            let ships = title.race.ships_for(team);
-            let own = ships.own_craft(
-                options.mode == oag_race::Mode::Zone,
-                options.mode == oag_race::Mode::Detonator,
-            );
-            if own.is_some() {
-                return None;
-            }
-            if let Some(hull) = circuit_hull {
-                return Some(hull.to_string());
-            }
-            let variant = slot_variant(title, slot, options, hull_variant)
-                .filter(|stem| !stem.eq_ignore_ascii_case(ships.hull))?;
-            // A team that ships no hull of the player's model flies its own.
-            let entry = ships.hull_entry_name(team, None, Some(variant));
-            (!super::opponent_paint::is_opponent(slot, options)
-                || archives.read_name(&entry).is_ok())
-            .then(|| variant.to_string())
-        })
-        .collect()
-}
-
-/// The variant `slot` picks: the player's, the field's where it follows the player, or a
-/// second seat's own.
-fn slot_variant<'a>(
-    title: &oag_title::Title,
-    slot: usize,
-    options: &'a crate::Options,
-    hull_variant: Option<&'a str>,
-) -> Option<&'a str> {
-    let forced = options.mode == oag_race::Mode::Eliminator && title.race.eliminator_skin.is_some();
-    match slot {
-        _ if forced => None,
-        0 => hull_variant,
-        _ if super::opponent_paint::is_opponent(slot, options) => {
-            super::opponent_paint::field_hull(title, options, hull_variant)
-        }
-        _ => options
-            .seat_picks
-            .get(slot - 1)
-            .and_then(|pick| pick.hull_variant.as_deref()),
-    }
-}
-
-/// The hull entry `slot`'s livery is built from.
-fn hull_entry(
-    title: &oag_title::Title,
-    team: &str,
-    slot: usize,
-    options: &crate::Options,
-    (hull_variant, circuit_hull): (Option<&str>, Option<&'static str>),
-) -> String {
-    let variant = slot_variant(title, slot, options, hull_variant);
-    let ships = title.race.ships_for(team);
-    ships.hull_entry_name(
-        team,
-        ships.own_craft(
-            options.mode == oag_race::Mode::Zone,
-            options.mode == oag_race::Mode::Detonator,
-        ),
-        circuit_hull.or(variant),
-    )
 }
 
 /// Slot 0's `cannon_flash_left` and `cannon_flash_right` locators in its hull's model space,
@@ -151,7 +72,7 @@ pub(super) fn cannon_flash(
     if options.mode != oag_race::Mode::Detonator {
         return [None, None];
     }
-    let name = hull_entry(title, team, 0, options, (hull_variant, circuit_hull));
+    let name = super::looks::entry(title, team, 0, options, (hull_variant, circuit_hull));
     let class = oag_vex::vex::classes::CLASS_CANNON_FLASH;
     let pair = |blob: &[u8]| oag_vex::vex::matrix::left_right_world_transforms(blob, class);
     let mut found = archives.read_name(&name).map_or([None, None], |b| pair(&b));

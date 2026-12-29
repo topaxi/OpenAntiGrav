@@ -724,6 +724,9 @@ either price. The two rows are alternatives and `any` means the best single
 team (`race-box-screens.md`, "Traced 2026-10-02"); that is why craft
 availability cannot be modelled with the circuit unlock's shape.
 
+Pulse picks the `Concept` and `Zone` hulls on the livery row of `Team Selection`
+([`race-box-screens.md`](../ghidra/functions/psp-pulse-usa/race-box-screens.md#the-hulls-on-the-livery-row-read-running-2026-12-28)).
+
 **Status 2026-10-08 (implemented, Pulse PSP and PS2).** Track Select drops a circuit whose
 `<Unlock Grid>` is unmet (`oag_raceplay::campaign::unlock::Gate`); since 2026-12-28 it lists the locked circuit dimmed and
 not confirmable, a project decision (`TrackSelection_PopulateList` leaves it out); a fresh profile opens 3 circuits on PSP and on PS2 (same `Definition.xml` rows, same shared code, no

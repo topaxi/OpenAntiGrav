@@ -302,51 +302,6 @@ fn ramp(at: Vec3, normal: Vec3) -> Option<f32> {
     Some((road - at).dot(normal))
 }
 
-#[test]
-fn a_conformed_hull_sits_the_lift_above_the_road_under_every_vertex() {
-    let hull = hull();
-    let mut out = Vec::new();
-    hull_triangles(&cast_from(&hull, 5.0, 1.0), &mut out);
-    let before = out.len();
-    conform_to_floor(&mut out, 0, ramp);
-    assert_eq!(
-        out.len(),
-        before * 4,
-        "each triangle is split once, into four"
-    );
-    for vertex in &out {
-        let at = Vec3::from_array(vertex.position);
-        let gap = at.y - at.x * 0.1;
-        assert!((gap - LIFT).abs() < 1e-5, "{at:?} is {gap} above the road");
-    }
-}
-
-#[test]
-fn a_hull_is_only_conformed_from_the_first_vertex_it_is_told_to() {
-    let hull = hull();
-    let mut out = Vec::new();
-    hull_triangles(&cast_from(&hull, 5.0, 1.0), &mut out);
-    hull_triangles(&cast_from(&hull, 5.0, 1.0), &mut out);
-    let first = out.len() / 2;
-    let kept: Vec<_> = out[..first].to_vec();
-    conform_to_floor(&mut out, first, ramp);
-    assert_eq!(
-        &out[..first].iter().map(|v| v.position).collect::<Vec<_>>(),
-        &kept.iter().map(|v| v.position).collect::<Vec<_>>()
-    );
-    assert_eq!(out.len(), first * 5);
-}
-
-#[test]
-fn a_point_with_no_road_under_it_stays_where_the_plane_put_it() {
-    let hull = hull();
-    let mut out = Vec::new();
-    hull_triangles(&cast_from(&hull, 5.0, 1.0), &mut out);
-    let planar: Vec<f32> = out.iter().map(|v| v.position[1]).collect();
-    conform_to_floor(&mut out, 0, |_, _| None);
-    assert!(out.iter().all(|v| (v.position[1] - planar[0]).abs() < 1e-6));
-}
-
 /// A flat quad as two triangles sharing the diagonal, wound the way `hull_triangles` emits.
 fn quad_of_two_triangles() -> Vec<GpuVertex> {
     let at = |x: f32, z: f32| GpuVertex {
@@ -359,8 +314,55 @@ fn quad_of_two_triangles() -> Vec<GpuVertex> {
     vec![a, b, c, a, c, d]
 }
 
-/// What the function did before it remembered a point: one `floor` call per output vertex.
-fn conform_every_vertex(
+/// `cast` laid on `floor`, as a list of vertices.
+fn laid(cast: &Cast, floor: impl FnMut(Vec3, Vec3) -> Option<f32>) -> Vec<GpuVertex> {
+    let (mut shape, mut out) = (HullShape::default(), Vec::new());
+    shape.cast(cast);
+    shape.lay_on(floor);
+    shape.append_to(cast.darkness(), &mut out);
+    out
+}
+
+#[test]
+fn a_laid_hull_sits_the_lift_above_the_road_under_every_vertex() {
+    let hull = hull();
+    let mut planar = Vec::new();
+    hull_triangles(&cast_from(&hull, 5.0, 1.0), &mut planar);
+    let out = laid(&cast_from(&hull, 5.0, 1.0), ramp);
+    assert_eq!(
+        out.len(),
+        planar.len() * 4,
+        "each triangle is split once, into four"
+    );
+    for vertex in &out {
+        let at = Vec3::from_array(vertex.position);
+        let gap = at.y - at.x * 0.1;
+        assert!((gap - LIFT).abs() < 1e-5, "{at:?} is {gap} above the road");
+    }
+}
+
+#[test]
+fn a_shape_is_appended_behind_what_the_list_holds() {
+    let hull = hull();
+    let cast = cast_from(&hull, 5.0, 1.0);
+    let mut out = Vec::new();
+    hull_triangles(&cast, &mut out);
+    let kept = out.clone();
+    hull_triangles(&cast, &mut out);
+    let bits = |v: &[GpuVertex]| -> Vec<u8> { bytemuck::cast_slice(v).to_vec() };
+    assert_eq!(bits(&out[..kept.len()]), bits(&kept));
+    assert_eq!(bits(&out[kept.len()..]), bits(&kept));
+}
+
+#[test]
+fn a_point_with_no_road_under_it_stays_where_the_plane_put_it() {
+    let hull = hull();
+    let out = laid(&cast_from(&hull, 5.0, 1.0), |_, _| None);
+    assert!(out.iter().all(|v| (v.position[1] - LIFT).abs() < 1e-6));
+}
+
+/// The plain form of [`HullShape::lay_on`]: one `floor` call per output vertex.
+fn lay_every_vertex(
     vertices: &mut Vec<GpuVertex>,
     mut floor: impl FnMut(Vec3, Vec3) -> Option<f32>,
 ) {
@@ -394,41 +396,42 @@ fn conform_every_vertex(
     }
 }
 
-#[test]
-fn a_point_shared_by_triangles_is_asked_of_the_road_once() {
-    let mut asked = 0;
-    let mut remembered = quad_of_two_triangles();
-    conform_to_floor(&mut remembered, 0, |at, normal| {
-        asked += 1;
-        ramp(at, normal)
-    });
-    let mut every = quad_of_two_triangles();
-    let mut asked_every = 0;
-    conform_every_vertex(&mut every, |at, normal| {
-        asked_every += 1;
-        ramp(at, normal)
-    });
-    // 24 output vertices, but the quad has only four corners and five edge
-    // midpoints (the shared diagonal's is one point, not two).
-    assert_eq!(asked_every, 24);
-    assert_eq!(asked, 9, "four corners and five edge midpoints");
-    let bits = |v: &[GpuVertex]| -> Vec<u8> { bytemuck::cast_slice(v).to_vec() };
-    assert_eq!(
-        bits(&remembered),
-        bits(&every),
-        "the same vertices, bit for bit"
-    );
+/// A square hull seen from above: four corners, and a diagonal its two triangles share.
+fn square() -> Occluder {
+    let corners = [
+        [0.0, 0.0, 0.0],
+        [4.0, 0.0, 0.0],
+        [4.0, 0.0, 4.0],
+        [0.0, 0.0, 4.0],
+    ];
+    Occluder::from_triangles(&corners, &[[0, 1, 2], [0, 2, 3]]).expect("a square has two faces")
 }
 
 #[test]
-fn a_remembered_point_keeps_the_road_it_was_given_and_a_missing_road_too() {
-    let mut remembered = quad_of_two_triangles();
-    let road = |at: Vec3, normal: Vec3| (at.x < 2.0).then(|| ramp(at, normal)).flatten();
-    conform_to_floor(&mut remembered, 0, road);
-    let mut every = quad_of_two_triangles();
-    conform_every_vertex(&mut every, road);
+fn a_point_shared_by_triangles_is_asked_of_the_road_once() {
     let bits = |v: &[GpuVertex]| -> Vec<u8> { bytemuck::cast_slice(v).to_vec() };
-    assert_eq!(bits(&remembered), bits(&every));
+    let square = square();
+    let cast = cast_from(&square, 5.0, 1.0);
+    for road in [ramp as fn(Vec3, Vec3) -> Option<f32>, |at, normal| {
+        (at.x < 2.0).then(|| ramp(at, normal)).flatten()
+    }] {
+        let mut asked = 0;
+        let laid = laid(&cast, |at, normal| {
+            asked += 1;
+            road(at, normal)
+        });
+        let (mut every, mut asked_every) = (Vec::new(), 0);
+        hull_triangles(&cast, &mut every);
+        lay_every_vertex(&mut every, |at, normal| {
+            asked_every += 1;
+            road(at, normal)
+        });
+        // 24 output vertices, but the square has only four corners and five edge
+        // midpoints (the shared diagonal's is one point, not two).
+        assert_eq!(asked_every, 24);
+        assert_eq!(asked, 9, "four corners and five edge midpoints");
+        assert_eq!(bits(&laid), bits(&every), "the same vertices, bit for bit");
+    }
 }
 
 /// The darkness is the original's own wipe quad: `dst * 0x9f/255` on a black source, read off a GE dump of
@@ -554,40 +557,35 @@ fn a_refilled_batch_holds_only_the_new_upload_and_allocates_nothing() {
 }
 
 /// One craft's shadow as the tick gathers it: cast, then laid on the ramp.
-fn cast_and_conform(cast: &Cast, out: &mut Vec<GpuVertex>, scratch: &mut HullScratch) {
+fn cast_and_lay(cast: &Cast, out: &mut Vec<GpuVertex>, shape: &mut HullShape) {
     out.clear();
-    hull_triangles_with(cast, out, scratch);
-    conform_to_floor_with(out, 0, ramp, scratch);
+    shape.cast(cast);
+    shape.lay_on(ramp);
+    shape.append_to(cast.darkness(), out);
 }
 
 #[test]
-fn a_warm_hull_scratch_casts_what_a_fresh_one_does_without_allocating() {
+fn a_warm_hull_shape_casts_what_a_fresh_one_does_without_allocating() {
     let hull = hull();
     let straight = cast_from(&hull, 5.0, 1.0);
     let tilted = Cast {
         axis: Vec3::new(-0.6, -1.0, 0.0),
         ..straight
     };
-    let fresh = |cast: &Cast| {
-        let mut out = Vec::new();
-        hull_triangles(cast, &mut out);
-        conform_to_floor(&mut out, 0, ramp);
-        out
-    };
-    let (want_straight, want_tilted) = (fresh(&straight), fresh(&tilted));
-    // Two silhouettes of different sizes, so a scratch that kept the last ring would show.
+    let (want_straight, want_tilted) = (laid(&straight, ramp), laid(&tilted, ramp));
+    // Two silhouettes of different sizes, so a shape that kept the last ring would show.
     assert_ne!(want_straight.len(), want_tilted.len());
 
-    let mut scratch = HullScratch::default();
+    let mut shape = HullShape::default();
     let mut out = Vec::new();
-    cast_and_conform(&tilted, &mut out, &mut scratch);
-    cast_and_conform(&straight, &mut out, &mut scratch);
+    cast_and_lay(&tilted, &mut out, &mut shape);
+    cast_and_lay(&straight, &mut out, &mut shape);
     assert_eq!(
         bytemuck::cast_slice::<_, u8>(&out),
         bytemuck::cast_slice::<_, u8>(&want_straight)
     );
     let ((), allocations) = crate::alloc_count::allocations(|| {
-        cast_and_conform(&tilted, &mut out, &mut scratch);
+        cast_and_lay(&tilted, &mut out, &mut shape);
     });
     assert_eq!(
         bytemuck::cast_slice::<_, u8>(&out),

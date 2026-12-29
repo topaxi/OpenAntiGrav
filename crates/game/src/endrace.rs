@@ -94,11 +94,6 @@ pub struct EndRaceScreens {
 
 /// One of `EndRace Rewards`' three `TrophyPanel` models: which medal it is,
 /// where the disc places it, and its decoded mesh.
-///
-/// **Which medal a model is comes off its widget name**, the switch
-/// `EndRaceRewards_OnEnter` (`0x088dbbd4`) makes on the medal ordinal:
-/// `0` shows `g_trophy`, `1` `s_trophy`, `2` `b_trophy`
-/// (`docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`, confidence 80).
 pub struct Trophy {
     pub medal: oag_tables::race_campaign::Medal,
     pub placement: oag_ui::screen::Mode3dModel,
@@ -114,28 +109,13 @@ impl std::fmt::Debug for Trophy {
     }
 }
 
-/// The medal a `TrophyPanel` model's widget name stands for - see
-/// [`Trophy`].
-fn trophy_medal(name: &str) -> Option<oag_tables::race_campaign::Medal> {
-    use oag_tables::race_campaign::Medal;
-    match name {
-        "g_trophy" | "gold_trophy" => Some(Medal::Gold),
-        "s_trophy" | "silver_trophy" => Some(Medal::Silver),
-        "b_trophy" | "bronze_trophy" => Some(Medal::Bronze),
-        _ => None,
-    }
-}
-
 /// Decodes every `TrophyPanel` model `rewards` places, through the same
 /// [`crate::preview::model`] a picker's ship preview loads with. A model
 /// that will not read or decode is logged and left out: the medal it stands
 /// for then draws no trophy, rather than another one in its place.
 pub(crate) fn load_trophies(archives: &mut oag_assets::Archives, rewards: &Layout) -> Vec<Trophy> {
     let mut out = Vec::new();
-    for placement in &rewards.screen.models {
-        let Some(medal) = placement.name.as_deref().and_then(trophy_medal) else {
-            continue;
-        };
+    for (medal, placement) in oag_ui_screens::endrace::trophy::placed(rewards) {
         match crate::preview::model(archives, &placement.model.src) {
             Ok(mesh) => out.push(Trophy {
                 medal,

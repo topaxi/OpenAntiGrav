@@ -15,7 +15,7 @@
 //!   skips a button that is not in state 2, `Canvas_FindButtonInDirection`).
 //! - **Input**: the d-pad only, polled left, right, up, down, first press wins.
 //!   A held direction's auto-repeat (`Pad_UpdateState`'s `pad+0x10d0`/`+0x10d4`)
-//!   is the pad layer's, which every menu shares (`oag_input::repeat`): the map
+//!   is the pad layer's, which every menu shares (`oag_core::repeat`): the map
 //!   sees a repeat as one more press. The original's map takes the d-pad only
 //!   and never the left stick; ours takes the stick as the d-pad like every
 //!   other screen.

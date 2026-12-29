@@ -240,6 +240,7 @@ pub use cockpit_hit::load_noise as load_cockpit_hit_noise;
 pub use load::load_flight;
 #[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 pub use load::load_panel as load_track_panel;
+pub use load::mode_forces_skin;
 #[cfg(feature = "view")]
 mod contact_fx;
 #[cfg(feature = "fx")]

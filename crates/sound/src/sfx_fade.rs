@@ -131,7 +131,10 @@ impl Audio {
     }
 
     /// Steps the fade once and puts it on the bus.
-    pub(super) fn tick_sfx_fade(&mut self) {
+    ///
+    /// [`Self::tick`] does it. A console that never calls that, because its sound chip or its own
+    /// thread renders, calls this once a race tick, or the flyby's silence never ends.
+    pub fn tick_sfx_fade(&mut self) {
         let before = self.sfx_fade.gain();
         self.sfx_fade.tick();
         if self.sfx_fade.gain() != before {

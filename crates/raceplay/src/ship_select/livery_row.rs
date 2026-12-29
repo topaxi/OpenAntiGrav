@@ -1,5 +1,5 @@
-//! What a craft's livery row offers: one rule for the live Ship Select and its `--menu-page`
-//! still, and for the RACE page's VARIANT row.
+//! What a craft's livery row offers: one rule for the live Ship Select, its `--menu-page` still,
+//! the consoles' Team Selection and the RACE page's VARIANT row.
 //!
 //! Three axes meet here. A team that declares `PI_ModelSkin`s moves on the **skin** axis
 //! (`Classic` plus the skins its loyalty has earned); a team that declares none moves on the
@@ -7,6 +7,11 @@
 //! team is on follows what it **declares**, never what is left once the locked ones are cut: a
 //! fresh profile has every skin locked, and deciding on the cut list switched the row to the
 //! variant table and offered a locked Concept hull until the first skin unlocked.
+//!
+//! A title's alternate hull files ([`oag_title::RaceDefaults::hull_variants`], Pulse's Concept and
+//! Zone) are entries of the same row, after the skins, as `TeamSelection_BuildLiveryList` lists a
+//! `PI_TeamModel` with the `PI_ModelSkin`s
+//! (`docs/ghidra/functions/psp-pulse-usa/race-box-screens.md`, "The hulls on the livery row").
 //!
 //! An Eliminator race forces the `Eliminator` skin on every craft with no unlock consulted
 //! (`oag_title::RaceDefaults::eliminator_skin`), so the row holds that skin alone.
@@ -38,7 +43,8 @@ pub struct Livery {
     pub skinned: bool,
     /// The declared skins the row offers, `(name, archive entry)`.
     pub skins: Vec<(String, String)>,
-    /// The row's values, `(id, label)`, the first being what a bare Confirm picks.
+    /// The row's values, `(id, label)`, the first being what a bare Confirm picks. A value
+    /// naming a hull file ([`hull_of`]) is a hull, every other one on a skin row a skin.
     pub variants: Vec<(String, String)>,
 }
 
@@ -234,10 +240,84 @@ pub fn gated_variant_choices(
     if !gates_variants(title) || title.race.team_variants_for(team).is_some() {
         return choices;
     }
+    let ordinary = title.race.ships_for(team).hull;
     choices.retain(|choice| {
-        crate::campaign::unlock::open_hull(title, declared, &choice.value, records)
+        (choice.value.eq_ignore_ascii_case(ordinary) || authors_hull(declared, &choice.value))
+            && crate::campaign::unlock::open_hull(title, declared, &choice.value, records)
     });
     choices
+}
+
+/// The hull file stem `value` names on `title`'s livery row: one of its alternate hulls
+/// ([`oag_title::RaceDefaults::hull_variants`]), `None` for the ordinary hull and for a skin.
+#[must_use]
+pub fn hull_of<'a>(title: &oag_title::Title, value: &'a str) -> Option<&'a str> {
+    let ordinary = title.race.ships().hull;
+    title
+        .race
+        .hull_variants
+        .into_iter()
+        .flatten()
+        .any(|hull| hull.stem == value && !hull.stem.eq_ignore_ascii_case(ordinary))
+        .then_some(value)
+}
+
+/// The alternate hulls `declared` offers, `(stem, label)`: those its definition authors a
+/// `PI_TeamModel` for and whose `<Unlock>` rows hold. A team with no row for a stem does not
+/// offer it, however the file ships (PS2 Pulse ships `extra.vex` and authors no Concept).
+#[must_use]
+pub fn offered_hulls(
+    title: &oag_title::Title,
+    declared: &Team,
+    records: &Store,
+) -> Vec<(String, String)> {
+    let ordinary = title.race.ships_for(&declared.id).hull;
+    title
+        .race
+        .hull_variants
+        .into_iter()
+        .flatten()
+        .filter(|hull| !hull.stem.eq_ignore_ascii_case(ordinary))
+        .filter(|hull| authors_hull(declared, hull.stem))
+        .filter(|hull| crate::campaign::unlock::open_hull(title, declared, hull.stem, records))
+        .map(|hull| (hull.stem.to_string(), hull.label.to_string()))
+        .collect()
+}
+
+fn authors_hull(declared: &Team, stem: &str) -> bool {
+    declared
+        .hull_unlocks
+        .iter()
+        .any(|(own, _)| own.eq_ignore_ascii_case(stem))
+}
+
+/// Stores `value`, stepped to on a skin row: a hull goes to `race.variant` with no skin, a skin
+/// to `race.skin` with the ordinary hull. `race.variant` is shared with other titles' model
+/// picks, so only a hull of `title`'s own is cleared from it.
+pub fn pick_on_skin_row(title: &oag_title::Title, race: &mut crate::settings::Race, value: &str) {
+    if hull_of(title, value).is_some() {
+        race.variant = value.to_string();
+        race.skin.clear();
+    } else {
+        clear_hull(title, race);
+        race.skin = value.to_string();
+    }
+}
+
+/// Takes `title`'s own hull back out of `race`: the ordinary one is picked.
+pub fn clear_hull(title: &oag_title::Title, race: &mut crate::settings::Race) {
+    if hull_of(title, &race.variant).is_some() {
+        race.variant.clear();
+    }
+}
+
+/// The value a skin row opens on for the stored pick: its hull, else its skin.
+#[must_use]
+pub fn stored_on_skin_row<'a>(
+    title: &oag_title::Title,
+    race: &'a crate::settings::Race,
+) -> &'a str {
+    hull_of(title, &race.variant).map_or(race.skin.as_str(), |hull| hull)
 }
 
 /// Whether `title`'s player pictures are the only livery row its teams have: it declares no
@@ -345,6 +425,7 @@ pub fn ship_livery(
             .filter(|skin| !gates || loyalty_unlocked(&skin.unlock, records, title))
             .map(|skin| (skin.name.clone(), skin.location.clone()))
             .collect();
+        let hulls = details.map_or_else(Vec::new, |team| offered_hulls(title, team, records));
         let variants = std::iter::once((
             String::new(),
             strings.get_or_id(catalogue::BASELINE_SKIN).to_string(),
@@ -353,6 +434,11 @@ pub fn ship_livery(
             skins
                 .iter()
                 .map(|(name, _)| (name.clone(), strings.get_or_id(name).to_string())),
+        )
+        .chain(
+            hulls
+                .into_iter()
+                .map(|(stem, label)| (stem, strings.get_or_id(&label).to_string())),
         )
         // The player's own pictures, by name: nothing to unlock.
         .chain(pictures.iter().map(|p| (p.id.clone(), p.label.clone())))

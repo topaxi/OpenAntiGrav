@@ -1040,12 +1040,13 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         capture_zone: options.hud.as_ref().and_then(|hud| hud.zone),
     };
     seams.mark(Seam::Finish, &report);
-    let slot_hulls = muzzle::slot_hulls(
-        craft_of(&mut craft, &mut archives),
+    let craft_archives = craft_of(&mut craft, &mut archives);
+    let slot_hulls = looks::hulls(
         craft_title,
         &slot_teams,
         options,
         (hull_variant, circuit_hull),
+        |entry| craft_archives.read_name(entry).is_ok(),
     );
     Ok(SimLoad {
         slot_hulls,
