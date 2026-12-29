@@ -916,12 +916,14 @@ impl Race {
                         })
                 };
             if !holds_fire {
-                // The trigger is up, so the original's countdown does not move.
-                // Deliberately *not* a reset: `Cannon_UpdateReload` leaves
-                // `craft+0x158` exactly where it stopped, so letting go and
-                // squeezing again resumes rather than restarts - which is why an
-                // opponent that loses its target mid-burst picks the burst back
-                // up rather than re-arming from a full reload.
+                // The trigger is up. Pulse's countdown stays where it stopped, so the next
+                // squeeze resumes it; a later title's goes to zero
+                // (`oag_title::weapons::Weapons::cannon_release_zeroes_clock`).
+                if self.core.sim.cannon_release_zeroes_clock {
+                    self.core.sim.world.ships[slot]
+                        .pickup
+                        .release_cannon_trigger();
+                }
                 continue;
             }
             self.advance_one_cannon(slot, &cannon);

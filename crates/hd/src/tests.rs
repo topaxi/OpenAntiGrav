@@ -256,9 +256,10 @@ fn hull_shade_is_the_road_mask_times_the_craft() {
     );
 }
 
-/// HD's weapon AI holds its use byte too (`weapon-ai-fire.md`, `+0x1a`), which is read and not
-/// wired: its opponents keep the Cannon's heap share.
+/// HD's weapon AI holds the use button itself after a fire, and a release zeroes the Cannon's
+/// reload clock (`docs/ghidra/functions/ps4-omega-eu/opponent-cannon.md`, "Other titles").
 #[test]
-fn hds_opponent_cannon_trigger_is_not_yet_the_decisions() {
-    assert!(!TITLE.weapons.opponent_fire.value.cannon_held_by_decision);
+fn hds_cannon_fires_off_the_held_button() {
+    assert!(TITLE.weapons.opponent_fire.value.cannon_held_by_decision);
+    assert!(TITLE.weapons.cannon_release_zeroes_clock.value);
 }

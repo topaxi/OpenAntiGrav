@@ -320,6 +320,12 @@ impl Held {
         self.weapon.is_none()
     }
 
+    /// The Cannon's button is up on a title whose release zeroes the reload clock, so the
+    /// next squeeze fires on its first tick.
+    pub fn release_cannon_trigger(&mut self) {
+        self.cannon_reload = 0.0;
+    }
+
     /// Counts one tick off the Cannon's reload timer; says whether a round leaves
     /// now and the magazine left after it.
     ///
@@ -335,7 +341,8 @@ impl Held {
     ///
     /// The caller (`Race::advance_cannons`) calls only while fire is held:
     /// `Cannon_UpdateReload` returns before touching `craft+0x158` when the
-    /// button is up, so the countdown pauses rather than resets.
+    /// button is up, so the countdown pauses; a title that resets it calls
+    /// [`Self::release_cannon_trigger`].
     pub fn advance_cannon_reload(&mut self, dt: f32, rate: f32, full: u8) -> Option<u8> {
         if full == 0 {
             // Degenerate authored data: a zero-round Cannon. Clear rather than
