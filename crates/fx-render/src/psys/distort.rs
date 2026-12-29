@@ -59,12 +59,11 @@ impl Distort {
         sample_count: u32,
         lod_bias: f32,
     ) -> Self {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("psys distort"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/distort.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pipeline::shader(
+            device,
+            "psys distort",
+            include_str!(concat!(env!("OUT_DIR"), "/distort.wgsl")),
+        );
         let constants = [("disc_lod_bias", f64::from(lod_bias))];
         let pipeline = pipeline::lower(
             PassShape {

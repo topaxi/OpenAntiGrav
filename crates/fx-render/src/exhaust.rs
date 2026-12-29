@@ -83,12 +83,11 @@ impl Pipeline {
         velocity: oag_mesh_render::mesh_render::Velocity,
         trail_stamps_mask: bool,
     ) -> Self {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("exhaust"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/exhaust.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pipeline::shader(
+            device,
+            "exhaust",
+            include_str!(concat!(env!("OUT_DIR"), "/exhaust.wgsl")),
+        );
 
         let layout = pipeline::bind_group_layout(
             device,

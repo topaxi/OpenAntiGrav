@@ -1923,6 +1923,55 @@ esac
 exec "$PWD/target/release/oag-game" "$@" --track "$track" --reflection-resolution original
 ```
 
+### Enhanced: the waterfalls
+
+2026-12-28, lane `enhanced-falls`. **This project's own look, chosen, not measured**: under
+WATER `enhanced` the waterfalls of Pulse's Fort Gale (`14_Track`) and Pure's Blue Ridge
+(`07_Blue_Ridge`) are drawn by their own pass (`mesh::vex_falls`, `fx_render::falls`,
+`falls.wesl`). `original` and `off` are unchanged. The geometry, texture coordinates, vertex
+colour, alpha and scroll rate are the disc's; the listed textures are
+`oag_title::water::Circuit::falls`, so the generic crates name no title.
+
+| Circuit | Textures | What is drawn |
+| --- | --- | --- |
+| Fort Gale | `NWaterfall1`, `NWaterfall2` | the authored columns, shaded as falling water, with foam and mist on the sea |
+| Blue Ridge wall | `Waterfall_Ani`, `Waterfall_Ani_Noalpha` | a fine mesh over the authored sheet that moves, breaks round the rocks, throws drops and mist |
+| Blue Ridge pipes | the same | each ribbon replaced by a round jet along the same line, with drops and a splash |
+
+- **Under SCENERY SORT `depth` the circuit's draws the pass lies over lay no depth.** The sort's
+  depth pass would otherwise write the authored sheet's solid texels and cover the live sheet
+  wherever that sheet moves behind it. Pinned by
+  `depth_leaves_the_live_waterfall_over_its_authored_sheet`
+  (`crates/game/tests/scenery_sort_ground_truth.rs`); at the wall and pipes of Blue Ridge and at
+  Fort Gale's columns the two sorts give matching pictures.
+- **A draw the pass cannot rebuild stays the circuit's.** Non-finite positions, an index out of
+  range, an empty draw or a ribbon with fewer than two rows are refused.
+- **Fort Gale's Zone tracks bind neither texture**, so they are unchanged; its reversed track
+  binds both and is drawn. Every other circuit is unchanged, including those with textures of
+  the same name (Moa Therma's later variants, Staten Park in Pure's Gamma Pack): no list names
+  them, so they are open.
+- **The motion is from the race clock alone**, in the vertex and fragment shaders: nothing
+  enters the simulation, and two views of one tick agree.
+- **Cost** (RX 7800 XT, 1920x1080, race pass median of 300 runs, three alternating runs,
+  against main with WATER `enhanced`): Blue Ridge's wall 181 to 426 us, its pipes 175 to 231 us.
+  `original` is 175 us on both builds.
+- **Where the close view's time goes** (RX 7800 XT under load, so read the differences): of
+  about 250 us over `original`, the live falls are all of it; their drops and puffs take about
+  75, the sheet's pixels about 110, vertex work and raster about 40. Texture reads are a small
+  part (constant reads in the sheet save 15). Reads are skipped where the result is under one
+  part in a thousand (about 13 us, mean difference 0 of 255, largest 1). Cheaper than that
+  needs a visible change: fewer puffs, half-size falls or no live sheet.
+- **The falls' own four pipelines** are compiled at race load, 42 to 49 ms with a cold cache
+  on that desktop.
+- **On a phone** (Galaxy S21, 2320x1080, camera held on the close view, medians of the race's
+  frame log): WATER `enhanced` 71 fps, 14.0 ms a frame, 8.25 ms GPU (three runs); `original`
+  98 fps, 10.2 ms, 6.22 ms GPU (two runs; a third read 86 fps and 7.28 ms, cause unknown).
+  This compares all of `enhanced` water with `original`, not the falls alone. Over a normal
+  lap on the S21 and a Galaxy S24 the falls are barely on screen, and the lap showed no
+  measurable difference.
+- **Other titles:** checked, differs. 2048, Omega and HD draw their falls from their own
+  materials ("Lineage, per finding"), and `Title::water` lists no falls there.
+
 ## Lineage, per finding
 
 | Finding | 2048 | Omega | HD |

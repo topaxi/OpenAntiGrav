@@ -116,6 +116,7 @@ fn check_the_score_pace(setup: &race::SimSetup) {
         oag_title::eliminator::ScorePaceTerms {
             trigger_share: 1.0,
             stale_seconds: Some(10),
+            binds_original_law: false,
         }
     );
 }

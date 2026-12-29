@@ -39,6 +39,11 @@ pub struct TrackVisibility {
 }
 
 impl TrackVisibility {
+    /// The table of the track model's draws, for a load step that takes draws out of it.
+    pub(crate) fn sections_mut(&mut self) -> &mut DrawSections {
+        &mut self.sections
+    }
+
     /// Reads the `section` nodes of a track and places its draw calls in them.
     ///
     /// Returns `None` when the track declares no sections at all. The caller then

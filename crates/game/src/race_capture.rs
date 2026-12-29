@@ -850,8 +850,14 @@ pub fn capture(
     let (lens_flare, sun_flare) = (fx.lens_flare(), fx.sun_flare());
     scene.attach_lens_flare(&device, &queue, format, lens_flare, sun_flare);
     scene.attach_big_screen(&device, &queue, fx.big_screen());
-    scene.attach_wakes(&device, format, race.lays_wakes());
-    scene.attach_bursts(&device, format, !fx.bursts().is_empty());
+    let build = oag_raceplay::Build {
+        device: &device,
+        queue: &queue,
+        format,
+    };
+    scene.attach_falls(build, race.scenery_fx().falls());
+    scene.attach_wakes(build, race.lays_wakes());
+    scene.attach_bursts(build, !fx.bursts().is_empty());
     scene.attach_shockwaves(&device, race.raises_shockwaves());
     scene.attach_mod_shaders(&device, &queue, race.mod_shaders(), race.track_surfaces());
     scene.prepare_ghost(

@@ -98,6 +98,20 @@ impl std::fmt::Debug for Gpu<'_> {
     }
 }
 
+/// What a pass is built with once a race is known (`Scene::attach_wakes` and the like).
+#[derive(Clone, Copy)]
+pub struct Build<'a> {
+    pub device: &'a wgpu::Device,
+    pub queue: &'a wgpu::Queue,
+    pub format: wgpu::TextureFormat,
+}
+
+impl std::fmt::Debug for Build<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Build").finish_non_exhaustive()
+    }
+}
+
 /// A [`Gpu`] and the caller's encoder: a window's scene is recorded into it and the caller
 /// submits it.
 pub struct Encoding<'a> {

@@ -17,8 +17,8 @@
 //! (`0x0134b4fb`..`0x0134b579`). A round before the gate with no such window at the grant is a fire
 //! without a passed roll.
 //!
-//! A score Eliminator is left out: its opponents spend a Cannon on this project's own terms
-//! (`oag_raceplay`'s `score_pace`), and the decision is not asked.
+//! The races here are single races. A score Eliminator runs the same law on the original's driver
+//! (`eliminator_original_law_ground_truth`).
 //!
 //! The count under `OAG_SWEEP=1` prints rounds per race:
 //!

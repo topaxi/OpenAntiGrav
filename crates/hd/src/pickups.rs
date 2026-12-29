@@ -11,6 +11,7 @@ use oag_title::pickup_roster::{Exclusion, PickupRoster};
 pub const SCORE_PACE: ScorePaceTerms = ScorePaceTerms {
     trigger_share: 1.0,
     stale_seconds: Some(10),
+    binds_original_law: false,
 };
 
 /// Mask `0x7FF`, the default of all three menu masks, and `0x7A7`, what choosing Eliminator

@@ -570,8 +570,10 @@ impl Drawable {
             later.miss(&self.model.label);
         }
         if let Some(foliage) = foliage {
+            let under = self.no_foliage_depth.get().map_or(&[][..], Vec::as_slice);
             for (index, draw) in self.model.transparent_draws.iter().enumerate() {
                 if !mesh_render::Foliage::takes_part(draw)
+                    || under.contains(&index)
                     || !shows.draw(draw)
                     || !visible(
                         draw,
@@ -732,6 +734,12 @@ impl Drawable {
         found.extend(of(&self.model.alpha_tested_draws, ListDraw::Cutout));
         found.extend(of(&self.model.transparent_draws, ListDraw::Blended));
         found
+    }
+
+    /// Keeps the blended draws at `places` out of the foliage depth: what is drawn over one
+    /// of them may lie behind it. Takes the first list given.
+    pub(crate) fn lay_no_foliage_depth(&self, places: &[usize]) {
+        let _ = self.no_foliage_depth.set(places.to_vec());
     }
 
     /// Whether `draw` passes the culling tiers [`Self::draw_lists`] applies to it with the

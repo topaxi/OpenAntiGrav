@@ -334,12 +334,11 @@ impl Pipeline {
         velocity: oag_mesh_render::mesh_render::Velocity,
         style: Style,
     ) -> Self {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some(style.label),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/beam.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pipeline::shader(
+            device,
+            style.label,
+            include_str!(concat!(env!("OUT_DIR"), "/beam.wgsl")),
+        );
 
         let layout = pipeline::bind_group_layout(
             device,

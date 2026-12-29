@@ -157,7 +157,8 @@ impl ScoreTarget {
 
 /// How a score Eliminator's opponents spend the weapons they hold, so a race reaches its target at
 /// about the original's length (`docs/gameplay/race-modes.md`, "The pace of a score Eliminator").
-/// Every term is ours: the original's drop and Cannon decisions are unread.
+/// Every term is ours: opponents fighting on the original's fire law take them only where
+/// [`Self::binds_original_law`] says so.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScorePaceTerms {
     /// The share of a pilot's own trigger span every tier lays Mines and Bombs at.
@@ -165,6 +166,9 @@ pub struct ScorePaceTerms {
     /// Seconds an opponent holds a Mine, Bomb or Cannon before it spends it on the Shield instead,
     /// or `None` to hold it until it is used. A held weapon blocks the next pad.
     pub stale_seconds: Option<u32>,
+    /// Whether these terms also bind opponents that fight on the original's fire law: `true` for a
+    /// rule set no original plays (Pulse's FURY), `false` where the original decides for itself.
+    pub binds_original_law: bool,
 }
 
 impl ScorePaceTerms {
@@ -174,6 +178,7 @@ impl ScorePaceTerms {
     pub const WITH_REPULSER_AND_SHURIKEN: Self = Self {
         trigger_share: 0.2,
         stale_seconds: None,
+        binds_original_law: true,
     };
 }
 

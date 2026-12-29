@@ -43,6 +43,7 @@ pub(super) struct EffectDrawers {
     clouds: Option<oag_fx_render::cloud::Drawer>,
     weapon_quads: oag_fx_render::weapon_quads::Drawer,
     mist: Option<oag_fx_render::mist::Drawer>,
+    falls: Option<oag_fx_render::falls::Drawer>,
     mod_shaders: Option<oag_fx_render::mod_shader::Drawer>,
     shadow: oag_render::shadow::Drawer,
 }
@@ -163,6 +164,11 @@ impl Scene {
             .borrow()
             .as_ref()
             .map(|mist| (mist.drawer().clone(), mist.drawn()));
+        let falls = self
+            .falls
+            .borrow()
+            .as_ref()
+            .map(|falls| (falls.drawer().clone(), falls.drawn()));
         let mod_shaders = self
             .mod_shaders
             .borrow()
@@ -176,6 +182,7 @@ impl Scene {
                 clouds: clouds.as_ref().map(|c| c.1),
                 weapon_quads: weapon_quads.drawn(),
                 mist: mist.as_ref().map(|m| m.1),
+                falls: falls.as_ref().map(|f| f.1.clone()),
                 mod_shaders: mod_shaders.as_ref().map(|m| m.1.clone()),
             },
             EffectDrawers {
@@ -185,6 +192,7 @@ impl Scene {
                 clouds: clouds.map(|c| c.0),
                 weapon_quads: weapon_quads.drawer().clone(),
                 mist: mist.map(|m| m.0),
+                falls: falls.map(|f| f.0),
                 mod_shaders: mod_shaders.map(|m| m.0),
                 shadow: self.shadow.borrow().drawer().clone(),
             },
@@ -581,8 +589,30 @@ impl<'a> Recorder<'a> {
                 TrackStage::Blended => {
                     oag_gpu::perfprobe::marks::mark(render, "track blended");
                     let (drawer, drawn) = (&handles.drawers.exhaust, &pass.effects.exhaust);
-                    let flare = |render: &mut wgpu::RenderPass<'_>, index: usize| {
-                        drawer.draw_flare(render, *drawn, index);
+                    // The craft flares and the falls take places among the list by key.
+                    let falls = handles
+                        .drawers
+                        .falls
+                        .as_ref()
+                        .zip(pass.effects.falls.as_ref());
+                    let sheets = falls.map_or(&[][..], |(_, drawn)| &drawn.sheets[..]);
+                    let mut keys = std::borrow::Cow::Borrowed(&pass.flare_keys[..]);
+                    if let Some((falls, _)) = falls
+                        && !sheets.is_empty()
+                    {
+                        keys.to_mut().extend(
+                            sheets
+                                .iter()
+                                .map(|&sheet| falls.key(pass.blended_view, sheet)),
+                        );
+                    }
+                    let flares = pass.flare_keys.len();
+                    let between = |render: &mut wgpu::RenderPass<'_>, index: usize| match (
+                        index.checked_sub(flares),
+                        falls,
+                    ) {
+                        (Some(at), Some((falls, _))) => falls.draw(render, sheets[at]),
+                        _ => drawer.draw_flare(render, *drawn, index),
                     };
                     stats.add(self.track.draw_lists(
                         render,
@@ -593,9 +623,9 @@ impl<'a> Recorder<'a> {
                         frustum,
                         track_blended(
                             pass.blended_view,
-                            (!pass.flare_keys.is_empty()).then_some(Interleave {
-                                keys: &pass.flare_keys,
-                                draw: &flare,
+                            (!keys.is_empty()).then_some(Interleave {
+                                keys: &keys,
+                                draw: &between,
                             }),
                             pass.foliage_depth,
                         ),

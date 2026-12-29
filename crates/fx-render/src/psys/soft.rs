@@ -92,10 +92,7 @@ impl Pipeline {
             // One sample is level 0 of a plain texture, which is what the loop's index reads.
             source.to_owned()
         };
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("psys soft"),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        });
+        let shader = crate::pipeline::shader(device, "psys soft", &source);
         let layout = pipeline::bind_group_layout(
             device,
             "psys soft",

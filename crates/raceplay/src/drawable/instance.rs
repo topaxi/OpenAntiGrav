@@ -170,6 +170,7 @@ impl Drawable {
             unblended_pipeline: self.unblended_pipeline.clone(),
             authored_pipelines: self.authored_pipelines.clone(),
             plain_blend: self.plain_blend.clone(),
+            no_foliage_depth: self.no_foliage_depth.clone(),
             stamp_pipeline: self.stamp_pipeline.clone(),
             foliage: self.foliage.clone(),
             foliage_later: self.foliage_later.clone(),

@@ -7,7 +7,7 @@ use super::*;
 
 impl Scene {
     /// Builds the pass for a race whose track places any.
-    pub fn attach_bursts(&self, device: &wgpu::Device, format: wgpu::TextureFormat, placed: bool) {
+    pub fn attach_bursts(&self, Build { device, format, .. }: Build<'_>, placed: bool) {
         *self.bursts.borrow_mut() = placed.then(|| {
             self.sparks.borrow().soft(
                 device,

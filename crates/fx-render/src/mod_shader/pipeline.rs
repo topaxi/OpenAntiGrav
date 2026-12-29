@@ -371,10 +371,8 @@ impl Stage {
                 continue;
             };
             let made = oag_gpu::shader_file::scoped(device, || {
-                let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("mod shader"),
-                    source: wgpu::ShaderSource::Wgsl(shader.compiled.wgsl.as_str().into()),
-                });
+                let module =
+                    crate::pipeline::shader(device, "mod shader", shader.compiled.wgsl.as_str());
                 let made = pipelines(
                     target,
                     store,

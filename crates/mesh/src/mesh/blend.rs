@@ -11,6 +11,8 @@ pub enum BlendFactor {
     One,
     /// The source colour.
     Src,
+    /// The destination colour.
+    Dst,
     SrcAlpha,
     OneMinusSrcAlpha,
 }
