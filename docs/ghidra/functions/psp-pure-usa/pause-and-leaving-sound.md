@@ -23,8 +23,14 @@ values at `+0x50` and `+0x54`, read on a breakpoint in the player input update `
 | Autopilot list not restarted on resume | by analogy with the brake handles; its handle was not read | 70 | the same |
 | Quit, brake held | both handles dead; the menu's audio afterwards matches a quit that never braked | 85 | stopped with the race's sound |
 | Restart, brake held | both handles dead, not through `FUN_08835ea0` (seen once) | 80 | stopped with the race's sound |
-| Finish, brake held | read only, below | 60 | held until the pad lets go; where our world stands still under the end screens it is let go with its release (chosen) |
-| Finish, Autopilot running | **open**, not read and not run | - | follows the timer while the world runs on; where our world stands still under the end screens it is released, so the list's tail plays (chosen) |
+| Finish, brake held over the line | both handles live on the end screen for as long as the buttons are down (18 s of race timer); letting go stops them from the input update (`ra 0x0892326c`) | 85 | the same: the pads are noted under the panels; where our world stands still under the end screens it is let go with its release (chosen) |
+| Finish, brake pressed afterwards | brake values reach 100, both handles stay 0: nothing opens | 85 | no new press once finished |
+| Finish, Autopilot running | the handle lives on the end screen and the timer runs (771 to 747 s); at expiry `Autopilot_Update` stops it (`ra 0x0884c828`) and the entry goes to its release (flags `0x04`) | 85 | follows the timer while the world runs on, then releases; where our world stands still under the end screens it is released at once (chosen) |
+| Restart, Autopilot running and brakes held | all three handles dead, no `FUN_08835ea0` call on the Autopilot's: no release | 80 | stopped with the race's sound, no release |
+| Quit, Autopilot running and brakes held | the same | 80 | the same |
+
+The finish, restart and quit rows come from a second boot the same day, each ending run once, and
+were judged on the handler table, not on the waveform.
 
 ## The finish, from the code
 
@@ -35,16 +41,20 @@ brake pressed after the finish therefore opens nothing. During a race the only s
 keeps its handle until it is let go. Confidence **85** for the gate.
 
 `0x08922c28` returns at once, before it looks at the brakes, when bit 2 of the word at
-`[0x08a8e364]+0x2c` is set. What sets that bit, and whether it is set after the finish, is not
-read: if it is, a held handle stays open until the race's teardown. **Open.**
+`[0x08a8e364]+0x2c` is set. The live run shows that it still reads the brakes after a finished
+single race; what sets the bit is not read.
 
-All live rows come from one boot, so none is scored above 85.
+## Flying the Autopilot for a capture
+
+Wait until the countdown is over and leave the craft untouched. Break on `Ship_UpdateWeapons`
+(`0x0892935c`, `a0` the ship, player when `ship+0x488 == 0`); with `holder = *(ship+0xD0)` write
+`holder+0x1d8 = 7` and `*(*(ship+200)+0x48)+0x15 = 1`, then set the timer `holder+0x15c` to 900.
+The running byte is `holder+0x154`, the Autopilot's handle `*(ship+0xDC)`. Writing the running byte
+directly does not steer.
 
 ## Open
 
-- **The end screen, live.** The Autopilot forced on by writing its record does not steer a craft
-  against a wall, so no run reached the finish. Recipe: from the grid arm the Autopilot
-  (`record+0x154 = 1`, `record+0x15c` large, the record from a breakpoint at `0x0884d0d4` with
-  `a2 == 0`) before the craft moves, or drive a lap by hand, then hold both brakes through the line
-  and read the two handles against the table every second.
-- **The Autopilot's handle at quit and restart** was not read. Ours stops it with no release.
+- In one run the Autopilot's handle was gone about 20 s of race time after it was armed, with the
+  Autopilot still running; in the next it lived through the whole race. Cause not read (a voice
+  stolen for another sound is a guess).
+- The release at expiry was seen on the handler entry, not heard apart from the race's other sound.
