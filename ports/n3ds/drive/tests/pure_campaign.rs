@@ -6,6 +6,7 @@ use n3ds_drive::field::Field;
 use n3ds_drive::menu::{SUPPORT, cell_choice, flown};
 use n3ds_drive::pure_campaign::{Campaign, Look, Outcome};
 use n3ds_drive::pure_results::Pages;
+use n3ds_drive::pure_reveal::Reveals;
 use n3ds_drive::records::Records;
 use n3ds_drive::team_select::{Opening, TeamSelect};
 use n3ds_drive::{Button, Input, disc_offer, shell};
@@ -528,4 +529,52 @@ fn the_shared_screens_hand_over_a_picked_event() {
         press(&mut screens, Button::Cross),
         n3ds_drive::campaign::Outcome::Race { .. }
     ));
+}
+
+/// Red if a first Alpha gold is not followed by a page naming what it opened.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn a_first_medal_is_followed_by_the_pages_of_what_it_opened() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let pure = front.pure_pages.as_ref().expect("Pure's pages");
+    let before = oag_records::Store::default();
+    let gold = "[[campaign]]\ntitle = \"wipeout pure\"\ncell = \"tournament/alpha/vector\"\n\
+                best_medal = \"gold\"\nbest_points = 3\nlast_medal = \"gold\"\n";
+    let after = oag_records::parse(gold).expect("a records file").0;
+    let open = |before, after| {
+        Reveals::open(
+            pure,
+            source,
+            title,
+            &front.strings,
+            (before, after),
+            "VECTOR",
+        )
+        .expect("the reveal reads")
+    };
+    assert!(open(&after, &after).is_none(), "nothing changed");
+    let mut pages = open(&before, &after).expect("a page");
+    let drawn = |pages: &Reveals| format!("{:?}", pages.list(&|src| pages.sheet().get(src)));
+    let mut seen = Vec::new();
+    loop {
+        assert!(drawn(&pages).contains(pages.words()), "{}", pages.words());
+        assert!(drawn(&pages).contains("Sprite"), "no picture");
+        seen.push(pages.words().to_string());
+        let mut input = Input::new();
+        input.inject_press(Button::Cross);
+        if pages.press(&mut input, false) {
+            break;
+        }
+    }
+    assert!(
+        seen.iter()
+            .any(|words| words.to_lowercase().contains("beta")),
+        "{seen:?}"
+    );
 }

@@ -6,6 +6,7 @@
 mod chain;
 mod craft;
 mod racebox;
+mod reveal;
 mod team;
 
 use alloc::rc::Rc;
@@ -194,6 +195,7 @@ pub struct Front {
     entering: Option<racebox::Open>,
     /// The campaign cell the race about to run, or just run, was launched from.
     resume_campaign: Option<String>,
+    reveal: reveal::Reveal,
     /// What the campaign's loads found, for the report.
     lines: Vec<String>,
     layout: shell::Layout,
@@ -378,6 +380,7 @@ impl Front {
             cup: None,
             opening: false,
             resume_campaign: None,
+            reveal: Default::default(),
             choosing: None,
             racebox: None,
             entering: None,
@@ -415,13 +418,17 @@ impl Front {
     }
 
     /// Back on the first page, the picks as they were left, as the desktop returns from a race.
-    pub fn home(&mut self) {
+    pub fn home(&mut self, class: &str) {
         self.note = None;
         self.reading = None;
         self.racebox = None;
         self.entering = None;
         // The race just run may have opened something.
-        self.records = card_records(&mut self.lines);
+        let before = core::mem::replace(&mut self.records, card_records(&mut self.lines));
+        if before.campaign_rows() != self.records.campaign_rows() {
+            self.reveal.unread = Some((before, class.into()));
+            self.say_loading();
+        }
         self.shown = self
             .locks
             .offer(&self.offer, &self.records, &self.pick.class);
@@ -597,7 +604,11 @@ impl Front {
 
     /// Whether the next [`Front::update`] stops to load, drawing nothing meanwhile.
     pub fn opening(&self) -> bool {
-        self.opening || self.choosing.is_some() || self.entering.is_some() || self.chain_waits()
+        self.reveal.unread.is_some()
+            || self.opening
+            || self.choosing.is_some()
+            || self.entering.is_some()
+            || self.chain_waits()
     }
 
     /// A line drawn over the page until the next press.
@@ -654,6 +665,9 @@ impl Front {
             self.naming
                 .update(presses, self.offer.title(), &self.strings);
             self.keep_name();
+            return None;
+        }
+        if self.update_reveal(input) {
             return None;
         }
         if core::mem::take(&mut self.opening) {
@@ -955,6 +969,9 @@ impl Front {
             self.draw_warning();
             return;
         }
+        if self.draw_reveal() {
+            return;
+        }
         if let Some(reader) = &self.reading {
             let list = reader.draw();
             self.paint(&list);
@@ -1252,6 +1269,11 @@ impl Front {
         self.screen.clear();
         self.screen.set(list, &faces, 0);
         let sheet = match &self.racebox {
+            _ if self.reveal.pages.is_some() => self
+                .reveal
+                .pages
+                .as_ref()
+                .map_or(&self.sheet, |(_, sheet)| sheet),
             Some(racebox::RaceBox::Track(track)) => &track.sheet,
             Some(racebox::RaceBox::Team(team)) => &team.sheet,
             None => match &self.chain {
