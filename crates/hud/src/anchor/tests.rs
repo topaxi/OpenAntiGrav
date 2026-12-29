@@ -36,17 +36,18 @@ fn a_group_hangs_from_one_edge_as_a_whole() {
 }
 
 #[test]
-fn a_group_across_the_screen_is_asked_child_by_child() {
+fn a_group_across_the_screen_stays_whole_where_it_is() {
+    // A gauge running the height of the screen: moving its ends apart would tear it.
     let body = format!(
-        r#"<Item name="All" OffsetX="0" OffsetY="0">{}{}{}</Item>"#,
+        r#"<Item name="Gauge" OffsetX="0" OffsetY="0">{}{}{}</Item>"#,
         image("High", 10, 10),
         image("Half", 130, 10),
         image("Low", 250, 10),
     );
     let (layout, anchors) = read(&body);
-    assert_eq!(edge(&layout, &anchors, "High"), Edge::Top);
-    assert_eq!(edge(&layout, &anchors, "Half"), Edge::Middle);
-    assert_eq!(edge(&layout, &anchors, "Low"), Edge::Bottom);
+    for name in ["High", "Half", "Low"] {
+        assert_eq!(edge(&layout, &anchors, name), Edge::Middle, "{name}");
+    }
 }
 
 #[test]

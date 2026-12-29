@@ -14,12 +14,16 @@ use oag_raceplay as race;
 
 /// The widgets named in `expected` hang where it says, in the race `source` loads.
 fn check(source: &str, expected: &[(&str, Edge)]) {
+    check_mode(source, oag_race::Mode::SingleRace, expected);
+}
+
+fn check_mode(source: &str, mode: oag_race::Mode, expected: &[(&str, Edge)]) {
     let Some(image) = oag_testdata::image(source) else {
         return;
     };
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
-        mode: oag_race::Mode::SingleRace,
+        mode,
         no_effects: true,
         ..race::Options::default()
     })
@@ -118,6 +122,21 @@ const HD: &[(&str, Edge)] = &[
 #[ignore = "needs a disc image"]
 fn hd_groups_hang_from_their_edges_and_the_craft_keeps_its_ring() {
     check("data/images/hdfury-ps3-eu-dec.iso", HD);
+}
+
+/// The Zone ladder runs the height of the screen and stays whole.
+#[test]
+#[ignore = "needs a disc image"]
+fn hd_zone_ladder_stays_whole() {
+    check_mode(
+        "data/images/hdfury-ps3-eu-dec.iso",
+        oag_race::Mode::Zone,
+        &[
+            ("ZonePlusLight0", Middle),
+            ("ZonePlusLight5", Middle),
+            ("ZonePlusLight10", Middle),
+        ],
+    );
 }
 
 #[test]

@@ -9,8 +9,8 @@
 //! The unit is the authored group: an element carrying `OffsetX`/`OffsetY` and everything under
 //! it, or one widget under no such element. A group hangs from the top when its highest widget
 //! centre is in the grid's top quarter (a column may run down to four fifths), from the bottom
-//! when its lowest is in the bottom quarter and none is in the top one, and otherwise stays. A
-//! group reaching from the top quarter to the bottom fifth is asked again, child by child.
+//! when its lowest is in the bottom quarter and none is in the top one, and otherwise stays - a
+//! group reaching from the top quarter to the bottom fifth included. A group is never torn.
 //!
 //! What stays whatever its place: a widget wholly off the grid or parked at its origin (a
 //! placeholder the runtime places), and the indicators that ring the player's craft
@@ -146,16 +146,20 @@ fn centres(layout: &Layout, area: [f32; 4]) -> impl Iterator<Item = f32> {
         .chain(models)
 }
 
-/// The edge a group spanning centres `first..=last` hangs from, `None` for one reaching both
-/// ends of the screen, which is not one group.
-fn edge_of(first: f32, last: f32, area: [f32; 4]) -> Option<Edge> {
+/// The edge a group spanning centres `first..=last` hangs from. One reaching both ends of the
+/// screen (HD's Zone ladder) stays where it is.
+fn edge_of(first: f32, last: f32, area: [f32; 4]) -> Edge {
     let at = |share: f32| area[1] + area[3] * share;
     if first <= at(0.25) {
-        (last <= at(0.8)).then_some(Edge::Top)
+        if last <= at(0.8) {
+            Edge::Top
+        } else {
+            Edge::Middle
+        }
     } else if last >= at(0.75) {
-        Some(Edge::Bottom)
+        Edge::Bottom
     } else {
-        Some(Edge::Middle)
+        Edge::Middle
     }
 }
 
@@ -231,10 +235,8 @@ impl Anchors {
                 for at in centres(&drawn, area) {
                     (first, last) = (first.min(at), last.max(at));
                 }
-                if first <= last
-                    && let Some(edge) = edge_of(first, last, area)
-                {
-                    self.record(&whole, edge, area);
+                if first <= last {
+                    self.record(&whole, edge_of(first, last, area), area);
                     continue;
                 }
             }
@@ -243,8 +245,7 @@ impl Anchors {
                 .retain(|c| c.name.eq_ignore_ascii_case("Values"));
             let own = alone(own, parents);
             if let Some(at) = centres(&own, area).next() {
-                let edge = edge_of(at, at, area).unwrap_or_default();
-                self.record(&own, edge, area);
+                self.record(&own, edge_of(at, at, area), area);
             }
             parents.insert(0, translation(child));
             self.walk(child, parents, area);
@@ -286,7 +287,7 @@ impl Anchors {
             return edge;
         }
         centre(rect, area)
-            .and_then(|at| edge_of(at, at, area))
+            .map(|at| edge_of(at, at, area))
             .unwrap_or_default()
     }
 
