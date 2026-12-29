@@ -391,9 +391,8 @@ frames asked for that held audio, before the ring followed the callback:
   least one burst) plus one chunk, up to 500 ms, for the rest of the stream. A
   device with small calls, the S21 among them, is held exactly as before. A
   raise is one `info` line naming the frames asked for and the new depth.
-- **This is a candidate for a report of stuttering, slowed-down sound on a
-  Snapdragon 8 Elite (issue 61), not a confirmed cause.** No such phone has been
-  measured; a log with that `info` line, or without it, decides it.
+- **No phone whose callbacks exceed the ring has been measured.** The fault is
+  shown by the deviceless test alone.
 - Not covered: several calls back to back that together exceed the ring. The S21
   still drops 6 buffers as its stream starts.
 
@@ -407,9 +406,9 @@ frames asked for that held audio, before the ring followed the callback:
   on a mixer that ticks every 20 ms. Against *this* call's length the S21 read
   about 27 late per report with no underrun; an HD/Fury race of 100 s now reads 1
   (at startup), with 0 underruns, the same 3848-frame buffer and no raise.
-- A `debug` line at open names the rate, channels, format and the frames of one
-  device buffer. Capacity, buffer size and performance mode are not reachable
-  through cpal's public API.
+- A `debug` line at open (the log file has it, logcat does not) names the rate,
+  channels, format and the frames of one device buffer. Capacity, buffer size and
+  performance mode are not reachable through cpal's public API.
 
 ## Adding a game
 
