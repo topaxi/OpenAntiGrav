@@ -284,8 +284,8 @@ and reversed) and every team (twelve) the install ships is open. Driven on butto
 mouse and touch (the keyboard feeds the same button map as on every screen and was
 not driven by itself): single race, time trial, speed lap, zone, split screen (the
 second seat gets its own Ship Select), a hosted LAN room, and the campaign, where a
-cell opens Ship Select and Back returns to Cell Selection. A tournament cell was
-not driven; it takes the same launch path. A stored circuit or team this install
+cell opens Ship Select and Back returns to Cell Selection (a single race, a zone
+and a tournament cell). A stored circuit or team this install
 lacks falls back to the first one. The hull rows are the ones
 `data06` lists, Fury `_c1` and `_n1` craft included; the variant row offered those
 before the screens were wired.
@@ -303,6 +303,14 @@ Two differences from the Fury disc are left as the install ships them:
 - The Fury bonus marker on the stat bars is a thin line: the frame is PSN's
   `file.gtf`, not the disc's `file2.gtf`.
 - The panels carry plain HD's teal skin.
+
+The screens read `Data\Plugins\frontend\definition.xml` from `data06`, and every
+other reader of that file gets the same copy. Against `data03`'s it adds the model
+rows and circuit preview poses, moves the team ratings onto the model rows and
+names a Detonator livery per team (this install runs no Detonator). Circuits and
+teams are otherwise equal, the campaign grids are another file (8 grids, 87 cells,
+equal to the base download's), and race state hashes on two circuits in single
+race, time trial and zone are unchanged (2026-12-29).
 
 Test: `crates/game/tests/hd_psn_select_ground_truth.rs`.
 
