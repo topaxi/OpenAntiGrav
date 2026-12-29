@@ -516,17 +516,31 @@ fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels, layers: &m
             (None, None) => [[left, a], [left + wide, b]],
         };
         let deep = |stop: Option<usize>| stop.map_or(0.0, |stop| lift(view, stop));
-        for (line, stop) in [
-            ([[from - TRACK / 2.0, a], step[0]], before),
-            ([step[1], [to + TRACK / 2.0, b]], after),
+        let (depth_a, depth_b) = (deep(before), deep(after));
+        let ends = [[from - TRACK / 2.0, a], [to + TRACK / 2.0, b]];
+        for (stretch, depths) in [
+            ([ends[0], step[0]], (depth_a, depth_a)),
+            (step, (depth_a, depth_b)),
+            ([step[1], ends[1]], (depth_b, depth_b)),
         ] {
             let start = ink.out.len();
-            ink.line(&line, TRACK, view.theme.line);
-            depth::push(layers, start..ink.out.len(), deep(stop));
+            ink.segment(stretch, TRACK, view.theme.line);
+            depth::push_slope(layers, start..ink.out.len(), depths.0, depths.1);
         }
-        let start = ink.out.len();
-        ink.segment(step, TRACK, view.theme.line);
-        depth::push_slope(layers, start..ink.out.len(), deep(before), deep(after));
+        // Only a bend has round joints: a disc on a level bar would soften its edges.
+        let bends = step[0][1] != step[1][1];
+        for (at, drawn, depth) in [
+            (ends[0], true, depth_a),
+            (step[0], bends, depth_a),
+            (step[1], bends, depth_b),
+            (ends[1], true, depth_b),
+        ] {
+            if drawn {
+                let start = ink.out.len();
+                ink.disc(at, TRACK / 2.0, view.theme.line);
+                depth::push(layers, start..ink.out.len(), depth);
+            }
+        }
         points.extend(step);
     }
     let points = [
