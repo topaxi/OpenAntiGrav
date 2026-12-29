@@ -130,3 +130,60 @@ fn the_base_download_has_neither_screen() {
     assert!(shell.ship_select.is_none());
     assert_eq!(shell.teams.len(), 12);
 }
+
+/// Serving `definition.xml` from `data06` adds the model rows and circuit poses and
+/// leaves the campaign, the circuits and the teams as the bulk archive's copy has them.
+#[test]
+#[ignore = "needs both PSN installs under data/extracted"]
+fn the_pinned_definition_leaves_the_campaign_and_the_rosters_as_they_were() {
+    let (Some(updated), Some(base)) = (install(UPDATED), install(BASE)) else {
+        return;
+    };
+    let grids = |path: &Path| {
+        let mut archives = oag_hd::open(&path.to_string_lossy()).expect("the install opens");
+        let title = oag_hd::title_of(&archives);
+        oag_raceplay::campaign::read_grids(
+            &mut archives,
+            oag_hd::campaign::DEFINITION_ENTRY,
+            title.campaign.grid_archive,
+        )
+        .expect("the grids read")
+    };
+    let after = grids(&updated);
+    assert_eq!(after.len(), 8);
+    assert_eq!(after.iter().map(|grid| grid.cells.len()).sum::<usize>(), 87);
+    assert_eq!(format!("{after:?}"), format!("{:?}", grids(&base)));
+
+    let mut archives = oag_hd::open(&updated.to_string_lossy()).expect("the install opens");
+    let copies = archives.read_every_name(oag_hd::names::FRONT_END_PLUGIN_DEFINITION);
+    let copy = |file: &str| {
+        let (_, blob) = copies
+            .iter()
+            .find(|(label, _)| label.ends_with(file))
+            .unwrap_or_else(|| panic!("no copy on {file}"));
+        oag_tables::fexml::text(blob).expect("the copy expands")
+    };
+    let (bulk, pinned) = (copy("data03.psarc"), copy("data06.psarc"));
+
+    let circuits = |xml: &str| {
+        let mut circuits = oag_raceplay::catalogue::tracks(xml);
+        for circuit in &mut circuits {
+            circuit.model_pose = None;
+        }
+        circuits
+    };
+    assert_eq!(circuits(&pinned), circuits(&bulk));
+
+    // The team-level rating and the Detonator livery are the two other differences:
+    // Ship Select draws each model's own rating, and this install runs no Detonator.
+    let teams = |xml: &str| {
+        let mut teams = oag_raceplay::catalogue::teams(xml);
+        for team in &mut teams {
+            team.models.clear();
+            team.rating = None;
+            team.detonator_livery = None;
+        }
+        teams
+    };
+    assert_eq!(teams(&pinned), teams(&bulk));
+}
