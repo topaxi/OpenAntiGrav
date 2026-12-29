@@ -241,8 +241,13 @@ impl RaceSim {
     /// Casts one placed craft's authored hull and lays it on the road there, into
     /// [`CastScratch::shape`]. `cast` is of one of [`Self::hull_placements_of`]'s.
     pub fn cast_hull(&self, cast: &Cast, scratch: &mut CastScratch) {
+        scratch.shape.cast(cast);
+        self.lay_on_road(scratch);
+    }
+
+    /// Lays the hull that was cast into [`CastScratch::shape`] on the road there.
+    pub fn lay_on_road(&self, scratch: &mut CastScratch) {
         let CastScratch { shape, floor } = scratch;
-        shape.cast(cast);
         // One walk for the whole hull: every cast below stands within a few units of it.
         let mut bounds = Aabb::EMPTY;
         for &at in shape.points() {

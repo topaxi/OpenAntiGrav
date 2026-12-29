@@ -2,14 +2,16 @@
 //! race, loaded headless and ticked with one person's input. The console and the host build the same
 //! race from the same options, so their world hashes are compared tick for tick.
 
+use std::cell::RefCell;
+
 use oag_core::math::{Mat4, Vec3};
 use oag_gameplay::{InputSnapshot, PlayerInputs};
-use oag_mesh::craft_shadow::{Cast, HullShape, Placement, Pull};
+use oag_mesh::craft_shadow::{Cast, HullShape, Placement};
 use oag_raceplay::craft_light::HullRig;
 use oag_raceplay::craft_shadow::CastScratch;
 use oag_raceplay::tournament::Progress;
 use oag_raceplay::{Options, Race, ViewSetup};
-use oag_vex::shadow_occluder::Occluder;
+use oag_vex::shadow_occluder::{Occluder, OutlineScratch};
 
 pub const TRACK: &str = r"Data\Environments\16_Track\track.vex";
 
@@ -218,6 +220,8 @@ pub struct Field {
     pub teams: Vec<String>,
     /// Each grid slot's authored shadow hull, where its ship model carries one.
     hulls: Vec<Option<Occluder>>,
+    /// Each one's last outline, some half a KiB a hull.
+    outlines: RefCell<Vec<OutlineScratch>>,
     /// The way every hull's shadow falls on this circuit
     /// ([`oag_raceplay::craft_shadow::take_locator`]).
     shadow_axis: Vec3,
@@ -391,6 +395,7 @@ impl Field {
             hud,
             screen_scale: 1.0,
             fov: Default::default(),
+            outlines: RefCell::new(hulls.iter().map(|_| OutlineScratch::default()).collect()),
             hulls,
             shadow_axis,
             slot_hulls,
@@ -892,33 +897,32 @@ impl Field {
             let Some(cast) = self.flat_cast(&placement, model(slot)) else {
                 continue;
             };
+            self.cast_kept(slot, &cast, &mut scratch.shape);
             if fitted(slot) {
-                self.race.core.sim.cast_hull(&cast, scratch);
-            } else {
-                scratch.shape.cast(&cast);
+                self.race.core.sim.lay_on_road(scratch);
             }
             each(&scratch.shape, cast.darkness());
         }
     }
 
-    /// [`Self::cast_shadows`] with every polygon on the plane under its craft, pulled towards the
-    /// eye and handed to `corner` with how dark it is, for a renderer with a vertex of its own.
+    /// [`Self::cast_shadows`] with every polygon left on the plane under its craft.
     pub fn cast_flat_shadows(
         &self,
         drawn: &[usize],
         model: impl Fn(usize) -> Mat4,
-        pull: Pull,
         shape: &mut HullShape,
-        mut corner: impl FnMut(Vec3, f32),
+        mut each: impl FnMut(&HullShape, f32),
     ) {
         for placement in self.shadow_placements(drawn) {
             if let Some(cast) = self.flat_cast(&placement, model(placement.silhouette)) {
-                shape.cast(&cast);
-                for &at in shape.triangles().as_flattened() {
-                    corner(pull.at(shape.points()[at as usize]), cast.darkness());
-                }
+                self.cast_kept(placement.silhouette, &cast, shape);
+                each(shape, cast.darkness());
             }
         }
+    }
+
+    fn cast_kept(&self, slot: usize, cast: &Cast, shape: &mut HullShape) {
+        shape.cast_again(cast, &mut self.outlines.borrow_mut()[slot]);
     }
 
     /// None on a title that authors no shadow (`oag_title::Title::original_shadows`).

@@ -2,28 +2,26 @@
 //! (`docs/rendering/shadows.md`, "Pure's craft").
 
 use n3ds_drive::field::{Choice, Field};
-use oag_core::math::{Mat4, Vec3};
-use oag_mesh::craft_shadow::{HullShape, LIFT, Pull, quad_darkness};
+use oag_core::math::Vec3;
+use oag_mesh::craft_shadow::{HullShape, LIFT, quad_darkness};
 use oag_raceplay::craft_shadow::CastScratch;
 use oag_raceplay::hull_pose::model_matrix_of;
 
-/// The darkness and mean corner of the player's own shadow, cast flat with a pull that moves
-/// nothing.
+/// The darkness and mean corner of the player's own shadow, cast flat.
 fn own_shadow(field: &Field, slot: usize) -> Option<(f32, Vec3)> {
     let model = model_matrix_of(&field.race.core.sim.world.ships[slot]);
-    // A view with every point behind its eye, so `Pull::at` leaves them all where they are.
-    let still = Pull::of_view(Mat4::from_translation(Vec3::new(0.0, 0.0, 1.0e6)));
     let mut sum = Vec3::ZERO;
     let mut darkness = None;
     let mut count = 0.0;
     field.cast_flat_shadows(
         &[slot],
         |_| model,
-        still,
         &mut HullShape::default(),
-        |at, dark| {
-            sum += at;
-            count += 1.0;
+        |shape, dark| {
+            for &at in shape.triangles().as_flattened() {
+                sum += shape.points()[at as usize];
+                count += 1.0;
+            }
             darkness = Some(dark);
         },
     );

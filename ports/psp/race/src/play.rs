@@ -543,7 +543,6 @@ impl Picture {
             gantry,
             sky: None,
             weapons,
-            shadow: Vec::new(),
             shadow_shape: Default::default(),
             moved_at: None,
             pad_colours: Vec::new(),

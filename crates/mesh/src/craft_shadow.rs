@@ -3,7 +3,7 @@
 //! it, and so does a port with its own renderer (`docs/rendering/shadows.md`).
 
 use oag_core::math::{Mat4, Vec3};
-use oag_vex::shadow_occluder::Occluder;
+use oag_vex::shadow_occluder::{Occluder, OutlineScratch};
 
 use crate::mesh::GpuVertex;
 
@@ -215,7 +215,7 @@ pub struct HullShape {
     normal: Vec3,
     points: Vec<Vec3>,
     triangles: Vec<[u32; 3]>,
-    outline: oag_vex::shadow_occluder::OutlineScratch,
+    outline: OutlineScratch,
     flat: Vec<[f32; 2]>,
     ears: Vec<[usize; 3]>,
     remaining: Vec<(usize, [f32; 2])>,
@@ -246,6 +246,16 @@ impl HullShape {
     /// Lays `cast` on the plane it lands on, as [`hull_triangles`] says, and returns how many
     /// rings it has.
     pub fn cast(&mut self, cast: &Cast) -> usize {
+        let mut outline = std::mem::take(&mut self.outline);
+        outline.forget();
+        let rings = self.cast_again(cast, &mut outline);
+        self.outline = outline;
+        rings
+    }
+
+    /// [`Self::cast`] for a caller that keeps an `outline` for each of its hulls, new or last
+    /// used for this one ([`Occluder::outline_again`]).
+    pub fn cast_again(&mut self, cast: &Cast, outline: &mut OutlineScratch) -> usize {
         self.points.clear();
         self.triangles.clear();
         let normal = cast.normal.normalize_or_zero();
@@ -266,9 +276,8 @@ impl HullShape {
         let lift = normal * LIFT;
         let (right, up) = normal.any_orthonormal_pair();
         let mut rings = 0;
-        cast.hull
-            .outline_into(local_axis.to_array(), &mut self.outline);
-        for ring in self.outline.rings() {
+        cast.hull.outline_again(local_axis.to_array(), outline);
+        for ring in outline.rings() {
             let first = self.points.len();
             self.points.extend(ring.iter().map(|slot| {
                 let local = cast

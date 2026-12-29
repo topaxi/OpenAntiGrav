@@ -598,8 +598,6 @@ struct Picture {
     gantry: Option<gantry::Gantry>,
     sky: Option<scene::Scene>,
     weapons: weapons::Models,
-    /// The shadows' corners, each with its colour.
-    shadow: Vec<(u32, [f32; 3])>,
     shadow_shape: HullShape,
     /// The clock of the last picture that moved, until what was out of its sight has been
     /// placed there too.
@@ -739,7 +737,6 @@ impl Picture {
             gantry,
             sky,
             weapons,
-            shadow: Vec::new(),
             shadow_shape: HullShape::default(),
             moved_at: None,
             pad_colours: Vec::new(),
@@ -890,20 +887,21 @@ impl Picture {
                     || camera::sees_in(&view, tan_y * ASPECT, tan_y, at.to_array(), radius)
             })
             .collect();
-        self.shadow.clear();
-        let shadow = &mut self.shadow;
+        let pull = oag_mesh::craft_shadow::Pull::of_view(view);
+        screen.begin_overlay();
         session.field.cast_flat_shadows(
             &drawn,
             |slot| hull_place(&world.ships[slot]),
-            oag_mesh::craft_shadow::Pull::of_view(view),
             &mut self.shadow_shape,
-            |at, darkness| {
+            |shape, darkness| {
                 let alpha = (darkness * 255.0 + 0.5) as u32;
-                shadow.push((alpha << 24, at.to_array()));
+                let points = shape.points().iter().map(|&at| pull.at(at).to_array());
+                let corners = shape.triangles().as_flattened();
+                weight.vertices += corners.len() as u32;
+                screen.overlay(alpha << 24, points, corners);
             },
         );
-        weight.vertices += self.shadow.len() as u32;
-        screen.overlay_triangles(self.shadow.iter().copied());
+        screen.end_shade();
         spent[4] += lap_of(&mut from);
         let clock = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
         for slot in 0..usize::from(world.ship_count) {
