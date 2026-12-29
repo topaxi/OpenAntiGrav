@@ -13,28 +13,14 @@ impl ShipPaths {
     /// that gets `None` back should say "this title has none", never "not
     /// found" - see `livery::plume`.
     ///
-    /// **Zone mode has its own plume file and this used to load the wrong one.**
-    /// `ShipPaths::hull_entry_name` switches the hull between `Ship.vex` and `Zone.vex` on
-    /// mode; the plume load hardcoded `shipboost.vex`, so a Zone race drew a
-    /// `Zone.vex` hull with the `Ship.vex` plume. Every team ships a `Zoneboost.vex`
-    /// beside its `Zone.vex`, so the pairing exists in the data and we simply were
-    /// not using it.
+    /// **Zone mode has its own plume file.** Every team ships a `Zoneboost.vex` beside its
+    /// `Zone.vex`, and the plume follows the hull. On Feisar the two plumes decode to the same
+    /// geometry; the other teams are not checked.
     ///
-    /// Cosmetic today rather than visibly broken - Feisar's `Zoneboost.vex` decodes
-    /// geometrically identical to its `shipboost.vex` - but "identical on the one
-    /// team that was checked" is not a reason to keep loading the wrong file, and
-    /// the caller's missing-entry path already handles a set that does not carry
-    /// one.
-    ///
-    /// **The Zone fallback reads `paths.boost` now, not a hardcoded Pulse
-    /// constant.** [`ZoneCraft::boost`] returns `None` for
-    /// [`ZoneCraft::OwnShip`]/[`ZoneCraft::PlayerShip`]
-    /// meaning "whatever a non-Zone race would have used" - which is this title's
-    /// own [`Self::boost`], not necessarily Pulse's
-    /// `shipboost`. A title with a dedicated Zone ship directory and no ordinary
-    /// boost model either - Pure - now correctly resolves to `None` in Zone mode
-    /// too, instead of composing a `shipboost.vex` path under a ship directory
-    /// that never carried one.
+    /// [`ZoneCraft::boost`] returns `None` for [`ZoneCraft::OwnShip`] and
+    /// [`ZoneCraft::PlayerShip`], which fly what a race outside Zone does: the title's own
+    /// [`Self::boost`]. A title with a Zone ship directory and no boost model, Pure, so has none
+    /// in Zone either.
     #[must_use]
     pub fn boost_entry_name(self, team: &str, craft: Option<ZoneCraft>) -> Option<String> {
         let Some(craft) = craft else {
