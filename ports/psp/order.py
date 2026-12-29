@@ -19,8 +19,14 @@ import sys
 from collections import Counter, defaultdict
 
 LINE, CACHE = 64, 128 * 64
-# A crate's hash in a name changes with its version; the rest of the name stays.
+# A crate's hash in a name changes with its version, and the number the linker gives a function
+# that several parts of the program hold changes with any code; the rest of the name stays.
 HASH = re.compile(r"Cs[0-9A-Za-z]*_")
+COPY = re.compile(r"\.[0-9]+$")
+
+
+def plain(name):
+    return COPY.sub("", HASH.sub("Cs_", name))
 
 
 def functions(path):
@@ -41,20 +47,20 @@ def functions(path):
 
 
 def wanted(places, names):
-    """The set of each named function that is in the program, by its full name."""
-    plain = defaultdict(list)
+    """The set of each named function that is in the program, by its full name, and the names
+    the program does not hold. Nothing says which copy of a function runs, so all of them stand
+    in its set."""
+    copies, sets = defaultdict(list), defaultdict(list)
     for name in names:
-        plain[HASH.sub("Cs_", name)].append(name)
-    out, missing = {}, 0
+        copies[plain(name)].append(name)
     for line in pathlib.Path(places).read_text().splitlines():
         if line and not line.startswith("#"):
             at, name = line.split()
-            same = plain.get(name, [])
-            if len(same) == 1:
-                out[same[0]] = int(at)
-            else:
-                missing += 1
-    return out, missing
+            sets[name].append(int(at))
+    out = {
+        copy: at[i % len(at)] for name, at in sets.items() for i, copy in enumerate(copies[name])
+    }
+    return out, [name for name in sets if not copies[name]]
 
 
 def fill(gap, sizes, rng):
@@ -112,7 +118,12 @@ def main():
         starts = {name: start for start, _, name in functions(elf)}
         targets, missing = wanted(places, starts)
         good = sum(starts[n] % CACHE == at * LINE for n, at in targets.items())
-        print(f"{good} of {len(targets) + missing} hot functions in place, {missing} not found")
+        count = len(targets) + len(missing)
+        print(f"{good} of {count} hot functions in place, {len(missing)} not found")
+        for name in missing:
+            print(f"  not found: {name}")
+        if missing:
+            print("  search places.txt again (tools/README.md) once these are many or often run")
         return
     elf, places, folder = sys.argv[1:]
     text = "\n".join(order(elf, places)) + "\n"
