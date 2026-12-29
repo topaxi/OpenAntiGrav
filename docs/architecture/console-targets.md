@@ -37,6 +37,10 @@ track files and own hull files (`oag-trackfile`, `oag-mesh`), mods read from fil
 refuses with a named error; no test on a PC compiles one, so `check-consoles` is their
 guard. None of these targets links a zip reader, so neither port patches `zip`.
 
+`just check-consoles` checks `oag-raceplay` for the 3DS as well, without `view` and with the features
+`fx`, `camera`, `hud` and `front`: it calls the stand-ins, so one whose signature falls behind its
+other half fails there.
+
 On Vita `zip` is still linked, and **its zstd is C**: the `zstd` feature builds `zstd-sys`,
 and the recipe sets `CC_<target>=false`, so those four crates are checked for the 3DS only.
 
