@@ -484,9 +484,10 @@ and 2048 have an unmeasured tick, so their `SequenceTick` is `Unknown` and
   now over whole timelines (`Bank::cue_timelines` enumerates one per
   combination; at most 64, else the flat pick).
 - `0x2b` ends the list. `~AUTOPILOT` is `[key-on, key-on (loop) at 60 ticks,
-  0x2b, key-on]`: its fourth waveform is after the end and is not played while the cue runs. It is
+  0x2b, key-on]`: its fourth command is after the end and is not played while the cue runs. It is
   the release: a stop of the handle runs the commands behind the first `0x2b`
-  ([air-brake-sound.md](../ghidra/functions/psp-pulse-usa/air-brake-sound.md#what-stops-it)).
+  ([air-brake-sound.md](../ghidra/functions/psp-pulse-usa/air-brake-sound.md#what-stops-it),
+  [autopilot-sound-end.md](../ghidra/functions/psp-pulse-usa/autopilot-sound-end.md)).
 - `0x1b` is a random detune drawn once per play and shared by the voices after
   it, within each descriptor's own bend range (`+0x08`/`+0x09`, semitones).
   Where the range is zero it is inaudible: `~SHIELD`, `ROCKET`.
@@ -503,7 +504,7 @@ and 2048 have an unmeasured tick, so their `SequenceTick` is `Unknown` and
 | `ROCKEXPLSHIP`, `MISSILE`, `QUAKELAUNCH`, `SHURIKENHIT` | one layer | all layers (ROCKEXPLSHIP's third at 0.193 s) |
 | `CANNON`, `QUAKEHIT`, `.COLLISIONS` | the bare waveform | the waveform detuned within its authored range |
 | `~SHIELD` | one of two loops | both loops held together |
-| `~AUTOPILOT` | any of three, a one-shot dropped | the blip, then the loop at 0.232 s |
+| `~AUTOPILOT` | any of three, a one-shot dropped | the blip, then the loop at 0.232 s, and the release when it ends |
 | `~LEACHATTACH` | a loop only half the draws, never the one-shot | the one-shot once and the loop held |
 | `shieldactive`, `autopilot_eng`, `disengaging` | one copy | the +30/-30 deg pair 39 ms apart, as `zone_N`'s words |
 | `CANNONEXPLSHIP` | one of nine | one of nine (unchanged), through its child's volume |

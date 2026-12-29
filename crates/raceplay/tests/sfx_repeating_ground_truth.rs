@@ -103,8 +103,11 @@ fn the_lock_tone_beeps_at_the_tempo_its_parameter_picks() {
         };
         ran += 1;
         let banks = banks(&path);
+        assert!(
+            banks.program(Cue::Autopilot).is_some(),
+            "{file}: ~AUTOPILOT runs, for its release"
+        );
         for cue in [
-            Cue::Autopilot,
             Cue::PlasmaTravel,
             Cue::RocketTravel,
             Cue::ShurikenTravel,

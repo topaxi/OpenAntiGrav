@@ -101,7 +101,8 @@ in the world. The cue string is at `0x08a7c6cc`, reached through the pointer at
 **A held voice is released at expiry and never opened here.** `entity+0x58` is
 one word past the `entity+0x54` that `Shield_Activate` writes `~SHIELD`'s handle
 into, so the autopilot has a held loop and this is where it stops. What opens it
-is not on this page; see below.
+is not on this page; see below. What the stop plays, and each way the Autopilot
+ends, is on [autopilot-sound-end.md](autopilot-sound-end.md).
 
 ## Absorbing cancels it (was "Firing cancels it")
 
