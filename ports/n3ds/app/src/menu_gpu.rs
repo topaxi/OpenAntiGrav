@@ -166,7 +166,10 @@ impl Pages {
             buttons_atlas: shell.atlases[TITLE].as_ref(),
             buttons_role: shell.title_role,
             substitution: &buttons,
-            hud: rules,
+            hud: shell::rules_at(
+                rules,
+                Fit::of(shell.skin.space().size, (400.0, 240.0)).scale,
+            ),
         };
         self.next = 1 - self.next;
         let space = shell.skin.space();
