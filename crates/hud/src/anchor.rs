@@ -220,6 +220,10 @@ impl Anchors {
             staying,
             ..Self::default()
         };
+        // A port draws the grid's own shape and never reflows, so it does not pay for the read.
+        if cfg!(any(target_os = "psp", target_os = "horizon")) {
+            return out;
+        }
         out.walk(root, &mut Vec::new(), area);
         out
     }

@@ -1585,8 +1585,7 @@ pixel-identical before and after. Pure's pause screen draws the HUD behind it an
 
 Decided 2026-12-29: on a screen taller than the title's HUD grid (16:10, 4:3, 5:4) every element
 stands as far from its own screen edge as it does on 16:9. Position changes; size and shape do
-not. No original does this: each draws one screen shape. On the grid's own shape and on wider
-ones nothing moves, and a test holds that.
+not. On the grid's own shape and on wider ones nothing moves, and a test holds that.
 
 The grid is fitted into the middle of the screen (`letterbox_in`), so a taller screen leaves an
 equal band above and below. `oag_hud::anchor` moves each element out by that band, according to
