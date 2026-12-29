@@ -165,7 +165,18 @@ fn borrow(
                     &donor.entry,
                     &donor.vex,
                     &donor.geometry,
-                    &mut crate::stages::reader(archives),
+                    // Only the pads' own pictures and lightmaps: the build would otherwise
+                    // decode every texture of the donor circuit.
+                    &mut |path: &str| {
+                        let lower = path.to_ascii_lowercase();
+                        let wanted = !lower.ends_with(".gtf")
+                            || ["speedup", "weaponup", "/lmaps/"]
+                                .iter()
+                                .any(|part| lower.contains(part));
+                        wanted
+                            .then(|| crate::stages::reader(archives)(path))
+                            .flatten()
+                    },
                     store,
                 )
             })
@@ -354,6 +365,10 @@ fn stamp(
                 .push(start..model.vertices.len() as u32);
         }
     }
+    eprintln!(
+        "DBGT {} textures",
+        template.textures.iter().flatten().count()
+    );
     keep_drawn_textures(&mut model);
     if kind == Kind::Weapon && !model.node_vertex_ranges.is_empty() {
         light_whole_face(&mut model, volumes);
