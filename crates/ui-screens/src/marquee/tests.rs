@@ -308,9 +308,9 @@ fn settings_layout_clips_overflowing_labels_and_marquees_focused_one() {
     let definition = oag_ui::menu::Definition::parse(
         r#"
         toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/menu.tosd", version = "1.0.0" }
-        root = "graphics_advanced"
+        root = "detail"
         [[page]]
-        id = "graphics_advanced"
+        id = "detail"
         [[page.entry]]
         kind = "choice"
         label = "SCREEN FILTER STRENGTH AND MORE"
@@ -390,7 +390,7 @@ fn settings_layout_clips_overflowing_labels_and_marquees_focused_one() {
 #[test]
 fn a_settings_label_stops_where_its_own_row_draws_something() {
     let layout = settings_layout();
-    let menu = labelled_in("graphics_advanced", &[("ONE", "ON"), ("TWO", "ON")]);
+    let menu = labelled_in("detail", &[("ONE", "ON"), ("TWO", "ON")]);
     let skin = skin();
     let text = |x: f32, y: f32| {
         Draw::in_role(

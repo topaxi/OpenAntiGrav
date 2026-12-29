@@ -316,7 +316,7 @@ when `+0x30 & 0x1000` is set, the shape of Pulse's hull-node refresh, but what r
   `oag-game` feeds each local seat's own snapshot; a networked race feeds the player's seat.
 - `oag-game` reads TRIANGLE held each frame (`session::frame`), refuses it in photo mode, a
   demo and a benchmark; `--look-back` holds it for a headless `--screenshot`.
-- The CONTROLS page has a LOOK BACK binding row (`assets/ui/menu.toml`, `OAG_CONTROLS_LOOK_BACK`).
+- The CONTROLS, BUTTONS page has a LOOK BACK binding row (`assets/ui/menu.toml`, `OAG_CONTROLS_LOOK_BACK`).
 
 Chosen, not measured: an extra seat looking back drops its own shield shell and draws no
 cockpit sphere; the Quake lift the rig reads is this tick's where the original's is the previous

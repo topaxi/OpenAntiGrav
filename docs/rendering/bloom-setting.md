@@ -1,6 +1,6 @@
 # The BLOOM setting
 
-GRAPHICS > ADVANCED > BLOOM (`graphics.bloom`, per title, `--bloom` on the command line) is
+GRAPHICS > EFFECTS > BLOOM (`graphics.bloom`, per title, `--bloom` on the command line) is
 `original` (the default on every device), `reduced` or `off`. It is ours: no original offers a
 bloom option, so `original` is the only faithful value, and the others are a player's choice
 about their hardware. It is read live: the race on screen draws the new value from its next

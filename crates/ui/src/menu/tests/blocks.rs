@@ -423,7 +423,7 @@ fn the_border_is_eight_pieces_of_the_nine_patch() {
 fn settings_rows_are_a_label_block_and_a_value_block() {
     let mut menu = Menu::new(built_in());
     assert!(
-        menu.open("display"),
+        menu.open("window"),
         "the page whose choice row carries its values inline"
     );
     let skin = hd_skin();
@@ -452,7 +452,7 @@ fn settings_rows_are_a_label_block_and_a_value_block() {
         .iter()
         .filter(|rect| (rect[0] - (anchor.x + 2.0)).abs() < 0.001)
         .collect();
-    // The window, not the page: the display page is longer than the seven
+    // The window, not the page: the WINDOW page is longer than the seven
     // rows a `Menu` shows before a caller sizes it.
     let shown = menu.page().entries.len().min(menu.visible_rows());
     assert_eq!(labels.len(), shown, "{bodies:?}");
@@ -517,7 +517,7 @@ fn settings_rows_are_a_label_block_and_a_value_block() {
 #[test]
 fn a_value_row_carries_its_arrows() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("display"));
+    assert!(menu.open("window"));
     let skin = hd_skin();
     let list = draw_list(
         &menu,
@@ -541,7 +541,7 @@ fn a_value_row_carries_its_arrows() {
         .collect();
     let label_right = 160.0 + 520.0;
     assert_eq!(arrows.len() % 2, 0, "{arrows:?}");
-    assert!(!arrows.is_empty(), "the display page has a choice row");
+    assert!(!arrows.is_empty(), "the WINDOW page has a choice row");
     let (left, right) = (&arrows[0], &arrows[1]);
     assert!(
         (left.0[0] - (label_right - 18.0 - 32.0)).abs() < 0.001,
@@ -586,7 +586,7 @@ fn the_list_is_budgeted_by_its_own_pitch_when_the_art_decoded() {
 #[test]
 fn a_value_wider_than_its_block_is_scaled_to_fit_and_a_short_one_is_not() {
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("display"));
+    assert!(menu.open("window"));
     let skin = hd_skin();
     let value_scales = |measure: &dyn Fn(&str) -> f32| -> Vec<f32> {
         draw_list(

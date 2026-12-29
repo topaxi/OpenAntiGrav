@@ -1,6 +1,6 @@
 # Our own HD/Fury-style shield for Pulse and Pure
 
-An opt-in extra of this project's, **not the original's**: `graphics.own_shield` (GRAPHICS ADVANCED, `off`/`on`,
+An opt-in extra of this project's, **not the original's**: `graphics.own_shield` (GRAPHICS, EFFECTS, `off`/`on`,
 default `off`, takes effect the next race) draws a shield shell in the look of Wipeout HD's, in place of the shell
 Pulse's or Pure's disc authors. It is a sanctioned exception to "never invent what the assets author": the shell is
 ours, authored here as a shader and a handful of numbers, and reads **no byte from an HD, 2048 or Omega disc**. It

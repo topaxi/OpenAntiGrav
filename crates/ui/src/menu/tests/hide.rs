@@ -190,7 +190,7 @@ fn only_the_choiceless_rows_are_hidden_and_a_disabled_row_stays() {
     );
 
     let mut menu = Menu::new(built_in());
-    assert!(menu.open("display"));
+    assert!(menu.open("window"));
     menu.seed("display.vsync", &Value::Text("on".to_string()));
     let limit = index_of(&menu, "display.frame_limit").expect("frame limit is still listed");
     assert!(menu.is_disabled(&menu.page().entries[limit]));

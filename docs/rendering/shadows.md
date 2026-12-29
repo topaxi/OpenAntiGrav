@@ -1625,7 +1625,7 @@ too").
 
 **The setting.** `graphics.shadow_resolution` in the title's render profile
 (`oag_display::display::ShadowResolution`), a SHADOW RESOLUTION row under
-SHADOWS on the ADVANCED graphics page, `--shadow-resolution` for one run.
+SHADOWS on the GRAPHICS, DETAIL page, `--shadow-resolution` for one run.
 Read when a race builds its scene, because every drawable binds the maps.
 
 | value | craft maps (nearest side, atlas) | `mapped` depth map | what it is |

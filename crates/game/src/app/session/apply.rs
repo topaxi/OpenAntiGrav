@@ -1270,7 +1270,7 @@ impl Session {
         }
     }
 
-    /// Starts capturing a new key for the CONTROLS page's selected row, if it
+    /// Starts capturing a new key for the BUTTONS page's selected row, if it
     /// is a binding row and the player just confirmed it.
     ///
     /// Consumes Cross or Start directly off the shared `Input` rather than

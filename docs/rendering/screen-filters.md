@@ -3,7 +3,7 @@
 > A **screen filter** is one fullscreen WGSL pass over the finished frame -
 > scene, HUD, menus and all - that simulates the display a title was seen
 > on. Five ship in the binary; a player's own go in `<config dir>/oag/shaders/`
-> and are picked up live. The setting is per title, on the GRAPHICS page.
+> and are picked up live. The setting is per title, on the DISPLAY, PICTURE page.
 > The decision is [ADR-0053](../architecture/adr/0053-screen-filters-are-loadable-wgsl-after-the-composite.md);
 > the pass is `oag_post::screen`, the catalogue `oag_game::screen`,
 > and the frame's plumbing `oag_present::upscale::screen`.
@@ -16,7 +16,7 @@ far that is from a measurement - which for every one of them is "not one".
 
 ## Using one
 
-1. OPTIONS, GRAPHICS, **SCREEN FILTER**. The list is `off`, the five built-ins
+1. OPTIONS, DISPLAY, PICTURE, **SCREEN FILTER**. The list is `off`, the five built-ins
    by name, then any file of yours. It applies on the next frame, to the menu
    you are standing on - that is the only way to choose one.
 2. **SCREEN FILTER STRENGTH** below it mixes the filter's output with the
@@ -40,16 +40,14 @@ grade is left out of it (see `crates/present/src/upscale.rs`'s module doc).
 ```sh
 just play --race --screenshot /tmp/crt.png --ticks 300 --hold cross \
     --presented --size 1920x1088 --screen-filter crt-shadow-mask
-just play --screenshot /tmp/menu.png --menu-page graphics \
+just play --screenshot /tmp/menu.png --menu-page picture \
     --presented --screen-filter crt-shadow-mask
 ```
 
 The second is the check that the filter covers the menus - which is the
-reason it runs where it does - and it does: the GRAPHICS page comes back
-curved, masked and scanlined, the same as the race. (`--menu-page` places no
-cursor, so the SCREEN FILTER rows themselves, eleventh and twelfth on the
-page, are below its fold; `crates/game/tests/menu_screen_filter.rs` scrolls
-to them and checks what is drawn.)
+reason it runs where it does - and it does: the PICTURE page comes back
+curved, masked and scanlined, the same as the race.
+(`crates/game/tests/menu_screen_filter.rs` checks what its rows draw.)
 
 Both captures read the same catalogue the window does, this machine's own
 `shaders/` directory included, exactly as `--presented` already reads the

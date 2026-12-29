@@ -1,4 +1,4 @@
-//! The 3D rows of the DISPLAY page (`docs/rendering/stereo.md`, "Wired").
+//! The rows of the DISPLAY, 3D page (`docs/rendering/stereo.md`, "Wired").
 
 use oag_ui::menu::{Definition, Menu, Value};
 

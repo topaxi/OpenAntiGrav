@@ -2517,7 +2517,7 @@ link to the slider rests on the value 96 matching on the same save, not on an ad
 
 Ours: `oag_hud::safe_area` (one `Renderer::set_inset`, applied per draw in `render_with`,
 `MenuStage` and the headless menu-page capture), the scale from `HudArt::safe_area_scale`
-(`[graphics] hud_safe_area`, default 90 = the disc's, written by the SCREEN SIZE row on the DISPLAY page; the live
+(`[graphics] hud_safe_area`, default 90 = the disc's, written by the SCREEN SIZE row on the HUD page; the live
 Game Options screen is our `menu.toml`, the disc's `additional_definition.xml` screen is not drawn), pointer hits moved back out in
 `session::pointer::in_grid`. The `Flyer` cards (campaign cards) obey it too (`obeySafeZone="true"`
 on the widget); the scene `.vex` (`obeySafeZone="false"`) and the `.bik` (`ignoreSafeZoneFullscreen`)

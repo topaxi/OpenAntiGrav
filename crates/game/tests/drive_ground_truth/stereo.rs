@@ -309,7 +309,7 @@ fn a_split_screen_race_in_3d_has_two_eyes_in_the_window() {
     }
 }
 
-/// The DISPLAY page's rows alone, with no environment switch, turn stereo on, change its output
+/// The 3D page's rows alone, with no environment switch, turn stereo on, change its output
 /// and turn it off again, each at once.
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
@@ -321,7 +321,7 @@ fn the_3d_rows_switch_the_output_while_the_game_runs() {
     let path = |name: &str| dir.join(format!("{name}.png")).display().to_string();
     let script = format!(
         "boot; ticks 30; mouse 952 150; click; until page=options; select display; \
-         press cross; until page=display; set stereo.mode=on; set stereo.power=0; ticks 10; screenshot {on}; \
+         press cross; until page=display; select 3D; press cross; until page=stereo; set stereo.mode=on; set stereo.power=0; ticks 10; screenshot {on}; \
          set stereo.output=frame-packed; ticks 10; screenshot {packed}; \
          set stereo.mode=off; ticks 10; screenshot {off}",
         on = path("on"),
@@ -462,7 +462,7 @@ fn the_title_chooser_has_its_focused_card_in_front() {
     }
 }
 
-/// The pause screen draws its button hints over the race, so a DISPLAY page long enough to
+/// The pause screen draws its button hints over the race, so a 3D page long enough to
 /// scroll has to stop its rows where the front end's footer is.
 #[test]
 #[ignore = "needs a disc image under data/images"]
@@ -477,6 +477,7 @@ fn the_rows_opened_from_pause_stop_above_the_button_hints() {
          until screen=picker; press cross; until screen.id=ship-select; press cross; \
          until stage=race within 6000; ticks 300; escape; ticks 60; select \"game options\"; \
          press cross; until page=options; select display; press cross; until page=display; \
+         select 3D; press cross; until page=stereo; \
          select back; ticks 60; screenshot {}",
         still.display()
     );

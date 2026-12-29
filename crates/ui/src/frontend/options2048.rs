@@ -83,7 +83,7 @@ const VOLUME_STEP: i32 = 10;
 /// The page of this build's menu tree with the player's bindings, what `OptionsControls`'
 /// `VIEW CONFIG` tile opens in place of the disc's `OptionsControlsConfig`: that page is a
 /// picture of the Vita's own buttons (`vitacontrols`), wrong for a rebound pad or a keyboard.
-const BINDINGS_PAGE: &str = "controls";
+const BINDINGS_PAGE: &str = "buttons";
 /// `OptionsAudio`'s two toggles by widget name: the sequential one, then the random one.
 const ORDER_BUTTONS: [&str; 2] = ["Music Sequential", "Music Random"];
 /// The row Up/Down reach below the two sliders.
