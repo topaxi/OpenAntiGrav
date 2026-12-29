@@ -171,6 +171,9 @@ fn every_cue_names_a_bank_and_a_string() {
     // Each title's call sites and cues set its own emitter ranges.
     assert_ne!(pure.emitter_ranges, pulse_without_results.emitter_ranges);
     pure.emitter_ranges = pulse_without_results.emitter_ranges;
+    // Only Pure's tick is read, so only its Autopilot runs a list off the HUD bank.
+    assert_eq!(pulse_without_results.autopilot_list_tick, None);
+    pure.autopilot_list_tick = None;
     assert_eq!(pure, pulse_without_results);
     // The cues this port holds a handle to, and only those: a held cue must not
     // also fire as a one-shot from the drain loop. The original keeps `~ENGINE`
