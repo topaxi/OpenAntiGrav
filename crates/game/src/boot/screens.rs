@@ -150,6 +150,7 @@ pub(super) fn track_emblems(
         .flat_map(|track| {
             [
                 oag_ui_screens::picker::hd::track::emblem_src(&track.location),
+                oag_ui_screens::picker::hd::track::plain_emblem_src(&track.location),
                 oag_ui_screens::picker::hd::track::grid_icon_src(&track.location),
             ]
         })

@@ -150,12 +150,25 @@ pub struct TrackModel {
 /// **Measured to exist, chosen to be the one the widget shows**: every base
 /// environment on `DATA00` carries a `fe\trackselectemblem_fury.gtf`, and
 /// the frame shows a per-circuit emblem in the `Emblem` rect; `DATA02` holds
-/// an older `trackselectemblem.gtf` in `hd_textures` that no `FE` folder
-/// names. `pub` so the boot can put every circuit's on the sheet.
+/// an older `trackselectemblem.gtf` in `hd_textures`. A source with no Fury file
+/// draws [`plain_emblem_src`] instead. `pub` so the boot can put every circuit's
+/// on the sheet.
 #[must_use]
 pub fn emblem_src(location: &str) -> String {
     format!(
         r"{}\FE\TrackSelectEmblem_Fury.gtf",
+        location.trim_end_matches('\\')
+    )
+}
+
+/// `<environment>\FE\TrackSelectEmblem.gtf` - the emblem of the plain HD look, the
+/// first of the pair the executable's track record lists
+/// (`docs/ghidra/functions/ps3-hdfury-eu/renderer.md`). Drawn where the source has
+/// no [`emblem_src`].
+#[must_use]
+pub fn plain_emblem_src(location: &str) -> String {
+    format!(
+        r"{}\FE\TrackSelectEmblem.gtf",
         location.trim_end_matches('\\')
     )
 }
@@ -524,7 +537,10 @@ pub(in crate::picker) fn body(
         && let Details::Track {
             emblem: Some(src), ..
         } = &entry.details
-        && let Some(placed) = sprites(src)
+        && let Some(placed) = sprites(src).or_else(|| {
+            src.strip_suffix(r"\FE\TrackSelectEmblem_Fury.gtf")
+                .and_then(|location| sprites(&plain_emblem_src(location)))
+        })
     {
         out.extend(oag_ui::screen::restart_draw(
             extra.emblem_wipe,
