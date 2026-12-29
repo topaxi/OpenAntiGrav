@@ -344,6 +344,72 @@ What a first launch does, as opposed to a desktop run (2026-10-07):
   wants a foreground layer drawn into the 66% safe zone and a background colour,
   and the legacy icon is what Android 8+ shows in a plain mask.
 
+## Sound on a phone
+
+Measured on a Galaxy S21 (Exynos 2100, Android 15), 2026-12-29, dev `dist` APK,
+media volume 0, with a temporary untracked log line inside cpal 0.18.2's AAudio
+output callback. Confidence 90 for the S21, nothing here speaks for other phones.
+
+| What the stream got | Value |
+| --- | --- |
+| Rate, channels, format | 48000 Hz, 2, `f32` |
+| Performance mode, sharing | None (cpal's `realtime` feature is off), Shared |
+| Burst | 1282 frames |
+| Buffer and capacity | 3848 frames both, 80 ms, 3 bursts |
+| Frames per callback | varies, 2 to 1282; gaps of 0 to 36 ms |
+
+- **Healthy runs underrun nowhere**: 0 device underruns in 15 s of Pulse's front
+  end and 90 s of an HD/Fury race (7 to 9 frames a second at 2320x1080, `dist` build, a fresh profile).
+- **Underruns recover.** A stall of 200 ms, then 90 ms every half second for
+  30 s, inside the callback: 55 underruns, the last within half a second of the
+  last stall, none afterwards. The buffer read 3846 after the first and stayed.
+- **cpal's buffer tuner is stuck, to no effect here.** ndk 0.9.0 returns `Err` on
+  a successful `set_buffer_size_in_frames` ([rust-mobile/ndk#520](https://github.com/rust-mobile/ndk/issues/520),
+  fixed upstream, unreleased), so cpal never counts up
+  ([RustAudio/cpal#1414](https://github.com/RustAudio/cpal/issues/1414), fix open as
+  [#1415](https://github.com/RustAudio/cpal/pull/1415)) and every underrun asks for
+  `(aaudio.mixer_bursts, default 2, + 1)` bursts. On the S21 that is 3846 of a
+  3848 capacity. A device whose capacity is many bursts would be shrunk to three;
+  none has been seen.
+
+### A callback larger than the ring
+
+The callback copies out of a ring our render thread fills 60 ms ahead. Held in
+whole 512-frame chunks, that is surely at least 2368 frames at 48 kHz (49 ms). A
+device that asks for more in one call was padded with silence on **every** call,
+and the content was delayed rather than lost: slow and scratchy for as long as
+the stream ran. The tests (`crates/audio/src/output/tests/ring.rs`) drive the
+callback's body against the render thread's pass with no device. Share of the
+frames asked for that held audio, before the ring followed the callback:
+
+| Callback | 5 ms | 20 ms | 60 ms | 80 ms | 120 ms | 200 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before | 100 % | 100 % | 88 % | 66 % | 44 % | 26 % |
+| After | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % |
+
+- The target is now the larger of 60 ms and the largest call (on Android, at
+  least one burst) plus one chunk, up to 500 ms, for the rest of the stream. A
+  device with small calls, the S21 among them, is held exactly as before. A
+  raise is one `info` line naming the frames asked for and the new depth.
+- **No phone whose callbacks exceed the ring has been measured.** The fault is
+  shown by the deviceless test alone.
+- Not covered: several calls back to back that together exceed the ring. The S21
+  still drops 6 buffers as its stream starts.
+
+### What the health line says
+
+- **Device underruns** are counted there, as reports from the stream, not as the
+  device's own counter. They were one `error` line each, written from the audio
+  thread.
+- **Late callbacks** are judged against the buffer before, and where a burst is
+  known never under two bursts: the S21 hands one 26.7 ms period over in pieces,
+  on a mixer that ticks every 20 ms. Against *this* call's length the S21 read
+  about 27 late per report with no underrun; an HD/Fury race of 100 s now reads 1
+  (at startup), with 0 underruns, the same 3848-frame buffer and no raise.
+- A `debug` line at open (the log file has it, logcat does not) names the rate,
+  channels, format and the frames of one device buffer. Capacity, buffer size and
+  performance mode are not reachable through cpal's public API.
+
 ## Adding a game
 
 Landed 2026-12-15 (android-add-game lane). A phone with no game opens the first screen, and

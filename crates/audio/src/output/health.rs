@@ -3,17 +3,19 @@
 //!
 //! Every field here is bumped from the audio callback, where formatting a
 //! message would itself be a dropout, and read from the frame loop. The point
-//! is to tell three failures apart that all sound the same from a chair:
+//! is to tell failures apart that all sound the same from a chair:
 //!
-//! 1. **A dropped buffer** - the mixer lock was still held when the callback's
-//!    waiting budget ran out. See [ADR-0031](../../../../docs/architecture/adr/0031-wait-briefly-for-the-mixer-lock.md).
-//! 2. **A jump** - the callback rendered normally and the samples it produced
+//! 1. **A dropped buffer** - the render-ahead ring ran dry, so the callback
+//!    covered the rest with silence: the render thread was starved, or the
+//!    device asked for more than the ring held.
+//! 2. **A jump** - the callback ran normally and the samples it handed over
 //!    still step discontinuously from the previous buffer's last frame. That is
 //!    a click in *our own mix*, and it means a voice started or ended on a
 //!    non-zero sample rather than that anything was late.
 //! 3. **A late callback** - more wall-clock time passed between two calls than
-//!    the buffer between them was worth. That is the device path or the
+//!    the device had audio for. That is the device path or the
 //!    scheduler, not this crate, and it is the one nothing here can fix.
+//! 4. **A device underrun** - the stream itself says it ran out, where it says.
 //!
 //! `starved` and `clipped` come from [`Mixer`](crate::Mixer) and are reported
 //! alongside because a refused voice and a saturating mix are two more things
@@ -21,9 +23,9 @@
 //!
 //! # Which of them is worth a warning
 //!
-//! Only a **fault**: a dropped buffer, a late callback, a refused voice. Those
-//! are things this process or the device path did wrong, and every one of them
-//! is zero on a healthy run, so a non-zero count is news.
+//! Only a **fault**: a dropped buffer, a late callback, a device underrun, a
+//! refused voice. Those are things this process or the device path did wrong,
+//! and every one of them is zero on a healthy run, so a non-zero count is news.
 //!
 //! A jump count and a clip count are **readings of the content**, not faults,
 //! and both are non-zero on every healthy race: `JUMP` sits below the engine
@@ -90,12 +92,14 @@ pub struct Health {
     worst_jump_at: AtomicU64,
     late: AtomicU64,
     worst_late_us: AtomicU64,
+    underruns: AtomicU64,
 
     since_report: AtomicU32,
     said_buffers: AtomicU64,
     said_dropped: AtomicU64,
     said_jumps: AtomicU64,
     said_late: AtomicU64,
+    said_underruns: AtomicU64,
     said_starved: AtomicU64,
     said_clipped: AtomicU64,
 }
@@ -191,6 +195,19 @@ impl Health {
         self.worst_late_us.fetch_max(over_us, Relaxed);
     }
 
+    /// The device said it ran out of audio. Counts the reports the stream made,
+    /// which may be fewer than the device's own underruns.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn underrun(&self) {
+        self.underruns.fetch_add(1, Relaxed);
+    }
+
+    /// Underruns the stream has reported.
+    #[must_use]
+    pub fn underruns(&self) -> u64 {
+        self.underruns.load(Relaxed)
+    }
+
     /// Buffers the callback gave up on rather than render.
     #[must_use]
     pub fn dropped_buffers(&self) -> u64 {
@@ -203,7 +220,7 @@ impl Health {
         self.jumps.load(Relaxed)
     }
 
-    /// Callbacks that arrived later than the previous buffer's playing time.
+    /// Callbacks that came later than the device had audio for.
     #[must_use]
     pub fn late_callbacks(&self) -> u64 {
         self.late.load(Relaxed)
@@ -229,7 +246,7 @@ impl Health {
     /// mixer lock.
     ///
     /// The line is a `warn` only when a fault moved - a drop, a late callback,
-    /// a refused voice. A window that moved nothing but the content readings
+    /// a device underrun, a refused voice. A window that moved nothing but the content readings
     /// goes out at `trace`; see the module docs for why those two are not
     /// faults and what was measured to say so.
     pub(crate) fn report(&self, starved: u64, clipped: u64) {
@@ -237,16 +254,18 @@ impl Health {
         let dropped = self.dropped.load(Relaxed);
         let jumps = self.jumps.load(Relaxed);
         let late = self.late.load(Relaxed);
+        let underruns = self.underruns.load(Relaxed);
 
         let d_buffers = buffers - self.said_buffers.swap(buffers, Relaxed);
         let d_dropped = dropped - self.said_dropped.swap(dropped, Relaxed);
         let d_jumps = jumps - self.said_jumps.swap(jumps, Relaxed);
         let d_late = late - self.said_late.swap(late, Relaxed);
+        let d_underruns = underruns - self.said_underruns.swap(underruns, Relaxed);
         let d_starved = starved.saturating_sub(self.said_starved.swap(starved, Relaxed));
         let d_clipped = clipped.saturating_sub(self.said_clipped.swap(clipped, Relaxed));
 
         let worst_jump = self.worst_jump.swap(0, Relaxed) as f32 / 1000.0;
-        let fault = d_dropped > 0 || d_late > 0 || d_starved > 0;
+        let fault = d_dropped > 0 || d_late > 0 || d_underruns > 0 || d_starved > 0;
         // Reported on the worst step alone as well as on the counters, because
         // a mix that is stepping by a fifth of full scale is audible and counts
         // as none of the five.
@@ -271,7 +290,8 @@ impl Health {
         };
         let line = format!(
             "audio: {d_dropped} dropped, {d_late} late callback(s) \
-             (worst {worst_late:.1} ms over), {d_starved} voice(s) refused; \
+             (worst {worst_late:.1} ms over), {d_underruns} device underrun(s), \
+             {d_starved} voice(s) refused; \
              {d_jumps} step(s) over {JUMP} in the mix (worst {worst_jump:.3} \
              at frame {jump_at}), {d_clipped} sample(s) clipped ({clipped_share:.3} %) \
              - of {buffers} buffer(s) of {buffer_frames} frame(s) so far"
