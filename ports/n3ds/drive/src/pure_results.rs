@@ -78,6 +78,19 @@ impl Source {
     }
 }
 
+impl Loaded {
+    /// The panel every page stands on, and its edges.
+    #[must_use]
+    pub fn box_area(&self) -> &oag_ui_screens::endrace::Layout {
+        &self.screens.box_area
+    }
+
+    #[must_use]
+    pub fn layout(&self, page: pure::Page) -> &oag_ui_screens::endrace::Layout {
+        self.screens.layout(page)
+    }
+}
+
 /// The pages of one finished race, dropped with it.
 pub struct Pages {
     loaded: Rc<Loaded>,

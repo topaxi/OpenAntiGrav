@@ -1612,7 +1612,7 @@ fn run(
                 link.save();
                 println!("\x1b[2J");
                 if let Some(Loaded { session, .. }) = &race {
-                    lower.load(session, &offer);
+                    lower.load(session, &offer, (disc.as_ref(), pages.as_deref()));
                 }
                 (last, owed, passed) = (now(), 0.0, tick_seconds);
             }
@@ -1639,7 +1639,7 @@ fn run(
                 link.line(&line);
             }
             println!("\x1b[2J");
-            lower.load(session, &offer);
+            lower.load(session, &offer, (disc.as_ref(), pages.as_deref()));
             (last, owed, passed) = (now(), 0.0, tick_seconds);
         }
         if fresh && let Some(Loaded { session, world }) = &mut race {
@@ -1993,7 +1993,8 @@ fn run(
             }
             report::keep_ends(&mut report, &mut left_out);
         }
-        let mapped = menu.is_none() && lower.map(session, &offer);
+        let look = (disc.as_ref(), pages.as_deref());
+        let mapped = menu.is_none() && lower.map(session, &offer, look);
         if frames % 12 == 3 && menu.is_none() && !mapped {
             let state = format!(
                 "slider {slider:.2} eyes {} v {VERSION}",
@@ -2073,7 +2074,7 @@ fn run(
         }
         fly_itself(session);
         println!("\x1b[2J");
-        lower.load(session, &offer);
+        lower.load(session, &offer, (disc.as_ref(), pages.as_deref()));
         (last, owed) = (now(), 0.0);
     }
     let in_pass = pass.is_some();
