@@ -17,6 +17,7 @@
 
 mod in_parallel;
 mod pack_reference_ground_truth;
+mod paint_pins_ground_truth;
 mod pad_class_census_ground_truth;
 mod pair_law_sweep;
 mod particle_sheet_ground_truth;
