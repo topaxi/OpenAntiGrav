@@ -365,6 +365,14 @@ impl RaceSim {
             };
             let heard = |channel, value| self.extensions.last_fired(channel, value) == Some(tick);
             let (run, starts) = (&mut runs[on.index], heard(on.channel, on.value));
+            // Whoever waited at it is not stuck once it moves.
+            let mut stuck_no_more = |way| {
+                for (slot, stalled) in self.stalled_ticks.iter_mut().enumerate() {
+                    if held.order(slot) == Some(Order { run: on.index, way }) {
+                        *stalled = 0;
+                    }
+                }
+            };
             if let Some(back) = &backs[on.index] {
                 let way = if starts {
                     Some(Way::On)
@@ -378,12 +386,7 @@ impl RaceSim {
                 };
                 if let Some(way) = way {
                     run.turn(way, tick + 1, mover.clock.ticks());
-                    // Whoever waited at it is not stuck once it moves.
-                    for (slot, stalled) in self.stalled_ticks.iter_mut().enumerate() {
-                        if held.order(slot) == Some(Order { run: on.index, way }) {
-                            *stalled = 0;
-                        }
-                    }
+                    stuck_no_more(way);
                 }
                 continue;
             }
@@ -391,6 +394,7 @@ impl RaceSim {
                 .is_none_or(|start| on.again && tick + 1 >= start + mover.clock.ticks());
             if starts && free {
                 *run = Run::started(tick + 1);
+                stuck_no_more(Way::On);
             }
         }
     }
