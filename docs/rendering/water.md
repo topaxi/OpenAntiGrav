@@ -1939,26 +1939,28 @@ water can show in it (`mesh::vex_water::in_view`):
 
 There is no distance or occlusion test. Each view decides for itself: split screen seats, both
 eyes of a 3D race (each eye records its own mirror before its own scene), a mod's portal view and
-a track file's big screen. A skipped view leaves the last picture in the target, which nothing in
-that view samples.
+a track file's big screen. A skipped view neither draws nor clears the target: it keeps its last picture,
+which nothing in that view samples.
 
 **HD's two targets are unchanged**: the sea's mirror and Vineta K's glass are drawn every view
 (`Mirror::surface` is `None` for the first, and the second has no mirror). Lineage: HD, 2048 and
 Omega, **checked, differs**: the test is on `enhanced` water's `ENHANCED_KIND` entries, which
 their `.rcsmodel` circuits do not carry.
 
-**How often it skips** (autopilot single race, seed 1, 1280x720, the whole race): the share of all
-frames in which the pass, which used to draw the circuit, is now not drawn.
+**How often it skips** (autopilot single race, seed 1, 1280x720, the whole race, share of
+frames). Below the water plane the pass only ever cleared the target, so the two columns differ
+where a camera goes under it: the first is the frames in which the circuit is no longer drawn a
+second time, the second the frames with no pass at all.
 
-| Circuit | Skipped |
-| --- | ---: |
-| Pulse `16_Track` | 83 % |
-| Reservoir (track file) | 69 % |
-| Pure Blue Ridge | 58 % |
-| Pulse Fort Gale (`14_Track`) | 52 % |
-| Pure Vineta K | 19 % (plus 52 % below the water, which already drew only a clear) |
-| Pulse `06_Track` | 15 % |
-| Pulse Moa Therma | 0 % |
+| Circuit | Circuit no longer drawn | No pass at all |
+| --- | ---: | ---: |
+| Pulse `16_Track` | 81 % | 83 % |
+| Reservoir (track file; share of view renders, 11562 in 10087 frames) | 69 % | 69 % |
+| Pure Blue Ridge | 58 % | 84 % |
+| Pulse Fort Gale (`14_Track`) | 52 % | 52 % |
+| Pure Vineta K | 19 % | 19 % |
+| Pulse `06_Track` | 15 % | 15 % |
+| Pulse Moa Therma | 0 % | 0 % |
 
 The pass's GPU time (mean per frame, release, RX 7800 XT, load average above 8 throughout, so
 read the counts before the times): Fort Gale 145 to 67 us (7601 to 3634 passes in 7601 frames),
