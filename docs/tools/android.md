@@ -344,6 +344,41 @@ What a first launch does, as opposed to a desktop run (2026-10-07):
   wants a foreground layer drawn into the 66% safe zone and a background colour,
   and the legacy icon is what Android 8+ shows in a plain mask.
 
+## Sound on a phone
+
+Measured on a Galaxy S21 (Exynos 2100, Android 15), 2026-12-29, dev `dist` APK,
+media volume 0, with a temporary untracked log line inside cpal 0.18.2's AAudio
+output callback. Confidence 90 for the S21, nothing here speaks for other phones.
+
+| What the stream got | Value |
+| --- | --- |
+| Rate, channels, format | 48000 Hz, 2, `f32` |
+| Performance mode, sharing | None (cpal's `realtime` feature is off), Shared |
+| Burst | 1282 frames |
+| Buffer and capacity | 3848 frames both, 80 ms, 3 bursts |
+| Frames per callback | varies, 2 to 1282; gaps of 0 to 36 ms |
+
+- **Healthy runs underrun nowhere**: 0 device underruns in 15 s of Pulse's front
+  end and 90 s of an HD/Fury race (about 9 frames a second at 2320x1080).
+- **Underruns recover.** A stall of 200 ms, then 90 ms every half second for
+  30 s, inside the callback: 55 underruns, the last within half a second of the
+  last stall, none afterwards. The buffer read 3846 after the first and stayed.
+- **cpal's buffer tuner is stuck, to no effect here.** ndk 0.9.0 returns `Err` on
+  a successful `set_buffer_size_in_frames` ([rust-mobile/ndk#520](https://github.com/rust-mobile/ndk/issues/520),
+  fixed upstream, unreleased), so cpal never counts up
+  ([RustAudio/cpal#1414](https://github.com/RustAudio/cpal/issues/1414), fix open as
+  [#1415](https://github.com/RustAudio/cpal/pull/1415)) and every underrun asks for
+  `(aaudio.mixer_bursts, default 2, + 1)` bursts. On the S21 that is 3846 of a
+  3848 capacity. A device whose capacity is many bursts would be shrunk to three;
+  none has been seen.
+- **The health line's `late callback(s)` count is not a fault signal here.** It
+  read about 27 per report with no underrun at all. `output/device.rs` compares
+  the time since the previous callback with *this* callback's length, which
+  assumes one size for every callback.
+- **The render-ahead ring (60 ms) is shorter than this device buffer (80 ms).**
+  It dropped 6 buffers at startup and none later on a healthy run; under the
+  injected stalls it dropped about one per report.
+
 ## Adding a game
 
 Landed 2026-12-15 (android-add-game lane). A phone with no game opens the first screen, and
