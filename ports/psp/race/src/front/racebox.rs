@@ -170,7 +170,7 @@ impl Front {
             layout: &self.layout,
             strings: &self.strings,
             records: &self.records,
-            teams: &self.offer.teams,
+            teams: &self.shown.teams,
             mode,
             selected: &self.pick.team,
         })?;

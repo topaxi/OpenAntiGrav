@@ -589,18 +589,6 @@ fn lay_notice(
     }
 }
 
-/// SCREEN SIZE for the page up; the boot notice is left alone by it, as on the desktop.
-fn page_scale(
-    warning: Option<&BootWarning>,
-    options: &Options,
-    title: &'static oag_title::Title,
-) -> f32 {
-    match warning {
-        Some(_) => 1.0,
-        None => options.screen_scale(title),
-    }
-}
-
 /// The menu's presses: A takes and B goes back, where in a race B thrusts. X and Y are the
 /// top and left buttons, the original's Triangle and Square. `triangle_leaves` exchanges B and
 /// X, for MENU BACK.
@@ -1030,6 +1018,7 @@ fn run(
                     let host = campaign::Host {
                         shell,
                         offer: &offer,
+                        locks: &locks,
                         pick: shown_menu.pick(),
                         keeper: &keeper,
                         hulls_of: &hulls_of,
@@ -1342,9 +1331,6 @@ fn run(
             if asked.changed {
                 audio.set_mix(&options.audio);
                 if let Some(Loaded { session, .. }) = &mut race {
-                    session
-                        .field
-                        .set_screen_size(options.graphics.hud_safe_area);
                     session.field.follow_display(&options.display);
                 }
                 let mix = &options.audio;
@@ -1746,7 +1732,6 @@ fn run(
                 pages.lay(
                     shell,
                     list,
-                    page_scale(warning.as_ref(), &options, offer.title()),
                     shell.rules,
                 );
             }
@@ -1906,7 +1891,6 @@ fn run(
             pages.lay(
                 shell,
                 list,
-                page_scale(warning.as_ref(), &options, offer.title()),
                 if results_listed {
                     HudStretch::default()
                 } else {

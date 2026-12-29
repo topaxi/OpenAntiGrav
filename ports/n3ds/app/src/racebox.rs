@@ -98,6 +98,7 @@ fn open_team(host: &Host<'_>, front: &Front) -> Result<(TeamSelect, Vec<String>)
     let shell = host.shell;
     let records = host.keeper.store();
     let pick = front.pick();
+    let open = host.locks.offer(host.offer, &records, &pick.class);
     let hulls_of = |team: &str| front.hulls(team);
     let mode = choice(pick, host.offer).mode;
     TeamSelect::open(&Opening {
@@ -109,7 +110,7 @@ fn open_team(host: &Host<'_>, front: &Front) -> Result<(TeamSelect, Vec<String>)
         layout: &shell.layout,
         strings: &shell.strings,
         records: &records,
-        teams: &host.offer.teams,
+        teams: &open.teams,
         mode,
         selected: &pick.team,
     })

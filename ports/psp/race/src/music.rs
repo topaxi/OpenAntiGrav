@@ -5,9 +5,11 @@
 //! They allocate and free nothing, because the port's allocator serves one thread: their
 //! buffers are fixed, and the song is a byte range of the image that the main thread looked up.
 //! Reads are asynchronous, so a slow card does not stall decoding while the buffer holds data.
+//! The flight's voice-over is one more song, played once ahead of a race's.
 
 use alloc::format;
-use alloc::string::String;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicUsize, Ordering};
 
@@ -47,6 +49,10 @@ const RETRY_US: u32 = 100_000;
 const RETRIES: u32 = 50;
 /// [`PLAYING`] while the menu's song plays.
 const MENU_SONG: usize = usize::MAX;
+/// [`PLAYING`] while the flight's voice-over is the stream's.
+const VOICE_SONG: usize = usize::MAX - 1;
+/// The highest `PI_Track` id a voice-over is looked for under.
+const CIRCUITS: u32 = 64;
 
 #[repr(C, align(64))]
 struct Aligned<T>(T);
@@ -65,6 +71,8 @@ static mut PATH: [u8; 256] = [0; 256];
 static mut MENU: (u64, u32) = (0, 0);
 static mut TRACKS: [(u64, u32); MOST_TRACKS] = [(0, 0); MOST_TRACKS];
 static mut COUNT: usize = 0;
+/// Each voice-over the disc holds, by its entry, and its range. The main thread's alone.
+static mut VOICES: Vec<(String, (u64, u32))> = Vec::new();
 /// The range the decoder thread plays, its own once it runs.
 static mut SONG: (u64, u32) = (0, 0);
 /// The sample the song starts at.
@@ -152,6 +160,17 @@ pub(crate) fn open(source: &str) -> Result<String, String> {
         tracks[count] = (offset, u32::try_from(len).map_err(|e| format!("{e}"))?);
         count += 1;
     }
+    let mut voices = Vec::new();
+    if let Some(rule) = disc.title.pre_race {
+        for id in 1..=CIRCUITS {
+            let Some(entry) = rule.voice_over_entry(&id.to_string()) else {
+                break;
+            };
+            if let Ok(range) = range(&disc.archives, &entry) {
+                voices.push((entry, range));
+            }
+        }
+    }
     drop(disc);
     for module in [sys::Module::AvCodec, sys::Module::AvAtrac3Plus] {
         // SAFETY: loads a module of the firmware; one already loaded refuses, which is fine.
@@ -172,6 +191,7 @@ pub(crate) fn open(source: &str) -> Result<String, String> {
         MENU = menu;
         TRACKS = tracks;
         COUNT = count;
+        VOICES = voices;
     }
     CLOSE.store(crate::has_word("closefd"), Ordering::Relaxed);
     // `badfile`: the music's file cannot be opened, the game's still can.
@@ -190,6 +210,17 @@ fn range(archives: &oag_assets::Archives, name: &str) -> Result<(u64, u32), Stri
         .stored_in_image(name)
         .ok_or_else(|| format!("{name} is not stored as it is"))?;
     Ok((offset, u32::try_from(len).map_err(|e| format!("{e}"))?))
+}
+
+/// The range in the image of the voice-over `entry`, `None` where the disc lacks it or no
+/// music is open.
+pub(crate) fn voice(entry: &str) -> Option<(u64, u32)> {
+    // SAFETY: the main thread writes it in `open`, and alone reads it.
+    let voices = unsafe { &*&raw const VOICES };
+    voices
+        .iter()
+        .find(|(each, _)| each == entry)
+        .map(|&(_, range)| range)
 }
 
 fn set_volume(percent: u32) {
@@ -230,14 +261,38 @@ pub(crate) struct Race {
     pub waits_for_go: bool,
     pub percent: u32,
     pub order: MusicOrder,
+    /// The voice-over, while the flight that speaks it is still to be flown.
+    pub voice: Option<Voice>,
+}
+
+/// The flight's voice-over: its range in the image ([`voice`]) and whether it is to be heard
+/// now.
+#[derive(Clone, Copy)]
+pub(crate) struct Voice {
+    pub range: (u64, u32),
+    pub wanted: bool,
 }
 
 /// Keeps the race's music as `race` says. Called once a picture. The song is started ahead of
 /// its release, so that the ring is full when it is first heard; a restarted race's countdown
-/// holds it again.
+/// holds it again. The voice-over is started ahead of its cue in the same way, and only a
+/// pause holds it then: the release is the song's rule.
 pub(crate) fn follow(race: Race) {
     set_volume(race.percent);
     RANDOM.store(race.order == MusicOrder::Random, Ordering::Relaxed);
+    if let Some(voice) = race.voice {
+        let held = race.paused || !voice.wanted;
+        if PLAYING.load(Ordering::Relaxed) != VOICE_SONG {
+            halt();
+            PAUSED.store(held, Ordering::Relaxed);
+            start_song(VOICE_SONG, voice.range, 0);
+        }
+        PAUSED.store(held, Ordering::Relaxed);
+        return;
+    }
+    if PLAYING.load(Ordering::Relaxed) == VOICE_SONG {
+        halt();
+    }
     let released = !race.waits_for_go || race.tick >= oag_raceplay::countdown::GO_TICK;
     let held = race.paused || !released;
     // SAFETY: no thread writes `COUNT` or `TRACKS`.
@@ -258,8 +313,11 @@ pub(crate) fn follow(race: Race) {
 /// Silences a race's song with its place kept, ahead of a load.
 pub(crate) fn hold() {
     revive();
-    if PLAYING.load(Ordering::Relaxed) != MENU_SONG {
-        PAUSED.store(true, Ordering::Relaxed);
+    match PLAYING.load(Ordering::Relaxed) {
+        MENU_SONG => {}
+        // The next race speaks its own from the beginning.
+        VOICE_SONG => halt(),
+        _ => PAUSED.store(true, Ordering::Relaxed),
     }
 }
 
@@ -371,7 +429,7 @@ fn halt() {
         }
     }
     let song = PLAYING.swap(MENU_SONG, Ordering::Relaxed);
-    if song != MENU_SONG {
+    if song != MENU_SONG && song != VOICE_SONG {
         LAST.store(song, Ordering::Relaxed);
         LAST_AT.store(POSITION.load(Ordering::Relaxed), Ordering::Relaxed);
     }
@@ -726,8 +784,13 @@ fn start() -> Option<Stream> {
 /// where a race's song ran out and the next is due.
 fn fill(stream: &mut Stream) -> bool {
     let (mut have, mut dry) = (0, 0);
+    let voice = PLAYING.load(Ordering::Relaxed) == VOICE_SONG;
     while !STOP.load(Ordering::Acquire) {
         if stream.ended {
+            // The voice-over is said once; its thread is done.
+            if voice {
+                return false;
+            }
             advance();
             return true;
         }
@@ -761,11 +824,26 @@ fn fill(stream: &mut Stream) -> bool {
             }
         }
         if have < BLOCK {
-            if stream.ended {
+            if !stream.ended {
+                return false;
+            }
+            if !voice {
                 advance();
                 return true;
             }
-            return false;
+            // The voice-over's last samples, filled out with silence.
+            if have == 0 {
+                return false;
+            }
+            // SAFETY: `HELD` is this thread's and longer than a block.
+            unsafe {
+                core::ptr::write_bytes(
+                    (&raw mut HELD).cast::<i16>().add(have * 2),
+                    0,
+                    (BLOCK - have) * 2,
+                );
+            }
+            have = BLOCK;
         }
         // SAFETY: the block is the writer's until `FILLED` moves past it, and `HELD` is this
         // thread's own.
@@ -819,7 +897,10 @@ unsafe extern "C" fn output_thread(_: usize, _: *mut c_void) -> i32 {
             FIGURES.underruns.fetch_add(1, Ordering::Relaxed);
         }
         // Until the ring has filled once it holds what has been decoded so far.
-        if FIGURES.blocks.fetch_add(1, Ordering::Relaxed) as usize >= RING {
+        // A voice-over runs the ring empty at its end, which is no starving.
+        if FIGURES.blocks.fetch_add(1, Ordering::Relaxed) as usize >= RING
+            && PLAYING.load(Ordering::Relaxed) != VOICE_SONG
+        {
             let low = FIGURES.fewest.fetch_min(held as u32, Ordering::Relaxed);
             if (held as u32) < low {
                 FIGURES

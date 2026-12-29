@@ -1357,9 +1357,6 @@ fn race(
         if let Some(display) = &press.display {
             session.field.follow_display(display);
         }
-        if let Some(graphics) = &press.graphics {
-            session.field.set_screen_size(graphics.hud_safe_area);
-        }
         if let Some(options) = &press.closed {
             session.field.take_live_choices(options);
         }
@@ -1380,6 +1377,10 @@ fn race(
                 .is_some_and(oag_title::Music::song_waits_for_go),
             percent: mix.music_volume,
             order: mix.music_order.parse().unwrap_or_default(),
+            voice: session.field.flight_voice().and_then(|voice| {
+                let wanted = voice.wanted;
+                music::voice(voice.entry).map(|range| music::Voice { range, wanted })
+            }),
         });
         stopped |= press.stopped;
         confirmed |= press.confirmed;

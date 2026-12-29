@@ -1216,7 +1216,7 @@ impl Front {
         self.paint_results(&list);
     }
 
-    /// The boot notice, which SCREEN SIZE leaves alone as on the desktop.
+    /// The boot notice.
     #[inline(never)]
     fn draw_warning(&mut self) {
         let Some(warning) = &self.warning else {
@@ -1224,23 +1224,21 @@ impl Front {
         };
         let list = warning.list(&self.strings, self.skin.space().size, self.offer.title());
         let (icon, ticks) = (warning.icon(), warning.ticks());
-        self.paint_scaled(&list, 1.0, self.rules);
+        self.paint(&list);
         saver::paint_boot_icon(icon, ticks);
     }
 
     /// A page of the menu, drawn by the title's own text rules.
     fn paint(&mut self, list: &[Draw]) {
-        let scale = self.settings.options.screen_scale(self.offer.title());
-        self.paint_scaled(list, scale, self.rules);
+        self.paint_with(list, self.rules);
     }
 
     /// A results page, which takes no pen rule, as in the desktop's window.
     fn paint_results(&mut self, list: &[Draw]) {
-        let scale = self.settings.options.screen_scale(self.offer.title());
-        self.paint_scaled(list, scale, HudStretch::default());
+        self.paint_with(list, HudStretch::default());
     }
 
-    fn paint_scaled(&mut self, list: &[Draw], scale: f32, rules: HudStretch) {
+    fn paint_with(&mut self, list: &[Draw], rules: HudStretch) {
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
@@ -1255,7 +1253,6 @@ impl Front {
         let mut list = list.to_vec();
         list.extend(saver::question(&self.skin));
         self.footer = saving::footer_of(&list);
-        let list = oag_hud::safe_area::inset_list(&list, scale, space);
         let list = crate::film::paint(&list);
         let faces = Faces {
             atlas: rows,

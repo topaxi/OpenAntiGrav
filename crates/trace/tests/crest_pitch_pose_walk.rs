@@ -298,8 +298,14 @@ fn the_crest_stepped_once_per_row() {
             }
         }
         let evaluated = step(&mut state, &controls, &handling, &env, &world, frame.dt);
-        let caged =
-            oag_gameplay::cage::pass(cage.as_ref(), &mut state, &handling, &evaluated.wall, false);
+        let caged = oag_gameplay::cage::pass(
+            cage.as_ref(),
+            None,
+            &mut state,
+            &handling,
+            &evaluated.wall,
+            false,
+        );
         if std::env::var_os("OAG_CREST_PROBES").is_some() {
             let rise = (state.body.position - next.position).dot(next.up);
             println!(
@@ -431,7 +437,14 @@ fn the_crest_rolled_forward_with_one_component_restored() {
                 ..ShipControls::default()
             };
             let evaluated = step(&mut state, &controls, &handling, &env, &world, frame.dt);
-            oag_gameplay::cage::pass(cage.as_ref(), &mut state, &handling, &evaluated.wall, false);
+            oag_gameplay::cage::pass(
+                cage.as_ref(),
+                None,
+                &mut state,
+                &handling,
+                &evaluated.wall,
+                false,
+            );
             let next = &trace.frames[i + 1];
             let nose = (state.body.forward() - next.forward).dot(next.up) * 1000.0;
             let rise = (state.body.position - next.position).dot(next.up) * 1000.0;

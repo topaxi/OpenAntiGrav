@@ -203,25 +203,6 @@ fn the_camera_view_row_steps_through_the_desktops_three_views() {
 }
 
 #[test]
-fn the_screen_size_row_is_taken_and_scales_the_hud_and_the_pages() {
-    let offer = Offer::parse(CHOICES).expect("choices");
-    let mut front =
-        Front::new(&offer, &offer.first(), &StringTable::default(), 16.0).expect("the menu");
-    press(&mut front, Button::Down);
-    // RACE CAMPAIGN, RACEBOX, OPTIONS; DISPLAY is its first row and holds SCREEN SIZE alone.
-    press(&mut front, Button::Down);
-    press(&mut front, Button::Cross);
-    press(&mut front, Button::Cross);
-    assert_eq!(front.menu_mut().page().id, "display");
-    press(&mut front, Button::Left);
-    press(&mut front, Button::Circle);
-    let changed = front.take_options().expect("the page was left");
-    let percent = changed.graphics.hud_safe_area.expect("a picked percent");
-    assert!(percent < 100, "{percent}");
-    assert!((changed.screen_scale(oag_pulse::TITLE) - f32::from(percent) / 100.0).abs() < 1e-4);
-}
-
-#[test]
 fn a_menu_reads_the_triangle_and_the_circle_as_each_other_under_menu_back() {
     use n3ds_drive::replay::Pad;
     let held = |raw: Button, triangle_leaves: bool| {

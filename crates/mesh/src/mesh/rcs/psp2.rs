@@ -378,6 +378,7 @@ fn build_scanned(
 ) -> Result<(Model, Report)> {
     let mut decoded = psp2::parse(model_blob)
         .map_err(|e| anyhow::anyhow!("{label}: the .rcsmodel beside it: {e}"))?;
+    hide_pads.strip(&mut decoded);
     let plan = planner(&decoded.scene);
     let ps4 = psp2::is_ps4(model_blob);
 

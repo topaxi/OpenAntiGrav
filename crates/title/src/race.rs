@@ -454,6 +454,11 @@ pub struct RaceDefaults {
     /// This title's Detonator mode, or `None` where the title offers none: the menu
     /// lists `oag_race::Mode::Detonator` only where this is `Some`. See [`Detonator`].
     pub detonator: Option<&'static Detonator>,
+    /// The circuit whose own speed and weapon pads a custom track file borrows where this
+    /// title keeps pad geometry outside the `.vex` (`docs/formats/track-file.md`, "Pads per
+    /// race mode"). `None` borrows from [`Self::track`]. It has to class its weapon pads
+    /// (`offensive`, `defensive` in the node names) on a title that colours pads by class.
+    pub pad_donor: Option<&'static str>,
     /// This title's Zone Battle, or `None` where the title offers none: the menu lists
     /// `oag_race::Mode::ZoneBattle` only where this is `Some`.
     pub zone_battle: Option<&'static crate::zone_battle::ZoneBattle>,

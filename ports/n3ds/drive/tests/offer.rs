@@ -361,32 +361,6 @@ fn a_reworded_front_end_is_the_one_loaded_again() {
 }
 
 #[test]
-#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
-fn the_screen_size_percent_draws_the_hud_in_toward_the_middle() {
-    let (image, offer) = offer_of("pulse-psp-eu.chd");
-    let mut field = races(&image, &offer);
-    let furthest = |field: &Field| {
-        let frame = field.hud_frame().expect("a HUD");
-        let [wide, high] = field.hud.space.size.into();
-        frame
-            .sprites
-            .iter()
-            .map(|sprite| match sprite {
-                oag_ui::frontend::Draw::Sprite { rect, .. } => {
-                    (rect[0] + rect[2] / 2.0 - wide / 2.0).abs()
-                        + (rect[1] + rect[3] / 2.0 - high / 2.0).abs()
-                }
-                _ => 0.0,
-            })
-            .fold(0.0, f32::max)
-    };
-    let full = furthest(&field);
-    field.set_screen_size(Some(80));
-    let inset = furthest(&field);
-    assert!((inset - full * 0.8).abs() < 0.5, "{full} {inset}");
-}
-
-#[test]
 #[ignore = "needs a Wipeout Pure disc image in data/images/"]
 fn hud_style_off_leaves_the_pure_race_without_its_hud() {
     let (image, offer) = offer_of("pure-psp-eu.chd");
@@ -454,22 +428,19 @@ fn the_camera_rows_reach_the_race_and_a_pad_opens_the_view() {
 /// Red if the shared options call drops the simulation's rows, the HUD's or the camera's.
 #[test]
 #[ignore = "needs a Wipeout Pulse disc image in data/images/"]
-fn the_options_reach_the_race_the_hud_and_the_camera() {
+fn the_options_reach_the_race_and_the_camera() {
     use oag_raceplay::front::options::Options;
     let (image, offer) = offer_of("pulse-psp-eu.chd");
     let mut field = Field::load(&image, &choice(&offer.first(), &offer)).expect("the race");
-    let plain = field.hud_frame().expect("a HUD");
     let mut options = Options::default();
     options.controls.scheme = "novice".to_string();
     options.graphics.fov = "125".parse().expect("a percent");
-    options.graphics.hud_safe_area = Some(80);
     field.apply_options(&options);
     assert_eq!(
         field.race.core.sim.control_scheme(),
         oag_gameplay::ControlScheme::Novice
     );
     assert_eq!(field.fov, options.graphics.fov);
-    assert_ne!(field.hud_frame().expect("a HUD"), plain);
 }
 
 #[test]
