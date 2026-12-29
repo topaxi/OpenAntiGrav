@@ -283,6 +283,8 @@ OAG_HUD_TRACK_N = { text = "Titel {}", human = false }
 OAG_DISPLAY_PAUSE_ON_FOCUS_LOSS = { text = "PAUSE BEI FOKUSVERLUST", human = false }
 OAG_DISPLAY_FRAME_LIMIT = { text = "BILDRATENLIMIT", human = false }
 OAG_DISPLAY_SCREEN_SIZE = { text = "BILDGRÖSSE", human = false }
+OAG_DISPLAY_HUD_WIDTH = { text = "HUD-BREITE", human = false }
+OAG_DISPLAY_HUD_HEIGHT = { text = "HUD-HÖHE", human = false }
 OAG_DISPLAY_STEREO_MODE = { text = "3D-MODUS", human = false }
 OAG_DISPLAY_STEREO_POWER = { text = "3D-TIEFE", human = false }
 OAG_DISPLAY_STEREO_OUTPUT = { text = "3D-AUSGABE", human = false }

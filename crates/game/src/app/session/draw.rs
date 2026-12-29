@@ -647,8 +647,9 @@ impl Session {
                         self.settings.display.dynamic_hud,
                         stage.race.camera_view() == oag_display::display::CameraView::Internal,
                     );
-                    // And the SCREEN SIZE row.
+                    // And the SCREEN SIZE, HUD WIDTH and HUD HEIGHT rows.
                     hud.set_safe_area(self.settings.graphics.hud_safe_area);
+                    hud.set_span(self.settings.graphics.hud_span);
                 }
                 // The glass and sea target at the profile's fraction, which a photo's frame
                 // draws at the original's size (`RenderProfile::for_a_photo`).

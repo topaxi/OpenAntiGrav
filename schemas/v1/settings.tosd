@@ -156,6 +156,15 @@ optional = true
 type = "integer"
 optional = true
 
+# HUD WIDTH and HUD HEIGHT, absent while the row is untouched.
+[types.graphics.hud_width]
+type = "integer"
+optional = true
+
+[types.graphics.hud_height]
+type = "integer"
+optional = true
+
 [types.graphics.texture_compression]
 type = "string"
 optional = true

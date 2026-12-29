@@ -301,6 +301,16 @@ pub struct Piece {
 }
 
 impl Piece {
+    /// The point of `view` this piece is pinned to, from the view's middle.
+    #[must_use]
+    pub fn pinned(&self, view: [f32; 4]) -> [f32; 2] {
+        let [fx, fy] = self.group.anchor.fraction();
+        [
+            view[2] * (fx + self.group.offset[0] - 0.5),
+            view[3] * (fy + self.group.offset[1] - 0.5),
+        ]
+    }
+
     /// Where this piece goes in `view`, a view's rectangle in the layout's grid
     /// (`[x, y, width, height]`), for a HUD whose whole screen is `screen` big.
     #[must_use]

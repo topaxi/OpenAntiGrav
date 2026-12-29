@@ -306,6 +306,8 @@ OAG_DISPLAY_FULLSCREEN_RESOLUTION = { text = "RÉSOLUTION PLEIN ÉCRAN", human =
 OAG_DISPLAY_CANVAS_SIZE = { text = "TAILLE DU CANVAS", human = false }
 OAG_DISPLAY_ASPECT_RATIO = { text = "FORMAT D'IMAGE", human = false }
 OAG_DISPLAY_SCREEN_SIZE = { text = "TAILLE DE L'ÉCRAN", human = false }
+OAG_DISPLAY_HUD_WIDTH = { text = "LARGEUR DU HUD", human = false }
+OAG_DISPLAY_HUD_HEIGHT = { text = "HAUTEUR DU HUD", human = false }
 OAG_DISPLAY_STEREO_MODE = { text = "MODE 3D", human = false }
 OAG_DISPLAY_STEREO_POWER = { text = "PROFONDEUR 3D", human = false }
 OAG_DISPLAY_STEREO_OUTPUT = { text = "SORTIE 3D", human = false }

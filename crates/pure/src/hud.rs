@@ -324,6 +324,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
         right: &["AssistIndicatorRight", "AssistIndicatorRightBig"],
         fragment: Some("Data\\XML\\HUD_assist_indicator.xml"),
     }),
+    span: oag_title::hud::span::SpanLimits::PLAIN,
 };
 
 /// Which `<Mode3D><Model>` widget draws each weapon's own icon, indexed in

@@ -16,6 +16,10 @@ fn verdict(text: &str) -> Result<(), Vec<String>> {
 fn populated() -> Settings {
     let mut s = settings::fresh();
     s.graphics.hud_safe_area = Some(90);
+    s.graphics.hud_span = oag_hud::anchor::Span {
+        hud_width: Some(70),
+        hud_height: Some(62),
+    };
     s.source.image = Some("/games/pulse.chd".into());
     s.source.dlc = vec!["/games/dlc".into()];
     s.log.file = Some("/tmp/oag.log".into());
@@ -63,6 +67,8 @@ fn a_settings_file_with_every_section_populated_validates() {
         "[[audio.music_folders]]",
         "[[audio.spatial_devices]]",
         "hud_safe_area",
+        "hud_width",
+        "hud_height",
         "language",
     ] {
         assert!(text.contains(table), "{table} missing from:\n{text}");
