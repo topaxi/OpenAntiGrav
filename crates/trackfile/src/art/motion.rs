@@ -28,6 +28,8 @@ pub struct Animation {
     /// `oag_on_value`: with `on`, start only on an event carrying exactly this value.
     /// `None` starts on any value. Meaningless without `on`.
     pub on_value: Option<f32>,
+    /// `oag_off`: what plays it backwards; only for an animation that moves collision.
+    pub back: Option<Back>,
     /// Whether it moves colliders too ([`crate::moving::Mover`], by its name), so that the race
     /// and not the picture says where it is.
     pub moves_collision: bool,
@@ -67,6 +69,36 @@ impl Repeat {
         [Self::Loop, Self::Clamp]
             .into_iter()
             .find(|r| r.tag() == tag)
+    }
+}
+
+/// What sends an animation that a channel starts back the way it came, from wherever it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Back {
+    /// `oag_off`: the channel.
+    pub on: String,
+    /// `oag_off_value`: only an event carrying exactly this value.
+    pub value: Option<f32>,
+    /// `oag_gives_way`: how many seconds a craft waits at the gate, shut for good, before it opens
+    /// by itself; 0 for never. [`Self::GIVES_WAY`] where the file does not say.
+    pub gives_way: f32,
+}
+
+impl Back {
+    /// The seconds of a file that says none. **Chosen**: five less than an opponent waits at a gate
+    /// nobody opens before the race puts it back.
+    pub const GIVES_WAY: f32 = 15.0;
+    /// The fewest and the most seconds a file may say, apart from 0. **Chosen.**
+    pub const GIVES_WAY_RANGE: [f32; 2] = [1.0, 600.0];
+
+    /// Whether an event that starts the animation, on `channel` with `value`, sends it back too.
+    #[must_use]
+    pub fn hears(&self, channel: &str, value: Option<f32>) -> bool {
+        self.on == channel
+            && match (self.value, value) {
+                (Some(own), Some(other)) => own == other,
+                _ => true,
+            }
     }
 }
 

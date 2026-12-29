@@ -87,6 +87,8 @@ mod extension_replay;
 mod extension_rng;
 mod foliage_gate;
 mod gift_cannon;
+#[cfg(feature = "moving-parts")]
+mod gives_way;
 mod grid_flaps;
 mod hand_back;
 mod look_back;

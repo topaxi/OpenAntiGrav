@@ -632,8 +632,8 @@ impl RaceSim {
             self.extensions.inside_beacons().put(&mut out);
         }
         // How many there are is the circuit's, which both copies have.
-        for start in self.movers.starts() {
-            start.put(&mut out);
+        for word in self.movers.words() {
+            word.put(&mut out);
         }
         out.finish()
     }
@@ -681,13 +681,12 @@ impl RaceSim {
         if self.movers.any_triggered() {
             inside.read(&mut from)?;
         }
-        let mut starts = self.movers.starts().to_vec();
-        for start in &mut starts {
-            start.read(&mut from)?;
+        let mut words: Vec<u64> = self.movers.words().collect();
+        for word in &mut words {
+            word.read(&mut from)?;
         }
-        if starts.iter().flatten().any(|&start| start > world.tick + 1) {
-            return Err(StateError::Range("start"));
-        }
+        let runs = self.movers.runs_of(&words, world.tick);
+        let runs = runs.ok_or(StateError::Range("run"))?;
         from.finish()?;
         self.world = world;
         self.respawn_delay = respawn_delay;
@@ -696,7 +695,7 @@ impl RaceSim {
         if self.movers.any_triggered() {
             self.extensions.adopt_beacons(inside, self.world.tick);
         }
-        self.adopt_starts(starts);
+        self.adopt_runs(runs);
         Ok(())
     }
 

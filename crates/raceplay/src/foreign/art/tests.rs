@@ -360,6 +360,7 @@ fn moving() -> Art {
             repeat: Repeat::Clamp,
             on: None,
             on_value: None,
+            back: None,
             moves_collision: false,
             channels: vec![slide(0), slide(1)],
         },
@@ -368,6 +369,7 @@ fn moving() -> Art {
             repeat: Repeat::Loop,
             on: None,
             on_value: None,
+            back: None,
             moves_collision: false,
             channels: vec![Channel {
                 target: Target::Sun,

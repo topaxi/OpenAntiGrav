@@ -9,7 +9,7 @@
 
 use oag_vex::collision::{CollisionNode, SurfaceKind};
 
-use crate::art::motion::{Repeat, unit_length};
+use crate::art::motion::{Back, Repeat, unit_length};
 use crate::{Error, Track};
 
 pub(crate) mod shut;
@@ -39,6 +39,8 @@ pub struct Mover {
     pub on: Option<String>,
     /// `oag_on_value`: with [`Self::on`], start only on an event carrying exactly this value.
     pub on_value: Option<f32>,
+    /// `oag_off`: with [`Self::on`], what plays it backwards.
+    pub back: Option<Back>,
     /// The colliders it moves.
     pub parts: Vec<Part>,
 }
@@ -93,8 +95,9 @@ impl Trapped {
 }
 
 impl Mover {
-    /// Whether another start plays it again. One that stops elsewhere than it began plays once:
-    /// starting over would take its colliders through whatever stands between.
+    /// Whether another start plays it again, where nothing sends it back. One that stops elsewhere
+    /// than it began plays once: starting over would take its colliders through whatever stands
+    /// between.
     #[must_use]
     pub fn plays_again(&self, nodes: &[CollisionNode]) -> bool {
         self.repeat == Repeat::Clamp
@@ -113,6 +116,32 @@ impl Part {
             self.moves.first().map_or(self.translation, |key| key.1),
             self.turns.first().map_or(self.rotation, |key| key.1),
         )
+    }
+
+    /// Where it stands `second` seconds into its animation, blended as a race blends it.
+    fn at(&self, second: f32) -> ([f32; 3], [f32; 4]) {
+        let share = |from: f32, to: f32| (second - from) / (to - from);
+        let held = |first: f32| second > first;
+        let (first_at, first_turn) = self.start();
+        let at = match segment(&self.moves, second) {
+            Some([(t0, a), (t1, b)]) => add(a, scaled(sub(b, a), share(t0, t1))),
+            None => (self.moves.last())
+                .filter(|_| held(self.moves[0].0))
+                .map_or(first_at, |key| key.1),
+        };
+        let turn = match segment(&self.turns, second) {
+            Some([(t0, a), (t1, b)]) => {
+                let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+                let (side, t) = (if dot < 0.0 { -1.0 } else { 1.0 }, share(t0, t1));
+                let q: [f32; 4] = std::array::from_fn(|i| a[i] + (b[i] * side - a[i]) * t);
+                let long = q.iter().map(|c| c * c).sum::<f32>().sqrt();
+                q.map(|c| c / long)
+            }
+            None => (self.turns.last())
+                .filter(|_| held(self.turns[0].0))
+                .map_or(first_turn, |key| key.1),
+        };
+        (at, turn)
     }
 
     /// The last second it has a key for.
@@ -286,6 +315,15 @@ fn refuse(what: &str, why: impl Into<String>) -> Error {
 /// than [`LONGEST`].
 pub(crate) fn check(track: &Track) -> Result<(), Error> {
     let mut moved: Vec<usize> = Vec::new();
+    for animation in track.art.iter().flat_map(|art| &art.animations) {
+        let moves = track.movers.iter().any(|m| m.name == animation.name);
+        if animation.back.is_some() && !moves {
+            return Err(refuse(
+                &format!("animation {:?}", animation.name),
+                "oag_off: it moves no collision, and only what does goes back",
+            ));
+        }
+    }
     for (index, mover) in track.movers.iter().enumerate() {
         let what = format!("animation {:?}", mover.name);
         check_animation(track, index, mover, &what)?;
@@ -359,6 +397,9 @@ fn check_animation(track: &Track, index: usize, mover: &Mover, what: &str) -> Re
     if mover.on_value.is_some() && mover.on.is_none() {
         return Err(refuse(what, "oag_on_value needs an oag_on"));
     }
+    if let Some(back) = &mover.back {
+        check_back(what, mover, back)?;
+    }
     let art: Vec<_> = track
         .art
         .iter()
@@ -379,11 +420,51 @@ fn check_animation(track: &Track, index: usize, mover: &Mover, what: &str) -> Re
         animation.repeat == mover.repeat
             && animation.on == mover.on
             && animation.on_value == mover.on_value
+            && animation.back == mover.back
     };
     if !art.into_iter().all(same) {
         return Err(refuse(
             what,
-            "its art and its collision disagree on oag_loop, oag_on or oag_on_value",
+            "its art and its collision disagree on oag_loop, oag_on or oag_off, or on their values",
+        ));
+    }
+    Ok(())
+}
+
+fn check_back(what: &str, mover: &Mover, back: &Back) -> Result<(), Error> {
+    crate::props::check_channel(what, "oag_off", &back.on)?;
+    if back.value.is_some_and(|value| !value.is_finite()) {
+        return Err(refuse(what, "oag_off_value is not a finite number"));
+    }
+    let [least, most] = Back::GIVES_WAY_RANGE;
+    if back.gives_way != 0.0 && !(least..=most).contains(&back.gives_way) {
+        return Err(refuse(
+            what,
+            format!(
+                "oag_gives_way is {}: write {least} to {most} seconds, or 0 for a gate that never \
+                 opens by itself",
+                back.gives_way
+            ),
+        ));
+    }
+    let Some(on) = &mover.on else {
+        return Err(refuse(
+            what,
+            "oag_off needs an oag_on: say what starts it too",
+        ));
+    };
+    if mover.repeat == Repeat::Loop {
+        return Err(refuse(
+            what,
+            "a loop cannot go back: let it hold its last key (oag_loop \"clamp\"), or take oag_off \
+             away",
+        ));
+    }
+    if back.hears(on, mover.on_value) {
+        return Err(refuse(
+            what,
+            "one event would start it and send it back: give oag_off another channel than oag_on, \
+             or each its own value",
         ));
     }
     Ok(())

@@ -3,8 +3,9 @@
 
 use oag_gameplay::PlayerInputs;
 use oag_mesh::mesh::Cue;
-use oag_physics::CraftState;
-use oag_trackfile::art::motion::Repeat;
+use oag_physics::collide::moving::{Run, Way};
+use oag_physics::{CraftState, Raycaster};
+use oag_trackfile::art::motion::{Back, Repeat};
 use oag_trackfile::moving::{Mover, Part, Trapped};
 use oag_vex::collision::{CollisionMesh, CollisionNode, SurfaceKind};
 
@@ -14,7 +15,7 @@ use crate::respawn::RespawnCause;
 use crate::track_race;
 
 /// Where the gate stands: the oval's sample, half a stretch past the speed pad.
-const AT: usize = 22;
+pub(super) const AT: usize = 22;
 /// How far aside the gate stands when it is open.
 const ASIDE: f32 = 60.0;
 
@@ -24,7 +25,7 @@ fn example() -> oag_trackfile::Track {
     oag_trackfile::read(&file).expect("the example").track
 }
 
-fn start(track: oag_trackfile::Track, craft: u8) -> Race {
+pub(super) fn start(track: oag_trackfile::Track, craft: u8) -> Race {
     start_seeded(track, craft, 7)
 }
 
@@ -53,7 +54,7 @@ fn race_of(setup: SimSetup, modules: Prepared, craft: u8) -> Race {
     race
 }
 
-fn run(race: &mut Race, ticks: usize) {
+pub(super) fn run(race: &mut Race, ticks: usize) {
     for _ in 0..ticks {
         race.tick(&PlayerInputs::none());
         race.core.sim.drain_cues();
@@ -105,6 +106,7 @@ fn gate(
         repeat,
         on: None,
         on_value: None,
+        back: None,
         parts: vec![Part {
             node,
             translation: place(keys[0].1),
@@ -116,7 +118,7 @@ fn gate(
     });
 }
 
-fn gated(keys: &[(f32, f32)], repeat: Repeat) -> oag_trackfile::Track {
+pub(super) fn gated(keys: &[(f32, f32)], repeat: Repeat) -> oag_trackfile::Track {
     let mut track = oag_trackfile::fixture::oval();
     gate(&mut track, 0, AT, keys, repeat);
     track
@@ -124,7 +126,7 @@ fn gated(keys: &[(f32, f32)], repeat: Repeat) -> oag_trackfile::Track {
 
 /// Has the first animation of `track` start when a craft flies through a box at sample `at` of
 /// path 0.
-fn trigger(track: &mut oag_trackfile::Track, at: usize) {
+pub(super) fn trigger(track: &mut oag_trackfile::Track, at: usize) {
     let channel = format!("{}/open", track.id);
     let mut to_world = oag_ext_abi::track::IDENTITY;
     to_world[12..15].copy_from_slice(&track.ai.paths[0].points[at].pos);
@@ -154,7 +156,7 @@ fn triggered() -> oag_trackfile::Track {
 fn aside(race: &Race) -> f32 {
     let sim = &race.core.sim;
     let part = &sim.collision.parts()[0];
-    let bounds = part.bounds_at(part.elapsed(sim.world.tick, sim.movers.starts()));
+    let bounds = part.bounds_at(part.elapsed(sim.world.tick, sim.movers.runs()));
     let start = part.bounds_at(0);
     bounds.min.distance(start.min)
 }
@@ -372,7 +374,7 @@ fn a_triggered_gate_is_the_same_in_every_copy_of_the_race() {
     let mut opened = None;
     for tick in 0..1800u64 {
         run(&mut race, 1);
-        if race.core.sim.movers.starts()[0].is_some() {
+        if race.core.sim.movers.runs()[0].since().is_some() {
             opened = Some(tick);
             break;
         }
@@ -394,7 +396,7 @@ fn a_triggered_gate_is_the_same_in_every_copy_of_the_race() {
     assert_eq!(race.core.sim.state_hash(), straight, "after a rewind");
 
     // A copy that never saw the trigger, brought right by the server's state.
-    other.core.sim.movers.forget_starts();
+    other.core.sim.movers.forget_runs();
     assert_ne!(
         other.core.sim.state_hash(),
         snapshot.state_hash(),
@@ -411,14 +413,190 @@ fn a_triggered_gate_is_the_same_in_every_copy_of_the_race() {
     // It shuts, stands shut, and opens for the next lap.
     run(&mut race, 300);
     assert_eq!(aside(&race), 0.0);
-    let first = race.core.sim.movers.starts()[0];
+    let first = race.core.sim.movers.runs()[0].since();
     run(&mut race, 2400);
-    assert!(race.core.sim.movers.starts()[0] > first, "once only");
+    let again = race.core.sim.movers.runs()[0].since();
+    assert!(again > first, "once only");
+    // Nothing sends it back, so its start is all the hash and another machine are given of it.
+    let words: Vec<u64> = race.core.sim.movers.words().collect();
+    assert_eq!(words, [again.unwrap()]);
+}
+
+/// [`triggered`] with a gate that goes aside in two seconds and stays there, and a box 6 points
+/// before it that sends it back: the first craft opens it, and shuts it again in mid-movement.
+fn turned_round() -> oag_trackfile::Track {
+    let mut track = gated(&[(0.0, 0.0), (2.0, 1.0)], Repeat::Clamp);
+    trigger(&mut track, AT - 8);
+    let shut = format!("{}/shut", track.id);
+    let mut box_ = track.triggers[0].clone();
+    box_.name = "nearer".into();
+    box_.to_world[12..15].copy_from_slice(&track.ai.paths[0].points[AT - 5].pos);
+    box_.emits = Some(shut.clone());
+    track.triggers.push(box_);
+    track.channels.push(shut.clone());
+    track.movers[0].back = Some(Back {
+        on: shut,
+        value: None,
+        gives_way: Back::GIVES_WAY,
+    });
+    track
+}
+
+/// A gate that is sent back while it opens: the ticks are the same straight through, from a
+/// snapshot some ticks before the turn, and from a server's state taken as it turns.
+#[test]
+fn a_gate_that_turns_round_is_the_same_in_every_copy_of_the_race() {
+    let mut race = start(turned_round(), 3);
+    let mut kept = std::collections::VecDeque::new();
+    loop {
+        kept.push_back(race.snapshot_sim());
+        if kept.len() > 20 {
+            kept.pop_front();
+        }
+        run(&mut race, 1);
+        assert!(race.core.sim.world.tick < 1800, "it never turned round");
+        let gate = race.core.sim.movers.runs()[0];
+        if gate.way() == Way::Back && gate.since() == Some(race.core.sim.world.tick) {
+            break;
+        }
+    }
+    let at = aside(&race);
+    assert!((1.0..ASIDE - 1.0).contains(&at), "turned round at {at}");
+    let state = race.core.sim.server_state();
+    let tick = race.core.sim.world.tick;
+    let mut other = start(turned_round(), 3);
+    other.core.sim = race.snapshot_sim();
+    let speed = |race: &Race| {
+        let part = race.core.sim.collision.parts()[0].soup().collider();
+        (race.core.sim.collision.motion(part, Vec3::ZERO)).map(|motion| motion.velocity)
+    };
+    run(&mut race, 1);
+    let turned = speed(&race).expect("it moves");
+    assert!((turned.length() - ASIDE / 2.0).abs() < 0.1, "{turned}");
+    assert!(aside(&race) < at);
+    // And its picture is where it is, coming back between two ticks too.
+    let cue = Cue::Mover {
+        animation: race.core.sim.movers.first_name(),
+        alone: None,
+    };
+    for (alpha, ago) in [(1.0, 0.0), (0.25, 0.75)] {
+        race.set_draw_alpha(alpha);
+        let into = 100.0 - race.anim_started(cue, 100.0).expect("it moves");
+        let was = aside(&race) / ASIDE * 2.0 + ago / 60.0;
+        assert!((into - was).abs() < 1e-3, "drawn {into} s in, not {was}");
+    }
+    race.set_draw_alpha(1.0);
+    run(&mut race, 200);
+    assert_eq!(aside(&race), 0.0, "it is shut again");
+    let straight = race.core.sim.state_hash();
+
+    // From before the turn, over it.
+    race.restore_sim(&kept[0]);
+    let back = race.core.sim.world.tick;
+    run(&mut race, (tick + 201 - back) as usize);
+    assert_eq!(race.core.sim.state_hash(), straight, "after a rewind");
+
+    other.core.sim.movers.forget_runs();
+    let sim = &mut other.core.sim;
+    sim.adopt_server_state(&state).expect("its own tick");
+    run(&mut other, 201);
+    assert_eq!(other.core.sim.state_hash(), straight, "after a correction");
+}
+
+/// The craft that shut the gate before itself sees that it will be shut, and stops before it.
+#[test]
+fn a_craft_stops_at_a_gate_on_its_way_back() {
+    let track = turned_round();
+    let gate = Vec3::from(track.ai.paths[0].points[AT].pos);
+    let mut race = start(track, 1);
+    while race.core.sim.movers.runs()[0].way() != Way::Back {
+        run(&mut race, 1);
+        assert!(race.core.sim.world.tick < 1800, "it never turned round");
+    }
+    let mut near = f32::MAX;
+    for _ in 0..5 * 60 {
+        run(&mut race, 1);
+        let body = &race.core.sim.world.ships[0].physics.body;
+        near = near.min(body.position.distance(gate));
+    }
+    let speed = race.core.sim.world.ships[0].physics.body.linear_velocity;
+    assert!(speed.length() < 4.0, "at {speed}");
+    assert!((12.0..75.0).contains(&near), "{near} units before it");
+}
+
+/// A gate that is shut goes back to where it is open and is out of the way just before a craft gets
+/// there, still moving: the craft knows, and does not slow down.
+#[test]
+fn a_craft_goes_on_to_a_gate_that_opens_on_its_way_back() {
+    let mut track = gated(&[(0.0, 1.0), (3.0, 0.0)], Repeat::Clamp);
+    trigger(&mut track, AT - 8);
+    // Out of everybody's way: the orders are this test's.
+    track.triggers[0].to_world[13] = 500.0;
+    track.movers[0].back = Some(Back {
+        on: format!("{}/shut", track.id),
+        value: None,
+        gives_way: Back::GIVES_WAY,
+    });
+    let gate = Vec3::from(track.ai.paths[0].points[AT].pos);
+    let mut race = start(track, 1);
+    let mut run_of_it = Run::started(1);
+    race.core.sim.adopt_runs(vec![run_of_it]);
+    let away = |race: &Race| {
+        let position = race.core.sim.world.ships[0].physics.body.position;
+        position.distance(gate)
+    };
+    while away(&race) > 350.0 {
+        run(&mut race, 1);
+        assert!(race.core.sim.world.tick < 1800, "it never came near");
+    }
+    assert!((aside(&race) - ASIDE).abs() < 0.1, "it is not shut");
+    run_of_it.turn(Way::Back, race.core.sim.world.tick, 180);
+    race.core.sim.adopt_runs(vec![run_of_it]);
+    while away(&race) > 30.0 {
+        run(&mut race, 1);
+        assert!(race.core.sim.world.tick < 1800, "it never got there");
+        assert_eq!(race.core.sim.movers.held.of(0), None, "{}", away(&race));
+    }
+    let left = aside(&race);
+    assert!((1.0..40.0).contains(&left), "it has {left} to go");
+}
+
+/// Two craft in the two boxes in one tick, whichever of them is in which: the start wins.
+#[test]
+fn a_start_and_a_way_back_in_one_tick_is_a_start() {
+    for slots in [[0, 1], [1, 0]] {
+        let track = turned_round();
+        let id = track.id.clone();
+        let places = [AT - 8, AT - 5].map(|at| Vec3::from(track.ai.paths[0].points[at].pos));
+        let mut race = start(track, 2);
+        run(&mut race, 300);
+        let before = race.core.sim.movers.runs()[0];
+        for (slot, place) in slots.into_iter().zip(places) {
+            let body = &mut race.core.sim.world.ships[slot].physics.body;
+            body.position = place + Vec3::Y * 4.0;
+            body.linear_velocity = Vec3::ZERO;
+        }
+        assert_eq!(before, Run::default(), "somebody was there already");
+        run(&mut race, 1);
+        let sim = &race.core.sim;
+        let heard = |name: &str| {
+            let channel = oag_ext_abi::channel_key(&format!("{id}/{name}"));
+            sim.extensions.last_fired(channel, None)
+        };
+        assert_eq!(heard("open"), Some(300), "{slots:?}");
+        assert_eq!(heard("shut"), Some(300), "{slots:?}");
+        let gate = sim.movers.runs()[0];
+        assert_eq!(
+            (gate.way(), gate.since()),
+            (Way::On, Some(301)),
+            "{slots:?}"
+        );
+    }
 }
 
 /// [`triggered`] with a person at slot 0 and two opponents.
-fn with_a_person() -> Race {
-    let mut race = start(triggered(), 3);
+fn with_a_person(track: oag_trackfile::Track) -> Race {
+    let mut race = start(track, 3);
     race.core.sim.set_autopilot(false);
     race.core.sim.world.controllers[0] = oag_gameplay::Controller::Local;
     race
@@ -427,21 +605,31 @@ fn with_a_person() -> Race {
 /// A race on such a track plays back from its inputs, tick for tick.
 #[test]
 fn a_replay_opens_the_gate_when_the_race_did() {
+    let gate = replayed(triggered);
+    assert!(gate.since().is_some(), "nobody opened it");
+}
+
+/// And turns it round when the race did.
+#[test]
+fn a_replay_turns_the_gate_round_when_the_race_did() {
+    assert_eq!(replayed(turned_round).way(), Way::Back);
+}
+
+fn replayed(track: fn() -> oag_trackfile::Track) -> Run {
     let header = oag_replay::Header::new("pulse", "test", "single_race", "venom", "default", 7);
     let mut held = oag_gameplay::InputSnapshot::EMPTY;
     let thrust = oag_gameplay::input::Button::Cross.bit();
-    let mut race = with_a_person();
+    let mut race = with_a_person(track());
     race.start_recording(header);
     for _ in 0..1500 {
         held.buttons.begin_frame(thrust);
         race.tick(&PlayerInputs::single(held));
         race.core.sim.drain_cues();
     }
-    let started = race.core.sim.movers.starts()[0];
-    assert!(started.is_some(), "nobody opened it");
+    let gate = race.core.sim.movers.runs()[0];
     let bytes = race.recorded().expect("recording").to_bytes();
     let replay = oag_replay::Replay::from_bytes(&bytes).expect("reads");
-    let mut again = with_a_person();
+    let mut again = with_a_person(track());
     let found =
         oag_replay::Verifier::run(&replay, again.core.sim.state_hash(), |events, inputs| {
             for event in events {
@@ -451,7 +639,8 @@ fn a_replay_opens_the_gate_when_the_race_did() {
             again.core.sim.state_hash()
         });
     assert!(found.is_ok(), "{found:?}");
-    assert_eq!(again.core.sim.movers.starts()[0], started);
+    assert_eq!(again.core.sim.movers.runs()[0], gate);
+    gate
 }
 
 /// The circuit's fingerprint has the moving parts in it, and not where they are; a circuit
@@ -620,7 +809,7 @@ fn a_preferred_way_that_opens_at_the_nose_is_left_alone() {
         }
         // Open for it, and too late.
         opened_near |= course.path_of(index) == Some(0)
-            && sim.movers.starts()[0].is_some()
+            && sim.movers.runs()[0].since().is_some()
             && sim.way_past_a_shut_gate(1, index, 1, true).is_none()
             && !sim.short_of_the_nose(index, &sim.routes[0]);
     }
