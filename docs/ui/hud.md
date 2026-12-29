@@ -1689,7 +1689,7 @@ the width of a screen of the grid's shape, so they hold on every shape:
 | Limit | HD | Omega | Others | Why |
 | --- | --- | --- | --- | --- |
 | HUD WIDTH's lowest | 76 (58 at 2560x1080, 38 at 3840x1080) | 68 | 68 | While a weapon is held HD prints its `DAMAGE` and `Absorb` pills; below 76 the `LAP` and `POS` captions slide onto the figures. Omega prints no figures |
-| The lap-line time gap box stops at | 94 | 94 | - | The box (up 3.5 s after a crossing) hangs on the left group and would slide over the held weapon. It stays at 94 while the lap counter goes on. Its tip meets the weapon box's outer ring there; the icon is clear, and `LAP` still clears the box at 76 |
+| The lap-line time gap box stops at | 94 | 94 | - | The box (up 3.5 s after a crossing) hangs on the left group and would slide over the held weapon. It stays at 94 while the lap counter goes on. Its tip stops about 5 px short of the weapon box's outer stripes there (1920x1080), and `LAP` and the lap total still clear the box at 76 on 4:3 to 32:9 |
 
 The console targets offer neither row.
 
