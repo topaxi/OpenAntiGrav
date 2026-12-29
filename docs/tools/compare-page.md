@@ -2849,6 +2849,11 @@ python3 scripts/compare_circuits.py lines --image data/extracted/vita/PCSF00007 
 just compare-page
 ```
 
+**Staging (every title).** The four tour scripts write pairs under `<work>/staging`, and a circuit moves into the tours
+only once every place of it is a pair (with `--places`, only once all the named ones are), as "HD/Fury tours" below
+describes. `pcsx2-tour.py --rebuild` moves a circuit's rebuilt pairs together the same way. Check:
+`python3 scripts/tour_places.py selftest` (2048 and HD) and the `selftest` of `psp-tour.py` and `pcsx2-tour.py`.
+
 **How a 2048 circuit is reached.** A DLC circuit is flown as a solo Time Trial: the HD Campaign's open Time
 Trial node, with its grid cell records renamed to the circuit. A circuit of the game's own is flown as the
 first Single Player Campaign event, a Race on `tower` (Empire Climb), with `tower`'s grid cell records renamed

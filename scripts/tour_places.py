@@ -7,13 +7,16 @@ One list per title, `scripts/tour-places-<title>.json`: `divisions` (a lap is cu
 places beside the start grid), and per circuit its ship and optional `extras` (`{"name": ..., "share": ...}`, hand-picked
 named places). A place is named by its share of the lap, never by its index, so a list with more divisions keeps the pairs
 of the places it shares with an older one. The pairs of a tour live at `<tours>/<title>/<circuit>/<place>/pair.json`.
+The tour scripts write pairs under `<work>/staging`; `commit` moves a circuit into the tours once every place is a pair.
 """
 
+import importlib.util
 import json
 import shutil
 import sys
 from pathlib import Path
 
+import compare_provenance
 import oag_tmp
 
 HERE = Path(__file__).resolve().parent
@@ -77,6 +80,18 @@ def complete(tours, staging, doc, circuit, retake=None):
     return ready
 
 
+def repath(text, source, target):
+    """A moved record's paths into `source` point at `target`, in every spelling a pair script records: as given,
+    resolved, and as `compare_provenance.portable_text` writes either (`{scratch}/...`)."""
+    forms = {}
+    for spelled in (str(source), str(source.resolve())):
+        forms[spelled] = str(target.resolve())
+        forms[compare_provenance.portable_text(spelled)] = compare_provenance.portable_text(str(target.resolve()))
+    for spelled in sorted(forms, key=len, reverse=True):
+        text = text.replace(spelled, forms[spelled])
+    return text
+
+
 def commit(tours, staging, doc, circuit, retake=None):
     """Move `circuit`'s staged places into `tours` when `complete` says so, the circuit's folder swapped whole, so
     `tours` never holds part of them. Paths into `staging` in a moved pair's records are rewritten. Returns the moved
@@ -101,8 +116,7 @@ def commit(tours, staging, doc, circuit, retake=None):
             shutil.rmtree(target)
         shutil.copytree(source, target, symlinks=True)
         for record in target.rglob("*.json"):
-            text = record.read_text().replace(str(source.resolve()), str((final / place).resolve()))
-            record.write_text(text)
+            record.write_text(repath(record.read_text(), source, final / place))
     if final.exists():
         final.rename(old)
     new.rename(final)
@@ -112,19 +126,106 @@ def commit(tours, staging, doc, circuit, retake=None):
     return ready
 
 
+def todo(tours, staging, doc, circuit, retake=None):
+    """The places this run takes: those named in `retake`, else those with no pair moved or staged."""
+    if retake:
+        return [p for p in places(doc, circuit) if p[0] in retake]
+    return [p for p in missing(tours, doc, circuit) if not done(pair_dir(staging, doc, circuit, p[0]))]
+
+
+def unstage(staging, doc, circuit, taking):
+    """Drop staged pairs before a retake: one from an earlier run must not pass for this one's if it fails."""
+    for place, _ in taking:
+        shutil.rmtree(pair_dir(staging, doc, circuit, place), ignore_errors=True)
+
+
+def move(tours, staging, doc, circuit, retake, log):
+    """Move the circuit's staged pairs into the tours once it is whole, and say what stays behind."""
+    moved = commit(tours, staging, doc, circuit, retake)
+    if moved:
+        log("%s: moved %s into %s" % (circuit["id"], ", ".join(moved), tours))
+        return
+    held = [i for i, _ in places(doc, circuit) if done(pair_dir(staging, doc, circuit, i))]
+    if held:
+        log("%s: not whole yet, %d pair(s) held under %s" % (circuit["id"], len(held), staging))
+
+
+def selftest_tour(title, run_tour):
+    """A tour script over a stand-in original: a circuit with a place that fails leaves the old pairs as they are.
+
+    `run_tour(tours, work, circuit, extra, take)` runs the script's own `main` on that one circuit, with `extra` more
+    arguments; `take(out)` is what the stand-in original does with a pair directory: writes the pair, or raises.
+    """
+    import tempfile
+
+    doc = load(title)
+    circuit = doc["circuits"][0]
+    every = [i for i, _ in places(doc, circuit)]
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as tmp:
+        taken, failing = [], set()
+
+        def take(out):
+            out = Path(out)
+            taken.append(out.name)
+            if out.name in failing:
+                raise RuntimeError("stand-in: %s fails" % out.name)
+            fake_pair(out, "new")
+
+        def marks(tours):
+            records = [pair_dir(tours, doc, circuit, p) / "pair.json" for p in every]
+            return [json.loads(r.read_text())["mark"] if r.is_file() else "gone" for r in records]
+
+        tours, work = Path(tmp) / "retake" / "tours", Path(tmp) / "retake" / "work"
+        for place in every:
+            fake_pair(pair_dir(tours, doc, circuit, place), "old")
+        named = [word for place in every for word in ("--places", place)]
+        failing = {every[-1]}
+        run_tour(tours, work, circuit["id"], named, take)
+        assert marks(tours) == ["old"] * len(every), "a retake with a place missing moved pairs: %s" % marks(tours)
+        failing = set()
+        run_tour(tours, work, circuit["id"], named, take)
+        assert marks(tours) == ["new"] * len(every), marks(tours)
+
+        tours, work = Path(tmp) / "fresh" / "tours", Path(tmp) / "fresh" / "work"
+        tours.mkdir(parents=True)
+        failing = {every[-1]}
+        run_tour(tours, work, circuit["id"], [], take)
+        assert not (tours / doc["title"] / circuit["id"]).exists(), "a circuit with a place missing moved"
+        failing, taken[:] = set(), []
+        run_tour(tours, work, circuit["id"], [], take)
+        assert taken == [every[-1]], "a second run takes only what is not staged: %s" % taken
+        assert marks(tours) == ["new"] * len(every), marks(tours)
+
+
+def fake_pair(directory, mark, refused=()):
+    """A stand-in pair as `selftest_tour` and `selftest_commit` write it."""
+    directory.mkdir(parents=True, exist_ok=True)
+    # A pair script records its own folder both as a path and as `compare_provenance` spells it.
+    record = {"refused": list(refused), "mark": mark,
+              "argv": [str(directory.resolve()), compare_provenance.portable_text(str(directory.resolve()))],
+              "original": {"camera_view": {"view": "close"}}}
+    (directory / "pair.json").write_text(json.dumps(record))
+    (directory / "ours.png").write_bytes(b"")
+
+
+def script_selftest(name):
+    """Run `scripts/<name>.py`'s own selftest."""
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), HERE / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.selftest()
+
+
 def selftest_commit(tmp):
     """`commit` over fake pairs: nothing moves until a circuit is whole, a retake replaces only when all of it is
     staged, and the records point at where the pair ends up."""
     doc = {"title": "t", "divisions": 6, "circuits": []}
     circuit = {"id": "c"}
-    tours, staging = Path(tmp) / "tours", Path(tmp) / "staging"
+    tours, staging = Path(tmp) / "tours", Path(tmp) / "data" / "scratch" / "lane" / "staging"
     every = [i for i, _ in places(doc, circuit)]
 
     def fake(root, place, mark, refused=()):
-        d = pair_dir(root, doc, circuit, place)
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "pair.json").write_text(json.dumps({"refused": list(refused), "mark": mark, "argv": [str(d.resolve())]}))
-        (d / "ours.png").write_bytes(b"")
+        fake_pair(pair_dir(root, doc, circuit, place), mark, refused)
 
     def mark(place):
         return json.loads((pair_dir(tours, doc, circuit, place) / "pair.json").read_text())["mark"]
@@ -137,7 +238,9 @@ def selftest_commit(tmp):
     fake(staging, every[-1], "new")
     assert commit(tours, staging, doc, circuit) == every
     moved = pair_dir(tours, doc, circuit, every[0])
-    assert json.loads((moved / "pair.json").read_text())["argv"] == [str(moved.resolve())]
+    want = [str(moved.resolve()), compare_provenance.portable_text(str(moved.resolve()))]
+    got = json.loads((moved / "pair.json").read_text())["argv"]
+    assert got == want, "a moved record still names the staging folder: %s" % got
     assert not pair_dir(staging, doc, circuit, every[0]).exists()
     fake(staging, every[1], "retake")
     assert commit(tours, staging, doc, circuit, retake=every[1:3]) == [] and mark(every[1]) == "new"
@@ -183,6 +286,9 @@ def selftest():
         assert len(set(ids)) == len(ids), listed.name
         for c in real["circuits"]:
             places(real, c)
+    # Both have no selftest recipe of their own.
+    script_selftest("vita-2048-tour")
+    script_selftest("rpcs3-hd-tour")
     print("tour_places selftest: ok")
 
 
