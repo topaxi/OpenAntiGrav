@@ -29,7 +29,7 @@
 use oag_ext_abi::ViewUpdate;
 
 use super::frame::{PortalPass, ViewSettings};
-use super::record::PassTarget;
+use super::record::{PassTarget, ViewHandles};
 use super::viewports::Layer;
 use super::*;
 use crate::extensions::PortalRequest;
@@ -286,6 +286,11 @@ impl Scene {
         );
         let view_pass = view_pass.without_view_surfaces();
         if plan.view(0).next_scene().is_some() {
+            let stamp = oag_gpu::timing::stamp("portal view");
+            let handles = ViewHandles {
+                timestamps: stamp.as_ref().map(oag_gpu::timing::Stamp::render_writes),
+                ..handles
+            };
             self.recorder()
                 .into_attachments(&target.attachments)
                 .record(&view_pass, &handles, &mut encoder);

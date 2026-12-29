@@ -87,7 +87,14 @@ fn a_cell_raced_to_a_medal_is_shown_with_it_again() {
         )
     };
     let table = text(&board);
+    assert!(board.cup(screens).is_none(), "no medal over the table");
     cross(&mut board);
+    let cup = board.cup(screens).expect("the medal earned");
+    assert!(cup.entry.to_ascii_lowercase().ends_with("gold.vex"));
+    assert!(screens.cups.data(&cup.entry).is_some(), "its file is held");
+    board.advance(0.5);
+    let turned = board.cup(screens).expect("the medal earned");
+    assert_ne!(cup.place, turned.place, "it turns");
     for _ in 0..600 {
         board.press(&mut Input::new(), false);
     }
@@ -98,6 +105,7 @@ fn a_cell_raced_to_a_medal_is_shown_with_it_again() {
         "the loyalty line: {rewards}"
     );
     cross(&mut board);
+    assert!(board.cup(screens).is_none(), "no medal over the menu");
     assert!(
         text(&board).contains(front.strings.get_or_id("ER_RETURN_GRID")),
         "a cell's menu returns to the grid"

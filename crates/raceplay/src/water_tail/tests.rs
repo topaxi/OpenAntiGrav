@@ -31,7 +31,7 @@ fn race_over(water: &[[[f32; 3]; 3]], speed: f32) -> Race {
         Surface::Floor,
         0,
     ));
-    race.core.sim.collision = std::sync::Arc::new(world);
+    race.core.sim.collision = world;
     race.view.water_tails = WaterTails::new(water);
     place(&mut race, 2.0, speed);
     race

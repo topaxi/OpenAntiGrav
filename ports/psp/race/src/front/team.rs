@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 use n3ds_drive::campaign::{self, Look};
 use n3ds_drive::field::Choice;
 use n3ds_drive::menu::cell_choice;
-use n3ds_drive::team_select::{CellOutcome, ForCell, Opening, TeamSelect};
+use n3ds_drive::team_select::{CellOutcome, Chosen, ForCell, Opening, TeamSelect};
 
 use oag_core::buttons::Input;
 use oag_hud::sprite::Placed;
@@ -79,8 +79,8 @@ enum Asked {
     Nothing,
     Close,
     Choose(Box<Cell>, Difficulty),
-    Browsed(alloc::string::String),
-    Race(Box<Cell>, Difficulty, alloc::string::String),
+    Browsed(Chosen),
+    Race(Box<Cell>, Difficulty, Chosen),
 }
 
 impl Front {
@@ -104,8 +104,8 @@ impl Front {
                     CellOutcome::Race {
                         cell,
                         difficulty,
-                        team,
-                    } => Asked::Race(cell, difficulty, team),
+                        chosen,
+                    } => Asked::Race(cell, difficulty, chosen),
                 }
             } else {
                 match pages.campaign.update(input) {
@@ -127,12 +127,12 @@ impl Front {
                 self.choosing = Some((cell, difficulty));
                 None
             }
-            Asked::Browsed(team) => {
-                self.pick_team(&team);
+            Asked::Browsed(chosen) => {
+                self.pick_team(&chosen);
                 None
             }
-            Asked::Race(cell, difficulty, team) => {
-                self.pick_team(&team);
+            Asked::Race(cell, difficulty, chosen) => {
+                self.pick_team(&chosen);
                 self.race_cell(&cell, difficulty)
             }
         }
@@ -178,13 +178,10 @@ impl Front {
             .clone();
         let started = crate::now();
         let free = crate::free().1;
-        // A campaign cell races the RACE page's hull too.
-        let hull_of = |team: &str| {
-            let variants = self.variants.as_ref()?;
-            variants.hull_shown(team, &self.pick.variant, &self.records)
-        };
+        let hulls_of = |team: &str| self.hulls(team);
         let (page, lines) = TeamSelect::open(&Opening {
-            hull_of: &hull_of,
+            hull: &self.pick.variant,
+            hulls_of: &hulls_of,
             source: &self.source,
             title: self.offer.title(),
             layout: &self.layout,
@@ -208,8 +205,21 @@ impl Front {
         Ok(team)
     }
 
-    /// Puts `team` on the RACE page's TEAM row, as the desktop's pick does.
-    pub(super) fn pick_team(&mut self, team: &str) {
+    /// The alternate hulls `team` may fly, as `Team Selection` offers them.
+    pub(super) fn hulls(&self, team: &str) -> alloc::vec::Vec<alloc::string::String> {
+        self.variants
+            .as_ref()
+            .map_or_else(alloc::vec::Vec::new, |variants| {
+                variants.hulls(team, &self.records)
+            })
+    }
+
+    /// Puts `Team Selection`'s team on the RACE page's TEAM row and holds its hull for the run.
+    pub(super) fn pick_team(&mut self, chosen: &Chosen) {
+        let team = chosen.team.as_str();
+        if let Some(hull) = &chosen.hull {
+            self.pick.variant.clone_from(hull);
+        }
         self.menu.seed("race.team", &Value::Text(team.into()));
         self.pick.change(
             &mut self.menu,

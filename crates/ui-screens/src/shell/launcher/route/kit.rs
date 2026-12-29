@@ -240,42 +240,46 @@ impl<'a> Ink<'a> {
     /// A thick line through `points` with round joints.
     pub fn line(&mut self, points: &[[f32; 2]], width: f32, color: Rgba) {
         for pair in points.windows(2) {
-            let ([ax, ay], [bx, by]) = (pair[0], pair[1]);
-            let (dx, dy) = (bx - ax, by - ay);
-            let length = dx.hypot(dy);
-            if length < 0.01 {
-                continue;
-            }
-            if dy.abs() < 0.01 || dx.abs() < 0.01 {
-                let r = width / 2.0;
-                self.fill(
-                    if dy.abs() < 0.01 {
-                        [ax.min(bx), ay - r, length, width]
-                    } else {
-                        [ax - r, ay.min(by), width, length]
-                    },
-                    color,
-                );
-            } else if let Some((placed, size)) = self.primitive("disc", width) {
-                // The disc's middle column, stretched along the segment: its two ends of alpha
-                // are the line's smooth edges.
-                let high = width * (size + 2.0 * PAD as f32) / size;
-                let middle = placed.x as f32 + placed.width as f32 / 2.0;
-                self.out.push(Draw::RotatedSprite {
-                    rect: [
-                        (ax + bx - length) / 2.0,
-                        (ay + by - high) / 2.0,
-                        length,
-                        high,
-                    ],
-                    uv: [middle - 0.5, placed.y as f32, 1.0, placed.height as f32],
-                    color,
-                    rotation: dy.atan2(dx),
-                });
-            }
+            self.segment([pair[0], pair[1]], width, color);
         }
         for &point in points {
             self.disc(point, width / 2.0, color);
+        }
+    }
+
+    /// One stretch of [`Self::line`], its ends cut square.
+    pub fn segment(&mut self, [[ax, ay], [bx, by]]: [[f32; 2]; 2], width: f32, color: Rgba) {
+        let (dx, dy) = (bx - ax, by - ay);
+        let length = dx.hypot(dy);
+        if length < 0.01 {
+            return;
+        }
+        if dy.abs() < 0.01 || dx.abs() < 0.01 {
+            let r = width / 2.0;
+            self.fill(
+                if dy.abs() < 0.01 {
+                    [ax.min(bx), ay - r, length, width]
+                } else {
+                    [ax - r, ay.min(by), width, length]
+                },
+                color,
+            );
+        } else if let Some((placed, size)) = self.primitive("disc", width) {
+            // The disc's middle column, stretched along the segment: its two ends of alpha
+            // are the line's smooth edges.
+            let high = width * (size + 2.0 * PAD as f32) / size;
+            let middle = placed.x as f32 + placed.width as f32 / 2.0;
+            self.out.push(Draw::RotatedSprite {
+                rect: [
+                    (ax + bx - length) / 2.0,
+                    (ay + by - high) / 2.0,
+                    length,
+                    high,
+                ],
+                uv: [middle - 0.5, placed.y as f32, 1.0, placed.height as f32],
+                color,
+                rotation: dy.atan2(dx),
+            });
         }
     }
 

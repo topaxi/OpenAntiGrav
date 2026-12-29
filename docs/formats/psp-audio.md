@@ -2001,8 +2001,28 @@ next race goes on where the last left it. The songs are the desktop's own list
 (`oag_music::riff_listing`, a population search of `Data.wad` for Pulse, which declares none;
 equal to `listing` on Pulse and Pure, `stored_tracks_ground_truth`), each
 found in the image by `oag_music::stored_in_image` (checked by `stored_tracks_ground_truth`).
-The race song reuses the menu song's buffers and threads, so it adds nothing to what is resident;
-the decoder thread runs below the race thread during a race.
+The race song reuses the menu song's buffers and threads, so it adds nothing to what is resident.
+
+**The decoder thread runs ahead of the race thread.** `sceAtracDecodeData` and `__sceSasCore` both
+run on the Media Engine, and the firmware's round trip to it holds one lock from the command to the
+answer. A decoder below the race thread gets its answer and then cannot run to let the lock go, so
+the effects thread waits behind it for as long as the race keeps the processor. Measured on a
+PSP-3000 at 333 MHz with the decoder below the race (2026-12-29, an eight-craft race with music,
+heard as stutter and crackling once effects play): a mix took 17.4 ms on average and 1,047,830 us at
+worst, the longest decode 1,049,021 us, 462 of 2,217 grains were late and the music ran dry 249
+times. The same mix without music takes 2.8 ms, 5.5 at worst (2026-12-26). Confidence 95 on the
+cause: four eight-craft races on 03_Track in one start of the same console, the decoder's priority
+the only change (2026-12-29). Ahead of the race a mix took 3.1 ms on average and no grain was late;
+below it a mix took 12.0 ms, 777 of 5,443 grains were late and the music ran dry 255 times. A
+semaphore of our own around both calls changed nothing further.
+
+**A port steps the flyby's effects fade itself.** The flight over the grid takes the effects to
+silence and starts a fade back (`IntroCue`). The desktop's `Audio::tick` steps that fade; a console
+renders on its own chip or thread and never calls it, so `n3ds_drive::sound::Sound::tick` calls
+`Audio::tick_sfx_fade` once a race tick. Without it every race that opens with the flight stayed
+without effects, while a restart, which has no flight, was heard (real PSP, 2026-12-29). The PSP's
+report prints the loudest sample handed out every 256 grains, which tells an empty mix from a lost
+output.
 
 After a sleep the card read fails for good on the old descriptor: the file is opened again, and a
 failed open, read or decode is retried every 100 ms for up to 5 s. A thread that gives up stays
@@ -2014,8 +2034,8 @@ with 2 songs started (menu and race) and 1 write (the menu song's stop) by tick 
 start after a restart (`again=1`).
 
 The song is held silent through every countdown, a restarted race's included, and ahead of every
-reload (restart, Race Again, next circuit): the decoder runs below the race thread, and with the
-song audible during a restart's load PPSSPP showed 3 underruns and a 405 ms decode call.
+reload (restart, Race Again, next circuit). With the decoder below the race thread and the song
+audible during a restart's load PPSSPP showed 3 underruns and a 405 ms decode call.
 
 Eight-craft Single Races in PPSSPP at a console's memory (music 50, random order), lowest free in
 the race, each finished at place 1 of 8 with 0 underruns and 0 read errors:

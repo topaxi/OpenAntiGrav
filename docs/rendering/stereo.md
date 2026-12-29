@@ -730,9 +730,10 @@ wide 55 inch TV that is 38 pixels, about 30 cm in front at 2 m; at 1280x800 it i
 | List | the focused row's bar and text | 0.5 | 0.2 s ease |
 
 - Heading, footer, buttons, notes and why a disc will not open stay on the screen.
-- The route line slopes: the piece between two stops stands half way between their depths, so it
-  comes forward to the focused stop and goes back to the screen at its neighbours. A level bar
-  shows its depth only at its steps and ends.
+- The route line is level under a stop and stands as deep as the stop. Its step in the gap to the
+  next stop slopes, each end of the piece moved for its own depth, so the line comes forward to
+  the focused stop and goes back to the screen beside it. Beside the outermost stops it slopes back
+  before the edge of the screen can cut it.
 - The signal and the station dot overlap the foot of the building they belong to, so they stand
   with it: a flat disc over a card in front would contradict it.
 - Nothing stands in front while the add button has the cursor, a `.vpk` is being indexed, a file

@@ -29,6 +29,7 @@ use crate::licences;
 use crate::locks::Locks;
 use crate::naming::Naming;
 use crate::screens::Overlay;
+use crate::team_select::Chosen;
 use crate::variants::Variants;
 
 /// The race page's modes this port races, which a Pulse disc with no mods offers. A mode the
@@ -347,7 +348,7 @@ pub struct Front {
     naming: Naming,
     /// What the records file holds, for the RECORDS page.
     records: Store,
-    /// The VARIANT row's source; the row is not shown without it.
+    /// The hulls the picked team may fly; none without it.
     variants: Option<Variants>,
     /// The table the name and tag prompts are worded from.
     strings: StringTable,
@@ -474,8 +475,12 @@ impl Front {
         &self.pick
     }
 
-    /// Puts `team` on the RACE page's TEAM row, as Team Selection's pick does.
-    pub fn pick_team(&mut self, team: &str) {
+    /// Puts `Team Selection`'s team on the RACE page's TEAM row and holds its hull for the run.
+    pub fn pick_team(&mut self, chosen: &Chosen) {
+        let team = chosen.team.as_str();
+        if let Some(hull) = &chosen.hull {
+            self.pick.variant.clone_from(hull);
+        }
         self.menu.seed("race.team", &Value::Text(team.into()));
         self.pick.change(
             &mut self.menu,
@@ -504,11 +509,12 @@ impl Front {
         self.menu.settle();
     }
 
-    /// The hull `team` flies on the VARIANT row, as `Team Selection` shows it.
+    /// The alternate hulls `team` may fly, as `Team Selection` offers them.
     #[must_use]
-    pub fn hull_shown(&self, team: &str) -> Option<String> {
-        let variants = self.variants.as_ref()?;
-        variants.hull_shown(team, &self.pick.variant, &self.records)
+    pub fn hulls(&self, team: &str) -> Vec<String> {
+        self.variants
+            .as_ref()
+            .map_or_else(Vec::new, |variants| variants.hulls(team, &self.records))
     }
 
     /// The menu with the stored name and tag, asking for what a launch is missing where
@@ -520,7 +526,7 @@ impl Front {
         self
     }
 
-    /// The menu with the VARIANT row's values.
+    /// The menu with the hulls a team may fly.
     #[must_use]
     pub fn with_variants(mut self, variants: Option<Variants>) -> Self {
         self.variants = variants;
@@ -530,7 +536,7 @@ impl Front {
 
     fn offer_variants(&mut self) {
         if let Some(variants) = &self.variants {
-            variants.supply(&mut self.menu, &mut self.pick, &self.records);
+            variants.supply(&mut self.pick, &self.records);
         }
     }
 
@@ -653,7 +659,7 @@ impl Front {
                             &setting,
                             value,
                         );
-                        if matches!(setting.as_str(), "race.team" | "race.variant") {
+                        if setting == "race.team" {
                             self.offer_variants();
                         }
                     }

@@ -273,9 +273,11 @@ check-ghidra-names-scripts:
 
 # `scripts/gate-run.sh` against a stand-in `just` and a private lock: the prebuild
 # starts only when the lock is busy and is stopped when the lock comes first, and
-# every run leaves a row in the times file. Offline, no build, about twenty seconds.
+# every run leaves a row in the times file; a red check ends a run beside its tests.
+# Then `scripts/gate-queue.sh` over a stand-in gate. Offline, no build, under a minute.
 check-gate-run:
     bash scripts/check-gate-run.sh
+    bash scripts/check-gate-queue.sh
 
 # The disc tests that match the branch best, about 3 minutes; `--run` runs them
 test-data-picks *args:
@@ -1625,6 +1627,13 @@ blender-fixtures *ARGS:
 # commit it. docs/tools/blender.md, "Host textures"
 export-host-textures IMAGE WHAT OUT:
     cargo run -p oag-raceplay --example export_host_textures -- "{{IMAGE}}" "{{WHAT}}" "{{OUT}}"
+
+# The nearest pictures of the disc OTHER for the ones the track file TRACK borrows and OTHER does
+# not have, as `also` lists and a sheet under OUT. IMAGE is the disc the track was made with.
+# Content from your own discs: write it under `data/`, never commit it.
+# docs/tools/blender.md, "Another platform's disc"
+suggest-host-textures TRACK IMAGE OTHER OUT:
+    cargo run --release -p oag-raceplay --example suggest_host_textures -- "{{TRACK}}" "{{IMAGE}}" "{{OTHER}}" "{{OUT}}"
 
 # Regenerate that table after a names.tsv or evidence-page change
 gen-status:

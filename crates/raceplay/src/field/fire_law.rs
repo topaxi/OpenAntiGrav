@@ -615,14 +615,14 @@ mod tests {
     /// trigger.
     #[test]
     fn the_cannon_trigger_follows_the_titles_weapon_ai() {
-        assert!(no_row(OpponentFire::OMEGA).cannon_held_by_decision);
         for terms in [
-            OpponentFire::PULSE,
             OpponentFire::HD,
+            OpponentFire::OMEGA,
             OpponentFire::VITA_2048,
         ] {
-            assert!(!no_row(terms).cannon_held_by_decision);
+            assert!(no_row(terms).cannon_held_by_decision);
         }
+        assert!(!no_row(OpponentFire::PULSE).cannon_held_by_decision);
     }
 
     #[test]

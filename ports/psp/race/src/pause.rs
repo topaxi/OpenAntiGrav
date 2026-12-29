@@ -1,9 +1,10 @@
 //! A race's pause list: the disc's pause screen over the race where the menu's pages are held,
 //! as the desktop draws it, else the port's text list.
 
-use n3ds_drive::Input;
 use n3ds_drive::field::{Choice, Field};
 use n3ds_drive::pause::{Pause, ViewPick};
+use n3ds_drive::{Input, TICK_SECONDS};
+use oag_core::repeat::MenuNav;
 use oag_display::display::CameraView;
 use oag_raceplay::flow::{self, Command, Flow, Press as Key, Step};
 use oag_raceplay::front::options::{Display, Graphics, Options, Volumes};
@@ -49,6 +50,7 @@ pub(crate) struct Pausing<'a> {
     /// The system timer at the finished race's last picture.
     shown_at: u64,
     input: Input,
+    nav: MenuNav,
 }
 
 impl<'a> Pausing<'a> {
@@ -64,6 +66,7 @@ impl<'a> Pausing<'a> {
             leg: None,
             shown_at: 0,
             input: Input::default(),
+            nav: MenuNav::default(),
         }
     }
 
@@ -178,9 +181,8 @@ impl<'a> Pausing<'a> {
     ) -> Press {
         let mut press = Press::default();
         let triangle_leaves = self.front.as_deref().is_some_and(Front::triangle_leaves);
-        recorded(data)
-            .for_menu(triangle_leaves)
-            .snapshot(&mut self.input);
+        let menu = recorded(data).for_menu(triangle_leaves);
+        self.nav.feed(TICK_SECONDS, menu.held, &mut self.input);
         let start = down.contains(CtrlButtons::START);
         if let Some(board) = &mut self.board {
             let chosen = match board {
@@ -278,7 +280,7 @@ impl<'a> Pausing<'a> {
         press
     }
 
-    /// The cup of a finished race's page, over the screen [`Self::draw`] drew.
+    /// The medal or cup of a finished race's page, over the screen [`Self::draw`] drew.
     pub fn draw_cup(&mut self, screen: &mut gu::Gpu) {
         if let Some(front) = self.front.as_deref_mut() {
             front.draw_cup(screen, self.board.as_ref(), self.tick);

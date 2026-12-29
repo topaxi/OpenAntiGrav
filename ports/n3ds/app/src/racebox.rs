@@ -97,9 +97,10 @@ fn open_team(host: &Host<'_>, front: &Front) -> Result<(TeamSelect, Vec<String>)
     let shell = host.shell;
     let records = host.keeper.store();
     let pick = front.pick();
-    let hull_of = |team: &str| front.hull_shown(team);
+    let hulls_of = |team: &str| front.hulls(team);
     TeamSelect::open(&Opening {
-        hull_of: &hull_of,
+        hull: &pick.variant,
+        hulls_of: &hulls_of,
         source: "disc",
         title: shell.title,
         layout: &shell.layout,
@@ -188,8 +189,8 @@ impl RaceBox {
             State::Team(page) => match page.update(input) {
                 team_select::Outcome::Stay => Asked::Stay,
                 team_select::Outcome::Back => {
-                    if let Some(team) = page.selected() {
-                        front.pick_team(team);
+                    if let Some(chosen) = page.chosen() {
+                        front.pick_team(&chosen);
                     }
                     screen.settle();
                     self.turning.leave();
@@ -213,8 +214,8 @@ impl RaceBox {
                         }
                     }
                 }
-                team_select::Outcome::Picked(team) => {
-                    front.pick_team(&team);
+                team_select::Outcome::Picked(chosen) => {
+                    front.pick_team(&chosen);
                     Asked::Race
                 }
             },
@@ -269,8 +270,9 @@ impl RaceBox {
                 let Some(selected) = page.selected() else {
                     return Vec::new();
                 };
+                let key = format!("{selected}/{}", page.hull().unwrap_or_default());
                 let archives = &mut self.archives;
-                self.turning.show(selected, screen, || {
+                self.turning.show(&key, screen, || {
                     page.craft(archives, &host.shell.strings, space)?
                         .map(|craft| Ship::load(&craft, space.size))
                         .transpose()

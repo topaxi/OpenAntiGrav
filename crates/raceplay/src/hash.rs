@@ -99,6 +99,7 @@ impl RaceSim {
         );
         // When a craft is put back.
         let _ = write!(text, "{:?}", self.reset_triggers);
+        self.movers.hash_rules(&mut text);
         // What a Zone Battle is won and flown by: its tuning, its target, and the ladder its
         // zones drive the engine up.
         if let Some(setup) = &self.zone_battle_setup {
@@ -136,6 +137,7 @@ impl RaceSim {
             self.speedup_pads,
             self.weapon_pads,
         );
+        self.movers.hash_circuit(&self.collision, &mut text);
         text.0.finish()
     }
 
@@ -292,6 +294,12 @@ impl RaceSim {
                 hasher.write_u8(slot as u8);
                 lock.hash_lock(&mut hasher);
             }
+        }
+
+        // Nothing at all on a circuit where nothing waits for a trigger.
+        self.movers.hash_starts(&mut hasher);
+        if self.movers.any_triggered() {
+            self.extensions.hash_beacons(&mut hasher);
         }
 
         // Last, and nothing at all with no module: a vanilla stream keeps its shape.

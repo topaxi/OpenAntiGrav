@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [pulse]
-updated: 2026-12-02
-summary: "Pulse end-of-race leftovers: boost column on lap 1, Eliminator DNF word, loyalty branches, Default face, still trophy"
+updated: 2026-12-29
+summary: "Pulse end-of-race leftovers: boost column on lap 1, Eliminator DNF word, loyalty branches, Default face, trophy fade"
 categories: [frontend]
 ---
 
@@ -118,7 +118,6 @@ The screens draw ([endrace-screens.md](../../docs/ui/endrace-screens.md)).
   mixed-case `Default` face (`endrace-screens.md`, `tournament.md`).
 - A PPSSPP poke of the team loyalty total to `50000` to pin the bar's slope past the near-zero point;
   the original hides the bar and `loyaltynum` until the ticker finishes (ours draws from frame one).
-- The trophy is held at its first frame where the original's spins (about a 6 s period);
-  `Enabletransition="2.0"` is not applied.
+- The trophy's `Enabletransition="2.0"` is not applied.
 - `Screens::collect_widgets` places a colour-only `<Image OffsetY=...>` wrapper without its own
   `OffsetY`; routed around, not fixed.

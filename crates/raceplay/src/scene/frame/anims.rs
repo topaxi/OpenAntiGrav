@@ -16,7 +16,7 @@ impl super::super::Scene {
         seconds: f32,
         race: &crate::Race,
     ) {
-        let started = |start| race.channel_started(start);
+        let started = |cue| race.anim_started(cue, seconds);
         self.track.write_anims(
             queue,
             super::super::scene_blocks::flame_seconds(race.flame_seconds(), seconds),

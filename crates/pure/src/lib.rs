@@ -274,6 +274,7 @@ pub const TITLE: &Title = &Title {
         // Its table authors no pair.
         hit_shakes_from_table: oag_title::pre_race::Sourced::inherited(false, "Pulse"),
         leach_hit_shakes: oag_title::pre_race::Sourced::inherited(true, "Pulse"),
+        cannon_release_zeroes_clock: oag_title::pre_race::Sourced::inherited(false, "Pulse"),
     },
     // **Pure's own names, read off `BOOT.BIN` (2026-10-08), not Pulse's.**
     // Every Pulse literal this table used to carry (`Pulse_Mine.vex`,
@@ -1026,6 +1027,7 @@ mod tests {
         assert_eq!(fire.origin, oag_title::Origin::Measured);
         assert_eq!(fire.value, oag_title::weapons::OpponentFire::PULSE);
         assert!(!fire.value.cannon_held_by_decision);
+        assert!(!TITLE.weapons.cannon_release_zeroes_clock.value);
     }
 
     /// The deny-list rules out, never in - the same asymmetry `oag_pulse`'s has.

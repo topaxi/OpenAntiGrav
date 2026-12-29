@@ -54,6 +54,7 @@ impl Race {
             course,
             start_position,
             collision,
+            mut movers,
             handling,
             opponent_handling,
             armament,
@@ -89,6 +90,7 @@ impl Race {
             floor_arms_ride_launch_normal,
             plasma_release_at_display_scale,
             rocket_launch_at_display_scale,
+            cannon_release_zeroes_clock,
             own_craft_box_hides_track,
             laid_poses,
             surface_probe_lengths,
@@ -527,10 +529,12 @@ impl Race {
         let mut trigger_floor = [None; oag_gameplay::MAX_SHIPS];
         let won_on_kills = mode == Mode::Eliminator && score_pace.is_none();
         let order = ai_order(&spline, course.as_ref());
+        // Drivers plan on a road that stands still, without what only at times stands across it.
+        let planned = collision.for_plans();
         let line = racing_line(
             &spline,
             &order,
-            &collision,
+            &planned,
             handling.antigrav.ride_height,
             &speedup_pads,
         );
@@ -795,10 +799,11 @@ impl Race {
             &spline,
             course.as_ref(),
             &order,
-            &collision,
+            &planned,
             handling.antigrav.ride_height,
             &speedup_pads,
         );
+        movers.see_the_gates(&collision, &line, &routes);
         // Where each craft is placed - after the whole grid is, so a slot a
         // person takes over later starts from its own grid pose - so the first recovery before they have
         // driven anywhere is onto the grid rather than onto sample zero - which
@@ -911,7 +916,8 @@ impl Race {
                     autopilot_ours: false,
                     opponent_autopilot,
                     world,
-                    collision: Arc::new(collision),
+                    collision,
+                    movers,
                     spline: Arc::new(spline),
                     course: course.map(Arc::new),
                     // Only the Zone-mask modes read these (Zone and Detonator), so the rest
@@ -1000,6 +1006,7 @@ impl Race {
                     floor_arms_ride_launch_normal,
                     plasma_release_at_display_scale,
                     rocket_launch_at_display_scale,
+                    cannon_release_zeroes_clock,
                     own_craft_box_hides_track,
                     laid_poses,
                     surface_probe_lengths,

@@ -7,9 +7,10 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use glam::Mat4;
-use n3ds_drive::Input;
 use n3ds_drive::ui::Screen;
+use n3ds_drive::{Input, TICK_SECONDS};
 use oag_core::buttons::Button;
+use oag_core::repeat::MenuNav;
 use oag_texture::replacer::Image;
 use oag_ui::font::{Atlas, builtin};
 use oag_ui::frontend::Draw;
@@ -246,22 +247,21 @@ impl Shown {
         screen.deferred = true;
         screen.flush();
         let mut clock = Clock::new();
-        let mut input = Input::default();
+        let (mut input, mut nav) = (Input::default(), MenuNav::default());
         let mut held = pad().buttons;
         let mut frames = 0;
         // The titles turn into one another once this is done, a few rows a picture.
         let (began, mut ready) = (now(), false);
         let mut timed = TIMED + 1;
-        let back = oag_ui::roles::chooser_back(
-            crate::settings::Settings::kept().options.menu_back(),
-        );
+        let back =
+            oag_ui::roles::chooser_back(crate::settings::Settings::kept().options.menu_back());
         let picked = loop {
             let data = pad();
             if data.buttons.bits() != held.bits() {
                 *idle = u32::MAX;
             }
             held = data.buttons;
-            recorded(&data).snapshot(&mut input);
+            nav.feed(TICK_SECONDS, recorded(&data).held, &mut input);
             for _ in 0..clock.missed() {
                 self.chooser.tick_clock();
             }

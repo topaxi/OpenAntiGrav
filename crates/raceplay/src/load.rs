@@ -147,7 +147,8 @@ pub fn export_host_textures(
     use crate::foreign::art::host_export::{Exported, export_entry};
     use std::collections::{BTreeMap, BTreeSet};
 
-    let (mut archives, slug) = host_archives(options)?;
+    let (mut archives, title) = host_archives(options)?;
+    let slug = oag_source::layers::slug(title);
     let mut all = Exported::default();
     let mut merge = |done: Exported| {
         all.written.extend(done.written);
@@ -160,7 +161,7 @@ pub fn export_host_textures(
         };
         let mut wanted: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for source in &art.textures {
-            if let oag_trackfile::art::TextureSource::Host { entry, name } = source {
+            if let oag_trackfile::art::TextureSource::Host { entry, name, .. } = source {
                 wanted
                     .entry(entry.clone())
                     .or_default()
@@ -205,13 +206,41 @@ pub fn export_named_host_textures(
     names: &std::collections::BTreeSet<String>,
     out: &std::path::Path,
 ) -> Result<crate::foreign::art::host_export::Exported> {
-    let (mut archives, slug) = host_archives(options)?;
+    let (mut archives, title) = host_archives(options)?;
+    let slug = oag_source::layers::slug(title);
     crate::foreign::art::host_export::export_entry(&mut archives, &slug, entry, Some(names), out)
 }
 
-/// The archives of the source `options` opens, memoising reads, and its title's slug.
+/// Which pictures of the disc `other` opens a track's `art` could name for the ones it borrows and
+/// that disc does not have, written under `out` (`foreign::art::suggest`). `home` opens the
+/// disc the track was made with; `circuits` are the entries of `other`'s to look in.
+/// **Local use only**: the result is disc content.
+///
+/// # Errors
+///
+/// As [`export_host_textures`], and two discs of two titles.
 #[cfg(feature = "view")]
-fn host_archives(options: &Options) -> Result<(oag_assets::Archives, String)> {
+pub fn suggest_host_textures(
+    art: &oag_trackfile::art::Art,
+    home: &Options,
+    other: &Options,
+    circuits: &[String],
+    out: &std::path::Path,
+) -> Result<crate::foreign::art::suggest::Suggested> {
+    let (mut home, title) = host_archives(home)?;
+    let (mut other, other_title) = host_archives(other)?;
+    let slug = oag_source::layers::slug(title);
+    let other_slug = oag_source::layers::slug(other_title);
+    anyhow::ensure!(
+        slug == other_slug,
+        "the two images are of two titles, {slug} and {other_slug}"
+    );
+    crate::foreign::art::suggest::suggest(art, &mut home, &mut other, circuits, out)
+}
+
+/// The archives of the source `options` opens, memoising reads, and its title.
+#[cfg(feature = "view")]
+fn host_archives(options: &Options) -> Result<(oag_assets::Archives, &'static oag_title::Title)> {
     let oag_source::dlc::Scan {
         pulse: packs,
         pure: pure_packs,
@@ -222,10 +251,7 @@ fn host_archives(options: &Options) -> Result<(oag_assets::Archives, String)> {
     );
     let pair = oag_source::pair::SourcePair::open(&options.source, None, packs, pure_packs)?;
     let (opened, _, title, _) = pair.into_parts();
-    Ok((
-        opened.archives.memoising_reads(),
-        oag_source::layers::slug(title),
-    ))
+    Ok((opened.archives.memoising_reads(), title))
 }
 
 /// Loads a track, a ship and its handling out of a disc image: the sim phase

@@ -22,6 +22,7 @@ directory. Raced with `oag-game --track-file <manifest>` (host title's ship, rul
 | `track.host` | The title whose disc the art borrows from, spelled as `oag_source::layers::slug` spells its name (`wipeout-pulse`, `wipeout-pure`, `wipeout-hd`, `wipeout-omega-collection`, `wipeout-2048`; a mod's `titles` vocabulary). **Required exactly when the art borrows** (a `host` texture or a `sky`), optional otherwise. A track that names one loads only with that title's disc as the track source; on another title it races as a Race Remix with the host's disc as the track source ([ADR-0076](../architecture/adr/0076-a-track-file-carries-its-art-as-an-optional-section.md) decision 13). The disc exporter writes its source's title. |
 | `track.titles` | Optional. The titles the author offers the track on (same slugs); absent is every title. Checked against the craft's title (chosen, not measured). |
 | `track.air_seconds` | Optional. Seconds a craft may stay in the air before it is put back, 1 to 60 (anything else is refused by name); absent is the rule of the game the track is raced in (4, or 8 in 2048, [leaving the track](../gameplay/leaving-the-track.md#the-circuit-decides)). For a track with a longer jump. |
+| `track.trapped` | Optional. What happens to a craft that a moving part leaves no room: `put_back` (absent too: put back on the road, as after a fall) or `destroyed`. Anything else is refused by name ([below](#moving-collision)). |
 | `track.glb` | The glb's file name, relative to the manifest. |
 | `track.notes` | The producer's free text (what it chose, ignored, could not map). Printed in the loader report. |
 | `spline.point_version` | The `WO Track` point version (`SHORT_POINT_VERSION` = `0x107` = 263 for importer output). |
@@ -42,7 +43,7 @@ directory. Raced with `oag-game --track-file <manifest>` (host title's ship, rul
 | `[art.screen]` | `mesh`: the name of the art mesh the running race is shown on ([below](#trackside-cameras-and-a-screen)). |
 | `[[art.effect]]` | A particle effect of the host title in the scenery: `name`, `position`, `up`, optional `bursts` and `light` ([below](#particle-effects-in-the-scenery)). |
 | `[[art.section]]` | The visibility table: `id`, `min`, `max`, `sees` ([below](#what-can-be-seen-from-where)). |
-| `[[art.texture]]` | Exactly one of `image = "file.png"` (the author's picture beside the manifest; the only form a committed fixture may use) or `host = { entry = "...", name = "..." }` (a `Texture` node of a circuit on the host title's disc, by its runtime asset path, or by file name alone when `name` has no directory). |
+| `[[art.texture]]` | Exactly one of `image = "file.png"` (the author's picture beside the manifest; the only form a committed fixture may use) or `host = { entry = "...", name = "..." }` (a `Texture` node of a circuit on the host title's disc, by its runtime asset path, or by file name alone when `name` has no directory). `host` takes an optional `also = [{ entry = "...", name = "..." }, ...]`: where else the picture is, tried in order ([below](#another-platforms-disc)). |
 
 No simulation float is in the manifest: a decimal float is an `f64` round trip. The art's
 numbers are render-side only, so they are TOML floats (an integer reads too). `[props]`,
@@ -59,7 +60,7 @@ One scene, flat nodes, tightly packed little-endian accessors. Right-handed, Y u
 | `oag/spline/<i>` | `POINTS`, one vertex per control point | `POSITION` (pos), `_OAG_TANGENT`, `_OAG_DOWN`, `_OAG_LATERAL` (VEC3), `_OAG_PROGRESS`, `_OAG_RACING_LINE` (SCALAR), `_OAG_HALF_WIDTH`, `_OAG_AI_BOUND` (VEC2 left, right), `_OAG_SECTION_FLAGS` (u8 VEC4: section, flags, 0, 0), `_OAG_LIGHT_SCALE` (u8 VEC4), and optionally `_OAG_AI_BYTES` (u8 VEC4: lane band low, lane band high, speed-floor byte, 1 when the point carries them; absent reads as none), and optionally `_OAG_CAGE_A`, `_OAG_CAGE_B` (u8 VEC4 each: the collision cage's eight signed bytes `+0x68..+0x6f` in order, two's complement; absent reads as all zero) |
 | `oag/pads/speedup`, `oag/pads/weapon` | `POINTS`, one vertex per pad | `POSITION` (informational: the pad's world centre), `_OAG_TO_WORLD` (MAT4, the row-major row-vector matrix as stored), `_OAG_MIN`, `_OAG_MAX` (VEC3), `_OAG_DISABLED` (SCALAR), and, only when some pad has a class, `_OAG_PAD_SET` (SCALAR: `0` no class, `1` offensive, `2` defensive, `+4` an elimination pad; absent means every pad has no class, [`pickups.md`, "2048's pad sets"](../gameplay/pickups.md#2048s-pad-sets)); node extras `oag_props`, one property object per pad, only when the track carries pad properties |
 | `oag/triggers` | `POINTS`, one vertex per trigger | as a pad's, without `_OAG_DISABLED`; node extras `oag_names` (one string per trigger) and, when any trigger has properties, `oag_props` (one object per trigger) and, when any sends a channel, `oag_emits` (one string per trigger, `""` for none) |
-| `oag/collision/<n>` | `TRIANGLES`, u16 indices, one primitive per mesh | `POSITION`, `_OAG_SCALAR` (per-vertex scalar, `1.0` when absent); node extras `oag_kind` (`floor`, `wall`, `reset`, `mag_floor`, `cage`, `track_wall`), `oag_name`, `oag_version` |
+| `oag/collision/<n>` | `TRIANGLES`, u16 indices, one primitive per mesh | `POSITION`, `_OAG_SCALAR` (per-vertex scalar, `1.0` when absent); node extras `oag_kind` (`floor`, `wall`, `reset`, `mag_floor`, `cage`, `track_wall`), `oag_name`, `oag_version`, and on a floor that moves `oag_carries` ([below](#moving-collision)) |
 | `oag/sun` | no mesh; only a rest `rotation` | present exactly when an animation turns the sun (below) |
 | `oag/art/<n>` | `TRIANGLES`, one primitive per draw | `POSITION`, `NORMAL`, `TEXCOORD_0` (v down, as the disc's), `COLOR_0` (VEC4 float: the baked light, RGB **linear** as glTF reads it, alpha coverage); node extras `oag_name`, `oag_texture` (texture row, absent for untextured), `oag_blend` (`opaque`, `cutout`, `alpha`, `additive`, `unblended`), `oag_culled`, `oag_lit`, `oag_shadow` (`both`, `cast`, `receive`, `none`), `oag_alpha_ref` (`0..=255`, the alpha-test reference; absent is the renderer's default), `oag_layer` (unsigned integer render layer, absent is `0`), `oag_glow` (`0..=255`, what the surface stamps into the bloom's glow mask on a host whose bloom reads one, Pulse; absent does not glow), `oag_shine` (a texture row drawn over the surface a second time as an environment map, absent is none), `oag_water` (true, or how many units one tile of the wave picture spans, 240 for true: drawn as this engine's own water ([water.md](../rendering/water.md), "Enhanced") unless the WATER setting is `off`, which leaves the texture; goes by the texture row, so every mesh with it is water), `oag_scroll` (`[u, v]`, texture widths a second the texture slides by on the race's animation clock, absent stands still; the picture alone slides, an `oag_shader` over it does not), `oag_pad` (`speedup` or `weapon`: a pad plate, below; absent is track art), `oag_pad_index` (with `oag_pad` only: which pad of that kind the plate shows, its position in `oag/pads/*`; out of range refuses the file), `oag_section` (the visibility section it stands in, below; absent is always drawn), `oag_shader` (a name in `[shaders]` of the mod holding the track file, drawn over the material: [`mod-shaders.md`](../architecture/wasm-extensions/mod-shaders.md), "A track surface"; absent is none; a non-string or empty value refuses the file) |
 
@@ -171,7 +172,7 @@ The manifest key is in `schemas/v1/track.tosd`.
 | Field | Meaning |
 | --- | --- |
 | A moving `oag/art/<n>` node's `translation`, `rotation`, `scale` | its rest pose (glTF's decomposed form; a `matrix` is refused). Its vertices are then in the node's own space. A rest pose on an art node no animation moves is refused (`Transformed`) |
-| `animations[]` | glTF animations. A channel targets an art node or `oag/sun` (anything else is refused by name: collision, pads and the spline never move), path `translation`, `rotation` (`x, y, z, w`) or `scale` (the sun: rotation only). Samplers are float accessors, `LINEAR` (rotation by spherical interpolation, shorter arc) or `STEP`; `CUBICSPLINE`, normalised-integer keys and morph weights are refused. Times start at or after 0 and strictly increase; one channel per node property in the whole file |
+| `animations[]` | glTF animations. A channel targets an art node, `oag/sun` or a floor or wall of the collision ([below](#moving-collision)); anything else is refused by name, path `translation`, `rotation` (`x, y, z, w`) or `scale` (the sun: rotation only). Samplers are float accessors, `LINEAR` (rotation by spherical interpolation, shorter arc) or `STEP`; `CUBICSPLINE`, normalised-integer keys and morph weights are refused. Times start at or after 0 and strictly increase; one channel per node property in the whole file |
 | An animation's `extras.oag_on` | Optional: a channel name (`<mod id>/<name>`). The animation holds its first key until that channel fires (a trigger's `oag_emit`, or a mod's `emit`), then plays from the moment it did, on the same clock ([below](#channels-events-between-a-track-and-mods)). Absent: it plays from the clock's zero, as before |
 | An animation's `extras.oag_on_value` | Optional, needs `oag_on`: a finite number. The animation starts only when the channel fires with exactly that value (a mod's `emit` value, such as Checkpoint Circuit's gate number; a trigger's event carries `1`); other values leave it holding its first key. Absent: any value starts it. Not a per-viewer filter: the scene is shared across split-screen views, so "only for the viewing player's craft" would need per-view animation state. Refused on read and write when not a finite number or without `oag_on` |
 | An animation's `extras.oag_loop` | `loop` (absent too): wraps on the animation's length, its latest key; `clamp`: holds its last keys. Before a channel's first key it holds the first |
@@ -182,6 +183,66 @@ clock. `oag-trackfile` stores the keys bit for bit and samples nothing (it is in
 `check-determinism`'s scan); the renderer samples (`oag_mesh::mesh::Keyed`, a third
 `Motion` beside the `.vex` and `.rcsanimclip` forms, because their keys are evenly spaced and always
 wrap). A file with no motion writes no `animations` and no `oag/sun`, byte for byte as before.
+
+### Moving collision
+
+Since 2026-12-28 ([ADR-0139](../architecture/adr/0139-a-track-file-may-move-its-collision.md)). A lift,
+a gate, a sliding floor: an animation may move collision nodes, and the art of the same animation
+moves with them. In a race both stand where the race's tick has them
+([moving-collision.md](../physics/moving-collision.md#in-a-race)); a viewer's collision stands where
+it starts. The loader report counts them (`moving collision: 4 object(s) in 3 animation(s), 0 of
+them triggered`).
+
+| Field | Meaning |
+| --- | --- |
+| A moving `oag/collision/<n>` node's `translation`, `rotation` | its rest pose. Its vertices are then in the node's own space. A `scale` or a `matrix` is refused, and so is a pose on a node no animation moves |
+| `extras.oag_carries` | on a floor that moves: `false` lets it slide away under a craft, `true` or absent takes the craft along. A floor that rises lifts the craft either way. Refused on anything else |
+| `extras.oag_name` | what every message calls the object |
+| The animation's `oag_loop`, `oag_on`, `oag_on_value` | as for art, and the same for both. Without `oag_on` it starts at the race's first tick. With it, a start is ignored while it runs. When it has ended, another start plays it again if it ended where it began; one that ended elsewhere (a gate that stays open) has played its one time |
+
+An animation is as long as the latest key of anything it moves, art included, so a collider and its
+picture start again together. Names are the link: an animation that moves collision has a name no
+other has. A viewer or a map takes the collision as it starts with `Track::stand_still`.
+
+**What is refused**, on read and on write, with the object's name and what to change
+(`crates/trackfile/tests/moving.rs`):
+
+- a mag floor, a reset surface, a cage, a pad, a trigger, the start or the line that moves;
+- any point faster than **120 units a second**. The message says how fast and between which seconds;
+- an animation longer than **120 seconds**, by the last key of anything it moves, art included;
+- a loop that ends somewhere else than it began;
+- `STEP` keys, an animated size, and two animations for one collider;
+- more than 64 colliders that move.
+
+**What gets a warning** and is read all the same (`Loaded::warnings`, in the loader report): a wall
+that waits for a trigger, starts shut across the line, and has no trigger that opens it between the
+grid and itself, whichever way round a fork a craft takes. A module that sends the channel is not
+seen, so a warning there may be ignored.
+
+**Advice for makers.** The figures are from the tests of the
+[physics](../physics/moving-collision.md) with one craft of Pulse's.
+
+- **Slow a lift down at the top.** A floor lifts and never pulls down, so a craft leaves a lift that
+  stops dead. At 5 units a second nothing happens, at 30 the craft hops about 10 units, at 120 it
+  flies over 120. Blender's own easing does this for you, as long as the last keys are not set to
+  linear.
+- **Let the race find the road open.** At time zero the line has to be drivable: a gate starts
+  open, and a sliding floor starts where it joins the road.
+- **Put a gate's trigger before the gate**, a good way before it. Opponents wait at a gate that is
+  shut, know when one on the race's clock opens, and cannot know that a trigger is missing: after 20
+  seconds the race treats them as stuck.
+- **Leave 330 units of road before a fork** if one of its arms has a gate. Up to there an opponent
+  changes to the open arm.
+- **Opponents do not ride.** A floor on their line that is away at times is a gate to them, which
+  they wait for. Do not lead their line over a lift that they would have to stand on.
+- **Keep everybody out from under a lift.** Hang a wall on its open side that goes up with it, as the
+  example does. A craft under it is caught as it comes down.
+- **A wall costs shield**: a hit at 30, 60 or 120 units a second takes about 1, 2 or 4 of 100.
+- **Leave a reset surface standing** under the whole way of a floor that slides over a gap.
+
+The example is `blender_moving.track.toml` among the crate's fixtures, built by
+`scripts/blender/moving_parts.py`: a floor sliding over a gap, a lift to a deck, and a gate. The
+mod examples have it as `moving-parts`.
 
 ## What format 1.x carries no field for
 
@@ -199,7 +260,7 @@ draws:
 | --- | --- |
 | Art meshes | One draw each, vertices in file order, in the draw list its blend class names, each list ordered by `oag_layer` and then file order (a stable sort, `Model::sort_by_layer`), as the Pulse/Pure track model (`oag_mesh::mesh::Model`) is built. `oag_alpha_ref` is the draw's own alpha-test reference (`DrawCall::alpha_test_ref`, per draw as on the disc). A mesh whose texture does not resolve is **not drawn**, and the report counts it; if no mesh draws (a Pulse export raced on a Pure host), the collision is drawn flat-shaded. The model sphere (far plane, framing) is never smaller than the collision's. With `[art] draw_collision = true` the flat-shaded collision is drawn too, merged under the art into one model (`foreign::art::under_collision`, `oag_mesh::mesh::merge`), and the report says so: for a track whose art does not cover the road. |
 | Pad plates | A mesh tagged `oag_pad` is drawn in the host's pad model of that kind (`Loaded::pad_model`, `weapon_pad_model`) instead of the track model, built the same way, so the disc's rule applies: a weapon plate is decoded in every mode and drawn only where the mode has weapons (`Scene::new`; the report says `drawing the track file's weapon pad plates` or `decoded but not drawing (weapons off in this mode)`). Visual only: what a pad does is `oag/pads/*`. A plate an animation moves is refused. **Which pad a plate shows** is `oag_pad_index`: a weapon plate whose pad the race leaves out ([Pads per race mode](#pads-per-race-mode), or 2048's sets) is not drawn, and every speed plate is hidden when speed pads are off. A weapon plate with no index stays drawn and the report says so when a pad is off. A disc export writes no index (checked: a Pulse or Pure circuit's pads have no class, so none is ever disarmed). Host-placed pads sit on the armed volumes only. A disc export writes each circuit's own plates (`mesh::build_pads`, `build_weapon_pads`) tagged, over the same texture rows. **The host's own pad art (2026-10-29, `foreign::art::host_pads`)**: a kind whose plates carry no texture (the add-on's `Place Pad Plates` with no material, which are coloured quads) or that has volumes and no plate at all takes the donor circuit's first pad of that kind (`mesh::build_pads_placed`, `build_weapon_pads_placed`) drawn once on each volume's frame, lifted 0.3 along its up (chosen, not measured: the add-on's default plate lift): the disc's texture, texture coordinates, blend and layer (no texture animation: [pads do not animate](pads.md#a-pads-texture-does-not-animate)), one `node_vertex_ranges` entry per volume so the weapon pads' colour cycle runs. The donor is the first circuit the art names (a host texture, then its sky), else the title's default circuit. A textured plate (a disc export's) stands untouched. A donor with more than one distinct pad payload of the kind (Pure's `01_Vineta_K` has 3 speed pads) draws its first node's and the report says so. A donor that authors none, will not read, or keeps its pads in a `.rcsmodel` draws nothing and the report names why. Pulse PSP and PS2 and Pure: **ported** (equal to the circuit's own first pad on every circuit of the image, `trackfile_ground_truth`); HD, 2048, Omega: **checked, applies, not wired** (their pads are baked in world space in the `.rcsmodel`, `mesh::rcs::pads`, so there is no pad-local template to place). |
-| Textures | `image`: the PNG beside the manifest. `host`: the named node of that circuit, decoded as the race loader decodes it (the PS2's external texture set included). A miss is named by entry and name; nothing stands in. Rows no mesh or flare names are not resolved. |
+| Textures | `image`: the PNG beside the manifest. `host`: the named node of that circuit, decoded as the race loader decodes it (the PS2's external texture set included). A picture the disc in the drive keeps elsewhere is looked for ([below](#another-platforms-disc)). A miss is named by entry and name; nothing stands in. Rows no mesh or flare names are not resolved. |
 | Sky | The named circuit's `Skycube`, through the disc circuit's own sky path. |
 | Colours | `COLOR_0` is converted once, by sRGB's piecewise curve, to the gamma bytes the renderer draws (`byte / 255`), **rounded** to the nearest byte (chosen, not measured: the curve's last-bit error would drop an exact byte a step). Alpha is on no curve and is quantised the same way. A mesh with `oag_lit` set takes no byte grid: its colour is no PSP vertex colour (the `.vex` path gives such a vertex an invented grey no byte spells), so it is the curve's gamma float. All of it is `oag_raceplay::foreign::art::colour`, render-side: `oag-trackfile` stores the linear numbers untouched and does no `powf` (`check-determinism`). |
 | Sun | Its direction is the `mapped` shadow tier's when `shadows` is set; otherwise that tier keeps the host title's axis. |
@@ -220,6 +281,37 @@ title's own axis. The pad plates travel too (since 2026-10-29, `oag_pad`).
 A race on a track file therefore has no start gantry and counts down on the HUD
 ([start-gantry.md](../rendering/start-gantry.md#a-start-with-no-gantry-2026-12-11));
 there is no field for it.
+
+## Another platform's disc
+
+A title's discs do not all keep a picture in the same place, so a track made with one can miss
+pictures on another. Pulse on the PSP and on the PS2 is the measured pair: of 158 pictures one
+track borrows from eight PSP circuits, the PS2 disc has 120 where the file says, 8 of the rest
+elsewhere, and does not have the other 30. A `host` row is looked up in this order
+(`oag_raceplay::foreign::art`, `host_lookup.rs`):
+
+1. The circuit and name it spells. The build root the PS2 disc's names carry (`Wipeout PSP\PS2\`)
+   does not count.
+2. Each place in its `also` list, in the list's order. This is the author's choice, so it may name
+   another picture that fits as well as the same one.
+3. The same asset path, spaces aside (`Dark Track Textures` is the PS2's `DarkTrackTextures`), in
+   that circuit and then in every other circuit the file names, in file order. A `name` without a
+   directory is not looked for: two circuits use one file name for two pictures.
+
+What no rule finds draws nothing, and the report names it. The report also counts what the third
+rule found. The lookup changes nothing on the disc a track was made with, where the first rule
+answers every row. It is a matter of the picture alone: two players of one race may see different
+pictures.
+
+HD, 2048 and Omega: **checked, applies**: the first two rules are the same code. The third has
+nothing to do there, because their pictures are files with one path for every circuit.
+
+`just suggest-host-textures` ranks what the other disc has for each missing picture and writes the
+`also` lists to choose from ([blender.md](../tools/blender.md#another-platforms-disc)).
+
+Proof: `host_lookup_ground_truth` (both Pulse discs: every row found where the file says on the
+PSP; on the PS2 one through `also`, one in another circuit, one with its folder spelled without
+spaces, one missing).
 
 ## Trackside cameras and a screen
 

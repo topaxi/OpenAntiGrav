@@ -13,7 +13,7 @@ use super::team::TeamPages;
 use super::{Finished, Front};
 use crate::{disc, gu, scene};
 
-/// The cup of a finished race's page, parsed when the page first shows it.
+/// The medal or cup of a finished race's page, parsed when the page first shows it.
 pub(super) struct Cup {
     entry: String,
     /// `None` when its file did not read.
@@ -43,9 +43,12 @@ impl Front {
             }
             return track.page.cards().outline.as_ref().map(|o| o.pack.clone());
         }
-        self.team_page()
-            .and_then(|team| team.chooser.page().selected())
-            .map(String::from)
+        let page = self.team_page()?.chooser.page();
+        let selected = page.selected()?;
+        Some(alloc::format!(
+            "{selected}/{}",
+            page.hull().unwrap_or_default()
+        ))
     }
 
     fn team_page(&self) -> Option<&TeamPages> {
@@ -109,16 +112,17 @@ impl Front {
         }));
     }
 
-    /// Draws the cup `finished` shows at race tick `tick` over its page, and lets go of it
+    /// Draws the medal or cup `finished` shows at race tick `tick` over its page, and lets go of it
     /// when the page is gone.
     #[inline(never)]
     pub fn draw_cup(&mut self, gpu: &mut gu::Gpu, finished: Option<&Finished>, tick: u64) {
         let shown = match finished {
             Some(Finished::Pure(pages)) => pages.cup(tick),
-            _ => None,
+            Some(Finished::Table(board)) => self.board.as_ref().and_then(|s| board.cup(s)),
+            None => None,
         };
         let Some(shown) = shown else {
-            if self.cup.is_some() && !matches!(finished, Some(Finished::Pure(_))) {
+            if self.cup.is_some() && finished.is_none() {
                 gpu.drain();
                 self.cup = None;
             }
@@ -127,10 +131,13 @@ impl Front {
         if self.cup.as_ref().is_none_or(|cup| cup.entry != shown.entry) {
             gpu.drain();
             self.cup = None;
-            let model = self
-                .pure_loaded
-                .as_ref()
-                .and_then(|loaded| loaded.cup_data(&shown.entry))
+            let cups = match (&self.pure_loaded, &self.board) {
+                (Some(loaded), _) => Some(&loaded.cups),
+                (None, Some(screens)) => Some(&screens.cups),
+                (None, None) => None,
+            };
+            let model = cups
+                .and_then(|cups| cups.data(&shown.entry))
                 .map(|data| disc::Circuit::from_vex(data, false));
             let model = match model {
                 Some(Ok(model)) => Some(model),
@@ -155,10 +162,12 @@ impl Front {
         gpu.camera(shown.view_projection.y_axis.y);
         gpu.matrices(shown.view_projection, Mat4::IDENTITY);
         // The strips draw in by scrolling past the end of their picture, which holds there.
-        gpu.repeat_textures(false);
+        gpu.repeat_textures(!shown.strips);
         model.animate(shown.seconds, disc::EVERYWHERE);
         model.draw_moving_at(gpu, shown.place, &mut scene::Weight::default());
-        model.draw_shine_at(gpu, shown.place);
+        if shown.strips {
+            model.draw_shine_at(gpu, shown.place);
+        }
         gpu.repeat_textures(true);
     }
 

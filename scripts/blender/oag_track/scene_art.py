@@ -28,6 +28,7 @@ as pads do.
 """
 
 import array
+import json
 import math
 import os
 import re
@@ -41,7 +42,7 @@ from .artfile import ArtError
 from .model import Art, ArtMesh, DirectionalLight, LensFlare, Skybox, Sun, Texture
 
 CACHE_TOLERANCE = 1e-5
-HOST_ENTRY, HOST_NAME = images.HOST_ENTRY, images.HOST_NAME
+HOST_ENTRY, HOST_NAME, HOST_ALSO = images.HOST_ENTRY, images.HOST_NAME, images.HOST_ALSO
 COVER_LIFT = 5.0
 
 
@@ -314,8 +315,9 @@ def ambient(scene):
     return None
 
 
-def collect(context, depsgraph, plate_index):
-    """The `Art` the scene authors, or None when it authors none (a 1.0 file)."""
+def collect(context, depsgraph, plate_index, clocks=()):
+    """The `Art` the scene authors, or None when it authors none (a 1.0 file). `clocks`: the
+    objects whose keyframes move collision; art they move too is in the same animation."""
     scene = context.scene
     objs = sorted((o for o in scene.objects if is_art(o)), key=lambda o: (o.get("oag_art_index", 1 << 30), _natural(o.name)))
     sun_obj = the_sun(scene)
@@ -339,9 +341,9 @@ def collect(context, depsgraph, plate_index):
             for n in range(first, len(meshes)):
                 meshes[n].transform = trs[0]
                 chans += scene_motion.channels(n, times, trs)
-            groups.append(
-                (scene_motion.anim_name(o), o.oag_loop, chans, o.oag_on.strip() or None, scene_motion.on_value(o))
-            )
+            owner = scene_motion.owner(o)
+            name, repeat, on, on_value = scene_motion.clock(owner if owner in clocks else o)
+            groups.append((name, repeat, chans, on, on_value))
         sun_rotation = None
         sun_pose = moving.get(sun_obj) if sun_obj is not None else None
         if sun_pose is not None:
@@ -454,6 +456,8 @@ def populate(context, art, manifest_dir, pad_objects):
         if t.host is not None:
             img = bpy.data.images.new(t.host[1].rsplit("\\", 1)[-1], 8, 8)
             img[HOST_ENTRY], img[HOST_NAME] = t.host
+            if t.also:
+                img[HOST_ALSO] = json.dumps(t.also)
         else:
             path = os.path.join(manifest_dir, t.image)
             img = bpy.data.images.load(path, check_existing=True) if os.path.isfile(path) else bpy.data.images.new(t.image, 8, 8)

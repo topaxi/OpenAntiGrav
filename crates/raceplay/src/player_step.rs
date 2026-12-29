@@ -128,7 +128,9 @@ impl RaceSim {
     ) -> oag_physics::ShipControls {
         let flown = self.flown_for_the_player(slot);
         let mut controls = if flown {
-            self.autopilot_controls(slot)
+            let mut controls = self.autopilot_controls(slot);
+            self.hold_for_a_gate(slot, &mut controls);
+            controls
         } else {
             self.release_autopilot(slot);
             let armament = &self.world.ships[slot].armament;
@@ -338,7 +340,7 @@ impl Race {
             controls,
             &handling,
             &env,
-            &*self.core.sim.collision,
+            &self.core.sim.collision,
             self.core.sim.dt,
         );
         self.core
@@ -441,6 +443,10 @@ impl Race {
             self.core.sim.respawn_cooldown[slot].saturating_sub(1);
         // Held in a transit: no trigger reads, so no dwell is banked out of the world.
         if self.core.sim.reset_held(slot) {
+            return;
+        }
+        let last_on_track = Some(self.core.sim.last_on_track[slot] as usize);
+        if self.take_the_caught_away(slot, &step.evaluated.wall, last_on_track) {
             return;
         }
         // **Not a wreck**, the same gate `step_opponents` applies: in an

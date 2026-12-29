@@ -9,6 +9,7 @@ use oag_ui::font::Atlas;
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::{Language, StringTable};
 use oag_ui::menu::{Definition, Frame, Menu, Skin, draw_list, read_frame};
+use oag_ui::quads::HudStretch;
 
 use oag_ui_screens::campaign::footer::NavigationLegend;
 use oag_ui_screens::picker::FaceScales;
@@ -20,6 +21,17 @@ use oag_ui_screens::shell::{fonts, headings, screens, sprites};
 pub const ROWS: usize = 0;
 pub const BODY: usize = 1;
 pub const TITLE: usize = 2;
+
+/// `rules` for a screen that draws the layout at `scale` pixels a unit: below one, the snapped
+/// pen keeps its positions and the glyphs keep their fractional size
+/// (`docs/ui/save-notice.md`, "Boot notice").
+#[must_use]
+pub fn rules_at(rules: HudStretch, scale: f32) -> HudStretch {
+    HudStretch {
+        unsnapped_quads: scale < 1.0,
+        ..rules
+    }
+}
 
 pub struct Shell {
     /// Every language of the source, for [`reword`].
@@ -40,6 +52,9 @@ pub struct Shell {
     pub frame: Frame,
     pub skin: Skin,
     pub pens: oag_ui::font::Pens,
+    /// How the menu's pages and the boot notice draw their text, the desktop's own rule.
+    /// The results pages take none.
+    pub rules: HudStretch,
     pub definition: Definition,
     pub strings: StringTable,
     /// The LANGUAGE row's values: each language of the source the menu's face can spell.
@@ -171,6 +186,7 @@ fn words(
     } else {
         match read_pulse(archives, &strings, layout.faces, layout.grid, &globals) {
             Ok(screens) => Some(Screens {
+                cups: crate::cup::Cups::read(archives, &screens.rewards),
                 results: screens.results,
                 menu: screens.menu,
                 rewards: screens.rewards,
@@ -399,6 +415,7 @@ pub fn load(
         frame,
         skin,
         pens: fonts::pens_of(menu_skin),
+        rules: fonts::text_rules(menu_skin),
         definition,
         strings,
         languages: offered,

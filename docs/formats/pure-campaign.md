@@ -406,7 +406,7 @@ progress).
 | 1st shows the gold cup, 2nd the silver, 3rd the bronze, each inside the blue corner brackets; 6th shows neither cup nor brackets | four captures | 90 |
 | The cup appears about 1.4 s after the page opens: `TrophyPanel`'s `Delay="1.4"` | frames against the authored value | 85 |
 | It draws itself in a strand at a time: each of its three meshes scrolls its picture from `v` 0 to 3.0 over frames 10 to 100 of its own animation, and holds. The sampler has to clamp: with a repeating one the last frame equals the first and the logo stays half drawn | the `.vex` keys; ours with a clamped sampler matches the original's frames from empty to the whole logo | 80 |
-| It turns about its vertical axis, one turn in about 2.1 s (edge on every 1.05 s) | 110 frames of the original | 75 |
+| It turns about its vertical axis, one turn in about 2.1 s (edge on every 1.05 s) | 110 frames of the original; Pulse's trophies turn at 3.0 rad/s, 2.094 s, in code ([endrace-screens.md](../ui/endrace-screens.md)), Pure's own code unread | 80 |
 
 ### The cup's camera and size
 

@@ -1,6 +1,7 @@
 //! The art section (ADR-0076): a round trip that is exact, a file with no art
 //! that is what 1.0 wrote, and every way an art section is refused by name.
 
+use oag_trackfile::art::HostName;
 use oag_trackfile::art::visibility;
 use oag_trackfile::art::{
     Art, ArtMaterial, ArtMesh, Blend, LensFlare, Light, ShadowRole, Sun, TextureSource,
@@ -54,6 +55,10 @@ pub(crate) fn art() -> Art {
             TextureSource::Host {
                 entry: r"Data\Tracks\01_Track.vex".into(),
                 name: "LensflareComponents.tga".into(),
+                also: vec![HostName {
+                    entry: r"Data\Tracks\02_Track.vex".into(),
+                    name: "Flare.tga".into(),
+                }],
             },
         ],
         sky: Some(r"Data\Tracks\01_Track.vex".into()),

@@ -247,6 +247,7 @@ fn each_circuit_family_reads_its_own_weapon_tables() {
 #[test]
 fn an_omega_opponents_cannon_trigger_is_the_decisions() {
     assert!(TITLE.weapons.opponent_fire.value.cannon_held_by_decision);
+    assert!(TITLE.weapons.cannon_release_zeroes_clock.value);
 }
 
 /// Two ship classes, two damage-off recoveries: the HD ship's 4 a second and the 2048 ship's 10.

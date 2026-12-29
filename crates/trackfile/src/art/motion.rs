@@ -1,7 +1,7 @@
 //! Keyframed motion of a track's art (ADR-0076 decision 10): glTF `animations`
 //! whose channels move an art mesh node or turn the sun, played by the renderer
-//! against the race clock. **Visual only**: nothing here reaches collision,
-//! pads or the spline, and the simulation never reads it.
+//! against the race clock. **Visual only**: the simulation never reads it. An
+//! animation that moves collision too has that half in [`crate::moving`].
 //!
 //! The keys are stored as glTF carries them and never sampled here: sampling a
 //! rotation is trigonometry, and this crate is in `check-determinism`'s scan
@@ -28,6 +28,9 @@ pub struct Animation {
     /// `oag_on_value`: with `on`, start only on an event carrying exactly this value.
     /// `None` starts on any value. Meaningless without `on`.
     pub on_value: Option<f32>,
+    /// Whether it moves colliders too ([`crate::moving::Mover`], by its name), so that the race
+    /// and not the picture says where it is.
+    pub moves_collision: bool,
 }
 
 impl Animation {
@@ -176,7 +179,8 @@ fn range(what: &str, why: impl Into<String>) -> Error {
     }
 }
 
-fn quaternion(what: &str, q: [f32; 4]) -> Result<(), Error> {
+/// Refuses a rotation that is not of length one.
+pub(crate) fn unit_length(what: &str, q: [f32; 4]) -> Result<(), Error> {
     let len = q.iter().map(|c| c * c).sum::<f32>().sqrt();
     if (len - 1.0).abs() > UNIT_TOLERANCE {
         return Err(range(what, format!("a rotation of length {len}, not 1")));
@@ -198,7 +202,7 @@ pub(crate) fn validate_trs(what: &str, trs: &Trs) -> Result<(), Error> {
             field: "transform".into(),
         });
     }
-    quaternion(what, trs.rotation)
+    unit_length(what, trs.rotation)
 }
 
 /// Checks the animations against the art they move: keys well formed, every
@@ -237,7 +241,7 @@ pub(crate) fn validate(art: &crate::art::Art) -> Result<(), Error> {
             }
             if let Keys::Rotation(keys) = &ch.keys {
                 for &q in keys {
-                    quaternion(&what, q)?;
+                    unit_length(&what, q)?;
                 }
             }
             match ch.target {
@@ -289,7 +293,7 @@ pub(crate) fn validate(art: &crate::art::Art) -> Result<(), Error> {
     }
     let turned = driven.iter().any(|(t, _)| *t == Target::Sun);
     match (art.sun_rotation, turned) {
-        (Some(q), true) => quaternion("art sun node", q)?,
+        (Some(q), true) => unit_length("art sun node", q)?,
         (None, true) => {
             return Err(range(
                 "art sun node",

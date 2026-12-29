@@ -39,6 +39,9 @@ pub enum RespawnCause {
     /// or a corner under its floor (`Cage_ResolveCraft`, `0x08831aa4`, returning
     /// `2` to `Ship_SetState(3)` at `0x08842394`). The original's own.
     Cage,
+    /// A part of the track that moves left the craft no room
+    /// (`docs/physics/moving-collision.md`, "In a race").
+    Caught,
     /// The craft was wrecked and is being brought back by the destroyed-craft
     /// pass, not rescued from anywhere: a shield running out is not a fall.
     Destroyed,
@@ -91,6 +94,7 @@ impl RespawnCause {
             Self::Airborne => "airborne",
             Self::Distance => "distance",
             Self::Cage => "cage",
+            Self::Caught => "caught",
             Self::Destroyed => "wrecked",
         }
     }
@@ -117,7 +121,7 @@ impl RaceSim {
     /// caller that skipped it while a cooldown ran would let a craft bank
     /// dwell it never spent.
     pub(super) fn beneath_too_long(&mut self, slot: usize) -> bool {
-        let under = self.beneath_the_line(slot);
+        let under = self.beneath_the_line(slot) && !self.on_a_moving_floor(slot);
         let ship = &self.world.ships[slot];
         let outside = self
             .line_of(slot)
@@ -194,6 +198,9 @@ impl RaceSim {
     /// the flag - measured at 2,242 consecutive ticks on `05_Track` at ace, which
     /// is the longest apparent stall on the whole disc and is not a stall at all.
     /// And the speed itself excludes one merely cornering slowly.
+    ///
+    /// A craft that waits at a gate has no throttle on and is excluded too, unless nobody opens the
+    /// gate: then its patience ([`Self::patience_at_a_gate`]) runs out.
     pub(super) fn stalled(&mut self, slot: usize) -> bool {
         let ship = &self.world.ships[slot];
         // `ShipState::thrust` is the commanded throttle on the original's `0..=100`
@@ -203,7 +210,8 @@ impl RaceSim {
         // multiplies the throttle by an arbitrary fraction, and an exact
         // comparison against a scaled throttle is the mistake that silently
         // stopped opponents boosting once.
-        let stopped = ship.physics.thrust > 0.0
+        let patience = self.patience_at_a_gate(slot);
+        let stopped = (ship.physics.thrust > 0.0 || patience.is_some())
             && !ship.standing.finished()
             && ship.physics.body.linear_velocity.length() < self.reset_triggers.stall_speed;
         self.stalled_ticks[slot] = if stopped {
@@ -219,7 +227,8 @@ impl RaceSim {
         // so the guard stays where it is needed.
         !self.racing_line.is_empty()
             && self.armed(slot, self.reset_triggers.stalled)
-            && (pinned || self.stalled_ticks[slot] >= self.reset_triggers.stall_ticks)
+            && (pinned
+                || self.stalled_ticks[slot] >= patience.unwrap_or(self.reset_triggers.stall_ticks))
     }
 
     /// Whether a `Reset` contact this tick (`contact`, [`Self::reset_zone_contact`])
@@ -326,7 +335,7 @@ impl RaceSim {
                 .position
                 .distance_squared(sample)
                 > units * units
-        });
+        }) && !self.on_a_moving_floor(slot);
         self.distant_ticks[slot] = if far {
             self.distant_ticks[slot].saturating_add(1)
         } else {
@@ -377,12 +386,22 @@ impl Race {
         self.respawn_at(slot, &sample, sample.racing_line);
     }
 
-    /// Puts the craft at rest at `sample`, `lateral` across the road from its middle.
-    fn respawn_at(&mut self, slot: usize, sample: &Sample, lateral: f32) {
+    /// Puts the craft at rest at `sample`, `lateral` across the road from its middle, or further
+    /// back where something moves there. Whether it is at `sample`.
+    fn respawn_at(&mut self, slot: usize, sample: &Sample, lateral: f32) -> bool {
         let ship = &self.core.sim.world.ships[slot];
         let height = rig_spawn_height(&ship.handling, None, &ship.physics.hover_rig);
         let pose = Pose::from_sample(sample, lateral, height);
+        // Never into something that moves there.
+        if self.core.sim.in_the_way(pose.position) {
+            let crumb = self.core.sim.breadcrumbs[slot].take_oldest();
+            let clear = self.core.sim.relocate_clear(crumb, 0.0);
+            let pose = clear.map_or(pose, |clear| clear.pose);
+            self.put_back(slot, pose, Vec3::ZERO);
+            return false;
+        }
         self.put_back(slot, pose, Vec3::ZERO);
+        true
     }
 
     /// [`Self::respawn`] for an opponent, at `index` of the line its driver is on. A craft on a
@@ -402,8 +421,8 @@ impl Race {
             .clear_of_the_band(slot, index, &sample)
             .unwrap_or(sample.racing_line);
         let branching = sim.world.ships[slot].driver.branching;
-        self.respawn_at(slot, &sample, lateral);
-        if branching.route != 0 {
+        // Further back it can be on another road: the driver keeps what the placing found there.
+        if self.respawn_at(slot, &sample, lateral) && branching.route != 0 {
             let driver = &mut self.core.sim.world.ships[slot].driver;
             driver.branching = branching;
             driver.index = u32::try_from(index).unwrap_or(0);
@@ -412,6 +431,29 @@ impl Race {
 }
 
 impl RaceSim {
+    /// [`crate::breadcrumbs::relocate`], further back along the line where something moves at that
+    /// place. No crumb is laid there, but the first is the grid's, which a part may cross.
+    fn relocate_clear(&self, crumb: Vec3, speed: f32) -> Option<crate::breadcrumbs::Relocation> {
+        const STEP: f32 = 20.0;
+        let first = crate::breadcrumbs::relocate(&self.spline, crumb, speed)?;
+        let (mut placed, mut step) = (first, STEP);
+        for _ in 0..64 {
+            let position = placed.pose.position;
+            if !self.in_the_way(position) {
+                return Some(placed);
+            }
+            let back = position - placed.pose.orientation * Vec3::NEG_Z * step;
+            placed = crate::breadcrumbs::relocate(&self.spline, back, speed)?;
+            // The same sample again: its neighbour is further off than that.
+            step = if placed.pose.position == position {
+                step + STEP
+            } else {
+                STEP
+            };
+        }
+        Some(first)
+    }
+
     /// The lateral offset of the lane band's edge nearer to craft `slot`, at `sample`, its line's
     /// `index`; `None` where the racing line is clear.
     fn clear_of_the_band(&self, slot: usize, index: usize, sample: &Sample) -> Option<f32> {
@@ -464,6 +506,11 @@ impl RaceSim {
     /// `flags` is the spline record the craft was located on this tick, `None`
     /// on a track with nothing to locate on.
     pub(super) fn lay_crumb(&mut self, slot: usize, flags: Option<u8>) {
+        let flags = if self.no_place_for_a_crumb(slot) {
+            Some(crate::breadcrumbs::NO_CRUMB_FLAG)
+        } else {
+            flags
+        };
         let physics = &self.world.ships[slot].physics;
         self.breadcrumbs[slot].lay(
             physics.body.position,
@@ -525,7 +572,7 @@ impl Race {
             return;
         }
         let dt = self.core.sim.dt;
-        match crate::breadcrumbs::relocate(&self.core.sim.spline, crumb, speed) {
+        match self.core.sim.relocate_clear(crumb, speed) {
             Some(placed) => {
                 let staggered = crate::breadcrumbs::stagger(placed, repeats, dt);
                 let relocation =

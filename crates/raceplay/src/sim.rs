@@ -91,7 +91,7 @@ use super::*;
 /// **A shared field holds plain data.** No `Cell`, `Mutex` or lazy cell that is not
 /// derived from the field's own value may enter one: it would be one piece of state
 /// across the race and every snapshot, and the text cannot show that. The only cell
-/// in the half is `CollisionWorld`'s broadphase, built once from the colliders.
+/// in the half is the collision world's broadphase, built once from the colliders.
 #[derive(Debug, Clone)]
 pub struct RaceSim {
     /// The simulation state.
@@ -121,7 +121,9 @@ pub struct RaceSim {
     pub(crate) run_stats: crate::results::RunStats,
     /// The seat [`Self::run_stats`] counts, [`super::Race::set_seat`]'s. `None`: the primary.
     pub(crate) recorder: Option<usize>,
-    pub(super) collision: Arc<CollisionWorld>,
+    pub(super) collision: CollisionWorld,
+    /// What moves on the circuit, and when what is triggered started.
+    pub(super) movers: crate::movers::Movers,
     pub(super) spline: Arc<Spline>,
     /// The authored racing line, as the opponents' drivers want it.
     ///
@@ -548,6 +550,8 @@ pub struct RaceSim {
     pub(super) plasma_release_at_display_scale: bool,
     /// [`SimSetup::rocket_launch_at_display_scale`].
     pub(super) rocket_launch_at_display_scale: bool,
+    /// [`SimSetup::cannon_release_zeroes_clock`].
+    pub(super) cannon_release_zeroes_clock: bool,
     /// What a craft's box does to a projectile's probes - see
     /// [`SimSetup::own_craft_box_hides_track`].
     pub(super) own_craft_box_hides_track: oag_title::weapons::OwnCraftBox,
@@ -920,7 +924,8 @@ impl RaceSim {
                 _ => false,
             }
         }
-        Arc::ptr_eq(&self.collision, &other.collision)
+        Arc::ptr_eq(self.collision.fixed(), other.collision.fixed())
+            && self.movers.shares_constant_half_with(&other.movers)
             && Arc::ptr_eq(&self.spline, &other.spline)
             && Arc::ptr_eq(&self.racing_line, &other.racing_line)
             && Arc::ptr_eq(&self.ai_order, &other.ai_order)

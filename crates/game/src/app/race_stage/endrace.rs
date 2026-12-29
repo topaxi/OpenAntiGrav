@@ -21,7 +21,7 @@ use anyhow::Result;
 
 use oag_ui_screens::endrace::{
     EliminationResults, EndRaceMenu, FieldResults, PeopleResults, Results, Rewards,
-    TournamentResults, ZoneResults,
+    TournamentResults, ZoneResults, trophy,
 };
 
 use crate::render::Renderer;
@@ -91,6 +91,8 @@ pub(crate) struct EndRaceRuntime {
     /// drawn over the screen's own draw list with the `Mode3D` camera the
     /// disc authors for it.
     trophy: Option<(crate::preview::Preview, oag_ui::screen::Model)>,
+    /// Ticks `EndRace Rewards` has been up: what its trophy turns by.
+    rewards_ticks: u32,
     /// The place and medal lines this race's screens speak; `None` on a title
     /// whose triggers were not read (Wipeout HD/Fury).
     voice: endrace_voice::Speaker,
@@ -272,7 +274,7 @@ impl EndRaceRuntime {
             }
             _ => menu,
         };
-        let trophy = trophy_index(rewards.as_ref(), trophies.iter().map(|trophy| trophy.0))
+        let trophy = trophy::index(rewards.as_ref(), trophies.iter().map(|trophy| trophy.0))
             .and_then(|index| {
                 let (_, preview, placement) = trophies.into_iter().nth(index)?;
                 Some((preview, placement))
@@ -289,6 +291,7 @@ impl EndRaceRuntime {
             menu,
             flow,
             trophy,
+            rewards_ticks: 0,
             voice: endrace_voice::Speaker::new(voice),
             field: None,
             standings: None,
@@ -384,10 +387,11 @@ impl EndRaceRuntime {
     /// legend's fade run off. Nothing on any other screen.
     pub(crate) fn tick_flow(&mut self) {
         self.flow.tick();
-        if self.flow.which() == Which::Rewards
-            && let Some(loyalty) = self.rewards.as_mut().and_then(|r| r.loyalty.as_mut())
-        {
-            loyalty.reveal.tick();
+        if self.flow.which() == Which::Rewards {
+            self.rewards_ticks = self.rewards_ticks.saturating_add(1);
+            if let Some(loyalty) = self.rewards.as_mut().and_then(|r| r.loyalty.as_mut()) {
+                loyalty.reveal.tick();
+            }
         }
         if let Some(event) = &mut self.event
             && self.flow.which() == Which::Results
@@ -742,13 +746,11 @@ impl EndRaceRuntime {
             .overlay(device, queue, encoder, view, &layers.flatten(), viewport);
         // The trophy after the screen's own widgets: nothing this build
         // draws on `Rewards` overlaps it (`MedalImg` hides under an earned
-        // medal, `BigPos` is not drawn on Pulse). Held at its first frame -
-        // every `TrophyPanel` model authors `StartPaused="yes"`, and the
-        // `|= 4` `EndRaceRewards_OnEnter` sets on the chosen one reads as
-        // the widget's visible bit, not an animation release.
+        // medal, `BigPos` is not drawn on Pulse).
         if self.flow.which() == Which::Rewards
             && let Some((preview, placement)) = &mut self.trophy
         {
+            let pose = trophy::pose(placement, self.rewards_ticks);
             preview.draw_mode3d(
                 device,
                 queue,
@@ -757,25 +759,11 @@ impl EndRaceRuntime {
                 viewport,
                 target_size,
                 self.skin.space(),
-                placement,
-                0.0,
+                &pose.model,
+                pose.seconds,
             );
         }
     }
-}
-
-/// The trophy a race shows, as an index into the medals the disc places: the one whose
-/// medal a campaign cell awarded, `None` on a race with no cell or no medal, as
-/// `EndRaceRewards_OnEnter`'s own two branches have it
-/// (`docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`). Over the medals alone so it
-/// tests without a decoded mesh.
-fn trophy_index(
-    rewards: Option<&Rewards>,
-    medals: impl IntoIterator<Item = oag_tables::race_campaign::Medal>,
-) -> Option<usize> {
-    let rewards = rewards.filter(|rewards| rewards.campaign)?;
-    let medal = rewards.medal?;
-    medals.into_iter().position(|candidate| candidate == medal)
 }
 
 /// What decides whether `EndRace Menu` offers WATCH REPLAY, this build's own row
@@ -845,8 +833,6 @@ mod tests {
         assert!(super::on_end_screens(true, false, false));
     }
 
-    use super::trophy_index;
-    use oag_tables::race_campaign::Medal;
     use oag_ui_screens::endrace::Headline;
     use oag_ui_screens::endrace::build::headline;
 
@@ -866,28 +852,6 @@ mod tests {
             headline(oag_race::Mode::ZoneBattle, Some(8)),
             Headline::Position(8)
         );
-    }
-
-    /// A campaign medal picks its own trophy; no cell, or no medal, picks
-    /// none - `EndRaceRewards_OnEnter`'s two branches.
-    #[test]
-    fn a_campaign_medal_picks_its_own_trophy_and_nothing_else_picks_one() {
-        let rewards = |medal, campaign| oag_ui_screens::endrace::Rewards {
-            tier: None,
-            medal,
-            campaign,
-            loyalty: None,
-        };
-        let loaded = [Medal::Gold, Medal::Silver, Medal::Bronze];
-        let pick = |r: &oag_ui_screens::endrace::Rewards| trophy_index(Some(r), loaded);
-        assert_eq!(pick(&rewards(Some(Medal::Bronze), true)), Some(2));
-        assert_eq!(pick(&rewards(Some(Medal::Gold), true)), Some(0));
-        assert_eq!(pick(&rewards(Some(Medal::Gold), false)), None);
-        assert_eq!(pick(&rewards(None, true)), None);
-        assert_eq!(trophy_index(None, loaded), None);
-        let missing = [Medal::Gold];
-        let silver = rewards(Some(Medal::Silver), true);
-        assert_eq!(trophy_index(Some(&silver), missing), None);
     }
 
     /// **The regression this pins**: a confirm on a finished race with a

@@ -55,12 +55,7 @@ pub(super) fn bar_model_draws(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> 
             w,
             h,
         ];
-        let mut uv = [
-            placed.x as f32,
-            placed.y as f32,
-            placed.width as f32,
-            placed.height as f32,
-        ];
+        let mut uv = placed.sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32]);
         if let Some(fraction) = fraction {
             if fraction <= 0.0 {
                 continue;

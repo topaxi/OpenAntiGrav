@@ -129,6 +129,8 @@ pub struct Front {
     frame: Frame,
     skin: Skin,
     pens: oag_ui::font::Pens,
+    /// The text rules of every page but the results ([`Shell::rules`]).
+    rules: HudStretch,
     menu: Menu,
     unwritten: Unwritten,
     /// The licence text over the list, where one is open.
@@ -218,6 +220,7 @@ impl Front {
             frame,
             skin,
             pens,
+            rules,
             mut definition,
             strings,
             languages,
@@ -324,6 +327,7 @@ impl Front {
             frame,
             skin,
             pens,
+            rules,
             menu,
             unwritten: Unwritten::default(),
             reading: None,
@@ -396,7 +400,7 @@ impl Front {
 
     fn offer_variants(&mut self) {
         if let Some(variants) = &self.variants {
-            variants.supply(&mut self.menu, &mut self.pick, &self.records);
+            variants.supply(&mut self.pick, &self.records);
         }
     }
 
@@ -670,7 +674,7 @@ impl Front {
                             &setting,
                             value,
                         );
-                        if matches!(setting.as_str(), "race.team" | "race.variant") {
+                        if setting == "race.team" {
                             self.offer_variants();
                         }
                     }
@@ -1140,7 +1144,7 @@ impl Front {
             Finished::Table(board) => board,
             Finished::Pure(pages) => {
                 let list = pages.list(&self.strings);
-                self.paint(&list);
+                self.paint_results(&list);
                 return;
             }
         };
@@ -1154,7 +1158,7 @@ impl Front {
                 .find(|(name, _)| name == src)
                 .map(|(_, placed)| *placed)
         });
-        self.paint(&list);
+        self.paint_results(&list);
     }
 
     /// The boot notice, which SCREEN SIZE leaves alone as on the desktop.
@@ -1165,12 +1169,18 @@ impl Front {
         };
         let list = warning.list(&self.strings, self.skin.space().size, self.offer.title());
         let (icon, ticks) = (warning.icon(), warning.ticks());
-        let rules = n3ds_drive::warning::text_rules(Some(warning), self.offer.title());
-        self.paint_scaled(&list, 1.0, rules);
+        self.paint_scaled(&list, 1.0, self.rules);
         saver::paint_boot_icon(icon, ticks);
     }
 
+    /// A page of the menu, drawn by the title's own text rules.
     fn paint(&mut self, list: &[Draw]) {
+        let scale = self.settings.options.screen_scale(self.offer.title());
+        self.paint_scaled(list, scale, self.rules);
+    }
+
+    /// A results page, which takes no pen rule, as in the desktop's window.
+    fn paint_results(&mut self, list: &[Draw]) {
         let scale = self.settings.options.screen_scale(self.offer.title());
         self.paint_scaled(list, scale, HudStretch::default());
     }

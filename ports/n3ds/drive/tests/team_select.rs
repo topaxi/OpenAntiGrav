@@ -1,6 +1,7 @@
 //! `Team Selection` over the disc: the teams the desktop's screen lists, driven by presses.
 
-use n3ds_drive::team_select::{Opening, Outcome, TeamSelect};
+use n3ds_drive::team_select::{Chosen, Opening, Outcome, TeamSelect};
+use n3ds_drive::variants::Variants;
 use n3ds_drive::{Button, Input, disc_offer, menu::SUPPORT, shell};
 use oag_raceplay::front::Offer;
 use oag_records::Store;
@@ -12,8 +13,9 @@ fn press(page: &mut TeamSelect, button: Button) -> Outcome {
 }
 
 /// Red if the page lists other teams than the desktop's, in another order, if a press stops
-/// moving or picking, if a livery cycler shows for a skin no port flies, or if the turning
-/// ship is not the picked team's, off the screen, or has no flap hinges to seat.
+/// moving or picking, if the livery row holds a skin no port flies or a hull not opened, if it
+/// does not wrap or a team step keeps a hull, or if the turning ship is not the picked team's
+/// hull, off the screen, or has no flap hinges to seat.
 #[test]
 #[ignore = "needs the Pulse PSP disc image"]
 fn the_page_lists_the_desktops_teams_and_picks_by_presses() {
@@ -38,15 +40,16 @@ fn the_page_lists_the_desktops_teams_and_picks_by_presses() {
     .map(|team| team.id)
     .collect();
 
-    for records in [Store::default(), {
-        let mut earned = Store::default();
-        for team in &desktop {
-            earned.record_loyalty(title, team, 1_000_000);
-        }
-        earned
-    }] {
+    let variants = Variants::read(source, title, Box::new(|_, _| true)).expect("the row");
+    let mut earned = Store::default();
+    for team in &desktop {
+        earned.record_loyalty(title, team, 1_000_000);
+    }
+    for (records, row) in [(Store::default(), 1), (earned.clone(), 3)] {
+        let hulls_of = |team: &str| variants.hulls(team, &records);
         let (mut page, _) = TeamSelect::open(&Opening {
-            hull_of: &|_| None,
+            hull: "",
+            hulls_of: &hulls_of,
             source,
             title,
             layout: &front.layout,
@@ -60,7 +63,7 @@ fn the_page_lists_the_desktops_teams_and_picks_by_presses() {
         assert_eq!(page.selected(), Some(desktop[2].as_str()));
         let mut seen = Vec::new();
         for _ in 0..desktop.len() {
-            assert_eq!(page.liveries(), 0, "no livery row on a port");
+            assert_eq!(page.liveries(), row, "Classic and the hulls opened");
             seen.push(page.selected().expect("a team").to_string());
             assert!(matches!(press(&mut page, Button::Down), Outcome::Stay));
         }
@@ -98,46 +101,86 @@ fn the_page_lists_the_desktops_teams_and_picks_by_presses() {
         let mut wanted = desktop.clone();
         wanted.rotate_left(2);
         assert_eq!(seen, wanted);
-        let Outcome::Picked(team) = press(&mut page, Button::Cross) else {
+        let Outcome::Picked(chosen) = press(&mut page, Button::Cross) else {
             panic!("Cross picks");
         };
-        assert_eq!(team, desktop[2]);
+        assert_eq!(chosen.team, desktop[2]);
+        assert_eq!(chosen.hull.as_deref(), Some(""));
         assert!(matches!(press(&mut page, Button::Circle), Outcome::Back));
     }
 
-    // Where the race flies the Concept hull, the page turns it and seats it from its own file.
-    let concept = desktop[2].clone();
-    let shown = |team: &str| (team == concept).then(|| "extra".to_owned());
-    let (page, _) = TeamSelect::open(&Opening {
-        hull_of: &shown,
+    // Right and left walk the row and wrap; a team step goes back to `Classic`.
+    let picked = desktop[2].clone();
+    let hulls_of = |team: &str| variants.hulls(team, &earned);
+    let (mut page, _) = TeamSelect::open(&Opening {
+        hull: "",
+        hulls_of: &hulls_of,
         source,
         title,
         layout: &front.layout,
         strings: &front.strings,
-        records: &Store::default(),
+        records: &earned,
         teams: &offer.teams,
         mode: oag_race::Mode::TimeTrial,
-        selected: &concept,
+        selected: &picked,
     })
     .expect("the page");
-    let craft_of = |team: &str, archives: &mut oag_assets::Archives| {
-        page.craft_of(
-            team,
-            archives,
-            &front.strings,
-            oag_display::space::Space::PSP,
-        )
-        .expect("the team's screen reads")
-        .expect("a ship")
+    let mut walk = |button| {
+        press(&mut page, button);
+        page.hull().map(str::to_owned)
     };
-    let craft = craft_of(&concept, &mut archives);
-    assert_eq!(craft.entry, format!(r"Data\Ships\{concept}\extra_FE.vex"));
+    for (button, hull) in [
+        (Button::Right, "extra"),
+        (Button::Right, "zone01"),
+        (Button::Right, ""),
+        (Button::Left, "zone01"),
+        (Button::Down, ""),
+        (Button::Up, ""),
+        (Button::Right, "extra"),
+    ] {
+        assert_eq!(walk(button).as_deref(), Some(hull), "{button:?}");
+    }
+    let Outcome::Picked(chosen) = press(&mut page, Button::Cross) else {
+        panic!("Cross picks");
+    };
     assert_eq!(
-        craft.race_entry,
-        Some(format!(r"Data\Ships\{concept}\extra.vex"))
+        chosen,
+        Chosen {
+            team: picked.clone(),
+            hull: Some("extra".into())
+        }
     );
-    let data = archives.read_name(&craft.entry).expect("the Concept hull");
-    assert!(!data.is_empty());
-    let ordinary = craft_of(&desktop[0], &mut archives);
-    assert!(ordinary.entry.ends_with(r"\ship_FE.vex"));
+
+    // The page opens on the hull picked, and turns and seats it from its own file.
+    for stem in ["extra", "zone01"] {
+        let (page, _) = TeamSelect::open(&Opening {
+            hull: stem,
+            hulls_of: &hulls_of,
+            source,
+            title,
+            layout: &front.layout,
+            strings: &front.strings,
+            records: &earned,
+            teams: &offer.teams,
+            mode: oag_race::Mode::TimeTrial,
+            selected: &picked,
+        })
+        .expect("the page");
+        assert_eq!(page.hull(), Some(stem));
+        let craft = page
+            .craft(
+                &mut archives,
+                &front.strings,
+                oag_display::space::Space::PSP,
+            )
+            .expect("the team's screen reads")
+            .expect("a ship");
+        assert_eq!(craft.entry, format!(r"Data\Ships\{picked}\{stem}_FE.vex"));
+        assert_eq!(
+            craft.race_entry,
+            Some(format!(r"Data\Ships\{picked}\{stem}.vex"))
+        );
+        let data = archives.read_name(&craft.entry).expect("the hull");
+        assert!(!data.is_empty());
+    }
 }

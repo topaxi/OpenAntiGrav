@@ -92,6 +92,7 @@ mod mine_branch;
 mod prototype_abilities;
 
 mod bomb_effects;
+mod cannon_release;
 mod colour_walk_2048;
 mod craft_blast_carry;
 #[cfg(feature = "extensions")]
@@ -138,6 +139,8 @@ mod lock;
 mod message_cue;
 mod mode_override;
 mod models;
+#[cfg(feature = "moving-parts")]
+mod movers;
 mod multiplayer_time_trial;
 mod near_law;
 mod original_weapon_use;
@@ -376,6 +379,7 @@ fn setup(handling: Handling) -> SimSetup {
     // build its own `None` rather than assume this one is it.
     let course = Course::from_track(&ai, None);
     SimSetup {
+        movers: Default::default(),
         foreign: None,
         mode: Mode::TimeTrial,
         eliminator_kill_target: None,
@@ -469,6 +473,7 @@ fn setup(handling: Handling) -> SimSetup {
         floor_arms_ride_launch_normal: false,
         plasma_release_at_display_scale: true,
         rocket_launch_at_display_scale: true,
+        cannon_release_zeroes_clock: false,
         own_craft_box_hides_track: oag_title::weapons::OwnCraftBox::Falls,
         laid_poses: Default::default(),
         surface_probe_lengths: oag_title::weapons::ProbeLengths::PULSE,

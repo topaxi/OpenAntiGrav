@@ -1,4 +1,5 @@
 use super::*;
+use oag_mesh::mesh::Cue;
 
 /// A unit quad, project-authored.
 fn quad(at: f32, texture: Option<usize>, blend: Blend, lit: bool) -> ArtMesh {
@@ -179,7 +180,8 @@ fn a_model_written_as_art_builds_the_same_draws_again() {
         again.textures,
         vec![TextureSource::Host {
             entry: "e".into(),
-            name: "t.png".into()
+            name: "t.png".into(),
+            also: Vec::new(),
         }]
     );
 }
@@ -358,6 +360,7 @@ fn moving() -> Art {
             repeat: Repeat::Clamp,
             on: None,
             on_value: None,
+            moves_collision: false,
             channels: vec![slide(0), slide(1)],
         },
         Animation {
@@ -365,6 +368,7 @@ fn moving() -> Art {
             repeat: Repeat::Loop,
             on: None,
             on_value: None,
+            moves_collision: false,
             channels: vec![Channel {
                 target: Target::Sun,
                 interpolation: Interpolation::Linear,
@@ -374,6 +378,13 @@ fn moving() -> Art {
         },
     ];
     a
+}
+
+fn channel_of(cue: Cue) -> Option<u32> {
+    match cue {
+        Cue::Channel(start) => Some(start.channel),
+        Cue::Mover { .. } => None,
+    }
 }
 
 /// A moving mesh rides one node slot of the model's table, its draw is moving
@@ -412,8 +423,11 @@ fn an_animation_that_starts_on_a_channel_holds_until_it_fires_then_plays_from_th
     let m = model("t", &art, vec![texel("t.png")], &mut report);
     let channel = oag_ext_abi::channel_key("test.track/open");
     let z = |seconds: f32, fired: Option<f32>| {
-        let started =
-            move |s: oag_mesh::mesh::Start| (s.channel == channel).then_some(fired).flatten();
+        let started = move |cue: Cue| {
+            (channel_of(cue) == Some(channel))
+                .then_some(fired)
+                .flatten()
+        };
         let matrices = m.sample_anim_nodes_started(seconds, &started);
         vex::transform_point(&matrices[0], m.vertices[0].position)[2]
     };
@@ -435,7 +449,7 @@ fn an_animation_that_starts_on_a_channel_holds_until_it_fires_then_plays_from_th
         "a clamped animation holds its last key"
     );
     let plain = model("t", &moving(), vec![texel("t.png")], &mut Vec::new());
-    let unstarted = |s: oag_mesh::mesh::Start| (s.channel == channel).then_some(10.0);
+    let unstarted = |cue: Cue| (channel_of(cue) == Some(channel)).then_some(10.0);
     let at = plain.sample_anim_nodes_started(1.0, &unstarted);
     assert_eq!(
         vex::transform_point(&at[0], plain.vertices[0].position)[2],
@@ -457,7 +471,10 @@ fn a_value_filtered_animation_starts_only_on_its_own_value() {
         model("t", &art, vec![texel("t.png")], &mut Vec::new())
     };
     // The log: value 2 fired at clock 10, value 3 at clock 20.
-    let log = |s: oag_mesh::mesh::Start| {
+    let log = |cue: Cue| {
+        let Cue::Channel(s) = cue else {
+            return None;
+        };
         if s.channel != channel {
             return None;
         }

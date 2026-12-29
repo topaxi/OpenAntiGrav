@@ -186,6 +186,14 @@ pub struct Weapons {
     /// Whether a LeachBeam's hit shakes the struck player's view at all. HD, 2048 and Omega step
     /// over its kind before arming one.
     pub leach_hit_shakes: crate::pre_race::Sourced<bool>,
+    /// Whether letting go of the Cannon's button zeroes its reload clock (`true`: the next
+    /// squeeze fires at once) or leaves it where it stopped (`false`).
+    ///
+    /// Pulse's `Cannon_UpdateReload` returns before touching the clock. HD's
+    /// `Ship_UpdateCannonTrigger` (`0x000e9cd0`), 2048's `Craft_UpdateCannonReload`
+    /// (`0x812cfec2`) and Omega (`0x01315f5b`) write zero
+    /// (`docs/ghidra/functions/ps4-omega-eu/opponent-cannon.md`).
+    pub cannon_release_zeroes_clock: crate::pre_race::Sourced<bool>,
 }
 
 /// What differs between titles in the opponents' fire-or-absorb decision.
@@ -241,8 +249,9 @@ impl OpponentFire {
         all_weapons: true,
         authored_eliminator: true,
         eliminator_without_row: MissingEliminatorRow::PulseScale,
-        // HD's pass holds its use byte too (`+0x1a`, `weapon-ai-fire.md`); not wired.
-        cannon_held_by_decision: false,
+        // The pass head clears the fire byte and keeps the use byte `+0x1a` for `0.7` s after a
+        // passed fire (`0x000fb928`); the Cannon fires off it (`0x000e9cd0`).
+        cannon_held_by_decision: true,
     };
     /// `WeaponAi_Update` on Omega (`0x01321000`): HD's terms, but a missing
     /// Eliminator row leaves the scales at the loader's `1.0`. 2048's loader
@@ -254,12 +263,9 @@ impl OpponentFire {
         cannon_held_by_decision: true,
         ..Self::HD
     };
-    /// `WeaponAi_DecideFireOrAbsorb` on 2048 (`0x811d59b0`): Omega's terms, but its weapon AI's
-    /// pass head was not read, so its Cannon keeps the heap's share.
-    pub const VITA_2048: Self = Self {
-        cannon_held_by_decision: false,
-        ..Self::OMEGA
-    };
+    /// `WeaponAi_DecideFireOrAbsorb` on 2048 (`0x811d59b0`): Omega's terms, and Omega's held
+    /// byte (`+0x1e`, `WeaponAi_Update` `0x811d664a`), which its Cannon fires off.
+    pub const VITA_2048: Self = Self::OMEGA;
 }
 
 /// How a Quake's wave reaches a craft.

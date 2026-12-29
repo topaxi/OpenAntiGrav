@@ -63,6 +63,21 @@ fn cases(m: &str) -> Vec<(&'static str, String, bool)> {
             cut("title = \"Fixture Octagon\"", "title = 4"),
             false,
         ),
+        (
+            "a trapped craft destroyed",
+            cut("[track]\n", "[track]\ntrapped = \"destroyed\"\n"),
+            true,
+        ),
+        (
+            "a trapped craft put back",
+            cut("[track]\n", "[track]\ntrapped = \"put_back\"\n"),
+            true,
+        ),
+        (
+            "a trapped craft eaten",
+            cut("[track]\n", "[track]\ntrapped = \"eaten\"\n"),
+            false,
+        ),
         ("six and a half seconds in the air", air("6.5"), true),
         ("whole seconds in the air", air("12"), true),
         ("no time in the air", air("0"), false),

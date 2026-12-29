@@ -285,6 +285,11 @@ const SWING: f32 = 80.0;
 /// Our own oval with its second stretch forked: an arm swinging [`SWING`] out to the side of
 /// the ring, with its own floor, and no wall along either road of the fork.
 pub(super) fn forked_oval() -> oag_trackfile::Track {
+    forked_oval_at(SPLIT)
+}
+
+/// [`forked_oval`] with the fork's mouth at point `split`.
+pub(super) fn forked_oval_at(split: usize) -> oag_trackfile::Track {
     let mut track = oag_trackfile::fixture::oval();
     let ring = track.ai.paths[0].points.clone();
     let max_spacing = track.ai.paths[0].max_spacing;
@@ -294,10 +299,10 @@ pub(super) fn forked_oval() -> oag_trackfile::Track {
         entry: Some(entry),
         exit: Some(exit),
     };
-    let arm: Vec<_> = (SPLIT..MERGE)
+    let arm: Vec<_> = (split..MERGE)
         .map(|i| {
             let mut point = ring[i];
-            let t = (i - SPLIT) as f32 / (MERGE - 1 - SPLIT) as f32;
+            let t = (i - split) as f32 / (MERGE - 1 - split) as f32;
             let out = SWING * 4.0 * t * (1.0 - t);
             for k in 0..3 {
                 point.pos[k] += point.lateral[k] * out;
@@ -334,8 +339,8 @@ pub(super) fn forked_oval() -> oag_trackfile::Track {
     track.ai = AiTrack {
         version: track.ai.version,
         paths: vec![
-            path(&ring[..SPLIT], 0, 1),
-            path(&ring[SPLIT..MERGE], 1, 2),
+            path(&ring[..split], 0, 1),
+            path(&ring[split..MERGE], 1, 2),
             path(&ring[MERGE..], 2, 0),
             path(&arm, 1, 2),
         ],

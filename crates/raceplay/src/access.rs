@@ -912,6 +912,12 @@ impl RaceSim {
         &self.collision
     }
 
+    /// The tick each triggered animation of the track's moving collision started at.
+    #[must_use]
+    pub fn mover_starts(&self) -> &[Option<u64>] {
+        self.movers.starts()
+    }
+
     /// The force-law constants every craft of this race flies, the title's.
     ///
     /// For stepping `oag_physics` outside a race under the same laws, as a pose walk against a

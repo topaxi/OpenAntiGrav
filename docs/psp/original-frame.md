@@ -11,7 +11,7 @@ unless a disassembled branch or an earlier independent reading settles it.
 ## The original, ours, what to take over
 
 Ranked by the frame time it probably saves a PSP build. The savings are estimates. "Ours
-today" is the PSP prototype (branch `psp-poc`, not merged); its figures there are a circuit lap
+today" is the PSP prototype of 2026-12-24, since grown into `ports/psp`; its figures there are a circuit lap
 on a PSP-3000 and a race in PPSSPP, and its full-race CPU figure (19 to 22 ms) is an estimate.
 
 | # | The original | Ours today (PSP prototype) | Take over | Likely saving | Conf |

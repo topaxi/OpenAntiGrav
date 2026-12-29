@@ -109,6 +109,29 @@ class CollisionNode:
     version: int = HEADER_WORD
 
 
+@dataclass
+class Part:
+    """How one collision node moves; its vertices are in its own space. Keys are (second, tuple)."""
+
+    node: int
+    translation: tuple
+    rotation: tuple
+    moves: list = field(default_factory=list)
+    turns: list = field(default_factory=list)
+    carries: bool = True
+
+
+@dataclass
+class Mover:
+    """One animation that moves colliders; the art's half is the `Animation` of the same name."""
+
+    name: str
+    parts: list = field(default_factory=list)
+    repeat: str = "loop"
+    on: str = None
+    on_value: float = None
+
+
 # The titles a track may name as its host (`[track] host`) or offer itself on
 # (`[track] titles`), spelled the way `oag_source::layers::slug` spells a title's
 # name. The host is the disc the art borrows from (host textures, the sky);
@@ -147,6 +170,9 @@ class Track:
     air_seconds: float = None
     # `[preview] pictures`: the stills a track screen shows, names relative to the manifest.
     previews: list = field(default_factory=list)
+    # The collision that moves, and `[track] trapped`: what happens to a craft it leaves no room.
+    movers: list = field(default_factory=list)
+    trapped: str = "put_back"
     # What the scene says that an author should look at; never written.
     warnings: list = field(default_factory=list)
 
@@ -239,10 +265,12 @@ class LensFlare:
 
 @dataclass
 class Texture:
-    """Exactly one of `image` (a file beside the manifest) or `host` (entry, name)."""
+    """Exactly one of `image` (a file beside the manifest) or `host` (entry, name). `also`: the
+    further (entry, name) places a host texture is looked for in."""
 
     image: str = None
     host: tuple = None
+    also: tuple = ()
 
 
 @dataclass

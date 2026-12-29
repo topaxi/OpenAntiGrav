@@ -6,9 +6,10 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use glam::Mat4;
-use n3ds_drive::Input;
 use n3ds_drive::field::Choice;
 use n3ds_drive::luck::Dealer;
+use n3ds_drive::{Input, TICK_SECONDS};
+use oag_core::repeat::MenuNav;
 use oag_raceplay::flow::{Flow, Press};
 use oag_ui::frontend::Player;
 use psp::sys::{CtrlButtons, SceCtrlLatch};
@@ -204,7 +205,7 @@ fn show(
         }
         film
     });
-    let mut input = Input::default();
+    let (mut input, mut nav) = (Input::default(), MenuNav::default());
     let mut held = pad().buttons;
     let mut frame = 0_u32;
     let began = now();
@@ -218,9 +219,8 @@ fn show(
             *idle = u32::MAX;
         }
         held = data.buttons;
-        recorded(&data)
-            .for_menu(front.triangle_leaves())
-            .snapshot(&mut input);
+        let menu = recorded(&data).for_menu(front.triangle_leaves());
+        nav.feed(TICK_SECONDS, menu.held, &mut input);
         if power::leaving() {
             front.flush();
             loop {

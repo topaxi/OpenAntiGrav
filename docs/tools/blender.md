@@ -268,7 +268,7 @@ Names are not trusted either: a host `entry` or `name` with a `..` or `.` part, 
 or stream), a NUL, or no part at all has no file on either side
 (`images.host_file` returns None and the image counts as missing; Rust's `texture_file` returns
 `None` and `export_host_textures` names it as skipped), so neither the link nor the export can
-reach outside its folder. Export writes the same `host = { entry, name }` rows as before. Keep
+reach outside its folder. Export writes the same `host = { entry, name }` rows as before, with their `also` lists. Keep
 the exported folder under `data/` (never committed) and out of a mod folder.
 **Every title.** One circuit of each title exports whole, with a disc-backed test apiece
 (`crates/raceplay/tests/host_export_ground_truth.rs`, "One circuit of each title"):
@@ -308,6 +308,30 @@ and Omega names (headless Blender 5.3, `roundtrip.py hostreal`): 15 of 15 host i
 each, never packed. **2048 and Omega: ported** (the same `psp2` path, each with its own test).
 Not exported: HD, 2048 and Omega **skies** (HD's is a cubemap `.gtf` the circuit's materials do
 not name); an open item of the track-art thread.
+
+### Another platform's disc
+
+A track made with one disc can miss pictures on another disc of the same title
+([track-file.md](../formats/track-file.md#another-platforms-disc) has the rules). The game finds a
+picture that only moved by itself. For the ones the other disc does not have:
+
+1. Write the suggestions, with the disc the track was made with first:
+
+   ```sh
+   just suggest-host-textures path/to/x.track.toml data/images/pulse-psp-eu.chd data/images/pulse-ps2-eu.chd data/host-suggestions
+   ```
+
+2. Open `suggestions.png`. Each row is one missing picture, then the eight nearest of all the
+   other disc's circuits. The rows and candidates are in the order of `suggestions.toml`.
+3. Keep the candidates that fit in that row's `also` list and put the line in the track file, or
+   put the list on the image in Blender: its **Also at** field takes `[["entry", "name"], ...]`.
+4. Race the track on the other disc. The loader report (`RUST_LOG=warn,oag=debug`) names what is
+   still missing.
+
+The ranking compares the pictures at 24 by 24 pixels, by colour and by pattern, and their file
+names: a part of a name few other pictures have counts most. The weights are chosen, not measured.
+It is a list to choose from, never a choice: the tool changes no track file. An import and an
+export keep `also` (`roundtrip.py host`). The output is disc content: keep it under `data/`.
 
 ### Hillside, the worked example (2026-10-29)
 
@@ -375,9 +399,28 @@ turning sun lamp gets the file's rest rotation as its own; for a file this add-o
 its +Z at the sun, for another the lamp may point elsewhere in the viewport while the export still
 writes the file's direction (the import's cached direction).
 
-**What moves, and what does not.** Visual only: collision, pads and the spline never move (a moving
-collider is simulation state, its own decision). A turning sun turns the `mapped` shadows and a flare
+**What moves, and what does not.** Art, the sun, and floors and walls of the collision (next
+section). Pads, triggers, the start and the line never move. A turning sun turns the `mapped` shadows and a flare
 that follows the sun; the baked `COLOR_0` and the ships' hull rig keep the pose at time zero.
+
+### Moving collision
+
+Keyframe a floor or a wall, or an object it hangs on, and it moves in the race's collision
+([track-file.md](../formats/track-file.md#moving-collision) has the rules and advice on lifts).
+Code: `scene_moving.py` and `movingfile.py`.
+
+1. Tag the mesh `floor` or `wall` as usual, and give it location or rotation keyframes.
+2. Parent its picture to it. The picture is then part of the same animation and needs no settings.
+3. Set *Motion*, *Start on* and *Start on value* on **the object that has the keyframes**. Colliders
+   that hang on one keyframed object, or on an Empty, move by its one animation, named after it.
+4. For a floor, clear *Takes craft along* to let it slide away under a craft.
+5. In the scene, *Caught by a moving part* says whether a craft with no room left is put back or
+   destroyed.
+
+It is sampled every frame like the art, so easing, parents and constraints arrive as they look. The
+object's scale goes into its vertices. What may not move is refused at the export by the object's
+name: a mag floor, a reset surface, a pad, a trigger, the start, a line, and anything faster than
+120 units a second or a loop that would jump.
 
 ## Pads per race mode
 
@@ -530,6 +573,7 @@ physics, and draws flat-shaded collision unless the file has an art section. A f
 | `oag-game --race --autopilot --track-file blender_loop.track.toml` | the player gets round at 127 speed; frames at ticks 400, 1200, 2400, 3600 read at 1280x720 |
 | Racing line (2026-10-29), AI speed plan lap on Pulse EU, `--race --opponents`, centre then computed | `blender_loop` 2,383 -> 2,373 ticks (-0.4 %); the same loop at 0.35 scale 845 -> 835 (-1.2 %), at 0.2 scale 501 -> 506 (+1.0 %, slower); Hillside's shape (12 control points, rises to 90, half width 28, 160 points, no art) 3,447 -> 3,424 (-0.7 %): small, and not always faster (every plan verified clean) |
 | Pad plates (2026-10-29): *Place Pad Plates* on the loop's two pads (`blender_loop.*`) | each plate tagged with its pad's kind, 0.3 above the pad over its box (`blender.rs`); raced to the weapon pad with `--autopilot --ticks 2375`, the amber plate draws in `--mode single_race` and not in `--mode time_trial` |
+| Moving collision (2026-12-28): `roundtrip.py moving`, the example track (`blender_moving.*`) | a floor, a lift with a wall hanging on it and a gate read back with their pictures on one animation each (`blender.rs`, `what_moves_in_blender_moves_in_the_file`); the settings survive export, import and a re-export, every key within 1e-4 and every vertex equal; a mag floor, a reset surface, a pad and a gate that is too fast are refused by the object's name; the lone Pulse craft gets round it with everything moving (`trackfile_ground_truth`) |
 | Motion (2026-10-29): the loop plus an airship box (two material slots) flying over the first straight and spinning, looping, and a sun turning 30 degrees and holding (`blender_motion.*`) | sampled at 30 fps, read back as keyed (`blender.rs`, `motion_authored_in_blender_reads_back_as_keyed`); imported and exported again, every key time equal and every value within 1e-6 (`blender_motion.reexport.*`); raced with `--autopilot --ticks 480` at `--anim-seconds` 0, 0.8 and 1.6 the airship is ahead, a quarter turn round, then half a turn round and farther along |
 | Own textures (2026-11-24): an export of each case in the table above, `roundtrip.py textures` | file, packed, generated, float, data (Non-Color), JPG, TGA, painted-since-load, a name collision, one image used twice and a missing file each come out as asserted (a float 0.214 is byte 127 or 128, never 55; the second `rock.png` is `rock-2.png` with its own pixels) |
 | Host textures (2026-11-24): generated stand-ins, then Hillside on Pulse PSP EU | stand-ins: import links 2 of 3 (the third has no file and keeps its placeholder), the panel's operator links the same files, with *Automatically Pack* on a save (an own image's file deleted) and reload leaves no packed host image (read back from the saved file; the .blend is compressed, so bytes cannot be searched), the own image is packed by the save and the user's setting survives, a host image packed by hand is unpacked before an autosave-style write (and is written when the guard is removed), deleting or emptying the host properties does not make it exportable, a `..`/drive/separator-only name is neither linked nor exported, export writes the unchanged `host` rows and no file for them. Hillside's 15 host textures: 159 PNGs exported from the disc (`crates/raceplay/tests/host_export_ground_truth.rs`), an import with the preference set (the add-on installed as an extension) links 15 of 15, none packed |

@@ -51,7 +51,7 @@ use oag_mesh::mesh::{self, Model};
 use oag_race::Mode;
 use oag_vex::vex;
 
-use entry::{boost_entry_name, ps2_texture_set};
+use entry::{boost_entry_names, ps2_texture_set};
 
 mod absorb;
 mod arc_anchor;
@@ -328,10 +328,10 @@ fn forced_paint<'a>(forced_skins: &'a [(String, String)], team: &str) -> Paint<'
 /// whose second and later people each picked their own craft; empty is every
 /// race that has one person.
 ///
-/// The player's `hull_variant` also reaches **every** slot's shield shell, as
-/// `team_model`: the original's `ShipShield_Construct` reads the `FE_TeamModel`
-/// registry value itself, so a Concept player's field all raises `extrashield`.
-/// See [`oag_pulse::race::shield_entry_names`].
+/// The player's `hull_variant` also reaches **every** slot's shield shell and boost plume, as
+/// `team_model`: the original reads the `FE_TeamModel` registry value itself, so a Concept
+/// player's field all raises `extrashield` and `extraboost`.
+/// See [`oag_pulse::race::shield_entry_names`] and [`entry::boost_entry_names`].
 ///
 /// `skin` is the *other* half of that axis and lands on slot 0 (and a seated
 /// slot) for the same reason: a `PI_ModelSkin`'s own `.dat`, already resolved to an archive entry
@@ -510,7 +510,7 @@ pub struct FlareOrigins {
 /// One team's hull, nozzle and plume.
 ///
 /// `(hull_variant, team_model)`: the hull stem this slot flies, and the
-/// player's own, which names every craft's shield shell.
+/// player's own, which names every craft's shield shell and boost plume.
 ///
 /// The second value is the hull's `.vex` where the craft is waiting for [`own_shield::raise`] to
 /// build its shell.
@@ -819,7 +819,7 @@ fn one(
         report,
     );
 
-    let (boost, boost_uv) = plume(archives, team, ships, ctx.mode, report);
+    let (boost, boost_uv) = plume(archives, team, ships, ctx.mode, team_model, report);
     // With our own shield on, a hull that cannot give one draws no shield (reported) rather than
     // the disc's shell under our palette.
     let (shield, shield_colour) = if ctx.own_shield {
@@ -1000,8 +1000,8 @@ fn sibling_entry(name: &str, file: &str) -> Option<String> {
 }
 
 /// The plume `ExhaustFlare_Init` reveals once `boost_timer` passes
-/// `exhaust::BOOST_GATE`: `shipboost.vex`, or `Zoneboost.vex` in Zone mode,
-/// matching whichever hull `ShipPaths::hull_entry_name` picked.
+/// `exhaust::BOOST_GATE`: `<team_model>boost.vex`, or `Zoneboost.vex` in Zone mode
+/// ([`entry::boost_entry_names`]).
 ///
 /// Absence is reported rather than failing the race: the PS2 set may not carry
 /// it under the same name the PSP one does, and a missing boost plume is a
@@ -1066,16 +1066,26 @@ fn plume(
     team: &str,
     ships: oag_title::race::ShipPaths,
     mode: Mode,
+    team_model: Option<&str>,
     report: &mut Vec<String>,
 ) -> (Option<Model>, Option<vex::TexTransform>) {
-    let Some(boost_name) = boost_entry_name(ships, team, mode) else {
+    let names = boost_entry_names(ships, team, mode, team_model);
+    if names.is_empty() {
         report.push(format!("{team}: names no standalone boost-plume model"));
         return (None, None);
-    };
-    let Ok(blob) = archives.read_name(&boost_name) else {
-        report.push(format!(
-            "{boost_name}: not in the archive set - no boost plume for this team"
-        ));
+    }
+    let mut found = None;
+    for name in names {
+        match archives.read_name(&name) {
+            Ok(blob) => {
+                found = Some((name, blob));
+                break;
+            }
+            Err(_) => report.push(format!("{name}: not in the archive set")),
+        }
+    }
+    let Some((boost_name, blob)) = found else {
+        report.push(format!("{team}: no boost plume"));
         return (None, None);
     };
     let mut model = match mesh::build_with_textures(&boost_name, &blob, None) {

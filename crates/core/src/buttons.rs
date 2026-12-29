@@ -208,6 +208,18 @@ impl Input {
         self.pressed |= button.bit();
     }
 
+    /// Makes the held `buttons` read as pressed once more this frame, for a hold that repeats
+    /// ([`crate::repeat`]). `Any` is not raised: a repeat never answers "press any button".
+    pub fn press_again(&mut self, buttons: u32) {
+        self.pressed |= buttons;
+    }
+
+    /// Whether `button` was held last frame and still is.
+    #[must_use]
+    pub fn is_still_held(&self, button: Button) -> bool {
+        self.held & self.held_last & button.bit() != 0
+    }
+
     /// Whether `button` is held right now.
     #[must_use]
     pub fn is_held(&self, button: Button) -> bool {

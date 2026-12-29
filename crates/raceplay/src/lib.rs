@@ -206,6 +206,7 @@ pub mod flow;
 pub mod front;
 #[cfg(feature = "fx")]
 pub mod hull_pose;
+mod movers;
 mod pinned;
 #[cfg(feature = "fx")]
 pub mod port_arming;
@@ -552,7 +553,9 @@ pub use load::{authored_length, circuit_stats, stats_entry};
 #[cfg(feature = "view")]
 pub use load::{authored_light, hd_bloom_params};
 #[cfg(feature = "view")]
-pub use load::{export_host_textures, export_named_host_textures, list_host_textures};
+pub use load::{
+    export_host_textures, export_named_host_textures, list_host_textures, suggest_host_textures,
+};
 #[cfg(feature = "view")]
 pub use load::{load_event, load_event_sim};
 #[cfg(feature = "view")]

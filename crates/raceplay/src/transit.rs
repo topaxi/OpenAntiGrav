@@ -196,7 +196,7 @@ impl RaceSim {
             let (sin, cos) = oag_core::math::sin_cos(angle);
             let direction = lateral * cos + up * sin;
             let ray = oag_physics::collide::Ray::new(centre, direction, radius);
-            oag_physics::collide::Raycaster::raycast(&*self.collision, ray, None, false).is_some()
+            oag_physics::collide::Raycaster::raycast(&self.collision, ray, None, false).is_some()
         });
         (!blocked, ahead)
     }

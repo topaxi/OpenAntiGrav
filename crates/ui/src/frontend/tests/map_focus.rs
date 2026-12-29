@@ -90,7 +90,7 @@ fn the_cones_are_130_degrees_wide_and_overlap() {
 
 #[test]
 fn every_press_edge_moves_the_focus_one_event_and_a_hold_adds_none() {
-    // The auto-repeat is `oag_input::repeat`'s: it arrives here as one more
+    // The auto-repeat is `oag_core::repeat`'s: it arrives here as one more
     // press edge, so a map that took the held bit itself would step twice.
     let row: Vec<(String, f32, f32)> = (0..8)
         .map(|at| (format!("e{at}"), 60.0 + 4.0 * at as f32, 30.0))
