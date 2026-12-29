@@ -32,6 +32,8 @@ pub struct ModelGate {
     grids: Option<Vec<Grid>>,
     /// The records' key for this title's campaign medals ([`oag_records::campaign_title`]).
     campaign_title: String,
+    /// [`oag_title::Campaign::models_all_open`].
+    all_open: bool,
 }
 
 impl ModelGate {
@@ -47,6 +49,7 @@ impl ModelGate {
         Self {
             grids: Some(grids),
             campaign_title: campaign_title.into(),
+            all_open: false,
         }
     }
 
@@ -59,6 +62,12 @@ impl ModelGate {
             return Self::none();
         };
         let campaign_title = oag_records::campaign_title(title, archives.layout.platform);
+        if title.campaign.models_all_open {
+            return Self {
+                all_open: true,
+                ..Self::on_grids(Vec::new(), campaign_title)
+            };
+        }
         match crate::campaign::read_grids(archives, entry, title.campaign.grid_archive) {
             Ok(grids) => Self::on_grids(grids, campaign_title),
             Err(error) => {
@@ -86,7 +95,8 @@ impl ModelGate {
         let Some(grids) = self.grids.as_deref() else {
             return true;
         };
-        super::unlock_all()
+        self.all_open
+            || super::unlock_all()
             || model
                 .unlock
                 .iter()

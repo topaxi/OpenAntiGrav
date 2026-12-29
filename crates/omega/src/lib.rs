@@ -488,6 +488,7 @@ pub const TITLE: &Title = &Title {
         circuit_unlocks: false,
         loyalty_unlocks: false,
         model_unlocks: Some(campaign::DEFINITION_ENTRY),
+        models_all_open: false,
         // Same `SP.xml` rows and law as 2048, but no Select Team grid to lock
         // (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`, "Which craft are open").
         craft_unlocks: None,
