@@ -57,6 +57,9 @@ With `front race=07_Track` in `quick.txt` and a Pulse image in `<folder>/ISO` it
 from the image, with sound, as a PSP does unattended; `leave=2030` ends it after a lap, in about a
 minute, and the result file's hash at tick 1800 must be the console's.
 
+- `<out>.steps`: the race steps the program times itself, split as its table splits them, and the
+  functions and callers in `rest`. The table's `rest` has the particles in it, this one lists them apart.
+  `stubs` there is mostly the firmware's mixer, which interrupts a step and is absent without sound.
 - `<out>.functions` and `<out>.calls`: where the time goes, by function and by caller; the second
   also counts system calls and, by size and place, the copies of `memcpy`.
 - `<out>.misses`: the cache misses by instruction, for `addr2line` on a build with

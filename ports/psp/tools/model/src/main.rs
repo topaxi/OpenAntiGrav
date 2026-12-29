@@ -29,6 +29,7 @@ psp-model <EBOOT.PBP> <folder> <out> [name=value ...]
 
 Runs the program with <folder> as its memory stick and writes <out>.lists, .functions, .calls,
 .misses (cache misses by instruction, and whether the data was the program's, a stack's or heap)
+.steps (the race steps the program times, by its own parts, and what `rest` is made of)
 and whatever the program itself writes, as <out>.<its name>.
 
   costs=FILE         other costs than costs.txt; any one of them can also be given by name
@@ -136,6 +137,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .profile
         .write_functions(&program, file("functions")?)?;
     machine.profile.write_misses(file("misses")?)?;
+    machine.profile.write_steps(&program, file("steps")?)?;
     machine.profile.write_calls(&program, file("calls")?)?;
     if !machine.trace.pictures.is_empty() {
         search::write_runs(&machine.trace.pictures, file("runs")?)?;
