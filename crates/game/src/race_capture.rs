@@ -138,6 +138,8 @@ pub struct CaptureOptions {
     pub force_wreck: Option<(u32, usize)>,
     /// `--force-hit TICK:SLOT`: see [`Race::force_weapon_hit`].
     pub force_hit: Option<(u32, usize)>,
+    /// `--force-absorb TICK:SLOT`: see [`Race::force_absorb`].
+    pub force_absorb: Option<(u32, usize)>,
     /// `--force-detonator-score TICK:SCORE`: the Detonator score is set at the end of a tick.
     pub force_detonator_score: Option<(u32, i32)>,
     /// `--force-wall-slide TICK:SLOT`: see [`RaceSim::force_wall_slide`].

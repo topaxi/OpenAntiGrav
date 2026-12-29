@@ -141,6 +141,11 @@ pub(super) fn advance_one_tick(
     {
         race.force_weapon_hit(slot);
     }
+    if let Some((at, slot)) = options.force_absorb
+        && at == tick
+    {
+        race.force_absorb(slot);
+    }
     if let Some((at, slot)) = options.force_wall_slide
         && at == tick
     {

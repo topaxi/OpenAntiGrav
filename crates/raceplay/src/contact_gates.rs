@@ -241,6 +241,36 @@ impl Race {
 }
 
 impl Race {
+    /// What an absorb shows and sounds on `slot`, for the absorb itself and for
+    /// [`Race::force_absorb`].
+    pub(crate) fn absorb_feedback(&mut self, slot: usize) {
+        // The absorb handler (`FUN_08844ec4`) ends on
+        // `Ship_PlayAbsorbFeedback` (`0x08840640`) unless the mode is an
+        // Eliminator, which returned above: the `ABSORB` cue, then the
+        // `WO_WEAPON_ABSORB` burst staggered over the hull's locators.
+        // See `race::absorb` and `docs/ghidra/functions/psp-pulse-usa/shield.md`.
+        self.core.sim.cues.push(oag_gameplay::cue::CueEvent::new(
+            oag_gameplay::cue::Cue::Absorb,
+            slot,
+        ));
+        #[cfg(feature = "view")]
+        self.view.play_absorb_feedback(slot, true);
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if !self.quiet {
+            self.fx.weapons.schedule_absorb(slot);
+        }
+        #[cfg(all(feature = "fx", not(feature = "view")))]
+        if let Some(window) = self.fx.absorb.get_mut(slot).filter(|_| !self.quiet) {
+            window.start();
+        }
+    }
+
+    /// Plays the absorb's feedback on `slot` without a weapon or a press, for `--force-absorb`:
+    /// no energy moves. A verification aid and nothing else.
+    pub fn force_absorb(&mut self, slot: usize) {
+        self.absorb_feedback(slot);
+    }
+
     /// Lands a weapon hit on `slot` without a weapon, for `--force-hit`: the
     /// same calls a real one makes, on the shield the craft has now. A running
     /// Shield swallows it, so the shell flashes and no sparks are thrown. A

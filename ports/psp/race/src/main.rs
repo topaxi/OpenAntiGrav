@@ -1473,6 +1473,9 @@ fn race(
         for _ in 0..ticks {
             let timed = world_tick(&session).is_multiple_of(TIMED);
             let tick = world_tick(&session);
+            if script.frozen(tick) {
+                break;
+            }
             script.forced.apply(&mut session.field, tick);
             if let Some(since) = script.heavy_since(world_tick(&session)) {
                 session.field.heavy(since);
@@ -1754,7 +1757,8 @@ fn hull_overlays(
 ) {
     for (slot, ship) in race.core.sim.world.ships.iter().enumerate() {
         let at = picture.slots.get(slot).copied().unwrap_or(0);
-        if picture.wreck_of(slot).is_none()
+        let has_wreck = picture.wreck_of(slot).is_some();
+        if let CraftModel::Hull = race.craft_model(slot, has_wreck)
             && let Some(hull) = picture.disc_hulls.get(at)
         {
             hull.draw_overlays_at(screen, hull_place(ship), (race, slot), flame);
