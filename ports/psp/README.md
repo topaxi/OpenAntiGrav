@@ -251,6 +251,12 @@ races, traced in a model of the processor: in the middle of the field, in the le
 Cannons. A function that grew much since then costs time, never correctness: search again after
 large changes (`tools/README.md`, which has the model's figures).
 
+The same code gives the same program in every folder, which `places.txt` needs: `stable-rustc.py`
+stands before the compiler and names each crate by what it is. Cargo names a crate outside this
+workspace by its absolute path, and the compiler's order and inlining follow the names; a second
+folder then had 346 functions of another length. The wrapper the machine has set up
+(`build.rustc-wrapper`) is still called.
+
 Outside `ports/psp/` nothing is changed: the toolchain's `rust-src` and the fetched crates are
 copied into `target/`, and the copies are what gets patched. Cargo's registry and git caches in
 `CARGO_HOME` receive the dependencies, as for any build.
