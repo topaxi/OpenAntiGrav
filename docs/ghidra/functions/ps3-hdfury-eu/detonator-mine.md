@@ -229,7 +229,7 @@ nothing and slows nothing**; its effect on the craft is the damage and the veloc
 ## What the craft does with it
 
 - **Damage**: `Ship_ApplyPendingDamage` (`0x000e8de0`, [particle-triggers.md](particle-triggers.md))
-  runs when `s+0x120 > 0`: for a racing person craft (`ship+0x5fa4 == 1`) without the shield bit
+  runs when `s+0x120 > 0`: for a craft in the racing state (`ship+0x5fa4 == 1`) without the shield bit
   (`s+0x200 & 0x10`) it calls `Ship_ApplyDamage(ship, s+0x120, source 2, kind s+0x138, s+0x124)`
   (`0x000e8f70`-`0x000e8f80`), then clears `s+0x120` (`0x000e8ee4`-`0x000e8ef4`). Confidence 72
   (the shielded and network arms around it are not read).

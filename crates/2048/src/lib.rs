@@ -432,6 +432,7 @@ const NATIVE: &Title = &Title {
         // (`vita-2048-eu-v104/camera-shake.md`), and steps over a LeachBeam.
         hit_shakes_from_table: oag_title::pre_race::Sourced::measured(true),
         leach_hit_shakes: oag_title::pre_race::Sourced::measured(false),
+        cannon_release_zeroes_clock: oag_title::pre_race::Sourced::measured(true),
     },
     // Each weapon's own body, off 2048's own constructors and root: see [`weapons`].
     weapon_models: weapons::WEAPON_MODELS,
@@ -1380,10 +1381,8 @@ mod tests {
         let fire = TITLE.weapons.opponent_fire;
         assert_eq!(fire.origin, oag_title::Origin::Measured);
         assert_eq!(fire.value, oag_title::weapons::OpponentFire::VITA_2048);
-        assert!(
-            !fire.value.cannon_held_by_decision,
-            "its weapon AI's pass head was not read"
-        );
+        assert!(fire.value.cannon_held_by_decision);
+        assert!(TITLE.weapons.cannon_release_zeroes_clock.value);
     }
 
     /// 2048's circuits give every craft its own eight seconds, the packs' HD ones HD's four

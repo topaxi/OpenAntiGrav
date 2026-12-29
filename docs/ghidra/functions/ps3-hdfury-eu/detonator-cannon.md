@@ -122,7 +122,7 @@ The per-tick pickup step `0x000eabd0` calls `0x000ea0c8`, `Ship_UpdateCannonTrig
 (`*(ship+0x5edc)`), `in` the input record `*(*(ship+0x5fac)+0x84)`.
 
 ```text
-Ship_UpdateCannonTrigger (person craft, +0x5fa4 == 1):
+Ship_UpdateCannonTrigger (craft state +0x5fa4 == 1, person or AI):
     [mode 14: the EMP fire on in+0x1c, the gauge rm+0x2dd8 against table+0x1bc; EMP's, unread here]
     if !in+0x1a (fire): s+0x168 = 0; return                      ; 0x000e9d78-0x000e9d88, 0x000e9f00
     if s+0x204 != 3 (Cannon): return
@@ -383,7 +383,7 @@ if s+0x164 == 0 and s+0x194:                      ; empty and the trigger releas
 ```
 
 The manual reload is in `Ship_UpdatePickup` (`0x000e9160`, `0x000e9204`-`0x000e9238`, then
-`0x000e9af0`): a person craft in mode 14 with the cannon ready and the input's `+0x1b` (the absorb
+`0x000e9af0`): a craft in the racing state in mode 14 with the cannon ready and the input's `+0x1b` (the absorb
 button) set gets the same refill with `CannonLockoutTimeFromManualReload` (`0x008c1838`) and the
 HUD call with `manual = 1`. It does not test the clip, so a full clip can be reloaded (and its
 streak and `m_mine` reset). Whether `+0x1b` is a press edge or a level is unread.
