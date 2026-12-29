@@ -9592,6 +9592,34 @@ not traced: craft that used to lose ground on the walls now stay in the pack and
 more of its weapons and bumps. Omega's pool is refilled during a race, so there the
 losses exceed the pool's fall.
 
+**A fork inside another fork's stretch (2026-12-29).** A craft on the ring is scored against
+the routes of one fork: of the forks whose stretch, split to merge, holds it, **the one that
+split last** (`fork_behind`). The original's sibling is topological: the entry junction's other
+successor
+([the sibling locate](../ghidra/functions/psp-pulse-usa/ai-branch-choice.md#the-sibling-locate-where-the-search-starts-2026-12-11)),
+so past the inner fork's junction it is the inner fork's road there too. Ours took the first fork
+in ring order. On a track file whose second fork leaves inside the first one's stretch, that is
+the outer fork: a craft that had drawn the ring, was slowed at the inner split and drifted onto
+the inner road was never offered it, steered for the ring through the wall between them, and was
+put back as stalled.
+
+- Forks with the same split are routes of one fork, so a tie names the same fork.
+- Measured on that track file, eight craft on our driver, 5 laps, weapons on, 100 seeds a class,
+  put-backs before -> after: VENOM 0 -> 0, FLASH 1 -> 0, RAPIER 1 -> 0, PHANTOM 3 -> 0.
+- A craft committed to the outer fork's route is still scored against that fork's roads only. In
+  the same 400 races no craft held the outer route while on the inner one, so that arm is unchanged.
+
+Test: `tests::put_back_road::a_craft_knocked_onto_the_inner_of_two_forks_follows_it`.
+
+**No disc circuit moves.** Over every circuit of Pulse (PSP and PS2), Pure, HD Fury, 2048 and
+Omega, Pulse's and Pure's DLC packs included, the only one whose forks overlap is `mall` (2048
+and Omega: the fork at ring index 4740 runs over the start line to 2184, and the one at 112 lies
+in it). Ring order already names the later split there, because the outer stretch wraps. The fork
+chosen is the same at every ring sample of every circuit. Race hashes, before and after, are
+bit-identical in all 1,008 races compared: every circuit on the six discs (both drivers, VENOM
+and PHANTOM, Elite, seed 1) and `mall` on both titles (both drivers, four classes, Novice and
+Elite, with and without the player's craft, seeds 1-5).
+
 ### A craft put down on a route (2026-12-27)
 
 A put-back or a jump tells the driver where the craft now is (`RaceSim::reseat`). It read the

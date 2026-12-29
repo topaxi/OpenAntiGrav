@@ -595,14 +595,10 @@ impl RaceSim {
                 r.pre_fork
             }
             None => {
-                let ring = index % n;
-                let Some(r) = routes.iter().find(|r| {
-                    let split = (r.merge + r.kept) % n;
-                    (ring + n - split) % n < (r.merge + n - split) % n
-                }) else {
+                let Some(fork) = fork_behind(routes, index % n, n) else {
                     return;
                 };
-                r.pre_fork
+                fork
             }
         };
         // The craft's own side is scored at the original's lap cursor record
@@ -744,6 +740,24 @@ impl RaceSim {
         driver.branching.route = route;
         driver.branching.entered = route != 0;
     }
+}
+
+/// The fork whose stretch, split to merge, holds ring index `ring` of `n`, as its
+/// [`RouteLine::pre_fork`]; of several, the one that split last. A fork can lie
+/// inside another's stretch, and the ring's sibling there is the road that left at
+/// the junction just passed, as `AiTrack_LocateOnSiblingPath` finds it from the
+/// path's entry junction. Routes with the same split leave the same fork, so a tie
+/// names the same one.
+fn fork_behind(routes: &[RouteLine], ring: usize, n: usize) -> Option<u16> {
+    routes
+        .iter()
+        .filter_map(|r| {
+            let split = (r.merge + r.kept) % n;
+            let past = (ring + n - split) % n;
+            (past < (r.merge + n - split) % n).then_some((past, r.pre_fork))
+        })
+        .min_by_key(|&(past, _)| past)
+        .map(|(_, fork)| fork)
 }
 
 /// The fields of a track record the re-commit reads: the lifted centreline point,
