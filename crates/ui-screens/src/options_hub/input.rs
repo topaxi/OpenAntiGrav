@@ -195,7 +195,13 @@ impl Hub {
         if left || right {
             let step = if right { 1 } else { -1 };
             match self.focused(menu).map(|item| item.kind) {
-                Some(Kind::Order) => out.extend(menu.set_row(usize::from(right))),
+                // SKIP TRACK, SEQUENTIAL and RANDOM stand in one row: sideways walks it.
+                Some(Kind::Skip) if right => self.walk(menu, 1),
+                Some(Kind::Order) => match menu.set_row(usize::from(right)) {
+                    Some(event) => out.push(event),
+                    None if left => self.walk(menu, -1),
+                    None => {}
+                },
                 Some(Kind::Skip) | None => {}
                 Some(_) => out.extend(menu.step_row(step)),
             }

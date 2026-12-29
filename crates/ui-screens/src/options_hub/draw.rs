@@ -280,8 +280,14 @@ impl Hub {
                         let on = matches!(&held, Some(Value::Text(v)) if (v == "random") == random);
                         self.music_button(paint, name, &self.screens.orders[which], on);
                     }
-                    if focused {
-                        paint.fill([x, y + h + 2.0, w, 4.0], ink.cursor);
+                    // The cursor on the pair is a bar under the one held.
+                    let at = usize::from(matches!(&held, Some(Value::Text(v)) if v == "random"));
+                    if focused
+                        && let Some((held, _)) = self
+                            .screens
+                            .audio_button(["Music Sequential", "Music Random"][at])
+                    {
+                        paint.fill([held[0], y + h + 2.0, held[2], 4.0], ink.cursor);
                     }
                 }
                 Kind::Row => {
