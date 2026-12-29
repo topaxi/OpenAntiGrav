@@ -11,7 +11,8 @@ Pure. Found as a side effect of
 that gate helper's pseudo-target (`search_instructions`, `mnemonic: "jal"`,
 `operand_pattern: "1209e0"`) turned up nine callers total. Three read as
 wired cues: `shieldactive` (`shield-sound.md`), and the two this page covers.
-The other four (`WEAPONPICKUP`, `TURBO` twice, `FLIP`, `~AIRBRAKE_MOTOR`) are
+The other four (`WEAPONPICKUP`, `TURBO` twice, `FLIP`, `~AIRBRAKE_MONO`, the last
+read in [air-brake-sound.md](air-brake-sound.md)) are
 unwired cues or non-`Cue` sounds and are out of scope, per `sfx.rs`'s own
 "nothing here is fired on a guess" rule.
 

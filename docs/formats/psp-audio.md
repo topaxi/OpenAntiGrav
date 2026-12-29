@@ -484,7 +484,9 @@ and 2048 have an unmeasured tick, so their `SequenceTick` is `Unknown` and
   now over whole timelines (`Bank::cue_timelines` enumerates one per
   combination; at most 64, else the flat pick).
 - `0x2b` ends the list. `~AUTOPILOT` is `[key-on, key-on (loop) at 60 ticks,
-  0x2b, key-on]`: its fourth waveform is after the end and is not played.
+  0x2b, key-on]`: its fourth waveform is after the end and is not played while the cue runs. It is
+  the release: a stop of the handle runs the commands behind the first `0x2b`
+  ([air-brake-sound.md](../ghidra/functions/psp-pulse-usa/air-brake-sound.md#what-stops-it)).
 - `0x1b` is a random detune drawn once per play and shared by the voices after
   it, within each descriptor's own bend range (`+0x08`/`+0x09`, semitones).
   Where the range is zero it is inaudible: `~SHIELD`, `ROCKET`.
@@ -1876,9 +1878,11 @@ the archive):
 - **No cue is named for a magstrip** (no `magstr` in any bank), and the title builds no magstrip
   wake, so no magstrip cue is expected from Pulse. Confidence 90 (one archive of one pressing).
 - **No `flaps_l`/`flaps_r`** (those are 2048's), **but `hud.bnk` ships `~AIRBRAKE_MONO`**:
-  three waveforms, one looping, at 8247, 13092 and 18529 Hz. This engine decodes it and
-  plays it nowhere. When the original plays it has **not been read**: an open question, not a
-  measured silence.
+  three waveforms, one looping, at 8247, 13092 and 18529 Hz. The original holds one a side while
+  that air brake is down in a running race, and so does this engine: the press and the loop
+  together, the third waveform on letting go
+  ([air-brake-sound.md](../ghidra/functions/psp-pulse-usa/air-brake-sound.md)). Pure's cue of the
+  same name is one loop.
 
 ## Mixing on the PSP
 
