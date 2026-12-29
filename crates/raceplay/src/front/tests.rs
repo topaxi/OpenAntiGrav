@@ -19,6 +19,16 @@ fn offer() -> Offer {
 }
 
 #[test]
+fn a_settings_file_without_the_paint_keys_reads_as_classic() {
+    let offer = offer();
+    let file = "[race]\nmode = \"single_race\"\nteam = \"Feisar\"\n";
+    let kept = Kept::read(file).expect("reads");
+    let pick = Pick::kept(&offer, &kept.race, &kept.ai);
+    assert_eq!(pick.team, "Feisar");
+    assert!(pick.variant.is_empty() && pick.skin.is_empty());
+}
+
+#[test]
 fn the_picks_come_back_from_the_settings_they_were_kept_in() {
     let offer = offer();
     let pick = Pick {

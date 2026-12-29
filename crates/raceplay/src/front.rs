@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::campaign::lock_line::lock_line;
 use crate::campaign::unlock::Lock;
-use crate::ship_select::livery_row::{hull_of, pick_on_skin_row, stored_on_skin_row};
 use crate::settings::{Ai, Race};
+use crate::ship_select::livery_row::{hull_of, pick_on_skin_row, stored_on_skin_row};
 use options::Options;
 use tuning::Tuning;
 
