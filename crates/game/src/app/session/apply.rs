@@ -387,6 +387,14 @@ impl Session {
                     return;
                 }
             },
+            // Taken by the race's next frame, parked or running.
+            "graphics.hud_width" | "graphics.hud_height" => match text.parse::<u8>() {
+                Ok(percent) => self.set_hud_row(setting, percent),
+                Err(e) => {
+                    warn!("ignoring {setting} = {text:?}: {e}");
+                    return;
+                }
+            },
             // Applied on the spot: the mixer reads the mode on its next block.
             "audio.spatial_audio" => match text.parse::<oag_audio::SpatialChoice>() {
                 Ok(choice) => {

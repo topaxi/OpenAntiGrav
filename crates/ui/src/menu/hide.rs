@@ -102,6 +102,26 @@ impl Menu {
         }
     }
 
+    /// Drops from the choice rows that edit `setting` every numeric value under `lowest`, for a
+    /// row whose range depends on the screen. A menu built again offers the whole list.
+    pub fn floor_choice(&mut self, setting: &str, lowest: u8) {
+        for page in &mut self.definition.pages {
+            for entry in &mut page.entries {
+                if let Entry::Choice {
+                    setting: edited,
+                    values,
+                    current,
+                    ..
+                } = entry
+                    && edited == setting
+                {
+                    values.retain(|v| v.value.parse::<u8>().is_ok_and(|n| n >= lowest));
+                    *current = 0;
+                }
+            }
+        }
+    }
+
     /// Takes out of every page the rows `matches` names.
     fn hide_where(&mut self, matches: impl Fn(&Entry) -> bool) {
         for index in 0..self.definition.pages.len() {

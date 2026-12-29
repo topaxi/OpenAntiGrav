@@ -144,6 +144,7 @@ pub const RETRO_ART: oag_title::HudArt = oag_title::HudArt {
     // `Score` is authored right-aligned here and the original leaves it where it is.
     zone_score: oag_title::ZoneScore::Authored,
     zone_medal_badge: None,
+    span: oag_title::hud::span::SpanLimits::PLAIN,
     ..*ART
 };
 
@@ -468,6 +469,12 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
         right: &["AssistIndicatorRight", "AssistIndicatorRightBig"],
         fragment: None,
     }),
+    span: oag_title::hud::span::SpanLimits {
+        // Below 76 `LAP` and `POS` slide onto the `DAMAGE` and `Absorb` pills.
+        lowest_width: 76,
+        // Past it the box covers the held weapon.
+        gap_box_stops: Some(94),
+    },
 };
 
 /// What HD's per-tick HUD update writes over the layout, read off the

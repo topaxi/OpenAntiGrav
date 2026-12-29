@@ -87,7 +87,7 @@ pub(super) fn draw(
                             options.dynamic_hud,
                             race.camera_view() == oag_display::display::CameraView::Internal,
                         );
-                        o.with_safe_area(options.hud_safe_area)
+                        o.with_rows(options.hud_rows)
                     })
                 },
             ) {

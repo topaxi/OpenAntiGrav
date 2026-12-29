@@ -1602,9 +1602,11 @@ the edge its authored group hangs from. The edge is read once, at load, from the
 | The ring round the craft stays | HD and Omega's proximity arc with the assist indicator inside it, and 2048's radar, are drawn about the craft |
 | An element with no `<Values>` takes no part in a group's extent | 2048's message stack hangs under an invisible holder |
 
-A split screen's authored layout gives each widget the edge it has in the whole-screen layout,
-found by name: HD's half-height region would otherwise put the weapon icon in the middle and its
-ring at the top. A view wider than its region does not move.
+A split screen's authored layout gives each widget the top or bottom edge it has in the
+whole-screen layout, found by name: HD's half-height region would otherwise put the weapon icon in
+the middle and its ring at the top. Left and right are read from the split layout itself, which
+moves widgets sideways (HD's weapon box sits by the position panel). A view wider than its region
+does not move.
 
 The console targets (`psp`, `horizon`) never draw taller than the grid and build
 `anchor_absent.rs` in place of the reader.
@@ -1619,5 +1621,76 @@ tags, rear markers, score popups) do not move.
 Photo mode's HUD row and a replay draw the race HUD through the same overlay, so the rule
 holds there.
 
-Not covered: screens wider than the grid, where the same rule on `x` would be needed; menus and
-results pages, which lay out through their own grids.
+Not covered: menus and results pages, which lay out through their own grids. Screens wider than
+the grid keep the HUD on its grid until [HUD WIDTH](#hud-width-and-hud-height) is stepped.
+
+## HUD WIDTH and HUD HEIGHT
+
+Two rows on the `hud` settings page, under SCREEN SIZE, decided 2026-12-29. They move the race
+HUD's groups between the middle and the screen's edges; nothing changes size. Keys
+`[graphics] hud_width` and `hud_height`, percent of the screen the groups span, step 2, one value
+for every title, applied live (also from the pause menu). SCREEN SIZE works on top of both.
+
+| Row | Range | Untouched |
+| --- | --- | --- |
+| HUD WIDTH | 68 (HD 76) to 100 up to 16:9, lower on a wider screen | The HUD stays on its grid: 100 up to 16:9, about 76 at 2560x1080, 74 at 3440x1440 |
+| HUD HEIGHT | 70 to 100 | The rule above: the groups reach the top and bottom edges |
+
+At 100 a group stands as far from the screen's edge as it does from the grid's edge on the
+grid's own shape. An untouched row is stored as absent and follows the window's shape; stepping
+back onto the value it shows untouched stores absent again. With both absent the picture is
+pixel-identical to the build without the rows (Pulse, HD and 2048 at 1024x768, 1920x1080 and
+3440x1440, plus an Eliminator each).
+
+The groups are the ones the section above reads, with the same thresholds across as down. A group
+reaching both sides of the screen stays where it is. The ring round the craft and everything
+projected from the world do not move.
+
+HUD WIDTH's lowest value follows the screen's shape, because what has to fit is an area measured
+against the HUD's own size: 68 % (HD 76, below) of a screen of the grid's shape, as a share of
+this one, rounded up to the step. At 68 that is 68 up to 16:9, 52 at 2560x1080 and 3440x1440, and
+34 at 3840x1080, so the
+untouched value (50 at 3840x1080) is always on the row. A menu reads the shape when it opens. A
+stored value under the lowest is drawn at it and stays in the file. On Pulse `0 kmh` first meets
+the best time at about 60 at 4:3 and 16:9, 46 at 2560x1080 and 30 at 3840x1080.
+
+The lowest values are where the groups still clear each other, judged on rendered frames
+(chosen, not measured):
+
+- width below 68 (at 16:9): Pulse's speed bar (PSP and PS2) runs into the lap times, and at 66 PS2's
+  `0 kmh` stands 4 px off the best time on a 960 px wide frame;
+- height below 70: in HD's horizontal split `0 KM/H` closes on the position badge (on it at
+  60), and below about 58 2048's lap times meet its shield gauge.
+
+Three exceptions keep those values reachable:
+
+- While a race draws its list of craft, HUD HEIGHT stops at 80: below it 2048's eighth
+  Eliminator row meets the speed bar. The row still shows the player's value.
+- A top group reaching past the middle of the screen (the group holding the Eliminator's
+  `PosTag0`-`7` column) keeps its place while that list is drawn, so only the other groups come
+  down. In a race with no list it comes down with them.
+- (Chosen, not measured.) A view of half the height takes half the height row's pull (a
+  horizontal two-player split turns 70 into 85). A view of half the width takes 0.15 of the width row's (a vertical split
+  turns 68 into 95, HD's 76 into 96): HD's and Omega's time plate and speed bar start 57 px apart in a 960 px
+  wide view. Quadrants have the screen's shape and take the whole of both.
+
+Groups pulled towards the middle can lie over the craft. On Pulse at 16:9 (grid frame) the speed
+bar starts clear of the hull from 94 in width and covers part of it below that; the `0 kmh` label
+lies over the hull at every width, the untouched one included. The rows are the player's to set
+and the picture follows at once, so the range is not cut for that.
+
+Lines that show for a few seconds can still cross a resting widget, and no rule covers them:
+the track name and the song ticker cross the times or the speed bar once the bottom groups are
+pulled in, and in HD's and Omega's Zone mode the song ticker comes down onto the ladder's title
+when HUD HEIGHT is near 70 (it is top-anchored; the ladder spans the whole height and stays).
+Two limits are per title (`HudArt::span`, `oag_title::hud::span::SpanLimits`), each a percent of
+the width of a screen of the grid's shape, so they hold on every shape:
+
+| Limit | HD | Omega | Others | Why |
+| --- | --- | --- | --- | --- |
+| HUD WIDTH's lowest | 76 (58 at 2560x1080, 38 at 3840x1080) | 68 | 68 | While a weapon is held HD prints its `DAMAGE` and `Absorb` pills; below 76 the `LAP` and `POS` captions slide onto the figures. Omega prints no figures |
+| The lap-line time gap box stops at | 94 | 94 | - | The box (up 3.5 s after a crossing) hangs on the left group and would slide over the held weapon. It stays at 94 while the lap counter goes on. Its tip stops about 5 px short of the weapon box's outer stripes there (1920x1080), and `LAP` and the lap total still clear the box at 76 on 4:3 to 32:9 |
+
+The console targets offer neither row.
+
+2048 and Omega: **ported**, the same reader over their own layouts.

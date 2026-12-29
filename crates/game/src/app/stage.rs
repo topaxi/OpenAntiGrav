@@ -896,7 +896,7 @@ fn hud_overlay(
             settings.display.dynamic_hud,
             settings.graphics.camera_view == oag_display::display::CameraView::Internal,
         );
-        Box::new(overlay.with_safe_area(settings.graphics.hud_safe_area))
+        Box::new(overlay.with_rows(settings.graphics.hud_rows()))
     }))
 }
 

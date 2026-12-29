@@ -68,6 +68,8 @@ use oag_mesh_render::mesh_render::Anisotropy;
 
 pub mod background;
 mod controls;
+pub mod hud_rows;
+pub use hud_rows::HudRows;
 pub mod launcher;
 mod music_profile;
 mod online;
@@ -556,6 +558,9 @@ pub struct Graphics {
     /// `docs/formats/hd-hud.md`.
     #[serde(default)]
     pub hud_safe_area: Option<u8>,
+    /// The HUD WIDTH and HUD HEIGHT rows, absent until set.
+    #[serde(flatten)]
+    pub hud_span: oag_hud::anchor::Span,
     /// What a disc's BC texture becomes on a device that cannot sample BC: `original`
     /// (decoded to RGBA8), `astc` (re-encoded as ASTC 4x4 into the texture cache) or
     /// `auto` (the default: `astc` where the device takes it).
@@ -739,6 +744,7 @@ impl Default for Graphics {
             perf_overlay: oag_present::perf::Overlay::default(),
             hud_scale: oag_display::display::HudScale::default(),
             hud_safe_area: None,
+            hud_span: oag_hud::anchor::Span::default(),
             texture_compression: oag_display::display::TextureCompression::default(),
             frustum_culling: default_frustum_culling(),
             mod_shaders: true,
@@ -1382,17 +1388,7 @@ pub fn menu_seeds(
             "off"
         }),
     ));
-    // The SCREEN SIZE row shows the value the title draws at: the saved one, or the title's own
-    // default while none is saved.
-    out.push((
-        "graphics.hud_safe_area",
-        text(
-            &title
-                .hud_art
-                .safe_area_percent(settings.graphics.hud_safe_area)
-                .to_string(),
-        ),
-    ));
+    out.extend(hud_rows::seeds(&settings.graphics, title));
     // Every title offers `default` and `concave`, only Pulse `flat` and `off`
     // (`Definition::drop_unavailable_dynamic_hud`); a saved value the row does not hold shows as
     // `default`, which is what it draws there.

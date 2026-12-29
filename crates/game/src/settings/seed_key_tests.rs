@@ -16,9 +16,14 @@ use super::*;
 fn every_menu_seed_names_a_key_the_settings_file_has() {
     let mut settings = Settings::default();
     ensure_known_titles(&mut settings);
-    // An unset `hud_safe_area` is not written (the title's own default), so the key is looked
-    // for in a file that has one saved, as `language` is only present once picked.
+    // An unset `hud_safe_area`, `hud_width` or `hud_height` is not written (the title's own
+    // default, the screen's shape), so the keys are looked for in a file that has them saved, as
+    // `language` is only present once picked.
     settings.graphics.hud_safe_area = Some(100);
+    settings.graphics.hud_span = oag_hud::anchor::Span {
+        hud_width: Some(100),
+        hud_height: Some(100),
+    };
     let written = toml::to_string_pretty(&settings).expect("serialise");
     let table: toml::Table = written.parse().expect("parse");
 
