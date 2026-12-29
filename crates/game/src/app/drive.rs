@@ -762,6 +762,7 @@ fn state_of(session: &mut Session) -> State {
             let tree = stage.menu.definition();
             state.root = Some(tree.pages[tree.root].id.clone());
             state.screen = Some(screen(stage, session.stack.screen()));
+            state.hud_preview = session.hud_preview.report().map(str::to_string);
             let landed = session.opening_reads_landed();
             state.opening_reads = Some(if landed { "landed" } else { "reading" }.to_string());
         }

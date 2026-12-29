@@ -1,9 +1,64 @@
-//! Feeds [`crate::app::hud_preview`] while the `hud` settings page is up.
+//! Feeds [`crate::app::hud_preview`] while the `hud` settings page is up: one menu tick of its
+//! presses and pointer, and once a frame the HUD it shows.
 
+use oag_gameplay::input::Button;
+use oag_input::Controls;
+use oag_ui::menu::MenuEvent;
+use oag_ui::pointer::Pointer;
+
+use super::pointer;
+use crate::app::hud_preview::HudPreview;
+use crate::app::menu_stage::MenuStage;
+
+#[cfg(not(target_arch = "wasm32"))]
 use super::Session;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::app::hud_preview::{self, Key, Request};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::app::stage::Stage;
 
+/// One menu tick of a page the preview may be over: the menu's presses, the pointer as the
+/// preview lets it through, and the preview's own clock. `back` is the button that leaves.
+pub(super) fn tick_menu(
+    stage: &mut MenuStage,
+    preview: &mut HudPreview,
+    pointer: Pointer,
+    awaiting_binding: &mut Option<Button>,
+    controls: &mut Controls,
+    back: Button,
+) -> Vec<MenuEvent> {
+    // Read before the menu takes the presses. Each does its own job too.
+    let dismissed = {
+        let buttons = controls.buttons_mut();
+        [
+            Button::Up,
+            Button::Down,
+            Button::Cross,
+            Button::Square,
+            back,
+        ]
+        .into_iter()
+        .any(|button| buttons.is_pressed(button))
+    };
+    let mut events = stage.menu.update(controls.buttons_mut());
+    if let Some(pointer) = preview.pointer(pointer) {
+        events.extend(pointer::menu_pointer(
+            stage,
+            &pointer,
+            awaiting_binding,
+            controls,
+        ));
+    }
+    let changed = events.iter().filter_map(|event| match event {
+        MenuEvent::Changed { setting, .. } => Some(setting.as_str()),
+        _ => None,
+    });
+    preview.pressed(changed, &stage.menu, dismissed);
+    preview.tick();
+    events
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 impl Session {
     /// Loads, refreshes or drops the `hud` page's preview for this frame.
     pub(crate) fn update_hud_preview(&mut self) {

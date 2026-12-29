@@ -31,6 +31,7 @@ const END_SCREEN_BUTTONS: [Button; 6] = [
 use crate::app::stage::Stage;
 
 use super::front_choices;
+use super::hud_preview;
 use super::pointer;
 use super::{PointerGrab, Session};
 
@@ -972,38 +973,14 @@ impl Session {
                         }
                         stage.step_pause_tiles(self.controls.buttons_mut());
                         stage.step_pause_card(self.controls.buttons_mut());
-                        // Read before the menu takes the presses. Each does its own job too.
-                        let dismissed = {
-                            use crate::input::Button;
-                            let buttons = self.controls.buttons_mut();
-                            [
-                                Button::Up,
-                                Button::Down,
-                                Button::Cross,
-                                Button::Square,
-                                roles.back,
-                            ]
-                            .into_iter()
-                            .any(|button| buttons.is_pressed(button))
-                        };
-                        let mut events = stage.menu.update(self.controls.buttons_mut());
-                        if let Some(grid) = self.hud_preview.pointer(grid) {
-                            events.extend(pointer::menu_pointer(
-                                stage,
-                                &grid,
-                                &mut self.awaiting_binding,
-                                &mut self.controls,
-                            ));
-                        }
-                        let changed = events.iter().filter_map(|event| match event {
-                            oag_ui::menu::MenuEvent::Changed { setting, .. } => {
-                                Some(setting.as_str())
-                            }
-                            _ => None,
-                        });
-                        self.hud_preview.pressed(changed, &stage.menu, dismissed);
-                        self.hud_preview.tick();
-                        events
+                        hud_preview::tick_menu(
+                            stage,
+                            &mut self.hud_preview,
+                            grid,
+                            &mut self.awaiting_binding,
+                            &mut self.controls,
+                            roles.back,
+                        )
                     };
                     if stage.menu.page().id != before {
                         stage.begin_change(leaving);

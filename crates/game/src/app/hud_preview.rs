@@ -173,6 +173,13 @@ impl HudPreview {
         self.ready.is_some() && self.row.is_some() && self.age < UP_TICKS
     }
 
+    /// What a drive reads of the preview: see `drive::state::State::hud_preview`.
+    pub(crate) fn report(&self) -> Option<&'static str> {
+        self.ready
+            .is_some()
+            .then(|| if self.is_up() { "up" } else { "ready" })
+    }
+
     /// One menu tick. The menu only goes once there is a HUD to show.
     pub(crate) fn tick(&mut self) {
         let up = self.is_up();

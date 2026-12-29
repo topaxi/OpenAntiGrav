@@ -443,16 +443,16 @@ impl Overlay {
         self.song_line_held = held;
     }
 
-    /// The player's `[display] dynamic_hud` in the camera view in use (`cockpit`: the internal
-    /// view). `off` draws no HUD and no song marquee, and only on a title whose options list it
-    /// ([`oag_title::HudArt::dynamic_hud`]); `concave` bends the HUD on every title; `default`
-    /// bends it where the title's own default does (Pulse: in the cockpit view). Idempotent, so
-    /// the frame loop sets it every frame and both the menu row and a camera change apply live.
     /// Fades everything the next [`Self::draw`] paints.
     pub fn set_alpha(&mut self, alpha: f32) {
         self.alpha = alpha;
     }
 
+    /// The player's `[display] dynamic_hud` in the camera view in use (`cockpit`: the internal
+    /// view). `off` draws no HUD and no song marquee, and only on a title whose options list it
+    /// ([`oag_title::HudArt::dynamic_hud`]); `concave` bends the HUD on every title; `default`
+    /// bends it where the title's own default does (Pulse: in the cockpit view). Idempotent, so
+    /// the frame loop sets it every frame and both the menu row and a camera change apply live.
     pub fn set_dynamic_hud(&mut self, choice: oag_display::display::DynamicHud, cockpit: bool) {
         let (shown, bent) = dynamic_hud(self.art, choice, cockpit);
         self.hud_shown = shown && !self.style_off;

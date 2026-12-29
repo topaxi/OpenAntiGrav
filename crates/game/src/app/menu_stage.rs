@@ -1423,7 +1423,7 @@ impl MenuStage {
     }
 }
 
-/// Where the stepped row's middle stands, down the screen. **Chosen, not measured.**
+/// Where the stepped row's middle stands, down the screen.
 const ROW_AT: f32 = 0.45;
 
 /// How dark the picture behind the preview goes, over the parked race's own tint where there

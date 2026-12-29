@@ -50,7 +50,6 @@ pub(crate) mod frame_timing;
 mod front_choices;
 mod hints;
 mod hosted_map;
-#[cfg(not(target_arch = "wasm32"))]
 mod hud_preview;
 mod hud_rows;
 mod join;
