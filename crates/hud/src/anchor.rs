@@ -121,6 +121,10 @@ pub const MIN_HEIGHT: u8 = 70;
 /// meets the speed bar below it.
 pub const MIN_HEIGHT_LISTED: u8 = 80;
 
+/// How much of HUD WIDTH's pull a view narrowed by a vertical split takes; at [`MIN_WIDTH`] it
+/// spans 95 %.
+const NARROWED_SHARE: f32 = 0.15;
+
 /// How much of the screen the HUD's groups span, the player's HUD WIDTH and HUD HEIGHT in
 /// percent. `None` is the untouched row: across, the HUD stays on its grid; down, it reaches
 /// the screen's edges.
@@ -146,18 +150,20 @@ impl Span {
         }
     }
 
-    /// The rows as a split view of `view` pixels on a screen of `screen` takes them. A view
-    /// squeezed along one axis (half the height, or half the width) takes only that share of the
-    /// row's pull towards the middle, or its groups would meet.
+    /// The rows as a split view of `view` pixels on a screen of `screen` takes them. A view of
+    /// half the height takes half the height row's pull towards the middle. A view of half the
+    /// width takes [`NARROWED_SHARE`] of the width row's: its bottom groups start close together
+    /// (`docs/ui/hud.md`, "HUD WIDTH and HUD HEIGHT").
     #[must_use]
     pub fn in_view(self, view: (f32, f32), screen: (f32, f32)) -> Self {
         let squeeze = (view.0 / view.1) / (screen.0 / screen.1);
         let taken = |percent: Option<u8>, share: f32| {
-            percent.map(|p| 100 - (f32::from(100 - p.min(100)) * share.min(1.0)).round() as u8)
+            percent.map(|p| 100 - (f32::from(100 - p.min(100)) * share).round() as u8)
         };
+        let across = if squeeze < 1.0 { NARROWED_SHARE } else { 1.0 };
         Self {
-            hud_width: taken(self.hud_width, squeeze),
-            hud_height: taken(self.hud_height, squeeze.recip()),
+            hud_width: taken(self.hud_width, across),
+            hud_height: taken(self.hud_height, squeeze.recip().min(1.0)),
         }
     }
 

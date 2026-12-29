@@ -236,7 +236,7 @@ fn a_squeezed_view_takes_that_share_of_the_pull() {
     );
     assert_eq!(
         (halves[1].hud_width, halves[1].hud_height),
-        (Some(83), Some(70))
+        (Some(95), Some(70))
     );
     assert_eq!(span.in_view((960.0, 540.0), screen), span);
     assert_eq!(

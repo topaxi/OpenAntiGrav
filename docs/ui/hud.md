@@ -1651,20 +1651,25 @@ The lowest values are where the groups still clear each other, judged on rendere
 
 - width below 68: Pulse's speed bar (PSP and PS2) runs into the lap times, and at 66 PS2's
   `0 kmh` stands 4 px off the best time on a 960 px wide frame;
-- height below 70: Pulse's Eliminator score list meets the speed bar, and below about 58 2048's
-  lap times meet its shield gauge.
+- height below 70: in HD's horizontal split `0 KM/H` closes on the position badge (on it at
+  60), and below about 58 2048's lap times meet its shield gauge.
 
 Three exceptions keep those values reachable:
 
 - While a race draws its list of craft, HUD HEIGHT stops at 80: below it 2048's eighth
   Eliminator row meets the speed bar. The row still shows the player's value.
-
 - A top group reaching past the middle of the screen (the group holding the Eliminator's
   `PosTag0`-`7` column) keeps its place while that list is drawn, so only the other groups come
   down. In a race with no list it comes down with them.
-- A split view squeezed along one axis takes only that share of the pull: half height (a
-  horizontal two-player split) turns 70 into 85, half width (a vertical one) turns 68 into 84.
-  Quadrants have the screen's shape and take the whole of it.
+- A view of half the height takes half the height row's pull (a horizontal two-player split
+  turns 70 into 85). A view of half the width takes 0.15 of the width row's (a vertical split
+  turns 68 into 95): HD's and Omega's time plate and speed bar start 57 px apart in a 960 px
+  wide view. Quadrants have the screen's shape and take the whole of both.
+
+Two overlaps remain, neither in a resting race HUD: the track name and the song line, which
+show for a few seconds, can cross the times or the speed bar once the bottom groups are pulled
+in; and in HD's Zone mode the clipped `Machine Gun` sample line comes down onto the ladder's
+title below about 86, because the ladder spans the whole height and stays where it is.
 
 The console targets offer neither row.
 

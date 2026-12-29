@@ -9,9 +9,13 @@ use oag_render::viewport::Cut;
 
 use super::{Overlay, ViewDraw};
 
+/// What a split view's layouts were moved for: seat count, cut, viewport, which of the two
+/// layouts it has, and the rows.
+type FitKey = (usize, Cut, (f32, f32, f32, f32), [bool; 2], Span);
+
 /// One view's layouts at its edges, and the screen they were moved for.
 pub(super) struct SplitFit {
-    key: (usize, Cut, (f32, f32, f32, f32), [bool; 2], Span),
+    key: FitKey,
     views: Vec<ViewFit>,
 }
 
