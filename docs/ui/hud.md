@@ -1616,5 +1616,8 @@ tags, rear markers, score popups) do not move.
 2048 and Omega: **ported**. Both run the same reader over their own layouts
 (`crates/raceplay/tests/hud_anchor_ground_truth.rs`).
 
-Not covered: screens wider than the grid, where the same rule on `x` would be needed; menus,
-results pages and photo mode, which lay out through their own grids.
+Photo mode's HUD row and a replay draw the race HUD through the same overlay, so the rule
+holds there.
+
+Not covered: screens wider than the grid, where the same rule on `x` would be needed; menus and
+results pages, which lay out through their own grids.
