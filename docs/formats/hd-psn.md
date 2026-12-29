@@ -281,8 +281,7 @@ The PSN 02.51 `EBOOT.BIN` is encrypted and was never run.
 On an updated install the race box opens Track Select and Ship Select where the base
 download has plain TRACK and TEAM rows (2026-12-29). Every circuit (eight, forward
 and reversed) and every team (twelve) the install ships is open. Driven on buttons,
-mouse and touch (the keyboard feeds the same button map as on every screen and was
-not driven by itself): single race, time trial, speed lap, zone, split screen (the
+mouse, touch and keyboard: single race, time trial, speed lap, zone, split screen (the
 second seat gets its own Ship Select), a hosted LAN room, and the campaign, where a
 cell opens Ship Select and Back returns to Cell Selection (a single race, a zone
 and a tournament cell). A stored circuit or team this install
@@ -308,7 +307,8 @@ The screens read `Data\Plugins\frontend\definition.xml` from `data06`, and every
 other reader of that file gets the same copy. Against `data03`'s it adds the model
 rows and circuit preview poses, moves the team ratings onto the model rows and
 names a Detonator livery per team (this install runs no Detonator). Circuits and
-teams are otherwise equal, the campaign grids are another file (8 grids, 87 cells,
+teams are otherwise equal, as is every other shared element (the soundtrack
+declared there included; `data06` also adds a gallery block), the campaign grids are another file (8 grids, 87 cells,
 equal to the base download's), and race state hashes on two circuits in single
 race, time trial and zone are unchanged (2026-12-29).
 
