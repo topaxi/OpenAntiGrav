@@ -941,16 +941,7 @@ impl Picture {
         spent[4] += lap_of(&mut from);
         let clock = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
         for slot in 0..usize::from(world.ship_count) {
-            let ship = &world.ships[slot].physics;
-            if (slot == session.slot && !session.field.race.draws_own_ship())
-                || !camera::sees_in(
-                    &view,
-                    tan_y * ASPECT,
-                    tan_y,
-                    ship.body.position.to_array(),
-                    n3ds_drive::sight::CRAFT_RADIUS,
-                )
-            {
+            if !hull_in_sight((session, lens), slot) {
                 continue;
             }
             let at = self.slots.get(slot).copied().unwrap_or(0);
@@ -1106,6 +1097,25 @@ fn overlay(field: &Field, paused: Option<usize>, counted: bool) -> Option<Overla
 #[inline(never)]
 fn hull_place(ship: &oag_gameplay::Ship) -> oag_core::math::Mat4 {
     oag_raceplay::hull_pose::model_matrix_of(ship)
+}
+
+/// Whether the picture has the hull of `slot`: the person's own only where the view shows it.
+fn hull_in_sight(seen_from: (&Session, &Lens), slot: usize) -> bool {
+    (slot != seen_from.0.slot || seen_from.0.field.race.draws_own_ship())
+        && craft_in_sight(seen_from, slot, n3ds_drive::sight::CRAFT_RADIUS)
+}
+
+/// Whether what reaches `radius` from the craft of `slot` can be in the picture.
+#[inline(never)]
+fn craft_in_sight((session, lens): (&Session, &Lens), slot: usize, radius: f32) -> bool {
+    let ship = &session.field.race.core.sim.world.ships[slot].physics;
+    camera::sees_in(
+        &lens.picture.view,
+        lens.tan_y * ASPECT,
+        lens.tan_y,
+        ship.body.position.to_array(),
+        radius,
+    )
 }
 
 /// The exhausts and trails of every craft in sight. Out of line, as are the two below: a branch
@@ -1522,8 +1532,8 @@ fn race(
         let (mut weight, craft) =
             picture.draw(&mut screen, (&session, &lens), from_disc, shown, &mut here);
         if from_disc {
-            hull_overlays(&mut screen, &picture, &session.field.race, &flame);
-            plumes(picture, &mut screen, &session.field.race, &mut weight);
+            hull_overlays(&mut screen, &picture, (&session, &lens), &flame);
+            plumes(picture, &mut screen, (&session, &lens), &mut weight);
         }
         let mut from = now();
         if !nofx {
@@ -1758,14 +1768,16 @@ struct Course {
 fn hull_overlays(
     screen: &mut gu::Gpu,
     picture: &Picture,
-    race: &oag_raceplay::Race,
+    seen_from: (&Session, &Lens),
     flame: &flame::Flame,
 ) {
+    let race = &seen_from.0.field.race;
     for (slot, ship) in race.core.sim.world.ships.iter().enumerate() {
         let at = picture.slots.get(slot).copied().unwrap_or(0);
         let has_wreck = picture.wreck_of(slot).is_some();
         if let CraftModel::Hull = race.craft_model(slot, has_wreck)
             && let Some(hull) = picture.disc_hulls.get(at)
+            && hull_in_sight(seen_from, slot)
         {
             hull.draw_overlays_at(screen, hull_place(ship), (race, slot), flame);
         }
@@ -1778,15 +1790,19 @@ fn hull_overlays(
 fn plumes(
     picture: &mut Picture,
     screen: &mut gu::Gpu,
-    race: &oag_raceplay::Race,
+    seen_from: (&Session, &Lens),
     weight: &mut scene::Weight,
 ) {
+    let race = &seen_from.0.field.race;
     for (slot, ship) in race.core.sim.world.ships.iter().enumerate() {
         if !race.plume_shown(slot) {
             continue;
         }
         let at = picture.slots.get(slot).copied().unwrap_or(0);
-        if let Some(plume) = picture.disc_plumes.get_mut(at).and_then(Option::as_mut) {
+        // As on the desktop, the person's own burns where their hull is not drawn too.
+        if let Some(plume) = picture.disc_plumes.get_mut(at).and_then(Option::as_mut)
+            && craft_in_sight(seen_from, slot, plume.reach())
+        {
             plume.animate(race.plume_clock(slot), disc::EVERYWHERE);
             plume.draw_added_at(screen, hull_place(ship), weight);
         }
@@ -1866,9 +1882,12 @@ fn plume_of(
     say: &mut impl FnMut(String),
 ) -> Option<disc::Circuit> {
     let entries = oag_raceplay::boost_entries(disc.title, mode, team, own);
-    let found = entries
-        .iter()
-        .find_map(|entry| disc.archives.read_name(entry).ok().map(|data| (entry, data)));
+    let found = entries.iter().find_map(|entry| {
+        disc.archives
+            .read_name(entry)
+            .ok()
+            .map(|data| (entry, data))
+    });
     let Some((entry, data)) = found else {
         if !entries.is_empty() {
             say(format!("{team}: no boost plume on the disc"));
