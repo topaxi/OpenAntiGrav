@@ -33,6 +33,7 @@
 //! title's own crate, like HD's Detonator, Duel and MPTag roots.
 
 mod raster_text;
+pub mod span;
 pub use raster_text::RasterText;
 
 use crate::player_tags::PlayerTags;
@@ -761,6 +762,8 @@ pub struct HudArt {
     /// `ReadyGo` and `Cockpit321Go` widgets. `None` shows nothing. See
     /// [`StartCountdown`].
     pub start_countdown: Option<StartCountdown>,
+    /// How far HUD WIDTH may pull this HUD in.
+    pub span: span::SpanLimits,
 }
 
 /// The pass a start countdown's `<Mode3D>` widgets are drawn in: an identity view

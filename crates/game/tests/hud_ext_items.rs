@@ -107,6 +107,7 @@ fn in_a_split_an_item_shows_only_in_the_view_of_the_slot_that_named_it() {
         sight: None,
         sight_only: false,
         items: Some((GRID.0 / 2.0, GRID.1)),
+        pinned: [0.0; 2],
     };
     let views = [
         view(0, says("ONE", Anchor::TopLeft)),

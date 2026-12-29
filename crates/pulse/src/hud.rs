@@ -294,6 +294,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
         right: &["AssistIndicatorRight", "AssistIndicatorRightBig"],
         fragment: Some("Data\\XML\\HUD_assist_indicator.xml"),
     }),
+    span: oag_title::hud::span::SpanLimits::PLAIN,
 };
 
 /// The layout constant substituted for the pickup backdrop's authored colour.

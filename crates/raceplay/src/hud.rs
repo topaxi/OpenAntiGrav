@@ -407,6 +407,7 @@ pub(super) fn load_hud(
             &tree,
             [0.0, 0.0, space.size.0, space.size.1],
             oag_hud::anchor::around_craft(art),
+            art.span,
         )
     });
     let layout = layout.map(|layout| splice_assist_indicator(archives, title, layout, space, mode));
@@ -841,6 +842,7 @@ fn compose_family(
             &composed.tree,
             region,
             oag_hud::anchor::around_craft(art),
+            art.span,
         ));
         layouts.push(composed.layout);
     }

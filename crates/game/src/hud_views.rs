@@ -307,6 +307,7 @@ pub fn view_draws<'a>(
                     sight: Some(place_into(view, [0.0, 0.0, width, height], viewport, space)),
                     sight_only: false,
                     items: None,
+                    pinned: [0.0; 2],
                 });
                 out.extend(item_view(
                     slot,
@@ -338,6 +339,7 @@ pub fn view_draws<'a>(
                         sight: None,
                         sight_only: false,
                         items: None,
+                        pinned: piece.pinned(rect),
                     });
                 }
                 out.push(ViewDraw {
@@ -348,6 +350,7 @@ pub fn view_draws<'a>(
                     readout,
                     sight_only: true,
                     items: None,
+                    pinned: [0.0; 2],
                 });
                 out.extend(item_view(
                     slot,
@@ -365,6 +368,7 @@ pub fn view_draws<'a>(
                 sight: None,
                 sight_only: false,
                 items: None,
+                pinned: [0.0; 2],
             }),
         }
     }
@@ -389,6 +393,7 @@ fn item_view<'a>(
         sight: None,
         sight_only: false,
         items: Some(grid),
+        pinned: [0.0; 2],
     })
 }
 

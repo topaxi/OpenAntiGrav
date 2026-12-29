@@ -14,9 +14,9 @@ pub struct Warp {
     pub until: usize,
     /// How far the middle column's edges move, in grid units (`oag_hud::concave::amplitude_for`).
     pub amplitude: f32,
-    /// How far the screen reaches above and below the grid, in grid units: the warp's edges are
-    /// the screen's, where the HUD's widgets are.
-    pub margin: f32,
+    /// How far the warp's screen reaches beside and above and below the grid, `[across, down]`
+    /// in grid units: its edges are where the HUD's widgets are.
+    pub margin: [f32; 2],
 }
 
 impl Warp {
@@ -36,12 +36,13 @@ pub(super) fn columns(quad: Quad) -> impl Iterator<Item = Quad> {
 /// Sets every quad's corner offsets on a grid of `size`. A triangle packs other data into its
 /// fields and a turned quad's corners are not its rect's, so both stay flat; the HUD draws
 /// neither but the reticle.
-pub(super) fn bend(quads: &mut [Quad], size: (f32, f32), amplitude: f32, margin: f32) {
-    let screen = (size.0, size.1 + 2.0 * margin);
+pub(super) fn bend(quads: &mut [Quad], size: (f32, f32), amplitude: f32, margin: [f32; 2]) {
+    let [mx, my] = margin;
+    let screen = (size.0 + 2.0 * mx, size.1 + 2.0 * my);
     for quad in quads {
         if quad.mode < MODE_TRIANGLE - 0.5 && quad.rotation == 0.0 {
             let [x, y, w, h] = quad.rect;
-            quad.warp = oag_hud::concave::corners([x, y + margin, w, h], screen, amplitude);
+            quad.warp = oag_hud::concave::corners([x + mx, y + my, w, h], screen, amplitude);
         }
     }
 }
@@ -73,7 +74,7 @@ mod tests {
             turned.rotation = 0.5;
             turned
         }];
-        bend(&mut quads, size, 35.0, 0.0);
+        bend(&mut quads, size, 35.0, [0.0; 2]);
         assert_eq!(
             quads[0].warp,
             oag_hud::concave::corners([300.0, 240.0, 140.0, 8.0], size, 35.0)

@@ -1018,6 +1018,7 @@ impl ApplicationHandler for App {
                     monitor.map(|m| (m.size().width, m.size().height)),
                 );
                 session.resize(held.width, held.height);
+                session.reseed_hud_width();
             }
 
             // A key held while the window loses focus is never seen to come up, and

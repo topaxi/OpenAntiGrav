@@ -953,6 +953,36 @@ fn shield_bar_right_edge(path: &Path) -> u32 {
     right
 }
 
+/// The shield bar's end before and after a race parked behind the menus is paused, has `set`
+/// stepped on the HUD page, and is resumed.
+fn shield_bar_across_a_pause(image: &Path, tag: &str, set: &str) -> (u32, u32) {
+    let shots = oag_testdata::scratch::dir(tag);
+    let (before, after) = (shots.join("before.png"), shots.join("after.png"));
+    let run = drive(
+        image,
+        tag,
+        &format!(
+            "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
+             until screen=picker; press cross; until screen.id=ship-select; press cross; \
+             until stage=race within 4000; ticks 300; screenshot {}; \
+             press start; until stage=menu within 300; ticks 20; \
+             select pause_options; press cross; until page=options; \
+             select hud; press cross; until page=hud; \
+             set {set}; press circle; until page=options; \
+             press circle; until page=pause; press start; until stage=race within 300; \
+             ticks 30; screenshot {}",
+            before.display(),
+            after.display()
+        ),
+        None,
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    (
+        shield_bar_right_edge(&before),
+        shield_bar_right_edge(&after),
+    )
+}
+
 /// A race parked behind the menus takes the SCREEN SIZE row the moment it resumes: the same race,
 /// paused, through OPTIONS, HUD, back and resumed, draws its HUD pulled in from the screen's
 /// edge. Dropping the per-frame `Overlay::set_safe_area` leaves the resumed HUD at the scale the
@@ -963,34 +993,153 @@ fn a_race_resumed_from_the_pause_menu_draws_its_hud_at_the_new_screen_size() {
     let Some(image) = pulse() else {
         return;
     };
-    let shots = oag_testdata::scratch::dir("drive-screen-size-live");
-    let (before, after) = (shots.join("before.png"), shots.join("after.png"));
-    let run = drive(
+    let (was, now) = shield_bar_across_a_pause(
         &image,
-        "screen-size-live",
-        &format!(
-            "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
-             until screen=picker; press cross; until screen.id=ship-select; press cross; \
-             until stage=race within 4000; ticks 300; screenshot {}; \
-             press start; until stage=menu within 300; ticks 20; \
-             select pause_options; press cross; until page=options; \
-             select hud; press cross; until page=hud; \
-             set graphics.hud_safe_area=90; press circle; until page=options; \
-             press circle; until page=pause; press start; until stage=race within 300; \
-             ticks 30; screenshot {}",
-            before.display(),
-            after.display()
-        ),
-        None,
-    );
-    assert!(run.output.status.success(), "{}", run.why_not_success());
-    let (was, now) = (
-        shield_bar_right_edge(&before),
-        shield_bar_right_edge(&after),
+        "drive-screen-size-live",
+        "graphics.hud_safe_area=90",
     );
     assert!(
         was > 0 && now + 30 < was,
         "the shield bar's end moved in from {was} to {now}"
+    );
+}
+
+/// The HUD WIDTH row does the same: pulled in to 70 %, the race resumes with its right group
+/// that much closer to the middle. Dropping the per-frame `Overlay::set_span` leaves it.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_race_resumed_from_the_pause_menu_draws_its_hud_at_the_new_width() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let (was, now) =
+        shield_bar_across_a_pause(&image, "drive-hud-width-live", "graphics.hud_width=70");
+    assert!(
+        was > 0 && now + 100 < was,
+        "the shield bar's end moved in from {was} to {now}"
+    );
+}
+
+/// HUD WIDTH and HUD HEIGHT, stepped the way a pad steps them: each opens on 100 on a 16:9
+/// window, a step saves its key, a step back onto the untouched value forgets it, and HUD
+/// WIDTH offers nothing under the window's lowest.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_hud_width_and_height_rows_save_only_what_was_changed() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let run = drive(
+        &image,
+        "hud-span",
+        "boot; select options; press cross; until page=options; \
+         select hud; press cross; until page=hud; \
+         set graphics.hud_width=68; press left; ticks 5; \
+         set graphics.hud_width=70; set graphics.hud_height=80; ticks 5; \
+         set graphics.hud_width=100; ticks 5; expect page=hud",
+        None,
+    );
+    assert!(run.output.status.success(), "{}", run.stderr());
+    let value = |state: &Value, setting: &str| {
+        state["screen"]["rows"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|row| row["setting"] == setting))
+            .map(|row| row["value"].as_str().unwrap_or_default().to_string())
+    };
+    for setting in ["graphics.hud_width", "graphics.hud_height"] {
+        let first = run.states.iter().find_map(|state| value(state, setting));
+        assert_eq!(first.as_deref(), Some("100"), "{setting} opens untouched");
+    }
+    assert!(
+        !run.states
+            .iter()
+            .any(|state| value(state, "graphics.hud_width").as_deref() == Some("66")),
+        "a step under 68 is offered on a 16:9 window"
+    );
+    let saved = std::fs::read_to_string(run.profile.join("config/oag/settings.toml"))
+        .expect("the run saved its settings");
+    let saved: toml::Table = saved.parse().unwrap();
+    assert_eq!(
+        saved["graphics"]["hud_height"].as_integer(),
+        Some(80),
+        "{saved}"
+    );
+    assert!(
+        saved["graphics"].get("hud_width").is_none(),
+        "stepped back: {saved}"
+    );
+}
+
+/// The lowest row of the shield bar's cyan in the upper view of a two-player race drawn with
+/// `settings`.
+fn upper_view_shield_bar_row(image: &Path, settings: &str) -> u32 {
+    let dir = oag_testdata::scratch::dir("split-hud-height");
+    let config = dir.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a config folder");
+    std::fs::write(config.join("settings.toml"), settings).expect("settings");
+    let shot = dir.join("split.png");
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+        .arg(image)
+        .args([
+            "--no-audio",
+            "--race",
+            "--mode",
+            "single_race",
+            "--seed",
+            "1",
+        ])
+        .args([
+            "--players",
+            "2",
+            "--size",
+            "1280x720",
+            "--ticks",
+            "600",
+            "--screenshot",
+        ])
+        .arg(&shot)
+        .env("OAG_NO_AUDIO", "1")
+        .env("XDG_CONFIG_HOME", dir.join("config"))
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .status()
+        .expect("the game runs");
+    assert!(status.success(), "{status}");
+    let file = std::fs::File::open(&shot).expect("the screenshot");
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
+        .read_info()
+        .expect("a PNG");
+    let mut pixels = vec![0; reader.output_buffer_size().expect("a buffer size")];
+    let info = reader.next_frame(&mut pixels).expect("a frame");
+    let channels = info.color_type.samples();
+    let (width, height) = (info.width as usize, info.height as usize);
+    let cyan = |x: usize, y: usize| {
+        let at = (y * width + x) * channels;
+        pixels[at] < 60 && pixels[at + 1] > 200 && pixels[at + 2] > 200
+    };
+    // A run of them, which the track's thin blue light strips are not.
+    (height / 4..height / 2)
+        .filter(|&y| (width / 2..width).filter(|&x| cyan(x, y)).count() > width / 16)
+        .max()
+        .map_or(0, |y| y as u32)
+}
+
+/// A two-player split's views are half the screen's height, so HUD HEIGHT at 70 pulls them in by
+/// half as far, as 85 would. Dropping `Span::in_view` from the split's fit pulls them the whole
+/// way.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_half_height_view_takes_half_the_height_pull() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    let untouched = upper_view_shield_bar_row(&image, "");
+    let pulled = upper_view_shield_bar_row(&image, "[graphics]\nhud_height = 70\n");
+    let moved = untouched.saturating_sub(pulled);
+    println!("untouched {untouched}, pulled {pulled}");
+    assert!(
+        untouched > 0 && (15..=34).contains(&moved),
+        "the bar moved up {moved} px, from {untouched} to {pulled}"
     );
 }
 

@@ -55,6 +55,9 @@ pub fn dynamic_hud(
 /// where the HUD goes.
 #[derive(Debug)]
 pub struct ViewDraw<'a> {
+    /// Where a split-HUD file's piece is pinned, from its view's middle in grid units; zero
+    /// for every other draw. HUD WIDTH and HUD HEIGHT scale it.
+    pub pinned: [f32; 2],
     /// Whose view this draws, the index into the screen's views.
     pub slot: usize,
     /// The view's own context: the whole-screen layout, or the title's authored
@@ -173,8 +176,16 @@ pub struct Overlay {
     layout: Layout,
     authored: Layout,
     anchors: oag_hud::anchor::Anchors,
-    /// How far, in grid units, [`Self::layout`]'s top and bottom widgets have moved.
-    margin: f32,
+    /// How far, `[across, down]` in grid units, [`Self::layout`]'s widgets have moved.
+    margin: [f32; 2],
+    /// Whether the race draws its list of craft ([`lists_craft`]), and what [`Self::margin`]
+    /// was laid out for.
+    listed: bool,
+    fitted_listed: bool,
+    /// The player's HUD WIDTH and HUD HEIGHT.
+    span: oag_hud::anchor::Span,
+    /// The margins of the screen drawn last, `[across, down]` in grid units, for the warp.
+    screen: [f32; 2],
     strings: oag_ui::language::StringTable,
     /// Every texture the layout names, packed into one sheet. Held rather than
     /// reduced to one origin, because a layout may name six - see
@@ -261,6 +272,12 @@ impl std::fmt::Debug for Overlay {
             .field("textures", &self.sheet.len())
             .finish()
     }
+}
+
+/// Whether `readout`'s race draws a list of craft down the screen: an Eliminator's kill or
+/// score rows, or Zone Battle's.
+fn lists_craft(readout: &Readout) -> bool {
+    !readout.kill_tags.is_empty() || readout.kill_target > 0 || readout.zone_battle.is_some()
 }
 
 impl Overlay {
@@ -355,7 +372,11 @@ impl Overlay {
             space: assets.space,
             authored: layout.clone(),
             anchors: assets.anchors.clone(),
-            margin: 0.0,
+            margin: [0.0; 2],
+            listed: false,
+            fitted_listed: false,
+            span: oag_hud::anchor::Span::default(),
+            screen: [0.0; 2],
             split_fit: None,
             layout,
             values,
@@ -463,6 +484,19 @@ impl Overlay {
         self.safe_area_scale = self.art.safe_area_scale(percent);
     }
 
+    /// The player's HUD WIDTH and HUD HEIGHT on a built overlay, applied by the next draw.
+    pub fn set_span(&mut self, span: oag_hud::anchor::Span) {
+        self.span = span;
+    }
+
+    /// The SCREEN SIZE, HUD WIDTH and HUD HEIGHT rows on a new overlay.
+    #[must_use]
+    pub fn with_rows(mut self, rows: crate::settings::HudRows) -> Self {
+        self.set_safe_area(rows.safe_area);
+        self.set_span(rows.span);
+        self
+    }
+
     /// How far the `Dynamic HUD` warp moves the middle column, on this title's grid.
     fn warp_amplitude(&self) -> f32 {
         oag_hud::concave::amplitude_for(self.art.dynamic_hud.is_some(), self.space.size.1)
@@ -489,8 +523,8 @@ impl Overlay {
     /// screen the sway moves, like every sprite.
     #[must_use]
     pub fn place_rect(&self, rect: [f32; 4], lean_follower: f32) -> [f32; 4] {
-        let by = self.edge_shift(rect).offset[1];
-        let rect = [rect[0], rect[1] + by, rect[2], rect[3]];
+        let [dx, dy] = self.edge_shift(rect).offset;
+        let rect = [rect[0] + dx, rect[1] + dy, rect[2], rect[3]];
         let slide = oag_hud::sway::offset(self.art, lean_follower);
         placed_rect(rect, slide, self.safe_area_scale, self.space.size)
     }
@@ -637,6 +671,7 @@ impl Overlay {
         countdown: Option<crate::hud_views::HudCount<'_>>,
         viewport: (f32, f32, f32, f32),
     ) -> Vec<oag_hud::boost_smear::GlowStamp> {
+        self.listed = lists_craft(readout);
         self.fit(viewport);
         self.retarget(device, queue, viewport);
         self.count_drawn = None;
@@ -649,15 +684,15 @@ impl Overlay {
             // follows it column by column.
             let size = self.space.size;
             let amplitude = self.warp_amplitude();
-            let margin = self.screen_margin();
-            let screen = (size.0, size.1 + 2.0 * margin);
+            let [mx, my] = self.screen_margin();
+            let screen = (size.0 + 2.0 * mx, size.1 + 2.0 * my);
             glow =
                 glow.iter()
                     .flat_map(|stamp| {
                         let [x, y, w, h] = stamp.rect;
-                        oag_hud::concave::bent_columns([x, y + margin, w, h], screen, amplitude)
+                        oag_hud::concave::bent_columns([x + mx, y + my, w, h], screen, amplitude)
                             .map(|[x, y, w, h]| oag_hud::boost_smear::GlowStamp {
-                                rect: [x, y - margin, w, h],
+                                rect: [x - mx, y - my, w, h],
                                 ..*stamp
                             })
                     })
@@ -726,7 +761,7 @@ impl Overlay {
         {
             // A display with no bar of its own is hung by its first line instead.
             let hung = match marquee.lines.first() {
-                Some(line) if marquee.bar[3] <= 0.0 => [self.space.size.0 * 0.5, line.y, 0.0, 0.0],
+                Some(line) if marquee.bar[3] <= 0.0 => [marquee.x, line.y, 0.0, 0.0],
                 _ => marquee.bar,
             };
             let marquee = marquee.placed(&self.edge_shift(hung));
@@ -765,6 +800,7 @@ impl Overlay {
     ) -> Vec<oag_hud::boost_smear::GlowStamp> {
         oag_gpu::perfprobe::mark("hud-readout");
         let count = readouts.len();
+        self.listed = readouts.first().is_some_and(lists_craft);
         self.fit_views(count, cut, viewport);
         self.retarget(device, queue, viewport);
         self.count_drawn = None;

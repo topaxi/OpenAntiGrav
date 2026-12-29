@@ -50,6 +50,7 @@ pub(crate) mod frame_timing;
 mod front_choices;
 mod hints;
 mod hosted_map;
+mod hud_rows;
 mod join;
 mod join_raced;
 mod skins;

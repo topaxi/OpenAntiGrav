@@ -290,6 +290,8 @@ OAG_HUD_TRACK_N = { text = "Faixa {}", human = false }
 OAG_DISPLAY_PAUSE_ON_FOCUS_LOSS = { text = "PAUSAR AO PERDER O FOCO", human = false }
 OAG_DISPLAY_FRAME_LIMIT = { text = "LIMITE DE QUADROS", human = false }
 OAG_DISPLAY_SCREEN_SIZE = { text = "TAMANHO DA TELA", human = false }
+OAG_DISPLAY_HUD_WIDTH = { text = "LARGURA DO HUD", human = false }
+OAG_DISPLAY_HUD_HEIGHT = { text = "ALTURA DO HUD", human = false }
 OAG_DISPLAY_STEREO_MODE = { text = "MODO 3D", human = false }
 OAG_DISPLAY_STEREO_POWER = { text = "PROFUNDIDADE 3D", human = false }
 OAG_DISPLAY_STEREO_OUTPUT = { text = "SAÍDA 3D", human = false }

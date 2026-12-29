@@ -299,6 +299,7 @@ const TITLE: &Title = &Title {
     ),
     hud_ps2: None,
     hud_art: &oag_title::HudArt {
+        span: oag_title::hud::span::SpanLimits::PLAIN,
         always_on: &[],
         raster: false,
         ink_aligned_text: false,

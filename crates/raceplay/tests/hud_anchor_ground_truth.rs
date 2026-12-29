@@ -10,6 +10,7 @@
 //! than its grid").
 
 use oag_hud::anchor::Edge::{self, Bottom, Middle, Top};
+use oag_hud::anchor::Side;
 use oag_raceplay as race;
 
 /// The widgets named in `expected` hang where it says, in the race `source` loads.
@@ -194,5 +195,69 @@ fn hd_split_layouts_hang_as_the_whole_screen_does() {
                 "slot {slot}: {name}"
             );
         }
+        // The weapon box sits by the position panel in a split layout, and goes sideways with it.
+        for name in ["PickupBackground", "PositionPanel"] {
+            let sprite = layout.sprite(name).unwrap_or_else(|| panic!("no {name}"));
+            assert_eq!(
+                split.anchors[slot]
+                    .hang(name, sprite.rect, split.region(slot))
+                    .side,
+                Side::Right,
+                "slot {slot}: {name}"
+            );
+        }
     }
+}
+
+/// HD's and Omega's lap-line time gap box stops at 94 of HUD WIDTH while the lap counter on the
+/// same side goes on to 76.
+fn check_time_gap_box_holds(source: &str) {
+    let Some(image) = oag_testdata::image(source) else {
+        return;
+    };
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        mode: oag_race::Mode::SingleRace,
+        no_effects: true,
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let hud = &loaded.hud;
+    let layout = hud.layout.as_ref().expect("the race's layout");
+    let area = [0.0, 0.0, hud.space.size.0, hud.space.size.1];
+    let moved = |width: f32| {
+        let margin = -(100.0 - width) / 200.0 * area[2];
+        let out = hud.anchors.reflow(layout, area, [margin, 0.0], false);
+        ["TimeDiffText", "Lap"].map(|name| {
+            let at = |layout: &oag_hud::Layout| {
+                let label = layout.labels.iter().find(|label| label.name == name);
+                label.unwrap_or_else(|| panic!("{source}: no {name}")).x
+            };
+            at(&out) - at(layout)
+        })
+    };
+    let same = |a: f32, b: f32| (a - b).abs() < 1.0e-3;
+    let [held, lap] = moved(94.0);
+    assert!(
+        same(held, lap),
+        "{source}: down to 94 the box goes with its side, {held} {lap}"
+    );
+    let [box_at_76, lap_at_76] = moved(76.0);
+    assert!(
+        same(box_at_76, held),
+        "{source}: the box moved to {box_at_76}"
+    );
+    assert!(lap_at_76 > lap + 1.0, "{source}: the lap counter stayed");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn hd_time_gap_box_stops_short_of_the_weapon_box() {
+    check_time_gap_box_holds("data/images/hdfury-ps3-eu-dec.iso");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn omega_time_gap_box_stops_short_of_the_weapon_box() {
+    check_time_gap_box_holds("data/images/omega-ps4-eu.pkg");
 }
