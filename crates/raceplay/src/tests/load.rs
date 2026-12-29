@@ -446,3 +446,21 @@ fn an_add_on_campaign_picks_its_own_layouts_by_mode() {
             .any(|line| line.contains("no \"HD\" campaign"))
     );
 }
+
+/// The player's picked hull names every craft's plume first, the ship's own after it.
+#[test]
+fn a_picked_hull_offers_its_own_plume_before_the_ships() {
+    let craft = oag_pulse::race::DEFAULTS.ships();
+    assert_eq!(
+        craft.boost_entry_names("Feisar", None, Some("extra")),
+        [
+            r"Data\Ships\Feisar\extraboost.vex",
+            r"Data\Ships\Feisar\shipboost.vex",
+        ]
+    );
+    assert_eq!(
+        craft.boost_entry_names("Feisar", Some(craft.zone), Some("extra")),
+        [r"Data\Ships\Feisar\Zoneboost.vex"],
+        "a mode's own craft keeps its own plume"
+    );
+}
