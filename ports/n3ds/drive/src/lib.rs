@@ -20,6 +20,7 @@ pub mod licences;
 pub mod locks;
 pub mod luck;
 pub mod menu;
+pub mod minimap;
 #[cfg(feature = "sound")]
 pub mod music;
 pub mod naming;
