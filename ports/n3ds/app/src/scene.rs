@@ -25,6 +25,9 @@ pub struct Scene {
     pub pad_colours: Vec<[f32; 3]>,
     /// A colour and alpha in place of the vertices', for a model drawn in one tint.
     pub tint: Option<[f32; 4]>,
+    /// A hull overlay: the draws are added over fragments their own vertices have already
+    /// drawn, and every draw samples this texture in place of its own.
+    pub over: Option<u16>,
     /// A craft's normals, and where each draw's stand in them.
     normals: Option<(gpu::Linear, Vec<usize>)>,
     /// Where an extra pass's model stands on screen, so its environment map follows it.
@@ -87,6 +90,7 @@ impl Scene {
             moving: None,
             pad_colours: Vec::new(),
             tint: None,
+            over: None,
             normals: None,
             environment: Mat4::IDENTITY,
             flaps: Default::default(),
@@ -131,6 +135,11 @@ impl Scene {
 
     pub fn set_moving(&mut self, moving: Moving) {
         self.moving = Some(moving);
+    }
+
+    /// The texture track of what moves in this scene, `None` where nothing scrolls.
+    pub fn track(&self) -> Option<&oag_vex::vex::TexTransform> {
+        self.moving.as_ref().and_then(Moving::track)
     }
 
     /// Puts `which`, blended draws, in the order `view` sees them ([`Moving::order`]).
@@ -245,6 +254,9 @@ impl Scene {
                 state = Some(wanted);
                 let material = &self.materials[usize::from(draw.material)];
                 screen.material(material, draw.culled, draw.writes_depth);
+                if self.over.is_some() {
+                    screen.same_depth();
+                }
             }
             let pad = self.moving.as_ref().and_then(|m| m.pad_of(i));
             let tint = pad.and_then(|pad| self.pad_colours.get(pad).copied());
@@ -258,7 +270,7 @@ impl Scene {
                 screen.texture(Some(card));
                 bound = None;
             } else if let Some(colour) = self.tint {
-                let at = usize::from(draw.texture);
+                let at = usize::from(self.over.unwrap_or(draw.texture));
                 let texture = match self.video.get_mut(at) {
                     Some(Some(texture)) => Some(texture),
                     _ => self.linear.get_mut(at),

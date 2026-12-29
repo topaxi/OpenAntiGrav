@@ -258,6 +258,14 @@ pub enum Step {
     Away,
     /// A key no button is bound to went down: somebody is at the machine.
     Key,
+    /// A pad button by its own name goes down or comes up, for the program's shortcut alone
+    /// (`oag_input::shortcut`): the game does not hear it.
+    ShortcutPad {
+        /// Which one, as `[stereo] button` spells it after `pad:`.
+        control: oag_input::music::PadControl,
+        /// Pressed, or let go.
+        down: bool,
+    },
     /// Text typed on the keyboard into the prompt that is open.
     Type(String),
     /// The craft in this grid slot is destroyed, as `--force-wreck` does to a capture
@@ -337,6 +345,12 @@ impl std::fmt::Display for Step {
             Self::Back => f.write_str("back"),
             Self::Away => f.write_str("away"),
             Self::Key => f.write_str("key"),
+            Self::ShortcutPad { control, down } => write!(
+                f,
+                "shortcut {} {}",
+                if *down { "down" } else { "up" },
+                oag_input::shortcut::Control::Pad(*control).label()
+            ),
             Self::Type(text) => write!(f, "type {text}"),
             Self::Wreck(slot) => write!(f, "wreck {slot}"),
             Self::Mouse { x, y } => write!(f, "mouse {x} {y}"),
@@ -703,6 +717,13 @@ impl Script {
             "back" if words.is_empty() => Step::Back,
             "away" if words.is_empty() => Step::Away,
             "key" if words.is_empty() => Step::Key,
+            "shortcut" => match words.as_slice() {
+                [way, name] if way == "down" || way == "up" => Step::ShortcutPad {
+                    control: oag_input::music::PadControl::parse(name)?,
+                    down: way == "down",
+                },
+                _ => return Err("shortcut takes down or up and a pad button's name".into()),
+            },
             "type" => match words.as_slice() {
                 [text] => Step::Type(text.to_string()),
                 _ => return Err("type takes one word".into()),

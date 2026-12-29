@@ -172,6 +172,8 @@ fn with_tags(mut frame: Frame, cx: &Context<'_>, readout: &Readout) -> Frame {
 /// filled draws a **green** rectangle rather than nothing, the planes being zeroed
 /// rather than absent - see `crate::render`.
 pub struct Overlay {
+    /// How opaque the whole HUD is drawn. See [`Self::set_alpha`].
+    alpha: f32,
     /// [`Self::authored`] with its widgets moved to the edges of the screen drawn last.
     layout: Layout,
     authored: Layout,
@@ -351,6 +353,7 @@ impl Overlay {
         }
 
         Ok(Some(Self {
+            alpha: 1.0,
             hud_line_height: assets.font.line_height,
             small_line_height: assets.small_font.line_height,
             default_line_height: assets.default_font.line_height,
@@ -438,6 +441,11 @@ impl Overlay {
     /// Leaves the song-name marquee out (`true`) or draws it again.
     pub fn hold_song_line(&mut self, held: bool) {
         self.song_line_held = held;
+    }
+
+    /// Fades everything the next [`Self::draw`] paints.
+    pub fn set_alpha(&mut self, alpha: f32) {
+        self.alpha = alpha;
     }
 
     /// The player's `[display] dynamic_hud` in the camera view in use (`cockpit`: the internal
@@ -677,7 +685,19 @@ impl Overlay {
         self.count_drawn = None;
         self.ghost_drawn = readout.ghost.as_ref().map(|ghost| ghost.name.clone());
         oag_gpu::perfprobe::mark("hud-readout");
-        let (frame, flat) = self.build_frame(readout, countdown, viewport);
+        let (mut frame, mut flat) = self.build_frame(readout, countdown, viewport);
+        if self.alpha < 1.0 {
+            for list in [
+                &mut frame.sprites,
+                &mut frame.hud_text,
+                &mut frame.small_text,
+                &mut frame.default_text,
+                &mut frame.skin_text,
+                &mut flat,
+            ] {
+                list.iter_mut().for_each(|draw| draw.fade(self.alpha));
+            }
+        }
         let mut glow = frame.glow.clone();
         if self.bent {
             // The stamp chain reads the HUD's pixels inside a rectangle, so a bent bar's stamp

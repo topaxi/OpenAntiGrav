@@ -403,6 +403,14 @@ impl Driver {
                 self.session.demo.key = true;
                 self.frame(None)?;
             }
+            Step::ShortcutPad { control, down } => {
+                self.session.controls.shortcut_mut().pad(
+                    oag_input::shortcut::Device::Pad(0),
+                    *control,
+                    *down,
+                );
+                self.frame(None)?;
+            }
             Step::Wreck(slot) => {
                 self.wreck(*slot)?;
                 self.frame(None)?;
@@ -762,6 +770,7 @@ fn state_of(session: &mut Session) -> State {
             let tree = stage.menu.definition();
             state.root = Some(tree.pages[tree.root].id.clone());
             state.screen = Some(screen(stage, session.stack.screen()));
+            state.hud_preview = session.hud_preview.report().map(str::to_string);
             let landed = session.opening_reads_landed();
             state.opening_reads = Some(if landed { "landed" } else { "reading" }.to_string());
         }
@@ -789,6 +798,7 @@ fn state_of(session: &mut Session) -> State {
     state.cursor = Some(session.cursor_report().to_string());
     state.race_voices_held = Some(session.audio.held_race_voices()).filter(|held| *held > 0);
     let reading = crate::app::race_cache::is_filling()
+        || session.hud_preview.is_loading()
         || session.preps.busy()
         || session.disc_data.is_reading()
         || session
@@ -1343,6 +1353,10 @@ fn page_screen(stage: &MenuStage) -> Screen {
                 Entry::Back { .. } => ("back", None, None, Vec::new()),
                 Entry::Binding { .. } => ("binding", None, None, Vec::new()),
                 Entry::Inert { .. } => ("inert", None, None, Vec::new()),
+                Entry::Shortcut { setting, bound, .. } => {
+                    let bound = (!bound.is_empty()).then(|| bound.clone());
+                    ("shortcut", Some(setting.clone()), bound, Vec::new())
+                }
                 Entry::Choice {
                     setting,
                     values,

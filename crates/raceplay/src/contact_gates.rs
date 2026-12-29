@@ -241,6 +241,12 @@ impl Race {
 }
 
 impl Race {
+    /// Plays the absorb's feedback on `slot` without a weapon or a press, for `--force-absorb`:
+    /// no energy moves. A verification aid and nothing else.
+    pub fn force_absorb(&mut self, slot: usize) {
+        self.absorb_feedback(slot);
+    }
+
     /// Lands a weapon hit on `slot` without a weapon, for `--force-hit`: the
     /// same calls a real one makes, on the shield the craft has now. A running
     /// Shield swallows it, so the shell flashes and no sparks are thrown. A
@@ -286,5 +292,29 @@ impl Race {
             .iter()
             .map(|anchor| anchor.position)
             .collect()
+    }
+}
+
+impl crate::RaceSim {
+    /// Puts a locked LeachBeam from `owner` on `target` into the world, off the
+    /// race's own weapon table: a verification aid (`--force-leach-lock`, and
+    /// the disc-backed tests), and nothing the game itself calls. A slot that
+    /// is not racing is left alone, as [`RaceSim::force_destroy`] leaves one, and
+    /// so is a title that authors no LeachBeam; both answer `false`.
+    pub fn force_leach_lock(&mut self, owner: u8, target: u8) -> bool {
+        if !self.world.ships[usize::from(owner)].in_world()
+            || !self.world.ships[usize::from(target)].in_world()
+        {
+            return false;
+        }
+        let Some(stats) = self
+            .weapons
+            .as_deref()
+            .and_then(oag_tables::weapons::WeaponStats::leach_beam)
+        else {
+            return false;
+        };
+        let beam = self.locked_leach_beam(owner, target, &stats);
+        self.arm_leach_beam(beam)
     }
 }

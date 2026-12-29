@@ -98,6 +98,11 @@ impl Moving {
         })
     }
 
+    /// The first texture track the file carries.
+    pub fn track(&self) -> Option<&vex::TexTransform> {
+        self.tracks.first()
+    }
+
     /// Takes the sections each draw is in, so that [`Moving::at`] can leave out what no
     /// draw in sight hangs on.
     pub fn hung_in(&mut self, draws: impl Iterator<Item = u64>) {

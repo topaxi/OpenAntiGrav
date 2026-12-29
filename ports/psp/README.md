@@ -283,8 +283,11 @@ race says they stand (`race/src/weapons.rs`, `oag_raceplay`'s `weapon_poses`), f
 the first race and from the disc in the second. A Cannon round is its own model, its bolt streak
 and its muzzle flash (`oag_raceplay::cannon_quads`), and its wall sparks are a particle effect.
 Flares, smoke, blasts, the LeachBeam's beam and the shield's shell are drawn too, for Pulse only
-(see above). Not drawn: the hull's absorb and LeachBeam overlay, the hull's shine pass, the boost
-plume, the missile lock reticle and the Quake's road ripple. Both races draw the circuit's speed pads and weapon pads in
+(see above). In a disc race the hull glows after an absorb (Pulse and Pure) and during the own
+LeachBeam, and a boosting craft shows its plume (both Pulse's), by `oag_raceplay::craft_glow`, the
+desktop's rule. The overlays are projected by the GE's texture matrix and the plume scrolls by
+its texture offset. Not drawn: the hull's shine pass, the missile lock reticle and the Quake's road
+ripple. Both races draw the circuit's speed pads and weapon pads in
 the race's colours (`race/src/pads.rs`).
 
 Craft are lit by the circuit's own lights, the tunnel scale and its point and spot lamps
@@ -300,7 +303,8 @@ picture, build 5.26 to 5.64 ms, 28 KB less memory free), Pure's Modesto Heights 
 the same with and without.
 
 For a test run (a test build, "Test words") `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
-`give=<weapon>`, `again=<times>` (restarts a race a few seconds in), `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks; a Cannon never fires on it), `fire-held` (SQUARE held),
+`give=<weapon>`, `again=<times>` (restarts a race a few seconds in), `fire@<tick>`, `absorb@<tick>`, `force-absorb@<tick>:<slot>`, `force-leach@<tick>:<target>`, `freeze@<tick>`
+(the race stops, the picture goes on), `fire` (SQUARE on the even ticks; a Cannon never fires on it), `fire-held` (SQUARE held),
 `hold` (CROSS held and no autopilot, since the autopilot ignores the triggers),
 `arm=<slot>:<weapon>` (that craft is given the weapon again and again), `back` (the rear view), and
 `noweapons` for a race without them, to measure what they cost (both result files say which
@@ -350,6 +354,22 @@ loaded from the track's `.vex` (`oag_mesh::pvs::TrackSets`), and each picture ta
 of the craft and of the camera, then the frustum test on the section boxes, as the desktop does
 (`oag_raceplay`'s `visibility_sections`). A circuit without sets draws everything, and the
 result file says so. The word `nopvs` in `quick.txt` leaves them out, to compare.
+
+A race from the ISO shows the circuit's adverts as the desktop draws them
+(`docs/rendering/advert-cards.md`): each billboard slot's model is drawn through its own camera
+into a 128 x 128 target in video memory, one for slots that name the same model, on the
+scenery's clock (`race/src/cards.rs`). At most one advert is painted a picture, in turn among
+those in view whose parts have moved, so a second card in view stands a few pictures behind. A
+target not yet painted goes first, and its quads keep the circuit's own texture until it is. The
+start gantry's card is painted as before, on its own. An advert's parts are depth tested against
+each other; the gantry's card, whose parts lie flat, is not. Of an advert's file only the
+vertices are kept. The targets lie at the
+top of video memory, the gantry's first and the adverts' below it, inside what `video.rs` leaves
+free for them. An advert that gets no target is named in the result file and its quads keep the
+circuit's own texture. A circuit that authors no advert slot (03) has the gantry alone.
+The result file names each advert and ends with `advert cards painted N times`.
+On the PSP-3000 (2026-12-29, silent, all craft in a pack) the adverts take 0.33 ms a picture on
+`07_Track` and 0.24 ms on `16_Track`, and the hulls' glow with the boost plume 0.20 ms on both.
 
 A failed allocation appends `oom.txt` with the size wanted and the memory left. The race from
 the ISO lets the first race's pictures go before it loads, since a console has no room for

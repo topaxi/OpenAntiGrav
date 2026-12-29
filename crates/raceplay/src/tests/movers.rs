@@ -29,7 +29,16 @@ pub(super) fn start(track: oag_trackfile::Track, craft: u8) -> Race {
     start_seeded(track, craft, 7)
 }
 
-fn start_seeded(track: oag_trackfile::Track, craft: u8, seed: u64) -> Race {
+pub(super) fn start_seeded(track: oag_trackfile::Track, craft: u8, seed: u64) -> Race {
+    start_with(track, craft, seed, &[])
+}
+
+pub(super) fn start_with(
+    track: oag_trackfile::Track,
+    craft: u8,
+    seed: u64,
+    sources: &[crate::extensions::Source],
+) -> Race {
     let props = TrackProps {
         triggers: track.triggers.clone(),
         ..TrackProps::default()
@@ -42,7 +51,9 @@ fn start_seeded(track: oag_trackfile::Track, craft: u8, seed: u64) -> Race {
         paths: &[],
         routes: &[],
     };
-    let modules = prepare(&[], "wipeout-pulse", None, modded, None, &mut Vec::new());
+    let mut report = Vec::new();
+    let modules = prepare(sources, "wipeout-pulse", None, modded, None, &mut report);
+    assert!(report.iter().all(|l| !l.contains("left out")), "{report:?}");
     let setup = track_race::setup(track, track_race::ship(), seed);
     race_of(setup, modules, craft)
 }
@@ -595,8 +606,7 @@ fn a_start_and_a_way_back_in_one_tick_is_a_start() {
 }
 
 /// [`triggered`] with a person at slot 0 and two opponents.
-fn with_a_person(track: oag_trackfile::Track) -> Race {
-    let mut race = start(track, 3);
+fn with_a_person(mut race: Race) -> Race {
     race.core.sim.set_autopilot(false);
     race.core.sim.world.controllers[0] = oag_gameplay::Controller::Local;
     race
@@ -616,12 +626,21 @@ fn a_replay_turns_the_gate_round_when_the_race_did() {
 }
 
 fn replayed(track: fn() -> oag_trackfile::Track) -> Run {
+    replayed_for(track, 1500)
+}
+
+pub(super) fn replayed_for(track: fn() -> oag_trackfile::Track, ticks: usize) -> Run {
+    replayed_from(&|| start(track(), 3), ticks)
+}
+
+/// A race three craft start, slot 0 a person's, against its own replay.
+pub(super) fn replayed_from(start: &dyn Fn() -> Race, ticks: usize) -> Run {
     let header = oag_replay::Header::new("pulse", "test", "single_race", "venom", "default", 7);
     let mut held = oag_gameplay::InputSnapshot::EMPTY;
     let thrust = oag_gameplay::input::Button::Cross.bit();
-    let mut race = with_a_person(track());
+    let mut race = with_a_person(start());
     race.start_recording(header);
-    for _ in 0..1500 {
+    for _ in 0..ticks {
         held.buttons.begin_frame(thrust);
         race.tick(&PlayerInputs::single(held));
         race.core.sim.drain_cues();
@@ -629,7 +648,7 @@ fn replayed(track: fn() -> oag_trackfile::Track) -> Run {
     let gate = race.core.sim.movers.runs()[0];
     let bytes = race.recorded().expect("recording").to_bytes();
     let replay = oag_replay::Replay::from_bytes(&bytes).expect("reads");
-    let mut again = with_a_person(track());
+    let mut again = with_a_person(start());
     let found =
         oag_replay::Verifier::run(&replay, again.core.sim.state_hash(), |events, inputs| {
             for event in events {
@@ -718,6 +737,46 @@ fn a_craft_is_stuck_at_a_gate_nobody_opens_after_twenty_seconds() {
     let sim = &race.core.sim;
     assert_eq!(sim.last_respawn_cause[2], Some(RespawnCause::Stalled));
     assert!((1150..=1230).contains(&longest), "stood for {longest}");
+}
+
+/// A gate that cannot go back opens for a field that has stood at it for longer than a craft may
+/// stand still anywhere else: they set off, and nobody is put back for having stood.
+#[test]
+fn nobody_is_put_back_as_the_gate_they_waited_at_opens() {
+    for opening in [0.5, 1.0, 2.0] {
+        let mut track = gated(&[(0.0, 0.0), (opening, 1.0)], Repeat::Clamp);
+        trigger(&mut track, AT - 8);
+        // Out of everybody's way: the clock opens it.
+        track.triggers[0].to_world[13] = 500.0;
+        track.sends = vec![oag_trackfile::sends::Send {
+            channel: track.channels[0].clone(),
+            on: oag_trackfile::sends::On::Go,
+            after: 23.0,
+            every: None,
+            values: Vec::new(),
+        }];
+        let mut race = start(track, 8);
+        let mut stood = 0;
+        while race.core.sim.movers.runs()[0].since().is_none() {
+            stood = race
+                .core
+                .sim
+                .stalled_ticks
+                .into_iter()
+                .max()
+                .expect("slots");
+            run(&mut race, 1);
+        }
+        assert!(stood > race.core.sim.reset_triggers.stall_ticks);
+        let put_back = |race: &Race| {
+            ships(race)
+                .map(|slot| race.core.sim.respawns_of(slot))
+                .sum()
+        };
+        let before: u32 = put_back(&race);
+        run(&mut race, 10 * 60);
+        assert_eq!(put_back(&race), before, "it opens in {opening} s");
+    }
 }
 
 /// Which way round the fork each of three craft takes, and how many had set out for the arm first.

@@ -1172,6 +1172,7 @@ impl RaceSim {
                 self.extensions.lap_completed(slot, lap - 1);
             }
         }
+        self.send_orders(&laps_before);
         let finished = (0..self.world.ship_count as usize).fold(0_u32, |mask, slot| {
             let ship = &self.world.ships[slot];
             let done = ship.active && (ship.standing.finished() || self.world.race[slot].finished);

@@ -26,17 +26,6 @@ pub(super) fn anchors(burst: Option<Burst>, liveries: &[oag_livery::Livery]) -> 
 }
 
 impl Race {
-    /// The hull overlay's pulse on `slot` this tick - see
-    /// [`oag_fx::hull_overlay::pulse`] - or `None` when it draws nothing.
-    #[must_use]
-    pub fn absorb_overlay_pulse(&self, slot: usize) -> Option<f32> {
-        self.view
-            .absorb_overlay
-            .get(slot)
-            .and_then(|window| window.elapsed())
-            .and_then(oag_fx::hull_overlay::pulse)
-    }
-
     /// HD's absorb shell fade on `slot` this tick - the `ShieldColour` its
     /// material reads - or `None` while the original hides the shell. See
     /// [`oag_fx::absorb_shell::AbsorbShell::fader`].

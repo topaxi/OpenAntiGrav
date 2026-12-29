@@ -425,6 +425,22 @@ object's scale goes into its vertices. What may not move is refused at the expor
 name: a mag floor, a reset surface, a pad, a trigger, the start, a line, and anything faster than
 120 units a second or a loop that would jump.
 
+### What the race sends by itself
+
+The panel **Sent by lap and by the clock** in the *OAG* tab is the manifest's `[[channels.send]]`
+([track-file.md](../formats/track-file.md#by-lap-and-by-the-clock)). Code: `scene_sends.py` and
+`sendfile.py`.
+
+1. Name the channel in the scene's *Channels published*, and in the gate's *Start on* or *Back on*.
+2. **Add** a row. *Channel* is that name; the next field is `the leader's lap`, `each craft's lap` or
+   `seconds after GO`.
+3. *After* is how many laps are completed by then, or how many seconds. *Again every* repeats it; 0
+   sends it once.
+4. *Values*, for a choice: `1, 2, 3` sends one of them each time, and each gate has its own
+   *Start on value*.
+
+`roundtrip.py channels` proves the rows out and in again, and the refusals.
+
 ## Pads per race mode
 
 What the file says is in [track-file.md](../formats/track-file.md#pads-per-race-mode). In Blender:

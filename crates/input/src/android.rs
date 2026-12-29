@@ -45,10 +45,35 @@ pub const BUTTON_R1: u32 = 103;
 pub const BUTTON_L2: u32 = 104;
 /// `KEYCODE_BUTTON_R2`.
 pub const BUTTON_R2: u32 = 105;
+/// `KEYCODE_BUTTON_THUMBL`.
+pub const BUTTON_THUMBL: u32 = 106;
+/// `KEYCODE_BUTTON_THUMBR`.
+pub const BUTTON_THUMBR: u32 = 107;
 /// `KEYCODE_BUTTON_START`.
 pub const BUTTON_START: u32 = 108;
 /// `KEYCODE_BUTTON_SELECT`.
 pub const BUTTON_SELECT: u32 = 109;
+
+/// The pad button an Android keycode names, the ones the game has no use for included, for a
+/// [`crate::shortcut`].
+#[must_use]
+pub fn pad_button(code: u32) -> Option<Pad> {
+    Some(match code {
+        BUTTON_A => Pad::South,
+        BUTTON_B => Pad::East,
+        BUTTON_X => Pad::West,
+        BUTTON_Y => Pad::North,
+        BUTTON_L1 => Pad::LeftTrigger,
+        BUTTON_R1 => Pad::RightTrigger,
+        BUTTON_L2 => Pad::LeftTrigger2,
+        BUTTON_R2 => Pad::RightTrigger2,
+        BUTTON_THUMBL => Pad::LeftThumb,
+        BUTTON_THUMBR => Pad::RightThumb,
+        BUTTON_START => Pad::Start,
+        BUTTON_SELECT => Pad::Select,
+        _ => return None,
+    })
+}
 
 /// What an Android pad key is, before it means anything to the game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -3,7 +3,8 @@
 
 use super::*;
 use oag_gameplay::PlayerInputs;
-use oag_vex::track::{AiTrack, Junction, Path};
+use oag_vex::track::{Junction, Path, SplinePoint};
+use std::ops::Range;
 
 use crate::breadcrumbs::{self, Breadcrumbs};
 
@@ -290,76 +291,117 @@ pub(super) fn forked_oval() -> oag_trackfile::Track {
 
 /// [`forked_oval`] with the fork's mouth at point `split`.
 pub(super) fn forked_oval_at(split: usize) -> oag_trackfile::Track {
-    let mut track = oag_trackfile::fixture::oval();
-    let ring = track.ai.paths[0].points.clone();
-    let max_spacing = track.ai.paths[0].max_spacing;
-    let path = |points: &[oag_vex::track::SplinePoint], entry, exit| Path {
+    let (mut track, ring) = open_oval();
+    let arm = lay_arm(&mut track, &ring, split..MERGE, SWING);
+    let path = path_like(&track.ai.paths[0]);
+    track.ai.paths = vec![
+        path(&ring[..split], 0, 1),
+        path(&ring[split..MERGE], 1, 2),
+        path(&ring[MERGE..], 2, 0),
+        path(&arm, 1, 2),
+    ];
+    track.ai.junctions = vec![
+        junction([Some(2), None], [Some(0), None]),
+        junction([Some(0), None], [Some(1), Some(3)]),
+        junction([Some(1), Some(3)], [Some(2), None]),
+    ];
+    track
+}
+
+/// The oval forked twice, the second fork inside the first one's stretch: route 1 leaves the
+/// ring at point `outer.start` to one side and comes back at `outer.end`, route 2 leaves it
+/// between those two, at `inner.start`, to the other side.
+pub(super) fn twice_forked_oval(outer: Range<usize>, inner: Range<usize>) -> oag_trackfile::Track {
+    let (mut track, ring) = open_oval();
+    let far = lay_arm(&mut track, &ring, outer.clone(), SWING);
+    let near = lay_arm(&mut track, &ring, inner.clone(), -SWING);
+    let path = path_like(&track.ai.paths[0]);
+    track.ai.paths = vec![
+        path(&ring[..outer.start], 0, 1),
+        path(&ring[outer.start..inner.start], 1, 2),
+        path(&ring[inner.clone()], 2, 3),
+        path(&ring[inner.end..outer.end], 3, 4),
+        path(&ring[outer.end..], 4, 0),
+        path(&far, 1, 4),
+        path(&near, 2, 3),
+    ];
+    track.ai.junctions = vec![
+        junction([Some(4), None], [Some(0), None]),
+        junction([Some(0), None], [Some(1), Some(5)]),
+        junction([Some(1), None], [Some(2), Some(6)]),
+        junction([Some(2), Some(6)], [Some(3), None]),
+        junction([Some(3), Some(5)], [Some(4), None]),
+    ];
+    track
+}
+
+fn junction(prev: [Option<usize>; 2], next: [Option<usize>; 2]) -> Junction {
+    Junction { prev, next }
+}
+
+fn path_like(whole: &Path) -> impl Fn(&[SplinePoint], usize, usize) -> Path + use<> {
+    let max_spacing = whole.max_spacing;
+    move |points, entry, exit| Path {
         points: points.to_vec(),
         max_spacing,
         entry: Some(entry),
         exit: Some(exit),
-    };
-    let arm: Vec<_> = (split..MERGE)
-        .map(|i| {
+    }
+}
+
+/// The oval without its walls, and its ring's points.
+fn open_oval() -> (oag_trackfile::Track, Vec<SplinePoint>) {
+    let mut track = oag_trackfile::fixture::oval();
+    track
+        .nodes
+        .retain(|n| n.kind != oag_vex::collision::SurfaceKind::Wall);
+    let ring = track.ai.paths[0].points.clone();
+    (track, ring)
+}
+
+/// A road beside the ring's points `stretch`, `swing` out at its middle, with its floor laid.
+fn lay_arm(
+    track: &mut oag_trackfile::Track,
+    ring: &[SplinePoint],
+    stretch: Range<usize>,
+    swing: f32,
+) -> Vec<SplinePoint> {
+    let long = (stretch.len() - 1) as f32;
+    let arm: Vec<_> = stretch
+        .enumerate()
+        .map(|(k, i)| {
             let mut point = ring[i];
-            let t = (i - split) as f32 / (MERGE - 1 - split) as f32;
-            let out = SWING * 4.0 * t * (1.0 - t);
+            let t = k as f32 / long;
+            let out = swing * 4.0 * t * (1.0 - t);
             for k in 0..3 {
                 point.pos[k] += point.lateral[k] * out;
             }
             point
         })
         .collect();
-    let floor: Vec<[Vec3; 4]> = arm
-        .windows(2)
-        .map(|w| {
-            let edge = |p: &oag_vex::track::SplinePoint, side: f32| {
-                Vec3::from_array(p.pos) + Vec3::from_array(p.lateral) * (side * p.half_width_left)
-            };
-            [
-                edge(&w[0], -1.0),
-                edge(&w[0], 1.0),
-                edge(&w[1], -1.0),
-                edge(&w[1], 1.0),
-            ]
-        })
-        .collect();
-    let floor_node = &mut track.nodes[0];
-    let mesh = &mut floor_node.geometry.meshes[0];
-    for quad in floor {
+    let edge = |p: &SplinePoint, side: f32| {
+        Vec3::from_array(p.pos) + Vec3::from_array(p.lateral) * (side * p.half_width_left)
+    };
+    let floor = track
+        .nodes
+        .iter_mut()
+        .find(|n| n.kind == oag_vex::collision::SurfaceKind::Floor)
+        .expect("the oval has a floor");
+    let mesh = &mut floor.geometry.meshes[0];
+    for w in arm.windows(2) {
         let k = mesh.vertices.len() as u16;
+        let quad = [
+            edge(&w[0], -1.0),
+            edge(&w[0], 1.0),
+            edge(&w[1], -1.0),
+            edge(&w[1], 1.0),
+        ];
         mesh.vertices.extend(quad.map(|v| v.to_array()));
         mesh.vertex_scalars.extend([1.0; 4]);
         mesh.triangles.push([k, k + 1, k + 2]);
         mesh.triangles.push([k + 1, k + 3, k + 2]);
     }
-    track
-        .nodes
-        .retain(|n| n.kind != oag_vex::collision::SurfaceKind::Wall);
-    track.ai = AiTrack {
-        version: track.ai.version,
-        paths: vec![
-            path(&ring[..split], 0, 1),
-            path(&ring[split..MERGE], 1, 2),
-            path(&ring[MERGE..], 2, 0),
-            path(&arm, 1, 2),
-        ],
-        junctions: vec![
-            Junction {
-                prev: [Some(2), None],
-                next: [Some(0), None],
-            },
-            Junction {
-                prev: [Some(0), None],
-                next: [Some(1), Some(3)],
-            },
-            Junction {
-                prev: [Some(1), Some(3)],
-                next: [Some(2), None],
-            },
-        ],
-    };
-    track
+    arm
 }
 
 #[test]
@@ -391,4 +433,87 @@ fn a_craft_put_back_on_a_track_files_fork_arm_drives_on_along_it() {
         assert!(near < 25.0, "{near} units off its line");
         assert_eq!(watch(&mut race).against, 0);
     }
+}
+
+/// A craft whose driver holds the ring, set down on `route`'s road beside where it is, two
+/// thirds of the way along the inner fork. Returns the route its driver holds a round of the
+/// round robin and a half later. Two craft, since a lone one's race learns no plans, and our
+/// driver is offered a road by its plan.
+fn knocked_onto(route: u16, outer: Range<usize>, inner: Range<usize>) -> u16 {
+    let track = twice_forked_oval(outer, inner);
+    let mut race = crate::track_race::start(
+        crate::track_race::setup(track, crate::track_race::ship(), 7),
+        ViewSetup::headless(),
+        2,
+    );
+    race.core.sim.set_autopilot(true);
+    let mut left = 4_000;
+    loop {
+        race.tick(&PlayerInputs::none());
+        left -= 1;
+        assert!(left > 0, "the craft never came past on the ring");
+        let sim = &race.core.sim;
+        let split = |r: &crate::routes::RouteLine| (r.merge + r.kept) % sim.ai_order.len();
+        let (from, to) = (split(&sim.routes[1]), sim.routes[1].merge);
+        let driver = &sim.world.ships[0].driver;
+        let there = driver.index as usize == from + (to - from) * 2 / 3;
+        if driver.branching.route == 0 && there {
+            break;
+        }
+        // Held to the ring, whatever the coins say.
+        race.core.sim.world.ships[0].driver.branching.route = 0;
+        race.core.sim.world.ships[0].driver.branching.pending = 0;
+    }
+    let sim = &mut race.core.sim;
+    let position = sim.world.ships[0].physics.body.position;
+    let ring = sim
+        .line_of(0)
+        .point(sim.world.ships[0].driver.index as usize);
+    let (at, _) = sim.routes[usize::from(route) - 1]
+        .nearest_own_sample(position)
+        .expect("the route has samples");
+    let road = sim.routes[usize::from(route) - 1].line.point(at);
+    sim.world.ships[0].physics.body.position = position + (road - ring);
+    for _ in 0..12 {
+        race.tick(&PlayerInputs::none());
+    }
+    race.core.sim.world.ships[0].driver.branching.route
+}
+
+#[test]
+fn a_craft_knocked_onto_the_inner_of_two_forks_follows_it() {
+    assert_eq!(knocked_onto(2, 4..30, 10..24), 2);
+}
+
+#[test]
+fn the_fork_searched_is_the_one_passed_last() {
+    let search = |forks: &[(u16, usize, usize)], ring| {
+        crate::routes::fork_behind(forks.iter().copied(), ring, 1000)
+    };
+    // Fork 2 inside fork 1.
+    let inside = [(1, 100, 800), (2, 400, 600)];
+    assert_eq!(search(&inside, 50), None);
+    assert_eq!(search(&inside, 100), Some(1));
+    assert_eq!(search(&inside, 399), Some(1));
+    assert_eq!(search(&inside, 400), Some(2));
+    assert_eq!(search(&inside, 600), Some(1), "past the inner merge");
+    assert_eq!(search(&inside, 800), None);
+    // Fork 9 runs over the start line, with fork 1 inside it past the line.
+    let over_the_line = [(1, 100, 300), (9, 900, 500)];
+    for forks in [over_the_line, [over_the_line[1], over_the_line[0]]] {
+        assert_eq!(search(&forks, 950), Some(9));
+        assert_eq!(search(&forks, 50), Some(9));
+        assert_eq!(
+            search(&forks, 200),
+            Some(1),
+            "the larger split is not the later one"
+        );
+        assert_eq!(search(&forks, 400), Some(9));
+    }
+    // Both over the line, and a stretch that ends on it.
+    assert_eq!(search(&[(8, 800, 200), (9, 900, 100)], 50), Some(9));
+    assert_eq!(search(&[(8, 800, 200), (9, 900, 100)], 150), Some(8));
+    assert_eq!(search(&[(8, 700, 0), (9, 800, 0)], 850), Some(9));
+    // The same split: the first in the list.
+    assert_eq!(search(&[(5, 100, 300), (6, 100, 500)], 200), Some(5));
 }

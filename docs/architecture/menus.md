@@ -764,6 +764,24 @@ under `scripts/xvfb-own.sh` with
 `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json` would settle it for the
 chooser.
 
+## 3D BUTTON
+
+The last row of the CONTROLS page binds one key, one pad button, or a combination of either that switches
+`[stereo] mode` anywhere, in a race as in the menus. It is `none` by default. The other 3D
+settings stay what the 3D page says. The row is ours: HD's and Omega's own 3D pages have no such
+row, and the console builds leave it out.
+
+Confirming the row starts a reading: everything held together counts, and letting go ends it.
+Back or Escape alone sets `none`; a click or a tap gives up and changes nothing. A lone button
+the game already uses is not taken and the row keeps waiting, because 3D would switch with every
+press of it in a race. A combination may hold game buttons.
+
+`oag_input::shortcut` reads it, beside the abstract button layer and not through it: a stick
+click or a paddle has no abstract button, and nothing of it reaches the `InputSnapshot`, so a
+race's state hash and its replay do not know about it. It is stored under
+`[stereo] button` as a list, each entry `key:NAME` or `pad:NAME` (`pad:raw:CODE` for a button
+without a name). A list that does not read is reported at the start and counts as none.
+
 ## Rebinding
 
 `oag_input::keys::map_key` used to be the hardcoded `match` a `binding` row
@@ -2034,7 +2052,7 @@ their pages:
 | GRAPHICS, DETAIL | MODEL DETAIL, TEXTURE DETAIL, ANISOTROPIC FILTERING, SHADOWS, SHADOW RESOLUTION, CIRCUIT LIGHTING, WATER, REFLECTION RESOLUTION |
 | GRAPHICS, EFFECTS | MOTION BLUR, BLUR RESOLUTION, BLOOM, GLOW OFFSET, WEATHER, TRAIL LENGTH, TRAIL ORDER, WINGTIP CONTRAILS, OWN SHIELD, QUAKE LIFTS SHIPS, ADVERT BOARDS, MOD SHADERS |
 | GRAPHICS, SYSTEM | PERFORMANCE OVERLAY, RENDERER, CPU GOVERNOR, SCENE PRECISION, TEXTURE COMPRESSION, SCENERY SORT |
-| HUD | SCREEN SIZE, HUD WIDTH, HUD HEIGHT, HUD STYLE, DYNAMIC HUD, MULTIPLAYER TAGS, REAR MARKERS, FRONT END STYLE |
+| HUD | SCREEN SIZE, HUD WIDTH, HUD HEIGHT, HUD STYLE, DYNAMIC HUD, MULTIPLAYER TAGS, REAR MARKERS, FRONT END STYLE; the first four show [the race HUD under the page](../ui/hud.md#the-preview-under-the-hud-settings-page) as they are stepped |
 | AUDIO | the volumes, SPATIAL AUDIO, MUSIC ORDER, MUSIC SOURCE, and the MUSIC page |
 | CONTROLS | the BUTTONS and TOUCH CONTROLS pages, then the scheme, PILOT ASSIST, the triggers and RUMBLE |
 | GAME | PLAYER NAME, PLAYER TAG, the ghosts, OPPONENT PAINT, PAUSE ON FOCUS LOSS, and the AI PILOTS page |

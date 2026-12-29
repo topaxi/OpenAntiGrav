@@ -51,7 +51,7 @@ use oag_mesh::mesh::{self, Model};
 use oag_race::Mode;
 use oag_vex::vex;
 
-use entry::{boost_entry_names, ps2_texture_set};
+use entry::ps2_texture_set;
 
 mod absorb;
 mod arc_anchor;
@@ -316,7 +316,8 @@ pub struct Paint<'a> {
 /// The player's `hull_variant` also reaches **every** slot's shield shell and boost plume, as
 /// `team_model`: the original reads the `FE_TeamModel` registry value itself, so a Concept
 /// player's field all raises `extrashield` and `extraboost`.
-/// See [`oag_pulse::race::shield_entry_names`] and [`entry::boost_entry_names`].
+/// See [`oag_pulse::race::shield_entry_names`] and
+/// [`oag_title::race::ShipPaths::boost_entry_names`].
 ///
 /// `skin` is the *other* half of that axis and lands on slot 0 (and a seated
 /// slot) for the same reason: a `PI_ModelSkin`'s own `.dat`, already resolved to an archive entry
@@ -970,7 +971,7 @@ fn sibling_entry(name: &str, file: &str) -> Option<String> {
 
 /// The plume `ExhaustFlare_Init` reveals once `boost_timer` passes
 /// `exhaust::BOOST_GATE`: `<team_model>boost.vex`, or `Zoneboost.vex` in Zone mode
-/// ([`entry::boost_entry_names`]).
+/// ([`oag_title::race::ShipPaths::boost_entry_names`]).
 ///
 /// Absence is reported rather than failing the race: the PS2 set may not carry
 /// it under the same name the PSP one does, and a missing boost plume is a
@@ -1038,7 +1039,7 @@ fn plume(
     team_model: Option<&str>,
     report: &mut Vec<String>,
 ) -> (Option<Model>, Option<vex::TexTransform>) {
-    let names = boost_entry_names(ships, team, mode, team_model);
+    let names = ships.boost_entry_names(team, entry::own_craft(ships, mode), team_model);
     if names.is_empty() {
         report.push(format!("{team}: names no standalone boost-plume model"));
         return (None, None);

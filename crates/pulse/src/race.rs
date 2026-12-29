@@ -457,7 +457,7 @@ pub const SHARED_SHIELD: &str = r"Data\Weapons\shield.vex";
 /// `docs/ghidra/functions/psp-pulse-usa/shield-pickup.md`, "The PSP's shell
 /// follows the Concept model".
 ///
-/// **No mode switch**, unlike `oag_livery::entry::boost_entry_name`: no `Zoneshield.vex` exists
+/// **No mode switch**, unlike `oag_title::race::ShipPaths::boost_entry_name`: no `Zoneshield.vex` exists
 /// on either disc, and the original's own format string takes its prefix from a
 /// config key rather than from the game mode. See
 /// `docs/ghidra/functions/psp-pulse-usa/shield-pickup.md`.

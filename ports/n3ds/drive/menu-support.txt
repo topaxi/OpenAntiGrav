@@ -166,6 +166,7 @@ lacks setting:race.tournament_races network play only
 lacks setting:race.variant Team Selection picks the hull
 lacks setting:race.zone_target Pulse has no Zone Battle
 lacks setting:replays.selected no replays are recorded
+lacks setting:stereo.button the console's slider switches 3D and sets its depth
 lacks setting:stereo.mode the console's slider switches 3D and sets its depth
 lacks setting:stereo.output the console's slider switches 3D and sets its depth
 lacks setting:stereo.power the console's slider switches 3D and sets its depth

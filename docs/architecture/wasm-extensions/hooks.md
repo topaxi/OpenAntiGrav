@@ -458,7 +458,17 @@ the backstop for a guest written without the SDK.
   last fired (`Extensions::fired`, an output, never hashed) and, when a module runs, queues a
   `mod` event from `TRACK_SENDER` (value `1.0`). `Race::channel_started(channel)` turns that tick
   into the scenery's clock for the view's `oag_on` animations (`Keyed::on`,
-  `Model::sample_anim_nodes_started`): render only, collision never moves.
+  `Model::sample_anim_nodes_started`): render only. The track's own `[[channels.send]]` rows send the
+  same way, by lap and by the clock, with the value the row picks
+  ([track-file.md](../../formats/track-file.md#by-lap-and-by-the-clock)).
+- **A module drives a gate.** A track's moving collision follows a module's `emit` as it follows a
+  trigger: the gate's `oag_on` and `oag_off` name the module's channels, and it moves from the tick
+  after the emit. A module that answers a trigger does so one tick later than the trigger itself
+  would. Nothing is needed in the module but `emit`; where the gate stands is in the race's hash, and a
+  rewind, a replay and a LAN race run the module again and agree
+  (`crates/raceplay/src/tests/movers_and_modules.rs`, `crates/net/tests/moving_parts.rs`). An online
+  room runs no modules, and neither does a LAN room with more than one title, so there a gate that
+  only a module moves stays where the file has it, or gives way.
 
 ### `message{slot, string-id}` and `publish{key, value}`: outputs, not state
 

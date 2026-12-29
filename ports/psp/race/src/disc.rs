@@ -16,9 +16,15 @@ use oag_raceplay::craft_light::CraftLight;
 use oag_vex::vex;
 use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
 
+mod overlay;
+
 use crate::bands::Bands;
 use crate::scene::Weight;
 use crate::{camera, gu, lighting};
+
+/// The billboard cards' half of a circuit.
+#[path = "card_art.rs"]
+mod card_art;
 
 #[repr(C, align(16))]
 #[derive(Clone, Copy)]
@@ -165,12 +171,14 @@ struct Piece {
     bare: u32,
     /// The visibility section its node is in, as a bit; every bit for one in none.
     sections: u64,
-    /// Its quad shows the gantry's card, whose rows run the other way.
+    /// Its quad shows a billboard's card, whose rows run the other way.
     card: bool,
     /// The airbrake flap it is part of, `0` the left one and `1` the right.
     flap: Option<u8>,
     /// Opaque, then cut out, then the pads, then blended; within one, by the mesh's layer.
     order: (u8, u32),
+    /// The hull overlays cover it (`oag_fx::hull_overlay::node_overlaid`).
+    overlaid: bool,
     /// The weapon pad it is part of, by its place among the file's, and where its
     /// vertices keep their colour.
     pad: Option<(u16, Option<vex::VertexLayout>)>,
@@ -225,8 +233,8 @@ struct Near {
 pub struct Circuit {
     file: Aligned,
     textures: Vec<Option<Texture>>,
-    /// The textures that are the gantry card's placeholder, and where its target lies.
-    card: Option<(Vec<usize>, usize)>,
+    /// The billboard cards its textures stand for (`card_art.rs`).
+    cards: card_art::Targets,
     /// The disc's visibility sets, for a circuit that authors them, and what loading them
     /// took in milliseconds.
     pub sets: Option<TrackSets>,
@@ -238,7 +246,7 @@ pub struct Circuit {
     near: Vec<Near>,
     /// Where each of `near` is.
     bounds: Vec<Bounds>,
-    /// Those of `near` that show the gantry's card.
+    /// Those of `near` that show a card.
     near_cards: Vec<usize>,
     near_to: Option<u64>,
     /// What draws each piece, written once by [`Circuit::record`]: all but its texture, the
@@ -261,6 +269,8 @@ pub struct Circuit {
     hinges: [Mat4; 2],
     /// Where each animated node stands now.
     worlds: Vec<Mat4>,
+    /// The room [`Circuit::animate`] composes them in, held from call to call.
+    matrices: Vec<[f32; 16]>,
     /// The pieces that are part of a weapon pad, apart from the others: a walk of
     /// [`Circuit::pieces`] costs more than the pads' colours.
     pad_pieces: Vec<usize>,
@@ -270,6 +280,9 @@ pub struct Circuit {
     bands: Bands,
     /// Each texture transform now: scale, then offset.
     uv: Vec<([f32; 2], [f32; 2])>,
+    /// What divides a model position into the overlays' texture input, where they can be
+    /// projected onto it.
+    overlay_scale: Option<f32>,
 }
 
 const LEVEL_NAMES: [MipmapLevel; 8] = [
@@ -296,7 +309,7 @@ impl Circuit {
         Self {
             file: Aligned::new(&[]),
             textures: Vec::new(),
-            card: None,
+            cards: Vec::new(),
             sets: None,
             sets_ms: 0,
             pieces: Vec::new(),
@@ -316,10 +329,12 @@ impl Circuit {
             nodes: Vec::new(),
             scrolls: Vec::new(),
             worlds: Vec::new(),
+            matrices: Vec::new(),
             uv: Vec::new(),
             pad_pieces: Vec::new(),
             pads_shown: false,
             bands: Bands::default(),
+            overlay_scale: None,
         }
     }
 
@@ -419,7 +434,9 @@ impl Circuit {
     /// `seconds`. A caller that then holds the time still has to place [`EVERYWHERE`] first.
     pub fn animate(&mut self, seconds: f32, in_sight: u64) {
         self.look(in_sight);
-        let mut matrices = Vec::with_capacity(self.nodes.len());
+        let mut matrices = core::mem::take(&mut self.matrices);
+        matrices.clear();
+        matrices.reserve(self.nodes.len());
         compose_anim_nodes_where(
             &self.nodes,
             seconds,
@@ -431,6 +448,7 @@ impl Circuit {
         // A row-major matrix for row vectors is a column-major one for column vectors.
         self.worlds
             .extend(matrices.iter().map(Mat4::from_cols_array));
+        self.matrices = matrices;
         self.uv.clear();
         self.uv.extend(self.scrolls.iter().map(|scroll| {
             let ([su, sv], [u, v]) = scroll.sample(seconds);
@@ -627,6 +645,7 @@ impl Circuit {
                 weapon_pads - 1
             });
             let tier = tier(index);
+            let overlaid = overlay::covers(data, &nodes, classes, index);
             if !(is_sky || is_pad || Some(node.class_id) == classes.mesh)
                 || (!both && tier == Some(true))
             {
@@ -751,6 +770,7 @@ impl Circuit {
                         shine,
                         sections,
                         card: false,
+                        overlaid,
                         flap: brake.map(|(side, _)| side as u8),
                         culled: batch.is_culled(),
                         writes_depth: !is_sky && blend == pack::Blend::Opaque,
@@ -788,7 +808,7 @@ impl Circuit {
         let mut circuit = Self {
             file: Aligned::new(data),
             textures,
-            card: None,
+            cards: Vec::new(),
             sets,
             sets_ms,
             sections: pieces.iter().map(|p| p.sections).collect(),
@@ -808,23 +828,15 @@ impl Circuit {
             nodes: anim_nodes,
             scrolls,
             worlds: Vec::new(),
+            matrices: Vec::new(),
             uv: Vec::new(),
             pad_pieces,
             pads_shown: false,
             bands: Bands::default(),
+            overlay_scale: overlay::scale(data),
         };
         circuit.animate(0.0, EVERYWHERE);
         Ok(circuit)
-    }
-
-    /// The quads that bind `textures` show the target `at` bytes into video memory. Before
-    /// [`Circuit::record`].
-    pub fn set_card(&mut self, textures: Vec<usize>, at: usize) {
-        for piece in &mut self.pieces {
-            piece.card = piece.texture.is_some_and(|t| textures.contains(&t));
-        }
-        self.card = Some((textures, at));
-        self.near_to = None;
     }
 
     /// The texture a piece binds, by its place in the file.
@@ -977,6 +989,33 @@ impl Circuit {
         }
     }
 
+    /// Every piece added over the frame by its texture's and vertices' alpha, as the desktop
+    /// draws a boost plume, after [`Self::animate`]. `place` puts it in the world.
+    #[inline(never)]
+    pub fn draw_added_at(&self, screen: &mut gu::Gpu, place: Mat4, weight: &mut Weight) {
+        let added = pack::Material {
+            surface: pack::Surface::Other,
+            blend: pack::Blend::Additive,
+            alpha_ref: 0.0,
+            glow: 0.0,
+        };
+        let mut bound = None;
+        for piece in &self.pieces {
+            screen.material(&added, piece.culled, false);
+            self.bind(screen, piece.texture, &mut bound);
+            weight.count(piece);
+            self.scroll(piece);
+            // SAFETY: a state call inside a frame.
+            unsafe {
+                sys::sceGuSetMatrix(
+                    sys::MatrixMode::Model,
+                    &gu::matrix(place * self.placed(piece)),
+                );
+            }
+            self.vertices(piece);
+        }
+    }
+
     /// The extra pass of the pieces that author one, over what [`Self::draw_moving_at`] drew:
     /// the second texture under environment mapping with the camera's X and Y axes as its two
     /// lights, added, as the original draws it (`docs/formats/pure-campaign.md`, "The cup's
@@ -1057,15 +1096,6 @@ impl Circuit {
                 .fold(0.0, f32::max);
         }
         (centre, radius)
-    }
-
-    /// Whether [`Circuit::draw`] would draw a quad that shows the card.
-    pub fn card_in_sight(&mut self, view: &Mat4, tan: (f32, f32), in_sight: u64) -> bool {
-        self.look(in_sight);
-        self.near_cards.iter().any(|&at| {
-            let (centre, radius) = self.stands(&self.bounds[at]);
-            camera::sees_in(view, tan.0, tan.1, centre, radius)
-        })
     }
 
     /// The batches in a section of `in_sight` that the camera can see.
@@ -1234,10 +1264,7 @@ impl Circuit {
     ) {
         if *bound != Some(texture) {
             *bound = Some(texture);
-            if let Some((card, at)) = &self.card
-                && texture.is_some_and(|t| card.contains(&t))
-            {
-                screen.card_texture(*at);
+            if self.bind_card(screen, texture) {
                 return;
             }
             let Some((at, texture)) = texture.and_then(|t| Some((t, self.textures[t].as_ref()?)))

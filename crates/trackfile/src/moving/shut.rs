@@ -8,6 +8,7 @@ use oag_vex::pads::PadVolume;
 use super::{Mover, add, called, cross, dot, scaled, sub, turned};
 use crate::Track;
 use crate::art::motion::Repeat;
+use crate::sends::{On, Send};
 
 /// How high over the road a craft's middle is taken to be, in world units.
 const OVER: f32 = 4.0;
@@ -50,7 +51,10 @@ pub(crate) fn warnings(track: &Track) -> Vec<String> {
             .map(|back| back.gives_way)
             .filter(|&seconds| seconds > 0.0);
         if let Some((node, taken)) = &first
+            && !gate.by_the_clock(channel, |_| true)
             && !gate.opened_on_the_way(channel, taken)
+            // By lap is soon enough where another way is open until then.
+            && !(track.sends.iter().any(|send| send.channel == *channel) && gate.other_way(taken))
         {
             let then = gives_way.map_or(
                 "Opponents wait at it for about 20 seconds".to_owned(),
@@ -157,10 +161,17 @@ impl Gate<'_> {
         by.map(|node| (node, taken))
     }
 
-    /// Whether a trigger of the track sends `channel`.
+    /// Whether a trigger of the track sends `channel`, or the race's clock does again and again.
+    /// Not by lap: nobody completes one on a road that is shut.
     fn sent(&self, channel: &str) -> bool {
         let mut triggers = self.track.triggers.iter();
         triggers.any(|trigger| trigger.emits.as_deref() == Some(channel))
+            || self.by_the_clock(channel, |send| send.every.is_some())
+    }
+
+    fn by_the_clock(&self, channel: &str, which: impl Fn(&Send) -> bool) -> bool {
+        let mut sends = self.track.sends.iter();
+        sends.any(|send| send.on == On::Go && send.channel == channel && which(send))
     }
 
     /// Whether the line leads from the grid back to it without any step that is `taken`.

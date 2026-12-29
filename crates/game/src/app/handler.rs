@@ -466,6 +466,9 @@ impl App {
         // persists it, through `Session::rebind`.
         controls.set_bindings(crate::app::args::resolve_bindings(&self.settings));
         controls.set_music_bindings(crate::app::args::resolve_music_bindings(&self.settings));
+        controls
+            .shortcut_mut()
+            .set(crate::app::args::resolve_stereo_button(&self.settings));
         for name in controls.pad().ignored() {
             info!("not a gamepad, ignored: {name}");
         }
@@ -678,6 +681,7 @@ impl App {
             races_launched: 0,
             tip_seed: crate::race_seed::for_tips(),
             menu_source: Default::default(),
+            hud_preview: Default::default(),
             opening_reads: Default::default(),
             settings: self.settings.clone(),
             // Loaded fresh here rather than carried on `App`: there is one
@@ -1108,6 +1112,9 @@ impl ApplicationHandler for App {
                         crate::app::rebind::Capture::Cancel => session.cancel_binding(),
                         crate::app::rebind::Capture::Ignore => {}
                     }
+                    return;
+                }
+                if session.stereo_button_key(&event, is_synthetic) {
                     return;
                 }
                 // F11: this window goes borderless on its own monitor, or back. Never a game

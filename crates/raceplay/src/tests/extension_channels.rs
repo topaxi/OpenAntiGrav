@@ -97,7 +97,7 @@ fn a_position_far_from_every_trigger_fires_nothing() {
 }
 
 #[cfg(feature = "extensions")]
-mod with_modules {
+pub(super) mod with_modules {
     use std::sync::Arc;
 
     use super::*;
@@ -150,7 +150,12 @@ mod with_modules {
     }
 
     /// At world tick `at`, emits `channels` (name, value) about slot 1, each a command.
-    fn emitter(id: &str, at: u32, emits: &[(&str, f32)], publishes: &[&str]) -> Source {
+    pub(in crate::tests) fn emitter(
+        id: &str,
+        at: u32,
+        emits: &[(&str, f32)],
+        publishes: &[&str],
+    ) -> Source {
         let mut stores = String::new();
         for (j, (name, value)) in emits.iter().enumerate() {
             let c = REPLY + 4 + (oag_ext_abi::COMMAND_LEN * j) as i32;
@@ -177,7 +182,7 @@ mod with_modules {
     /// Records the `mod` events it is delivered: their count (word 0), the last one's
     /// slot (byte 4), value (word 2), sender (word 3), channel (word 4) and the tick it
     /// arrived on (word 5).
-    fn listener(id: &str) -> Source {
+    pub(in crate::tests) fn listener(id: &str) -> Source {
         let body = format!(
             "(block $done (loop $next
                (br_if $done (i32.ge_u (local.get $i) (i32.load (i32.const {count}))))
@@ -208,17 +213,49 @@ mod with_modules {
         source(id, &body, &[])
     }
 
-    #[derive(Debug, PartialEq)]
-    struct Heard {
-        count: u32,
-        slot: u8,
-        value: f32,
-        from: u32,
-        channel: u32,
-        tick: u32,
+    /// Answers every event on channel `on` with `then` (name, value) in the call that hears it.
+    pub(in crate::tests) fn relay(id: &str, on: &str, then: (&str, f32)) -> Source {
+        let c = REPLY + 4;
+        let body = format!(
+            "(block $done (loop $next
+               (br_if $done (i32.ge_u (local.get $i) (i32.load (i32.const {count}))))
+               (local.set $p (i32.add (i32.const {EVENTS}) (i32.mul (local.get $i) (i32.const {len}))))
+               (if (i32.and (i32.eq (i32.load8_u (local.get $p)) (i32.const 10))
+                            (i32.eq (i32.load (i32.add (local.get $p) (i32.const {event_channel}))) (i32.const {on})))
+                 (then
+                   (i32.store (i32.const {REPLY}) (i32.const 1))
+                   (i32.store8 (i32.const {c}) (i32.const 23))
+                   (i32.store8 (i32.const {slot}) (i32.load8_u (i32.add (local.get $p) (i32.const {event_slot}))))
+                   (f32.store (i32.const {value_at}) (f32.const {value}))
+                   (i32.store (i32.const {word_at}) (i32.const {channel}))))
+               (local.set $i (i32.add (local.get $i) (i32.const 1)))
+               (br $next)))
+             i32.const 0",
+            count = IO + oag_ext_abi::EVENT_COUNT_AT as i32,
+            len = oag_ext_abi::EVENT_LEN,
+            event_channel = oag_ext_abi::EVENT_CHANNEL,
+            event_slot = oag_ext_abi::EVENT_SLOT,
+            on = key(on) as i32,
+            slot = c + oag_ext_abi::COMMAND_SLOT as i32,
+            value_at = c + oag_ext_abi::COMMAND_VALUE as i32,
+            word_at = c + oag_ext_abi::COMMAND_WORD as i32,
+            channel = key(then.0) as i32,
+            value = then.1,
+        );
+        source(id, &body, &[then.0])
     }
 
-    fn heard(race: &Race, module: usize) -> Heard {
+    #[derive(Debug, PartialEq)]
+    pub(in crate::tests) struct Heard {
+        pub(in crate::tests) count: u32,
+        pub(in crate::tests) slot: u8,
+        pub(in crate::tests) value: f32,
+        pub(in crate::tests) from: u32,
+        pub(in crate::tests) channel: u32,
+        pub(in crate::tests) tick: u32,
+    }
+
+    pub(in crate::tests) fn heard(race: &Race, module: usize) -> Heard {
         let blob = race.core.sim.extension_state(module).unwrap();
         let word = |at: usize| u32::from_le_bytes(blob[at..at + 4].try_into().unwrap());
         Heard {

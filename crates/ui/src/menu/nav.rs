@@ -393,6 +393,10 @@ impl Menu {
                 self.nav.when(changed.is_none(), Nav::Decline);
                 changed.into_iter().collect()
             }
+            Entry::Shortcut { action, .. } => {
+                self.nav.push(Nav::Accept);
+                vec![MenuEvent::Fired(*action)]
+            }
             Entry::Binding { .. } | Entry::Inert { .. } => Vec::new(),
         }
     }

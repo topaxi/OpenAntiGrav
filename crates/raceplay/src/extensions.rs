@@ -1092,9 +1092,7 @@ impl Extensions {
     /// modules (next tick) and for `oag_on` animations (`tick` is when it fired).
     pub(super) fn test_triggers(&mut self, slot: usize, sweep: &[oag_core::math::Vec3], tick: u64) {
         for channel in self.beacons.entered(slot, sweep) {
-            self.note_fired(channel, 1.0, tick);
-            #[cfg(feature = "extensions")]
-            self.on.mail_from_track(slot, channel);
+            self.raise_from_track(slot, channel, 1.0, tick);
         }
         #[cfg(feature = "extensions")]
         self.on.test_triggers(slot, sweep);

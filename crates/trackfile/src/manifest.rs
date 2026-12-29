@@ -1,6 +1,7 @@
 //! The TOML manifest: names, version, integer structure and the counts the glb
 //! is checked against. A float the simulation reads lives in the glb, since a decimal
-//! round trip is not guaranteed bit-exact; `[props]` and `track.air_seconds` are the
+//! round trip is not guaranteed bit-exact; `[props]`, `track.air_seconds` and
+//! `[[channels.send]]` are the
 //! exceptions, each written as its `f32` widened to `f64`, which reads back the same.
 
 use std::collections::BTreeMap;
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::art::ArtTable;
 use crate::pads::PadTable;
+use crate::sends::SendRow;
 use crate::{Error, FORMAT_MAJOR, SCHEMA_KIND, Track};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -106,11 +108,15 @@ impl LoadingTable {
     }
 }
 
-/// `[channels]`: what a trigger's `oag_emit` may name.
+/// `[channels]`: what a trigger's `oag_emit` may name, and what the race sends by itself.
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct ChannelsTable {
     #[serde(default)]
     pub publishes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub send: Vec<SendRow>,
+    #[serde(flatten)]
+    extra: BTreeMap<String, toml::Value>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -205,6 +211,7 @@ pub(crate) struct Parsed {
     pub pads: crate::PadRules,
     pub props: crate::props::Props,
     pub channels: Vec<String>,
+    pub sends: Vec<crate::sends::Send>,
     pub loading: Option<crate::Loading>,
     pub previews: Vec<String>,
     pub unread: Vec<String>,
@@ -335,6 +342,8 @@ pub(crate) fn write(track: &Track, glb_name: &str) -> Result<String, Error> {
         pads: crate::pads::to_tables(&track.pads),
         channels: (!track.channels.is_empty()).then(|| ChannelsTable {
             publishes: track.channels.clone(),
+            send: track.sends.iter().map(SendRow::of).collect(),
+            extra: BTreeMap::new(),
         }),
         loading: track.loading.as_ref().map(LoadingTable::of),
         preview: (!track.previews.is_empty()).then(|| PreviewTable {
@@ -397,6 +406,16 @@ pub(crate) fn read(text: &str) -> Result<Parsed, Error> {
         }
         None => Vec::new(),
     };
+    let (channels, sends) = m.channels.map_or_else(Default::default, |table| {
+        for key in table.extra.keys() {
+            unread.push(format!("manifest key channels.{key}"));
+        }
+        for key in table.send.iter().flat_map(|row| row.extra.keys()) {
+            unread.push(format!("manifest key channels.send.{key}"));
+        }
+        let sends = table.send.into_iter().map(SendRow::read).collect();
+        (table.publishes, sends)
+    });
     let pads = crate::pads::from_tables(m.pads, &mut unread)?;
     let n = m.spline.path.len();
     let range = |what: &str, v: i64, limit: usize| -> Result<Option<usize>, Error> {
@@ -457,7 +476,8 @@ pub(crate) fn read(text: &str) -> Result<Parsed, Error> {
         art,
         pads,
         props: crate::props::from_toml(m.props)?,
-        channels: m.channels.map(|c| c.publishes).unwrap_or_default(),
+        channels,
+        sends,
         loading,
         previews,
         unread,

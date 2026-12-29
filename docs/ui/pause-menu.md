@@ -396,6 +396,8 @@ keeps the front end's list, said in the boot report.
   HD race.
 - **The HUD under the tint**: `PauseMenu::hud_under_scrim`, on for HD, Pulse (measured 2026-11-23, above) and Pure; off for Omega. The parked
   race draws its HUD (not the track panel or end screens, `RaceStage::draw_view_hud`) before the menu's tint.
+  While a HUD settings row is being stepped, [the preview](hud.md#the-preview-under-the-hud-settings-page)
+  draws it over the tint instead.
   It stays behind this build's OPTIONS and AUDIO pages too; whether the original keeps it behind its own
   `InGame Settings` is not measured.
 - **Palette.** The page takes the front end's: this build serves `DATA00`'s Fury palette on every page

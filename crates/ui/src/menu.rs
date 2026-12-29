@@ -452,6 +452,20 @@ pub enum Entry {
         /// Abstract button.
         button: Button,
     },
+    /// Shows the controls bound to a switch of the program and, confirmed, fires the action
+    /// that reads new ones. Unlike [`Self::Binding`] what it holds is a setting.
+    Shortcut {
+        /// Row label.
+        label: String,
+        /// The settings key the composition root knows this by.
+        setting: String,
+        /// What is bound, as the row shows it. Seeded by [`Menu::seed`]; empty is unbound.
+        bound: String,
+        /// The word an unbound row shows.
+        unbound: String,
+        /// What a confirm fires.
+        action: Action,
+    },
     /// Goes back to the previous page, or leaves the menus from the root.
     Back {
         /// Row label.
@@ -475,6 +489,7 @@ impl Entry {
             | Self::Choice { label, .. }
             | Self::Toggle { label, .. }
             | Self::Binding { label, .. }
+            | Self::Shortcut { label, .. }
             | Self::Inert { label }
             | Self::Back { label } => label,
         }
@@ -484,7 +499,9 @@ impl Entry {
     #[must_use]
     pub fn setting(&self) -> Option<&str> {
         match self {
-            Self::Choice { setting, .. } | Self::Toggle { setting, .. } => Some(setting),
+            Self::Choice { setting, .. }
+            | Self::Toggle { setting, .. }
+            | Self::Shortcut { setting, .. } => Some(setting),
             _ => None,
         }
     }
@@ -502,6 +519,9 @@ impl Entry {
                 .get(*current)
                 .map(|option| Value::Text(option.label.clone())),
             Self::Toggle { on, .. } => Some(Value::Flag(*on)),
+            Self::Shortcut { bound, unbound, .. } => Some(Value::Text(
+                if bound.is_empty() { unbound } else { bound }.clone(),
+            )),
             _ => None,
         }
     }
@@ -647,6 +667,8 @@ pub struct Menu {
     pointed: Vec<Option<usize>>,
     /// How many rows fit on screen. See [`Self::set_visible_rows`].
     visible: usize,
+    /// Whether only the selected row is drawn. See [`Self::solo`].
+    solo: bool,
     /// Whether this title draws navigation pages as a strip. See
     /// [`Self::set_strip_layout`].
     strip_layout: bool,
@@ -734,6 +756,7 @@ impl Menu {
             scroll,
             pointed,
             visible: DEFAULT_VISIBLE_ROWS,
+            solo: false,
             lines_below: 0,
             // A column until a title says otherwise, which is what both PSP
             // discs measurably say.
@@ -808,6 +831,17 @@ impl Menu {
                         Value::Flag(flag),
                     ) if key == setting => {
                         *on = *flag;
+                        seeded = true;
+                    }
+                    (
+                        Entry::Shortcut {
+                            setting: key,
+                            bound,
+                            ..
+                        },
+                        Value::Text(text),
+                    ) if key == setting => {
+                        bound.clone_from(text);
                         seeded = true;
                     }
                     _ => {}
@@ -1042,41 +1076,6 @@ impl Menu {
     #[must_use]
     pub fn selected(&self) -> usize {
         self.cursor[self.current()]
-    }
-
-    /// First row of the page being drawn that is actually on screen.
-    ///
-    /// Zero on every page that fits, which is most of them; the graphics and
-    /// controls pages do not, and a row a player cannot see is a row they
-    /// cannot set. Derived from the stored push rather than returned raw, so
-    /// this is always a window that holds the cursor - see [`window_start`] for
-    /// the rule and for why the list moves on the second-last visible row.
-    #[must_use]
-    pub fn scroll(&self) -> usize {
-        let pointed = self.pointed[self.current()] == Some(self.selected());
-        window_start(
-            self.scroll[self.current()],
-            self.selected(),
-            self.page().entries.len(),
-            self.visible,
-            usize::from(!pointed),
-        )
-    }
-
-    /// How many rows fit on screen, which the row pitch decides.
-    ///
-    /// Set by whoever is drawing, from the live [`Skin`], because the pitch is
-    /// the title's and this type has no font: see [`visible_rows`]. Left at
-    /// [`DEFAULT_VISIBLE_ROWS`] by a caller that never sets it, so a menu built
-    /// in a test scrolls the same way one on screen does.
-    pub fn set_visible_rows(&mut self, rows: usize) {
-        self.visible = rows.max(3);
-    }
-
-    /// What [`Self::set_visible_rows`] last said.
-    #[must_use]
-    pub fn visible_rows(&self) -> usize {
-        self.visible
     }
 
     /// How many detail lines the caller draws under this page's rows: the selected row's
@@ -1329,53 +1328,12 @@ pub mod pointer;
 mod rows;
 mod skin;
 mod strip;
+mod window;
 
 pub use frame::{Frame, read as read_frame, settings::Layout as SettingsLayout};
 pub use layers::{Layers, Pose, Step, Transition};
 pub(crate) use skin::selected_ink;
 pub use skin::{List, Skin, Strip, visible_rows};
-
-/// Where the visible window starts, given where it was pushed to and where the
-/// cursor is.
-///
-/// `lookahead` is the rows kept drawn past the selected one at each end. A pad
-/// or a keyboard asks for one: the row after the selected one is always drawn,
-/// so a player moving down sees where they are going before they get there, and
-/// the list starts moving when the cursor reaches the **second-last** visible
-/// row rather than the last, the same on the way up. A pointer asks for none:
-/// the window only has to hold the row it is on. That is the `floor`/`ceiling`
-/// pair below.
-///
-/// `pushed` is a hint and this is a pure function of it, which is what lets
-/// [`Menu::scroll`] be correct on a page whose stored window predates a jump:
-/// anything out of range is clamped back into one rather than trusted. The two
-/// ends cannot fight - `floor <= ceiling` needs only `visible >= 3` - so
-/// the `max` last is safe.
-///
-/// `visible` is passed in rather than a constant because the row pitch is now
-/// the title's, and a skin with a taller face fits fewer rows.
-fn window_start(
-    pushed: usize,
-    selected: usize,
-    rows: usize,
-    visible: usize,
-    lookahead: usize,
-) -> usize {
-    let visible = visible.max(3);
-    // A page that fits never scrolls, whatever it was left holding.
-    if rows <= visible {
-        return 0;
-    }
-    let last = rows - visible;
-    // Far enough down that the row under the cursor is drawn - unless the
-    // cursor is on the final row, where `min(rows)` says there is nothing left
-    // to keep visible and the window stops at the end of the list.
-    let floor = (selected + 1 + lookahead).min(rows).saturating_sub(visible);
-    // Not so far down that the row above the cursor is cut off, and not past
-    // the top of the list when the cursor is on the first row.
-    let ceiling = selected.saturating_sub(lookahead);
-    pushed.min(last).min(ceiling).max(floor)
-}
 
 /// Rows that show something the player cannot change yet.
 ///
@@ -1454,11 +1412,13 @@ pub fn draw_list(
     if let Some(art) = &frame.music_list {
         music_list::draw(menu, skin, frame, art, &mut layers.body);
     }
-    layers.body.extend(frame.scroll_arrows_for(
-        menu.scroll(),
-        menu.visible_rows(),
-        page.entries.len(),
-    ));
+    if !menu.is_solo() {
+        layers.body.extend(frame.scroll_arrows_for(
+            menu.scroll(),
+            menu.visible_rows(),
+            page.entries.len(),
+        ));
+    }
 
     layers
 }

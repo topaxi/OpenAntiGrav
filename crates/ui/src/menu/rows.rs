@@ -280,7 +280,7 @@ fn draw_list_rows(
         out.push(help.text(skin.menu_x(), skin.row_pitch() * 0.15));
     }
 
-    if let Some(message) = noted {
+    if let Some(message) = noted.filter(|_| !menu.is_solo()) {
         let at = [
             list.x - 18.0 * sx,
             list.y + shown as f32 * list.pitch + skin.message_gap(),
@@ -618,6 +618,9 @@ fn draw_text_rows(
     // A page with detail lines under its rows (`Menu::set_lines_below`) draws it
     // on every title, under the last of them ([`help_under_lines`]).
     let selected_row = menu.selected();
+    if menu.is_solo() {
+        return out;
+    }
     if let Some(help) = help_under_lines(menu, skin, measure) {
         out.push(help.text(margin_x, 0.0));
         if let Some(glow) = skin.glow() {

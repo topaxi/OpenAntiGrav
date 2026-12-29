@@ -157,7 +157,7 @@ impl Session {
         if let Some(parked) = self.stack.paused_race_mut().filter(|_| in_menus) {
             for pass in parked.closing() {
                 match pass {
-                    CallerPass::Hud if hud_under_tint => {
+                    CallerPass::Hud if hud_under_tint && self.hud_preview.alpha() <= 0.0 => {
                         if let Some(hud) = &mut parked.hud {
                             hud.hold_song_line(song_line_held);
                         }
@@ -209,6 +209,7 @@ impl Session {
         let binding_prompt = self.awaiting_binding.map(|button| {
             crate::app::rebind::prompt(button, self.shell.as_ref().map(|s| &s.strings))
         });
+        let binding_prompt = binding_prompt.or_else(|| self.stereo_button_prompt());
         let paused = self.stack.paused_race().is_some();
         let lobby_line = self.online_page_line();
         if let Some((stage, screen)) = self.stack.menus_and_screen_mut() {
@@ -290,6 +291,7 @@ impl Session {
                 ticker_tips,
                 self.framebuffer.output_size(),
                 screen,
+                &mut self.hud_preview,
             )?;
         }
         Ok(())

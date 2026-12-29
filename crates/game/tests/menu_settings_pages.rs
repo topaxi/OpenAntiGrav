@@ -278,9 +278,12 @@ fn only_the_named_settings_pages_are_longer_than_pulse_shows() {
         .filter(|page| page.entries.len() > 8)
         .map(|page| page.id.clone())
         .collect();
+    // CONTROLS is one too long only where the TOUCH CONTROLS row stands on it.
     assert_eq!(
         long,
-        ["window", "hud", "detail", "effects", "audio", "buttons"]
+        [
+            "window", "hud", "detail", "effects", "audio", "controls", "buttons"
+        ]
     );
 }
 

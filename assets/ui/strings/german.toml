@@ -289,6 +289,8 @@ OAG_DISPLAY_STEREO_MODE = { text = "3D-MODUS", human = false }
 OAG_DISPLAY_STEREO_POWER = { text = "3D-TIEFE", human = false }
 OAG_DISPLAY_STEREO_OUTPUT = { text = "3D-AUSGABE", human = false }
 OAG_DISPLAY_STEREO_EYES = { text = "3D-AUGENFOLGE", human = false }
+OAG_DISPLAY_STEREO_BUTTON = { text = "3D-TASTE", human = false }
+OAG_STEREO_BUTTON_PROMPT = { text = "GEWÜNSCHTE TASTEN HALTEN, DANN LOSLASSEN - ZURÜCK FÜR KEINE", human = false }
 OAG_DISPLAY_BRIGHTNESS = { text = "HELLIGKEIT", human = false }
 OAG_DISPLAY_GAMMA = { text = "GAMMA", human = false }
 OAG_GRAPHICS_RENDERER = { text = "RENDERER", human = false }

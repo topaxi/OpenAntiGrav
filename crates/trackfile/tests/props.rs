@@ -5,6 +5,7 @@
 //! not match its pads) is refused by name.
 
 use oag_trackfile::props::{Props, Trigger};
+use oag_trackfile::sends::{On, Send};
 use oag_trackfile::{Error, Track, fixture, from_parts, to_parts};
 
 fn props(pairs: &[(&str, f32)]) -> Props {
@@ -160,4 +161,95 @@ fn an_emit_the_track_does_not_publish_or_a_malformed_channel_is_refused_by_name(
         error.contains("\"passed\"") && error.contains("<mod id>/<name>"),
         "{error}"
     );
+}
+
+fn send(on: On, after: f32, every: Option<f32>, values: &[f32]) -> Send {
+    Send {
+        channel: "test.gate/passed".into(),
+        on,
+        after,
+        every,
+        values: values.to_vec(),
+    }
+}
+
+#[test]
+fn what_the_track_sends_by_itself_reads_back_equal() {
+    let mut track = with_props();
+    track.sends = vec![
+        send(On::LeaderLap, 2.0, Some(3.0), &[]),
+        send(On::CraftLap, 1.0, None, &[1.0, 2.0, 0.1]),
+        send(On::Go, 0.1, Some(7.5), &[-3.0]),
+        send(On::Go, 0.0, None, &[]),
+    ];
+    let parts = to_parts(&track, "t.glb").expect("writable");
+    let loaded = from_parts(&parts.manifest, &parts.glb).expect("reads");
+    assert!(loaded.unread.is_empty(), "{:?}", loaded.unread);
+    assert_eq!(loaded.track, track);
+    oag_schema::validate::accepts("track", 1, &parts.manifest).expect("the schema takes it");
+    assert_eq!(to_parts(&loaded.track, "t.glb").unwrap(), parts);
+
+    // A person writes whole numbers, and a key of a later revision is named.
+    let table = "[[channels.send]]\nchannel = \"test.gate/passed\"\non = \"go\"\nafter = 2\n";
+    track.sends.clear();
+    let plain = to_parts(&track, "t.glb").expect("writable");
+    assert!(!plain.manifest.contains("send"), "{}", plain.manifest);
+    let manifest = format!(
+        "{}\n{table}values = [1, 2]\nsoftly = 1\n\n[[channels.sends]]\n",
+        plain.manifest
+    );
+    let loaded = from_parts(&manifest, &plain.glb).expect("reads");
+    assert_eq!(loaded.track.sends, [send(On::Go, 2.0, None, &[1.0, 2.0])]);
+    assert_eq!(
+        loaded.unread,
+        [
+            "manifest key channels.sends",
+            "manifest key channels.send.softly"
+        ]
+    );
+}
+
+#[test]
+fn a_row_no_race_could_follow_is_refused_with_what_to_change() {
+    let refused = |sends: Vec<Send>, says: &str| {
+        let mut track = with_props();
+        track.sends = sends;
+        let error = to_parts(&track, "t.glb").unwrap_err().to_string();
+        assert!(error.contains(says), "{error}");
+    };
+    let mut elsewhere = send(On::Go, 1.0, None, &[]);
+    elsewhere.channel = "test.gate/other".into();
+    refused(
+        vec![send(On::Go, 1.0, None, &[]), elsewhere],
+        "row 2 (test.gate/other): the channel is not in [channels] publishes",
+    );
+    for (on, after, every, says) in [
+        (On::LeaderLap, 0.0, None, "after is 0: write 1 to 999 laps"),
+        (
+            On::CraftLap,
+            1.5,
+            None,
+            "after is 1.5: write 1 to 999 laps, a whole number",
+        ),
+        (
+            On::LeaderLap,
+            1.0,
+            Some(0.0),
+            "every is 0: write 1 to 999 laps",
+        ),
+        (On::Go, -1.0, None, "after is -1: write 0 to 3600 seconds"),
+        (
+            On::Go,
+            0.0,
+            Some(0.5),
+            "every is 0.5: write 1 to 3600 seconds",
+        ),
+        (On::Go, f32::NAN, None, "after is NaN"),
+        (On::Go, 3601.0, None, "after is 3601"),
+    ] {
+        refused(vec![send(on, after, every, &[])], says);
+    }
+    refused(vec![send(On::Go, 0.0, None, &[f32::INFINITY])], "finite");
+    refused(vec![send(On::Go, 0.0, None, &[1.0; 17])], "16 is the most");
+    refused(vec![send(On::Go, 0.0, None, &[]); 17], "16 is the most");
 }
