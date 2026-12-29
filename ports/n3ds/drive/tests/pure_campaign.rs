@@ -332,6 +332,84 @@ fn team_selection_shows_the_rested_teams_still_bars_and_description() {
     );
 }
 
+/// Red if a team's name leaves the strip the disc's list stands in (`y` 45 to 207, over the
+/// dashed line and the description), or if the last team cannot be reached.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn team_selection_lists_nine_teams_and_scrolls_to_the_rest() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let offer = Offer::parse(&disc_offer::choices(source, None).expect("choices")).expect("offer");
+    assert!(offer.teams.len() > 9, "{}", offer.teams.len());
+    let (mut page, _) = TeamSelect::open(&Opening {
+        livery: "",
+        hulls_of: &|_| Vec::new(),
+        skins_of: &|_| Vec::new(),
+        source,
+        title,
+        layout: &front.layout,
+        strings: &front.strings,
+        records: &Default::default(),
+        teams: &offer.teams,
+        mode: oag_race::Mode::Tournament,
+        selected: &offer.teams[0].id,
+    })
+    .expect("Team Selection opens on a Pure disc");
+    let rows = front.atlases[0].as_ref().expect("the rows' face");
+    let names = |page: &TeamSelect| {
+        let list = page.draw(
+            &n3ds_drive::campaign::Look {
+                skin: &front.skin,
+                frame: &front.frame,
+                strings: &front.strings,
+            },
+            &|src| page.sheet().get(src),
+            &|text| text.len() as f32 * 8.0,
+            (rows, None, front.pens),
+        );
+        let mut names = Vec::new();
+        for draw in list {
+            if let Draw::Text { text, y, .. } = draw
+                && offer
+                    .teams
+                    .iter()
+                    .any(|team| team.label.eq_ignore_ascii_case(&text))
+                // The header's copy of the selected name stands above the strip.
+                && y >= 40.0
+            {
+                names.push((text, y));
+            }
+        }
+        names
+    };
+    let inside = |names: &[(String, f32)]| {
+        assert_eq!(names.len(), 9, "{names:?}");
+        for (name, y) in names {
+            assert!(*y + 18.0 <= 207.5, "{name} at {y} leaves the strip");
+        }
+    };
+    let first = names(&page);
+    inside(&first);
+    for _ in 0..offer.teams.len() + 2 {
+        let mut input = Input::new();
+        input.inject_press(Button::Down);
+        page.update(&mut input);
+    }
+    let last = names(&page);
+    inside(&last);
+    let bottom = &offer.teams[offer.teams.len() - 1].label;
+    assert!(
+        last.last()
+            .is_some_and(|(name, _)| name.eq_ignore_ascii_case(bottom)),
+        "{last:?}"
+    );
+}
+
 /// Red if a Free Play finish leaves a campaign row, as the desktop's leaves none.
 #[test]
 #[ignore = "needs the Pure PSP disc image"]
@@ -402,7 +480,7 @@ fn a_rested_row_shows_its_art_and_description() {
     // Arcade, Vector, the first league's screen.
     press(&mut campaign, skin, Button::Cross);
     press(&mut campaign, skin, Button::Cross);
-    let before = campaign.sheet().1;
+    let before = campaign.art().1;
     for _ in 0..90 {
         campaign.update(&mut Input::new(), skin);
     }
@@ -411,11 +489,14 @@ fn a_rested_row_shows_its_art_and_description() {
         !report.iter().any(|line| line.starts_with("art for")),
         "{report:?}"
     );
-    let (sheet, revision) = campaign.sheet();
+    let (cards, revision) = campaign.art();
     assert_ne!(before, revision, "the league's art is read");
     let pictures = std::cell::Cell::new(0);
     let placed = |src: &str| {
-        let found = sheet.get(src);
+        let found = cards
+            .iter()
+            .find(|(name, _)| name == src)
+            .map(|(_, card)| card.placed);
         pictures.set(pictures.get() + usize::from(found.is_some()));
         found
     };
@@ -424,6 +505,22 @@ fn a_rested_row_shows_its_art_and_description() {
     let line = &campaign.rows()[0].description;
     let word = line.split_whitespace().next().expect("a description");
     assert!(drawn.contains(word), "{word}: {drawn}");
+    let under = campaign.sheet().height;
+    assert!(cards.iter().all(|(_, card)| card.placed.y >= under));
+    // A step to another row draws no old art and uploads nothing.
+    press(&mut campaign, skin, Button::Circle);
+    for _ in 0..90 {
+        campaign.update(&mut Input::new(), skin);
+    }
+    let rested = campaign.art().1;
+    let under_cursor = format!("{:?}", campaign.draw(&look(&front), &|_| None));
+    press(&mut campaign, skin, Button::Down);
+    assert_ne!(
+        under_cursor,
+        format!("{:?}", campaign.draw(&look(&front), &|_| None)),
+        "the cursor stepped"
+    );
+    assert_eq!(campaign.art().1, rested, "a step moves no art");
 }
 
 fn look(front: &shell::Shell) -> Look<'_> {

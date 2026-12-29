@@ -786,8 +786,8 @@ disc's own 162/18 arithmetic agrees with, on one pressing.
 | `allocate="16"` | the 16 listed with the packs is the capacity. With Zone and Medievil also unlocked the roster is 18; whether the original then drops rows is not measured |
 
 **What ours does.** `oag_ui_screens::list_window::ListWindow` is the law, used by the race box's selection screens
-(`Picker::fit`, on any layout whose `<Menu>` states a strip and whose title measured a row pitch) and by the chain's
-lists. Our race box's Track Selection lists every circuit flat (20 with the packs) where the original's never exceeds
+(`Picker::fit`, on any layout whose `<Menu>` states a strip and whose title measured a row pitch), by the consoles'
+`Team Selection` (`ports/n3ds/drive/src/team_select.rs`) and by the chain's lists. Our race box's Track Selection lists every circuit flat (20 with the packs) where the original's never exceeds
 four, so it borrows Team Selection's law: the same widget in the same viewport. Ours lists every entry past 16 (all
 unlocked, 18 teams): chosen, not measured. The wheel, a finger drag on the rows and hover/click on a row are ours (a
 disc has none): the wheel and drag move the view and push the cursor only as far as keeps it inside, the rule our own
