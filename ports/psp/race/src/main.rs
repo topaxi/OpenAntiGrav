@@ -1735,7 +1735,11 @@ fn race(
         report.say(format!("start gantry painted {} times", gantry.paints));
     }
     report.say(format!("advert cards painted {} times", picture.cards.paints));
-    report.say(format!("lowest free in the race: {} B", lowest_free()));
+    report.say(format!(
+        "lowest free in the race: {} B and {} B uncut",
+        lowest_free(),
+        oag_uncut()
+    ));
     let (fullest, size, refused) = gu::list_use();
     report.say(format!(
         "GE list: fullest {fullest} of {size} B, {refused} draws refused"
@@ -1981,6 +1985,8 @@ fn hold_console_shortfall(report: &mut Report) {
 unsafe extern "Rust" {
     /// Gives the kernel back the allocator's empty chunks (`alloc_impl.rs`).
     pub(crate) safe fn oag_trim_heap();
+    /// What the allocator's newest chunk still has to cut (`alloc_impl.rs`).
+    safe fn oag_uncut() -> usize;
     /// The allocator's low mark (`alloc_impl.rs`).
     safe static OAG_LOWEST_FREE: core::sync::atomic::AtomicUsize;
 }
