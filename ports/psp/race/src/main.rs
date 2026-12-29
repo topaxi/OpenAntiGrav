@@ -1380,6 +1380,10 @@ fn race(
                 .is_some_and(oag_title::Music::song_waits_for_go),
             percent: mix.music_volume,
             order: mix.music_order.parse().unwrap_or_default(),
+            voice: session.field.flight_voice().and_then(|voice| {
+                let wanted = voice.wanted;
+                music::voice(voice.entry).map(|range| music::Voice { range, wanted })
+            }),
         });
         stopped |= press.stopped;
         confirmed |= press.confirmed;

@@ -202,11 +202,11 @@ impl Sound {
         let Some(sounds) = &self.race else {
             return;
         };
-        for cue in field.race.take_intro_cues() {
+        for cue in field.intro_effects.drain(..) {
             match cue {
                 IntroCue::SilenceEffects => self.audio.silence_sfx(),
                 IntroCue::FadeInEffects { per_tick } => self.audio.fade_in_sfx(per_tick),
-                // The voice-over is a disc song no console decodes yet.
+                // The music's, taken by the field itself ([`Field::flight_voice`]).
                 IntroCue::Start(_) | IntroCue::Stop => {}
             }
         }
