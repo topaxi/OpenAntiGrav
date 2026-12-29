@@ -30,7 +30,7 @@
 //! ring drains to it, so the queue depth *is* the delay. That number is now a
 //! decision rather than an accident.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -54,12 +54,179 @@ const CHUNK_FRAMES: usize = 512;
 /// two.
 const POLL: Duration = Duration::from_millis(5);
 
+/// How deep the render thread holds the ring, as the callback asks for it.
+///
+/// The target handed to [`Demand::growing`] is the depth until one callback asks
+/// for more than the ring surely holds at it, and from then on it follows the
+/// largest such call, for the rest of the stream (`docs/tools/android.md`,
+/// "Sound on a phone"). Atomics only: the callback writes, the render thread and
+/// the frame loop read.
+#[derive(Debug)]
+pub(crate) struct Demand {
+    /// Samples to hold while every callback is small.
+    base: usize,
+    /// Samples the ring can be made to hold.
+    ceiling: usize,
+    /// The most frames one callback has asked for, or the device's burst.
+    largest: AtomicUsize,
+    /// The device's burst in frames, 0 where it names none.
+    burst: AtomicUsize,
+    told: AtomicBool,
+}
+
+/// How much audio the ring can grow to hold.
+const MOST_AHEAD: Duration = Duration::from_millis(500);
+
+impl Demand {
+    /// A depth that never moves, for a consumer of one fixed, small size.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn fixed(target: usize) -> Self {
+        Self::new(target, target)
+    }
+
+    /// `target` held ahead, growing with the callback up to [`MOST_AHEAD`].
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn growing(sample_rate: u32, target: Duration) -> Self {
+        let base = target_samples(sample_rate, target);
+        Self::new(base, target_samples(sample_rate, MOST_AHEAD).max(base))
+    }
+
+    fn new(base: usize, ceiling: usize) -> Self {
+        Self {
+            base,
+            ceiling,
+            largest: AtomicUsize::new(0),
+            burst: AtomicUsize::new(0),
+            told: AtomicBool::new(false),
+        }
+    }
+
+    /// A callback asked for `frames`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn ask(&self, frames: usize) {
+        self.largest.fetch_max(frames, Ordering::Relaxed);
+    }
+
+    /// The device hands audio over in periods of `frames`, however its calls
+    /// split them.
+    #[cfg(any(test, target_os = "android"))]
+    pub(crate) fn set_burst(&self, frames: usize) {
+        self.burst.store(frames, Ordering::Relaxed);
+        self.ask(frames);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn burst(&self) -> usize {
+        self.burst.load(Ordering::Relaxed)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn ceiling(&self) -> usize {
+        self.ceiling
+    }
+
+    /// Samples the ring is built with: a chunk over the most it can be told to
+    /// hold, so a write always fits.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn capacity(&self) -> usize {
+        self.ceiling + CHUNK_FRAMES * CHANNELS
+    }
+
+    /// Samples to hold now: the base, or the largest call and one chunk over
+    /// it where that is more. The chunk is because the ring sits between a
+    /// chunk under the target and the target.
+    pub(crate) fn target(&self) -> usize {
+        let largest = self.largest.load(Ordering::Relaxed);
+        ((largest + CHUNK_FRAMES) * CHANNELS)
+            .max(self.base)
+            .min(self.ceiling)
+    }
+
+    /// Once, after the target first left its base: the frames that did it, the
+    /// samples now held and the base.
+    pub(crate) fn newly_raised(&self) -> Option<(usize, usize, usize)> {
+        let target = self.target();
+        if target <= self.base || self.told.swap(true, Ordering::Relaxed) {
+            return None;
+        }
+        Some((self.largest.load(Ordering::Relaxed), target, self.base))
+    }
+}
+
+/// The render-ahead thread's work, one pass at a time.
+pub(crate) struct Renderer<S> {
+    mixer: Arc<Mutex<Mixer>>,
+    ring: S,
+    demand: Arc<Demand>,
+    spectrum: Arc<Spectrum>,
+    sample_rate: u32,
+    capacity: usize,
+    scratch: Vec<f32>,
+    // Off the real-time device callback, which is the reason this can afford to
+    // allocate and run a per-band transform at all - see `spectrum`'s own
+    // module docs.
+    analyzer: Analyzer,
+    music: Vec<f32>,
+}
+
+impl<S: Sink> Renderer<S> {
+    pub(crate) fn new(
+        mixer: Arc<Mutex<Mixer>>,
+        ring: S,
+        demand: Arc<Demand>,
+        sample_rate: u32,
+        spectrum: Arc<Spectrum>,
+    ) -> Self {
+        let capacity = ring.capacity();
+        Self {
+            mixer,
+            ring,
+            demand,
+            spectrum,
+            sample_rate,
+            capacity,
+            scratch: vec![0.0f32; CHUNK_FRAMES * CHANNELS],
+            analyzer: Analyzer::new(),
+            music: vec![0.0f32; CHUNK_FRAMES],
+        }
+    }
+
+    /// Fills while another whole chunk still fits under the target. A partial
+    /// push would leave the ring's occupancy sawing against the chunk size for
+    /// no gain.
+    ///
+    /// `false` if the mixer's lock is poisoned: a panic somewhere else that
+    /// this thread cannot fix, so it stops rather than spinning on a lock that
+    /// will never be taken.
+    pub(crate) fn pass(&mut self) -> bool {
+        let target = self.demand.target();
+        while self.capacity - self.ring.slots() + self.scratch.len() <= target
+            && self.ring.slots() >= self.scratch.len()
+        {
+            let Ok(mut mixer) = self.mixer.lock() else {
+                return false;
+            };
+            mixer.render(&mut self.scratch);
+            self.music.copy_from_slice(mixer.music_tap());
+            drop(mixer);
+            // Analysed on exactly what was just rendered, before it leaves for
+            // the ring: the freshest samples this thread ever sees.
+            let bands = self.analyzer.process(&self.music, self.sample_rate);
+            self.spectrum.publish(bands);
+            self.spectrum.publish_total(self.analyzer.total());
+            self.ring.push(&self.scratch);
+        }
+        true
+    }
+}
+
 /// The render-ahead thread, stopped and joined when [`Output`] drops.
 ///
 /// [`Output`]: super::Output
 #[derive(Debug)]
 pub(crate) struct Ahead {
     stop: Arc<AtomicBool>,
+    demand: Arc<Demand>,
     /// Natively the thread, joined on drop. In the browser the loop runs on a
     /// Web Worker (`oag_thread::web`), which the page's thread may not wait
     /// for: dropping only raises `stop`, and the worker ends at its next poll.
@@ -110,55 +277,27 @@ impl Sink for Arc<super::shared_ring::SharedRing> {
 }
 
 impl Ahead {
-    /// Starts rendering `mixer` into `ring` and holds it at `target` samples.
+    /// Starts rendering `mixer` into `ring`, held at what `demand` asks for.
     ///
-    /// **`target`, not "full".** The ring is one chunk larger than the target so
-    /// that a write always fits, and occupancy is latency: filling to the brim
-    /// would put the delay *above* the number the caller asked for rather than
-    /// at it. Stopping a chunk short instead keeps it inside
+    /// **The target, not "full".** The ring is at least one chunk larger than
+    /// it so that a write always fits, and occupancy is latency: filling to the
+    /// brim would put the delay *above* the number the caller asked for rather
+    /// than at it. Stopping a chunk short instead keeps it inside
     /// `(target - CHUNK_FRAMES, target]`, so the depth a caller names is a
     /// ceiling on how late a cue is heard and not a floor.
     pub(crate) fn spawn(
         mixer: Arc<Mutex<Mixer>>,
-        mut ring: impl Sink,
-        target: usize,
+        ring: impl Sink,
+        demand: Arc<Demand>,
         sample_rate: u32,
         spectrum: Arc<Spectrum>,
     ) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&stop);
+        let held = Arc::clone(&demand);
         let job = move || {
-            let mut scratch = vec![0.0f32; CHUNK_FRAMES * CHANNELS];
-            let capacity = ring.capacity();
-            // Off the real-time device callback, which is the reason this
-            // can afford to allocate and run a per-band transform at all -
-            // see `spectrum`'s own module docs.
-            let mut analyzer = Analyzer::new();
-            let mut music = vec![0.0f32; CHUNK_FRAMES];
-            while !flag.load(Ordering::Relaxed) {
-                // Fill while another whole chunk still fits under the
-                // target, then sleep. A partial push would leave the ring's
-                // occupancy sawing against the chunk size for no gain.
-                while capacity - ring.slots() + scratch.len() <= target
-                    && ring.slots() >= scratch.len()
-                {
-                    match mixer.lock() {
-                        Ok(mut mixer) => {
-                            mixer.render(&mut scratch);
-                            music.copy_from_slice(mixer.music_tap());
-                        }
-                        // A poisoned mixer is a panic somewhere else that
-                        // this thread cannot fix; it stops rather than
-                        // spinning on a lock that will never be taken.
-                        Err(_) => return,
-                    }
-                    // Analysed on exactly what was just rendered, before it
-                    // leaves for the ring: the freshest samples this thread
-                    // ever sees.
-                    spectrum.publish(analyzer.process(&music, sample_rate));
-                    spectrum.publish_total(analyzer.total());
-                    ring.push(&scratch);
-                }
+            let mut renderer = Renderer::new(mixer, ring, held, sample_rate, spectrum);
+            while !flag.load(Ordering::Relaxed) && renderer.pass() {
                 std::thread::sleep(POLL);
             }
         };
@@ -170,6 +309,7 @@ impl Ahead {
                 .expect("spawning the audio render thread");
             Self {
                 stop,
+                demand,
                 handle: Some(handle),
             }
         }
@@ -180,8 +320,12 @@ impl Ahead {
             if let Err(why) = oag_thread::web::spawn(job) {
                 log::error!("audio: no render worker ({why}); running silent");
             }
-            Self { stop }
+            Self { stop, demand }
         }
+    }
+
+    pub(crate) fn demand(&self) -> &Demand {
+        &self.demand
     }
 }
 
@@ -217,6 +361,15 @@ pub(crate) fn target_samples(sample_rate: u32, target: Duration) -> usize {
 ///
 /// One chunk over the target, so a write always fits and the target itself is
 /// reachable rather than a chunk short of the brim.
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn ring_capacity(sample_rate: u32, target: Duration) -> usize {
     target_samples(sample_rate, target) + CHUNK_FRAMES * CHANNELS
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+impl Renderer<rtrb::Producer<f32>> {
+    /// Samples in the ring.
+    pub(crate) fn held(&self) -> usize {
+        self.capacity - self.ring.slots()
+    }
 }

@@ -89,7 +89,10 @@ pub(super) fn open(buffer: Duration) -> Result<Output> {
     let ahead = render::Ahead::spawn(
         Arc::clone(&mixer),
         Arc::clone(&ring),
-        render::target_samples(sample_rate, buffer),
+        Arc::new(render::Demand::fixed(render::target_samples(
+            sample_rate,
+            buffer,
+        ))),
         sample_rate,
         Arc::clone(&spectrum),
     );

@@ -21,7 +21,7 @@ use anyhow::Result;
 #[cfg(feature = "device")]
 use cpal::traits::StreamTrait;
 #[cfg(feature = "device")]
-use log::{error, warn};
+use log::{debug, error, info, warn};
 
 #[cfg(all(test, feature = "device"))]
 use crate::mixer::CHANNELS;
@@ -30,6 +30,8 @@ use crate::spectrum::{Analyzer, Spectrum};
 
 #[cfg(feature = "device")]
 mod device;
+#[cfg(all(feature = "device", not(target_arch = "wasm32")))]
+mod feed;
 #[cfg(feature = "device")]
 mod health;
 #[cfg(feature = "device")]
@@ -42,6 +44,8 @@ mod tap;
 mod web;
 #[cfg(all(test, feature = "device", not(target_arch = "wasm32")))]
 use device::*;
+#[cfg(all(test, feature = "device", not(target_arch = "wasm32")))]
+use feed::*;
 #[cfg(feature = "device")]
 pub use health::Health;
 #[cfg(feature = "device")]

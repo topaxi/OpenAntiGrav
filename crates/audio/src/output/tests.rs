@@ -219,7 +219,7 @@ fn the_render_thread_fills_the_ring_and_stops_when_dropped() {
     let ahead = render::Ahead::spawn(
         Arc::clone(&mixer),
         producer,
-        target,
+        Arc::new(render::Demand::fixed(target)),
         44_100,
         Arc::new(Spectrum::new()),
     );
@@ -272,7 +272,7 @@ fn bands_light_up(bus: Bus) -> bool {
     let ahead = render::Ahead::spawn(
         Arc::clone(&mixer),
         producer,
-        target,
+        Arc::new(render::Demand::fixed(target)),
         48_000,
         Arc::clone(&spectrum),
     );
@@ -426,7 +426,7 @@ fn the_render_thread_fills_the_browser_ring_to_its_target() {
     let ahead = render::Ahead::spawn(
         Arc::clone(&mixer),
         Arc::clone(&ring),
-        target,
+        Arc::new(render::Demand::fixed(target)),
         48_000,
         Arc::new(Spectrum::new()),
     );
@@ -453,3 +453,5 @@ fn the_render_thread_fills_the_browser_ring_to_its_target() {
     assert_eq!(ring.underruns(), 0);
     drop(ahead);
 }
+
+mod ring;

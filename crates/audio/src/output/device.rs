@@ -1,6 +1,8 @@
 //! The device half of [`Output`]: opening a `cpal` stream (or the page's worklet), the
 //! callback that copies out of the ring, and what it reports.
 
+use super::feed::{Feed, Pace};
+use super::render::Demand;
 use super::*;
 use crate::mixer::CHANNELS;
 #[cfg(not(target_arch = "wasm32"))]
@@ -11,15 +13,6 @@ use anyhow::Context;
 use cpal::traits::StreamTrait;
 #[cfg(not(target_arch = "wasm32"))]
 use cpal::traits::{DeviceTrait, HostTrait};
-
-/// Frames a starved buffer ramps over, either side of the gap.
-///
-/// About 1.5 ms at 44.1 kHz. A buffer the ring could not fill used to be
-/// zeroed outright, which puts a step discontinuity into the signal wherever
-/// the waveform happened to be - and a step is a click, which is far more
-/// audible than the millisecond of missing music around it.
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) const DECLICK_FRAMES: usize = 64;
 
 /// The formats to try, the device's own default first, then `i16` and `f32`.
 #[cfg(not(target_arch = "wasm32"))]
@@ -46,24 +39,24 @@ pub(super) fn build_stream(
     device: &cpal::Device,
     config: cpal::StreamConfig,
     default: cpal::SampleFormat,
-    ring_capacity: usize,
+    demand: &Arc<Demand>,
     health: &Arc<Health>,
     tap: Option<&Arc<Tap>>,
-) -> Result<(cpal::Stream, rtrb::Producer<f32>)> {
+) -> Result<(cpal::Stream, rtrb::Producer<f32>, cpal::SampleFormat)> {
     let mut first_error = None;
     for format in formats_to_try(default) {
-        let (producer, consumer) = rtrb::RingBuffer::new(ring_capacity);
+        let (producer, consumer) = rtrb::RingBuffer::new(demand.capacity());
         let built = match format {
-            cpal::SampleFormat::F32 => build::<f32>(device, config, consumer, health, tap),
-            cpal::SampleFormat::F64 => build::<f64>(device, config, consumer, health, tap),
-            cpal::SampleFormat::I8 => build::<i8>(device, config, consumer, health, tap),
-            cpal::SampleFormat::I16 => build::<i16>(device, config, consumer, health, tap),
-            cpal::SampleFormat::I32 => build::<i32>(device, config, consumer, health, tap),
-            cpal::SampleFormat::I64 => build::<i64>(device, config, consumer, health, tap),
-            cpal::SampleFormat::U8 => build::<u8>(device, config, consumer, health, tap),
-            cpal::SampleFormat::U16 => build::<u16>(device, config, consumer, health, tap),
-            cpal::SampleFormat::U32 => build::<u32>(device, config, consumer, health, tap),
-            cpal::SampleFormat::U64 => build::<u64>(device, config, consumer, health, tap),
+            cpal::SampleFormat::F32 => build::<f32>(device, config, consumer, demand, health, tap),
+            cpal::SampleFormat::F64 => build::<f64>(device, config, consumer, demand, health, tap),
+            cpal::SampleFormat::I8 => build::<i8>(device, config, consumer, demand, health, tap),
+            cpal::SampleFormat::I16 => build::<i16>(device, config, consumer, demand, health, tap),
+            cpal::SampleFormat::I32 => build::<i32>(device, config, consumer, demand, health, tap),
+            cpal::SampleFormat::I64 => build::<i64>(device, config, consumer, demand, health, tap),
+            cpal::SampleFormat::U8 => build::<u8>(device, config, consumer, demand, health, tap),
+            cpal::SampleFormat::U16 => build::<u16>(device, config, consumer, demand, health, tap),
+            cpal::SampleFormat::U32 => build::<u32>(device, config, consumer, demand, health, tap),
+            cpal::SampleFormat::U64 => build::<u64>(device, config, consumer, demand, health, tap),
             // `SampleFormat` is `#[non_exhaustive]`, and the packed 24-bit and
             // DSD formats have no `FromSample<f32>` to convert through. Named
             // rather than silently silent.
@@ -74,7 +67,7 @@ pub(super) fn build_stream(
                 if first_error.is_some() {
                     warn!("audio: the default {default} stream was refused; using {format}");
                 }
-                return Ok((stream, producer));
+                return Ok((stream, producer, format));
             }
             Err(error) => {
                 let error = error.context(format!("building a {format} output stream"));
@@ -91,7 +84,8 @@ pub(super) fn build_stream(
 pub(super) fn build<T>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
-    mut ring: rtrb::Consumer<f32>,
+    ring: rtrb::Consumer<f32>,
+    demand: &Arc<Demand>,
     health: &Arc<Health>,
     tap: Option<&Arc<Tap>>,
 ) -> Result<cpal::Stream>
@@ -99,169 +93,50 @@ where
     T: cpal::SizedSample + cpal::FromSample<f32> + Send + 'static,
 {
     let device_channels = usize::from(config.channels).max(1);
+    let sample_rate = config.sample_rate;
+    let callback_demand = Arc::clone(demand);
     let callback_health = Arc::clone(health);
     let callback_tap = tap.cloned();
-    // Seconds per frame, so lateness can be judged against the size of the
-    // buffer actually handed over rather than a constant: a PipeWire quantum of
-    // 256 frames is 5.3 ms and a 2,048-frame ALSA period is 46 ms.
-    let seconds_per_frame = 1.0 / f64::from(config.sample_rate.max(1)) as f32;
-    // The stereo the ring hands over, before it is spread across however many
-    // channels the device actually has. Allocated once here, never in the
-    // callback.
-    let mut scratch: Vec<f32> = Vec::new();
-    let mut declick = Declick::default();
-    // When the previous callback returned, so the next one can say whether more
-    // wall-clock time passed than the buffer between them was worth. This is
-    // the measurement that separates "something in this process was late" from
-    // "the samples this process produced have a step in them", and the two
-    // sound identical from a chair.
-    let mut previous: Option<Instant> = None;
+    let error_health = Arc::clone(health);
+    let mut feed = Feed::new(ring, Arc::clone(demand), Arc::clone(health));
+    let mut pace = Pace::default();
 
     let stream = device.build_output_stream(
         config,
         move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
             let frames = data.len() / device_channels;
-
-            let now = Instant::now();
-            if let Some(previous) = previous {
-                // Against the *previous* buffer's playing time, which is this
-                // one's in every configuration cpal offers. Half a period of
-                // slack, not a whole one: this fired only past `owed * 2` until
-                // 2026-09-15, which let a callback a full period late - one
-                // PipeWire xrun, exactly the fault that sounds like a skip -
-                // count as nothing, so a run reading `0 late callback(s)` had
-                // not actually ruled the device path out. Half a period is
-                // still clear of ordinary jitter: at this bound a 60 s HD race
-                // on an idle PipeWire graph (1,024-frame quantum) counted one
-                // late callback, the race's own load stall (`frame: 138.5 ms`
-                // beside it), with `pw-top` reporting zero xruns throughout.
-                let owed = Duration::from_secs_f32(frames as f32 * seconds_per_frame);
-                let elapsed = now.duration_since(previous);
-                if elapsed > owed * 3 / 2 {
-                    callback_health.late((elapsed - owed).as_micros() as u64);
-                }
+            let burst = callback_demand.burst();
+            if let Some(over) = pace.tick(Instant::now(), frames, burst, sample_rate) {
+                callback_health.late(over);
             }
-            previous = Some(now);
-
-            let tail = declick.tail;
-            let recovering = declick.recovering;
-            callback_health.buffer(frames);
 
             // **The whole of the audio thread's work: copy.** No lock, no
             // mixing, no allocation - the render thread did all of it ahead of
             // time. See `output::render`.
-            scratch.clear();
-            scratch.resize(frames * CHANNELS, 0.0);
-            let short = {
-                let (_, unfilled) = ring.pop_partial_slice(&mut scratch);
-                unfilled.len()
-            };
-
-            if short == 0 {
-                if recovering {
-                    ramp_up(&mut scratch);
-                    declick.recovering = false;
-                }
-                declick.tail = last_frame(&scratch);
-            } else {
-                // The ring ran dry: the render thread was starved for longer
-                // than the queue was deep. Ramp what did arrive down rather
-                // than stopping on it, and leave the rest silent.
-                callback_health.dropped();
-                let filled = scratch.len() - short;
-                scratch[filled..].fill(0.0);
-                if filled >= CHANNELS {
-                    fade_out(&mut scratch[..filled]);
-                } else if !recovering {
-                    // Nothing arrived at all, so there is no signal to ramp -
-                    // decay from where the previous buffer ended instead, which
-                    // is the step that would otherwise be uncovered.
-                    ramp_from(&mut scratch, tail);
-                }
-                declick.tail = [0.0; CHANNELS];
-                declick.recovering = true;
-            }
-
-            if !recovering || short == 0 {
-                callback_health.scan(&scratch, tail);
-            }
+            let (stereo, _) = feed.pull(frames);
 
             if let Some(tap) = &callback_tap {
-                tap.push(&scratch);
+                tap.push(stereo);
             }
 
-            spread(&scratch, data, device_channels);
+            spread(stereo, data, device_channels);
         },
-        move |err| error!("audio: output stream error: {err}"),
+        move |err| stream_error(&error_health, &err),
         None,
     )?;
     stream.play()?;
     Ok(stream)
 }
 
-/// What the callback remembers from one buffer to the next, so that a starved
-/// one is a gap rather than a click. See [`DECLICK_FRAMES`].
+/// The stream's error callback. An underrun is only counted, for the health
+/// line: on Android it arrives on the audio thread, where formatting a message
+/// is itself a way to underrun.
 #[cfg(not(target_arch = "wasm32"))]
-#[derive(Debug, Default, Clone, Copy)]
-pub(super) struct Declick {
-    /// The last stereo frame actually emitted, which a gap ramps down from.
-    tail: [f32; CHANNELS],
-    /// Whether the previous buffer ran short, so this one ramps back in.
-    recovering: bool,
-}
-
-/// The last stereo frame in a buffer, or silence if there is none.
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) fn last_frame(stereo: &[f32]) -> [f32; CHANNELS] {
-    let frames = stereo.len() / CHANNELS;
-    if frames == 0 {
-        return [0.0; CHANNELS];
-    }
-    let at = (frames - 1) * CHANNELS;
-    [stereo[at], stereo[at + 1]]
-}
-
-/// Ramps the end of a short buffer down to zero, so the gap after it does not
-/// start with a step.
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) fn fade_out(stereo: &mut [f32]) {
-    let frames = stereo.len() / CHANNELS;
-    if frames == 0 {
-        return;
-    }
-    let ramp = frames.min(DECLICK_FRAMES);
-    for step in 0..ramp {
-        let gain = 1.0 - (step + 1) as f32 / ramp as f32;
-        let at = (frames - ramp + step) * CHANNELS;
-        stereo[at] *= gain;
-        stereo[at + 1] *= gain;
-    }
-}
-
-/// Decays a silent buffer from `tail`, for the gap that begins with a buffer
-/// the ring could not fill at all.
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) fn ramp_from(stereo: &mut [f32], tail: [f32; CHANNELS]) {
-    let frames = stereo.len() / CHANNELS;
-    let ramp = frames.min(DECLICK_FRAMES);
-    for frame in 0..ramp {
-        let gain = 1.0 - (frame + 1) as f32 / ramp as f32;
-        let at = frame * CHANNELS;
-        stereo[at] = tail[0] * gain;
-        stereo[at + 1] = tail[1] * gain;
-    }
-}
-
-/// Ramps a buffer up from silence, the other edge of the same gap.
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) fn ramp_up(stereo: &mut [f32]) {
-    let frames = stereo.len() / CHANNELS;
-    let ramp = frames.min(DECLICK_FRAMES);
-    for frame in 0..ramp {
-        let gain = (frame + 1) as f32 / ramp as f32;
-        let at = frame * CHANNELS;
-        stereo[at] *= gain;
-        stereo[at + 1] *= gain;
+pub(super) fn stream_error(health: &Health, err: &cpal::Error) {
+    if err.kind() == cpal::ErrorKind::Xrun {
+        health.underrun();
+    } else {
+        error!("audio: output stream error: {err}");
     }
 }
 
@@ -337,7 +212,7 @@ impl Output {
 
         let mixer = Arc::new(Mutex::new(Mixer::new(sample_rate)));
         let health = Arc::new(Health::default());
-        let ring_capacity = render::ring_capacity(sample_rate, buffer.max(MIN_BUFFER));
+        let demand = Arc::new(Demand::growing(sample_rate, buffer.max(MIN_BUFFER)));
         if let Some(spec) = tap {
             log::info!(
                 "audio: recording {:.0} s of output to {}",
@@ -366,15 +241,29 @@ impl Output {
         // `open_or_null`, left the whole session silent on a working card. The
         // mixer still renders `f32` and the conversion happens on the way out;
         // `spread` is generic over the destination for that reason.
-        let (stream, producer) = build_stream(
+        let (stream, producer, format) = build_stream(
             &device,
             config,
             supported.sample_format(),
-            ring_capacity,
+            &demand,
             &health,
             recording.as_ref().map(|(t, _)| t),
         )
         .with_context(|| format!("building an output stream on {name}"))?;
+
+        // On AAudio the burst; elsewhere whatever the host calls one buffer.
+        let buffer_frames = stream.buffer_size().ok();
+        debug!(
+            "audio: stream {sample_rate} Hz, {} channel(s), {format}, device buffer {} frame(s)",
+            config.channels,
+            buffer_frames.map_or_else(|| "unknown".to_string(), |n| n.to_string()),
+        );
+        // Only AAudio's figure is known to be a burst; another host's may be
+        // the whole buffer, which would raise the latency for nothing.
+        #[cfg(target_os = "android")]
+        if let Some(frames) = buffer_frames {
+            demand.set_burst(frames as usize);
+        }
 
         let spectrum = Arc::new(Spectrum::new());
         // After the stream, so a device that refuses to open does not leave a
@@ -382,7 +271,7 @@ impl Output {
         let ahead = render::Ahead::spawn(
             Arc::clone(&mixer),
             producer,
-            render::target_samples(sample_rate, buffer.max(MIN_BUFFER)),
+            demand,
             sample_rate,
             Arc::clone(&spectrum),
         );
@@ -462,6 +351,16 @@ impl Output {
     pub fn report_health(&self) {
         if !self.health.due() {
             return;
+        }
+        if let Some((frames, held, base)) =
+            self.ahead.as_ref().and_then(|a| a.demand().newly_raised())
+        {
+            let ms = |samples: usize| samples * 1000 / CHANNELS / self.sample_rate.max(1) as usize;
+            info!(
+                "audio: the device asks for {frames} frames at once; holding {} ms ahead instead of {} ms",
+                ms(held),
+                ms(base)
+            );
         }
         #[cfg(target_arch = "wasm32")]
         if let Some(web) = &self.web {
