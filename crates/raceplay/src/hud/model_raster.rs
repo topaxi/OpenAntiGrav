@@ -1,5 +1,6 @@
-//! A flat `<Mode3D>` model, rasterised on the CPU at the HUD's own 1 unit = 1 pixel, for the
-//! sheet.
+//! A flat `<Mode3D>` model, rasterised on the CPU for the sheet: at the HUD's own 1 unit = 1
+//! pixel with the disc's texture, and at as many pixels a unit as a texture pack's picture has
+//! texels for one of the disc's ([`pack_factor`]).
 //!
 //! Pure's speed and shield gauge is three polygon models, not sprites (`oag_title::BarModels`),
 //! and the HUD's draw list is rectangles of a sheet. The original's own pass is an orthographic
@@ -23,10 +24,12 @@ use oag_mesh::mesh::{DrawCall, Model};
 /// A model drawn flat.
 #[derive(Debug, Clone)]
 pub(super) struct Raster {
-    /// Canvas width in pixels.
+    /// Canvas width in the model's units.
     pub width: u32,
-    /// Canvas height in pixels.
+    /// Canvas height in the model's units.
     pub height: u32,
+    /// Pixels of `rgba` per unit, on both axes.
+    pub scale: u32,
     /// RGBA8888, straight alpha, row-major from the top left.
     pub rgba: Vec<u8>,
     /// Where the canvas's middle sits from the model's origin, y down.
@@ -80,9 +83,37 @@ pub(super) fn held_at(model: &Model) -> f32 {
     best.1
 }
 
-/// Draws `model` with its texture tracks sampled at `seconds`. `None` for a model with no
-/// triangles, no decoded texture, or no extent.
-pub(super) fn raster(model: &Model, seconds: f32) -> Option<Raster> {
+/// The most pixels a unit is drawn with: a 3840 wide screen shows eight.
+const MOST_PIXELS: u32 = 8;
+
+/// How many pixels a unit of `model` needs for the active texture pack's picture of its texture:
+/// the picture's width over the disc's own, read out of the model file `blob`. `1` with no pack
+/// on, or a picture that is not a whole multiple of the disc's.
+pub(super) fn pack_factor(model: &Model, blob: &[u8]) -> u32 {
+    if oag_texture::replacer::active().is_none() {
+        return 1;
+    }
+    let drawn = model.textures.iter().position(Option::is_some);
+    let Some((index, picture)) = drawn.and_then(|i| Some((i, model.textures[i].as_ref()?))) else {
+        return 1;
+    };
+    let disc = oag_vex::vex::textures(blob)
+        .ok()
+        .and_then(|slots| slots.into_iter().nth(index).flatten());
+    let Some(disc) = disc else {
+        return 1;
+    };
+    let (width, height) = (u32::from(disc.width), u32::from(disc.height));
+    let factor = picture.width / width.max(1);
+    if factor * width != picture.width || factor * height != picture.height {
+        return 1;
+    }
+    factor.clamp(1, MOST_PIXELS)
+}
+
+/// Draws `model` with its texture tracks sampled at `seconds`, `scale` pixels a unit. `None` for
+/// a model with no triangles, no decoded texture, or no extent.
+pub(super) fn raster(model: &Model, seconds: f32, scale: u32) -> Option<Raster> {
     let texture = model.textures.iter().flatten().next()?;
     let texels = texture.rgba()?;
     let (tw, th) = (texture.width as usize, texture.height as usize);
@@ -107,7 +138,8 @@ pub(super) fn raster(model: &Model, seconds: f32) -> Option<Raster> {
     if width == 0 || height == 0 || width > 2048 || height > 2048 {
         return None;
     }
-    let mut canvas = vec![0u8; width * height * 4];
+    let step = scale.max(1) as usize;
+    let mut canvas = vec![0u8; width * step * height * step * 4];
 
     let lists = [
         &model.draws,
@@ -123,12 +155,14 @@ pub(super) fn raster(model: &Model, seconds: f32) -> Option<Raster> {
             (tw, th),
             origin,
             (width, height),
+            step,
             &mut canvas,
         );
     }
     Some(Raster {
         width: width as u32,
         height: height as u32,
+        scale: step as u32,
         rgba: canvas,
         centre: [
             origin[0] as f32 + width as f32 * 0.5,
@@ -146,6 +180,7 @@ fn fill_draw(
     (tw, th): (usize, usize),
     origin: [i32; 2],
     (width, height): (usize, usize),
+    step: usize,
     canvas: &mut [u8],
 ) {
     let indices = &model.indices[draw.range.start as usize..draw.range.end as usize];
@@ -191,12 +226,15 @@ fn fill_draw(
                 tracks.transform[(v.anim as usize).min(tracks.transform.len() - 1)];
             [v.texcoord[0] * su + ou, v.texcoord[1] * sv + ov]
         });
-        for y in lo_y..hi_y {
-            for x in lo_x..hi_x {
+        for y in lo_y * step..hi_y * step {
+            for x in lo_x * step..hi_x * step {
                 // A hair off the pixel centre, so a pixel on the diagonal two triangles of a quad share
                 // belongs to exactly one of them. On the exact centre both took it, which an opaque
                 // gauge hides and a translucent backdrop shows as a dark seam.
-                let p = [x as f32 + 0.5007, y as f32 + 0.5011];
+                let p = [
+                    (x as f32 + 0.5007) / step as f32,
+                    (y as f32 + 0.5011) / step as f32,
+                ];
                 let w0 = ((pos[1][0] - p[0]) * (pos[2][1] - p[1])
                     - (pos[2][0] - p[0]) * (pos[1][1] - p[1]))
                     / area;
@@ -216,7 +254,7 @@ fn fill_draw(
                 let colour: [f32; 4] = std::array::from_fn(|c| blend(&|i| v[i].colour[c]));
                 let src: [f32; 4] =
                     std::array::from_fn(|c| f32::from(texel[c]) / 255.0 * colour[c]);
-                over(&mut canvas[(y * width + x) * 4..][..4], src);
+                over(&mut canvas[(y * width * step + x) * 4..][..4], src);
             }
         }
     }

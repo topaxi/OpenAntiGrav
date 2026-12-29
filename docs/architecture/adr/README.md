@@ -147,6 +147,7 @@ out to be wrong.
 | [0136](0136-pictures-inside-a-program-are-read-from-the-players-disc.md) | A picture inside an original's program is read from the player's disc | Accepted |
 | [0137](0137-a-picture-only-track-module-does-not-mark-a-race-modded.md) | A picture-only track module does not mark a race MODDED | Accepted |
 | [0138](0138-a-seat-on-another-pressing-follows-the-server.md) | A seat whose circuit data differs follows the server | Accepted |
+| [0139](0139-a-track-file-may-move-its-collision.md) | A track file may move its collision | Accepted, supersedes a clause of 0076 decision 10 |
 | [0140](0140-a-track-file-places-cameras-a-screen-and-effects.md) | A track file places cameras, a screen, effects and what is seen from where | Accepted |
 
 ## Format

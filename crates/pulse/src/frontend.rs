@@ -56,6 +56,10 @@ pub mod states {
     /// with a name that genuinely needs its parents is not established, so
     /// nothing here concludes that the original's states are flat.
     pub const SHOW_LOGO: &str = "Show Logo";
+
+    /// The boot screen whose task is `display warning icon`, which raises the save notice
+    /// (`docs/ui/save-notice.md`, "Boot notice").
+    pub const REMOVE_MEMORY_STICK_WARNING: &str = "RemoveMemoryStickWarning";
     /// The language picker.
     pub const LANGUAGE_SELECTION: &str = "Language Selection";
     /// Where picking a language goes, and where a race starts.
@@ -70,6 +74,29 @@ pub mod states {
     /// [`super::FRONT_END`]'s own `menu_frame`.
     pub const FE_SCREEN: &str = "FE Screen";
 }
+
+/// Pulse's save notice. The icon's box is the original's (`display warning icon` draws it at
+/// (107, 104), 32x32); the dialog's box and the text's place are measured off the PSP's notice
+/// (`docs/ui/save-notice.md`, "Boot notice").
+const SAVE_NOTICE: oag_title::SaveNotice = oag_title::SaveNotice {
+    screen: states::REMOVE_MEMORY_STICK_WARNING,
+    // The PlayStation 2 raises it before the film and the title (`docs/ui/save-notice.md`,
+    // "Boot notice"); its text is centred by eye, its own layout not being found.
+    ps2: Some(oag_title::Ps2Notice {
+        ahead_of: states::LOGO_FMV,
+        body_top: 98.0,
+    }),
+    layout: oag_title::NoticeLayout {
+        panel: Some([90.0, 59.0, 300.0, 121.0]),
+        rules: None,
+        icon: [107.0, 104.0, 32.0, 32.0],
+        body: [155.0, 82.0],
+        body_width: 225.0,
+        text_global: None,
+        flowed: true,
+        answers: [[100.0, 186.0, 60.0, 18.0], [170.0, 186.0, 210.0, 18.0]],
+    },
+};
 
 /// Pulse's boot sequence, cold-boot measured.
 ///
@@ -91,6 +118,10 @@ pub mod states {
 /// and what it does with an unset language is not established. Recorded in the
 /// chain as this build's order, flagged here as unfinished rather than evidenced.
 ///
+/// The save notice follows `Show Logo` as the disc's `Redirect` has it; the PlayStation 2
+/// raises it first, through [`SAVE_NOTICE`]'s `ps2` (`docs/ui/save-notice.md`, "Where each disc
+/// puts it").
+///
 /// [ADR-0023]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0023-boot-sequence-as-title-data.md
 pub const BOOT_PROFILE: &oag_title::BootProfile = &oag_title::BootProfile {
     // Cold-booted under PPSSPP, and **this title is why the field exists**: the
@@ -102,6 +133,7 @@ pub const BOOT_PROFILE: &oag_title::BootProfile = &oag_title::BootProfile {
         oag_title::BootStep::playing(states::LOGO_FMV, crate::names::INTRO_MOVIE),
         oag_title::BootStep::screen(states::LANGUAGE_SELECTION),
         oag_title::BootStep::screen(states::SHOW_LOGO),
+        oag_title::BootStep::screen(states::REMOVE_MEMORY_STICK_WARNING),
     ],
     // `Intro Screen->IntroMovie1` is real, evidenced code at `0x088d7e1c` with
     // its own frame holds - and its trigger is unknown, so it is reached by
@@ -114,7 +146,7 @@ pub const BOOT_PROFILE: &oag_title::BootProfile = &oag_title::BootProfile {
     menu_scene: false,
     // The picker carries its own background on this title.
     picker_backdrop_parent: None,
-    storage_warning: None,
+    storage_warning: Some(SAVE_NOTICE),
     picker_from_loaded_faces: false,
     // Pulse's own `Skin.xml` declares every global its screens name.
     fallback_globals: &[],
@@ -409,11 +441,25 @@ mod tests {
         // The regression guard for "Show Logo is static". It is Pulse's own
         // counterpart to Pure's `FMV Intro`, and the difference between the two
         // titles here is exactly what the profile exists to carry.
-        let after = BOOT_PROFILE
+        // The PSP raises the save notice after START on the title, and it plays nothing.
+        let title = BOOT_PROFILE
             .next_after(states::LANGUAGE_SELECTION, |_| true)
             .expect("the picker is not the last screen");
-        assert_eq!(after.state, states::SHOW_LOGO);
-        assert!(after.movie.is_none());
+        assert_eq!(title.state, states::SHOW_LOGO);
+        let notice = BOOT_PROFILE
+            .next_after(title.state, |_| true)
+            .expect("the title is not the last screen");
+        assert_eq!(notice.state, states::REMOVE_MEMORY_STICK_WARNING);
+        assert!(notice.movie.is_none() && title.movie.is_none());
+    }
+
+    #[test]
+    fn the_playstation_2_raises_the_notice_before_the_film() {
+        let ps2 = BOOT_PROFILE
+            .storage_warning
+            .and_then(|notice| notice.ps2)
+            .expect("a PlayStation 2 place");
+        assert_eq!(ps2.ahead_of, BOOT_PROFILE.start().state);
     }
 
     #[test]

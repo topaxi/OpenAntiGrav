@@ -477,7 +477,7 @@ fn the_folded_nearest_hit_is_the_ascending_scans() {
         let ray = Ray::new(origin, direction, length);
         let skip = (case % 5 == 0).then_some(0);
         let include_reset = case % 3 == 0;
-        let want = world.raycast_ascending(ray, skip, include_reset);
+        let want = world.fixed.raycast_ascending(ray, skip, include_reset);
         let got = world.raycast(ray, skip, include_reset);
         assert_eq!(got, want, "case {case}");
         if let Some(hit) = want {
@@ -555,7 +555,7 @@ fn the_reset_tree_answers_as_each_reset_collider_in_turn() {
         };
         let ray = Ray::new(origin, direction, length);
         let skip = (case % 5 == 0).then_some(1);
-        let want = world.nearest_reset_ascending(ray, skip);
+        let want = world.fixed.nearest_reset_ascending(ray, skip);
         assert_eq!(world.nearest_reset(ray, skip), want, "case {case}");
         hits += usize::from(want.is_some());
 
@@ -570,7 +570,7 @@ fn the_reset_tree_answers_as_each_reset_collider_in_turn() {
         for (ray, got) in rays.iter().zip(&together) {
             assert_eq!(
                 got,
-                &world.nearest_reset_ascending(*ray, skip),
+                &world.fixed.nearest_reset_ascending(*ray, skip),
                 "case {case}"
             );
             batched += usize::from(got.is_some());
@@ -642,7 +642,7 @@ fn rays_cast_together_answer_as_each_cast_alone() {
         let mut together = vec![None; count];
         world.raycast_each(&rays, skip, include_reset, &mut together);
         for (ray, got) in rays.iter().zip(&together) {
-            let want = world.raycast_ascending(*ray, skip, include_reset);
+            let want = world.fixed.raycast_ascending(*ray, skip, include_reset);
             assert_eq!(got, &want, "batch {batch}");
             let Some(hit) = want else { continue };
             hits += 1;
@@ -688,7 +688,7 @@ fn a_tie_goes_to_the_collider_the_titles_order_names() {
         world.push(floor(0.5, Surface::Floor, 3));
         assert_eq!(hit(&world), Some(Surface::Wall), "{tie:?}");
     }
-    assert_eq!(CollisionWorld::new().tie, Tie::FirstCollider);
+    assert_eq!(CollisionWorld::new().fixed.tie, Tie::FirstCollider);
 }
 
 /// Every query a race asks goes through the world's own trees, so no collider builds one of its
@@ -709,7 +709,7 @@ fn a_worlds_queries_leave_every_colliders_own_tree_unbuilt() {
     world.nearest_reset_each(&[down, down], None, &mut [None, None]);
     assert!(
         world
-            .colliders
+            .colliders()
             .iter()
             .all(|soup| soup.broadphase.get().is_none()),
         "a world query built a collider's own tree"

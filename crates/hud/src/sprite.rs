@@ -504,6 +504,19 @@ impl Sheet {
         }
     }
 
+    /// Reads each named image as drawn at a whole number of sheet pixels per pixel of its own:
+    /// [`Placed::width`] and [`Placed::height`] go back to the image's size at `1`, and
+    /// [`Placed::scale`] carries the factor, as for a texture pack's picture of a `.mip`.
+    pub fn drawn_larger(&mut self, scales: &[(String, u32)]) {
+        for (src, scale) in scales.iter().filter(|(_, scale)| *scale > 1) {
+            for (_, placed) in self.placed.iter_mut().filter(|(name, _)| name == src) {
+                placed.width /= scale;
+                placed.height /= scale;
+                placed.scale = [*scale as f32; 2];
+            }
+        }
+    }
+
     /// This sheet with `blobs` decoded and stacked **under** it.
     ///
     /// Every placement this sheet already holds keeps its rectangle - the

@@ -25,7 +25,7 @@ pub struct Event {
 
 /// The kinds of change this build writes and applies.
 ///
-/// Code `5` and above are for a later build: a file carrying one reads, and the build that
+/// Code `6` and above are for a later build: a file carrying one reads, and the build that
 /// applies events refuses it by name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -43,6 +43,9 @@ pub enum Kind {
     /// below racing pace and its pickup is kept), `1` the person is handed the craft back
     /// through a short Autopilot countdown (`oag_raceplay::Race::set_away`, `hand_back`).
     Presence,
+    /// The race's control scheme changed, the SIDESHIFT row in a pause: the value is the
+    /// scheme's place in `oag_gameplay::ControlScheme::ALL`.
+    ControlScheme,
 }
 
 impl Kind {
@@ -54,6 +57,7 @@ impl Kind {
             Self::Give => 2,
             Self::Controller => 3,
             Self::Presence => 4,
+            Self::ControlScheme => 5,
         }
     }
 
@@ -65,6 +69,7 @@ impl Kind {
             2 => Some(Self::Give),
             3 => Some(Self::Controller),
             4 => Some(Self::Presence),
+            5 => Some(Self::ControlScheme),
             _ => None,
         }
     }

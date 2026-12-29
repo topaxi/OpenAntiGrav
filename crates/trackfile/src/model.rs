@@ -23,7 +23,7 @@ pub const ABSENT: [&str; 6] = [
 /// came from.
 ///
 /// Collision geometry is in world space already (a disc circuit's is, and the
-/// race builds its colliders from it as it stands), so [`CollisionNode::node_index`]
+/// race builds its colliders from it as it stands), but for a node of [`Track::movers`], so [`CollisionNode::node_index`]
 /// has no meaning for a file and is written as the node's position in the list.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Track {
@@ -46,12 +46,16 @@ pub struct Track {
     /// `None` is the rule of the game the track is raced in. For a track with a longer jump
     /// than that game allows.
     pub air_seconds: Option<f32>,
+    /// What happens to a craft a moving part leaves no room.
+    pub trapped: crate::Trapped,
     /// The spline graph.
     pub ai: AiTrack,
     /// The start slot (the engine lays its own grid from it).
     pub start: StartPosition,
     /// Floor, wall, reset and magstrip collision.
     pub nodes: Vec<CollisionNode>,
+    /// The colliders that move. The vertices of the nodes they name are in the node's own space.
+    pub movers: Vec<crate::moving::Mover>,
     /// Speed pads.
     pub speedup_pads: Vec<PadVolume>,
     /// Weapon pads.
@@ -173,4 +177,6 @@ pub struct Loaded {
     /// Manifest keys this reader does not know (added to the schema since), and glb nodes
     /// it did not read, each named.
     pub unread: Vec<String>,
+    /// What reads well and is likely not what the author meant, one sentence each.
+    pub warnings: Vec<String>,
 }

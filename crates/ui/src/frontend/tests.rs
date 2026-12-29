@@ -214,7 +214,7 @@ fn hd(frames: usize, has_picture: bool) -> Frontend {
 /// against this fixture's screens, written out rather than resolved so that
 /// this file's tests stay independent of `boot::load`.
 fn pure(fmv_frames: usize) -> Frontend {
-    Frontend::booting(
+    let mut frontend = Frontend::booting(
         Sequence {
             steps: vec![
                 Step {
@@ -249,7 +249,14 @@ fn pure(fmv_frames: usize) -> Frontend {
         StringTable::default(),
         languages(),
         Vec::new(),
-    )
+    );
+    frontend.set_save_notice(
+        oag_pure::frontend::BOOT_PROFILE
+            .storage_warning
+            .expect("Pure warns"),
+        true,
+    );
+    frontend
 }
 
 /// Walks a Pure boot from the picker to `FMV Intro`, the way the disc does.

@@ -628,6 +628,13 @@ impl RaceSim {
             }
         }
         false.put(&mut out);
+        if self.movers.any_triggered() {
+            self.extensions.inside_beacons().put(&mut out);
+        }
+        // How many there are is the circuit's, which both copies have.
+        for start in self.movers.starts() {
+            start.put(&mut out);
+        }
         out.finish()
     }
 
@@ -670,11 +677,26 @@ impl RaceSim {
                 refresh[index] = left;
             }
         }
+        let mut inside = self.extensions.inside_beacons();
+        if self.movers.any_triggered() {
+            inside.read(&mut from)?;
+        }
+        let mut starts = self.movers.starts().to_vec();
+        for start in &mut starts {
+            start.read(&mut from)?;
+        }
+        if starts.iter().flatten().any(|&start| start > world.tick + 1) {
+            return Err(StateError::Range("start"));
+        }
         from.finish()?;
         self.world = world;
         self.respawn_delay = respawn_delay;
         self.last_damager = last_damager;
         self.weapon_pad_refresh_left = refresh;
+        if self.movers.any_triggered() {
+            self.extensions.adopt_beacons(inside, self.world.tick);
+        }
+        self.adopt_starts(starts);
         Ok(())
     }
 

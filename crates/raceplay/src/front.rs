@@ -12,6 +12,8 @@ use oag_ui::language::StringTable;
 use oag_ui::menu::{Choice as Row, Menu, Value, ValueSource};
 use serde::{Deserialize, Serialize};
 
+use crate::campaign::lock_line::lock_line;
+use crate::campaign::unlock::Lock;
 use crate::settings::{Ai, Race};
 use options::Options;
 use tuning::Tuning;
@@ -31,6 +33,9 @@ pub struct Circuits {
     pub race: Vec<Item>,
     /// Empty for a folder converted before it named them, which flies Zone from `race`.
     pub zone: Vec<Item>,
+    /// Those of the two lists the profile has not opened, by id, each with what it still
+    /// needs: listed, never raced.
+    pub locked: Vec<(String, Lock)>,
 }
 
 impl Circuits {
@@ -42,6 +47,33 @@ impl Circuits {
         } else {
             &self.race
         }
+    }
+
+    /// What circuit `id` still needs, where the profile has not opened it.
+    #[must_use]
+    pub fn lock(&self, id: &str) -> Option<&Lock> {
+        self.locked
+            .iter()
+            .find(|(locked, _)| locked.eq_ignore_ascii_case(id))
+            .map(|(_, lock)| lock)
+    }
+
+    /// The circuits of `mode`'s list a race may start on.
+    pub fn open(&self, mode: oag_race::Mode) -> impl Iterator<Item = &Item> {
+        self.of(mode)
+            .iter()
+            .filter(|item| self.lock(&item.id).is_none())
+    }
+
+    /// The CIRCUIT row's values for `mode`, a locked circuit unusable and saying why.
+    fn rows(&self, mode: oag_race::Mode, strings: &StringTable) -> Vec<Row> {
+        rows(self.of(mode))
+            .into_iter()
+            .map(|row| match self.lock(&row.value) {
+                Some(lock) => row.unusable(lock_line(lock, strings)),
+                None => row,
+            })
+            .collect()
     }
 }
 
@@ -263,19 +295,19 @@ impl Pick {
         &mut self,
         menu: &mut Menu,
         title: &'static oag_title::Title,
-        circuits: &Circuits,
+        (circuits, strings): (&Circuits, &StringTable),
         setting: &str,
         value: String,
     ) -> bool {
         match setting {
             "race.mode" => {
                 self.mode = value;
-                self.supply_circuits(menu, circuits);
+                self.supply_circuits(menu, circuits, strings);
             }
             // A gated list moves with the class, so the host passes this class's own.
             "race.class" => {
                 self.class = value;
-                self.supply_circuits(menu, circuits);
+                self.supply_circuits(menu, circuits, strings);
             }
             "race.kill_target" => self.kills = value,
             "ai.driver" => self.driver = value,
@@ -293,15 +325,16 @@ impl Pick {
     }
 
     /// The CIRCUIT row's list for the mode picked: the pick stays where the list holds it,
-    /// else it is the list's first.
-    fn supply_circuits(&mut self, menu: &mut Menu, circuits: &Circuits) {
-        let list = circuits.of(self.mode());
-        if !list.iter().any(|item| item.id == self.circuit)
-            && let Some(first) = list.first()
+    /// else it is the list's first open one.
+    fn supply_circuits(&mut self, menu: &mut Menu, circuits: &Circuits, strings: &StringTable) {
+        if !circuits
+            .open(self.mode())
+            .any(|item| item.id == self.circuit)
+            && let Some(first) = circuits.open(self.mode()).next()
         {
             self.circuit.clone_from(&first.id);
         }
-        menu.supply(ValueSource::Tracks, &rows(list));
+        menu.supply(ValueSource::Tracks, &circuits.rows(self.mode(), strings));
         menu.seed("race.track", &Value::Text(self.circuit.clone()));
     }
 
@@ -324,7 +357,10 @@ impl Pick {
         menu.supply(ValueSource::Teams, &rows(&offer.teams));
         // Hidden until the host supplies the values the picked team has open.
         menu.supply(ValueSource::RaceVariant, &[]);
-        menu.supply(ValueSource::Tracks, &rows(offer.circuits.of(self.mode())));
+        menu.supply(
+            ValueSource::Tracks,
+            &offer.circuits.rows(self.mode(), strings),
+        );
         self.supply_drivers(menu, offer.title());
         for (setting, value) in [
             ("race.mode", &self.mode),

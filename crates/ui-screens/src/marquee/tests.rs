@@ -144,6 +144,7 @@ fn a_framed_page_still_clips_the_value_and_not_the_frame() {
     let long = LONG_VALUE;
     let menu = fixture(long);
     let framed = oag_ui::menu::Frame {
+        film: None,
         clear: Some(Draw::Fill {
             rect: [0.0, 0.0, 480.0, 272.0],
             color: [0.0, 0.0, 0.0, 1.0],

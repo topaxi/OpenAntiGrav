@@ -94,10 +94,14 @@ pub fn ship() -> oag_physics::Handling {
 /// The race's setup on `track`: endless laps, no weapons, `handling` for every craft, the
 /// track's speed pads armed and its weapon pads too, which stay dropped while `weapons_override` is off.
 #[must_use]
-pub fn setup(track: oag_trackfile::Track, handling: oag_physics::Handling, seed: u64) -> SimSetup {
+pub fn setup(
+    mut track: oag_trackfile::Track,
+    handling: oag_physics::Handling,
+    seed: u64,
+) -> SimSetup {
     let spline = Spline::from_track(&track.ai);
     let course = Course::from_track(&track.ai, Some(Vec3::from(track.start.position)));
-    let collision = oag_gameplay::collision::collision_world(&track.nodes);
+    let (collision, movers) = crate::movers::Movers::take(&mut track);
     SimSetup {
         laps_override: Some(u32::MAX / 2),
         weapons_override: Some(false),
@@ -107,6 +111,7 @@ pub fn setup(track: oag_trackfile::Track, handling: oag_physics::Handling, seed:
         speedup_pads: track.speedup_pads,
         weapon_pads: track.weapon_pads,
         collision,
+        movers,
         handling,
         ai: track.ai,
         ..SimSetup::headless(Mode::SingleRace, seed)

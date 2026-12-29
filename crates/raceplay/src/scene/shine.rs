@@ -145,7 +145,9 @@ impl Scene {
             if self.does_frame_work() {
                 track
                     .drawable
-                    .write_node_anims_started(queue, seconds, &|start| race.channel_started(start));
+                    .write_node_anims_started(queue, seconds, &|cue| {
+                        race.anim_started(cue, seconds)
+                    });
             }
             let mut shown = track.shown.borrow_mut();
             shown.clear();

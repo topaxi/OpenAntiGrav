@@ -374,10 +374,20 @@ impl Session {
             .is_some_and(|front_end| front_end.touch_shell().is_some());
         let hud_art = loaded.title.hud_art;
         let unlock_movies = loaded.title.campaign.craft_unlocks.is_some();
+        // A dismissed notice, or a run nobody answers, leaves the screen out of the chain.
+        let skip_notice = !self.boot_notice_answerable
+            || self
+                .settings
+                .notices
+                .dismissed
+                .contains(&oag_ui::storage_warning::dismiss_key(loaded.title.name));
         let frontend = Stage::frontend(&self.gpu, loaded, video_format, trace, &mut self.audio)?;
         self.stack.replace(frontend, None);
         if let Stage::Frontend(stage) = self.stack.top_mut() {
             stage.team_hull = hull;
+            if skip_notice {
+                stage.frontend.skip_save_notice();
+            }
             stage.unlock_movie =
                 self.race_options
                     .as_ref()
@@ -775,9 +785,9 @@ impl Session {
                 .map(|(_, name)| name.clone())
         });
         // Taken out of the outgoing `MenuStage` before it is dropped below -
-        // not the playhead, which `menu_playhead` restarts deliberately on the
-        // way back, but the picture it was last drawing, so `escape` does not
-        // flash black waiting for the restarted feed's first frame. See
+        // not the playhead, which `Player::carried_loop` carries on by itself, but the
+        // picture it was last drawing, so `escape` does not flash black waiting for
+        // the new feed's first frame. See
         // `Session::held_menu_backdrop`.
         self.keep_menu_backdrop();
         // Bumped before the screen is built, so the first race of a run draws

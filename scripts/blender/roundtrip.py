@@ -7,6 +7,7 @@
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- line <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- channels <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- textures <out-dir>
+    blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- moving <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- host <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- hostreal <track.toml> <host-folder> <out-dir>
 
@@ -27,6 +28,8 @@ switch, the operator's editable curve, a nudged point, the import round trip).
 clear of the grid, and the airship starting on the gate's channel, for a headless
 screenshot pair): it asserts a trigger's `oag_emit`, an animation's
 `oag_on` and the track's published channels through export, import and a re-export.
+`moving` writes the example track with collision that moves, `blender_moving.track.toml`
+(`moving_parts.py`), and asserts its export, import and re-export and what is refused.
 The add-on is registered from this directory, never installed: nothing is written
 to the Blender user directory.
 """
@@ -41,6 +44,7 @@ sys.path.insert(0, HERE)
 import bpy  # noqa: E402
 from mathutils import Quaternion, Vector  # noqa: E402
 
+import moving_parts  # noqa: E402
 import oag_track  # noqa: E402
 from oag_track import padfile, pngwrite, racing_line, scene, scene_art, scene_pads, trackfile  # noqa: E402
 
@@ -655,6 +659,86 @@ def channel_checks(out_dir):
     print("event channels: trigger oag_emit, animation oag_on, track publishes, export, import, re-export: ok")
 
 
+def moving_checks(out_dir):
+    """Collision that moves: the example track, its settings through export, import and a
+    re-export, a picture on its collider's animation, and each refusal by the object's name."""
+    fresh()
+    ctx = bpy.context
+    spline = make_loop(ctx)
+    moving_parts.author(ctx, spline)
+    assert bpy.ops.oag.add_start() == {"FINISHED"}
+    ctx.scene.cursor.location = (-900.0, 0.0, 0.0)
+    assert bpy.ops.oag.add_pad(kind="speedup") == {"FINISHED"}
+    ctx.scene.cursor.location = (-990.0, 150.0, 0.0)
+    assert bpy.ops.oag.add_pad(kind="weapon") == {"FINISHED"}
+    assert bpy.ops.oag.add_pad_plates() == {"FINISHED"}
+    path = os.path.join(out_dir, "blender_moving.track.toml")
+    export(path)
+
+    names = lambda track: {track.nodes[p.node].name: (m.name, p.carries) for m in track.movers for p in m.parts}
+    want = {"bridge": ("bridge", True), "gate": ("gate", True), "lift": ("lift", True), "lift skirt": ("lift", True)}
+    assert names(trackfile.read(path)) == want, names(trackfile.read(path))
+
+    bridge, gate, lift = (bpy.data.objects[n] for n in ("bridge", "gate", "lift"))
+    bridge.oag_carries = False
+    bridge.scale = (1.0, 0.98, 1.0)
+    gate.oag_on, gate.oag_on_value, gate.oag_loop = "test.gate/open", "2", "clamp"
+    ctx.scene.oag_track_trapped = "destroyed"
+    path = os.path.join(out_dir, "moving.track.toml")
+    track = scene.write_track(ctx, path)
+    again = trackfile.read(path)
+    assert again.trapped == "destroyed" and names(again)["bridge"] == ("bridge", False)
+    clock = {m.name: (m.repeat, m.on, m.on_value) for m in again.movers}
+    assert clock["gate"] == ("clamp", "test.gate/open", 2.0), clock
+    # The picture hangs on the gate and says nothing itself: it has the gate's name and settings.
+    drawn = {a.name: (a.repeat, a.on, a.on_value) for a in again.art.animations}
+    assert drawn == clock, (drawn, clock)
+    assert again.nodes == track.nodes and again.movers == track.movers
+
+    fresh()
+    scene.populate(bpy.context, again, out_dir)
+    ctx = bpy.context
+    assert ctx.scene.oag_track_trapped == "destroyed"
+    path2 = os.path.join(out_dir, "moving.reexport.track.toml")
+    scene.write_track(ctx, path2)
+    b = trackfile.read(path2)
+    assert names(b) == names(again)
+    flat = lambda t: [v for m in t.movers for p in m.parts for k in (*p.moves, *p.turns) for v in (k[0], *k[1])]
+    assert len(flat(b)) == len(flat(again))
+    worst = max(abs(x - y) for x, y in zip(flat(b), flat(again)))
+    assert worst < 1e-4, worst
+    assert [n.meshes for n in b.nodes] == [n.meshes for n in again.nodes]
+
+    def refused(*says):
+        try:
+            scene.write_track(ctx, path2)
+        except trackfile.TrackFileError as e:
+            assert all(s in str(e) for s in says), str(e)
+            return
+        raise AssertionError(f"written, and should say {says}")
+
+    by_name = lambda name: next(o for o in ctx.scene.objects if o.get("oag_name") == name)
+    for name, kind, says in (("lift", "mag_floor", "ordinary floor"), ("gate", "reset", "reset surface cannot move")):
+        o = by_name(name)
+        was = o["oag_kind"]
+        o["oag_kind"] = kind
+        refused(repr(o.name), says)
+        o["oag_kind"] = was
+    pad = next(o for o in ctx.scene.objects if o.get("oag_kind") == "speedup")
+    rest = pad.location.copy()
+    pad.keyframe_insert("location", frame=1)
+    pad.location.x += 5.0
+    pad.keyframe_insert("location", frame=30)
+    refused(repr(pad.name), "a pad cannot move")
+    pad.animation_data_clear()
+    pad.location = rest
+    o = by_name("gate")
+    o.location.z += 60.0
+    o.keyframe_insert("location", frame=10)
+    refused("'gate'", "units a second", "give it more time")
+    print("moving collision: the example, its settings, one animation with its picture, import, re-export, refusals: ok")
+
+
 def quad_with(ctx, name, image, x):
     """A one-quad art mesh at `x` along the track whose material samples `image`."""
     mat = bpy.data.materials.new(name)
@@ -1065,6 +1149,8 @@ def main():
         props_checks(args[1])
     elif args[:1] == ["channels"]:
         channel_checks(args[1])
+    elif args[:1] == ["moving"]:
+        moving_checks(args[1])
     elif args[:1] == ["host"]:
         host_checks(args[1])
     elif args[:1] == ["hostreal"]:

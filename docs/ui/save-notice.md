@@ -110,9 +110,8 @@ Filmed and GE-dumped on `pure-psp-eu`, `pure-psp-usa`, `pulse-psp-eu` and `pulse
   entry `0x075EFED6` (name not recovered). `memory_stick_anim.vex` was not on the notice or the
   dialog.
 
-Our Pure draws the same icon on its boot notice, at the original's (192, 162, 64x64) and with
-the same pulse, under our own wording: one string per sentence (`OAG_STORAGE_*`), wrapped inside
-the disc's 15-unit margin, and the disc's own `Press X2 to Continue` for the prompt.
+Our Pure and Pulse draw the same icon on their boot notices, at the originals' places and with
+the same pulse ("Boot notice").
 
 **The PlayStation 2's Pulse is not measured.** Its disc ships no entry `0x075EFED6` and no
 picture with those pixels. It ships `data/hud/textures/memstick` (128x128, a white Memory Stick
@@ -152,6 +151,83 @@ held back for 6 to 20 s showed the title's stick, flashing, over the results pag
 the PSP it cost the race no step, and in Pulse a write made to fail after the race asked its question
 on the menu.
 
+## Boot notice
+
+A first start of Pulse or Pure shows the title's own save notice, each disc at its own place
+(below), with two answers: **OK**, which the screen starts on, and **OK, DON'T SHOW AGAIN**.
+Back (Circle, Escape, the secondary mouse button) is OK. The second is kept per title as
+`save-notice:<title>` under `[notices] dismissed` in `settings.toml` (the desktop's and both
+consoles'), written off the frame thread, and the screen then leaves the chain. Pad, keyboard,
+mouse and touch work on the desktop; on the consoles, the pad. A run nobody answers skips it:
+on the desktop the same runs that skip the other boot notices
+([menus](../architecture/menus.md#boot-notices)), on the PSP a run with a `quick.txt` (unless it
+holds the word `notice`), on the 3DS a test build or a run with a test file (unless a RomFS
+`notice` file is there).
+
+The layout is each title's [`SaveNotice`](../../crates/title/src/boot.rs) data on a 480x272 grid,
+scaled to the screen; [`oag_ui::storage_warning`](../../crates/ui/src/storage_warning.rs) draws
+it, under our own wording (`OAG_STORAGE_*`, one string per sentence). SCREEN SIZE does not move
+it.
+
+Both consoles paint the icon at each notice's own place (`NoticeLayout::icon`), and set Pulse's
+words in its body face as the desktop does (their plain text is the larger menu face, which
+overflows the box). While the notice is up they also step the title's own pen
+(`n3ds_drive::warning::text_rules`): without it a glyph sits between two pixels, and Pulse's
+apostrophe, one unit wide, smears into the T of DON'T. Seen in PPSSPP, where the mark shows.
+**Open on the 3DS** (Azahar): its 480 units are fitted to 400 pixels, one unit is less than a
+pixel, and the mark still merges into the T.
+
+### Where each disc puts it
+
+The place in the boot chain is `Title` data: the chain's own order, and for the PlayStation 2
+`Ps2Notice::ahead_of` ([`oag_title::boot`](../../crates/title/src/boot.rs)).
+
+| Pressing | Place here | Evidence | Confidence |
+| --- | --- | --- | --- |
+| Pulse, PSP | after START: `Show Logo`, then the notice, then the menus | `Show Logo`'s only redirect is START to `RemoveMemoryStickWarning` ([`frontend-boot.md`](../architecture/frontend-boot.md)) | 95 |
+| Pulse, PS2 | before the logo film and the title | A PCSX2 walk: autosave warning, then the 60 Hz question, then the title ([`pcsx2-debugger.md`](../reverse-engineering/pcsx2-debugger.md), "The walk into a race") | 80 |
+| Pure | before its menu, where its chain has `MemoryStickWarning` | The disc's chain | 90 |
+
+With OK, DON'T SHOW AGAIN remembered the screen is out of the chain, so START on Pulse's title
+goes straight to the menus. **The consoles have no title page**, so there both notices come before
+the menu.
+
+### Where Pulse authors it
+
+| What | Evidence | Confidence |
+| --- | --- | --- |
+| PSP: screen `RemoveMemoryStickWarning` in `Data.wad` entry `0xa8d4e862` (`Data\Plugins\PI001\GUI\BootScreensNoHeaderBar.xml`), with a `display warning icon` boot item | The XML | 90 |
+| PSP: the boot item draws the icon at (107, 104) 32x32, the text `BOOT_AUTOSAVE` and the button `FE_CONTINUE` | `BOOT.BIN` (USA), the task switch at `FUN_088c6438`, case 6, not renamed | 75 |
+| PSP: the dialog stands at about x 90..390, y 59..200, its text white from x 155, and one `CONTINUE` under it | A PPSSPP still of the USA pressing | 80 |
+| PS2: the same XML is in `WADS2.WAD`, but the language tables' `BOOT_AUTOSAVE` reads `Not Used`; the text is `MC_AUTOSAVE_BOOT`, and `SCES_547.48` names a screen state `AutoSaveBootWarning` whose layout was not found in the archives | The XML, the string tables, the program's strings | 70 |
+| PS2: the autosave warning is the first screen, before the title | [`pcsx2-debugger.md`](../reverse-engineering/pcsx2-debugger.md) | 80 |
+
+The dialog's honeycomb art is not drawn: the panel is a flat fill with a light top and bottom
+edge (**chosen, not measured**).
+
+**The PS2 disc authors no picture here.** Its screen has no `display warning icon` picture of its
+own: entry `0x075EFED6` is not in its archives and no `AutoSaveBootWarning` layout was found. The
+engine draws the picture our PS2 saves flash (the disc's memory-card model,
+[what the engine does](#what-the-engine-does)) at the PSP layout's place, so the text's "while the icon is
+flashing" points at something. The layout is the PSP's, with the text centred in the panel by eye
+(**chosen**).
+
+### Pure
+
+Pure warns on the screen `MemoryStickWarning`; the engine draws its own wording there at the
+disc's geometry, with the parent screen's white, the icon pulsing at (192, 162) 64x64 and the
+answers between the screen's two rules.
+
+### The other titles
+
+| Title | At boot | Waits for the player |
+| --- | --- | --- |
+| HD/Fury | `Save Warning` (`type="HDDBoot"`), after `FirstPlay`; its `saveIcons` pictures are placed on it | no, it leaves by itself ([`hd-frontend.md`](../formats/hd-frontend.md), measured on RPCS3) |
+| Omega | the same chain, declared; `FE_BOOT_AUTOSAVE` is a dialog title in it | not measured ([`omega-frontend.md`](../formats/omega-frontend.md)) |
+| 2048 | `Load Save Bootup` (`type="HDDBoot"`), `VITA_AUTO_MSG` | no, it leaves when the save check ends ([`2048-frontend.md`](../formats/2048-frontend.md)) |
+
+Nothing is wired for these three.
+
 ## Testing a slow or failing save
 
 A debug desktop build reads three variables; a release build ignores them.
@@ -162,11 +238,19 @@ A debug desktop build reads three variables; a release build ignores them.
 | `OAG_TEST_SAVE_DELAY_MS=900` | Every writer waits before it writes |
 | `OAG_TEST_SAVE_STUCK=records` | The source reads as being written for good |
 
+A console takes words instead: the PSP from `quick.txt`, the 3DS from a file named `save` in the
+RomFS root. Only a build with the cargo feature `test-words` reads either
+(`ports/psp/README.md`, "Test words"); a player's build saves as it always does.
+
+| Word | Effect |
+| --- | --- |
+| `saveslow=<ms>` | Each write waits that long first |
+| `savefail`, `savefail=records`, `savefail=settings` | The next such write fails, once |
+| `savecut=main:<bytes>`, `savecut=new:<bytes>` | That much of that copy is written and the writing thread stops for good, to end the program inside a save |
+
 ## Open
 
 - The retry of a pilot file, of KEEP and of the race music's place has no test.
-- A console build draws the icon and the line with `save_notice::icon_rect`, `bounds` and `draw`;
-  none does yet.
 - Whether an ordinary HD/Fury save draws its icon, and where: a run of the original under RPCS3
   reached no screen while its shader cache compiled. To settle it, copy the shader cache of an
   earlier HD run into a fresh profile, change an option, leave the page and grab the frames; about

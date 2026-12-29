@@ -7,9 +7,13 @@
 //! Evidence: `docs/ghidra/functions/psp-pulse-usa/collision.md`.
 
 mod bvh;
+#[cfg(feature = "moving-parts")]
+pub mod moving;
 
 #[cfg(target_os = "psp")]
-use alloc::vec::Vec;
+use alloc::{sync::Arc, vec::Vec};
+#[cfg(not(target_os = "psp"))]
+use std::sync::Arc;
 #[cfg(any(not(target_os = "psp"), feature = "psp-std"))]
 use std::sync::OnceLock;
 // The PSP build without `std` has one thread; nothing there asks the world to be `Sync`.
@@ -199,6 +203,38 @@ pub trait Raycaster {
         out: &mut [Option<RaycastHit>],
     ) -> usize {
         self.raycast_all(ray, skip, include_reset, out)
+    }
+
+    /// Whether any part moves. Where none does, [`crate::step`] asks nothing below.
+    #[cfg(feature = "moving-parts")]
+    fn moves(&self) -> bool {
+        false
+    }
+
+    /// Whether a part that moves came through `bounds` since the last tick.
+    #[cfg(feature = "moving-parts")]
+    fn moves_near(&self, _bounds: &Aabb) -> bool {
+        false
+    }
+
+    /// How the collider with this index moves where it is at `point`; `None` for one that stands
+    /// still.
+    #[cfg(feature = "moving-parts")]
+    fn motion(&self, _collider: u32, _point: Vec3) -> Option<moving::Motion> {
+        None
+    }
+
+    /// The nearest face of a moving part that something met on its way from `from` a tick ago to
+    /// `to` now, seen from the part, among those that faced it. [`Surface::Reset`] is passed.
+    #[cfg(feature = "moving-parts")]
+    fn came_through(&self, _from: Vec3, _to: Vec3, _skip: Option<u32>) -> Option<RaycastHit> {
+        None
+    }
+
+    /// The nearest face that stands still between `from` and `to`, among those that face `from`.
+    #[cfg(feature = "moving-parts")]
+    fn stands_between(&self, _from: Vec3, _to: Vec3, _skip: Option<u32>) -> Option<RaycastHit> {
+        None
     }
 }
 
@@ -631,7 +667,7 @@ impl Raycaster for TriangleSoup {
     }
 }
 
-/// Every collider a segment query can reach.
+/// The colliders that stand still.
 ///
 /// Ordered storage, not a map: iteration order feeds the nearest-hit comparison and so
 /// simulation state, and a `HashMap`'s order is unstable even between runs
@@ -649,11 +685,23 @@ impl Raycaster for TriangleSoup {
 /// ascending collider, then ascending triangle: the order the scan asked them in. The
 /// narrowphase and every comparison are the scan's, so every answer is the scan's.
 #[derive(Debug, Clone, Default)]
-pub struct CollisionWorld {
+pub struct Fixed {
     colliders: Vec<TriangleSoup>,
     tie: Tie,
-    /// Built on the first query after the last [`Self::push`].
+    /// Built on the first query after the last [`CollisionWorld::push`].
     broadphase: OnceLock<Flat>,
+}
+
+/// Every collider a segment query can reach: the ones that stand still, and the parts that move.
+///
+/// The still half is shared by every copy, so a copy is a few words and a race holds one by
+/// value. The moving half is there only with the `moving-parts` feature, and only on a track that
+/// has parts: its colliders come after the still ones in every order.
+#[derive(Debug, Clone, Default)]
+pub struct CollisionWorld {
+    fixed: Arc<Fixed>,
+    #[cfg(feature = "moving-parts")]
+    moving: Option<Arc<moving::Moving>>,
 }
 
 /// Which collider a ray reports when two are hit at the same distance, as a track with a `Floor`
@@ -678,6 +726,11 @@ impl Tie {
             Self::FirstCollider => collider,
             Self::LastCollider => usize::MAX - collider,
         }
+    }
+
+    /// Whether a later collider's hit replaces an earlier one's in an ascending walk.
+    fn replaces(self, later: f32, earlier: f32) -> bool {
+        later < earlier || (self == Self::LastCollider && later == earlier)
     }
 }
 
@@ -745,43 +798,91 @@ impl CollisionWorld {
         Self::default()
     }
 
-    /// Adds a collider, keeping the index it was built with.
+    /// Adds a collider that stands still, keeping the index it was built with.
     pub fn push(&mut self, collider: TriangleSoup) {
-        self.colliders.push(collider);
-        self.broadphase = OnceLock::new();
+        #[cfg(feature = "moving-parts")]
+        debug_assert!(
+            self.moving.is_none(),
+            "the parts are numbered after the ground"
+        );
+        let fixed = Arc::make_mut(&mut self.fixed);
+        fixed.colliders.push(collider);
+        fixed.broadphase = OnceLock::new();
     }
 
     /// This world, resolving equal distances by `tie`.
     #[must_use]
     pub fn with_tie(mut self, tie: Tie) -> Self {
-        self.tie = tie;
+        Arc::make_mut(&mut self.fixed).tie = tie;
         self
     }
 
-    /// The colliders, in query order.
+    /// This world with `parts` that move, as they stand at tick 0. They take the collider indices
+    /// after the still ones, in order.
+    #[cfg(feature = "moving-parts")]
+    #[must_use]
+    pub fn with_parts(mut self, parts: Vec<moving::Part>) -> Self {
+        let taken = self.colliders().iter().map(|soup| soup.collider + 1).max();
+        self.moving = (!parts.is_empty())
+            .then(|| Arc::new(moving::Moving::new(parts, taken.unwrap_or_default())));
+        self
+    }
+
+    /// Puts every part where it stands at `tick`. `starts` holds the tick each trigger went off,
+    /// for the parts that wait for one.
+    #[cfg(feature = "moving-parts")]
+    pub fn move_parts_to(&mut self, tick: u64, starts: &[Option<u64>]) {
+        if let Some(moving) = &mut self.moving {
+            Arc::make_mut(moving).move_to(tick, starts);
+        }
+    }
+
+    /// The parts that move, in collider order.
+    #[cfg(feature = "moving-parts")]
+    #[must_use]
+    pub fn parts(&self) -> &[moving::Part] {
+        self.moving.as_ref().map_or(&[], |moving| moving.parts())
+    }
+
+    /// This world without its moving walls and with its moving floors as they start, whatever the
+    /// tick: what a driver's line and speed are planned on.
+    #[must_use]
+    pub fn for_plans(&self) -> Self {
+        let still = Self {
+            fixed: Arc::clone(&self.fixed),
+            #[cfg(feature = "moving-parts")]
+            moving: None,
+        };
+        #[cfg(feature = "moving-parts")]
+        if let Some(moving) = &self.moving {
+            return still.with_parts(moving.floors());
+        }
+        still
+    }
+
+    /// Hands `each` the triangles of the parts that may meet `bounds`, where they stand now.
+    pub fn moving_triangles(&self, bounds: &Aabb, each: impl FnMut(Surface, [Vec3; 3])) {
+        #[cfg(feature = "moving-parts")]
+        if let Some(moving) = &self.moving {
+            return moving.triangles(bounds, each);
+        }
+        let _ = (bounds, each);
+    }
+
+    /// The colliders that stand still, which every copy of this world shares.
+    #[must_use]
+    pub fn fixed(&self) -> &Arc<Fixed> {
+        &self.fixed
+    }
+
+    /// The colliders that stand still, in query order.
     #[must_use]
     pub fn colliders(&self) -> &[TriangleSoup] {
-        &self.colliders
-    }
-
-    /// The [`Surface::Reset`] colliders, in query order: a contact test asks them every tick
-    /// and the track's other colliders never.
-    pub fn reset_colliders(&self) -> impl Iterator<Item = &TriangleSoup> {
-        let flat = self.flat();
-        flat.resets
-            .iter()
-            .map(|&index| &self.colliders[index as usize])
-    }
-
-    fn flat(&self) -> &Flat {
-        self.broadphase.get_or_init(|| Flat::build(&self.colliders))
+        &self.fixed.colliders
     }
 
     /// The nearest hit along `ray` among the [`Surface::Reset`] colliders alone, ignoring every
-    /// other class: [`Self::nearest_reset_ascending`]'s answer, from one walk of the reset
-    /// colliders' own tree folded as [`Raycaster::raycast`] folds (see [`Nearest`]). A
-    /// collider's box holds its triangles' boxes, so the box reject each collider made first
-    /// removes no candidate the walk would hand out.
+    /// other class.
     #[must_use]
     pub fn nearest_reset(&self, ray: Ray, skip: Option<u32>) -> Option<RaycastHit> {
         let mut out = [None];
@@ -792,21 +893,64 @@ impl CollisionWorld {
     /// Whether any `Reset` triangle's box meets `bounds`: where none does, no ray inside
     /// `bounds` has a [`Self::nearest_reset`].
     #[must_use]
+    #[inline]
     pub fn reset_near(&self, bounds: &Aabb) -> bool {
-        let mut near = false;
-        self.flat().reset_tree.visit(bounds, |_| near = true);
-        near
+        #[cfg(feature = "moving-parts")]
+        if let Some(moving) = &self.moving
+            && moving.reset_near(bounds)
+        {
+            return true;
+        }
+        self.fixed.reset_near(bounds)
     }
 
-    /// [`Self::nearest_reset`] of each ray in `rays`, into the matching slot of `out`, from one
-    /// walk over the union of their boxes: a candidate is folded into each ray whose own box
-    /// overlaps it, the candidates that ray's own walk would visit.
+    /// [`Self::nearest_reset`] of each ray in `rays`, into the matching slot of `out`.
+    #[inline]
     pub fn nearest_reset_each(
         &self,
         rays: &[Ray],
         skip: Option<u32>,
         out: &mut [Option<RaycastHit>],
     ) {
+        self.fixed.nearest_reset_each(rays, skip, out);
+        #[cfg(feature = "moving-parts")]
+        if let Some(moving) = &self.moving {
+            for (ray, slot) in rays.iter().zip(out) {
+                *slot = moving.nearer_reset(*slot, *ray, skip, self.fixed.tie);
+            }
+        }
+    }
+}
+
+impl Fixed {
+    /// The [`Surface::Reset`] colliders, in query order: a contact test asks them every tick
+    /// and the track's other colliders never.
+    fn reset_colliders(&self) -> impl Iterator<Item = &TriangleSoup> {
+        let flat = self.flat();
+        flat.resets
+            .iter()
+            .map(|&index| &self.colliders[index as usize])
+    }
+
+    fn flat(&self) -> &Flat {
+        self.broadphase.get_or_init(|| Flat::build(&self.colliders))
+    }
+
+    /// Whether any `Reset` triangle's box meets `bounds`: where none does, no ray inside
+    /// `bounds` has a [`CollisionWorld::nearest_reset`].
+    fn reset_near(&self, bounds: &Aabb) -> bool {
+        let mut near = false;
+        self.flat().reset_tree.visit(bounds, |_| near = true);
+        near
+    }
+
+    /// [`CollisionWorld::nearest_reset`] of each ray in `rays`: [`Self::nearest_reset_ascending`]'s
+    /// answers, from one walk of the reset colliders' own tree over the union of the rays' boxes,
+    /// folded as [`Raycaster::raycast`] folds (see [`Nearest`]). A candidate is folded into each
+    /// ray whose own box overlaps it, the candidates that ray's own walk would visit; a
+    /// collider's box holds its triangles' boxes, so the box reject each collider made first
+    /// removes no candidate the walk would hand out.
+    fn nearest_reset_each(&self, rays: &[Ray], skip: Option<u32>, out: &mut [Option<RaycastHit>]) {
         const MOST: usize = 12;
         let rays = &rays[..rays.len().min(out.len())];
         let foldable = rays
@@ -873,7 +1017,7 @@ impl CollisionWorld {
         }
     }
 
-    /// [`Self::nearest_reset`] as the scan asks it: each reset collider in ascending order,
+    /// [`CollisionWorld::nearest_reset`] as the scan asks it: each reset collider in ascending order,
     /// its own nearest hit, and the strictly smaller distance across them (the world's [`Tie`]
     /// on equal ones). The reference, and the fallback for a ray the fold does not cover.
     fn nearest_reset_ascending(&self, ray: Ray, skip: Option<u32>) -> Option<RaycastHit> {
@@ -883,7 +1027,7 @@ impl CollisionWorld {
             let Some(hit) = collider.raycast(ray, skip, true) else {
                 continue;
             };
-            if nearest.is_none_or(|best| self.replaces(hit.distance, best.distance)) {
+            if nearest.is_none_or(|best| self.tie.replaces(hit.distance, best.distance)) {
                 nearest = Some(hit);
             }
         }
@@ -891,6 +1035,7 @@ impl CollisionWorld {
     }
 
     /// The narrowphase of [`Raycaster::raycast_all`] over candidate items, in their order.
+    #[inline]
     fn hits_among(
         &self,
         candidates: impl Iterator<Item = u32>,
@@ -920,11 +1065,6 @@ impl CollisionWorld {
             found += 1;
         }
         found
-    }
-
-    /// Whether a later collider's hit replaces an earlier one's in an ascending walk.
-    fn replaces(&self, later: f32, earlier: f32) -> bool {
-        later < earlier || (self.tie == Tie::LastCollider && later == earlier)
     }
 
     /// Whether a query with these arguments asks this collider at all: the two rejects
@@ -961,7 +1101,7 @@ impl CollisionWorld {
             };
             let hit = self.colliders[collider].hit(ray, triangle);
             let nearer = match nearest {
-                Some(best) => self.replaces(hit.distance, best.distance),
+                Some(best) => self.tie.replaces(hit.distance, best.distance),
                 None => true,
             };
             if nearer {
@@ -998,7 +1138,7 @@ impl CollisionWorld {
     }
 }
 
-/// One candidate of [`CollisionWorld::raycast`]'s fold.
+/// One candidate of [`Fixed`]'s nearest hit.
 ///
 /// The scan picks each collider's least `(t, triangle)`, then the least `(distance, collider)`
 /// of those. For a finite length that is not negative, `distance = t * length` never decreases
@@ -1030,7 +1170,7 @@ impl Nearest {
     }
 }
 
-impl Raycaster for CollisionWorld {
+impl Raycaster for Fixed {
     /// Nearest hit across every collider. Self-skipping and the [`Surface::Reset`] exclusion
     /// are each collider's business; the original applies both at the broadphase, the same
     /// thing one level up.
@@ -1207,6 +1347,103 @@ impl Raycaster for CollisionWorld {
             .copied()
             .filter(|&item| segment.overlaps(&boxes[item as usize]));
         self.hits_among(own, ray, skip, include_reset, out)
+    }
+}
+
+/// The still half's answers, and the moving half's folded in where there is one.
+impl Raycaster for CollisionWorld {
+    #[inline]
+    fn raycast(&self, ray: Ray, skip: Option<u32>, include_reset: bool) -> Option<RaycastHit> {
+        #[cfg(feature = "moving-parts")]
+        if let Some(moving) = &self.moving {
+            let nearest = self.fixed.raycast(ray, skip, include_reset);
+            return moving.nearer(nearest, ray, skip, include_reset, self.fixed.tie);
+        }
+        self.fixed.raycast(ray, skip, include_reset)
+    }
+
+    #[inline]
+    fn raycast_each(
+        &self,
+        rays: &[Ray],
+        skip: Option<u32>,
+        include_reset: bool,
+        out: &mut [Option<RaycastHit>],
+    ) {
+        self.fixed.raycast_each(rays, skip, include_reset, out);
+        #[cfg(feature = "moving-parts")]
+        if let Some(moving) = &self.moving {
+            for (ray, slot) in rays.iter().zip(out) {
+                *slot = moving.nearer(*slot, *ray, skip, include_reset, self.fixed.tie);
+            }
+        }
+    }
+
+    #[inline]
+    fn raycast_all(
+        &self,
+        ray: Ray,
+        skip: Option<u32>,
+        include_reset: bool,
+        out: &mut [Option<RaycastHit>],
+    ) -> usize {
+        #[cfg(feature = "moving-parts")]
+        if let Some(moving) = &self.moving {
+            let found = self.fixed.raycast_all(ray, skip, include_reset, out);
+            return moving.append_all(ray, skip, include_reset, out, found);
+        }
+        self.fixed.raycast_all(ray, skip, include_reset, out)
+    }
+
+    /// The still half's candidates: the moving one is asked by each ray.
+    #[inline]
+    fn region(&self, bounds: &Aabb) -> Region {
+        self.fixed.region(bounds)
+    }
+
+    #[inline]
+    fn raycast_all_in(
+        &self,
+        region: &Region,
+        ray: Ray,
+        skip: Option<u32>,
+        include_reset: bool,
+        out: &mut [Option<RaycastHit>],
+    ) -> usize {
+        #[cfg(feature = "moving-parts")]
+        if let Some(moving) = &self.moving {
+            let found = (self.fixed).raycast_all_in(region, ray, skip, include_reset, out);
+            return moving.append_all(ray, skip, include_reset, out, found);
+        }
+        (self.fixed).raycast_all_in(region, ray, skip, include_reset, out)
+    }
+
+    #[cfg(feature = "moving-parts")]
+    #[inline]
+    fn moves(&self) -> bool {
+        self.moving.is_some()
+    }
+
+    #[cfg(feature = "moving-parts")]
+    fn moves_near(&self, bounds: &Aabb) -> bool {
+        self.moving
+            .as_ref()
+            .is_some_and(|moving| moving.near(bounds))
+    }
+
+    #[cfg(feature = "moving-parts")]
+    fn motion(&self, collider: u32, point: Vec3) -> Option<moving::Motion> {
+        self.moving.as_ref()?.motion(collider, point)
+    }
+
+    #[cfg(feature = "moving-parts")]
+    fn came_through(&self, from: Vec3, to: Vec3, skip: Option<u32>) -> Option<RaycastHit> {
+        self.moving.as_ref()?.came_through(from, to, skip)
+    }
+
+    #[cfg(feature = "moving-parts")]
+    fn stands_between(&self, from: Vec3, to: Vec3, skip: Option<u32>) -> Option<RaycastHit> {
+        moving::nearest_faced(&*self.fixed, moving::toward(from, to)?, skip)
     }
 }
 
