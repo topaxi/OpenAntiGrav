@@ -324,16 +324,13 @@ impl Hub {
                 Kind::Row => {
                     if let Some(entry) = entry {
                         let summary = self.summary(menu, entry);
-                        row(
-                            menu,
-                            self.screens.ink,
-                            &self.screens.switch,
-                            item,
-                            entry,
+                        let look = RowLook {
+                            ink: self.screens.ink,
+                            switch: &self.screens.switch,
                             summary,
                             focused,
-                            paint,
-                        );
+                        };
+                        row(menu, look, item, entry, paint);
                     }
                 }
             }
@@ -516,17 +513,24 @@ impl Hub {
     }
 }
 
-/// One setting as a bar: its name on the left, its value on the right.
-fn row(
-    menu: &Menu,
+/// How a row looks beyond its own entry.
+struct RowLook<'a> {
     ink: HubInk,
-    switch: &[String; 2],
-    item: &Item,
-    entry: &Entry,
+    /// The words for a switch off and on.
+    switch: &'a [String; 2],
+    /// What stands for a value on a row that opens a page.
     summary: Option<String>,
     focused: bool,
-    paint: &mut Painter<'_, '_>,
-) {
+}
+
+/// One setting as a bar: its name on the left, its value on the right.
+fn row(menu: &Menu, look: RowLook<'_>, item: &Item, entry: &Entry, paint: &mut Painter<'_, '_>) {
+    let RowLook {
+        ink,
+        switch,
+        summary,
+        focused,
+    } = look;
     let [x, y, w, h] = item.rect;
     let off = menu.is_disabled(entry);
     let color = if focused {

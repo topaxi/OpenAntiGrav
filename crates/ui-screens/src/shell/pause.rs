@@ -111,11 +111,7 @@ pub fn pause_textures(
     if layout.touch.is_none() {
         return Vec::new();
     }
-    let Ok(xml) = archives
-        .read_name(layout.definition)
-        .map_err(|e| e.to_string())
-        .and_then(|blob| oag_ui::xml::expand(&blob).map_err(|e| format!("{e:#}")))
-    else {
+    let Ok(xml) = definition_text(archives, layout.definition) else {
         return Vec::new();
     };
     let fallback: Vec<(&str, &str)> = globals
@@ -212,11 +208,7 @@ pub fn read_pause_screens(
     else {
         return PauseScreens::default();
     };
-    let xml = match archives
-        .read_name(layout.definition)
-        .map_err(|e| e.to_string())
-        .and_then(|blob| oag_ui::xml::expand(&blob).map_err(|e| format!("{e:#}")))
-    {
+    let xml = match definition_text(archives, layout.definition) {
         Ok(xml) => xml,
         Err(error) => {
             report.push(format!(
@@ -313,16 +305,20 @@ pub fn read_pause_screens(
     }
 }
 
-/// The hub's definition file, expanded.
+/// A definition file of the title's, expanded.
+fn definition_text(archives: &mut oag_assets::Archives, name: &str) -> Result<String, String> {
+    archives
+        .read_name(name)
+        .map_err(|e| e.to_string())
+        .and_then(|blob| oag_ui::xml::expand(&blob).map_err(|e| format!("{e:#}")))
+}
+
+/// The hub's definition file, its one-colour images readable.
 fn hub_text(
     archives: &mut oag_assets::Archives,
     hub: &oag_title::pause_menu::options_hub::OptionsHub,
 ) -> Result<String, String> {
-    archives
-        .read_name(hub.definition)
-        .map_err(|e| e.to_string())
-        .and_then(|blob| oag_ui::xml::expand(&blob).map_err(|e| format!("{e:#}")))
-        .map(|xml| lone_first_colours(&xml))
+    definition_text(archives, hub.definition).map(|xml| lone_first_colours(&xml))
 }
 
 /// The hub's file authors its veil as an `<Image>` with `Color1` alone, which the widget reader
