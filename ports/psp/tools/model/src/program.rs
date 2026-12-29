@@ -23,6 +23,9 @@ pub struct Program {
     pub end: u32,
     /// By address; the last one, `stubs`, is no function.
     pub functions: Vec<Function>,
+    /// Where the race step's clock keeps the part it is in, and whether it runs
+    /// (`oag_physics::tick_span`).
+    pub part: Option<[u32; 2]>,
     /// The system calls, by the number their stub calls.
     pub calls: Vec<String>,
 }
@@ -95,6 +98,7 @@ impl Program {
             name: "start".into(),
         }];
         let mut calls = Vec::new();
+        let (mut current, mut counts) = (None, None);
         for section in &sections {
             let entries = |size| (section.offset..section.offset + section.size).step_by(size);
             if RELOCATIONS.contains(&section.kind) && sections[section.about].loaded {
@@ -119,6 +123,11 @@ impl Program {
                     memory.set_word(BASE + start + 4, (calls.len() as u32) << 6 | 12);
                     calls.push(call.into());
                 }
+                if name.contains("9tick_span5timed7CURRENT") {
+                    current = Some(BASE + start);
+                } else if name.contains("9tick_span5timed6COUNTS") {
+                    counts = Some(BASE + start);
+                }
                 if elf.0[at + 12] & 15 == FUNCTION && start < text {
                     functions.push(Function { start, name });
                 }
@@ -135,6 +144,9 @@ impl Program {
             text,
             end: BASE + elf.word(segment + 20),
             functions,
+            part: current
+                .zip(counts)
+                .map(|(current, counts)| [current, counts]),
             calls,
         }
     }

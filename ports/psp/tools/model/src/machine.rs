@@ -100,6 +100,11 @@ pub struct Machine<'a> {
     pub cache: Cache,
     shifts: Vec<u32>,
     tick: usize,
+    /// The function the program itself times, one call in several.
+    timed: Option<usize>,
+    /// The program's step clock runs, and data misses since the instruction began.
+    timing: bool,
+    data_misses: u64,
     /// Where `memcpy` begins.
     copy: u32,
     from: u64,
@@ -171,6 +176,10 @@ impl<'a> Machine<'a> {
                 .map(|f| shift(f, wanted.placement))
                 .collect(),
             tick,
+            timed: (functions.iter())
+                .position(|f| f.readable().ends_with("<psp_race::Session>::tick")),
+            timing: false,
+            data_misses: 0,
             copy: (functions.iter())
                 .find(|f| f.name == "memcpy")
                 .map_or(0, |f| BASE + f.start),
@@ -266,6 +275,7 @@ impl<'a> Machine<'a> {
         };
         let owner = self.owners[at] as usize;
         let began = self.cycles;
+        self.data_misses = 0;
         self.here = here;
         if here == self.copy {
             let general = &self.registers.general;
@@ -296,11 +306,28 @@ impl<'a> Machine<'a> {
             counts.instruction_misses += u64::from(missed);
             counts.float_wait += waited;
             counts.cycles += self.cycles - began;
+            if self.timing {
+                let spent = self.cycles - began;
+                self.profile
+                    .step_spent(owner, spent, missed, self.data_misses);
+                self.follow_step();
+            }
             if missed {
                 self.profile.missed(here, None);
             }
         }
         then
+    }
+
+    /// Looks which part of a race step the program's own clock is in.
+    fn follow_step(&mut self) {
+        let Some([current, counts]) = self.program.part else {
+            return;
+        };
+        let runs = self.profile.is_in(self.timed) && self.memory.at(counts, 1)[0] != 0;
+        self.timing = runs;
+        let part = runs.then(|| self.memory.word(current) as usize);
+        self.profile.step_in(part);
     }
 
     fn wait(&mut self, until: f64) {
@@ -362,6 +389,7 @@ impl<'a> Machine<'a> {
         let access = self.data.access(address, write);
         if !access.hit {
             self.cycles += self.costs.data_miss;
+            self.data_misses += 1;
             if self.profile.on {
                 self.profile.functions[owner].data_misses += 1;
                 let sp = self.registers.general[29];
@@ -633,6 +661,9 @@ impl<'a> Machine<'a> {
                 self.profile.on |= self.ticks >= self.from;
             }
             self.profile.call(function, owner, here + 8, self.cycles);
+            if Some(function) == self.timed && self.profile.on {
+                self.follow_step();
+            }
         }
     }
 

@@ -429,7 +429,7 @@ pub(super) fn text_for(
 
         // The four message slots - see [`super::messages`]. An id the table lacks
         // draws nothing rather than itself: Pure's table has no `ER_GMA`.
-        name if super::messages::slot_of(name).is_some() => super::messages::slot_of(name)
+        "Info1" | "Info2" | "Info3" | "Info4" => super::messages::slot_of(&label.name)
             .and_then(|slot| readout.messages[slot].as_ref())
             .and_then(|line| strings.get(&line.text).map(str::to_string)),
 
@@ -902,6 +902,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
     let mut stamped: Vec<[f32; 4]> = Vec::new();
     let mut absorbed: Vec<super::boost_smear::GlowStamp> = Vec::new();
 
+    let styles = readout.ext.styles();
     // An always-on name draws **once**, even where the layout authors it twice.
     // See `ONE_WIDGET_PER_NAME`.
     let mut drawn_once: Vec<&str> = Vec::new();
@@ -1008,7 +1009,8 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
                 None => sprite_draw(sprite, cx.sheet),
             },
         };
-        let element = super::ext_draws::element_of(&sprite.name);
+        let element = styles.then(|| super::ext_draws::element_of(&sprite.name));
+        let element = element.flatten();
         let recolour = !sprite.name.ends_with("Bg") && !sprite.name.ends_with("BG");
         let styled = |draw: Draw, recolour: bool| match element {
             Some(element) => super::ext_draws::style(&readout.ext, element, recolour, draw),
@@ -1291,7 +1293,8 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
             text,
             wrap_width: None,
         };
-        let draw = match super::ext_draws::element_of(&label.name) {
+        let element = styles.then(|| super::ext_draws::element_of(&label.name));
+        let draw = match element.flatten() {
             Some(element) => super::ext_draws::style(&readout.ext, element, true, draw),
             None => draw,
         };
