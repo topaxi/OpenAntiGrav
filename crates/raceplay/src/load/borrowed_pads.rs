@@ -140,15 +140,9 @@ fn borrow(
     };
     let class = class.ok_or("its version names no such pad")?;
     let pads = oag_vex::pads::named_volumes(&donor.vex, &nodes, class);
-    let preferred = |name: &str| {
-        let name = name.to_ascii_lowercase();
-        name.contains("offensive") && !name.contains("elim")
-    };
-    let (name, pad) = pads
-        .iter()
-        .find(|(name, _)| preferred(name))
-        .or(pads.first())
-        .ok_or("it authors none")?;
+    if pads.is_empty() {
+        return Err("it authors none".to_string());
+    }
 
     let built;
     let template = match &donor.psp2 {
@@ -186,38 +180,60 @@ fn borrow(
             &built
         }
     };
-    stamp(template, kind, (name, pad), volumes)
+    stamp(template, kind, &pads, volumes)
 }
 
-/// The draws of `template` that are the donor pad `(name, pad)`'s, copied into each of
-/// `volumes`' frames.
-fn stamp(
-    template: &Model,
-    kind: Kind,
-    (name, pad): (&str, &PadVolume),
-    volumes: &[PadVolume],
-) -> Result<Model, String> {
-    let entry_of = |vertex: u32| {
-        template
-            .vertices
-            .get(vertex as usize)
-            .map_or(0, |v| slots::material_index(v.slots))
+/// The donor pad a volume of `class` takes: the first one whose name says so (never an
+/// elimination twin), else the first offensive one, else the first.
+fn donor_pad(pads: &[(&str, PadVolume)], class: PadClass) -> usize {
+    let named = |word: &str| {
+        pads.iter().position(|(name, _)| {
+            let name = name.to_ascii_lowercase();
+            name.contains(word) && !name.contains("elim")
+        })
     };
-    let indices_of = |draw: &DrawCall| {
-        template
-            .indices
-            .get(draw.range.start as usize..draw.range.end as usize)
-            .unwrap_or_default()
+    let own = match class {
+        PadClass::Defensive => named("defensive"),
+        PadClass::Offensive | PadClass::Other => None,
     };
-    // Whose bars each glow entry draws; an elimination twin stands on the same spot.
-    let bar_of = |entry: u32| {
-        template
-            .pad_bars
-            .iter()
-            .find(|bar| bar.slot == entry && entry != 0)
-    };
+    own.or_else(|| named("offensive")).unwrap_or(0)
+}
+
+/// One donor pad cut out of the template: its draws and how it lies.
+struct Cut<'a> {
+    draws: Vec<(usize, &'a DrawCall)>,
+    local: [f32; 16],
+    rise_x: f32,
+    rise_z: f32,
+    floor: f32,
+}
+
+fn indices_of<'a>(template: &'a Model, draw: &DrawCall) -> &'a [u32] {
+    template
+        .indices
+        .get(draw.range.start as usize..draw.range.end as usize)
+        .unwrap_or_default()
+}
+
+fn entry_of(template: &Model, vertex: u32) -> u32 {
+    template
+        .vertices
+        .get(vertex as usize)
+        .map_or(0, |v| slots::material_index(v.slots))
+}
+
+/// Whose bars a glow entry draws; an elimination twin stands on the same spot.
+fn bar_of(template: &Model, entry: u32) -> Option<&PadBar> {
+    template
+        .pad_bars
+        .iter()
+        .find(|bar| bar.slot == entry && entry != 0)
+}
+
+/// The draws of `template` that are the donor pad `(name, pad)`'s.
+fn cut<'a>(template: &'a Model, (name, pad): (&str, &PadVolume)) -> Result<Cut<'a>, String> {
     let theirs = |draw: &DrawCall| {
-        let indices = indices_of(draw);
+        let indices = indices_of(template, draw);
         if indices.is_empty() {
             return false;
         }
@@ -227,41 +243,70 @@ fn stamp(
             middle = std::array::from_fn(|k| middle[k] + at[k] / indices.len() as f32);
         }
         pad.contains(middle)
-            && bar_of(entry_of(indices[0])).is_none_or(|bar| bar.shape.eq_ignore_ascii_case(name))
+            && bar_of(template, entry_of(template, indices[0]))
+                .is_none_or(|bar| bar.shape.eq_ignore_ascii_case(name))
     };
     let lists = [
         &template.draws,
         &template.alpha_tested_draws,
         &template.transparent_draws,
     ];
-    let kept: Vec<(usize, &DrawCall)> = lists
+    let draws: Vec<(usize, &DrawCall)> = lists
         .iter()
         .enumerate()
         .flat_map(|(list, draws)| draws.iter().map(move |d| (list, d)))
         .filter(|(_, d)| theirs(d))
         .collect();
-    if kept.is_empty() {
+    if draws.is_empty() {
         return Err(format!("no geometry of its own stands on pad {name}"));
     }
     let local = inverse(&pad.to_world).ok_or("its pad's frame does not invert")?;
-
-    let (rise_x, rise_z, floor) = level(kept.iter().flat_map(|(_, d)| {
-        indices_of(d)
+    let (rise_x, rise_z, floor) = level(draws.iter().flat_map(|(_, d)| {
+        indices_of(template, d)
             .iter()
             .map(|&i| vex::transform_point(&local, template.vertices[i as usize].position))
     }));
+    Ok(Cut {
+        draws,
+        local,
+        rise_x,
+        rise_z,
+        floor,
+    })
+}
 
+/// The donor's pads copied into each of `volumes`' frames, each volume taking the donor pad of
+/// its class.
+fn stamp(
+    template: &Model,
+    kind: Kind,
+    pads: &[(&str, PadVolume)],
+    volumes: &[PadVolume],
+) -> Result<Model, String> {
+    let mut cuts = Vec::new();
+    for volume in volumes {
+        let (name, pad) = &pads[donor_pad(pads, volume.set.class)];
+        cuts.push(cut(template, (name, pad))?);
+    }
     // A weapon pad's bars are recoloured pad by pad, so each copy takes entries of its own,
     // the bars' consecutive; a speed pad's copies share the donor's.
-    let mut entries: Vec<u32> = kept
-        .iter()
-        .flat_map(|(_, d)| indices_of(d).iter().map(|&i| entry_of(i)))
-        .filter(|&e| e != 0)
-        .collect();
-    entries.sort_unstable();
-    entries.dedup();
+    let entries_of = |cut: &Cut<'_>| {
+        let mut entries: Vec<u32> = cut
+            .draws
+            .iter()
+            .flat_map(|(_, d)| {
+                indices_of(template, d)
+                    .iter()
+                    .map(|&i| entry_of(template, i))
+            })
+            .filter(|&e| e != 0)
+            .collect();
+        entries.sort_unstable();
+        entries.dedup();
+        entries
+    };
     let per_copy = |entry: u32| {
-        kind == Kind::Weapon && (bar_of(entry).is_some() || template.pad_bars.is_empty())
+        kind == Kind::Weapon && (bar_of(template, entry).is_some() || template.pad_bars.is_empty())
     };
 
     let mut model = template.clone();
@@ -274,25 +319,29 @@ fn stamp(
     model.node_vertex_ranges.clear();
     model.pad_bars.clear();
     model.materials.clear();
-    let shared: Vec<(u32, u32)> = entries
+    let mut shared: Vec<(u32, u32)> = Vec::new();
+    for &entry in cuts
         .iter()
-        .filter(|&&e| !per_copy(e))
-        .filter_map(|&e| {
-            let material = template.materials.get(e as usize - 1)?;
+        .flat_map(|c| entries_of(c))
+        .collect::<Vec<_>>()
+        .iter()
+    {
+        if !per_copy(entry)
+            && shared.iter().all(|&(old, _)| old != entry)
+            && let Some(material) = template.materials.get(entry as usize - 1)
+        {
             model.materials.push(*material);
-            Some((e, model.materials.len() as u32))
-        })
-        .collect();
+            shared.push((entry, model.materials.len() as u32));
+        }
+    }
 
-    let first_of = |d: &DrawCall| indices_of(d).iter().copied().min().unwrap_or(0);
-    let end_of = |d: &DrawCall| indices_of(d).iter().copied().max().map_or(0, |i| i + 1);
-    for (place, volume) in volumes.iter().enumerate() {
+    for (place, (volume, cut)) in volumes.iter().zip(&cuts).enumerate() {
         let mut to = volume.to_world;
         for k in 0..3 {
             to[12 + k] += to[4 + k] * HOST_PAD_LIFT;
         }
         let mut mapped = shared.clone();
-        for &entry in entries.iter().filter(|&&e| per_copy(e)) {
+        for entry in entries_of(cut).into_iter().filter(|&e| per_copy(e)) {
             let Some(material) = template.materials.get(entry as usize - 1) else {
                 continue;
             };
@@ -306,7 +355,7 @@ fn stamp(
             model.materials.push(material);
             let slot = model.materials.len() as u32;
             mapped.push((entry, slot));
-            if let Some(bar) = bar_of(entry) {
+            if let Some(bar) = bar_of(template, entry) {
                 let at = u32::try_from(place).unwrap_or(0);
                 model.pad_bars.push(PadBar {
                     slot,
@@ -324,17 +373,19 @@ fn stamp(
             }
         }
         let start = model.vertices.len() as u32;
-        for &(list, draw) in &kept {
-            let (first, end) = (first_of(draw), end_of(draw));
+        for &(list, draw) in &cut.draws {
+            let indices = indices_of(template, draw);
+            let first = indices.iter().copied().min().unwrap_or(0);
+            let end = indices.iter().copied().max().map_or(0, |i| i + 1);
             let base = model.vertices.len() as u32;
             let index_base = model.indices.len() as u32;
             for i in first..end {
                 let mut v = template.vertices[i as usize];
-                let mut at = vex::transform_point(&local, v.position);
-                at[1] -= rise_x * at[0] + rise_z * at[2] + floor;
+                let mut at = vex::transform_point(&cut.local, v.position);
+                at[1] -= cut.rise_x * at[0] + cut.rise_z * at[2] + cut.floor;
                 v.position = vex::transform_point(&to, at);
                 v.normal =
-                    vex::transform_direction(&to, vex::transform_direction(&local, v.normal));
+                    vex::transform_direction(&to, vex::transform_direction(&cut.local, v.normal));
                 v.xform = 0;
                 let entry = slots::material_index(v.slots);
                 if let Some(&(_, slot)) = mapped.iter().find(|(old, _)| *old == entry) {
@@ -345,7 +396,7 @@ fn stamp(
             }
             model
                 .indices
-                .extend(indices_of(draw).iter().map(|&i| i - first + base));
+                .extend(indices.iter().map(|&i| i - first + base));
             let mut copy = draw.clone();
             copy.range = index_base..model.indices.len() as u32;
             copy.look.vertices = base..model.vertices.len() as u32;
@@ -365,10 +416,6 @@ fn stamp(
                 .push(start..model.vertices.len() as u32);
         }
     }
-    eprintln!(
-        "DBGT {} textures",
-        template.textures.iter().flatten().count()
-    );
     keep_drawn_textures(&mut model);
     if kind == Kind::Weapon && !model.node_vertex_ranges.is_empty() {
         light_whole_face(&mut model, volumes);
@@ -378,37 +425,6 @@ fn stamp(
     model.centre = whole.centre;
     model.radius = whole.radius;
     Ok(model)
-}
-
-/// How the donor's pad lies in its own frame: the slope along x and z of the road it was cooked
-/// onto, and its lowest point once that slope is taken out. A copy is stood flat on the volume.
-fn level(points: impl Iterator<Item = [f32; 3]> + Clone) -> (f32, f32, f32) {
-    let count = points.clone().count().max(1) as f32;
-    let mean = points.clone().fold([0.0f32; 3], |m, p| {
-        std::array::from_fn(|k| m[k] + p[k] / count)
-    });
-    let [mut xx, mut xz, mut zz, mut xy, mut zy] = [0.0f32; 5];
-    for p in points.clone() {
-        let [x, y, z] = std::array::from_fn(|k| p[k] - mean[k]);
-        xx += x * x;
-        xz += x * z;
-        zz += z * z;
-        xy += x * y;
-        zy += z * y;
-    }
-    let determinant = xx * zz - xz * xz;
-    let (a, c) = if determinant.abs() < 1e-6 {
-        (0.0, 0.0)
-    } else {
-        (
-            (xy * zz - zy * xz) / determinant,
-            (zy * xx - xy * xz) / determinant,
-        )
-    };
-    let floor = points
-        .map(|p| p[1] - a * p[0] - c * p[2])
-        .fold(f32::MAX, f32::min);
-    (a, c, floor)
 }
 
 /// Drops the donor's textures no kept draw names, so only the pad's own are uploaded.
@@ -442,7 +458,7 @@ fn keep_drawn_textures(model: &mut Model) {
 
 /// How much of the glow colour the whole face of an HD classed pad takes, on top of the light
 /// bars its `_ne` mask lights: chosen so that the pad reads as its class's colour.
-const FACE_GLOW: u8 = 12;
+const FACE_GLOW: u8 = 55;
 
 /// HD tints nothing but the thin light bars its mask marks, so a classed copy gets a mask of its
 /// own with a floor under the alpha: the whole face takes the class's cycle and goes dim with it.
@@ -500,6 +516,37 @@ fn add_lit_slot(model: &mut Model, slot: usize) -> Option<usize> {
     model.pad_masks.resize(to, None);
     model.pad_masks.push(Some(std::sync::Arc::new(lit)));
     Some(to)
+}
+
+/// How the donor's pad lies in its own frame: the slope along x and z of the road it was cooked
+/// onto, and its lowest point once that slope is taken out. A copy is stood flat on the volume.
+fn level(points: impl Iterator<Item = [f32; 3]> + Clone) -> (f32, f32, f32) {
+    let count = points.clone().count().max(1) as f32;
+    let mean = points.clone().fold([0.0f32; 3], |m, p| {
+        std::array::from_fn(|k| m[k] + p[k] / count)
+    });
+    let [mut xx, mut xz, mut zz, mut xy, mut zy] = [0.0f32; 5];
+    for p in points.clone() {
+        let [x, y, z] = std::array::from_fn(|k| p[k] - mean[k]);
+        xx += x * x;
+        xz += x * z;
+        zz += z * z;
+        xy += x * y;
+        zy += z * y;
+    }
+    let determinant = xx * zz - xz * xz;
+    let (a, c) = if determinant.abs() < 1e-6 {
+        (0.0, 0.0)
+    } else {
+        (
+            (xy * zz - zy * xz) / determinant,
+            (zy * xx - xy * xz) / determinant,
+        )
+    };
+    let floor = points
+        .map(|p| p[1] - a * p[0] - c * p[2])
+        .fold(f32::MAX, f32::min);
+    (a, c, floor)
 }
 
 /// The sphere round `vertices`.
@@ -572,12 +619,28 @@ mod tests {
     }
 
     #[test]
-    fn a_taken_classed_pad_is_dimmer_than_a_ready_one() {
-        let classes = oag_title::weapon_pad::ClassCycles::LINEAGE;
-        for cycle in [&classes.offensive, &classes.defensive] {
-            let sum = |ready| cycle.step(0.0, ready, 0.0).1.iter().sum::<f32>();
-            assert!(sum(false) < sum(true) * 0.5, "{} {}", sum(false), sum(true));
-        }
+    fn each_class_takes_the_donor_pad_named_for_it() {
+        let pad = |name: &'static str| {
+            (
+                name,
+                PadVolume {
+                    to_world: [0.0; 16],
+                    min: [0.0; 3],
+                    max: [0.0; 3],
+                    set: Default::default(),
+                    disabled: Default::default(),
+                },
+            )
+        };
+        let pads = [
+            pad("elim_weapon_pad_defensive_1"),
+            pad("weapon_pad_offensive_1"),
+            pad("weapon_pad_defensive_1"),
+        ];
+        assert_eq!(donor_pad(&pads, PadClass::Offensive), 1);
+        assert_eq!(donor_pad(&pads, PadClass::Other), 1);
+        assert_eq!(donor_pad(&pads, PadClass::Defensive), 2);
+        assert_eq!(donor_pad(&pads[..1], PadClass::Defensive), 0);
     }
 
     #[test]

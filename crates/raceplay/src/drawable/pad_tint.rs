@@ -97,7 +97,7 @@ impl Drawable {
 }
 
 /// A pad's colour: its class's cycle or Pulse's own where ready, dark while it cools down.
-fn pad_colour(class: oag_vex::pads::PadClass, seconds: f32, ready: bool) -> [f32; 3] {
+pub(super) fn pad_colour(class: oag_vex::pads::PadClass, seconds: f32, ready: bool) -> [f32; 3] {
     if ready {
         crate::foreign::art::pads::class_colour(class, seconds)
             .unwrap_or_else(|| oag_mesh::weapon_pad::ready_colour(seconds))

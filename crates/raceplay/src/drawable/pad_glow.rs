@@ -108,27 +108,35 @@ impl Drawable {
             if entry == 0 || entry >= table.tint_offset.len() {
                 continue;
             }
-            // A copy borrowed for a classed pad names its class; a disc pad names none.
+            // A copy borrowed for a classed pad names its class and takes that class's colour,
+            // dark while it cools down; a disc pad names none.
             let own = entry
                 .checked_sub(1)
                 .and_then(|at| self.model.materials.get(at))
-                .and_then(|m| m.pad_bars);
-            let cycle = match own {
-                Some(oag_vex::pads::PadClass::Offensive) => {
-                    &oag_title::weapon_pad::ClassCycles::LINEAGE.offensive
-                }
-                Some(oag_vex::pads::PadClass::Defensive) => {
-                    &oag_title::weapon_pad::ClassCycles::LINEAGE.defensive
-                }
-                _ => cycle,
+                .and_then(|m| m.pad_bars)
+                .filter(|&class| class != oag_vex::pads::PadClass::Other);
+            let is_ready = ready.get(i).copied().unwrap_or(true);
+            let (position, colour) = match own {
+                // Dark as 2048's and Omega's are when taken, not Pulse's grey.
+                Some(class) => (
+                    state.position[i],
+                    if is_ready {
+                        super::pad_tint::pad_colour(class, seconds, true)
+                    } else {
+                        oag_title::weapon_pad::ClassCycles::LINEAGE
+                            .offensive
+                            .cooling
+                    },
+                ),
+                None => cycle.step(state.position[i], is_ready, gap),
             };
-            let (position, colour) = cycle.step(
-                state.position[i],
-                ready.get(i).copied().unwrap_or(true),
-                gap,
-            );
             state.position[i] = position;
             table.tint_offset[entry][..3].copy_from_slice(&colour);
+            #[cfg(test)]
+            {
+                state.written.truncate(i);
+                state.written.push([colour[0], colour[1], colour[2], 0.0]);
+            }
         }
         queue.write_buffer(
             &self.emissive,
