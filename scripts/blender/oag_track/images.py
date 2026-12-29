@@ -19,6 +19,7 @@ Two images that would take one file name get distinct names (the first keeps it)
 image used twice is one row. An image whose file is gone is refused by name.
 """
 
+import json
 import os
 import re
 
@@ -30,6 +31,8 @@ from .artfile import ArtError
 from .model import Texture
 
 HOST_ENTRY, HOST_NAME = "oag_host_entry", "oag_host_name"
+# The further places of a host image, for another platform's disc: JSON, `[[entry, name], ...]`.
+HOST_ALSO = "oag_host_also"
 RAW_SPACES = ("Non-Color", "Raw")
 
 
@@ -124,6 +127,17 @@ def _payload(image):
     return _png_name(_file_name(image.name)), pixels_png(image), ("image", image.name_full)
 
 
+def _also(image):
+    """The further places `image` names (`HOST_ALSO`)."""
+    text = image.get(HOST_ALSO)
+    if not text:
+        return ()
+    try:
+        return tuple((str(entry), str(name)) for entry, name in json.loads(text))
+    except (TypeError, ValueError) as e:
+        raise ArtError(f'image {image.name}: {HOST_ALSO} is not a list like [["entry", "name"]] ({e})') from e
+
+
 class TextureTable:
     """The `[[art.texture]]` rows of one export, and the own images' bytes."""
 
@@ -150,7 +164,7 @@ class TextureTable:
                     f"image {image.name}: a host texture needs {HOST_ENTRY} and {HOST_NAME} "
                     "(it is linked from the host texture folder, or marked as a host image)"
                 )
-            row = Texture(host=(str(entry), str(name)))
+            row = Texture(host=(str(entry), str(name)), also=_also(image))
         else:
             wanted, data, source = _payload(image)
             name = self._by_source.get(source)

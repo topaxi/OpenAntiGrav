@@ -116,15 +116,6 @@ fn only_dont_show_again_keeps_the_notice_away_after_a_reload() {
 }
 
 #[test]
-fn the_notice_alone_steps_the_titles_pen() {
-    let pulse = up(oag_pulse::frontend::BOOT_PROFILE);
-    let pure = up(oag_pure::frontend::BOOT_PROFILE);
-    assert!(text_rules(Some(&pulse), oag_pulse::TITLE).bearing_pens);
-    assert!(!text_rules(None, oag_pulse::TITLE).bearing_pens);
-    assert!(!text_rules(Some(&pure), oag_pure::TITLE).bearing_pens);
-}
-
-#[test]
 fn pulses_words_are_in_its_body_face_and_pures_in_the_plain_one() {
     let words = |title: &oag_title::Title, boot| {
         let list = up(boot).list(&StringTable::default(), SIZE, title);

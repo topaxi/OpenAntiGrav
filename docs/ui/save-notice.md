@@ -171,11 +171,16 @@ it.
 
 Both consoles paint the icon at each notice's own place (`NoticeLayout::icon`), and set Pulse's
 words in its body face as the desktop does (their plain text is the larger menu face, which
-overflows the box). While the notice is up they also step the title's own pen
-(`n3ds_drive::warning::text_rules`): without it a glyph sits between two pixels, and Pulse's
-apostrophe, one unit wide, smears into the T of DON'T. Seen in PPSSPP, where the mark shows.
-**Open on the 3DS** (Azahar): its 480 units are fitted to 400 pixels, one unit is less than a
-pixel, and the mark still merges into the T.
+overflows the box).
+
+**Pen rules.** Both consoles lay every menu page and the notice by the desktop's own text rules,
+`oag_ui_screens::shell::fonts::text_rules` (Pulse's bearing pen, Pure's snapped pen); the results
+pages take none, as in the desktop's window. Without the bearing pen Pulse's apostrophe, one unit
+wide, smears into the T of DON'T (seen in PPSSPP). The 3DS draws the 480x272 layout at 400x240,
+below one pixel a unit, where Pure's one-unit glyph sprite of the two-texel "I" covers no pixel
+centre: there the pens stay snapped and each glyph keeps its fractional size
+(`n3ds_drive::shell::rules_at`). Seen in Azahar. **Open on the 3DS**: one unit is less than a
+pixel, and Pulse's apostrophe still merges into the T.
 
 ### Where each disc puts it
 

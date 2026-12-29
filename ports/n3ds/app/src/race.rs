@@ -43,6 +43,7 @@ use oag_raceplay::front::{Offer, Pick};
 use oag_title::prompts::{MenuButtons, Prompt};
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
+use oag_ui::quads::HudStretch;
 use oag_ui::storage_warning;
 use oag_ui_screens::player::Player;
 use oag_ui_screens::tag_entry::Rows;
@@ -1732,7 +1733,7 @@ fn run(
                     shell,
                     list,
                     page_scale(warning.as_ref(), &options, offer.title()),
-                    n3ds_drive::warning::text_rules(warning.as_ref(), offer.title()),
+                    shell.rules,
                 );
             }
             frame = meter::Frame {
@@ -1830,6 +1831,8 @@ fn run(
         frame.fx = flamed as f32;
         let strings = &session.field.hud.strings;
         let mut listed = None;
+        // A results page takes no pen rule, as in the desktop's window.
+        let mut results_listed = false;
         if let (Some(up), Some(shell)) = (&warning, &disc) {
             listed = warning_page(Some(up), shell);
         } else if learning {
@@ -1849,6 +1852,7 @@ fn run(
             }
         } else if let (Some(shown), Some(shell)) = (&board, &mut disc) {
             listed = shown.list(shell);
+            results_listed = true;
         }
         let results = session.field.race.core.results();
         let tabled = listed.is_none()
@@ -1889,7 +1893,11 @@ fn run(
                 shell,
                 list,
                 page_scale(warning.as_ref(), &options, offer.title()),
-                n3ds_drive::warning::text_rules(warning.as_ref(), offer.title()),
+                if results_listed {
+                    HudStretch::default()
+                } else {
+                    shell.rules
+                },
             );
         }
         let racing = menu.is_none() && campaign.is_none() && racebox.is_none();
