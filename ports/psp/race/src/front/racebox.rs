@@ -39,6 +39,8 @@ pub(super) enum RaceBox {
 #[derive(Clone, Copy)]
 pub(super) enum Open {
     Track,
+    /// `Track Select` again, by Back off `Team Selection`.
+    TrackAgain,
     Team,
 }
 
@@ -95,7 +97,7 @@ impl Front {
         self.note = None;
         self.racebox = None;
         let opened = match open {
-            Open::Track => self.read_track(),
+            Open::Track | Open::TrackAgain => self.read_track(),
             Open::Team => self.read_race_team(),
         };
         match opened {
@@ -109,6 +111,12 @@ impl Front {
             }
             Err(error) => {
                 self.lines.push(error);
+                // A page Back cannot reopen leaves the player on the menu, as the desktop and
+                // the 3DS do; a page on the way in is skipped and the race starts.
+                if matches!(open, Open::TrackAgain) {
+                    self.keep();
+                    return None;
+                }
                 self.race_picked()
             }
         }
@@ -220,7 +228,7 @@ impl Front {
                     self.pick_team(chosen);
                 }
                 self.say_loading();
-                self.entering = Some(Open::Track);
+                self.entering = Some(Open::TrackAgain);
                 None
             }
             Asked::TeamPicked(chosen) => {
