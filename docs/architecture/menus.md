@@ -766,7 +766,7 @@ chooser.
 
 ## 3D BUTTON
 
-A row of the CONTROLS page binds one key, one pad button, or a combination of either that switches
+The last row of the CONTROLS page binds one key, one pad button, or a combination of either that switches
 `[stereo] mode` anywhere, in a race as in the menus. It is `none` by default. The other 3D
 settings stay what the 3D page says. The row is ours: HD's and Omega's own 3D pages have no such
 row, and the console builds leave it out.
