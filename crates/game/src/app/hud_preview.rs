@@ -67,9 +67,8 @@ pub(crate) struct HudPreview {
     age: u32,
     /// How far the menu has stepped aside, 0 to 1.
     alpha: f32,
-    /// Where the row was last drawn: its top, its height, and how far it was moved down and
-    /// across.
-    placed: Option<[f32; 4]>,
+    /// The rect the row was last drawn in, and how far from there the page holds it.
+    placed: Option<([f32; 4], [f32; 2])>,
 }
 
 impl HudPreview {
@@ -196,8 +195,8 @@ impl HudPreview {
     }
 
     /// Notes where the row was drawn, so a pointer on it reaches it.
-    pub(crate) fn place(&mut self, placed: [f32; 4]) {
-        self.placed = Some(placed);
+    pub(crate) fn place(&mut self, drawn: [f32; 4], to_page: [f32; 2]) {
+        self.placed = Some((drawn, to_page));
     }
 
     /// What the menu under the preview is given of `pointer`: a click on the row moved back
@@ -214,15 +213,15 @@ impl HudPreview {
         if !pointer.clicked {
             return None;
         }
-        let ([top, height, shift, across], Some((x, y))) = (self.placed?, pointer.at) else {
+        let (Some((drawn, [dx, dy])), Some((x, y))) = (self.placed, pointer.at) else {
             return None;
         };
-        if (y - shift - top) < 0.0 || (y - shift - top) > height {
+        if !oag_ui::pointer::contains(drawn, (x, y)) {
             self.dismiss();
             return None;
         }
         Some(Pointer {
-            at: Some((x - across, y - shift)),
+            at: Some((x + dx, y + dy)),
             ..pointer
         })
     }

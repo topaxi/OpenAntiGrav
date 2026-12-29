@@ -1359,10 +1359,12 @@ impl MenuStage {
             return Vec::new();
         };
         let measure = oag_ui_screens::shell::fonts::text_ink(&self.text_atlas, self.pens);
-        let [left, top, right, bottom] =
-            menu::pointer::regions(row, &self.skin, &self.frame, &measure)
+        // `[left, top, right, bottom]` of the row as `page` lays it out, the footer's reset
+        // mark left out: it is not part of the row.
+        let around = |page: &menu::Menu| {
+            menu::pointer::regions(page, &self.skin, &self.frame, &measure)
                 .iter()
-                // The footer's reset mark is not part of the row.
+                .filter(|region| region.row == row.selected())
                 .filter(|region| region.part != menu::pointer::Part::Reset)
                 .fold(
                     [f32::MAX, f32::MAX, f32::MIN, f32::MIN],
@@ -1375,8 +1377,11 @@ impl MenuStage {
                             bottom.max(y + height),
                         ]
                     },
-                );
-        if top > bottom {
+                )
+        };
+        let [left, top, right, bottom] = around(row);
+        let on_page = around(&self.menu);
+        if top > bottom || on_page[1] > on_page[3] {
             return Vec::new();
         }
         let height = bottom - top;
@@ -1409,7 +1414,11 @@ impl MenuStage {
             draw
         });
         let draws = std::iter::once(strip).chain(body).collect();
-        hud.place([top, height, shift, across]);
+        let (x, y) = (left + across, top + shift);
+        hud.place(
+            [x, y, right - left, height],
+            [on_page[0] - x, on_page[1] - y],
+        );
         draws
     }
 }
