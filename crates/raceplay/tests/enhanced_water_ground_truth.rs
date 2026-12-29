@@ -754,7 +754,10 @@ fn the_mirror_is_drawn_only_where_the_view_shows_water() {
         water.in_view(model, None, None, None, Some(&frustum), matrix)
     };
     assert!(fort_gale.behind_glass.mirror.is_some());
-    assert!(seen(view(Vec3::NEG_Y, Vec3::X)), "over the sea, looking down");
+    assert!(
+        seen(view(Vec3::NEG_Y, Vec3::X)),
+        "over the sea, looking down"
+    );
     assert!(!seen(view(Vec3::Y, Vec3::X)), "the same place, looking up");
 
     let talons = enhanced(r"Data\Environments\02_Track\track.vex").expect("the disc");
@@ -762,5 +765,12 @@ fn the_mirror_is_drawn_only_where_the_view_shows_water() {
     let dry = WaterBounds::of(&talons.track_model);
     let matrix = view(Vec3::NEG_Y, Vec3::X);
     let frustum = Frustum::from_view_projection(matrix);
-    assert!(!dry.in_view(&talons.track_model, None, None, None, Some(&frustum), matrix));
+    assert!(!dry.in_view(
+        &talons.track_model,
+        None,
+        None,
+        None,
+        Some(&frustum),
+        matrix
+    ));
 }

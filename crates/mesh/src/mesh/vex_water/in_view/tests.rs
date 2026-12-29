@@ -1,7 +1,7 @@
 use super::*;
-use oag_core::math::camera;
 use crate::mesh::vex_water::enhanced;
 use crate::mesh::{Bounds, GpuVertex, ModelTexture, Texels, slots};
+use oag_core::math::camera;
 use std::sync::Arc;
 
 /// A level sheet of water over `[0, 200]` on `x` and `z` at height 0.
@@ -107,9 +107,8 @@ fn water_in_a_section_the_view_hides_is_not_seen() {
     };
     let bounds = WaterBounds::of(&model);
     let set = |mask| VisibleSet::of_mask(mask);
-    let ask = |set: VisibleSet| {
-        bounds.in_view(&model, Some(&sections), Some(&set), None, None, matrix)
-    };
+    let ask =
+        |set: VisibleSet| bounds.in_view(&model, Some(&sections), Some(&set), None, None, matrix);
     assert!(ask(set(1 << 3)));
     assert!(!ask(set(1 << 2)));
 }
@@ -132,5 +131,8 @@ fn a_model_without_water_is_never_seen() {
     for v in &mut model.vertices {
         v.slots = slots::DEFAULT;
     }
-    assert!(!seen(&model, view(Vec3::new(100.0, 50.0, 300.0), Vec3::NEG_Z)));
+    assert!(!seen(
+        &model,
+        view(Vec3::new(100.0, 50.0, 300.0), Vec3::NEG_Z)
+    ));
 }
