@@ -653,6 +653,20 @@ pub struct Atlas {
     outlined: bool,
 }
 
+/// The dots of `ch` in the built-in set, a row a byte with the leftmost column at bit 4, for a
+/// screen drawn without an atlas. Lower case folds; a character the set lacks is blank.
+#[must_use]
+pub fn built_in_rows(ch: char) -> [u8; GLYPH_HEIGHT as usize] {
+    let wanted = ch.to_ascii_uppercase();
+    let art = GLYPHS.iter().find(|(letter, _)| *letter == wanted);
+    art.map_or([0; GLYPH_HEIGHT as usize], |(_, rows)| {
+        rows.map(|row| {
+            row.bytes()
+                .fold(0, |dots, dot| dots << 1 | u8::from(dot == b'#'))
+        })
+    })
+}
+
 /// The built-in set, built once: what the engine's own screens (photo mode, the viewer, the disc
 /// chooser) draw in, and so what their hints are laid out in.
 #[must_use]

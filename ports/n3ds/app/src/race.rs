@@ -51,13 +51,13 @@ use oag_ui_screens::tag_entry::Rows;
 mod blasts;
 #[allow(dead_code)] // the flight path is the circuit program's
 mod camera;
-#[allow(dead_code)] // the circuit program's halves
-mod eyes;
 mod campaign;
 mod cards;
 mod cockpit_static;
 mod countdown;
 mod craft;
+#[allow(dead_code)] // the circuit program's halves
+mod eyes;
 mod figures;
 mod finished;
 mod flame;
@@ -69,6 +69,7 @@ mod launcher;
 mod light;
 mod link;
 mod loaded;
+mod lower;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
 #[path = "camera_math.rs"]
@@ -94,6 +95,7 @@ mod weapons;
 mod world;
 
 use loaded::Loaded;
+use lower::Lower;
 use session::Session;
 use variant::{Plan, Variant};
 use world::Over;
@@ -818,7 +820,7 @@ fn run(
     });
     last = now();
     let mut frame = meter::Frame::default();
-    let mut shown = Vec::new();
+    let mut lower = Lower::new(ROMFS.given("lowertext"));
     // Pictures of the learning message given to the screen so far.
     let mut said = 0_u32;
     // A test file: every race started flies itself, to reach its result.
@@ -1520,7 +1522,7 @@ fn run(
             )?);
             touched = at;
             println!("\x1b[2J\x1b[H{sound}\n{}", menu_help(testing));
-            shown.clear();
+            lower.clear();
             // RETURN TO GRID: the screens again, on the cell that was flown.
             if let (Some(cell), Some(shell)) = (grid_cell.take(), &disc) {
                 let pick = menu.as_ref().map_or(&last_pick, Front::pick);
@@ -1609,7 +1611,9 @@ fn run(
                 }
                 link.save();
                 println!("\x1b[2J");
-                shown.clear();
+                if let Some(Loaded { session, .. }) = &race {
+                    lower.load(session, &offer);
+                }
                 (last, owed, passed) = (now(), 0.0, tick_seconds);
             }
             last_pick = pick;
@@ -1635,7 +1639,7 @@ fn run(
                 link.line(&line);
             }
             println!("\x1b[2J");
-            shown.clear();
+            lower.load(session, &offer);
             (last, owed, passed) = (now(), 0.0, tick_seconds);
         }
         if fresh && let Some(Loaded { session, world }) = &mut race {
@@ -1742,11 +1746,7 @@ fn run(
                 lay_notice(warning.as_ref(), false, &footer, &shell.strings);
             }
             if let (Some(list), Some(shell), Some(pages)) = (&listed, &disc, &mut menu_pages) {
-                pages.lay(
-                    shell,
-                    list,
-                    shell.rules,
-                );
+                pages.lay(shell, list, shell.rules);
             }
             frame = meter::Frame {
                 whole: frame.whole,
@@ -1869,11 +1869,8 @@ fn run(
             results_listed = true;
         }
         let results = session.field.race.core.results();
-        let tabled = listed.is_none()
-            && !learning
-            && menu.is_none()
-            && !flow.paused()
-            && results.is_some();
+        let tabled =
+            listed.is_none() && !learning && menu.is_none() && !flow.paused() && results.is_some();
         if let Some(said) = stand_in.line(tabled) {
             link.line(said);
         }
@@ -1927,11 +1924,11 @@ fn run(
         frame.cull = ms((now() - before) as f64) as f32;
         screen.begin_frame(true);
         let cup = match (&mut board, &disc) {
-            (Some(shown), Some(shell)) => shown.cup(
-                session.field.race.core.sim.world.tick,
-                shell,
-                &mut |line| link.line(line),
-            ),
+            (Some(shown), Some(shell)) => {
+                shown.cup(session.field.race.core.sim.world.tick, shell, &mut |line| {
+                    link.line(line)
+                })
+            }
             _ => None,
         };
         let over = Over {
@@ -1996,7 +1993,8 @@ fn run(
             }
             report::keep_ends(&mut report, &mut left_out);
         }
-        if frames % 12 == 3 && menu.is_none() {
+        let mapped = menu.is_none() && lower.map(session, &offer);
+        if frames % 12 == 3 && menu.is_none() && !mapped {
             let state = format!(
                 "slider {slider:.2} eyes {} v {VERSION}",
                 if slider > 0.0 { 2 } else { 1 }
@@ -2006,7 +2004,7 @@ fn run(
                 &line,
                 &state,
                 world.weigh(session, &seen),
-                &mut shown,
+                &mut lower.lines,
             );
             // SAFETY: the screens are open. The console's text is in cached memory.
             unsafe { ctru_sys::gfxFlushBuffers() };
@@ -2075,7 +2073,7 @@ fn run(
         }
         fly_itself(session);
         println!("\x1b[2J");
-        shown.clear();
+        lower.load(session, &offer);
         (last, owed) = (now(), 0.0);
     }
     let in_pass = pass.is_some();
