@@ -1,0 +1,323 @@
+//! Pure's `SINGLE PLAYER` chain driven by button presses over the disc: an event reached,
+//! raced to a finish and filed, its medal and what it opened still there once the records file
+//! is read again.
+
+use n3ds_drive::field::Field;
+use n3ds_drive::menu::{SUPPORT, cell_choice, flown};
+use n3ds_drive::pure_campaign::{Campaign, Look, Outcome};
+use n3ds_drive::records::Records;
+use n3ds_drive::team_select::{Opening, TeamSelect};
+use n3ds_drive::{Button, Input, disc_offer, shell};
+use oag_raceplay::campaign::pure_list;
+use oag_raceplay::front::{Offer, Pick};
+use oag_tables::pure_ai_stats::PureClass;
+use oag_tables::pure_campaign::{Event, free_play_event, is_free_play};
+use oag_tables::race_campaign::Difficulty;
+use oag_ui::menu::row_key;
+use oag_ui::roles::Roles;
+
+fn press(campaign: &mut Campaign, skin: &oag_ui::menu::Skin, button: Button) -> Outcome {
+    let mut input = Input::new();
+    input.inject_press(button);
+    campaign.update(&mut input, skin, Roles::default())
+}
+
+/// Takes row 0 of each screen (`downs` moves down first) until an event is named.
+fn walk(campaign: &mut Campaign, skin: &oag_ui::menu::Skin, downs: &[usize]) -> Event {
+    for &down in downs {
+        for _ in 0..down {
+            press(campaign, skin, Button::Down);
+        }
+        if let Outcome::Start(event) = press(campaign, skin, Button::Cross) {
+            return *event;
+        }
+    }
+    panic!("no event after {downs:?}");
+}
+
+fn finish_first(field: &mut Field) {
+    let laps = field.race.core.sim.world.laps_target().unwrap_or(0);
+    let standing = &mut field.race.core.sim.world.ships[0].standing;
+    standing.lap = laps + 1;
+    standing.finish_tick = Some(oag_race::COUNTDOWN_TICKS + 1);
+    standing.best_lap_ticks = Some(1);
+    field.race.core.sim.world.primary_race_mut().finished = true;
+}
+
+/// Red if a confirmed event stops being raced as itself, if the finish stops filing the event's
+/// row under the name the chain reads, or if the medal no longer opens what it gates once the
+/// records file is read again.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn a_tournament_medal_opens_the_next_league_after_the_records_are_read_again() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let offer = Offer::parse(&disc_offer::choices(source, None).expect("choices")).expect("offer");
+    let pick = Pick::kept(&offer, &Default::default(), &Default::default());
+    let skin = &front.skin;
+    let leagues = |records: &Records| {
+        let (mut campaign, _) = Campaign::open(
+            source,
+            title,
+            &front.layout,
+            &front.strings,
+            records.store().clone(),
+        )
+        .expect("the chain");
+        // Arcade, Vector: League Selection.
+        press(&mut campaign, skin, Button::Cross);
+        press(&mut campaign, skin, Button::Cross);
+        campaign
+            .rows()
+            .iter()
+            .map(|row| row.label.clone())
+            .collect::<Vec<_>>()
+    };
+    let mut records = Records::default();
+    assert_eq!(leagues(&records), ["ALPHA"]);
+
+    let (mut campaign, _) = Campaign::open(
+        source,
+        title,
+        &front.layout,
+        &front.strings,
+        records.store().clone(),
+    )
+    .expect("the chain");
+    // Tournament, Vector, the first tournament.
+    let event = walk(&mut campaign, skin, &[1, 0, 0]);
+    assert!(event.name.starts_with("tournament/"), "{}", event.name);
+    let (page, _) = TeamSelect::open(&Opening {
+        hull: "",
+        hulls_of: &|_| Vec::new(),
+        source,
+        title,
+        layout: &front.layout,
+        strings: &front.strings,
+        records: records.store(),
+        teams: &offer.teams,
+        mode: oag_race::Mode::Tournament,
+        selected: &pick.team,
+    })
+    .expect("Team Selection opens on a Pure disc");
+    assert!(page.selected().is_some());
+
+    let mut choice = cell_choice(&pick, &offer, &event.cell, Difficulty::Medium).expect("a race");
+    let mut text = None;
+    loop {
+        let mut field = Field::load(source, &choice).expect("loads");
+        field.tick(Default::default());
+        finish_first(&mut field);
+        field.tick(Default::default());
+        text = records.file(&mut field).or(text);
+        let Some(next) = field.next_leg() else { break };
+        choice = next;
+    }
+
+    let (store, _) = oag_records::parse(&text.expect("a file")).expect("the text reads");
+    let row = store
+        .campaign_medal(title.name, &event.name)
+        .expect("the event has its row");
+    assert_eq!(row.best_medal, Some(oag_records::Medal::Gold));
+    let mut again = Records::default();
+    again.edit(|held| *held = store);
+    let after = leagues(&again);
+    assert_eq!(after.len(), 2, "{after:?}");
+}
+
+/// Red if a Free Play finish leaves a campaign row, as the desktop's leaves none.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn free_play_files_no_medal() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let offer = Offer::parse(&disc_offer::choices(source, None).expect("choices")).expect("offer");
+    let pick = Pick::kept(&offer, &Default::default(), &Default::default());
+    let (mut campaign, _) = Campaign::open(
+        source,
+        title,
+        &front.layout,
+        &front.strings,
+        Default::default(),
+    )
+    .expect("the chain");
+    let event = walk(&mut campaign, &front.skin, &[4, 0, 0, 0]);
+    assert!(is_free_play(&event.name), "{}", event.name);
+    let choice = cell_choice(&pick, &offer, &event.cell, Difficulty::Medium).expect("a race");
+    let mut field = Field::load(source, &choice).expect("loads");
+    finish_first(&mut field);
+    let mut records = Records::default();
+    records.file(&mut field);
+    assert!(
+        records
+            .store()
+            .campaign_medal(title.name, &event.name)
+            .is_none()
+    );
+}
+
+/// Red if the row under the cursor stops bringing its art and its description, or the MENU row
+/// that opens the chain is taken off the menu.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn a_rested_row_shows_its_art_and_description() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    assert!(
+        front
+            .definition
+            .pages
+            .iter()
+            .flat_map(|p| &p.entries)
+            .any(|entry| row_key(&front.definition, entry).as_deref()
+                == Some("action:open_campaign")),
+        "the menu lists the campaign"
+    );
+    let (mut campaign, _) = Campaign::open(
+        source,
+        title,
+        &front.layout,
+        &front.strings,
+        Default::default(),
+    )
+    .expect("the chain");
+    let skin = &front.skin;
+    // Arcade, Vector, the first league's screen.
+    press(&mut campaign, skin, Button::Cross);
+    press(&mut campaign, skin, Button::Cross);
+    let before = campaign.sheet().1;
+    for _ in 0..90 {
+        campaign.update(&mut Input::new(), skin, Roles::default());
+    }
+    let report = campaign.take_report();
+    assert!(
+        !report.iter().any(|line| line.starts_with("art for")),
+        "{report:?}"
+    );
+    let (sheet, revision) = campaign.sheet();
+    assert_ne!(before, revision, "the league's art is read");
+    let pictures = std::cell::Cell::new(0);
+    let placed = |src: &str| {
+        let found = sheet.get(src);
+        pictures.set(pictures.get() + usize::from(found.is_some()));
+        found
+    };
+    let drawn = format!("{:?}", campaign.draw(&look(&front), &placed));
+    assert!(pictures.get() > 0, "no art drawn");
+    let line = &campaign.rows()[0].description;
+    let word = line.split_whitespace().next().expect("a description");
+    assert!(drawn.contains(word), "{word}: {drawn}");
+}
+
+fn look(front: &shell::Shell) -> Look<'_> {
+    Look {
+        skin: &front.skin,
+        frame: &front.frame,
+        legend: front.legend.as_ref(),
+        rows: front.atlases[0].as_ref().expect("the rows' face"),
+        small: front.atlases[1].as_ref(),
+        pens: front.pens,
+    }
+}
+
+/// Red if Team Selection's Back stops landing on the screen that picked the event.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn returning_to_the_picking_screen() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let (mut campaign, _) = Campaign::open(
+        source,
+        title,
+        &front.layout,
+        &front.strings,
+        Default::default(),
+    )
+    .expect("the chain");
+    let skin = &front.skin;
+    let event = walk(&mut campaign, skin, &[0, 0, 0, 0]);
+    let at = campaign.screen();
+    press(&mut campaign, skin, Button::Circle);
+    campaign.return_to(&event.name);
+    assert_eq!(campaign.screen(), at);
+    // Back one screen at a time to the menu.
+    let mut backs = 0;
+    while !matches!(press(&mut campaign, skin, Button::Circle), Outcome::Closed) {
+        backs += 1;
+        assert!(backs < 6);
+    }
+    assert_eq!(backs, 3);
+}
+
+/// Red if an event the chain can name has no race here, or races another circuit than the
+/// desktop's: its Classic circuits are in no CIRCUIT row.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn every_event_is_a_race_on_its_own_circuit() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let offer = Offer::parse(&disc_offer::choices(source, None).expect("choices")).expect("offer");
+    let pick = Pick::kept(&offer, &Default::default(), &Default::default());
+    let mut archives = oag_assets::Archives::open(source, title).expect("the disc");
+    let campaign = pure_list::load(&mut archives, title).expect("the campaign");
+    let mut events: Vec<Event> = PureClass::ALL
+        .into_iter()
+        .flat_map(|class| campaign.events(class))
+        .collect();
+    for track in campaign.definition.leagues.iter().flat_map(|l| &l.tracks) {
+        for class in PureClass::ALL {
+            events.push(free_play_event(track, class));
+        }
+    }
+    let mut refused = Vec::new();
+    for event in &events {
+        let choice = match cell_choice(&pick, &offer, &event.cell, Difficulty::Medium) {
+            Ok(choice) => choice,
+            Err(why) => {
+                refused.push(why);
+                continue;
+            }
+        };
+        let wanted = campaign.track_entry(&event.cell.track.clone().unwrap_or_default());
+        if let Some(wanted) = wanted {
+            assert_eq!(choice.track, wanted, "{}", event.name);
+            let pick = flown(&pick, &offer, &choice);
+            let circuits = offer.circuits.of(choice.mode);
+            let shown = circuits.iter().find(|c| c.id == pick.circuit);
+            assert_eq!(
+                shown.map(|c| &c.entry),
+                Some(&choice.track),
+                "{}",
+                event.name
+            );
+        }
+        // The desktop launches a Pure event on no rung: the cell must be raced as authored.
+        let raced = choice.cell.as_ref().expect("a cell");
+        assert_eq!(raced.cell, event.cell, "{}", event.name);
+    }
+    println!("{} events, {} refused", events.len(), refused.len());
+    assert_eq!(refused, Vec::<String>::new());
+}

@@ -26,6 +26,7 @@ pub mod painter;
 pub mod panel;
 pub mod pause;
 pub mod plans;
+pub mod pure_campaign;
 pub mod pure_results;
 pub mod records;
 pub mod replay;

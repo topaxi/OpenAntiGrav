@@ -94,9 +94,9 @@ fn the_3ds_takes_every_row_it_shows() {
     every_setting_row_does_something(&tree, &["licences.row"]);
 }
 
-/// `RACE CAMPAIGN` reads a grid-shaped campaign, so a title without one does not list the row.
+/// A list campaign (Pure's `SINGLE PLAYER`) opens off the same row a grid does.
 #[test]
-fn a_title_without_a_campaign_grid_lists_no_campaign_row() {
+fn a_list_campaign_is_listed_on_the_main_page() {
     for support in [
         n3ds_drive::menu::SUPPORT,
         include_str!("../../../psp/race/menu-support.txt"),
@@ -105,8 +105,7 @@ fn a_title_without_a_campaign_grid_lists_no_campaign_row() {
             .expect("the tree");
         let main = rows(&tree);
         assert!(
-            !main
-                .iter()
+            main.iter()
                 .any(|row| row.contains("CAMPAIGN") || row.contains("SINGLE PLAYER")),
             "{main:?}"
         );
