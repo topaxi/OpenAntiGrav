@@ -32,7 +32,7 @@
 //! a way a screenshot does not show, so the part that decides where a shadow
 //! goes is testable on a machine with no graphics driver.
 
-use oag_mesh::craft_shadow::{LIFT, Placement};
+use oag_mesh::craft_shadow::{LIFT, MAX_LAID_VERTICES, Placement};
 use oag_mesh::mesh::GpuVertex;
 
 /// The largest number of quads [`Pipeline`] holds: one per grid slot.
@@ -45,19 +45,8 @@ pub const MAX_QUADS: usize = 8;
 /// Six vertices per quad, two triangles, as [`quad`] builds them.
 pub const MAX_QUAD_VERTICES: usize = MAX_QUADS * 6;
 
-/// The longest ring on the Pulse disc, rounded up.
-///
-/// Measured: a hull's silhouette ring runs 3 to 39 vertices across all 129
-/// hulls and six directions (`shadow_occluder_records.rs`).
-const MAX_RING: usize = 40;
-
-/// At most two rings per craft - `Data.wad#597` `shadow_lodShape` is the one
-/// hull that gives two, and nothing on the disc gives three.
-const MAX_RINGS_PER_CRAFT: usize = 2;
-
-/// Room for every craft's projected hull: a ring fans into one triangle per
-/// edge.
-pub const MAX_HULL_VERTICES: usize = MAX_QUADS * MAX_RINGS_PER_CRAFT * MAX_RING * 3;
+/// Room for every craft's projected hull, laid on the road.
+pub const MAX_HULL_VERTICES: usize = MAX_QUADS * MAX_LAID_VERTICES;
 
 /// What [`Pipeline`]'s one vertex buffer holds: the quads, then the hulls.
 pub const MAX_VERTICES: usize = MAX_QUAD_VERTICES + MAX_HULL_VERTICES;
@@ -272,13 +261,15 @@ pub struct Pipeline {
 
 /// One upload's vertices and the runs they draw in, kept between frames.
 ///
-/// A frame's shadow is a few dozen vertices against room for [`MAX_VERTICES`] (192 KiB), so
-/// the list is reserved once and refilled, never allocated per view per frame.
+/// The list is reserved once at [`MAX_VERTICES`] and refilled, never allocated per view per
+/// frame.
 #[derive(Debug)]
 struct Batch {
     vertices: Vec<GpuVertex>,
     /// `(silhouette, first vertex, count)` per run.
     runs: Vec<Run>,
+    /// The overflow warning has been given.
+    overflow_said: bool,
 }
 
 impl Batch {
@@ -286,6 +277,7 @@ impl Batch {
         Self {
             vertices: Vec::with_capacity(MAX_VERTICES),
             runs: Vec::new(),
+            overflow_said: false,
         }
     }
 
@@ -295,7 +287,11 @@ impl Batch {
     /// tier's polygons, which all sample the solid texel (`solid`) and are therefore one
     /// draw however many craft cast one.
     fn refill(&mut self, solid: usize, placements: &[Placement], hulls: &[GpuVertex]) {
-        let Self { vertices, runs } = self;
+        let Self {
+            vertices,
+            runs,
+            overflow_said,
+        } = self;
         vertices.clear();
         runs.clear();
         for index in 0..solid {
@@ -318,6 +314,13 @@ impl Batch {
         // Truncated at a whole triangle: a partial one is a stray wedge across
         // the road, which is worse than a shadow that stops.
         let kept = hulls.len().min(room) / 3 * 3;
+        if kept < hulls.len() && !*overflow_said {
+            *overflow_said = true;
+            log::warn!(
+                "craft shadows: {} hull vertices and room for {room}: the last craft's are not drawn",
+                hulls.len()
+            );
+        }
         vertices.extend_from_slice(&hulls[..kept]);
         if kept > 0 {
             runs.push((solid, first, kept as u32));
