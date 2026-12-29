@@ -13,7 +13,7 @@ use alloc::vec::Vec;
 /// The same order as `oag_formats::swizzle::swizzle`, kept apart because that one fills a
 /// second buffer and this works where the texels already lie, which a race's loading has no
 /// room to do twice.
-pub fn into_blocks(texels: &mut [u128], row: usize) {
+pub fn into_blocks<Sixteen: Copy>(texels: &mut [Sixteen], row: usize) {
     let mut rows = Vec::new();
     for eight in texels.chunks_exact_mut(row * 8) {
         rows.clear();
@@ -22,6 +22,12 @@ pub fn into_blocks(texels: &mut [u128], row: usize) {
             eight[at % row * 8 + at / row] = *sixteen;
         }
     }
+}
+
+/// Whether [`into_blocks`] gives what the chip reads of `rows` rows of `row` sixteens. One block
+/// across has the same order both ways; past that the chip reads whole blocks alone.
+pub fn has_blocks(row: usize, rows: usize) -> bool {
+    row == 1 || row > 1 && rows.is_multiple_of(8)
 }
 
 #[cfg(test)]
@@ -36,5 +42,11 @@ mod tests {
         assert_eq!(texels[..9], [0, 10, 20, 30, 40, 50, 60, 70, 1]);
         assert_eq!(texels[16..18], [80, 90]);
         assert_eq!(texels[31], 151);
+    }
+
+    #[test]
+    fn a_level_without_whole_blocks_has_none() {
+        assert!(has_blocks(1, 4) && has_blocks(2, 8) && has_blocks(32, 64));
+        assert!(!has_blocks(2, 4) && !has_blocks(4, 12) && !has_blocks(0, 8));
     }
 }

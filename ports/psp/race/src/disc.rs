@@ -67,6 +67,27 @@ impl Texture {
     fn room(&self) -> usize {
         self.levels.len() + 4
     }
+
+    /// Puts the texels a file stores row by row into the chip's blocks, as the original does at
+    /// load (`docs/formats/psp-texture.md`). The chip takes one order for all of a texture's
+    /// levels, so one level that has no blocks keeps the whole texture as it is.
+    fn in_blocks(mut self) -> Self {
+        let height = |level: usize| usize::from((self.height >> level).max(1));
+        let sixteens = |row: u16| usize::from(row) * usize::from(self.bits) / 128;
+        let has_blocks = (self.levels.iter().enumerate())
+            .all(|(level, &(_, row))| crate::texels::has_blocks(sixteens(row), height(level)));
+        // `noswz` in `quick.txt` leaves the file's order, to compare.
+        if self.swizzled || !has_blocks || crate::has_word("noswz") {
+            return self;
+        }
+        for (level, &(at, row)) in self.levels.iter().enumerate() {
+            let row = sixteens(row);
+            let texels = &mut self.texels.0[at / 16..][..row * height(level)];
+            crate::texels::into_blocks(texels, row);
+        }
+        self.swizzled = true;
+        self
+    }
 }
 
 /// Where a craft's `LodGroup` sits in the model, and the authored distance past which its
@@ -495,6 +516,7 @@ impl Circuit {
                 texels: Aligned::new(stored.texels),
                 lod_code: oag_mesh::mesh::texlod_code::texlod_vertex_code(lod, stored.width),
             });
+            let texture = texture.map(Texture::in_blocks);
             if let (Some(slot), Some(texture)) = (self.textures.get_mut(i), texture) {
                 *slot = Some(texture);
                 painted += 1;
@@ -1400,7 +1422,7 @@ fn textures(data: &[u8], nodes: &[vex::Node]) -> Result<Vec<Option<Texture>>, ve
                 at += stride * usize::from(h);
             }
             let lod = lods.get(i).copied().flatten();
-            Some(Texture {
+            let texture = Texture {
                 width: t.width,
                 height: t.height,
                 bits: t.bits_per_pixel,
@@ -1410,7 +1432,8 @@ fn textures(data: &[u8], nodes: &[vex::Node]) -> Result<Vec<Option<Texture>>, ve
                 levels,
                 texels: Aligned::new(t.texels),
                 lod_code: oag_mesh::mesh::texlod_code::texlod_vertex_code(lod, u32::from(t.width)),
-            })
+            };
+            Some(texture.in_blocks())
         })
         .collect())
 }
