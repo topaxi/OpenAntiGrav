@@ -1602,9 +1602,11 @@ the edge its authored group hangs from. The edge is read once, at load, from the
 | The ring round the craft stays | HD and Omega's proximity arc with the assist indicator inside it, and 2048's radar, are drawn about the craft |
 | An element with no `<Values>` takes no part in a group's extent | 2048's message stack hangs under an invisible holder |
 
-A split screen's authored layout gives each widget the edge it has in the whole-screen layout,
-found by name: HD's half-height region would otherwise put the weapon icon in the middle and its
-ring at the top. A view wider than its region does not move.
+A split screen's authored layout gives each widget the top or bottom edge it has in the
+whole-screen layout, found by name: HD's half-height region would otherwise put the weapon icon in
+the middle and its ring at the top. Left and right are read from the split layout itself, which
+moves widgets sideways (HD's weapon box sits by the position panel). A view wider than its region
+does not move.
 
 The console targets (`psp`, `horizon`) never draw taller than the grid and build
 `anchor_absent.rs` in place of the reader.
@@ -1619,5 +1621,47 @@ tags, rear markers, score popups) do not move.
 Photo mode's HUD row and a replay draw the race HUD through the same overlay, so the rule
 holds there.
 
-Not covered: screens wider than the grid, where the same rule on `x` would be needed; menus and
-results pages, which lay out through their own grids.
+Not covered: menus and results pages, which lay out through their own grids. Screens wider than
+the grid keep the HUD on its grid until [HUD WIDTH](#hud-width-and-hud-height) is stepped.
+
+## HUD WIDTH and HUD HEIGHT
+
+Two rows on the `hud` settings page, under SCREEN SIZE, decided 2026-12-29. They move the race
+HUD's groups between the middle and the screen's edges; nothing changes size. Keys
+`[graphics] hud_width` and `hud_height`, percent of the screen the groups span, step 2, one value
+for every title, applied live (also from the pause menu). SCREEN SIZE works on top of both.
+
+| Row | Range | Untouched |
+| --- | --- | --- |
+| HUD WIDTH | 66 to 100 | The HUD stays on its grid: 100 up to 16:9, about 76 at 2560x1080, 74 at 3440x1440 |
+| HUD HEIGHT | 70 to 100 | The rule above: the groups reach the top and bottom edges |
+
+At 100 a group stands as far from the screen's edge as it does from the grid's edge on the
+grid's own shape. An untouched row is stored as absent and follows the window's shape; stepping
+back onto the value it shows untouched stores absent again. With both absent the picture is
+pixel-identical to the build without the rows (Pulse, HD and 2048 at 1024x768, 1920x1080 and
+3440x1440, plus an Eliminator each).
+
+The groups are the ones the section above reads, with the same thresholds across as down. A group
+reaching both sides of the screen stays where it is. The ring round the craft and everything
+projected from the world do not move.
+
+The lowest values are where the groups still clear each other, judged on rendered frames
+(chosen, not measured):
+
+- width below 66: Pulse's speed bar (PSP and PS2) runs into the lap times;
+- height below 70: an Eliminator's score list meets the speed bar (Pulse, 2048), and below about
+  58 2048's lap times meet its shield gauge.
+
+Two exceptions keep those values reachable:
+
+- A top group reaching past the middle of the screen (the group holding the Eliminator's
+  `PosTag0`-`7` column) keeps its place while that list is drawn, so only the other groups come
+  down. In a race with no list it comes down with them.
+- A split view squeezed along one axis takes only that share of the pull: half height (a
+  horizontal two-player split) turns 70 into 85, half width (a vertical one) turns 66 into 83.
+  Quadrants have the screen's shape and take the whole of it.
+
+The console targets offer neither row.
+
+2048 and Omega: **ported**, the same reader over their own layouts.
