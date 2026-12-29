@@ -75,7 +75,10 @@ All three are static reads. No opponent's Cannon was recorded on a running copy 
 | Tests | `oag_ai::weapon_ai::tests`, `oag_gameplay::hash` (`an_opponents_held_trigger_moves_the_hash_only_while_it_is_held`), `fire_law::tests`, `tests::original_weapon_use` (a passed fire fires off any seed's share, a failed one off none; the hold and its release; a release zeroes the clock only where the title says), per-title axis tests in `oag_pulse`, `oag_pure`, `oag_hd`, `oag_2048` and `oag_omega`; on the disc `omega_opponent_cannon_ground_truth::an_omega_opponents_cannon_waits_for_the_decision_and_every_opponent_fires` |
 
 **Not in a score Eliminator:** there this engine's opponents spend a Mine, a Bomb and a Cannon on terms of its own
-(`oag_raceplay::score_pace`), so the decision is not asked and the Cannon does not follow it.
+(`oag_raceplay::score_pace`), so the decision is not asked and the Cannon does not follow it. The Eliminators of
+HD/Fury, 2048 and Omega are all score Eliminators, so on all three the held-decision half holds in every race
+mode but Eliminator; the release half holds there too. Whether the originals' weapon AI behaves differently in
+their own Eliminator has not been read.
 
 **Chosen, not measured:** `TRIGGER_TICKS` (the forty-second or forty-third tick of the original's `f32`
 clock); other weapons do not hold the button (the original sets `+0x22` for every fire, and only the
