@@ -96,8 +96,17 @@ row holds Classic alone.
 One converted before the wrecks (about 0.35 MB) keeps a destroyed craft's hull.
 Test builds file the autopilot's races to `testrecords.toml` with a `testrecords`
 file in the RomFS.
-Open: Pure's chain of cells, trophies, the desktop's in-race medal
-message.
+Open: trophies, the desktop's in-race medal message.
+
+On a Pure disc the menu's SINGLE PLAYER opens the disc's list chain (`n3ds_drive::pure_campaign`:
+mode, class, league or tournament, circuit, team), filled off `records.toml` as the desktop's
+(`docs/formats/pure-campaign.md`). Only what the records open is listed. An event is raced at the
+medal rung `pure_campaign::RUNG`, files its medal, and its race ends on the menu. A tournament runs
+leg by leg with `Next Race`. `convert` walks every screen of the chain for its art, so a Pure
+folder converted before the chain has to be converted again (about 2.6 MB more). Not on the
+console: the desktop's `Show Unlocks` pages; `Team Selection` draws the team list alone, without
+the ship, stat bars and description. An event on a circuit the folder was not converted with
+is refused with a line in the log. The app half of this has not been built or run on a 3DS.
 
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
 circuit the records have not opened is listed with the line on what opens it and is not started,

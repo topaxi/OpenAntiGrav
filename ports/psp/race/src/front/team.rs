@@ -162,17 +162,16 @@ impl Front {
     }
 
     #[inline(never)]
-    fn read_team(
+    pub(super) fn read_team(
         &mut self,
         cell: &Cell,
         difficulty: Difficulty,
     ) -> Result<Box<TeamPages>, alloc::string::String> {
         let mode = cell_choice(&self.pick, &self.offer, cell, difficulty)?.mode;
-        let records = self
-            .campaign
-            .as_ref()
+        let card = self.campaign.as_ref().map(|pages| &pages.card);
+        let records = card
+            .or_else(|| self.chain.as_ref().map(|chain| &chain.card))
             .ok_or("no campaign is open")?
-            .card
             .records()
             .store()
             .clone();
@@ -188,7 +187,7 @@ impl Front {
             layout: &self.layout,
             strings: &self.strings,
             records: &records,
-            teams: &self.offer.teams,
+            teams: &self.shown.teams,
             mode,
             selected: &self.pick.team,
         })?;
