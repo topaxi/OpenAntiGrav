@@ -6,6 +6,7 @@
 //! evidence and the "chosen, not measured" note this inherits.
 
 use oag_race::Mode;
+#[cfg(feature = "view")]
 use oag_title::player_skin::PREFIX;
 
 /// The archive entry holding the skin `team` should fly, or nothing.
@@ -40,7 +41,11 @@ pub(super) fn resolve(
     // (`oag_title::ZoneCraft`), and no `PI_ModelSkin` names a file for it, so
     // offering one here would be painting a surface the disc does not specify.
     // The same carve-out `ship_entry_name` makes for the hull variant.
-    if oag_livery::entry::own_craft(title.race.ships(), mode).is_some() {
+    let craft = title
+        .race
+        .ships()
+        .own_craft(mode == Mode::Zone, mode == Mode::Detonator);
+    if craft.is_some() {
         report.push(format!(
             "--skin {asked}: ignored on a {label} race - the {label} hull is a different model \
              and no PI_ModelSkin names a file for it",
@@ -48,6 +53,14 @@ pub(super) fn resolve(
         ));
         return None;
     }
+    // A build with no view has no skin folder to read a player's own picture from.
+    #[cfg(not(feature = "view"))]
+    if oag_title::player_skin::is_player_skin(asked) {
+        let _ = circuit_hull;
+        report.push(format!("--skin {asked}: no player pictures in this build"));
+        return None;
+    }
+    #[cfg(feature = "view")]
     if let Some(name) = asked.strip_prefix(PREFIX) {
         return own(title, team, name, (mode, circuit_hull), report);
     }
@@ -64,6 +77,7 @@ pub(super) fn resolve(
 
 /// The entry of the player's own picture `name` for `team`, out of the skin folder. A file that
 /// is gone leaves the normal paint.
+#[cfg(feature = "view")]
 fn own(
     title: &'static oag_title::Title,
     team: &str,

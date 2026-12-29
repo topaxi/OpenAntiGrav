@@ -1058,16 +1058,19 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         (hull_variant, circuit_hull),
         |entry| craft_archives.read_name(entry).is_ok(),
     );
+    let paints = looks::paints(
+        craft_archives,
+        craft_title,
+        options,
+        &slot_teams,
+        (hull_variant, circuit_hull),
+        &forced,
+        said,
+    );
     let slot_hulls = hulls
         .into_iter()
-        .zip(&slot_teams)
-        .map(|(hull, team)| looks::SlotWorn {
-            hull,
-            skin: forced
-                .iter()
-                .find(|(id, _)| id == team)
-                .map(|(_, entry)| entry.clone()),
-        })
+        .zip(paints)
+        .map(|(hull, skin)| looks::SlotWorn { hull, skin })
         .collect();
     Ok(SimLoad {
         slot_hulls,

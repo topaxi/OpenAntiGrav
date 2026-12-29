@@ -40,7 +40,7 @@ pub(super) fn is_opponent(slot: usize, options: &crate::Options) -> bool {
 }
 
 #[cfg(feature = "view")]
-pub(super) use drawn::{Chosen, field};
+pub(super) use drawn::Chosen;
+pub(super) use drawn::field;
 
-#[cfg(feature = "view")]
 mod drawn;
