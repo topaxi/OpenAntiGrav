@@ -1343,6 +1343,11 @@ fn omega_reads_its_own_team_selection() {
     assert!(!creation.fury_style);
     let glyph = oag_ui_screens::picker::hd::track::DIRECTION_SRC;
     assert!(shell.sprites.get(glyph).is_some(), "{glyph}");
+    // Omega ships Fury emblems, as `.gnf`: none of its circuits takes the plain look's.
+    for track in &shell.tracks {
+        let plain = oag_ui_screens::picker::hd::track::plain_emblem_src(&track.location);
+        assert!(shell.sprites.get(&plain).is_none(), "{plain}");
+    }
     // The cell art is the faded hexagon, as the 1x file this build loads has it.
     let art = shell
         .sprites
