@@ -455,6 +455,54 @@ impl Circuit {
         Self::from_vex_seated(data, both, &[None, None])
     }
 
+    /// Puts the skin `skin` over this hull's `texture1`..`texture4` slots, as the desktop's
+    /// `oag_mesh::mesh::ship_skin::apply` does; `data` is the `.vex` the hull was read from.
+    /// Call before [`Circuit::record`]. A painted slot keeps level 0 alone, the only one a
+    /// skin file holds (`docs/ghidra/functions/psp-pulse-usa/ship-skin.md`, "Mip levels on
+    /// the PSP port"). Returns how many slots it repainted.
+    pub fn paint(&mut self, data: &[u8], skin: &[u8]) -> Result<usize, std::string::String> {
+        let text = |e: vex::Error| e.to_string();
+        let skin = oag_texture::ship_skin::parse(skin).map_err(|e| e.to_string())?;
+        let nodes = vex::nodes(data).map_err(text)?;
+        let lods = vex::texture_lods(data).map_err(text)?;
+        let mut painted = 0;
+        for (i, stored) in vex::stored_textures(data, &nodes)
+            .map_err(text)?
+            .iter()
+            .enumerate()
+        {
+            let Some(node) = stored.as_ref().map(|t| t.node) else {
+                continue;
+            };
+            let path = vex::texture_asset_path(&data[node.payload()]).or_else(|| node.name.clone());
+            let Some(block) = path
+                .as_deref()
+                .and_then(|path| path.rsplit(['/', '\\']).next())
+                .and_then(oag_mesh::mesh::ship_skin::slot_of)
+                .map(|slot| &skin.blocks[slot])
+            else {
+                continue;
+            };
+            let lod = lods.get(i).copied().flatten();
+            let texture = block.with_stored(|stored| Texture {
+                width: stored.width as u16,
+                height: stored.height as u16,
+                bits: stored.bits_per_pixel as u8,
+                swizzled: stored.swizzled,
+                palette: Aligned::new(stored.palette),
+                entries: stored.palette.len() / 4,
+                levels: vec![(0, stored.width as u16)],
+                texels: Aligned::new(stored.texels),
+                lod_code: oag_mesh::mesh::texlod_code::texlod_vertex_code(lod, stored.width),
+            });
+            if let (Some(slot), Some(texture)) = (self.textures.get_mut(i), texture) {
+                *slot = Some(texture);
+                painted += 1;
+            }
+        }
+        Ok(painted)
+    }
+
     /// [`Circuit::from_vex`] for a front-end hull, whose flaps hang in their hinges' own space:
     /// each is carried through `flaps`, the race hull's (`oag_mesh::mesh::Flap::sites`), where
     /// that is where it belongs.

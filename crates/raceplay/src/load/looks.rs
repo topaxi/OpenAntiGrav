@@ -42,12 +42,7 @@ pub(super) fn entry(
     (hull_variant, circuit_hull): (Option<&str>, Option<&'static str>),
 ) -> String {
     let variant = variant(title, slot, options, hull_variant);
-    let ships = title.race.ships_for(team);
-    ships.hull_entry_name(
-        team,
-        ships.own_craft(options.mode == Mode::Zone, options.mode == Mode::Detonator),
-        circuit_hull.or(variant),
-    )
+    hull_entry(title, options.mode, team, circuit_hull.or(variant))
 }
 
 /// The hull file every slot flies in place of its team's ordinary one, `None` for the
@@ -81,6 +76,97 @@ pub(super) fn hulls(
             (!super::opponent_paint::is_opponent(slot, options) || ships(&entry))
                 .then(|| variant.to_string())
         })
+        .collect()
+}
+
+/// What one grid slot flies.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SlotWorn {
+    /// The hull file in place of its team's ordinary one.
+    pub hull: Option<String>,
+    /// The archive entry of the paint the mode puts over it.
+    pub skin: Option<String>,
+}
+
+/// The `.vex` of `team`'s hull in a race of `mode`: the mode's own craft where the title has
+/// one (Zone), else the hull file named `hull` ([`SlotWorn::hull`]).
+#[must_use]
+pub fn hull_entry(title: &oag_title::Title, mode: Mode, team: &str, hull: Option<&str>) -> String {
+    let ships = title.race.ships_for(team);
+    let craft = ships.own_craft(mode == Mode::Zone, mode == Mode::Detonator);
+    ships.hull_entry_name(team, craft, hull)
+}
+
+/// The title's own definition and every mounted pack's manifest, as text. A definition that will
+/// not read is named in `report` under `what` and left out.
+pub(super) fn documents(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    what: &str,
+    report: &mut Vec<String>,
+) -> Vec<String> {
+    let definition = title.plugin_definition;
+    let mut documents = Vec::new();
+    match archives
+        .read_name(definition)
+        .map_err(|error| error.to_string())
+        .and_then(|blob| oag_tables::fexml::text(&blob).map_err(|error| error.to_string()))
+    {
+        Ok(xml) => documents.push(xml),
+        Err(error) => report.push(format!(
+            "{what}: {definition} is unreadable ({error}) - no skin"
+        )),
+    }
+    documents.extend(archives.manifests.iter().cloned());
+    documents
+}
+
+/// `(team id, archive entry)` of the skin an Eliminator race forces on every craft
+/// ([`oag_title::RaceDefaults::eliminator_skin`]), for each team that declares it. Empty outside
+/// Eliminator and for a title that forces none. A team that declares no such skin is absent, so
+/// it races the plain paint and the report says how many were found.
+pub(super) fn mode_skins(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    mode: Mode,
+    report: &mut Vec<String>,
+) -> Vec<(String, String)> {
+    let Some(name) = title
+        .race
+        .eliminator_skin
+        .filter(|_| mode == Mode::Eliminator)
+    else {
+        return Vec::new();
+    };
+    let documents = documents(archives, title, "Eliminator skin", report);
+    let out = forced_skins(&crate::catalogue::all_teams(&documents), name);
+    report.push(format!(
+        "Eliminator: every craft flies the plain hull in its {name} skin, as Ship_LoadModel's \
+         case 8 does with no unlock checked ({} team(s) declare it)",
+        out.len()
+    ));
+    out
+}
+
+/// [`mode_skins`] of each of `modes`, for a converter that packs every paint a folder's modes
+/// force.
+pub fn offered_skins(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    modes: &[Mode],
+    report: &mut Vec<String>,
+) -> Vec<(String, String)> {
+    modes
+        .iter()
+        .flat_map(|&mode| mode_skins(archives, title, mode, report))
+        .collect()
+}
+
+/// [`mode_skins`]'s half that needs no archive.
+fn forced_skins(teams: &[crate::catalogue::Team], name: &str) -> Vec<(String, String)> {
+    teams
+        .iter()
+        .filter_map(|team| Some((team.id.clone(), team.skin(name)?.location.clone())))
         .collect()
 }
 

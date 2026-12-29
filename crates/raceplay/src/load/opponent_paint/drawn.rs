@@ -55,7 +55,7 @@ pub(in crate::load) fn field(
     {
         return Vec::new();
     }
-    let documents = crate::load::skin::documents(archives, title, "opponent paint", report);
+    let documents = crate::load::looks::documents(archives, title, "opponent paint", report);
     let declared = crate::catalogue::all_teams(&documents);
     let picks = Picks {
         choice: options.opponent_paint,

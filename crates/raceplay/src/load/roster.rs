@@ -568,7 +568,7 @@ pub(super) fn looks(
         options.mode,
         report,
     );
-    let forced_skins = super::skin::forced(archives, craft_title, options.mode, report);
+    let forced_skins = super::looks::mode_skins(archives, craft_title, options.mode, report);
     Looks {
         skin,
         zone_liveries,
