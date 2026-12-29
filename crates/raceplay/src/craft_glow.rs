@@ -112,13 +112,19 @@ impl Race {
         self.core.sim.world.ships[slot].in_world() && self.exhaust_of(slot).plume_visible()
     }
 
+    /// The plume's own timer on `slot`, in seconds: what its texture track is sampled at.
+    #[must_use]
+    pub fn plume_clock(&self, slot: usize) -> f32 {
+        self.exhaust_of(slot).plume_timer()
+    }
+
     /// The plume's texture transform on `slot` now, sampled from `authored` at the plume's own
     /// timer in 60 Hz frames; the plain transform where the file authors none.
     #[must_use]
     pub fn plume_uv(&self, slot: usize, authored: Option<&TexTransform>) -> PlumeUv {
         match authored {
             Some(transform) => {
-                let t = self.exhaust_of(slot).plume_timer() * 60.0;
+                let t = self.plume_clock(slot) * 60.0;
                 PlumeUv {
                     scale: transform.scale.sample(t),
                     offset: transform.offset.sample(t),
