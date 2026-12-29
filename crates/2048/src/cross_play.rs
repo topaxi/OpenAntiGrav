@@ -57,6 +57,7 @@ pub const RULES: &Title = &Title {
         original_driver: oag_hd::race::DEFAULTS.original_driver,
         speed_classes: oag_hd::race::DEFAULTS.speed_classes,
         free_lap_turbo: oag_hd::race::DEFAULTS.free_lap_turbo,
+        pad_donor: None,
         zone_battle: Some(ZONE_BATTLE),
         // What HD hovers on in the Zone modes, a Zone Battle among them.
         zone_hover_rig: oag_hd::race::DEFAULTS.zone_hover_rig,

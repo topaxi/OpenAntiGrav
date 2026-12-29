@@ -385,6 +385,14 @@ screens have no title ticker or hex glow; the desktop's in-race medal message is
 Tournament cell runs leg by leg with Next Race; quitting or switching off between legs loses it,
 as on the desktop.
 
+On a Pure disc SINGLE PLAYER opens the disc's list chain (`n3ds_drive::pure_campaign`: mode,
+class, league or tournament, circuit, team), filled off `records.toml`, and only what the
+records open is listed. An event files its medal (judged at `pure_campaign::RUNG`) and its race
+ends on the menu; a tournament runs leg by leg with Next Race. Open, not decisions of the port:
+the desktop's `Show Unlocks` pages are not shown, and `Team Selection` draws the team list
+without the ship, stat bars and description. Opening the chain takes about 5 MB of heap with
+33 MB free in the menu.
+
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
 circuit the records have not opened is listed with the line on what opens it and is not started,
 a speed class or team is absent, and a pick that has become
@@ -468,6 +476,12 @@ a late one.
 
 `race/src/pace.rs` decides how many race steps a picture takes. After a change to it:
 `rustc --edition 2024 --test -A dead_code race/src/pace.rs -o target/pace && target/pace`.
+
+### Keeping the race display's list
+
+Tried and left out: keeping the display's list of draws from picture to picture while what it was
+laid out from stays. On a real PSP in the middle of a pack it gave 0.5 pictures a second (51.4 to
+51.9 on `07_Track`, 53.4 to 53.9 on `16_Track`), too little for a list that can show an old value.
 
 ### Alpha tests
 

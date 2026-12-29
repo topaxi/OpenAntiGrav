@@ -3,6 +3,7 @@
 //! (`crates/ui-screens/tests/shell_menu_ground_truth.rs`). The pages stay loaded through a race,
 //! for its pause screen.
 
+mod chain;
 mod craft;
 mod racebox;
 mod team;
@@ -178,6 +179,8 @@ pub struct Front {
     start_held: bool,
     screen: Screen,
     campaign: Option<Box<CampaignPages>>,
+    /// Pure's `SINGLE PLAYER` chain, while it is up.
+    chain: Option<Box<chain::ChainPages>>,
     /// The ship turning on `Team Selection`.
     craft: Option<Box<craft::CraftPages>>,
     cup: Option<Box<craft::Cup>>,
@@ -352,7 +355,13 @@ impl Front {
             pick,
             settings,
             note: None,
-            variants: Variants::read(source, title, std::boxed::Box::new(|_, _| true)).ok(),
+            variants: Variants::read(
+                source,
+                title,
+                std::boxed::Box::new(|_, _| true),
+                std::boxed::Box::new(|_, _| true),
+            )
+            .ok(),
             legend,
             naming,
             // A `quick.txt` run is unattended unless it asks for the notice.
@@ -364,6 +373,7 @@ impl Front {
             start_held: false,
             screen: Screen::default(),
             campaign: None,
+            chain: None,
             craft: None,
             cup: None,
             opening: false,
@@ -434,6 +444,31 @@ impl Front {
     /// What the campaign's loads found since it was last asked.
     pub fn take_lines(&mut self) -> Vec<String> {
         core::mem::take(&mut self.lines)
+    }
+
+    /// Opens the title's campaign screens, on the cell just raced where they are a grid's.
+    #[inline(never)]
+    fn open_screens(&mut self) {
+        let cell = self.resume_campaign.take();
+        if self.offer.title().campaign.list_entry.is_some() {
+            self.open_chain();
+            return;
+        }
+        self.open_campaign();
+        if let (Some(cell), Some(pages)) = (cell, &mut self.campaign) {
+            pages.campaign.land_on(&cell);
+        }
+    }
+
+    #[inline(never)]
+    fn update_screens(&mut self, input: &mut Input) -> Option<(Choice, Power)> {
+        if input.pressed_mask() != 0 {
+            self.note = None;
+        }
+        if self.chain.is_some() {
+            return self.update_chain(input);
+        }
+        self.update_campaign(input)
     }
 
     #[inline(never)]
@@ -562,7 +597,7 @@ impl Front {
 
     /// Whether the next [`Front::update`] stops to load, drawing nothing meanwhile.
     pub fn opening(&self) -> bool {
-        self.opening || self.choosing.is_some() || self.entering.is_some()
+        self.opening || self.choosing.is_some() || self.entering.is_some() || self.chain_waits()
     }
 
     /// A line drawn over the page until the next press.
@@ -622,11 +657,7 @@ impl Front {
             return None;
         }
         if core::mem::take(&mut self.opening) {
-            let cell = self.resume_campaign.take();
-            self.open_campaign();
-            if let (Some(cell), Some(pages)) = (cell, &mut self.campaign) {
-                pages.campaign.land_on(&cell);
-            }
+            self.open_screens();
             return None;
         }
         if let Some((cell, difficulty)) = self.choosing.take() {
@@ -638,11 +669,8 @@ impl Front {
         if self.racebox.is_some() {
             return self.update_racebox(input);
         }
-        if self.campaign.is_some() {
-            if input.pressed_mask() != 0 {
-                self.note = None;
-            }
-            return self.update_campaign(input);
+        if self.campaign.is_some() || self.chain.is_some() {
+            return self.update_screens(input);
         }
         let mut relanguage = false;
         for event in self.menu.update(input) {
@@ -719,8 +747,11 @@ impl Front {
     #[inline(never)]
     fn relanguage(&mut self) {
         let trail = self.menu.trail();
-        self.pick
-            .store(&mut self.settings.race, &mut self.settings.ai);
+        self.pick.store(
+            self.offer.title(),
+            &mut self.settings.race,
+            &mut self.settings.ai,
+        );
         match self.reword() {
             Ok(true) => {
                 self.menu.restore_trail(&trail);
@@ -887,8 +918,11 @@ impl Front {
     }
 
     fn keep(&mut self) {
-        self.pick
-            .store(&mut self.settings.race, &mut self.settings.ai);
+        self.pick.store(
+            self.offer.title(),
+            &mut self.settings.race,
+            &mut self.settings.ai,
+        );
         let power = self.settings.power();
         self.settings.set_power(power);
         self.settings.keep();
@@ -928,6 +962,10 @@ impl Front {
         }
         if self.racebox.is_some() {
             self.draw_racebox();
+            return;
+        }
+        if self.chain.is_some() {
+            self.draw_chain();
             return;
         }
         let records = self.record_rows();
@@ -1216,12 +1254,15 @@ impl Front {
         let sheet = match &self.racebox {
             Some(racebox::RaceBox::Track(track)) => &track.sheet,
             Some(racebox::RaceBox::Team(team)) => &team.sheet,
-            None => self.campaign.as_ref().map_or(&self.sheet, |campaign| {
-                campaign
-                    .team
-                    .as_ref()
-                    .map_or(&campaign.sheet, |team| &team.sheet)
-            }),
+            None => match &self.chain {
+                Some(chain) => chain.sheet(),
+                None => self.campaign.as_ref().map_or(&self.sheet, |campaign| {
+                    campaign
+                        .team
+                        .as_ref()
+                        .map_or(&campaign.sheet, |team| &team.sheet)
+                }),
+            },
         };
         pages::submit(
             &self.screen,

@@ -1,7 +1,7 @@
 //! A finished race's pages on a title that ends a race with Wipeout Pure's chain
 //! (`oag_title::EndRaceDialect::Pure`): the desktop's reader, model, flow and draw list, over
-//! the race the port flies. A console keeps no campaign, so its medal is judged for the page
-//! alone, and no mode of one starts a Tournament.
+//! the race the port flies. A campaign event's race shows its own cell's medal and, in a
+//! Tournament, the series' standings; any other race's medal is judged for the page alone.
 
 use crate::cup::{Cup, Cups};
 use crate::field::Field;
@@ -186,15 +186,23 @@ fn words(field: &Field, strings: &StringTable, teams: &[Team]) -> Model {
             stats.top_speed_kmh(),
         )
     });
+    let tournament = field.standings();
+    // A campaign event shows what its own cell awarded, which stands where it is nothing.
+    let rank = tournament.and_then(|standings| standings.final_rank(core.player_slot()));
+    let event = crate::records::cell_run(&field.filing.cell, field.title, rank).map(|run| {
+        core.cell_observation(&run)
+            .campaign_medal
+            .map(oag_raceplay::campaign::unlock::to_campaign_medal)
+    });
     let facts = Facts {
         board: core.results(),
         roster: core.slot_teams(),
         teams,
         laps: &laps,
         zone,
-        tournament: None,
+        tournament,
         medal: shown_medal(
-            None,
+            event,
             core,
             field.title,
             field.stats.as_ref(),

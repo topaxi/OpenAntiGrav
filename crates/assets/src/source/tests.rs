@@ -154,6 +154,7 @@ const TITLE: &Title = &Title {
         zone_fallback: None,
         zone_sky: None,
         detonator: None,
+        pad_donor: None,
         zone_battle: None,
         // Unread here too: nothing in this crate resolves a team's variant.
         team_variants: None,
@@ -268,6 +269,7 @@ const TITLE: &Title = &Title {
         circuit_unlocks: false,
         loyalty_unlocks: false,
         model_unlocks: None,
+        models_all_open: false,
         craft_unlocks: None,
         unlocks_origin: oag_title::Origin::Chosen,
         events_file_at_race_end: false,
@@ -439,6 +441,7 @@ pub(super) fn mounted(
         add_ons: Vec::new(),
         read_memo: None,
         read_ahead: None,
+        pinned: Vec::new(),
         overrides: None,
         mods: Vec::new(),
         fallback: None,

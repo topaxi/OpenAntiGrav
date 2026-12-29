@@ -551,6 +551,23 @@ impl SimRace {
     }
 }
 
+/// What each class of pad hands out in this race: the title's sets, or for a track file whose
+/// author marked a pad [`WeaponPadSets::AUTHORED`](oag_title::weapon_pad::WeaponPadSets::AUTHORED),
+/// whatever the title has of its own. A disc circuit's pad classes are read off its node names
+/// and filter only where the title does.
+pub(crate) fn pad_sets(
+    title: &oag_title::Title,
+    track_file: bool,
+    pads: &[oag_vex::pads::PadVolume],
+) -> Option<oag_title::weapon_pad::WeaponPadSets> {
+    let marked = |pad: &oag_vex::pads::PadVolume| pad.set.class != oag_vex::pads::PadClass::Other;
+    if track_file && pads.iter().any(marked) {
+        Some(oag_title::weapon_pad::WeaponPadSets::AUTHORED)
+    } else {
+        title.weapon_pad_sets.map(|sets| sets.value)
+    }
+}
+
 /// How many of `weapon` the field holds or runs: every craft holding one, plus a LeachBeam's live
 /// beams or a Quake's wave in flight. Counted from the grant, as the original's words are; a
 /// Cannon firing its clip is still held.

@@ -375,6 +375,8 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             rule.speed
         ));
     }
+    let weapon_pad_sets =
+        crate::pads::pad_sets(title, options.foreign_track.is_some(), &weapon_pads);
     let pads_armed = PadsArmed {
         weapon: weapon_pads
             .iter()
@@ -1021,7 +1023,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
                 .to_vec()
         }),
         pickup_roster: craft_title.pickup_roster.map(|roster| roster.value),
-        weapon_pad_sets: title.weapon_pad_sets.map(|sets| sets.value),
+        weapon_pad_sets,
         weapon_pad_refresh,
         class_gravity_scale,
         start_boost,
@@ -1056,16 +1058,19 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         (hull_variant, circuit_hull),
         |entry| craft_archives.read_name(entry).is_ok(),
     );
+    let paints = looks::paints(
+        craft_archives,
+        craft_title,
+        options,
+        &slot_teams,
+        (hull_variant, circuit_hull),
+        &forced,
+        said,
+    );
     let slot_hulls = hulls
         .into_iter()
-        .zip(&slot_teams)
-        .map(|(hull, team)| looks::SlotWorn {
-            hull,
-            skin: forced
-                .iter()
-                .find(|(id, _)| id == team)
-                .map(|(_, entry)| entry.clone()),
-        })
+        .zip(paints)
+        .map(|(hull, skin)| looks::SlotWorn { hull, skin })
         .collect();
     Ok(SimLoad {
         slot_hulls,

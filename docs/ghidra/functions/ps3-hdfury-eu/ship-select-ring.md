@@ -437,7 +437,7 @@ inside `FUN_0142c7f0`, a menu-list update, so they belong to another Omega build
 **Team Selection** copy in v107 was not located again.
 
 **The cells and the glyph: ported, one value differs** (v107, `/omega/eboot-ps4-omega-eu-v107.bin`; test
-`selection_screens_ground_truth::omega_reads_its_own_team_selection`). `FUN_0145a380`
+`selection_screens_ground_truth::omega::omega_reads_its_own_team_selection`). `FUN_0145a380`
 (`_Build`) loads `Hexagon_HD_Faded.2x.gtf`, `hexlock_HD.2x.gtf` and `Hexagon_HD_THICK_OUT.2x.gtf` on the
 same quad, 92 x 80 times the widget's `Scale`, which scales the 72, 83 and 42 pitches too. `FUN_0145af70`
 (`_SetCell`) has the same ramp and vertex order, but **writes `0xff808080` over the selected column's
@@ -451,7 +451,7 @@ Selection is drawn by 2048's own path here.
 
 **The picture and padlock wiring is inherited by Omega, not read there.** Omega draws through the
 same `hex` module, and its sheet carries the 1x `hexlock_HD` at 128 x 64
-(`selection_screens_ground_truth::omega_reads_its_own_team_selection`), so the 75 x 64 window holds.
+(`selection_screens_ground_truth::omega::omega_reads_its_own_team_selection`), so the 75 x 64 window holds.
 Its `_SetCell` was not re-read for the locked branch. The pair `omega/menu-ship-select` moved the
 wrong way, 19.30 to 19.45 (hex column box (200, 330, 660, 960) 47.57 to 48.61), while
 `omega/menu-track-select` went 18.54 to 18.47: the frame draws locks near (62, 62, 62) on every

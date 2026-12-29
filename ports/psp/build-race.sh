@@ -3,6 +3,9 @@
 # allocator in a patched `psp`. The copies stay under `target/`.
 set -e
 cd "$(dirname "$0")"
+# A `.cargo/config.toml` above the checkout may set these for every build under it, and the
+# program then takes more of a race's memory (`check-memory.py`).
+export CARGO_PROFILE_RELEASE_DEBUG=false CARGO_PROFILE_RELEASE_INCREMENTAL=false
 registry() {
     cargo +nightly-2026-10-08 metadata --format-version 1 |
         jq -r ".packages[] | select(.name == \"$1\" and .source != null) | .manifest_path" |

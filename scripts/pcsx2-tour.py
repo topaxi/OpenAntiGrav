@@ -12,9 +12,11 @@ each circuit it walks into a Time Trial (the menu cursors read back from RAM) an
 `MINT_HUD_S`, then takes each place from that state: the craft's rigid body is written on the circuit's line and held at
 rest, a state is saved and the GS screenshot taken `ZONE_PRESENTED_LAG` frames later, and `pcsx2-pulse-pair.py --tour-from`
 builds the pair. Resumable: a place whose pair exists is skipped and a state that exists is not minted again.
+Pairs are written under `<work>/staging` and a circuit moves into the tours only once every place of it is a pair.
 """
 
 import argparse
+import collections
 import importlib.util
 import json
 import math
@@ -23,11 +25,14 @@ import struct
 import subprocess
 import sys
 import time
+import types
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import compare_env as ce  # noqa: E402
+import oag_tmp  # noqa: E402
 import pcsx2_state
 import ps2_weather  # noqa: E402
 import tour_places  # noqa: E402
@@ -437,7 +442,7 @@ def regrab_without_weather(args, emu, order):
 
 
 def build(args, circuit, place, share, state, grabdir):
-    out = tour_places.pair_dir(args.tours, args.doc, circuit, place)
+    out = tour_places.pair_dir(args.staging, args.doc, circuit, place)
     if out.exists():
         shutil.rmtree(out)
     where = "start grid" if place == tour_places.GRID else "%d %% of the lap" % int(place.split("-")[1])
@@ -468,9 +473,11 @@ def build(args, circuit, place, share, state, grabdir):
 
 
 def rebuild(args, order):
-    """Build every pair that has a grab again, from the grab alone: no emulator."""
+    """Build every pair that has a grab again, from the grab alone: no emulator. A pair being replaced moves only
+    with the rest of its circuit's rebuilt and staged places."""
     for circuit in order:
         state = args.work / "states" / ("%s-%s.p2s" % (circuit["id"], circuit["ship"]))
+        replacing = []
         for place, share in tour_places.places(args.doc, circuit):
             if args.places and place not in args.places:
                 continue
@@ -480,16 +487,23 @@ def rebuild(args, order):
                 continue
             capture_record = json.loads(record.read_text())
             shown = share is not None and pickup_shown(grabdir / "theirs-gs.png")
+            staged = tour_places.done(tour_places.pair_dir(args.staging, args.doc, circuit, place))
             pair = tour_places.pair_dir(args.tours, args.doc, circuit, place)
-            if shown == capture_record["pickup_shown"] and tour_places.done(pair) and not args.weather:
+            if shown == capture_record["pickup_shown"] and (staged or tour_places.done(pair)) and not args.weather:
+                if staged:
+                    replacing.append(place)
                 continue
+            replacing.append(place)
+            before = record.read_text()
             capture_record["pickup_shown"] = shown
             record.write_text(json.dumps(capture_record, indent=2) + "\n")
             try:
                 build(args, circuit, place, share, state, grabdir)
                 log("%s %s: rebuilt, pickup %s" % (circuit["id"], place, capture_record["pickup_shown"]))
             except (Exception, SystemExit) as error:  # noqa: BLE001
+                record.write_text(before)
                 log("%s %s: rebuild failed: %s" % (circuit["id"], place, error))
+        tour_places.move(args.tours, args.staging, args.doc, circuit, replacing or None, log)
 
 
 def selftest():
@@ -503,7 +517,66 @@ def selftest():
     assert not chevrons(b"\xff" * (3 * 240 * 200)), "a white board fills the gaps too"
     writes = body_writes(0x100000, ((1, 0, 0), (0, 1, 0), (0, 0, 1)), (1.0, 2.0, 3.0))
     assert len(writes) == 30 and writes[9] == struct.pack("<BII", 6, 0x100000 + BODY_POSITION, f32(1.0))
+    tour_places.selftest_tour(TITLE, fake_tour)
+    selftest_rebuild()
     print("pcsx2-tour selftest: ok")
+
+
+def selftest_rebuild():
+    """`--rebuild` replaces a circuit's pairs together: a build that fails leaves every old one."""
+    import tempfile
+
+    doc = tour_places.load(TITLE)
+    circuit = doc["circuits"][0]
+    every = [i for i, _ in tour_places.places(doc, circuit)]
+    with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as tmp:
+        tours, work, failing = Path(tmp) / "tours", Path(tmp) / "work", {every[-1]}
+        for place in every:
+            tour_places.fake_pair(tour_places.pair_dir(tours, doc, circuit, place), "old")
+            grabdir = work / "grabs" / ("%s-%s" % (circuit["id"], place))
+            grabdir.mkdir(parents=True)
+            (grabdir / "tour-capture.json").write_text(json.dumps({"pickup_shown": True}))
+            (grabdir / "state-grab.p2s").write_bytes(b"")
+
+        def fake_build(args, circuit, place, share, state, grabdir):
+            if place in failing:
+                raise RuntimeError("stand-in: %s fails" % place)
+            tour_places.fake_pair(tour_places.pair_dir(args.staging, args.doc, circuit, place), "new")
+
+        def marks():
+            return [json.loads((tour_places.pair_dir(tours, doc, circuit, p) / "pair.json").read_text())["mark"]
+                    for p in every]
+
+        argv = ["", "--slot", "0", "--rebuild", "--tours", str(tours), "--work", str(work), "--circuit", circuit["id"]]
+        fakes = {"build": fake_build, "pickup_shown": lambda path: False, "log": lambda text: None}
+        with mock.patch.dict(globals(), fakes), mock.patch.object(sys, "argv", argv):
+            main()
+            assert marks() == ["old"] * len(every), "a rebuild with a place missing moved pairs: %s" % marks()
+            failing.clear()
+            main()
+        assert marks() == ["new"] * len(every), marks()
+
+
+def fake_tour(tours, work, circuit, extra, take):
+    """`main` over a stand-in PCSX2 and pair script, then `rebuild` over the grabs it left."""
+    def fake_run(cmd, **kwargs):
+        take(cmd[cmd.index("--out") + 1])
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    def fake_capture(args, emu, circuit, place, share, state, at, hopped, grabdir):
+        grabdir.mkdir(parents=True, exist_ok=True)
+
+    def fake_mint(args, emu, circuit, state, at):
+        state.write_text("")
+        Path(str(state) + ".json").write_text("{}")
+
+    argv = ["", "--slot", "0", "--track-select-state", "none", "--tours", str(tours), "--work", str(work),
+            "--circuit", circuit]
+    fakes = {"Emulator": lambda args: None, "mint": fake_mint, "capture": fake_capture, "log": lambda text: None,
+             "subprocess": types.SimpleNamespace(run=fake_run),
+             "poses": lambda args, c, shares: collections.defaultdict(lambda: (["0"] * 3,) * 3)}
+    with mock.patch.dict(globals(), fakes), mock.patch.object(sys, "argv", argv + extra):
+        main()
 
 
 def main():
@@ -534,6 +607,7 @@ def main():
     args.image = ce.MAIN / ce.platform(TITLE)["image"]
     args.work = args.work.resolve()
     args.work.mkdir(parents=True, exist_ok=True)
+    args.staging = args.work / "staging"
     by_id = {c["id"]: c for c in args.doc["circuits"]}
     order = [by_id[i] for i in args.circuit] if args.circuit else args.doc["circuits"]
     if args.rebuild:
@@ -546,10 +620,11 @@ def main():
         ap.error("--track-select-state is needed to capture")
     emu = Emulator(args)
     for circuit in order:
-        todo = tour_places.missing(args.tours, args.doc, circuit)
+        todo = tour_places.todo(args.tours, args.staging, args.doc, circuit, args.places)
         if args.places:
-            todo = [p for p in tour_places.places(args.doc, circuit) if p[0] in args.places]
+            tour_places.unstage(args.staging, args.doc, circuit, todo)
         if not todo:
+            tour_places.move(args.tours, args.staging, args.doc, circuit, args.places, log)
             continue
         shares = [s for _, s in todo if s is not None]
         wanted = sorted({0.0, *shares, *(h for s in shares for h in hop_shares(s))})
@@ -581,6 +656,7 @@ def main():
                 except (Exception, SystemExit) as error:  # noqa: BLE001
                     log("%s %s: attempt %d failed after %.0f s: %s" % (
                         circuit["id"], place, attempt + 1, time.monotonic() - started, error))
+        tour_places.move(args.tours, args.staging, args.doc, circuit, args.places, log)
 
 
 if __name__ == "__main__":

@@ -1412,3 +1412,41 @@ fn sweep_what_judging_a_five_minute_hosted_race_costs_the_lobby() {
         datagram.encode().len()
     );
 }
+
+/// `oag-server` started by hand races its own seed each time, and `--seed` fixes it: the seed
+/// is read off the start line the process prints.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_hand_started_server_draws_its_seed_unless_given_one() {
+    use std::io::BufRead;
+    use std::process::{Command, Stdio};
+
+    let Some(image) = oag_testdata::image(IMAGE) else {
+        return;
+    };
+    let server = server_copy("seed");
+    let seed_of = |extra: &[&str]| -> u64 {
+        let mut child = oag_testdata::exec::spawn(
+            Command::new(&*server)
+                .args(["--image", &image.display().to_string(), "--listen"])
+                .arg(std::net::SocketAddr::new(localhost(), 0).to_string())
+                .args(extra)
+                .stdout(Stdio::piped()),
+        )
+        .expect("the server starts");
+        let mut lines = std::io::BufReader::new(child.stdout.take().expect("piped")).lines();
+        let start = lines
+            .by_ref()
+            .map(|line| line.expect("a line"))
+            .find(|line| line.starts_with("racing "))
+            .expect("a start line");
+        child.kill().expect("the server stops");
+        child.wait().expect("the server is reaped");
+        let (_, seed) = start
+            .rsplit_once("seed ")
+            .expect("a seed on the start line");
+        seed.parse().expect("a number")
+    };
+    assert_ne!(seed_of(&[]), seed_of(&[]), "each run draws its own");
+    assert_eq!(seed_of(&["--seed", "7"]), 7);
+}

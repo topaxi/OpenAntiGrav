@@ -9,8 +9,14 @@ pub mod launch;
 #[cfg(any(feature = "front", feature = "hud", feature = "endrace-pages"))]
 pub mod lock_line;
 pub mod loyalty;
+#[cfg(feature = "ship-select")]
+pub mod pure_art;
+#[cfg(feature = "ship-select")]
+pub mod pure_chain;
 #[cfg(any(feature = "front", feature = "hud", feature = "endrace-pages"))]
 pub mod pure_list;
+#[cfg(any(feature = "front", feature = "hud", feature = "endrace-pages"))]
+pub mod pure_unlocks;
 #[cfg(feature = "endrace-pages")]
 pub mod screens;
 #[cfg(any(feature = "front", feature = "hud", feature = "endrace-pages"))]

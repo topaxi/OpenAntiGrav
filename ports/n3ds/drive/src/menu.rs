@@ -81,15 +81,17 @@ pub fn tree(
     strings: &StringTable,
     title: &'static oag_title::Title,
 ) -> Result<Definition, String> {
-    // `RACE CAMPAIGN` reads a grid-shaped campaign; a title without one does not list it.
-    let support = if title.campaign.definition_entry.is_none() {
-        parsed(&support.replace(
-            "serves action:open_campaign\n",
-            "lacks action:open_campaign no screens for this campaign yet\n",
-        ))?
-    } else {
-        parsed(support)?
-    };
+    // `RACE CAMPAIGN` opens a grid-shaped or a list campaign; a title with neither does not
+    // list it.
+    let support =
+        if title.campaign.definition_entry.is_none() && title.campaign.list_entry.is_none() {
+            parsed(&support.replace(
+                "serves action:open_campaign\n",
+                "lacks action:open_campaign no screens for this campaign yet\n",
+            ))?
+        } else {
+            parsed(support)?
+        };
     let target = For {
         title,
         platform: oag_assets::Platform::Psp,
@@ -98,6 +100,7 @@ pub fn tree(
     let mut definition =
         Definition::built_in_for(strings, Some(target)).map_err(|e| e.to_string())?;
     definition.adapt_to_host(title, &support);
+    definition.rename_campaign_row(title, strings);
     definition.drop_unavailable_hud_style(title);
     definition.drop_unavailable_chase_camera(title);
     definition.relabel_from_disc(strings);
@@ -215,6 +218,7 @@ pub fn choice(pick: &Pick, offer: &Offer) -> Choice {
         track: entry,
         team: pick.team.clone(),
         hull: pick.hull.clone(),
+        skin: Some(pick.worn.clone()).filter(|skin| !skin.is_empty()),
         class: mode
             .fixed_class()
             .map_or_else(|| pick.class.clone(), |class| class.as_str().to_uppercase()),
@@ -477,11 +481,11 @@ impl Front {
         &self.pick
     }
 
-    /// Puts `Team Selection`'s team on the RACE page's TEAM row and holds its hull for the run.
+    /// Puts `Team Selection`'s team on the RACE page's TEAM row and its livery on the pick.
     pub fn pick_team(&mut self, chosen: &Chosen) {
         let team = chosen.team.as_str();
-        if let Some(hull) = &chosen.hull {
-            self.pick.variant.clone_from(hull);
+        if let Some(livery) = &chosen.livery {
+            self.pick.choose_livery(self.title, livery);
         }
         self.menu.seed("race.team", &Value::Text(team.into()));
         self.pick.change(
@@ -517,6 +521,14 @@ impl Front {
         self.variants
             .as_ref()
             .map_or_else(Vec::new, |variants| variants.hulls(team, &self.records))
+    }
+
+    /// The paints `team`'s livery row offers in `mode`, as `Team Selection` shows them.
+    #[must_use]
+    pub fn skins(&self, team: &str, mode: oag_race::Mode) -> Vec<String> {
+        self.variants.as_ref().map_or_else(Vec::new, |variants| {
+            variants.skins(team, mode, &self.records)
+        })
     }
 
     /// The menu with the stored name and tag, asking for what a launch is missing where

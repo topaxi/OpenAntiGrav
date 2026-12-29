@@ -192,7 +192,7 @@ pub struct Server {
 }
 
 /// A seed from the system's random source.
-fn random_seed() -> u64 {
+pub fn random_seed() -> u64 {
     use ring::rand::SecureRandom;
     let mut bytes = [0u8; 8];
     ring::rand::SystemRandom::new()

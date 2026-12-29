@@ -6,6 +6,8 @@ use super::*;
 pub(crate) mod audio;
 #[cfg(feature = "view")]
 mod bloom_note;
+#[cfg(feature = "view")]
+pub(crate) mod borrowed_pads;
 #[cfg(feature = "camera")]
 pub(crate) mod cameras;
 #[cfg(feature = "view")]
@@ -69,7 +71,6 @@ pub use sim::{ModsDiffer, PadsArmed, SimLoad, load_sim};
 mod looks;
 pub use looks::{SlotWorn, hull_entry, mode_forces_skin, offered_skins};
 mod opponent_paint;
-#[cfg(feature = "view")]
 mod skin;
 #[cfg(feature = "view")]
 mod sky_map;
