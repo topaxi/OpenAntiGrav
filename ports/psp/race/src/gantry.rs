@@ -8,15 +8,15 @@ use alloc::vec::Vec;
 use core::cell::Cell;
 
 use glam::{Mat4, Vec4};
-use n3ds_drive::gantry::card_model;
+use n3ds_drive::gantry::{card_model, placeholders, texture_files};
 use oag_assets::Archives;
 use oag_mesh::gantry;
 use oag_raceplay::Race;
 use oag_raceplay::gantry::{
     BoardTracker, Clock, PULSE_LAP_WINDOWS, PanelCull, panel_cull, race_clock,
 };
-use oag_vex::vex;
 
+use crate::cards::Cards;
 use crate::scene::Weight;
 use crate::{disc, gu};
 
@@ -34,13 +34,14 @@ pub struct Gantry {
     pub paints: u32,
 }
 
-/// The circuit of `track` with its gantry, both out of the ISO at `source`. A circuit with
-/// no gantry, or one whose piece does not read, has none and says why.
+/// The circuit of `track` with its gantry and advert cards, all out of the ISO at `source`.
+/// A circuit with no gantry, or one whose piece does not read, has none and says why.
+#[inline(never)]
 pub fn circuit(
     source: &str,
     track: &str,
     mut say: impl FnMut(String),
-) -> Result<(disc::Circuit, Option<Gantry>), String> {
+) -> Result<(disc::Circuit, Option<Gantry>, Cards), String> {
     let mut disc_source = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .map_err(|e| alloc::format!("{e:#}"))?;
     let data = disc_source
@@ -62,9 +63,10 @@ pub fn circuit(
         ),
         None => "no visibility sets: everything drawn".into(),
     });
+    let mut bindings = Vec::new();
     let gantry = match load(&mut disc_source.archives, disc_source.title, track, &data) {
         Ok(Some((gantry, textures))) => {
-            circuit.set_card(textures, gantry.target);
+            bindings.push((textures, gantry.target));
             say("start gantry: the circuit's card".into());
             say(alloc::format!(
                 "start gantry: video memory {} B, card at {:#010x}",
@@ -82,7 +84,27 @@ pub fn circuit(
             None
         }
     };
-    Ok((circuit, gantry))
+    let (cards, adverts) = Cards::load(
+        &mut disc_source.archives,
+        disc_source.title,
+        (track, &data),
+        (gu::video_bytes() - gu::CARD_BYTES, bindings.len()),
+        &mut say,
+    );
+    bindings.extend(adverts);
+    circuit.set_cards(bindings);
+    Ok((circuit, gantry, cards))
+}
+
+/// A card model's camera, into the GE's clip space.
+pub fn camera(model: &[u8], spec: &oag_title::adverts::Adverts) -> Result<Mat4, String> {
+    let cameras = oag_vex::camera::cameras(model);
+    let [camera] = cameras.as_slice() else {
+        return Err(alloc::format!("{} cameras, expected one", cameras.len()));
+    };
+    oag_mesh::card::view_projection(camera, spec.near, spec.far)
+        .map(ge_depth)
+        .ok_or_else(|| "its camera is orthographic or has a multi-key curve".into())
 }
 
 /// The gantry and the circuit's textures its quads bind.
@@ -101,17 +123,11 @@ fn load(
     let Some(mount) = gantry::mount_from_vex(data) else {
         return Err("the circuit authors no surface to show the card on".into());
     };
-    let placeholders = slot_textures(data, 8)?;
-    if placeholders.is_empty() {
+    let quads = placeholders(&texture_files(data)?, &[8]);
+    if quads.is_empty() {
         return Err("no quad binds the slot 8 placeholder".into());
     }
-    let cameras = oag_vex::camera::cameras(&blob);
-    let [camera] = cameras.as_slice() else {
-        return Err(alloc::format!("{} cameras, expected one", cameras.len()));
-    };
-    let view_projection = oag_mesh::card::view_projection(camera, spec.near, spec.far)
-        .ok_or("its camera is orthographic or has a multi-key curve")?;
-    let view_projection = ge_depth(view_projection);
+    let view_projection = camera(&blob, spec)?;
     let mut art = disc::Circuit::from_vex(&blob, false)?;
     art.prelit_white();
     let fx350 = fx350_pieces(&blob, &art)?;
@@ -132,6 +148,7 @@ fn load(
         .checked_sub(gu::CARD_BYTES)
         .filter(|at| *at >= gu::TEXTURES_AT)
         .ok_or("no video memory for the target")?;
+    art.keep_vertices_alone();
     let gantry = Gantry {
         art,
         cull,
@@ -142,7 +159,7 @@ fn load(
         painted: Vec::new(),
         paints: 0,
     };
-    Ok(Some((gantry, placeholders)))
+    Ok(Some((gantry, quads)))
 }
 
 /// The engine's depth runs 0 to 1, the GE's -1 to 1.
@@ -153,30 +170,6 @@ pub fn ge_depth(projection: Mat4) -> Mat4 {
         Vec4::new(0.0, 0.0, 2.0, 0.0),
         Vec4::new(0.0, 0.0, -1.0, 1.0),
     ) * projection
-}
-
-/// Which of the `.vex`'s textures are billboard slot `number`'s placeholder, by ordinal.
-fn slot_textures(data: &[u8], number: u32) -> Result<Vec<usize>, String> {
-    Ok(texture_files(data)?
-        .iter()
-        .enumerate()
-        .filter(|(_, file)| file.as_deref().and_then(gantry::slot_number) == Some(number))
-        .map(|(at, _)| at)
-        .collect())
-}
-
-/// Each texture's file name, in the order materials name them.
-fn texture_files(data: &[u8]) -> Result<Vec<Option<String>>, String> {
-    let nodes = vex::nodes(data).map_err(|e| e.to_string())?;
-    let classes = vex::classes_of(data).map_err(|e| e.to_string())?;
-    Ok(nodes
-        .iter()
-        .filter(|node| Some(node.class_id) == classes.texture)
-        .map(|node| {
-            vex::texture_asset_path(&data[node.payload()])
-                .map(|path| path.rsplit(['/', '\\']).next().unwrap_or(&path).into())
-        })
-        .collect())
 }
 
 /// The pieces bound to slot 7's own art, which the card never shows.

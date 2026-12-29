@@ -521,7 +521,7 @@ impl Picture {
                     })
             })
             .collect();
-        let (disc, gantry) =
+        let (disc, gantry, cards) =
             crate::gantry::circuit(source, &circuit_of(choice, title), |line| report.say(line))?;
         let circuit_ms = crate::now().wrapping_sub(started) / 1000 - loaded_ms;
         let weapons = weapons::Models::disc(source, title, |line| report.say(line));
@@ -545,6 +545,7 @@ impl Picture {
             slots,
             disc,
             gantry,
+            cards,
             sky: None,
             weapons,
             shadow_shape: Default::default(),

@@ -328,6 +328,15 @@ of the craft and of the camera, then the frustum test on the section boxes, as t
 (`oag_raceplay`'s `visibility_sections`). A circuit without sets draws everything, and the
 result file says so. The word `nopvs` in `quick.txt` leaves them out, to compare.
 
+A race from the ISO shows the circuit's adverts as the desktop draws them
+(`docs/rendering/advert-cards.md`): each billboard slot's model is drawn through its own camera
+into a 128 x 128 target in video memory, one for slots that name the same model, on the
+scenery's clock (`race/src/cards.rs`). A card is painted only while a quad that shows it is in
+view, and only when something in it has moved since it was last painted. Its parts are depth
+tested against each other; the start gantry's card, whose parts lie flat, is not. Of an advert's
+file only the vertices are kept. A circuit that authors no advert slot (03) has the gantry alone.
+The result file names each advert and ends with `advert cards painted N times`.
+
 A failed allocation appends `oom.txt` with the size wanted and the memory left. The race from
 the ISO lets the first race's pictures go before it loads, since a console has no room for
 both, so after it SELECT races the ISO again and not the first race.
