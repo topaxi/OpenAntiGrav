@@ -178,6 +178,10 @@ pub struct Overlay {
     anchors: oag_hud::anchor::Anchors,
     /// How far, `[across, down]` in grid units, [`Self::layout`]'s widgets have moved.
     margin: [f32; 2],
+    /// Whether the race draws its list of craft ([`lists_craft`]), and what [`Self::margin`]
+    /// was laid out for.
+    listed: bool,
+    fitted_listed: bool,
     /// The player's HUD WIDTH and HUD HEIGHT.
     span: oag_hud::anchor::Span,
     /// The margins of the screen drawn last, `[across, down]` in grid units, for the warp.
@@ -268,6 +272,12 @@ impl std::fmt::Debug for Overlay {
             .field("textures", &self.sheet.len())
             .finish()
     }
+}
+
+/// Whether `readout`'s race draws a list of craft down the screen: an Eliminator's kill or
+/// score rows, or Zone Battle's.
+fn lists_craft(readout: &Readout) -> bool {
+    !readout.kill_tags.is_empty() || readout.kill_target > 0 || readout.zone_battle.is_some()
 }
 
 impl Overlay {
@@ -363,6 +373,8 @@ impl Overlay {
             authored: layout.clone(),
             anchors: assets.anchors.clone(),
             margin: [0.0; 2],
+            listed: false,
+            fitted_listed: false,
             span: oag_hud::anchor::Span::default(),
             screen: [0.0; 2],
             split_fit: None,
@@ -659,6 +671,7 @@ impl Overlay {
         countdown: Option<crate::hud_views::HudCount<'_>>,
         viewport: (f32, f32, f32, f32),
     ) -> Vec<oag_hud::boost_smear::GlowStamp> {
+        self.listed = lists_craft(readout);
         self.fit(viewport);
         self.retarget(device, queue, viewport);
         self.count_drawn = None;
@@ -787,6 +800,7 @@ impl Overlay {
     ) -> Vec<oag_hud::boost_smear::GlowStamp> {
         oag_gpu::perfprobe::mark("hud-readout");
         let count = readouts.len();
+        self.listed = readouts.first().is_some_and(lists_craft);
         self.fit_views(count, cut, viewport);
         self.retarget(device, queue, viewport);
         self.count_drawn = None;

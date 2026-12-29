@@ -92,16 +92,18 @@ pub struct Hang {
     pub edge: Edge,
     /// Left and right.
     pub side: Side,
-    /// A top group reaching past the middle of the screen (an Eliminator's score list): it goes
-    /// out to the edge, and does not come down into what hangs from the bottom.
+    /// A top group reaching past the middle of the screen where its list is drawn (an
+    /// Eliminator's score list): while the race draws it, the group goes out to the edge and
+    /// does not come down into what hangs from the bottom.
     pub column: bool,
 }
 
 impl Hang {
     /// How far a widget of these edges moves, `[across, down]`, for [`Span::margins`].
+    /// `listed` says the race draws its list of craft.
     #[must_use]
-    pub fn shift(self, margins: [f32; 2]) -> [f32; 2] {
-        let down = if self.column && margins[1] < 0.0 {
+    pub fn shift(self, margins: [f32; 2], listed: bool) -> [f32; 2] {
+        let down = if self.column && listed && margins[1] < 0.0 {
             0.0
         } else {
             self.edge.direction() * margins[1]
@@ -441,11 +443,17 @@ impl Anchors {
     /// from them where negative. Sizes, and the models a perspective camera draws, are as they
     /// were.
     #[must_use]
-    pub fn reflow(&self, layout: &Layout, area: [f32; 4], margins: [f32; 2]) -> Layout {
+    pub fn reflow(
+        &self,
+        layout: &Layout,
+        area: [f32; 4],
+        margins: [f32; 2],
+        listed: bool,
+    ) -> Layout {
         let mut out = layout.clone();
         let shift = |name: &str, rect: [f32; 4]| {
             let hang = self.hang(name, rect, area);
-            hang.shift(margins)
+            hang.shift(margins, listed)
         };
         for s in &mut out.sprites {
             let [x, y] = shift(&s.name, s.rect);

@@ -11,7 +11,7 @@ use super::{Overlay, ViewDraw};
 
 /// One view's layouts at its edges, and the screen they were moved for.
 pub(super) struct SplitFit {
-    key: (usize, Cut, (f32, f32, f32, f32), bool, Span),
+    key: (usize, Cut, (f32, f32, f32, f32), [bool; 2], Span),
     views: Vec<ViewFit>,
 }
 
@@ -39,15 +39,16 @@ impl Overlay {
     }
 
     fn fit_to(&mut self, margin: [f32; 2]) {
-        if margin == self.margin {
+        if margin == self.margin && self.listed == self.fitted_listed {
             return;
         }
         self.margin = margin;
+        self.fitted_listed = self.listed;
         self.layout = if margin == [0.0; 2] {
             self.authored.clone()
         } else {
             self.anchors
-                .reflow(&self.authored, whole(self.space.size), margin)
+                .reflow(&self.authored, whole(self.space.size), margin, self.listed)
         };
     }
 
@@ -62,7 +63,7 @@ impl Overlay {
         shift(
             self.anchors
                 .hang("", rect, whole(self.space.size))
-                .shift(self.margin),
+                .shift(self.margin, self.listed),
         )
     }
 
@@ -77,7 +78,8 @@ impl Overlay {
             self.split_columns.as_ref(),
             cut == Cut::Vertical,
         );
-        let key = (count, cut, viewport, columns.is_some(), self.span);
+        let listed = self.listed;
+        let key = (count, cut, viewport, [columns.is_some(), listed], self.span);
         if self.split_fit.as_ref().is_some_and(|fit| fit.key == key) {
             return;
         }
@@ -91,7 +93,8 @@ impl Overlay {
                     if self.span.hud_height.is_none() && !tall {
                         margin[1] = 0.0;
                     }
-                    (margin != [0.0; 2]).then(|| (anchors.reflow(layout, area, margin), margin))
+                    (margin != [0.0; 2])
+                        .then(|| (anchors.reflow(layout, area, margin, listed), margin))
                 };
                 ViewFit {
                     whole: moved(&self.authored, &self.anchors, whole(self.space.size)),
