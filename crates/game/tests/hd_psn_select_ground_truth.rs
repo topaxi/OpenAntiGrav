@@ -92,6 +92,14 @@ fn an_updated_install_opens_both_screens_with_everything_it_ships() {
     assert_eq!(shell.teams.len(), 12);
     assert_eq!(teams, expected);
 
+    // The package ships no Fury emblem: every circuit's plain one is on the sheet.
+    for track in &shell.tracks {
+        use oag_ui_screens::picker::hd::track::{emblem_src, plain_emblem_src};
+        assert!(shell.sprites.get(&emblem_src(&track.location)).is_none());
+        let plain = plain_emblem_src(&track.location);
+        assert!(shell.sprites.get(&plain).is_some(), "{plain}");
+    }
+
     let mut archives = oag_hd::open(&path.to_string_lossy()).expect("the install opens");
     let title = oag_hd::title_of(&archives);
     let gate = oag_raceplay::campaign::unlock::model_gate::ModelGate::read(title, &mut archives);
@@ -101,8 +109,7 @@ fn an_updated_install_opens_both_screens_with_everything_it_ships() {
         for model in &team.models {
             assert!(model.rating_tenths.is_some(), "{} {}", team.id, model.name);
             let number = model.livery_number.expect("a thumbnail number");
-            let thumb =
-                oag_ui_screens::picker::hd::hex::thumb_src(&model.model_location, number);
+            let thumb = oag_ui_screens::picker::hd::hex::thumb_src(&model.model_location, number);
             assert!(archives.locate(&thumb).is_some(), "{thumb}");
             assert!(
                 gate.offers(model, &team.id, &records, title),
