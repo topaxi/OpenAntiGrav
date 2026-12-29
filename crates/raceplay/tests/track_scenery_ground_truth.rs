@@ -1,4 +1,4 @@
-//! A made-up track with water, a big screen, trackside cameras, sparks in bursts and a visibility
+//! A made-up track with water, a big screen, a start board, trackside cameras, sparks in bursts and a visibility
 //! table, raced on a disc: each reaches the race, the report names what is drawn, and the
 //! simulation is the bare track's.
 //!
@@ -7,7 +7,7 @@
 //! `docs/formats/track-file.md`, "Trackside cameras and a screen" and the sections after it.
 
 use oag_gameplay::PlayerInputs;
-use oag_trackfile::art::broadcast::{Camera, Screen};
+use oag_trackfile::art::broadcast::{Camera, Screen, StartBoard};
 use oag_trackfile::art::effect::{Bursts, Effect, Glow};
 use oag_trackfile::art::visibility::Section;
 use oag_trackfile::art::{Art, ArtMaterial, ArtMesh, Blend, ShadowRole, TextureSource};
@@ -71,6 +71,12 @@ fn scenery(start: [f32; 3]) -> Art {
         [64.0, 0.0, 0.0],
         [0.0, 36.0, 0.0],
     );
+    let board = sheet(
+        "board",
+        by(0.0, 25.0, 60.0),
+        [40.0, 0.0, 0.0],
+        [0.0, 10.0, 0.0],
+    );
     let mut wall = sheet(
         "wall",
         by(-60.0, 0.0, 0.0),
@@ -86,7 +92,7 @@ fn scenery(start: [f32; 3]) -> Art {
         sees: sees.to_vec(),
     };
     Art {
-        meshes: vec![pool, screen, wall],
+        meshes: vec![pool, screen, wall, board],
         textures: vec![picture("board.png"), picture("pool.png")],
         cameras: vec![
             Camera {
@@ -100,6 +106,9 @@ fn scenery(start: [f32; 3]) -> Art {
         ],
         screen: Some(Screen {
             mesh: "screen".into(),
+        }),
+        start_board: Some(StartBoard {
+            mesh: "board".into(),
         }),
         effects: vec![Effect {
             name: SPARKS.into(),
@@ -181,6 +190,13 @@ fn a_tracks_water_screen_cameras_sparks_and_sections_reach_the_race_and_leave_it
         report.contains(&format!("art effect: {SPARKS}, played")),
         "{report}"
     );
+    let slots: Vec<u32> = loaded
+        .billboards
+        .adverts
+        .iter()
+        .map(|card| card.slot)
+        .collect();
+    assert_eq!(slots, [8], "the counting card alone: {report}");
     let sections = loaded.view.track_sections.as_ref();
     assert!(sections.is_some(), "the table is the race's: {report}");
 
@@ -189,4 +205,83 @@ fn a_tracks_water_screen_cameras_sparks_and_sections_reach_the_race_and_leave_it
     assert!(plain.view.scenery_fx.big_screen.is_none());
     assert!(plain.view.track_sections.is_none());
     assert_eq!(raced(loaded), raced(plain), "none of it is the race's");
+}
+
+/// The slot 8 cards of a race on a track file that has a start board and nothing else, and the
+/// loader's report. `None` without the image.
+fn board_alone(source: Option<std::path::PathBuf>, label: &str) -> Option<(usize, String)> {
+    let source = source?.display().to_string();
+    let dir = oag_testdata::scratch::dir(label);
+    let mut track = oval();
+    let mut art = scenery(track.start.position);
+    art.meshes.retain(|mesh| mesh.name == "board");
+    track.art = Some(Art {
+        meshes: art.meshes,
+        textures: art.textures,
+        start_board: art.start_board,
+        ..Art::default()
+    });
+    let path = dir.join("board.track.toml");
+    oag_trackfile::write(&track, &path).expect("writable");
+    for name in ["board.png", "pool.png"] {
+        let png = oag_texture::png::encode_rgba(4, 4, &[90, 90, 90, 255].repeat(16));
+        std::fs::write(dir.join(name), png).expect("written");
+    }
+    let loaded = load(&source, &path);
+    let cards = &loaded.billboards.adverts;
+    assert!(cards.iter().all(|card| card.slot == 8), "no other slot");
+    Some((cards.len(), loaded.report.join("\n")))
+}
+
+fn counts_down(source: Option<std::path::PathBuf>, label: &str) {
+    if let Some((cards, report)) = board_alone(source, label) {
+        assert_eq!(cards, 1, "{report}");
+    }
+}
+
+#[test]
+#[ignore = "needs a Pulse PS2 disc image"]
+fn a_start_board_counts_down_on_pulse_ps2() {
+    counts_down(
+        oag_testdata::image("data/images/pulse-ps2-eu.chd"),
+        "board-ps2",
+    );
+}
+
+#[test]
+#[ignore = "needs an HD/Fury disc image"]
+fn a_start_board_counts_down_on_hd() {
+    counts_down(
+        oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso"),
+        "board-hd",
+    );
+}
+
+#[test]
+#[ignore = "needs the 2048 packages"]
+fn a_start_board_counts_down_on_2048() {
+    counts_down(
+        oag_testdata::exact("data/extracted/vita/PCSF00007"),
+        "board-2048",
+    );
+}
+
+#[test]
+#[ignore = "needs the Omega packages"]
+fn a_start_board_counts_down_on_omega() {
+    counts_down(
+        oag_testdata::image("data/images/omega-ps4-eu.pkg"),
+        "board-omega",
+    );
+}
+
+/// Pure's gantry is a model with a place of its own in the world, not a card.
+#[test]
+#[ignore = "needs a Pure disc image"]
+fn a_start_board_draws_nothing_on_pure_and_the_report_says_so() {
+    let image = oag_testdata::image("data/images/pure-psp-eu.chd");
+    if let Some((cards, report)) = board_alone(image, "board-pure") {
+        assert_eq!(cards, 0, "{report}");
+        assert!(report.contains("counts down on no card"), "{report}");
+    }
 }

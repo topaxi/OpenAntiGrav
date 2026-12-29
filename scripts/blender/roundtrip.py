@@ -4,6 +4,7 @@
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- motion <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- reexport <in.track.toml> <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- pads <out-dir>
+    blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- scenery <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- line <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- channels <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- textures <out-dir>
@@ -22,7 +23,9 @@ The checker is
 written here, byte for byte: never disc pixels. `reexport` imports a track
 file with the add-on's importer and exports it again as `<stem>.reexport.track.toml`.
 `pads` is the loop with four weapon pads in sets, a `[pads.<mode>]` table and a plate on each pad, as
-`blender_pads.track.toml`, and asserts the export's warnings and refusals. `line` writes no fixture: it asserts the racing-line paths (computed by default, off by
+`blender_pads.track.toml`, and asserts the export's warnings and refusals. `scenery` is the loop
+with two trackside cameras, a screen, two effects, two sections and every mesh key beside them, as
+`blender_scenery.track.toml`, and asserts the export's refusals. `line` writes no fixture: it asserts the racing-line paths (computed by default, off by
 switch, the operator's editable curve, a nudged point, the import round trip).
 `channels` writes no committed fixture (its `channels.track.toml` has a gate over spline point 8, well
 clear of the grid, and the airship starting on the gate's channel, for a headless
@@ -401,6 +404,72 @@ def pad_checks(out_dir):
         else:
             raise AssertionError(f"{new} was read")
     print("pads: ok")
+
+
+def scenery_checks(out_dir):
+    """`blender_scenery.track.toml`, and what the export refuses about its parts."""
+    author_loop(out_dir)
+    ctx, scn = bpy.context, bpy.context.scene
+    checker = next(i for i in bpy.data.images if i.name.startswith("blender_checker"))
+    wall = quad_with(ctx, "screen", checker, 0.0)
+    wall["oag_screen"] = True
+    wall["oag_glow"] = 96
+    wall["oag_section"] = 0
+    pool = quad_with(ctx, "pool", checker, 100.0)
+    pool["oag_shine"] = checker
+    pool["oag_water"] = 24.5
+    pool["oag_scroll"] = (0.1, -0.25)
+    pool["oag_section"] = 1
+
+    board = quad_with(ctx, "start board", checker, 200.0)
+    board["oag_start_board"] = True
+
+    def empty(name, at):
+        obj = bpy.data.objects.new(name, None)
+        ctx.collection.objects.link(obj)
+        obj.location = at
+        return obj
+
+    for n, (eye, aim) in enumerate((((-300.0, -450.0, 30.0), (-300.0, -500.0, 0.0)), ((900.5, 0.0, 40.0), (900.0, 50.0, 0.0)))):
+        cam = bpy.data.objects.new(f"trackside {n}", bpy.data.cameras.new(f"trackside {n}"))
+        ctx.collection.objects.link(cam)
+        cam.location = eye
+        cam.constraints.new("TRACK_TO").target = empty(f"trackside {n} aim", aim)
+    sparks, steam = empty("sparks", (0.0, -500.0, 60.0)), empty("steam", (300.0, -520.0, 0.0))
+    sparks.rotation_euler = (math.pi, 0.0, 0.0)
+    sparks["oag_effect"] = "WO_SPARKS"
+    sparks["oag_bursts"] = '{"every": 5.0, "at": [[0.5, 0.2], [2.25, 0.1]]}'
+    sparks["oag_light"] = '{"colour": [0.5, 0.75, 1.0], "inner": 4.0, "outer": 40.0}'
+    steam["oag_effect"] = "WO_STEAM"
+    scn["oag_sections"] = (
+        '[{"id": 0, "min": [-950, -10, -550], "max": [0, 90, 550], "sees": [1]},'
+        ' {"id": 1, "min": [0, -10, -550], "max": [950, 90, 550], "sees": [0]}]'
+    )
+    path = os.path.join(out_dir, "blender_scenery.track.toml")
+    export(path)
+
+    def refused(owner, key, value, why):
+        kept = owner.get(key)
+        owner[key] = value
+        try:
+            scene.write_track(ctx, os.path.join(out_dir, "refused.track.toml"))
+        except Exception as e:
+            assert why in str(e), f"{key}: {e}"
+        else:
+            raise AssertionError(f"{key} = {value!r} was written")
+        if kept is None:
+            del owner[key]
+        else:
+            owner[key] = kept
+
+    refused(pool, "oag_screen", True, "a track has one")
+    refused(pool, "oag_start_board", True, "a track has one")
+    refused(board, "oag_screen", True, "a track has one")
+    refused(pool, "oag_section", 7, "is no section")
+    refused(steam, "oag_bursts", '{"every": 5.0, "at": [[1.0, 0.1]]}', "counted together")
+    refused(steam, "oag_bursts", '{"every": 4.0, "at": [[1.0, 0.1]]}', "share one `every`")
+    refused(steam, "oag_bursts", "often", "is not JSON")
+    refused(steam, "oag_light", '{"colour": [1, 1, 1]}', "lacks a part")
 
 
 def read_lines(path):
@@ -1155,6 +1224,8 @@ def main():
         build_loop(args[1], motion=True)
     elif args[:1] == ["pads"]:
         pad_checks(args[1])
+    elif args[:1] == ["scenery"]:
+        scenery_checks(args[1])
     elif args[:1] == ["line"]:
         line_checks(args[1])
     elif args[:1] == ["effect"]:
