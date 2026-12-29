@@ -343,7 +343,9 @@ fn rows_of(field: &Field) -> Vec<Row> {
     slots.sort_by_key(|&slot| places[slot]);
     slots
         .into_iter()
-        .map(|slot| {
+        // By rank: on the grid of a short field a place is the grid's own (7th and 8th of two).
+        .zip(1..)
+        .map(|(slot, place)| {
             let standing = &world.ships[slot].standing;
             let note = if wrecked(true, &core.sim, slot) {
                 "OUT".to_owned()
@@ -359,7 +361,7 @@ fn rows_of(field: &Field) -> Vec<Row> {
             };
             let team = field.teams.get(slot).map_or("", String::as_str);
             Row {
-                place: places[slot],
+                place,
                 team: team
                     .replace('_', " ")
                     .to_uppercase()
