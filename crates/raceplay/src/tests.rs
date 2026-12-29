@@ -24,6 +24,7 @@ mod between_ticks;
 pub(crate) mod bindless;
 mod blast_push;
 mod bloom_switch;
+pub(crate) mod cage_near;
 mod camera;
 #[cfg(feature = "view")]
 mod camera_pull_in;

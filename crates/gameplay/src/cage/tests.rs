@@ -140,6 +140,7 @@ fn caged(state: &mut oag_physics::ShipState, eliminator_route: bool) -> bool {
     };
     pass(
         Some(&cage),
+        None,
         state,
         &oag_physics::Handling::default(),
         &wall,
@@ -192,6 +193,8 @@ fn the_boxed_search_finds_what_a_walk_over_every_point_finds() {
             CagePath::new(points, Vec::new(), None)
         })
         .collect();
+    let track = CageTrack { paths };
+    let paths = &track.paths;
     let mut rng = oag_core::rng::Rng::new(7);
     let mut places: Vec<Vec3> = paths.iter().flat_map(|p| p.points.clone()).collect();
     places.extend((0..2000).map(|_| {
@@ -207,10 +210,28 @@ fn the_boxed_search_finds_what_a_walk_over_every_point_finds() {
                 }
             }
         }
+        let walked = walked.map(|(path, index, _)| (path, index));
         assert_eq!(
-            nearest(paths.iter().enumerate(), to),
-            walked.map(|(path, index, _)| (path, index)),
+            nearest(paths.iter().enumerate(), to, None),
+            walked,
             "{to:?}"
         );
+        // Bounded by the answer itself, by any other point and by one that names none.
+        let mut near = vec![
+            walked,
+            Some((0, 0)),
+            Some((1, 299)),
+            Some((0, 9999)),
+            Some((7, 0)),
+        ];
+        near.extend((0..8).map(|_| Some((rng.below(2) as usize, rng.below(300) as usize))));
+        for near in near {
+            let bound = track.bound(near, to);
+            assert_eq!(
+                nearest(track.paths.iter().enumerate(), to, bound),
+                walked,
+                "{to:?} from {near:?}"
+            );
+        }
     }
 }

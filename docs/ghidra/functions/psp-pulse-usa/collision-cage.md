@@ -332,7 +332,7 @@ caller's own AI-track cursor: each projectile carries a copy of its firing craft
 **Live, PPSSPP v1.20.4, 2026-11-11.** 1,187 `Collision_SweepSegment` calls made by the five
 flying weapons on Moa Therma White and Outpost 7 (`scripts/psp-projectile-sweeps.py` records the
 point handed over, the return code and both outputs): this engine's ported cage
-(`CageTrack::locate`, `Section::test`, the sibling rule) says "outside" on exactly the 17 calls
+(`CageTrack::locate`, `Section::outside`, the sibling rule) says "outside" on exactly the 17 calls
 that returned `4`, and its boundary point is the original's to 0.000 unit on all 17 (table and
 evidence: [rocket-visuals.md](rocket-visuals.md#2026-11-11-code-4-is-the-collision-cage-and-what-a-bank-does-to-every-flyer-weapon-bank-follow)).
 That is also a second, independent check of `Cage_BuildSection` and `Cage_TestPoint` (88 above):
