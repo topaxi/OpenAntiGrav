@@ -224,11 +224,17 @@ fn search(
     (firsts, sets.all())
 }
 
-fn by_use(steps: &[Step], count: usize) -> Vec<usize> {
-    let mut uses = vec![0_u32; count];
+/// How many lines ran in each function.
+fn uses(steps: &[Step], count: usize) -> Vec<u32> {
+    let mut uses = vec![0; count];
     for step in steps {
         uses[usize::from(step.0)] += 1;
     }
+    uses
+}
+
+fn by_use(steps: &[Step], count: usize) -> Vec<usize> {
+    let uses = uses(steps, count);
     let mut order: Vec<usize> = (0..count).collect();
     order.sort_by_key(|&f| Reverse(uses[f]));
     order
@@ -279,7 +285,9 @@ pub fn read_runs(file: &[u8]) -> Vec<Vec<Run>> {
     pictures
 }
 
-/// `places.txt` for the pictures whose runs are given, and what it does on them.
+/// `places.txt` for the pictures whose runs are given, and what it does on them: each function's
+/// first set, its share of the lines that ran in millionths, its length in lines and its name.
+/// `order.py` tells by the two in the middle how much of a later program the search still fits.
 pub fn places(pictures: &[Vec<Run>], functions: &[Function]) -> String {
     let runs = pictures.concat();
     let Steps { steps, hot } = Steps::new(&runs, functions);
@@ -297,9 +305,13 @@ pub fn places(pictures: &[Vec<Run>], functions: &[Function]) -> String {
         eprintln!("{what}: {}", each(all));
     });
     let mut out = String::new();
+    let uses = uses(&steps, hot.len());
     for function in by_use(&steps, hot.len()) {
-        let name = plain(&functions[hot[function]].name);
-        writeln!(out, "{} {name}", sets[function]).unwrap();
+        let at = hot[function];
+        let share = u64::from(uses[function]) * 1_000_000 / steps.len() as u64;
+        let lines = (functions[at + 1].start - functions[at].start).div_ceil(LINE);
+        let name = plain(&functions[at].name);
+        writeln!(out, "{} {share} {lines} {name}", sets[function]).unwrap();
     }
     out
 }

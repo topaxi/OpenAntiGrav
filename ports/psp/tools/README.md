@@ -15,8 +15,8 @@ cd model && cargo test --target-dir ../../target/tools
 
 ## Making `race/places.txt` again
 
-After a change that adds, renames or much enlarges functions a picture runs. The build says how
-many of the functions named there it found.
+After a change that adds, renames or much enlarges functions a picture runs. The build warns when it
+is due.
 
 ```sh
 ./build-race.sh --features test-words         # in ports/psp
@@ -32,9 +32,15 @@ the instruction cache is searched for each function that ran, for all of these t
 used first, then one at a time for as long as that helps. A race step and the picture it stands
 beside push each other's code out, so neither is placed alone.
 
-The build says how many of the functions stand in their set, and names those the program no longer
-has. A few missing ones cost little. Search again when many are, or a function often run is, and
-compare whole races, not the taken steps: `race/places.txt` is one list for every race.
+### When the places are stale
+
+`race/places.txt` also keeps, for each function, its share of the lines that ran in the search and
+its length then. The build adds up the shares of the functions that are gone or have another length
+now, prints the sum, and from 5 % on prints a warning with the most run of them: search again before
+such a build is timed. The 5 % are chosen: a change of the cage and of the textures' order (three
+functions gone, six of another length) came to 8 %. A function that is new is not counted, only the ones it took over from.
+
+Compare whole races, not the taken steps: `race/places.txt` is one list for every race.
 
 What the search of all seven gave in the model at 333 MHz: pictures a second over the race, then
 work a picture in ms without the first five seconds.

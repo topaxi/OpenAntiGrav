@@ -52,7 +52,6 @@ mkdir -p target/order
 PSP_ORDER=$(python3 -I order.py "$out/psp-race" race/places.txt target/order)
 export PSP_ORDER
 build "$@"
-python3 -I order.py --check "$out/psp-race" race/places.txt
 # cargo writes the patched paths into the lock file.
 git checkout -q -- Cargo.lock 2>/dev/null || true
 # PPSSPP gives a program its small memory unless the file asks for the large one.
@@ -60,5 +59,7 @@ tools=$(dirname "$(command -v cargo-psp)")
 python3 -I memsize.py "$out/psp-race.PARAM.SFO"
 python3 -I fix-prx.py "$out/psp-race.prx"
 "$tools/pack-pbp" "$out/psp-race.EBOOT.PBP" "$out/psp-race.PARAM.SFO" NULL NULL NULL NULL NULL "$out/psp-race.prx" NULL
+# Late, where a warning is still on the screen.
+python3 -I order.py --check "$out/psp-race" race/places.txt
 # The program may not grow past its row (`README.md`, "The memory ratchet").
 python3 -I check-memory.py --program "$out/psp-race.EBOOT.PBP"

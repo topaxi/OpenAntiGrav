@@ -231,7 +231,8 @@ The processor's instruction cache holds 16 KB, two lines to a set, and a picture
 code than that. `build-race.sh` therefore links twice: `order.py` reads the functions' sizes from
 the first link and gives the linker an order in which each function of `race/places.txt` starts in
 its set, with functions no picture runs as filling. The code itself is the same. The build prints
-how many stand in place; one that is renamed or gone is left out, and the rest still fit.
+how many stand in place and warns when much of what runs has changed since the search; one that is
+renamed or gone is left out, and the rest still fit.
 
 `places.txt` was searched for against the instruction lines of race steps and pictures of seven
 races, traced in a model of the processor: in the middle of the field, in the lead and with

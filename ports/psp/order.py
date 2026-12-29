@@ -2,11 +2,13 @@
 
 `order.py <elf> <places> <folder>` reads a linked program and writes the linker's order of
 functions into `folder`, printing the file's path; `order.py --check <elf> <places>` says how
-many of a program's functions stand where `places` wants them.
+many of a program's functions stand where `places` wants them, and warns once much of what ran
+in the search is no longer the code that was searched for.
 
 The cache has 128 sets of two lines of 64 bytes. A line of `places` is a set and a function:
 the set its first byte is to fall in, so that functions that run after one another do not push
-each other out. Between two of them the order has functions that no picture runs, chosen by
+each other out; between them its share of the lines that ran, in millionths, and its length in
+lines when it was searched for. Between two of them the order has functions that no picture runs, chosen by
 their sizes to fill the gap to the byte.
 """
 
@@ -19,6 +21,9 @@ import sys
 from collections import Counter, defaultdict
 
 LINE, CACHE = 64, 128 * 64
+# Of the lines that ran, in per cent, how much may have gone or changed its length before the
+# check warns (`tools/README.md`, "When the places are stale").
+STALE = 5
 # A crate's hash in a name changes with its version, and the number the linker gives a function
 # that several parts of the program hold changes with any code; the rest of the name stays.
 HASH = re.compile(r"Cs[0-9A-Za-z]*_")
@@ -46,6 +51,14 @@ def functions(path):
     return [(start, *found[start]) for start in sorted(found)]
 
 
+def rows(places):
+    """The set, share, length and name of each line."""
+    for line in pathlib.Path(places).read_text().splitlines():
+        if line and not line.startswith("#"):
+            at, share, lines, name = line.split()
+            yield int(at), int(share), int(lines), name
+
+
 def wanted(places, names):
     """The set of each named function that is in the program, by its full name, and the names
     the program does not hold. Nothing says which copy of a function runs, so all of them stand
@@ -53,10 +66,8 @@ def wanted(places, names):
     copies, sets = defaultdict(list), defaultdict(list)
     for name in names:
         copies[plain(name)].append(name)
-    for line in pathlib.Path(places).read_text().splitlines():
-        if line and not line.startswith("#"):
-            at, name = line.split()
-            sets[name].append(int(at))
+    for at, _, _, name in rows(places):
+        sets[name].append(at)
     out = {
         copy: at[i % len(at)] for name, at in sets.items() for i, copy in enumerate(copies[name])
     }
@@ -112,18 +123,37 @@ def order(elf, places):
     return out
 
 
+def check(elf, places):
+    known = functions(elf)
+    starts = {name: start for start, _, name in known}
+    targets, missing = wanted(places, starts)
+    good = sum(starts[n] % CACHE == at * LINE for n, at in targets.items())
+    print(f"{good} of {len(targets) + len(missing)} hot functions in place, {len(missing)} not found")
+    lengths = defaultdict(set)
+    for _, size, name in known:
+        lengths[plain(name)].add(-(-size // LINE))
+    stale = []
+    for _, share, lines, name in rows(places):
+        if lines not in lengths[name]:
+            now = "/".join(map(str, sorted(lengths[name])))
+            stale.append((share / 10_000, name, f"{lines} lines, now {now}" if now else "gone"))
+    stale.sort(reverse=True)
+    share = sum(s for s, _, _ in stale)
+    if share < STALE:
+        print(f"places.txt: {share:.1f} % of the code that runs has changed since the search")
+        return
+    print("#" * 78)
+    print(f"# WARNING: {share:.1f} % of the code that runs has changed since places.txt was searched")
+    print("# for. This build is slower than it need be: do not time it, search again first")
+    print('# (tools/README.md, "Making `race/places.txt` again"). The most run of them:')
+    for part, name, what in stale[:8]:
+        print(f"#   {part:4.1f} %  {what}: {name}")
+    print("#" * 78)
+
+
 def main():
     if sys.argv[1] == "--check":
-        elf, places = sys.argv[2:]
-        starts = {name: start for start, _, name in functions(elf)}
-        targets, missing = wanted(places, starts)
-        good = sum(starts[n] % CACHE == at * LINE for n, at in targets.items())
-        count = len(targets) + len(missing)
-        print(f"{good} of {count} hot functions in place, {len(missing)} not found")
-        for name in missing:
-            print(f"  not found: {name}")
-        if missing:
-            print("  search places.txt again (tools/README.md) once these are many or often run")
+        check(*sys.argv[2:])
         return
     elf, places, folder = sys.argv[1:]
     text = "\n".join(order(elf, places)) + "\n"
