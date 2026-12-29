@@ -11,7 +11,6 @@ use oag_console_pack as pack;
 use oag_hud::sprite::Sheet;
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
-use oag_ui::menu::Menu;
 use oag_ui::quads::{Faces, HudStretch};
 use oag_ui_screens::player::Player;
 
