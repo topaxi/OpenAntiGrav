@@ -303,6 +303,13 @@ impl TeamSelect {
         self.cards.clear();
     }
 
+    /// Counts the team under the cursor as shown with nothing, for a port whose disc did not
+    /// open: it asks again when the cursor moves, not on every picture.
+    pub fn give_up(&mut self) {
+        self.drop_cards();
+        self.shown = Some((self.picker.index(), None));
+    }
+
     /// Reads the selected team's screen and its stills, and returns the loader's lines. A
     /// screen with a turning ship reads nothing further and is not asked again.
     pub fn load(

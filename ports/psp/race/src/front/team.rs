@@ -88,7 +88,10 @@ impl TeamPages {
         page.drop_cards();
         let mut archives = match archives() {
             Ok(archives) => archives,
-            Err(error) => return Some(alloc::vec![error]),
+            Err(error) => {
+                page.give_up();
+                return Some(alloc::vec![error]);
+            }
         };
         let started = crate::now();
         let free = crate::free().1;
