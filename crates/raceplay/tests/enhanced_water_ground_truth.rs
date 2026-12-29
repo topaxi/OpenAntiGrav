@@ -11,7 +11,10 @@
 //!
 //! **`#[ignore]`d and never run in CI**: it needs `pulse-psp-eu.chd` and `pure-psp-eu.chd`.
 
+use oag_core::math::frustum::Frustum;
+use oag_core::math::{Vec3, camera};
 use oag_display::display::Water;
+use oag_mesh::mesh::vex_water::in_view::WaterBounds;
 use oag_mesh::mesh::{BlendedView, Model, draw_key, slots};
 use oag_mesh::mesh::{vex_sea, vex_water};
 use oag_mesh_render::mesh_render::encode::Program;
@@ -720,4 +723,54 @@ fn the_waves_of_every_listed_surface_flow_as_its_authored_offset_does() {
             assert_eq!(forward.map(|v| v.4), Some(*flow), "{dir} {texture}");
         }
     }
+}
+
+/// A mirror is planned only for a view that shows water (`docs/rendering/water.md`, "The
+/// mirror is drawn only where water shows"): an eye over Fort Gale's sea looking down sees it,
+/// the same eye looking straight up does not, and Talon's Junction, with no water, has neither
+/// a mirror nor any water to see.
+#[test]
+#[ignore = "needs pulse-psp-eu.chd"]
+fn the_mirror_is_drawn_only_where_the_view_shows_water() {
+    let enhanced = |track| load("pulse-psp-eu.chd", "Venom", track, Water::Enhanced);
+    let Some(fort_gale) = enhanced(r"Data\Environments\14_Track\track.vex") else {
+        return;
+    };
+    let model = &fort_gale.track_model;
+    let water = WaterBounds::of(model);
+    let entry = |v: &oag_mesh::mesh::GpuVertex| v.slots >> slots::MATERIAL_SHIFT;
+    let sheet = model
+        .vertices
+        .iter()
+        .find(|v| entry(v) != 0 && v.tangent != 0)
+        .expect("a water vertex");
+    let eye = Vec3::from_array(sheet.position) + Vec3::Y * 2000.0;
+    let view = |forward, up| {
+        let projection = camera::perspective(core::f32::consts::FRAC_PI_2, 1.0, 1.0, 5000.0);
+        projection * camera::look_at(eye, eye + forward, up)
+    };
+    let seen = |matrix| {
+        let frustum = Frustum::from_view_projection(matrix);
+        water.in_view(model, None, None, None, Some(&frustum), matrix)
+    };
+    assert!(fort_gale.behind_glass.mirror.is_some());
+    assert!(
+        seen(view(Vec3::NEG_Y, Vec3::X)),
+        "over the sea, looking down"
+    );
+    assert!(!seen(view(Vec3::Y, Vec3::X)), "the same place, looking up");
+
+    let talons = enhanced(r"Data\Environments\02_Track\track.vex").expect("the disc");
+    assert!(talons.behind_glass.mirror.is_none(), "no water, no mirror");
+    let dry = WaterBounds::of(&talons.track_model);
+    let matrix = view(Vec3::NEG_Y, Vec3::X);
+    let frustum = Frustum::from_view_projection(matrix);
+    assert!(!dry.in_view(
+        &talons.track_model,
+        None,
+        None,
+        None,
+        Some(&frustum),
+        matrix
+    ));
 }

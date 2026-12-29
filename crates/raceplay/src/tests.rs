@@ -230,6 +230,7 @@ mod view_squeeze;
 mod viewer;
 mod viewpoint;
 mod wall_laws;
+mod water_mirror;
 mod way_back;
 mod weapon_shields;
 mod weapons;

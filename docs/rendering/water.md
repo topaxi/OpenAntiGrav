@@ -1901,8 +1901,9 @@ original`, `enhanced` against `original` water. The circuit is Moa Therma (Pulse
 | Pure, `enhanced` | 0.55 to 0.57 ms | 0.16 ms | 0.46 to 0.47 ms | |
 
 About +0.17 ms a frame on Pulse and +0.07 ms on Pure, most of it CPU: the pass records the
-circuit a second time, and runs whenever the eye is above the water, whether the water is in view
-or not. The difference includes the `enhanced` water shader, not the pass alone. The load average
+circuit a second time. These figures were taken before the pass was limited to views that show
+water ("The mirror is drawn only where water shows"), so they are what a frame with water in view
+costs. The difference includes the `enhanced` water shader, not the pass alone. The load average
 was 4 to 12 over one minute during the runs (15 to 32 over fifteen: other builds ran beforehand),
 so the absolute figures are not an idle machine's; the two arms are within one run of each other.
 Not measured: split screen, the Steam Deck, a phone, 4K.
@@ -1922,6 +1923,54 @@ case "$*" in
 esac
 exec "$PWD/target/release/oag-game" "$@" --track "$track" --reflection-resolution original
 ```
+
+### The mirror is drawn only where water shows
+
+2026-12-29, lane `water-mirror`. **This project's own optimisation** of the mirror above (and of
+a track file's own water); the picture does not change. A view draws the pass only if a pixel of
+water can show in it (`mesh::vex_water::in_view`):
+
+1. A water draw passes the main view's own test: visibility sections, chunks and the draw's
+   sphere against the frustum (`oag_mesh::pvs::visible`).
+2. One of the draw's boxes also reaches the view. The boxes hold the water triangles, grouped on a
+   128 unit grid at load, and are tested against a frustum 1 % wider than the view's, so a jittered
+   frame's edge samples are covered. A draw that moves after load (animated node, the Quake's lift)
+   has no box, so only step 1 judges it.
+
+There is no distance or occlusion test. Each view decides for itself: split screen seats, both
+eyes of a 3D race (each eye records its own mirror before its own scene), a mod's portal view and
+a track file's big screen. A skipped view neither draws nor clears the target: it keeps its last picture,
+which nothing in that view samples.
+
+**HD's two targets are unchanged**: the sea's mirror and Vineta K's glass are drawn every view
+(`Mirror::surface` is `None` for the first, and the second has no mirror). Lineage: HD, 2048 and
+Omega, **checked, differs**: the test is on `enhanced` water's `ENHANCED_KIND` entries, which
+their `.rcsmodel` circuits do not carry.
+
+**How often it skips** (autopilot single race, seed 1, 1280x720, the whole race, share of
+frames). Below the water plane the pass only ever cleared the target, so the two columns differ
+where a camera goes under it: the first is the frames in which the circuit is no longer drawn a
+second time, the second the frames with no pass at all.
+
+| Circuit | Circuit no longer drawn | No pass at all |
+| --- | ---: | ---: |
+| Pulse `16_Track` | 81 % | 83 % |
+| Reservoir (track file; share of view renders, 11562 in 10087 frames) | 69 % | 69 % |
+| Pure Blue Ridge | 58 % | 84 % |
+| Pulse Fort Gale (`14_Track`) | 52 % | 52 % |
+| Pure Vineta K | 19 % | 19 % |
+| Pulse `06_Track` | 15 % | 15 % |
+| Pulse Moa Therma | 0 % | 0 % |
+
+The pass's GPU time (mean per frame, release, RX 7800 XT, load average above 8 throughout, so
+read the counts before the times): Fort Gale 145 to 67 us (7601 to 3634 passes in 7601 frames),
+Blue Ridge 125 to 23 us (7195 to 1168). The scene pass's GPU time is unchanged.
+
+**Pixels** (2026-12-29): 94 captures (106 images, the 3D race writing each eye too) across Fort
+Gale, Moa Therma, Blue Ridge, Reservoir, `16_Track`, a split and a 3D race, before and after,
+0 differing pixels in each. As a control, a build that always skips the mirror changes 2 of 16
+Fort Gale captures, 9 of 16 Moa Therma, 3 of 16 Reservoir and 6 of 10 Blue Ridge captures taken
+with water in view, so the mirror is visible in the set.
 
 ### Enhanced: the waterfalls
 
