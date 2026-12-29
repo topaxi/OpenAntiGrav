@@ -29,13 +29,7 @@ fn shown_kmh(law: &BarTip, readout: &Readout) -> f32 {
 /// The bar's `floor + span * fraction`, the number the whole law runs on.
 fn tipped_fraction(law: &BarTip, bar: &TipBar, readout: &Readout, art: &oag_title::HudArt) -> f32 {
     let fraction = match bar.source {
-        TipSource::Speed => {
-            let shown = Readout {
-                speed_kmh: shown_kmh(law, readout),
-                ..Readout::blank()
-            };
-            shown.speed_fraction(art.speed_full_kmh as f32)
-        }
+        TipSource::Speed => crate::fraction(shown_kmh(law, readout), art.speed_full_kmh as f32),
         TipSource::Shield => readout.shield_fraction(),
     };
     f32::from(law.floor_permille) / 1000.0 + f32::from(law.span_permille) / 1000.0 * fraction
