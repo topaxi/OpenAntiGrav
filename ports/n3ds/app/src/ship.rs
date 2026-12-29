@@ -1,6 +1,7 @@
 //! The selected team's ship turning on `Team Selection`: the converter's model of its
 //! front-end hull, drawn flat over the page by the screen's own camera.
 
+use n3ds_drive::cup::Cup;
 use n3ds_drive::painter::Fit;
 use n3ds_drive::team_select::Craft;
 use oag_console_pack as pack;
@@ -54,20 +55,18 @@ impl Ship {
         })
     }
 
-    /// The converted model of a results page's cup, its textures held at their edge and drawn
-    /// over the race.
-    pub fn cup(
-        pack_name: &str,
-        view_projection: Mat4,
-        place: Mat4,
-        grid: (f32, f32),
-    ) -> Result<Self, String> {
-        let mut ship = Self::read(pack_name, view_projection, place, grid)?;
-        ship.scene.clamp_textures();
-        // The normals its environment pass reads its texture by.
-        let name = format!("{pack_name}.craft");
-        let craft = std::fs::read(&name).map_err(|e| format!("{name}: {e}"))?;
-        ship.scene.set_craft(&craft)?;
+    /// The converted model of a results page's medal or cup, on a page of `grid`, drawn over
+    /// the race.
+    pub fn cup(cup: &Cup, grid: (f32, f32)) -> Result<Self, String> {
+        let pack_name = n3ds_drive::cup::pack(&cup.entry);
+        let mut ship = Self::read(&pack_name, cup.view_projection, cup.place, grid)?;
+        if cup.strips {
+            ship.scene.clamp_textures();
+            // The normals its environment pass reads its texture by.
+            let name = format!("{pack_name}.craft");
+            let craft = std::fs::read(&name).map_err(|e| format!("{name}: {e}"))?;
+            ship.scene.set_craft(&craft)?;
+        }
         ship.over = true;
         Ok(ship)
     }

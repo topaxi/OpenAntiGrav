@@ -280,7 +280,7 @@ impl<'a> Pausing<'a> {
         press
     }
 
-    /// The cup of a finished race's page, over the screen [`Self::draw`] drew.
+    /// The medal or cup of a finished race's page, over the screen [`Self::draw`] drew.
     pub fn draw_cup(&mut self, screen: &mut gu::Gpu) {
         if let Some(front) = self.front.as_deref_mut() {
             front.draw_cup(screen, self.board.as_ref(), self.tick);

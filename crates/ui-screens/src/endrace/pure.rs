@@ -16,6 +16,7 @@ use oag_ui::screen::argb_to_rgba;
 
 use super::Layout;
 use super::draw::font_line_height;
+use super::trophy::TrophyPose;
 
 pub mod reveal;
 
@@ -628,17 +629,6 @@ pub const TROPHY_TURN_TICKS: u32 = 126;
 /// the results page").
 pub const TROPHY_FOV_Y: f32 = 1.134_464;
 
-/// The cup as one frame draws it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct TrophyPose {
-    /// The page's own `<Mode3D>` placement, turned.
-    pub model: oag_ui::screen::Model,
-    /// Seconds into the model's own draw-in, which holds once it is over.
-    pub seconds: f32,
-    /// The camera's vertical field of view, radians.
-    pub fov_y: f32,
-}
-
 /// Where `medal`'s cup stands on a page `ticks` old. `None` on a page with no cup and while
 /// the cup has not yet shown.
 #[must_use]
@@ -646,19 +636,8 @@ pub fn trophy_pose(page: Page, medal: Medal, ticks: u32, layout: &Layout) -> Opt
     if !shows_trophy(page) || ticks < TROPHY_DELAY_TICKS {
         return None;
     }
-    let name = match medal {
-        Medal::Gold => "gold_trophy",
-        Medal::Silver => "silver_trophy",
-        Medal::Bronze => "bronze_trophy",
-        _ => return None,
-    };
-    let mut model = layout
-        .screen
-        .models
-        .iter()
-        .find(|placed| placed.name.as_deref() == Some(name))?
-        .model
-        .clone();
+    let (_, placed) = super::trophy::placed(layout).find(|(of, _)| *of == medal)?;
+    let mut model = placed.model.clone();
     let shown = ticks - TROPHY_DELAY_TICKS;
     #[expect(clippy::cast_precision_loss, reason = "a few hundred ticks")]
     let (turns, seconds) = (
