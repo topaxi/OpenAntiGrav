@@ -9,6 +9,10 @@ use alloc::vec::Vec;
 /// Puts rows of `row` sixteens of bytes into the chip's blocks, sixteen bytes wide and eight
 /// rows high, one after another: neighbours below each other are then near in memory, too.
 /// Rows past the last whole eight stay as they are.
+///
+/// The same order as `oag_formats::swizzle::swizzle`, kept apart because that one fills a
+/// second buffer and this works where the texels already lie, which a race's loading has no
+/// room to do twice.
 pub fn into_blocks(texels: &mut [u128], row: usize) {
     let mut rows = Vec::new();
     for eight in texels.chunks_exact_mut(row * 8) {
