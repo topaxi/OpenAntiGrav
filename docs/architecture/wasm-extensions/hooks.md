@@ -467,7 +467,8 @@ the backstop for a guest written without the SDK.
   would. Nothing is needed in the module but `emit`; where the gate stands is in the race's hash, and a
   rewind, a replay and a LAN race run the module again and agree
   (`crates/raceplay/src/tests/movers_and_modules.rs`, `crates/net/tests/moving_parts.rs`). An online
-  room runs no modules, so there such a gate stays where it starts, or gives way.
+  room runs no modules, and neither does a LAN room with more than one title, so there a gate that
+  only a module moves stays where the file has it, or gives way.
 
 ### `message{slot, string-id}` and `publish{key, value}`: outputs, not state
 

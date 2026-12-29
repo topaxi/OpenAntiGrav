@@ -323,7 +323,9 @@ wall that waits for a trigger:
   ([the figures](../physics/moving-collision.md#in-a-race)). Let the first keys stand still, and show
   a light or a sign that starts with them.
 
-A module that sends the channel is not seen, so there the first two may be ignored.
+A module that sends the channel is not seen, so there the first two may be ignored. But an online room
+and a room with more than one title run no modules: a gate that only a module moves stays there as the
+file has it, or gives way.
 
 **Advice for makers.** The figures are from the tests of the
 [physics](../physics/moving-collision.md) with one craft of Pulse's.

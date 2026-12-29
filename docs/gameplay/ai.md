@@ -10841,7 +10841,9 @@ and only takes throttle away and puts airbrakes on. The craft brakes with its ow
   a trigger can still open the count runs, and after 20 seconds the craft is rescued as stuck. A gate
   that gives way opens before that, after 15 seconds or its author's own time
   ([moving-collision.md](../physics/moving-collision.md#in-a-race)); where that time is longer than
-  15 seconds, the rescue comes 5 seconds after it.
+  15 seconds, the rescue comes 5 seconds after it. The count starts again as the gate is told to move:
+  a craft that sets off with it running would be over the 2 seconds that hold everywhere else, and
+  be put back at an opening gate.
 
 **At a fork.** The coin is thrown as always. If the way it gives has a gate the craft would have to
 wait at, and another way that is offered has none and is at least 45 ticks sooner up to where all of
