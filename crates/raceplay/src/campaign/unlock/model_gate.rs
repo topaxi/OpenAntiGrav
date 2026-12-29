@@ -32,6 +32,8 @@ pub struct ModelGate {
     grids: Option<Vec<Grid>>,
     /// The records' key for this title's campaign medals ([`oag_records::campaign_title`]).
     campaign_title: String,
+    /// [`oag_title::Campaign::models_all_open`].
+    all_open: bool,
 }
 
 impl ModelGate {
@@ -47,6 +49,7 @@ impl ModelGate {
         Self {
             grids: Some(grids),
             campaign_title: campaign_title.into(),
+            all_open: false,
         }
     }
 
@@ -59,6 +62,12 @@ impl ModelGate {
             return Self::none();
         };
         let campaign_title = oag_records::campaign_title(title, archives.layout.platform);
+        if title.campaign.models_all_open {
+            return Self {
+                all_open: true,
+                ..Self::on_grids(Vec::new(), campaign_title)
+            };
+        }
         match crate::campaign::read_grids(archives, entry, title.campaign.grid_archive) {
             Ok(grids) => Self::on_grids(grids, campaign_title),
             Err(error) => {
@@ -86,7 +95,8 @@ impl ModelGate {
         let Some(grids) = self.grids.as_deref() else {
             return true;
         };
-        super::unlock_all()
+        self.all_open
+            || super::unlock_all()
             || model
                 .unlock
                 .iter()
@@ -133,5 +143,44 @@ impl ModelGate {
             .as_deref()
             .is_none_or(|name| race_campaign::grid_points_met(grids, tiers, name, &medal_of));
         loyalty && medals && grid
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A model asking for loyalty a fresh profile does not have.
+    fn locked_model() -> TeamModel {
+        TeamModel {
+            name: "concept1".into(),
+            model_location: r"Data\Ships\Feisar_c1".into(),
+            rating_tenths: None,
+            length_milli: None,
+            has_unlock: true,
+            unlock: vec![ModelUnlock {
+                team: None,
+                loyalty: Some(6000),
+                medals: None,
+                grid: None,
+            }],
+            texture_location: None,
+            livery_number: None,
+        }
+    }
+
+    #[test]
+    fn only_an_all_open_gate_offers_a_model_whose_row_fails() {
+        let gate = ModelGate::on_grids(Vec::new(), "wipeout hd");
+        let offered = |gate: &ModelGate| {
+            gate.offers(&locked_model(), "Feisar", &Store::default(), oag_hd::TITLE)
+        };
+        assert!(!offered(&gate));
+        assert!(offered(&ModelGate {
+            all_open: true,
+            ..gate
+        }));
+        assert!(!oag_hd::TITLE.campaign.models_all_open);
+        assert!(oag_hd::psn::PSN_UPDATED.campaign.models_all_open);
     }
 }
