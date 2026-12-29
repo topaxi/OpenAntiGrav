@@ -84,8 +84,6 @@ pub enum Chosen {
 pub struct View {
     /// The screen's title, from the string table under the screen's authored name.
     pub title: String,
-    /// What has been chosen so far, in the player's words.
-    pub context: String,
     /// The distance between two rows ([`oag_title::FlowFiles::row_pitch`]).
     pub pitch: f32,
     /// The strip the rows are shown in, from the screen's `<Viewport>`.
@@ -242,7 +240,6 @@ impl Chain {
             .collect();
         View {
             title: (names.name_of)(MAIN_MENU),
-            context: String::new(),
             pitch: 0.0,
             rows_height: None,
             rows,
@@ -255,13 +252,6 @@ impl Chain {
         let say = names.name_of;
         let screen = self.at.screen();
         let note = |item: &str, value: &str| (names.describe)(screen, item, value);
-        let mode_name = self
-            .flow
-            .modes
-            .get(self.mode)
-            .map_or(String::new(), |m| say(m));
-        let class_name = say(self.class.title());
-        let mut context = Vec::new();
         let rows = match self.at {
             Step::Mode => self
                 .flow
@@ -274,7 +264,6 @@ impl Chain {
                 })
                 .collect(),
             Step::Class => {
-                context.push(mode_name);
                 let offered = self.classes_offered(profile);
                 self.flow
                     .classes
@@ -288,7 +277,6 @@ impl Chain {
                     .collect()
             }
             Step::League => {
-                context.extend([mode_name, class_name]);
                 let progress = self.progress(profile);
                 self.campaign
                     .definition
@@ -304,24 +292,18 @@ impl Chain {
                     })
                     .collect()
             }
-            Step::Tournament => {
-                context.extend([mode_name, class_name]);
-                self.events_of(EventKind::Tournament)
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(tag, event)| {
-                        let described = note("Tournament", &event.subject);
-                        self.event_row(say(&event.subject), tag, event, profile, names, true)
-                            .map(|row| row.described(described))
-                    })
-                    .collect()
-            }
+            Step::Tournament => self
+                .events_of(EventKind::Tournament)
+                .iter()
+                .enumerate()
+                .filter_map(|(tag, event)| {
+                    let described = note("Tournament", &event.subject);
+                    self.event_row(say(&event.subject), tag, event, profile, names, true)
+                        .map(|row| row.described(described))
+                })
+                .collect(),
             Step::Track => {
                 let league = self.campaign.definition.leagues.get(self.league);
-                context.extend([mode_name, class_name]);
-                if let Some(league) = league {
-                    context.push(say(&league.name));
-                }
                 let kind = self
                     .mode_kind()
                     .map_or(EventKind::Race, ModeKind::event_kind);
@@ -343,7 +325,6 @@ impl Chain {
                     .collect()
             }
             Step::ZoneTrack => {
-                context.push(mode_name);
                 pure_campaign::zone_events(&self.campaign.definition, &self.campaign.stats)
                     .iter()
                     .enumerate()
@@ -358,7 +339,6 @@ impl Chain {
         };
         View {
             title: say(self.at.screen()),
-            context: context.join("  -  "),
             pitch: 0.0,
             rows_height: None,
             rows,

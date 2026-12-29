@@ -1183,9 +1183,8 @@ closes from the first. The order of the screens is read off their redirects
 [Pure's campaign](../formats/pure-campaign.md). The screens are drawn on the title's own frame
 (`oag_ui_screens::pure_chain::draw_list`, the same `Layers` the race box's pickers return, so
 the barcode, arrows and `Confirm` legend are the page's own), the rows 18 grid lines apart
-(`FlowFiles::row_pitch`, measured on PPSSPP); the medal word and the context line are ours
-(chosen, not measured). The original draws no context line on any chain screen (PPSSPP pairs, 2026-10-29), so
-`--menu-page pure-chain` draws none and the live screen keeps it.
+(`FlowFiles::row_pitch`, measured on PPSSPP); the medal word is ours
+(chosen, not measured). Like the original, no chain screen says what was chosen before it (PPSSPP pairs, 2026-10-29).
 Which campaign a title opens is
 [`oag_title::Campaign::dialect`](../../crates/title/src/campaign.rs), and the chain's
 files, the classes a fresh profile offers and the row's wording are fields beside it
