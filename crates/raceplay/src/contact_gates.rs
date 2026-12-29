@@ -318,3 +318,27 @@ impl Race {
             .collect()
     }
 }
+
+impl crate::RaceSim {
+    /// Puts a locked LeachBeam from `owner` on `target` into the world, off the
+    /// race's own weapon table: a verification aid (`--force-leach-lock`, and
+    /// the disc-backed tests), and nothing the game itself calls. A slot that
+    /// is not racing is left alone, as [`RaceSim::force_destroy`] leaves one, and
+    /// so is a title that authors no LeachBeam; both answer `false`.
+    pub fn force_leach_lock(&mut self, owner: u8, target: u8) -> bool {
+        if !self.world.ships[usize::from(owner)].in_world()
+            || !self.world.ships[usize::from(target)].in_world()
+        {
+            return false;
+        }
+        let Some(stats) = self
+            .weapons
+            .as_deref()
+            .and_then(oag_tables::weapons::WeaponStats::leach_beam)
+        else {
+            return false;
+        };
+        let beam = self.locked_leach_beam(owner, target, &stats);
+        self.arm_leach_beam(beam)
+    }
+}
