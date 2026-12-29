@@ -989,8 +989,8 @@ cost was `conform_to_floor`: one `RaceSim::floor_above` ray (a `raycast_all` ove
 per output vertex, twelve per coarse hull triangle. A triangle has six distinct points (three
 corners, three midpoints), each shared by three or four of the twelve, and the ear-clipped fan of
 a hull ring shares its corners and diagonals across neighbouring triangles, so most rays repeated
-an earlier one. `conform_to_floor` now keeps the answer of each `(position, normal)` bit pattern
-for the one hull and asks the road once per distinct point. `floor` is a function of exactly
+an earlier one. The laying (`HullShape::lay_on` now) keeps the answer of each distinct point
+of the one hull and asks the road once for each. `floor` is a function of exactly
 those bits, so **the vertices are the same, bit for bit**: no approximation, no change to
 `oag-physics` (the floor query itself is untouched, `just gate-affected` did not select a
 simulation crate). The cache lives for one hull in one call, never across ticks (the poses move

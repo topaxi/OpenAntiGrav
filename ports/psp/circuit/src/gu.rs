@@ -734,28 +734,11 @@ impl Gpu {
         unsafe { sys::sceGuDepthMask(0) };
     }
 
-    /// Untextured world-space triangles, three points each, blended over what is drawn:
-    /// depth tested, depth not written. Colours have red in the low byte.
-    pub fn overlay_triangles(&mut self, points: impl ExactSizeIterator<Item = (u32, [f32; 3])>) {
-        #[repr(C)]
-        struct Point {
-            colour: u32,
-            at: [f32; 3],
-        }
-        let count = points.len().min(MOST as usize);
-        if count == 0 {
-            return;
-        }
-        // SAFETY: the block comes from the open list, which outlives the draw, and takes
-        // `count` points.
+    /// Sets up [`Gpu::overlay`]: blended over what is drawn, depth tested, depth not written,
+    /// in world space. [`Gpu::end_shade`] ends it.
+    pub fn begin_overlay(&mut self) {
+        // SAFETY: state calls inside a frame.
         unsafe {
-            let Some(block) = memory(count * size_of::<Point>()) else {
-                return;
-            };
-            let block = block.cast::<Point>();
-            for (i, (colour, at)) in points.take(count).enumerate() {
-                block.add(i).write(Point { colour, at });
-            }
             sys::sceGuDisable(GuState::Texture2D);
             sys::sceGuDisable(GuState::AlphaTest);
             sys::sceGuDisable(GuState::CullFace);
@@ -769,14 +752,51 @@ impl Gpu {
             );
             sys::sceGuDepthMask(1);
             sys::sceGuSetMatrix(MatrixMode::Model, &matrix(Mat4::IDENTITY));
+        }
+    }
+
+    /// Untextured triangles of one colour, red in its low byte, over `points`: `corners` names
+    /// three a triangle. Between [`Gpu::begin_overlay`] and [`Gpu::end_shade`].
+    pub fn overlay(
+        &mut self,
+        colour: u32,
+        points: impl ExactSizeIterator<Item = [f32; 3]>,
+        corners: &[u32],
+    ) {
+        #[repr(C)]
+        struct Point {
+            colour: u32,
+            at: [f32; 3],
+        }
+        let (count, corners) = (points.len(), &corners[..corners.len().min(MOST as usize)]);
+        if corners.is_empty() {
+            return;
+        }
+        let size = count * size_of::<Point>();
+        // SAFETY: the block comes from the open list, which outlives the draw, and takes
+        // `count` points and the indices behind them.
+        unsafe {
+            let Some(block) = memory(size + corners.len() * size_of::<u16>()) else {
+                return;
+            };
+            let vertices = block.cast::<Point>();
+            for (i, at) in points.take(count).enumerate() {
+                vertices.add(i).write(Point { colour, at });
+            }
+            let indices = block.byte_add(size).cast::<u16>();
+            for (i, corner) in corners.iter().enumerate() {
+                indices.add(i).write(*corner as u16);
+            }
             sys::sceGuDrawArray(
                 GuPrimitive::Triangles,
-                VertexType::COLOR_8888 | VertexType::VERTEX_32BITF | VertexType::TRANSFORM_3D,
-                count as i32,
-                core::ptr::null(),
-                block.cast_const().cast(),
+                VertexType::COLOR_8888
+                    | VertexType::VERTEX_32BITF
+                    | VertexType::INDEX_16BIT
+                    | VertexType::TRANSFORM_3D,
+                corners.len() as i32,
+                indices.cast_const().cast(),
+                vertices.cast_const().cast(),
             );
-            sys::sceGuDepthMask(0);
         }
     }
 

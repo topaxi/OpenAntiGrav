@@ -81,6 +81,17 @@ impl Drop for Linear {
     }
 }
 
+/// A vertex as the GPU reads it, [`pack::PICA_VERTEX`] bytes.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct Vertex {
+    pub at: [f32; 3],
+    pub uv: [f32; 2],
+    pub paint: [u8; 4],
+}
+
+const _: () = assert!(size_of::<Vertex>() == pack::PICA_VERTEX);
+
 pub struct Texture(Box<c3d::C3D_Tex>);
 
 impl Drop for Texture {

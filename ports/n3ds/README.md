@@ -295,9 +295,8 @@ chosen, not measured; the textures' own biases are not used).
 
 Each craft in view draws its flare and ribbon, and the person's craft its wall sparks, from
 the race's own state and vertices (`oag_raceplay::craft_fx`; `drive/src/fx.rs` loads,
-`app/src/flame.rs` draws). Laying them out costs the processor about 3.5 ms a picture in the
-emulator with seven or eight craft in view (the ribbon most of it); the console is not
-measured. In the emulator that takes the start from 16.7 to 33.4 ms a picture. Not drawn:
+`app/src/flame.rs` draws). Laying them out takes a real console 0.7 ms of a driven picture
+([figures](../../docs/architecture/console-targets.md#draw-code-per-console)). Not drawn:
 opponents', floor and cage sparks; the sparks' points also lack the view shake.
 
 ## Speed and weapon pads

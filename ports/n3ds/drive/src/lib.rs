@@ -41,6 +41,7 @@ pub mod sound;
 pub mod soundtest;
 pub mod team_select;
 pub mod track_select;
+pub mod trail;
 pub mod ui;
 pub mod variants;
 #[cfg(feature = "sound")]

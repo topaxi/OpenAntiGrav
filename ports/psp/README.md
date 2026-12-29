@@ -46,7 +46,9 @@ Figures are the result files' `lowest free in the race`, which includes the load
 kernel block of its own, returned when freed. Its two entry points are kept out
 of line: inlined at every allocation they were 938 KB of the program. A chunk holds its memory until `oag_trim_heap`,
 which the menu calls between races, finds nothing live in it: without that the second race of a
-sitting fails to load. The limit is 16 KiB because a race asks for buffers of 9 to 14 KB every
+sitting fails to load. It has to come before the menu is built again: built first, its few hundred
+small pieces settled in the race's empty chunks and pinned up to 7 of them, 1.8 MB, through the
+next load. The limit is 16 KiB because a race asks for buffers of 9 to 14 KB every
 picture, which at 8 KiB made 243 to 447 kernel calls in lap 1 (PPSSPP, eight craft); at 16 KiB
 it makes 0 to 2.
 
@@ -110,8 +112,7 @@ python3 -I check-memory.py --program target/mipsel-sony-psp/release/psp-race.EBO
 A circuit's figure depends on the races before it, so another `quick.txt` gives other figures.
 A `load` figure is a peak several threads take part in: `07_Track`'s is 20,941,056 or 20,700,416 B
 from one build, by their timing alone, and its row holds the lower one. A third race loads with a
-higher peak than the same race alone (19,213,312 against 20,344,320 B free on `16_Track`) and
-keeps 0.34 MB of it.
+slightly higher peak than the same race alone (19,965,952 against 20,344,320 B free on `16_Track`).
 The last line says how far each circuit's program and race are from what a game gets on a
 PSP-1000 (25,165,824 B): the program, plus what was free at the start, less the lowest free. It
 fails nothing. The figures are the emulator's, not a console's.

@@ -23,7 +23,7 @@ use n3ds_drive::screens::{self, Overlay};
 use n3ds_drive::words;
 use n3ds_drive::{Button, Input, TICK_SECONDS};
 use oag_console_pack as pack;
-use oag_mesh::craft_shadow::HullScratch;
+use oag_mesh::craft_shadow::HullShape;
 use oag_raceplay::craft_edges::CraftModel;
 use oag_raceplay::craft_light;
 use oag_raceplay::flow::{Flow, Step};
@@ -212,6 +212,21 @@ const COLLISION: usize = 2;
 const REST: usize = 3;
 /// Around a nozzle, for the exhaust: wider than a ribbon is long.
 const TRAIL_RADIUS: f32 = 40.0;
+
+/// A picture's camera and the tangent of half its field of view.
+struct Lens {
+    picture: Picture3d,
+    tan_y: f32,
+}
+
+impl Lens {
+    #[inline(never)]
+    fn of(session: &Session) -> Self {
+        let picture = session.picture();
+        let tan_y = (picture.fov * 0.5).tan();
+        Self { picture, tan_y }
+    }
+}
 /// Frames the start table stays up before the race flies itself.
 const WAIT_FRAMES: u32 = 900;
 /// The race is written out this long after the person's craft finished, or after `MOST_SECONDS`.
@@ -589,9 +604,7 @@ struct Picture {
     gantry: Option<gantry::Gantry>,
     sky: Option<scene::Scene>,
     weapons: weapons::Models,
-    /// The shadows' corners, each with its colour.
-    shadow: Vec<(u32, [f32; 3])>,
-    shadow_scratch: HullScratch,
+    shadow_shape: HullShape,
     /// The clock of the last picture that moved, until what was out of its sight has been
     /// placed there too.
     moved_at: Option<f32>,
@@ -730,8 +743,7 @@ impl Picture {
             gantry,
             sky,
             weapons,
-            shadow: Vec::new(),
-            shadow_scratch: HullScratch::default(),
+            shadow_shape: HullShape::default(),
             moved_at: None,
             pad_colours: Vec::new(),
             loaded: None,
@@ -769,7 +781,7 @@ impl Picture {
     fn draw(
         &mut self,
         screen: &mut gu::Gpu,
-        session: &Session,
+        (session, lens): (&Session, &Lens),
         from_disc: bool,
         parts: parts::Parts,
         spent: &mut Spent,
@@ -777,8 +789,7 @@ impl Picture {
         let mut from = now();
         let world = &session.field.race.core.sim.world;
         let ship_state = &world.ships[session.slot].physics;
-        let Picture3d { view, fov, eye } = session.picture();
-        let tan_y = (fov * 0.5).tan();
+        let (Picture3d { view, fov, eye }, tan_y) = (lens.picture, lens.tan_y);
         let projection = glam::camera::rh::proj::opengl::perspective(fov, ASPECT, NEAR, camera::FAR);
         // From the ISO, the desktop's rule over the disc's sets; a converted folder has its
         // path's masks.
@@ -881,20 +892,21 @@ impl Picture {
                     || camera::sees_in(&view, tan_y * ASPECT, tan_y, at.to_array(), radius)
             })
             .collect();
-        self.shadow.clear();
-        let shadow = &mut self.shadow;
+        let pull = oag_mesh::craft_shadow::Pull::of_view(view);
+        screen.begin_overlay();
         session.field.cast_flat_shadows(
             &drawn,
             |slot| hull_place(&world.ships[slot]),
-            oag_mesh::craft_shadow::Pull::of_view(view),
-            &mut self.shadow_scratch,
-            |at, darkness| {
+            &mut self.shadow_shape,
+            |shape, darkness| {
                 let alpha = (darkness * 255.0 + 0.5) as u32;
-                shadow.push((alpha << 24, at.to_array()));
+                let points = shape.points().iter().map(|&at| pull.at(at).to_array());
+                let corners = shape.triangles().as_flattened();
+                weight.vertices += corners.len() as u32;
+                screen.overlay(alpha << 24, points, corners);
             },
         );
-        weight.vertices += self.shadow.len() as u32;
-        screen.overlay_triangles(self.shadow.iter().copied());
+        screen.end_shade();
         spent[4] += lap_of(&mut from);
         let clock = world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
         for slot in 0..usize::from(world.ship_count) {
@@ -1071,14 +1083,13 @@ fn hull_place(ship: &oag_gameplay::Ship) -> oag_core::math::Mat4 {
 fn exhaust(
     screen: &mut gu::Gpu,
     flame: &mut flame::Flame,
-    session: &Session,
+    (session, lens): (&Session, &Lens),
     picture: &Picture,
     weight: &mut scene::Weight,
 ) {
     let (look_back, own) = (session.field.race.looking_back(), session.slot);
     let world = &session.field.race.core.sim.world;
-    let Picture3d { view, fov, eye } = session.picture();
-    let tan_y = (fov * 0.5).tan();
+    let (Picture3d { view, eye, .. }, tan_y) = (lens.picture, lens.tan_y);
     flame.draw(
         screen,
         &session.field.race,
@@ -1087,14 +1098,14 @@ fn exhaust(
             eye,
             tan: [tan_y * ASPECT, tan_y],
         },
-        |slot, nozzle| {
+        |slot, at, reach| {
             !(look_back && slot == own)
                 && camera::sees_in(
                     &view,
                     tan_y * ASPECT,
                     tan_y,
-                    nozzle.to_array(),
-                    TRAIL_RADIUS,
+                    at.to_array(),
+                    TRAIL_RADIUS + reach,
                 )
         },
         |slot| picture.wreck_of(slot).is_some(),
@@ -1467,10 +1478,12 @@ fn race(
         let shown = parts::Parts::of(lap, manual || unattended);
         let mut here = Spent::default();
         panel::Panel::tidy(&mut panel, &session.field);
-        let (mut weight, craft) = picture.draw(&mut screen, &session, from_disc, shown, &mut here);
+        let lens = Lens::of(&session);
+        let (mut weight, craft) = picture.draw(&mut screen, (&session, &lens), from_disc, shown, &mut here);
         let mut from = now();
         if !nofx {
-            exhaust(&mut screen, &mut flame, &session, &picture, &mut weight);
+            let seen_from = (&session, &lens);
+            exhaust(&mut screen, &mut flame, seen_from, &picture, &mut weight);
             hit_static.draw(&session.field.race, &mut weight);
         }
         here[8] = lap_of(&mut from);

@@ -1727,7 +1727,7 @@ the maintainer's profile of 4x MSAA and high motion blur):
 
 **The fix, two parts, both in the render side** (no simulation change):
 
-- `oag_render::shadow::conform_to_floor` splits each hull triangle once at its
+- `oag_mesh::craft_shadow::HullShape::lay_on` splits each hull triangle once at its
   edge midpoints and moves every vertex to `LIFT` above the circuit's floor
   under it (`RaceSim::floor_above`: a unit above, two below, nearest hoverable
   hit). A flat triangle over a concave road is buried between its own vertices
@@ -1750,9 +1750,9 @@ frames are in the lane's scratch report. `RaceSim::floor_above` runs about 240
 casts per craft per frame at `original`, and is **the whole cost of the hull
 gather**: on Pulse's eight-craft Single Race grid (release build, 300 ticks)
 the placement rays took 10 us a tick, `hull_triangles` 20 us and
-`conform_to_floor` 1,722 us. The gather is taken once per tick and lerped between
+the laying on the road (`HullShape::lay_on`) 1,722 us. The gather is taken once per tick and lerped between
 ticks now - see [split-screen.md](split-screen.md#cost), "The shadow gather per
-tick" - and `conform_to_floor` asks the road once per distinct point rather than once
+tick" - and `HullShape::lay_on` asks the road once per distinct point rather than once
 per output vertex (a triangle's twelve places are six points, and the ear-clipped fan
 shares more): the same vertices bit for bit, 1,196 us a tick before and 417 after on
 the same grid ("The floor rays ask the road once per point").
