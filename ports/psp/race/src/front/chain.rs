@@ -47,15 +47,19 @@ impl ChainPages {
         self.team.as_ref().map_or(&self.sheet, |team| &team.sheet)
     }
 
-    /// Takes a newer sheet, the art of another row on it.
-    fn upload(&mut self) -> Result<(), String> {
+    /// Takes a newer sheet, the art of another row on it. Whether there was one.
+    fn upload(&mut self) -> Result<bool, String> {
         let (sheet, revision) = self.campaign.sheet();
-        if revision != self.revision {
+        let newer = revision != self.revision;
+        if newer {
             self.revision = revision;
-            self.sheet = sheet_bands(sheet)?;
+            let bands = sheet_bands(sheet)?;
+            // The last picture's list may still read the old bands.
+            gu::idle();
+            self.sheet = bands;
             self.placed = sheet.entries().to_vec();
         }
-        Ok(())
+        Ok(newer)
     }
 }
 
@@ -126,6 +130,7 @@ impl Front {
     /// One frame on the chain's screens; `Some` when an event is raced.
     #[inline(never)]
     pub(super) fn update_chain(&mut self, input: &mut Input) -> Option<(Choice, Power)> {
+        let started = crate::now();
         if let Some(event) = self.chain.as_mut().and_then(|chain| chain.picked.take()) {
             return self.open_event_team(&event);
         }
@@ -178,8 +183,13 @@ impl Front {
         if let Some(chain) = &mut self.chain {
             let lines = chain.campaign.take_report();
             self.lines.extend(lines);
-            if let Err(error) = chain.upload() {
-                self.lines.push(error);
+            match chain.upload() {
+                Ok(false) => {}
+                Ok(true) => self.lines.push(format!(
+                    "a row's art held the menu for {} ms",
+                    crate::now().wrapping_sub(started) / 1000
+                )),
+                Err(error) => self.lines.push(error),
             }
         }
         None

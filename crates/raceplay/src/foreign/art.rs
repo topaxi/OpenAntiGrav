@@ -32,6 +32,7 @@ pub mod colour;
 pub mod host_export;
 mod host_lookup;
 pub mod motion;
+pub mod pads;
 mod start_board;
 pub mod suggest;
 pub mod surfaces;
@@ -43,6 +44,8 @@ pub use start_board::hang as hang_start_board;
 /// What of a track file's art is drawn beside its track model.
 #[derive(Debug, Default)]
 pub struct Extras {
+    /// The donor pads still being read for [`Self::pads`] and [`Self::weapon_pads`].
+    pub(crate) borrowed: Option<crate::load::borrowed_pads::Job>,
     /// The circuit `.vex` entry whose `Skycube` is the sky.
     pub sky: Option<String>,
     /// The track's own sky (`[art.skybox]`), built: [`own_sky`].
@@ -782,9 +785,9 @@ pub struct PadVolumes<'a> {
 ///
 /// The donor is the first circuit the art itself borrows from (a host texture,
 /// then its sky), else the title's default circuit. A donor that authors no pad of
-/// the kind, will not read, or keeps its geometry in a `.rcsmodel` (HD, 2048 and
-/// Omega: the pads are baked in world space there, *checked, applies, not
-/// wired*) draws nothing, and `report` says which.
+/// the kind or will not read leaves the author's plates as they are, picture or not, and
+/// `report` says which. HD, 2048 and Omega, whose pads are in the `.rcsmodel`, never come
+/// here: `load/borrowed_pads.rs` lends theirs.
 pub fn host_pads(
     extras: &mut Extras,
     art: Option<&Art>,
@@ -851,8 +854,8 @@ pub fn host_pads(
             PadPlate::Speedup => &mut extras.pads,
             PadPlate::Weapon => &mut extras.weapon_pads,
         };
-        *slot = None;
         if volumes.is_empty() {
+            *slot = None;
             report.push(format!(
                 "host {} pads: the file declares no {} pad volume, so its picture-less plates \
                  draw nothing",
@@ -864,7 +867,7 @@ pub fn host_pads(
             Ok(b) => Some(b),
             Err(e) => {
                 report.push(format!(
-                    "host pads: {donor} does not read ({e}); no pad is drawn"
+                    "host pads: {donor} does not read ({e}); only the track's own plates are drawn"
                 ));
                 None
             }
@@ -890,7 +893,7 @@ pub fn host_pads(
         }
         match built {
             Ok(m) if m.indices.is_empty() => report.push(format!(
-                "host {} pads: {donor} authors none; no {} pad is drawn",
+                "host {} pads: {donor} authors none; only the track's own {} plates are drawn",
                 kind.what, kind.what
             )),
             Ok(m) => {
@@ -912,8 +915,7 @@ pub fn host_pads(
                 *slot = Some(m);
             }
             Err(e) => report.push(format!(
-                "host {} pads: {donor}: {e:#}; no {} pad is drawn (a pad is read out of a `.vex`'s own \
-                 geometry; a circuit whose pads are in a `.rcsmodel` is not wired)",
+                "host {} pads: {donor}: {e:#}; only the track's own {} plates are drawn",
                 kind.what, kind.what
             )),
         }
@@ -1009,6 +1011,7 @@ pub fn extras(
     );
     report_plates(art, armed, report);
     Extras {
+        borrowed: None,
         sections: visibility::table(art),
         surfaces: Vec::new(),
         from_art: true,

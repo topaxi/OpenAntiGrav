@@ -49,7 +49,6 @@ fn the_3ds_shows_these_rows() {
             "records: BACK",
             "extras: LICENCES",
             "extras: BACK",
-            "display: SCREEN SIZE",
             "display: REAR MARKERS",
             "display: BACK",
             "graphics: CAMERA VIEW",

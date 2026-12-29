@@ -30,7 +30,6 @@ serves setting:graphics.boost_fov_kick
 serves setting:graphics.camera_view
 serves setting:graphics.chase_camera
 serves setting:graphics.fov
-serves setting:graphics.hud_safe_area
 serves setting:language
 serves setting:licences.row
 serves setting:race.class
@@ -111,6 +110,7 @@ lacks setting:graphics.boost_zoom not ported yet
 lacks setting:graphics.circuit_lighting the effect is not ported yet
 lacks setting:graphics.cpu_governor fixed hardware: no display or graphics settings
 lacks setting:graphics.glow_offset fixed hardware: no display or graphics settings
+lacks setting:graphics.hud_safe_area the screen is the console's own and shows its whole picture
 lacks setting:graphics.minimum_resolution fixed hardware: no display or graphics settings
 lacks setting:graphics.mod_shaders no mods are loaded
 lacks setting:graphics.model_detail not ported yet
@@ -154,7 +154,7 @@ lacks setting:race.tournament_races network play only
 lacks setting:race.variant Team Selection picks the hull
 lacks setting:race.zone_target Pulse has no Zone Battle
 lacks setting:replays.selected no replays are recorded
-lacks setting:stereo.mode no 3D settings yet; the slider sets the depth
-lacks setting:stereo.output no 3D settings yet; the slider sets the depth
-lacks setting:stereo.power no 3D settings yet; the slider sets the depth
-lacks setting:stereo.swapped no 3D settings yet; the slider sets the depth
+lacks setting:stereo.mode the console's slider switches 3D and sets its depth
+lacks setting:stereo.output the console's slider switches 3D and sets its depth
+lacks setting:stereo.power the console's slider switches 3D and sets its depth
+lacks setting:stereo.swapped the console's slider switches 3D and sets its depth

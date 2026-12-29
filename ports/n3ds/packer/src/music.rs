@@ -12,9 +12,12 @@ use std::path::Path;
 const REACH: usize = 16;
 /// Positions between two input samples the filter is worked out for.
 const PHASES: usize = 512;
+/// The highest `PI_Track` id a voice-over is looked for under.
+const CIRCUITS: u32 = 64;
 
 /// Writes `out/music/`: the menu's song and the first `songs` of the soundtrack, or all of
-/// them. Returns the lines for the converter to print; a disc without music writes nothing.
+/// them, and `out/voice/`: each circuit's voice-over of the flight over the grid. Returns the
+/// lines for the converter to print; a disc without music writes nothing.
 pub fn pack(out: &Path, image: &str, songs: Option<usize>) -> Result<Vec<String>> {
     let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
     let cache = out.join(".music-cache");
@@ -31,8 +34,41 @@ pub fn pack(out: &Path, image: &str, songs: Option<usize>) -> Result<Vec<String>
             .with_context(|| format!("song {}", index + 1))?;
         lines.push(write(out, &music::track(index), &sound, "song")?);
     }
+    lines.extend(voices(&mut disc, out, &cache)?);
     let _ = std::fs::remove_dir_all(cache);
     Ok(lines)
+}
+
+/// The voice-overs of the title's flights, those the disc holds: `voice/`, as
+/// [`music::voice`] names them.
+fn voices(disc: &mut oag_source::title::Opened, out: &Path, cache: &Path) -> Result<Vec<String>> {
+    let Some(rule) = disc.title.pre_race else {
+        return Ok(Vec::new());
+    };
+    let (mut clips, mut bytes) = (0, 0);
+    for id in 1..=CIRCUITS {
+        let Some(entry) = rule.voice_over_entry(&id.to_string()) else {
+            break;
+        };
+        if disc.archives.locate(&entry).is_none() {
+            continue;
+        }
+        let sound = oag_music::load_named(&mut disc.archives, &entry, cache)
+            .with_context(|| format!("voice-over {id}"))?;
+        let to = music::voice(&entry);
+        std::fs::create_dir_all(out.join("voice"))?;
+        write(out, &to, &sound, "voice")?;
+        clips += 1;
+        bytes += std::fs::metadata(out.join(to))?.len();
+    }
+    if clips == 0 {
+        return Ok(Vec::new());
+    }
+    Ok(vec![format!(
+        "  voice/: {clips} voice-overs, {} KiB, {} KiB each on average",
+        bytes / 1024,
+        bytes / 1024 / clips
+    )])
 }
 
 fn write(out: &Path, to: &str, sound: &Sound, name: &str) -> Result<String> {

@@ -135,6 +135,7 @@ fn step_and_cage(c: &Circuit, frame: &oag_trace::Frame) -> Stepped {
     let without = state.body;
     let cage = oag_gameplay::cage::pass(
         Some(&c.cage),
+        None,
         &mut state,
         &c.handling,
         &evaluated.wall,

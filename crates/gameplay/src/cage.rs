@@ -106,14 +106,33 @@ impl CageTrack {
     /// Where the cage looks for a box centred at `centre`.
     #[must_use]
     pub fn locate(&self, centre: Vec3) -> Option<Located> {
-        let (path, index) = nearest(self.paths.iter().enumerate(), centre)?;
+        self.locate_from(centre, None)
+    }
+
+    /// [`Self::locate`], told a control point thought to be near `centre`.
+    ///
+    /// **`near` only bounds the search, so it never changes the answer**: no point farther
+    /// than it can be the nearest, wherever it is. A wrong one costs time, and one that names
+    /// no point is not used.
+    #[must_use]
+    pub fn locate_from(&self, centre: Vec3, near: Option<ControlPoint>) -> Option<Located> {
+        let near = near.map(|near| (usize::from(near.path), near.point));
+        let (path, index) = nearest(
+            self.paths.iter().enumerate(),
+            centre,
+            self.bound(near, centre),
+        )?;
         let at = &self.paths[path];
         let point = at.points[index];
         // `AiTrack_UpdateCursor(500.0, .., only = sibling)` from the located point's own
         // position, not the craft's.
         let sibling = at.sibling.and_then(|other| {
-            let (_, index) = nearest(std::iter::once((other, &self.paths[other])), point)?;
-            Some(self.paths[other].sections[index])
+            let beside = &self.paths[other];
+            // The arms of a fork run side by side, so the same share of the way is close.
+            let along = index * beside.points.len() / at.points.len();
+            let bound = self.bound(Some((other, along)), point);
+            let (_, index) = nearest(std::iter::once((other, beside)), point, bound)?;
+            Some(beside.sections[index])
         });
         Some(Located {
             point,
@@ -121,6 +140,22 @@ impl CageTrack {
             sibling,
         })
     }
+
+    /// The squared distance from `to` to the point `near` names or to the one after it,
+    /// whichever is less.
+    fn bound(&self, near: Option<(usize, usize)>, to: Vec3) -> Option<f32> {
+        let (path, index) = near?;
+        let pair = self.paths.get(path)?.points.get(index..)?.iter().take(2);
+        pair.map(|&point| (point - to).length_squared())
+            .reduce(f32::min)
+    }
+}
+
+/// A control point by its path and its place on it, both in the track file's order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ControlPoint {
+    pub path: u16,
+    pub point: usize,
 }
 
 impl Containment for CageTrack {
@@ -144,8 +179,11 @@ impl Containment for CageTrack {
 /// 1.5 s after it finished exploding ([`oag_physics::damage::in_state_6`];
 /// `eliminator_route` is the mode fact). A wreck still exploding, in state 4 or 5, is
 /// caged. **Not ported:** the original's finished player, which also reads `6`.
+///
+/// `near` is a control point thought to be near the craft ([`CageTrack::locate_from`]).
 pub fn pass(
     cage: Option<&CageTrack>,
+    near: Option<ControlPoint>,
     state: &mut oag_physics::ShipState,
     handling: &oag_physics::Handling,
     wall: &oag_physics::WallResponse,
@@ -157,7 +195,7 @@ pub fn pass(
     if oag_physics::damage::in_state_6(state, eliminator_route) {
         return oag_physics::cage::CageResponse::default();
     }
-    let located = cage.locate(wall.synced_position);
+    let located = cage.locate_from(wall.synced_position, near);
     oag_physics::cage::resolve(
         state,
         handling,
@@ -167,26 +205,48 @@ pub fn pass(
     )
 }
 
-/// The nearest point over `paths`, the first of equally near ones.
-fn nearest<'a>(
-    paths: impl Iterator<Item = (usize, &'a CagePath)> + Clone,
-    to: Vec3,
-) -> Option<(usize, usize)> {
-    // No point of a box is nearer than its nearest face or farther than its farthest
-    // corner, rounding included: every step of a squared distance keeps the order.
-    let near = |&(lo, hi): &Bounds| (to.max(lo).min(hi) - to).length_squared();
-    let far = |&(lo, hi): &Bounds| (lo - to).abs().max((hi - to).abs()).length_squared();
+/// The squared distance from `to` to the nearest face of a box: no point in it is nearer,
+/// rounding included, as every step of a squared distance keeps the order.
+fn nearest_in((lo, hi): Bounds, to: Vec3) -> f32 {
+    (to.max(lo).min(hi) - to).length_squared()
+}
+
+/// The squared distance from `to` to the farthest corner of a box: no point in it is farther,
+/// as in [`nearest_in`].
+fn farthest_in((lo, hi): Bounds, to: Vec3) -> f32 {
+    (lo - to).abs().max((hi - to).abs()).length_squared()
+}
+
+/// A squared distance that some point over `paths` is within, read off the boxes alone.
+#[cold]
+#[inline(never)]
+fn bound_of_boxes<'a>(paths: impl Iterator<Item = (usize, &'a CagePath)> + Clone, to: Vec3) -> f32 {
+    let far = |&bounds: &Bounds| farthest_in(bounds, to);
     let mut within = paths
         .clone()
         .flat_map(|(_, at)| at.stretches.iter().map(far))
         .fold(f32::INFINITY, f32::min);
-    for (_, at) in paths.clone() {
-        for (stretch, boxes) in at.stretches.iter().zip(at.boxes.chunks(STRETCH)) {
-            if near(stretch) <= within {
+    for (_, at) in paths {
+        for (&stretch, boxes) in at.stretches.iter().zip(at.boxes.chunks(STRETCH)) {
+            if nearest_in(stretch, to) <= within {
                 within = boxes.iter().map(far).fold(within, f32::min);
             }
         }
     }
+    within
+}
+
+/// The nearest point over `paths`, the first of equally near ones.
+///
+/// `within` is the squared distance to any one of these points, where the caller knows one:
+/// what is farther is passed over.
+fn nearest<'a>(
+    paths: impl Iterator<Item = (usize, &'a CagePath)> + Clone,
+    to: Vec3,
+    within: Option<f32>,
+) -> Option<(usize, usize)> {
+    let near = |&bounds: &Bounds| nearest_in(bounds, to);
+    let within = within.unwrap_or_else(|| bound_of_boxes(paths.clone(), to));
     let mut best: Option<(usize, usize, f32)> = None;
     for (path, at) in paths {
         for (stretch, bounds) in at.stretches.iter().enumerate() {

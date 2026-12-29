@@ -5,6 +5,7 @@
 use n3ds_drive::Input;
 use n3ds_drive::campaign::{Look, Outcome};
 use n3ds_drive::campaign_screens::{Campaign, Look as CampaignLook};
+use n3ds_drive::locks::Locks;
 use n3ds_drive::menu::cell_choice;
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::team_select::{CellOutcome, Chosen, ForCell, Opening, TeamSelect};
@@ -72,6 +73,7 @@ pub enum Asked {
 pub struct Host<'a> {
     pub shell: &'a Shell,
     pub offer: &'a Offer,
+    pub locks: &'a Locks,
     pub pick: &'a Pick,
     pub keeper: &'a Keeper,
     /// The alternate hulls a team may fly, as `Team Selection` offers them.
@@ -188,6 +190,7 @@ impl Screens {
         let shell = host.shell;
         let mode = cell_choice(host.pick, host.offer, cell, difficulty)?.mode;
         let records = host.keeper.store();
+        let open = host.locks.offer(host.offer, &records, &host.pick.class);
         let (page, lines) = TeamSelect::open(&Opening {
             livery: host.pick.livery(),
             hulls_of: host.hulls_of,
@@ -197,7 +200,7 @@ impl Screens {
             layout: &shell.layout,
             strings: &shell.strings,
             records: &records,
-            teams: &host.offer.teams,
+            teams: &open.teams,
             mode,
             selected: &host.pick.team,
         })?;

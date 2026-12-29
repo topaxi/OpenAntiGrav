@@ -29,7 +29,6 @@ serves setting:graphics.boost_fov_kick
 serves setting:graphics.camera_view
 serves setting:graphics.chase_camera
 serves setting:graphics.fov
-serves setting:graphics.hud_safe_area
 serves setting:language
 serves setting:licences.row
 serves setting:power.mode
@@ -112,6 +111,7 @@ lacks setting:graphics.boost_zoom not ported yet
 lacks setting:graphics.circuit_lighting the effect is not ported yet
 lacks setting:graphics.cpu_governor fixed hardware: no display or graphics settings
 lacks setting:graphics.glow_offset fixed hardware: no display or graphics settings
+lacks setting:graphics.hud_safe_area the screen is the console's own and shows its whole picture
 lacks setting:graphics.minimum_resolution fixed hardware: no display or graphics settings
 lacks setting:graphics.mod_shaders no mods are loaded
 lacks setting:graphics.model_detail not ported yet

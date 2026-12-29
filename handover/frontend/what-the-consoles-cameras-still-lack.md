@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [pulse, pure]
-updated: 2026-12-27
-summary: "Console race cameras: the flight's voice-over and the race-end d-pad are not on the PSP or 3DS"
+updated: 2026-12-29
+summary: "Console race cameras: the race-end d-pad is not on the PSP or 3DS; the flight's voice is unheard on real hardware"
 size: S (50)
 difficulty: easy (45)
 kind: debt
@@ -13,13 +13,14 @@ kind: debt
 ## Open
 
 The PSP and 3DS take the race cameras from `oag_raceplay::race_camera`
-(`docs/architecture/console-targets.md`, "The race camera and the air brake flaps"). Two things
-the desktop does are missing:
+(`docs/architecture/console-targets.md`, "The race camera and the air brake flaps"). One thing
+the desktop does is missing:
 
-- The flight's voice-over: neither port decodes a named disc song outside the music path.
 - The d-pad on the race-end photo screen (`Race::spectator_press`): the spectator cuts on its own.
 
 The track panel, the cockpit hit's static, the wreck camera and the spectator have not been seen on real hardware.
+The flight's voice-over (`docs/architecture/console-targets.md`, "The voice over the flight")
+has not been heard on a real PSP or 3DS.
 
 ## Next Steps
 

@@ -125,6 +125,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     zone_fallback: None,
     zone_sky: Some(ZONE_SKY),
     detonator: Some(DETONATOR),
+    pad_donor: Some("/data/environments/02_track/track.vex"),
     zone_battle: Some(crate::zone_battle::ZONE_BATTLE),
     team_variants: Some(&TEAM_VARIANTS),
     guest_roster: None,
