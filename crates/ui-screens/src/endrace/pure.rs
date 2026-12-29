@@ -16,6 +16,7 @@ use oag_ui::screen::argb_to_rgba;
 
 use super::Layout;
 use super::draw::font_line_height;
+use super::trophy::TrophyPose;
 
 pub mod reveal;
 
@@ -627,17 +628,6 @@ pub const TROPHY_TURN_TICKS: u32 = 126;
 /// projection matrix of the original's own frame (`docs/formats/pure-campaign.md`, "The cup on
 /// the results page").
 pub const TROPHY_FOV_Y: f32 = 1.134_464;
-
-/// The cup as one frame draws it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct TrophyPose {
-    /// The page's own `<Mode3D>` placement, turned.
-    pub model: oag_ui::screen::Model,
-    /// Seconds into the model's own draw-in, which holds once it is over.
-    pub seconds: f32,
-    /// The camera's vertical field of view, radians.
-    pub fov_y: f32,
-}
 
 /// Where `medal`'s cup stands on a page `ticks` old. `None` on a page with no cup and while
 /// the cup has not yet shown.
