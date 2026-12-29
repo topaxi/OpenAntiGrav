@@ -110,12 +110,15 @@ the file; an unknown key inside a table is reported as unread.
 
 | Class | Weapons |
 | --- | --- |
-| Offensive | Rocket, Missile, Quake, Cannon, Plasma, Shuriken, Repulser, Disruptor |
-| Defensive | Turbo, Shield, Autopilot, Bomb, Mine, LeachBeam |
+| Offensive | Rocket, Missile, Quake, Cannon, Plasma, Shuriken, Repulser |
+| Defensive | Turbo, Shield, Autopilot, Bomb, Mine, LeachBeam, Disruptor |
 
   The first five offensive and the six defensive are the 2048 lineage's
   ([`pickups.md`](../gameplay/pickups.md#2048s-pad-sets)). Shuriken, Repulser and Disruptor have no
-  class in any original, so their place is chosen, not measured (2026-12-28 for the first two).
+  class in any original, so their place is a decision of this project, not a measurement:
+  Shuriken and Repulser offensive (2026-12-28), Pure's Disruptor **defensive** (2026-12-29)
+  because it does no damage (it is the predecessor of the Leech Beam, which 2048 and Omega class
+  defensive).
 - A weapon a title's table does not weigh never comes up. A mod's own pickup is in no class.
 - On a title without pad sets, the mode picks no mask: the elimination twins and the race pads are
   all armed, each with its own class, unless the track's `[pads]` table says otherwise.

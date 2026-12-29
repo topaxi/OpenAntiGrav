@@ -18,7 +18,7 @@ use oag_trackfile::fixture::oval;
 use oag_vex::pads::{PadClass, PadSet, PadVolume};
 
 /// Both of a title's weapon lists, as the expectation and not as the code under test reads them.
-const OFFENSIVE: [Weapon; 8] = [
+const OFFENSIVE: [Weapon; 7] = [
     Weapon::Rocket,
     Weapon::Missile,
     Weapon::Quake,
@@ -26,15 +26,15 @@ const OFFENSIVE: [Weapon; 8] = [
     Weapon::Plasma,
     Weapon::Shuriken,
     Weapon::Repulser,
-    Weapon::Disruptor,
 ];
-const DEFENSIVE: [Weapon; 6] = [
+const DEFENSIVE: [Weapon; 7] = [
     Weapon::Turbo,
     Weapon::Shield,
     Weapon::Autopilot,
     Weapon::Bomb,
     Weapon::Mine,
     Weapon::LeachBeam,
+    Weapon::Disruptor,
 ];
 
 /// Crossings per pad. Enough that every weapon a title weights comes up.
@@ -123,6 +123,7 @@ fn check(source: &str) {
         );
         let both: BTreeSet<Weapon> = offensive.union(&defensive).copied().collect();
         assert_eq!(both, either, "a weapon has no pad, {context}");
+        assert!(offensive.is_disjoint(&defensive), "both pads, {context}");
     }
 }
 

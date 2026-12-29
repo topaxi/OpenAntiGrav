@@ -193,8 +193,9 @@ impl WeaponPadSets {
     };
 
     /// What a track file's marked pads hand out, on every title: [`Self::LINEAGE`] with the
-    /// weapons the lineage never had a class for, Shuriken, Repulser and Disruptor, all
-    /// offensive. Chosen, not measured (`docs/formats/track-file.md`, "Pads per race mode").
+    /// weapons the lineage never had a class for. Shuriken and Repulser are offensive; Pure's
+    /// Disruptor is defensive, because it does no damage (it is the Leech Beam's predecessor).
+    /// Chosen, not measured (`docs/formats/track-file.md`, "Pads per race mode").
     pub const AUTHORED: Self = {
         use oag_tables::weapons::Weapon;
         Self {
@@ -206,6 +207,14 @@ impl WeaponPadSets {
                 Weapon::Plasma,
                 Weapon::Shuriken,
                 Weapon::Repulser,
+            ],
+            defensive: &[
+                Weapon::Turbo,
+                Weapon::Shield,
+                Weapon::Autopilot,
+                Weapon::Bomb,
+                Weapon::Mine,
+                Weapon::LeachBeam,
                 Weapon::Disruptor,
             ],
             ..Self::LINEAGE
@@ -235,6 +244,20 @@ mod tests {
                 key([0.0, 1072.0, 0.0]),
                 key([512.0, 16.0, 0.0]),
             ]
+        );
+    }
+
+    #[test]
+    fn every_weapon_is_in_exactly_one_authored_class() {
+        let sets = WeaponPadSets::AUTHORED;
+        for weapon in oag_tables::weapons::Weapon::ALL {
+            let classes = usize::from(sets.offensive.contains(&weapon))
+                + usize::from(sets.defensive.contains(&weapon));
+            assert_eq!(classes, 1, "{weapon:?}");
+        }
+        assert_eq!(
+            sets.offensive.len() + sets.defensive.len(),
+            oag_tables::weapons::Weapon::ALL.len()
         );
     }
 

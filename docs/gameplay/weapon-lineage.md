@@ -73,7 +73,7 @@ pad stamp, are the circuit's
 
 A **track file that classes a weapon pad** is the one case where a pad's class limits the draw on
 a title without pad sets: every title then takes `WeaponPadSets::AUTHORED`, the 2048 lineage's
-lists with Shuriken, Repulser and Disruptor added as offensive (chosen;
+lists with Shuriken and Repulser added as offensive and Disruptor as defensive (chosen;
 [track-file.md](../formats/track-file.md#pads-per-race-mode),
 `crates/raceplay/tests/pad_class_track_ground_truth.rs`). Disc circuits are unchanged.
 
