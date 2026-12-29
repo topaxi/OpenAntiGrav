@@ -428,6 +428,7 @@ impl Session {
             // Taken every tick so a press made while paused or in a menu is spent there, and
             // acted on only by the unpaused race arm below.
             let music_input = self.controls.take_music();
+            self.step_stereo_button();
             self.frame_timing.sampled(web_time::Instant::now());
             self.pad_dir = super::menu_sound::pad_direction(self.controls.buttons());
             // The pad spoke: the drawn cursor goes until the mouse moves
@@ -957,7 +958,10 @@ impl Session {
                     // nothing new here for the menus to navigate with anyway
                     // - and the pointer is held back with it, so a click
                     // cannot move the page under a prompt or a capture.
-                    let events = if self.awaiting_binding.is_some() || prompt_was_open {
+                    let events = if self.awaiting_binding.is_some()
+                        || prompt_was_open
+                        || super::stereo_button::holds_the_menu(&mut self.controls, &grid)
+                    {
                         Vec::new()
                     } else {
                         stage.pad_cursor = !self.pointer.pointer_spoke_last();

@@ -116,6 +116,7 @@ mod screens;
 mod seat_assign;
 mod shot_open;
 mod shoulder;
+mod stereo_button;
 mod stutter;
 pub(crate) mod timing;
 

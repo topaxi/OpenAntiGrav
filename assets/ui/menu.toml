@@ -2375,6 +2375,15 @@ label = "TOUCH CONTROLS"
 string_id = "OAG_CONTROLS_TOUCH_PAGE"
 target = "touch_controls"
 
+# The key, pad button or combination that switches 3D MODE anywhere, none until the player
+# reads one in. Stored in `[stereo] button`; it never reaches the race.
+[[page.entry]]
+kind = "shortcut"
+label = "3D BUTTON"
+string_id = "OAG_DISPLAY_STEREO_BUTTON"
+setting = "stereo.button"
+action = "bind_stereo_button"
+
 # The one row on this page that is not a key binding, and the reason it sits
 # below the bindings rather than above them: it does not rebind a key. It
 # chooses which *gesture* a sideshift takes, which is the original's own

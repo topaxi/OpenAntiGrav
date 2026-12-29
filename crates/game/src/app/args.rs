@@ -13,6 +13,7 @@ use oag_gameplay::ControlScheme;
 use oag_gameplay::triggers::TriggerMode;
 use oag_input::bindings::Bindings;
 use oag_input::music::MusicBindings;
+use oag_input::shortcut::Shortcut;
 
 use crate::app::cli::Cli;
 
@@ -115,6 +116,15 @@ pub(crate) fn resolve_music_bindings(settings: &settings::Settings) -> MusicBind
         warn!("ignoring [controls.music] {problem}; that action stays unbound");
     }
     bindings
+}
+
+/// What switches 3D from the keyboard or a pad: `[stereo] button`. A list with an entry that
+/// cannot be read is reported and leaves it unbound.
+pub(crate) fn resolve_stereo_button(settings: &settings::Settings) -> Shortcut {
+    settings.stereo.shortcut().unwrap_or_else(|problem| {
+        warn!("ignoring [stereo] button: {problem}");
+        Shortcut::default()
+    })
 }
 
 /// Parses `--loading-step`'s value into the phase the capture draws.
