@@ -151,13 +151,6 @@ fn pilot_assist() -> String {
 }
 
 impl Options {
-    /// The scale `title`'s HUD and menu pages are drawn at about the centre of the screen
-    /// (`oag_title::HudArt::safe_area_scale`).
-    #[must_use]
-    pub fn screen_scale(&self, title: &oag_title::Title) -> f32 {
-        title.hud_art.safe_area_scale(self.graphics.hud_safe_area)
-    }
-
     /// Puts what is kept on the rows that show it, in a menu of `title`.
     pub fn seed(&self, menu: &mut Menu, title: &oag_title::Title) {
         for (setting, value) in [
