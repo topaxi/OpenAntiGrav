@@ -45,12 +45,27 @@ impl Race {
                 self.core.air_brakes[slot] = [None; 2];
                 continue;
             }
-            let running = !world.race[slot].finished;
+            let finished = world.race[slot].finished;
+            let running = !finished;
             let controls = oag_gameplay::ship_controls(inputs.get(slot), self.core.sim.scheme);
             let spread = self.air_brake_spread(slot);
             let [left, right] = &mut self.core.air_brakes[slot];
-            *left = step(*left, controls.airbrake_left > 0.0, running, 360 - spread);
-            *right = step(*right, controls.airbrake_right > 0.0, running, spread);
+            let held = self.core.pad_brakes[slot].map(|down| finished && down);
+            let left_down = controls.airbrake_left > 0.0 || held[0];
+            let right_down = controls.airbrake_right > 0.0 || held[1];
+            *left = step(*left, left_down, running, 360 - spread);
+            *right = step(*right, right_down, running, spread);
+        }
+    }
+
+    /// What the pads hold under the end screens, whose ticks are stepped without them: a
+    /// brake down since before the line sounds on until the person lets go, as the original's
+    /// does (`docs/ghidra/functions/psp-pulse-usa/air-brake-sound.md`, "Pause and end screens").
+    pub fn note_brakes_under_the_end_screens(&mut self, inputs: &PlayerInputs) {
+        for slot in 0..MAX_SHIPS {
+            let controls = oag_gameplay::ship_controls(inputs.get(slot), self.core.sim.scheme);
+            self.core.pad_brakes[slot] =
+                [controls.airbrake_left > 0.0, controls.airbrake_right > 0.0];
         }
     }
 
@@ -77,9 +92,19 @@ impl SimRace {
     /// The air brakes that sound. None once the world stands still under the end screens, where
     /// no tick is left to let go of one.
     pub(crate) fn sounding_air_brakes(&self) -> Sides {
-        if self.sim.finished() && !self.runs_on_after_the_end() {
+        if self.stands_still_under_the_end_screens() {
             return Sides::default();
         }
         self.air_brakes
+    }
+
+    /// Whether an Autopilot sounds. None once the world stands still under the end screens,
+    /// where its timer would never run out.
+    pub(crate) fn sounding_autopilot(&self) -> bool {
+        !self.stands_still_under_the_end_screens() && self.autopilot_is_active()
+    }
+
+    fn stands_still_under_the_end_screens(&self) -> bool {
+        self.sim.finished() && !self.runs_on_after_the_end()
     }
 }

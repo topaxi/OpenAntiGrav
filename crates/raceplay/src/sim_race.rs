@@ -31,6 +31,9 @@ pub struct SimRace {
     /// The air brakes that sound ([`crate::air_brake_sound`]). Not state.
     #[cfg(feature = "sound")]
     pub(crate) air_brakes: crate::air_brake_sound::Sides,
+    /// What each pad holds under the end screens ([`crate::air_brake_sound`]). Not state.
+    #[cfg(feature = "sound")]
+    pub(crate) pad_brakes: [[bool; 2]; oag_gameplay::MAX_SHIPS],
 }
 
 impl SimRace {

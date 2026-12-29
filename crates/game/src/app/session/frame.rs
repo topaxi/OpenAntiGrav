@@ -1076,6 +1076,7 @@ impl Session {
                             net.step_finished(&mut stage.race);
                         }
                         None => {
+                            stage.race.note_brakes_under_the_end_screens(&inputs);
                             stage.race.tick_finished();
                             stage.refresh_endrace_board();
                         }

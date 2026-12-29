@@ -228,6 +228,14 @@ impl Playing {
         }
     }
 
+    /// Freezes the handle's voices for a pause; the mixer's release of its held voices lets
+    /// them run on.
+    pub(super) fn hold(&self, mixer: &mut Mixer) {
+        for voice in &self.voices {
+            mixer.hold(voice.id);
+        }
+    }
+
     /// The game's stop of the handle: its voices stop, then the commands after
     /// the list's `0x2b` play, untracked
     /// ([`Runner::release`](oag_formats::sblk::runner::Runner::release)).
@@ -538,6 +546,20 @@ impl Held {
         } else {
             Play::once(sound, bus)
         });
+    }
+
+    /// Takes the `~AUTOPILOT` handle out, held, so that ending the race's other sounds leaves
+    /// it to the resume.
+    pub(super) fn hold_autopilot(&mut self, mixer: &mut Mixer) -> Option<Playing> {
+        if let Some(playing) = &self.autopilot {
+            playing.hold(mixer);
+        }
+        self.autopilot.take()
+    }
+
+    /// Gives back what [`Self::hold_autopilot`] took.
+    pub(super) fn restore_autopilot(&mut self, playing: Option<Playing>) {
+        self.autopilot = playing;
     }
 
     /// Releases every open handle, on leaving the race.
