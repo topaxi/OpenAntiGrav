@@ -438,14 +438,8 @@ fn home_returns_to_the_screen_it_was_opened_from() {
         assert_eq!(walk.state(), w2048::HOME, "the house on {origin}");
         tap(&mut walk, (883.0, 480.0));
         assert_eq!(walk.state(), origin, "the tick on Home");
-        // Through `options` and the community page, each of which returns to `Home` by a named hop.
-        walk.press(Triangle);
-        walk.route(&[Right, Right, Right, Cross]);
-        assert_eq!(walk.state(), w2048::OPTIONS_CAMERA, "from {origin}");
-        walk.route(&[Circle, Circle]);
-        assert_eq!(walk.state(), w2048::HOME, "the options tick");
-        walk.press(Circle);
-        assert_eq!(walk.state(), origin, "Home after the options trip");
+        // Through the community page, which returns to `Home` by a named hop. The OPTIONS tile
+        // leaves the front end, so its trip is `drive_ground_truth::options_hub_2048`'s.
         walk.press(Triangle);
         walk.route(&[Right, Cross]);
         assert_eq!(walk.state(), w2048::COMMUNITY_ADHOC_CHECK);

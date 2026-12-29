@@ -1214,6 +1214,8 @@ fn options_camera_is_reached_directly_from_home_and_the_choice_cycles() {
     let Some(source) = source() else { return };
     let loaded = boot::load(&options(&source)).expect("the whole boot");
     let mut frontend = loaded.frontend;
+    // The disc's own panels, which a comparison with the original keeps.
+    frontend.use_original_controls();
     drive_to_home(&mut frontend);
     let mut input = Input::new();
     for _ in 0..3 {
@@ -1282,6 +1284,8 @@ fn options_camera_carries_the_screen_size_control() {
         .safe_area
         .expect("2048 offers the slider");
     let mut frontend = loaded.frontend;
+    // The disc's own panels, which a comparison with the original keeps.
+    frontend.use_original_controls();
     frontend.set_screen_size(area.value, None);
     frontend.set_option_defaults(oag_game::settings::option_defaults());
     drive_to_home(&mut frontend);
@@ -1354,6 +1358,8 @@ fn options_pilot_reports_the_players_choice() {
     let Some(source) = source() else { return };
     let loaded = boot::load(&options(&source)).expect("the whole boot");
     let mut frontend = loaded.frontend;
+    // The disc's own panels, which a comparison with the original keeps.
+    frontend.use_original_controls();
     drive_to_home(&mut frontend);
     let mut input = Input::new();
     for _ in 0..3 {

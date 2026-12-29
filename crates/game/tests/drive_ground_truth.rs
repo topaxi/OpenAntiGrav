@@ -44,6 +44,7 @@ mod mod_list;
 #[cfg(unix)]
 mod mod_shaders;
 mod music;
+mod options_hub_2048;
 mod own_circuit;
 mod page_back;
 mod photo_row;
