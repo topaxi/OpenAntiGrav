@@ -830,6 +830,12 @@ target = "graphics"
 
 [[page.entry]]
 kind = "submenu"
+label = "HUD"
+string_id = "OAG_OPTIONS_HUD"
+target = "hud"
+
+[[page.entry]]
+kind = "submenu"
 label = "AUDIO"
 string_id = "OAG_OPTIONS_AUDIO"
 target = "audio"
@@ -840,27 +846,11 @@ label = "CONTROLS"
 string_id = "OAG_OPTIONS_CONTROLS"
 target = "controls"
 
-# The name every title shares, and the tag Pulse and Pure draw (`oag_title::profile`). The
-# rows are dropped on a title that keeps neither (`drop_unavailable_player_rows`).
-[[page.entry]]
-kind = "action"
-label = "PLAYER NAME"
-string_id = "OAG_OPTIONS_PLAYER_NAME"
-action = "edit_player_name"
-
-[[page.entry]]
-kind = "action"
-label = "PLAYER TAG"
-string_id = "OAG_OPTIONS_PLAYER_TAG"
-action = "edit_player_tag"
-
-# Ours - no disc has ever shipped a pilot editor, because pilots are this
-# project's own invention. See `crates/game/src/pilots.rs`.
 [[page.entry]]
 kind = "submenu"
-label = "AI PILOTS"
-string_id = "OAG_PILOT_PAGE_TITLE"
-target = "pilots"
+label = "GAME"
+string_id = "OAG_OPTIONS_GAME"
+target = "game"
 
 # Also read from the source. Applied live, not on the next launch:
 # `Session::apply_setting`'s own "language" row calls `Session::resupply_language`,
@@ -885,6 +875,41 @@ string_id = "OAG_MENU_BACK"
 id = "display"
 title = "DISPLAY"
 title_string_id = "OAG_OPTIONS_DISPLAY"
+
+[[page.entry]]
+kind = "submenu"
+label = "WINDOW"
+string_id = "OAG_OPTIONS_WINDOW"
+target = "window"
+
+[[page.entry]]
+kind = "submenu"
+label = "PICTURE"
+string_id = "OAG_OPTIONS_PICTURE"
+target = "picture"
+
+[[page.entry]]
+kind = "submenu"
+label = "CAMERA"
+string_id = "OAG_OPTIONS_CAMERA"
+target = "camera"
+
+[[page.entry]]
+kind = "submenu"
+label = "3D"
+string_id = "OAG_OPTIONS_3D"
+target = "stereo"
+
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
+# Where the picture is shown and how often.
+[[page]]
+id = "window"
+title = "WINDOW"
+title_string_id = "OAG_OPTIONS_WINDOW"
 
 # The screens this machine has, read at runtime the way the tracks and the
 # languages are: a definition file cannot know them, and a compositor is free to
@@ -959,136 +984,6 @@ string_id = "OAG_DISPLAY_ASPECT_RATIO"
 setting = "display.aspect"
 values = ["psp", "ps2", "wide", "free"]
 
-# Which of the source's own front-end stylings to draw. The values are the
-# *disc's*, not this build's: Wipeout HD's `OPT_FE_STYLE` offers `HD` and
-# `FURY`, and that disc ships every loading-screen illustration twice -
-# white-and-blue for the base game, black-and-red for Fury. Every other title in
-# hand offers one, so the row shows a single value and states the fact rather
-# than offering a choice that does nothing.
-#
-# The end screens follow it too, from the next finish (`docs/ui/endrace-screens.md`, "HD's FE
-# style on the end screen"). Applies to the next loading screen, not to the one on screen - the
-# illustration is decoded when the setting changes, which is a disc read and so
-# happens in the menus rather than mid-load. See
-# `Session::reload_loading_assets`.
-[[page.entry]]
-kind = "choice"
-label = "FRONT END STYLE"
-string_id = "OAG_DISPLAY_FRONT_END_STYLE"
-setting = "display.front_end_style"
-values_from = "front_end_styles"
-
-# Which `HUD STYLE` skin a race draws, or `OFF` for no race HUD (the song marquee included, the
-# countdown not). The skins are the title's (`oag_title::HudLayouts::skins`): HD and Omega author
-# `HD`, `2097` and `WIP3OUT` (`additional_definition.xml`, default `HD`), Pure lists `PURE` and
-# 2048 `2048`, `2097` and `WIP3OUT` (retro sets its package ships and its game never draws). The
-# row is dropped on Pulse, which has DYNAMIC HUD's `off`
-# (`menu::Definition::drop_unavailable_hud_style`). `2097` and `WIP3OUT` need 6000 and 10000
-# loyalty. Read when a race loads (`docs/ui/hud-skins.md`, "F. HUD STYLE and OFF").
-[[page.entry]]
-kind = "choice"
-label = "HUD STYLE"
-string_id = "OAG_DISPLAY_HUD_STYLE"
-setting = "display.hud_style"
-values_from = "hud_styles"
-restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
-
-# How much of the screen the front end and the HUD use: HD's own `Screen Size` slider
-# (`OPT_SCREEN_SIZE`, `additional_definition.xml`'s `Safe Area Setting`, 80 to 100 in steps of 2,
-# default 90) and, on a title whose disc authors none, the same range with a default of 100 so it
-# looks unchanged until moved (`oag_title::hud::SafeArea`). One value for every title
-# (`[graphics] hud_safe_area`), the values supplied from the booted title's data. Applies live.
-[[page.entry]]
-kind = "choice"
-label = "SCREEN SIZE"
-string_id = "OAG_DISPLAY_SCREEN_SIZE"
-setting = "graphics.hud_safe_area"
-values_from = "safe_areas"
-
-# Pulse's `Dynamic HUD` option (`Additional_Definition.xml`, a list of `FE_DEFAULT`,
-# `FE_CONCAVE`, `FE_FLAT` and `FE_OFF`, default `FE_DEFAULT`). `off` draws no HUD at all, the
-# song marquee included (`docs/ghidra/functions/psp-pulse-usa/now-playing.md`). `concave` bends
-# every HUD vertex towards the middle row, `flat` never, and `default` in the cockpit view only
-# (`docs/ghidra/functions/psp-pulse-usa/hud-game-options.md`). Every other title keeps `default`
-# (flat) and `concave`, Pulse's warp on its HUD
-# (`menu::Definition::drop_unavailable_dynamic_hud`). Applies live.
-[[page.entry]]
-kind = "choice"
-label = "DYNAMIC HUD"
-string_id = "OAG_DISPLAY_DYNAMIC_HUD"
-setting = "display.dynamic_hud"
-values = ["default", "concave", "flat", "off"]
-
-# What the other craft of a race wear, on a title that paints its field
-# (`menu::Definition::drop_unavailable_opponent_paint`: Pulse). `original` is the original's
-# rule, the field in the paint the player picked; `random` draws one of each team's paints for
-# each opponent (`docs/gameplay/player-skins.md`, "Opponents"). Read when a race loads.
-[[page.entry]]
-kind = "choice"
-label = "OPPONENT PAINT"
-string_id = "OAG_DISPLAY_OPPONENT_PAINT"
-setting = "display.opponent_paint"
-values = ["original", "random"]
-restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
-
-# Pulse's `Ghost Ship Visible` and `Auto Load Ghost` (`Additional_Definition.xml`'s `Settings`
-# screen, `FE_ON` / `FE_OFF`, default on; the PS2 list lacks the second and the PSP list wins).
-# Visible off stops drawing the ghost ship and nothing else: it is still raced, recorded and
-# replaced by a quicker lap. Auto load off races no stored ghost when a Time Trial or Speed Lap
-# starts; the run is still recorded and a quicker lap still saved. Each is dropped on a title whose
-# options list no such row (`menu::Definition::drop_unavailable_game_options`).
-[[page.entry]]
-kind = "choice"
-label = "GHOST SHIPS VISIBLE"
-string_id = "OAG_DISPLAY_GHOST_SHIP_VISIBLE"
-setting = "display.ghost_ship_visible"
-values = ["on", "off"]
-
-[[page.entry]]
-kind = "choice"
-label = "AUTO LOAD GHOST"
-string_id = "OAG_DISPLAY_AUTO_LOAD_GHOST"
-setting = "display.auto_load_ghost"
-values = ["on", "off"]
-
-# Pulse's `Multiplayer Tags` (PSP list; `FE_ON` / `FE_OFF`, default on): each other person's name
-# over their craft in a multiplayer race. Dropped on a title whose options list no such row
-# (`menu::Definition::drop_unavailable_game_options`). Applies live.
-[[page.entry]]
-kind = "choice"
-label = "MULTIPLAYER TAGS"
-string_id = "OAG_DISPLAY_MULTIPLAYER_TAGS"
-setting = "display.multiplayer_tags"
-values = ["on", "off"]
-
-# Ours: a box over each rival behind while looking back against the computer. Offered where the
-# title's look back takes the HUD off (Pulse, Pure); the others draw their own. Applies live.
-[[page.entry]]
-kind = "choice"
-label = "REAR MARKERS"
-string_id = "OAG_DISPLAY_REAR_MARKERS"
-setting = "display.rear_markers"
-values = ["on", "off"]
-
-# `off` never waits and tears; `on` is classic vsync, which never tears and
-# halves the rate when a frame misses a refresh; `smooth` is that miss handled
-# properly - the newest finished frame is presented and the rest discarded.
-#
-# Defaults to `off` with the limit at 240: this is a racing game, vsync costs a
-# frame of latency, and 240 is the top of the tier displays are built at so it
-# caps nothing common while still bounding a menu page that would otherwise run
-# at four figures.
-# On by default (chosen, not measured): a race left running under an alt-tab, a
-# notification or the Steam Deck's overlay is a crash nobody saw. Off for a
-# player who keeps the game live on a second monitor. Minimising the window
-# pauses whatever this says.
-[[page.entry]]
-kind = "choice"
-label = "PAUSE ON FOCUS LOSS"
-string_id = "OAG_DISPLAY_PAUSE_ON_FOCUS_LOSS"
-setting = "display.pause_on_focus_loss"
-values = ["on", "off"]
-
 [[page.entry]]
 kind = "choice"
 label = "VSYNC"
@@ -1127,6 +1022,17 @@ values = [
     "refresh_rate",
 ]
 
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
+# What is done to a finished frame.
+[[page]]
+id = "picture"
+title = "PICTURE"
+title_string_id = "OAG_OPTIONS_PICTURE"
+
 # Both are applied by the blit that puts the finished frame on the surface, so
 # both cover every stage and both show on this page as they are changed - which
 # is the only way to calibrate a picture. Percentages: 100 leaves the frame
@@ -1148,6 +1054,145 @@ label = "GAMMA"
 string_id = "OAG_DISPLAY_GAMMA"
 setting = "display.gamma"
 values = ["60", "80", "90", "100", "110", "120", "140"]
+
+
+# A simulation of the display the title ran on, drawn over the finished frame
+# - menus, HUD and all - just before brightness and gamma. The list is
+# supplied at runtime: `off`, the presets built into the binary (the PSP's
+# two panels, three kinds of CRT) and every `.wgsl` file in the player's own
+# `shaders/` directory beside `settings.toml`, where a copied built-in can be
+# tuned or a new one written; a saved edit shows within a second, without a
+# restart. See `docs/rendering/screen-filters.md` for the file contract.
+#
+# On this page and per title, not on DISPLAY beside brightness and gamma where
+# "applied after drawing" would otherwise put it: the right filter depends on
+# which machine the title ran on, so it lives in `[render_profiles.<title>]`
+# like SHADOWS. Applies live, which is the only way to pick one.
+[[page.entry]]
+kind = "choice"
+label = "SCREEN FILTER"
+string_id = "OAG_GRAPHICS_SCREEN_FILTER"
+setting = "graphics.screen_filter"
+values_from = "screen_filters"
+
+
+# How much of the filter shows: a mix between the untouched frame and the
+# filter's output, applied by the pass itself so it means the same for every
+# preset. Greyed while no filter is selected, and left off the page while the
+# selected filter's own header says `fixed_strength` (a preset that moves
+# pixels, where a mix would show two pictures).
+[[page.entry]]
+kind = "choice"
+label = "SCREEN FILTER STRENGTH"
+string_id = "OAG_GRAPHICS_SCREEN_FILTER_STRENGTH"
+setting = "graphics.screen_filter_strength"
+disabled_by = { setting = "graphics.screen_filter", value = "off" }
+values = ["25", "50", "75", "90", "100"]
+
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
+# How the player sees the race.
+[[page]]
+id = "camera"
+title = "CAMERA"
+title_string_id = "OAG_OPTIONS_CAMERA"
+
+
+# Which of the original's three in-race perspectives to fly with. The set and the
+# order are **recovered** (confidence 88): `Camera_UpdatePlayerView` rotates one
+# profile setting through exactly these three, in this order, wrapping - see
+# `docs/ghidra/functions/psp-pulse-usa/camera.md`. Which one a fresh install
+# starts on is *not* recovered; `far` is this project's choice, being what the
+# game rendered before the other two existed.
+#
+# The values are listed in the cycle's own order rather than nearest-first, so
+# moving the row and pressing the in-race cycle button (SELECT, or TAB on a
+# keyboard) walk the same sequence. No `restart_required`: this one applies to a
+# race already running, which is the whole point of there being a button for it.
+[[page.entry]]
+kind = "choice"
+label = "CAMERA VIEW"
+string_id = "OAG_GRAPHICS_CAMERA_VIEW"
+setting = "graphics.camera_view"
+values = ["internal", "close", "far"]
+
+# Whose far chase camera flies a loop or a steep bank. `openantigrav` is the default: the eye
+# stays along the craft's own up. `original` is the recovered rig, which lifts it by the world
+# height of that axis (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The far block's lift
+# follows the world height of the craft's up axis"). Only the far view differs. Dropped on a
+# title whose original lifts the eye another way (HD, 2048, Omega). Applies live.
+[[page.entry]]
+kind = "choice"
+label = "CHASE CAMERA"
+string_id = "OAG_GRAPHICS_CHASE_CAMERA"
+setting = "graphics.chase_camera"
+values = ["openantigrav", "original"]
+subtitle = "ORIGINAL sinks behind the ship in loops and on steep banks."
+subtitle_string_id = "OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE"
+
+
+# A **percentage of the field of view the disc's own data authored**, not an
+# angle. `<ExternalCameraFar fov>` comes off the disc and its unit is
+# unrecovered, so a row that let a player type `90` would be quietly asserting a
+# unit this project has not established; a multiplier says what it does without
+# claiming to know what the number underneath means. 100 is the authored value,
+# and it is the default. Applies from the next frame a race draws.
+[[page.entry]]
+kind = "choice"
+label = "FIELD OF VIEW"
+string_id = "OAG_GRAPHICS_FIELD_OF_VIEW"
+setting = "graphics.fov"
+values = ["75", "90", "100", "110", "125", "150", "175"]
+
+
+# How much a boost pad widens the field of view for a moment. **Invented, not
+# recovered** - nothing read out of either binary does this; the force it
+# rides on is real, this is authored so the player can feel it. 0 turns it
+# off, for comparing against a capture of the original, which has no such
+# effect. 8 is the original on/off toggle's subtler "on"; the default is 16,
+# one tier stronger, because 8 read as nothing happening to a player not
+# already watching for it; 32 is stronger still - see
+# `oag_game::display::BoostFovKick`.
+#
+# `restart_required` here means the same thing it does on ANTI-ALIASING's MSAA
+# levels above: the running race already baked this into `Race::start` and
+# will not pick up a change until the next one does.
+[[page.entry]]
+kind = "choice"
+label = "BOOST FOV KICK"
+string_id = "OAG_GRAPHICS_BOOST_FOV_KICK"
+setting = "graphics.boost_fov_kick"
+values = ["0", "8", "16", "32"]
+restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
+
+
+# HD's boost zoom-streak ring, borrowed by the titles that draw nothing of the
+# kind: Pulse and Pure. **An enhancement of this project's, off by default** -
+# neither original has it, and the ring's numbers are HD's own, chosen rather than
+# measured on these titles. The row is dropped on every other title (HD draws its
+# own always; 2048 and Omega are unread), by
+# `menu::Definition::drop_unavailable_boost_zoom`. Read when a race loads.
+[[page.entry]]
+kind = "choice"
+label = "BOOST ZOOM"
+string_id = "OAG_GRAPHICS_BOOST_ZOOM"
+setting = "graphics.boost_zoom"
+values = ["off", "on"]
+restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
+
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
+# Pictures for two eyes.
+[[page]]
+id = "stereo"
+title = "3D"
+title_string_id = "OAG_OPTIONS_3D"
 
 # Stereo 3D (`docs/rendering/stereo.md`, "Wired"), dropped on a title with no eye law. `3D MODE`
 # and `3D DEPTH` have the range and defaults of HD 02.30's own rows (`3D Mode`, `3D Power`), whose
@@ -1191,39 +1236,219 @@ kind = "back"
 label = "BACK"
 string_id = "OAG_MENU_BACK"
 
+# What is drawn over the race.
+[[page]]
+id = "hud"
+title = "HUD"
+title_string_id = "OAG_OPTIONS_HUD"
+
+# How much of the screen the front end and the HUD use: HD's own `Screen Size` slider
+# (`OPT_SCREEN_SIZE`, `additional_definition.xml`'s `Safe Area Setting`, 80 to 100 in steps of 2,
+# default 90) and, on a title whose disc authors none, the same range with a default of 100 so it
+# looks unchanged until moved (`oag_title::hud::SafeArea`). One value for every title
+# (`[graphics] hud_safe_area`), the values supplied from the booted title's data. Applies live.
+[[page.entry]]
+kind = "choice"
+label = "SCREEN SIZE"
+string_id = "OAG_DISPLAY_SCREEN_SIZE"
+setting = "graphics.hud_safe_area"
+values_from = "safe_areas"
+
+# Which `HUD STYLE` skin a race draws, or `OFF` for no race HUD (the song marquee included, the
+# countdown not). The skins are the title's (`oag_title::HudLayouts::skins`): HD and Omega author
+# `HD`, `2097` and `WIP3OUT` (`additional_definition.xml`, default `HD`), Pure lists `PURE` and
+# 2048 `2048`, `2097` and `WIP3OUT` (retro sets its package ships and its game never draws). The
+# row is dropped on Pulse, which has DYNAMIC HUD's `off`
+# (`menu::Definition::drop_unavailable_hud_style`). `2097` and `WIP3OUT` need 6000 and 10000
+# loyalty. Read when a race loads (`docs/ui/hud-skins.md`, "F. HUD STYLE and OFF").
+[[page.entry]]
+kind = "choice"
+label = "HUD STYLE"
+string_id = "OAG_DISPLAY_HUD_STYLE"
+setting = "display.hud_style"
+values_from = "hud_styles"
+restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
+
+# Pulse's `Dynamic HUD` option (`Additional_Definition.xml`, a list of `FE_DEFAULT`,
+# `FE_CONCAVE`, `FE_FLAT` and `FE_OFF`, default `FE_DEFAULT`). `off` draws no HUD at all, the
+# song marquee included (`docs/ghidra/functions/psp-pulse-usa/now-playing.md`). `concave` bends
+# every HUD vertex towards the middle row, `flat` never, and `default` in the cockpit view only
+# (`docs/ghidra/functions/psp-pulse-usa/hud-game-options.md`). Every other title keeps `default`
+# (flat) and `concave`, Pulse's warp on its HUD
+# (`menu::Definition::drop_unavailable_dynamic_hud`). Applies live.
+[[page.entry]]
+kind = "choice"
+label = "DYNAMIC HUD"
+string_id = "OAG_DISPLAY_DYNAMIC_HUD"
+setting = "display.dynamic_hud"
+values = ["default", "concave", "flat", "off"]
+
+# Pulse's `Multiplayer Tags` (PSP list; `FE_ON` / `FE_OFF`, default on): each other person's name
+# over their craft in a multiplayer race. Dropped on a title whose options list no such row
+# (`menu::Definition::drop_unavailable_game_options`). Applies live.
+[[page.entry]]
+kind = "choice"
+label = "MULTIPLAYER TAGS"
+string_id = "OAG_DISPLAY_MULTIPLAYER_TAGS"
+setting = "display.multiplayer_tags"
+values = ["on", "off"]
+
+# Ours: a box over each rival behind while looking back against the computer. Offered where the
+# title's look back takes the HUD off (Pulse, Pure); the others draw their own. Applies live.
+[[page.entry]]
+kind = "choice"
+label = "REAR MARKERS"
+string_id = "OAG_DISPLAY_REAR_MARKERS"
+setting = "display.rear_markers"
+values = ["on", "off"]
+
+# Which of the source's own front-end stylings to draw. The values are the
+# *disc's*, not this build's: Wipeout HD's `OPT_FE_STYLE` offers `HD` and
+# `FURY`, and that disc ships every loading-screen illustration twice -
+# white-and-blue for the base game, black-and-red for Fury. Every other title in
+# hand offers one, so the row shows a single value and states the fact rather
+# than offering a choice that does nothing.
+#
+# The end screens follow it too, from the next finish (`docs/ui/endrace-screens.md`, "HD's FE
+# style on the end screen"). Applies to the next loading screen, not to the one on screen - the
+# illustration is decoded when the setting changes, which is a disc read and so
+# happens in the menus rather than mid-load. See
+# `Session::reload_loading_assets`.
+[[page.entry]]
+kind = "choice"
+label = "FRONT END STYLE"
+string_id = "OAG_DISPLAY_FRONT_END_STYLE"
+setting = "display.front_end_style"
+values_from = "front_end_styles"
+
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
+# The player and the races.
+[[page]]
+id = "game"
+title = "GAME"
+title_string_id = "OAG_OPTIONS_GAME"
+
+# The name every title shares, and the tag Pulse and Pure draw (`oag_title::profile`). The
+# rows are dropped on a title that keeps neither (`drop_unavailable_player_rows`).
+[[page.entry]]
+kind = "action"
+label = "PLAYER NAME"
+string_id = "OAG_OPTIONS_PLAYER_NAME"
+action = "edit_player_name"
+
+[[page.entry]]
+kind = "action"
+label = "PLAYER TAG"
+string_id = "OAG_OPTIONS_PLAYER_TAG"
+action = "edit_player_tag"
+
+# Pulse's `Ghost Ship Visible` and `Auto Load Ghost` (`Additional_Definition.xml`'s `Settings`
+# screen, `FE_ON` / `FE_OFF`, default on; the PS2 list lacks the second and the PSP list wins).
+# Visible off stops drawing the ghost ship and nothing else: it is still raced, recorded and
+# replaced by a quicker lap. Auto load off races no stored ghost when a Time Trial or Speed Lap
+# starts; the run is still recorded and a quicker lap still saved. Each is dropped on a title whose
+# options list no such row (`menu::Definition::drop_unavailable_game_options`).
+[[page.entry]]
+kind = "choice"
+label = "GHOST SHIPS VISIBLE"
+string_id = "OAG_DISPLAY_GHOST_SHIP_VISIBLE"
+setting = "display.ghost_ship_visible"
+values = ["on", "off"]
+
+[[page.entry]]
+kind = "choice"
+label = "AUTO LOAD GHOST"
+string_id = "OAG_DISPLAY_AUTO_LOAD_GHOST"
+setting = "display.auto_load_ghost"
+values = ["on", "off"]
+
+# What the other craft of a race wear, on a title that paints its field
+# (`menu::Definition::drop_unavailable_opponent_paint`: Pulse). `original` is the original's
+# rule, the field in the paint the player picked; `random` draws one of each team's paints for
+# each opponent (`docs/gameplay/player-skins.md`, "Opponents"). Read when a race loads.
+[[page.entry]]
+kind = "choice"
+label = "OPPONENT PAINT"
+string_id = "OAG_DISPLAY_OPPONENT_PAINT"
+setting = "display.opponent_paint"
+values = ["original", "random"]
+restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
+
+# `off` never waits and tears; `on` is classic vsync, which never tears and
+# halves the rate when a frame misses a refresh; `smooth` is that miss handled
+# properly - the newest finished frame is presented and the rest discarded.
+#
+# Defaults to `off` with the limit at 240: this is a racing game, vsync costs a
+# frame of latency, and 240 is the top of the tier displays are built at so it
+# caps nothing common while still bounding a menu page that would otherwise run
+# at four figures.
+# On by default (chosen, not measured): a race left running under an alt-tab, a
+# notification or the Steam Deck's overlay is a crash nobody saw. Off for a
+# player who keeps the game live on a second monitor. Minimising the window
+# pauses whatever this says.
+[[page.entry]]
+kind = "choice"
+label = "PAUSE ON FOCUS LOSS"
+string_id = "OAG_DISPLAY_PAUSE_ON_FOCUS_LOSS"
+setting = "display.pause_on_focus_loss"
+values = ["on", "off"]
+
+# Ours - no disc has ever shipped a pilot editor, because pilots are this
+# project's own invention. See `crates/game/src/pilots.rs`.
+[[page.entry]]
+kind = "submenu"
+label = "AI PILOTS"
+string_id = "OAG_PILOT_PAGE_TITLE"
+target = "pilots"
+
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
 [[page]]
 id = "graphics"
 title = "GRAPHICS"
 title_string_id = "OAG_OPTIONS_GRAPHICS"
 
-# Which adapter draws the picture. On this page and not DISPLAY because the line
-# between the two is whether the renderer would notice, and *what the renderer
-# is* is the most direct case of that there could be.
-#
-# The list is what this machine can present with, supplied at runtime - nothing
-# writable here could describe a GPU. `default` is first and always, so there is
-# a way back from an adapter that has since been uninstalled.
-#
-# **An entry marked `(cpu)` renders on the processor.** wgpu has no software
-# renderer of its own; that entry appears only when the system has a software
-# driver installed - Mesa lavapipe (`vulkan-swrast` on Arch,
-# `mesa-vulkan-drivers` on Debian) or WARP on Windows - and is absent otherwise
-# rather than being offered and failing. It is a diagnostic path, not a way to
-# play: pair it with RENDER SCALE 50 to get something watchable.
-#
-# The only row on either settings page that cannot take effect this run. The
-# device is made once, at boot, and every pipeline and uploaded mesh hangs off
-# it. Not greyed and not warned - it is a live setting whose effect is simply
-# deferred, which is the same thing LANGUAGE does - so it says so instead, from
-# the moment it is moved off the adapter the game is actually drawing with. See
-# `docs/architecture/menus.md`.
 [[page.entry]]
-kind = "choice"
-label = "RENDERER"
-string_id = "OAG_GRAPHICS_RENDERER"
-setting = "graphics.renderer"
-values_from = "renderers"
-restart_required = "RESTART THE GAME TO DRAW WITH THIS"
+kind = "submenu"
+label = "RESOLUTION"
+string_id = "OAG_OPTIONS_RESOLUTION"
+target = "resolution"
+
+[[page.entry]]
+kind = "submenu"
+label = "DETAIL"
+string_id = "OAG_OPTIONS_DETAIL"
+target = "detail"
+
+[[page.entry]]
+kind = "submenu"
+label = "EFFECTS"
+string_id = "OAG_OPTIONS_EFFECTS"
+target = "effects"
+
+[[page.entry]]
+kind = "submenu"
+label = "SYSTEM"
+string_id = "OAG_OPTIONS_SYSTEM"
+target = "system"
+
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
+# How many pixels are drawn and how they become the screen's.
+[[page]]
+id = "resolution"
+title = "RESOLUTION"
+title_string_id = "OAG_OPTIONS_RESOLUTION"
 
 
 # What percentage of the displayed size the game is actually rendered at.
@@ -1510,6 +1735,48 @@ values_from = "msaa_levels"
 restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
 disabled_by = { setting = "graphics.reconstruction", value = "fsr3" }
 
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
+# How finely the scene is drawn.
+[[page]]
+id = "detail"
+title = "DETAIL"
+title_string_id = "OAG_OPTIONS_DETAIL"
+
+# How far out an authored `LodGroup` switches to its coarser tiers. `original`
+# is the recovered rule - `LodGroup_SelectChild`'s per-frame switch at the
+# distances the disc authors, 30 units on a Pulse craft - and the default.
+# `high` doubles every distance and `maximum` never switches; both are this
+# project's own, chosen rather than measured. One multiplier on the authored
+# distances, not a second code path. See `docs/formats/vex.md`, "the switch is
+# found". Applies live: the session hands the preset to the race every frame.
+[[page.entry]]
+kind = "choice"
+label = "MODEL DETAIL"
+string_id = "OAG_GRAPHICS_MODEL_DETAIL"
+setting = "graphics.model_detail"
+values = ["original", "high", "maximum"]
+
+
+# How far out a PSP `.vex` model keeps its finer texture levels. `original` is
+# the recovered rule - the GE's slope law, `Gu_TexLodSlope` at 1/256 with bias 1,
+# over the mip levels the disc authors: level 1 from 256 units of view depth,
+# level 2 from 512 - and the default. `high` doubles the depth of every step and
+# `maximum` always samples level 0; both are this project's own, chosen rather
+# than measured. A title with no such law takes the same steps as a shift of
+# the sampler's own level; Pulse PS2's textures have one level, so a PS2 boot
+# drops the row. See `docs/rendering/texture-level-per-title.md`. Applies live: the session hands the preset to
+# the race every frame and the fragment stage reads it from the scene uniform.
+[[page.entry]]
+kind = "choice"
+label = "TEXTURE DETAIL"
+string_id = "OAG_GRAPHICS_TEXTURE_DETAIL"
+setting = "graphics.texture_detail"
+values = ["original", "high", "maximum"]
+
 
 # Applies to the next race built rather than immediately: the sampler is made
 # when a race's pipelines are.
@@ -1519,99 +1786,6 @@ label = "ANISOTROPIC FILTERING"
 string_id = "OAG_GRAPHICS_ANISOTROPIC_FILTERING"
 setting = "graphics.anisotropy"
 values = ["off", "2x", "4x", "8x", "16x"]
-
-
-# Which of the original's three in-race perspectives to fly with. The set and the
-# order are **recovered** (confidence 88): `Camera_UpdatePlayerView` rotates one
-# profile setting through exactly these three, in this order, wrapping - see
-# `docs/ghidra/functions/psp-pulse-usa/camera.md`. Which one a fresh install
-# starts on is *not* recovered; `far` is this project's choice, being what the
-# game rendered before the other two existed.
-#
-# The values are listed in the cycle's own order rather than nearest-first, so
-# moving the row and pressing the in-race cycle button (SELECT, or TAB on a
-# keyboard) walk the same sequence. No `restart_required`: this one applies to a
-# race already running, which is the whole point of there being a button for it.
-[[page.entry]]
-kind = "choice"
-label = "CAMERA VIEW"
-string_id = "OAG_GRAPHICS_CAMERA_VIEW"
-setting = "graphics.camera_view"
-values = ["internal", "close", "far"]
-
-# Whose far chase camera flies a loop or a steep bank. `openantigrav` is the default: the eye
-# stays along the craft's own up. `original` is the recovered rig, which lifts it by the world
-# height of that axis (`docs/ghidra/functions/psp-pulse-usa/camera.md`, "The far block's lift
-# follows the world height of the craft's up axis"). Only the far view differs. Dropped on a
-# title whose original lifts the eye another way (HD, 2048, Omega). Applies live.
-[[page.entry]]
-kind = "choice"
-label = "CHASE CAMERA"
-string_id = "OAG_GRAPHICS_CHASE_CAMERA"
-setting = "graphics.chase_camera"
-values = ["openantigrav", "original"]
-subtitle = "ORIGINAL sinks behind the ship in loops and on steep banks."
-subtitle_string_id = "OAG_GRAPHICS_CHASE_CAMERA_SUBTITLE"
-
-# Whether the mods' shaders draw: a track's surface shaders, and the fills and beams a
-# mod's module or effects ask of its own. Off, every surface keeps its own material and the
-# circuit stays playable. Applies live.
-[[page.entry]]
-kind = "choice"
-label = "MOD SHADERS"
-string_id = "OAG_GRAPHICS_MOD_SHADERS"
-setting = "graphics.mod_shaders"
-values = ["on", "off"]
-
-# Everything on this page that is not the original's picture or a performance
-# control: the rows that change how the game looks beyond what the disc drew, and
-# the ones whose values include the original beside this project's own. A
-# submenu, not a header, because the menu has no section entry. Presentation
-# only: every row keeps its setting key and stored values.
-[[page.entry]]
-kind = "submenu"
-label = "ADVANCED"
-string_id = "OAG_GRAPHICS_ADVANCED"
-target = "graphics_advanced"
-
-[[page.entry]]
-kind = "back"
-label = "BACK"
-string_id = "OAG_MENU_BACK"
-
-
-[[page]]
-id = "graphics_advanced"
-title = "ADVANCED"
-title_string_id = "OAG_GRAPHICS_ADVANCED"
-
-
-# A strength, not a boolean - each value is a shutter fraction of one
-# simulation tick and a tap budget for the gather (`high` 11, `medium` 9,
-# `low` 7: a lower tier is cheaper, not only shorter), and the technique underneath can improve without this row
-# or anyone's settings file moving; it already has once, camera reprojection
-# to `docs/rendering/motion-blur.md`'s per-object velocity buffer, with no
-# migration. Applies live: `Scene::render` reads it fresh each frame, so no
-# `restart_required`. No MSAA warning any more - the blur's prepare stage
-# reads sample 0 of the multisampled attachments, so the combination works.
-[[page.entry]]
-kind = "choice"
-label = "MOTION BLUR"
-string_id = "OAG_GRAPHICS_MOTION_BLUR"
-setting = "graphics.motion_blur"
-values = ["off", "low", "medium", "high"]
-
-
-# Where the blur above spends its cost. `half` gathers a quarter of the pixels
-# and blends the smear back by depth: about a third of the chain's cost on an
-# integrated GPU, and a grainier smear, which is why `full` is the default.
-# Applies live, like the strength.
-[[page.entry]]
-kind = "choice"
-label = "BLUR RESOLUTION"
-string_id = "OAG_GRAPHICS_MOTION_BLUR_RESOLUTION"
-setting = "graphics.motion_blur_resolution"
-values = ["full", "half"]
 
 
 # What casts a shadow, and what draws it. **A technique, not a strength** - the
@@ -1655,24 +1829,6 @@ label = "SHADOW RESOLUTION"
 string_id = "OAG_GRAPHICS_SHADOW_RESOLUTION"
 setting = "graphics.shadow_resolution"
 values = ["original", "high", "ultra"]
-
-# What Wipeout HD's scene target keeps of each pixel. `original` is the default
-# and the original's own: an 8-bit target holding sRGB-encoded bytes, each blend
-# clamped as the console's `A8R8G8B8` target clamps it, and the bloom resolve
-# reads it through an sRGB view in one hardware tap. `float` keeps the same
-# encoded values in half floats, unrounded and clamped only where the post chain
-# reads them: this project's own, a little smoother in the darkest gradients and
-# slower on an integrated GPU. Only a title whose scene stores encoded values
-# (HD) has a choice; the row is dropped elsewhere
-# (`Definition::drop_unavailable_scene_precision`). Read when a race builds its
-# scene. See `docs/rendering/hd-track-tone.md`, "The scene target is 8-bit by
-# default".
-[[page.entry]]
-kind = "choice"
-label = "SCENE PRECISION"
-string_id = "OAG_GRAPHICS_SCENE_PRECISION"
-setting = "graphics.scene_precision"
-values = ["original", "float"]
 
 # How much of the authored lighting a circuit's plain surfaces compute. `original` is
 # the default and the original's own shading. `simplified` departs from the
@@ -1726,6 +1882,45 @@ string_id = "OAG_GRAPHICS_REFLECTION_RESOLUTION"
 setting = "graphics.reflection_resolution"
 values = ["auto", "original", "half", "quarter"]
 
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
+# What is added to the scene.
+[[page]]
+id = "effects"
+title = "EFFECTS"
+title_string_id = "OAG_OPTIONS_EFFECTS"
+
+
+# A strength, not a boolean - each value is a shutter fraction of one
+# simulation tick and a tap budget for the gather (`high` 11, `medium` 9,
+# `low` 7: a lower tier is cheaper, not only shorter), and the technique underneath can improve without this row
+# or anyone's settings file moving; it already has once, camera reprojection
+# to `docs/rendering/motion-blur.md`'s per-object velocity buffer, with no
+# migration. Applies live: `Scene::render` reads it fresh each frame, so no
+# `restart_required`. No MSAA warning any more - the blur's prepare stage
+# reads sample 0 of the multisampled attachments, so the combination works.
+[[page.entry]]
+kind = "choice"
+label = "MOTION BLUR"
+string_id = "OAG_GRAPHICS_MOTION_BLUR"
+setting = "graphics.motion_blur"
+values = ["off", "low", "medium", "high"]
+
+
+# Where the blur above spends its cost. `half` gathers a quarter of the pixels
+# and blends the smear back by depth: about a third of the chain's cost on an
+# integrated GPU, and a grainier smear, which is why `full` is the default.
+# Applies live, like the strength.
+[[page.entry]]
+kind = "choice"
+label = "BLUR RESOLUTION"
+string_id = "OAG_GRAPHICS_MOTION_BLUR_RESOLUTION"
+setting = "graphics.motion_blur_resolution"
+values = ["full", "half"]
+
 
 # The title's own glow. `original` is the default on every device; `off` draws none;
 # `reduced` draws it at half size on each axis with the same radius, on the title whose
@@ -1753,67 +1948,34 @@ string_id = "OAG_GRAPHICS_GLOW_OFFSET"
 setting = "graphics.glow_offset"
 values = ["original", "centred"]
 
-# How far out an authored `LodGroup` switches to its coarser tiers. `original`
-# is the recovered rule - `LodGroup_SelectChild`'s per-frame switch at the
-# distances the disc authors, 30 units on a Pulse craft - and the default.
-# `high` doubles every distance and `maximum` never switches; both are this
-# project's own, chosen rather than measured. One multiplier on the authored
-# distances, not a second code path. See `docs/formats/vex.md`, "the switch is
-# found". Applies live: the session hands the preset to the race every frame.
+# What a circuit's rain and snow add to the original's. `original` is the
+# default and draws the weather exactly as the original does; `enhanced` adds
+# splashes where a drop meets the track and flakes that settle on it, this
+# project's own, chosen, not measured (the original's particles never touch
+# geometry). Only a title whose weather is played has a choice; the row is
+# dropped elsewhere (`Definition::drop_unavailable_weather`). Applies live.
 [[page.entry]]
 kind = "choice"
-label = "MODEL DETAIL"
-string_id = "OAG_GRAPHICS_MODEL_DETAIL"
-setting = "graphics.model_detail"
-values = ["original", "high", "maximum"]
+label = "WEATHER"
+string_id = "OAG_GRAPHICS_WEATHER"
+setting = "graphics.weather"
+values = ["original", "enhanced"]
 
-
-# How far out a PSP `.vex` model keeps its finer texture levels. `original` is
-# the recovered rule - the GE's slope law, `Gu_TexLodSlope` at 1/256 with bias 1,
-# over the mip levels the disc authors: level 1 from 256 units of view depth,
-# level 2 from 512 - and the default. `high` doubles the depth of every step and
-# `maximum` always samples level 0; both are this project's own, chosen rather
-# than measured. A title with no such law takes the same steps as a shift of
-# the sampler's own level; Pulse PS2's textures have one level, so a PS2 boot
-# drops the row. See `docs/rendering/texture-level-per-title.md`. Applies live: the session hands the preset to
-# the race every frame and the fragment stage reads it from the scene uniform.
+# How long a craft's engine ribbon is. `original` is the default: the PSP
+# preset's ten samples, byte-identical to a build without the row. `hd` keeps
+# Wipeout HD's 54 samples (one a frame) on the preset's own head width, fade
+# and taper, stretched along the longer ribbon: an enhancement of this
+# project's, a departure from the original. Only a title whose ribbon is the
+# PSP preset (Pulse, Pure) has a choice; the row is dropped elsewhere
+# (`Definition::drop_unavailable_trail_length`). Applies live; a change restarts
+# the rings, so the ribbon is missing for the 0.9 s the longer ring takes to
+# fill. See `docs/rendering/trail-ribbon.md`, "A longer ribbon".
 [[page.entry]]
 kind = "choice"
-label = "TEXTURE DETAIL"
-string_id = "OAG_GRAPHICS_TEXTURE_DETAIL"
-setting = "graphics.texture_detail"
-values = ["original", "high", "maximum"]
-
-# What a disc's block-compressed texture becomes on a device that cannot sample BC (a phone's
-# GPU). `original` decodes it to RGBA8, every texel the disc's. `astc` re-encodes that same
-# picture as ASTC 4x4 blocks, about a quarter of the memory and a faster frame, at a small loss:
-# this project's own re-encode, cached on disk and filled in the background, so the first race
-# on a circuit still draws RGBA8. `auto` is the default and follows the hardware: wherever this
-# row is shown, that is `astc`. Offered only on a device that lacks BC and samples ASTC, on any
-# system; the row is dropped everywhere else (`oag_game::texture_cache`). Read by
-# the next race load. See `docs/rendering/texture-compression.md`.
-[[page.entry]]
-kind = "choice"
-label = "TEXTURE COMPRESSION"
-string_id = "OAG_GRAPHICS_TEXTURE_COMPRESSION"
-setting = "graphics.texture_compression"
-values = ["auto", "original", "astc"]
-
-
-# How the circuit's advert boards are redrawn. Each is a model drawn into its own texture
-# ahead of the scene pass, a render pass a frame that a phone's GPU feels. `on` is the
-# original's: every board, at the title's size, every frame. `half-rate` redraws each board
-# every other frame; `half-res` draws each into a target half as wide and as tall; `off`
-# draws each once, the first frame it is seen, and keeps it. The start gantry is never made
-# smaller, and `off` redraws it once for each state it shows. Read when a race loads. See
-# `docs/rendering/advert-cards.md`.
-[[page.entry]]
-kind = "choice"
-label = "ADVERT BOARDS"
-string_id = "OAG_GRAPHICS_ADVERT_CARDS"
-setting = "graphics.advert_cards"
-values = ["on", "half-rate", "half-res", "off"]
-restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
+label = "TRAIL LENGTH"
+string_id = "OAG_GRAPHICS_TRAIL_LENGTH"
+setting = "graphics.trail_length"
+values = ["original", "hd"]
 
 
 # Where a craft's engine ribbon draws against the circuit's translucent floors.
@@ -1832,145 +1994,6 @@ label = "TRAIL ORDER"
 string_id = "OAG_GRAPHICS_TRAIL_ORDER"
 setting = "graphics.trail_order"
 values = ["original", "over-floors"]
-
-# How the circuit's blended list (trees, translucent floor patches, glass) decides which
-# tree is in front. `original` is the default and is byte-identical to a build without the
-# row: one queue key per mesh from its box centre, far to near, no depth written
-# (`Mesh_SubmitNode`), so a tree can be drawn over a nearer one, and which one changes as the
-# camera pans. `depth` makes the foliage's solid texels (alpha at least one half) occlude what
-# draws after them, so a nearer tree is over a farther one at any angle: this project's own,
-# chosen rather than measured. Only a title whose circuit is the PSP preset (Pulse, Pure) has
-# a choice; the row is dropped elsewhere (`Definition::drop_unavailable_scenery_sort`). See
-# `docs/rendering/draw-order.md`, "Trees overlapping trees on Platinum Rush White". Applies
-# live: the session hands the sort to the race every frame.
-[[page.entry]]
-kind = "choice"
-label = "SCENERY SORT"
-string_id = "OAG_GRAPHICS_SCENERY_SORT"
-setting = "graphics.scenery_sort"
-values = ["original", "depth"]
-# While 3D is on the race sorts by depth whatever is stored (`docs/rendering/stereo.md`,
-# "Pulse and Pure"): original sorts a whole tree mesh by one key, which can contradict the
-# depth the two eyes show.
-pinned = [{ setting = "stereo.mode", value = "on", shows = "depth" }]
-# The note's second condition always holds: a warning takes two.
-warn_when = [{ message = "3D SORTS SCENERY BY DEPTH", all = [
-    { setting = "stereo.mode", value = "on" },
-    { setting = "graphics.scenery_sort", values = ["original", "depth"] },
-] }]
-
-# How long a craft's engine ribbon is. `original` is the default: the PSP
-# preset's ten samples, byte-identical to a build without the row. `hd` keeps
-# Wipeout HD's 54 samples (one a frame) on the preset's own head width, fade
-# and taper, stretched along the longer ribbon: an enhancement of this
-# project's, a departure from the original. Only a title whose ribbon is the
-# PSP preset (Pulse, Pure) has a choice; the row is dropped elsewhere
-# (`Definition::drop_unavailable_trail_length`). Applies live; a change restarts
-# the rings, so the ribbon is missing for the 0.9 s the longer ring takes to
-# fill. See `docs/rendering/trail-ribbon.md`, "A longer ribbon".
-[[page.entry]]
-kind = "choice"
-label = "TRAIL LENGTH"
-string_id = "OAG_GRAPHICS_TRAIL_LENGTH"
-setting = "graphics.trail_length"
-values = ["original", "hd"]
-
-# What a circuit's rain and snow add to the original's. `original` is the
-# default and draws the weather exactly as the original does; `enhanced` adds
-# splashes where a drop meets the track and flakes that settle on it, this
-# project's own, chosen, not measured (the original's particles never touch
-# geometry). Only a title whose weather is played has a choice; the row is
-# dropped elsewhere (`Definition::drop_unavailable_weather`). Applies live.
-[[page.entry]]
-kind = "choice"
-label = "WEATHER"
-string_id = "OAG_GRAPHICS_WEATHER"
-setting = "graphics.weather"
-values = ["original", "enhanced"]
-
-
-# A simulation of the display the title ran on, drawn over the finished frame
-# - menus, HUD and all - just before brightness and gamma. The list is
-# supplied at runtime: `off`, the presets built into the binary (the PSP's
-# two panels, three kinds of CRT) and every `.wgsl` file in the player's own
-# `shaders/` directory beside `settings.toml`, where a copied built-in can be
-# tuned or a new one written; a saved edit shows within a second, without a
-# restart. See `docs/rendering/screen-filters.md` for the file contract.
-#
-# On this page and per title, not on DISPLAY beside brightness and gamma where
-# "applied after drawing" would otherwise put it: the right filter depends on
-# which machine the title ran on, so it lives in `[render_profiles.<title>]`
-# like SHADOWS. Applies live, which is the only way to pick one.
-[[page.entry]]
-kind = "choice"
-label = "SCREEN FILTER"
-string_id = "OAG_GRAPHICS_SCREEN_FILTER"
-setting = "graphics.screen_filter"
-values_from = "screen_filters"
-
-
-# How much of the filter shows: a mix between the untouched frame and the
-# filter's output, applied by the pass itself so it means the same for every
-# preset. Greyed while no filter is selected, and left off the page while the
-# selected filter's own header says `fixed_strength` (a preset that moves
-# pixels, where a mix would show two pictures).
-[[page.entry]]
-kind = "choice"
-label = "SCREEN FILTER STRENGTH"
-string_id = "OAG_GRAPHICS_SCREEN_FILTER_STRENGTH"
-setting = "graphics.screen_filter_strength"
-disabled_by = { setting = "graphics.screen_filter", value = "off" }
-values = ["25", "50", "75", "90", "100"]
-
-
-# A **percentage of the field of view the disc's own data authored**, not an
-# angle. `<ExternalCameraFar fov>` comes off the disc and its unit is
-# unrecovered, so a row that let a player type `90` would be quietly asserting a
-# unit this project has not established; a multiplier says what it does without
-# claiming to know what the number underneath means. 100 is the authored value,
-# and it is the default. Applies from the next frame a race draws.
-[[page.entry]]
-kind = "choice"
-label = "FIELD OF VIEW"
-string_id = "OAG_GRAPHICS_FIELD_OF_VIEW"
-setting = "graphics.fov"
-values = ["75", "90", "100", "110", "125", "150", "175"]
-
-
-# How much a boost pad widens the field of view for a moment. **Invented, not
-# recovered** - nothing read out of either binary does this; the force it
-# rides on is real, this is authored so the player can feel it. 0 turns it
-# off, for comparing against a capture of the original, which has no such
-# effect. 8 is the original on/off toggle's subtler "on"; the default is 16,
-# one tier stronger, because 8 read as nothing happening to a player not
-# already watching for it; 32 is stronger still - see
-# `oag_game::display::BoostFovKick`.
-#
-# `restart_required` here means the same thing it does on ANTI-ALIASING's MSAA
-# levels above: the running race already baked this into `Race::start` and
-# will not pick up a change until the next one does.
-[[page.entry]]
-kind = "choice"
-label = "BOOST FOV KICK"
-string_id = "OAG_GRAPHICS_BOOST_FOV_KICK"
-setting = "graphics.boost_fov_kick"
-values = ["0", "8", "16", "32"]
-restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
-
-
-# HD's boost zoom-streak ring, borrowed by the titles that draw nothing of the
-# kind: Pulse and Pure. **An enhancement of this project's, off by default** -
-# neither original has it, and the ring's numbers are HD's own, chosen rather than
-# measured on these titles. The row is dropped on every other title (HD draws its
-# own always; 2048 and Omega are unread), by
-# `menu::Definition::drop_unavailable_boost_zoom`. Read when a race loads.
-[[page.entry]]
-kind = "choice"
-label = "BOOST ZOOM"
-string_id = "OAG_GRAPHICS_BOOST_ZOOM"
-setting = "graphics.boost_zoom"
-values = ["off", "on"]
-restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
 
 
 # The white contrails HD's craft lay from their wing tips after a speed pad, on the titles whose
@@ -2014,6 +2037,79 @@ values = ["off", "on"]
 restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
 
 
+# How the circuit's advert boards are redrawn. Each is a model drawn into its own texture
+# ahead of the scene pass, a render pass a frame that a phone's GPU feels. `on` is the
+# original's: every board, at the title's size, every frame. `half-rate` redraws each board
+# every other frame; `half-res` draws each into a target half as wide and as tall; `off`
+# draws each once, the first frame it is seen, and keeps it. The start gantry is never made
+# smaller, and `off` redraws it once for each state it shows. Read when a race loads. See
+# `docs/rendering/advert-cards.md`.
+[[page.entry]]
+kind = "choice"
+label = "ADVERT BOARDS"
+string_id = "OAG_GRAPHICS_ADVERT_CARDS"
+setting = "graphics.advert_cards"
+values = ["on", "half-rate", "half-res", "off"]
+restart_required = "TAKES EFFECT THE NEXT TIME A RACE STARTS"
+
+# Whether the mods' shaders draw: a track's surface shaders, and the fills and beams a
+# mod's module or effects ask of its own. Off, every surface keeps its own material and the
+# circuit stays playable. Applies live.
+[[page.entry]]
+kind = "choice"
+label = "MOD SHADERS"
+string_id = "OAG_GRAPHICS_MOD_SHADERS"
+setting = "graphics.mod_shaders"
+values = ["on", "off"]
+
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
+# The machine, and rows for tracking down a problem.
+[[page]]
+id = "system"
+title = "SYSTEM"
+title_string_id = "OAG_OPTIONS_SYSTEM"
+
+[[page.entry]]
+kind = "choice"
+label = "PERFORMANCE OVERLAY"
+string_id = "OAG_GRAPHICS_PERFORMANCE_OVERLAY"
+setting = "graphics.perf_overlay"
+values = ["off", "fps", "pacing", "dev"]
+
+# Which adapter draws the picture. On this page and not DISPLAY because the line
+# between the two is whether the renderer would notice, and *what the renderer
+# is* is the most direct case of that there could be.
+#
+# The list is what this machine can present with, supplied at runtime - nothing
+# writable here could describe a GPU. `default` is first and always, so there is
+# a way back from an adapter that has since been uninstalled.
+#
+# **An entry marked `(cpu)` renders on the processor.** wgpu has no software
+# renderer of its own; that entry appears only when the system has a software
+# driver installed - Mesa lavapipe (`vulkan-swrast` on Arch,
+# `mesa-vulkan-drivers` on Debian) or WARP on Windows - and is absent otherwise
+# rather than being offered and failing. It is a diagnostic path, not a way to
+# play: pair it with RENDER SCALE 50 to get something watchable.
+#
+# The only row on either settings page that cannot take effect this run. The
+# device is made once, at boot, and every pipeline and uploaded mesh hangs off
+# it. Not greyed and not warned - it is a live setting whose effect is simply
+# deferred, which is the same thing LANGUAGE does - so it says so instead, from
+# the moment it is moved off the adapter the game is actually drawing with. See
+# `docs/architecture/menus.md`.
+[[page.entry]]
+kind = "choice"
+label = "RENDERER"
+string_id = "OAG_GRAPHICS_RENDERER"
+setting = "graphics.renderer"
+values_from = "renderers"
+restart_required = "RESTART THE GAME TO DRAW WITH THIS"
+
+
 # `fps` is one line of numbers; `pacing` adds the graph, which is the one that
 # shows uneven frames - an average frame rate is exactly what hides them.
 # `dev` adds a third line of scene counts (draw calls, triangles). Drawn over
@@ -2030,12 +2126,64 @@ string_id = "OAG_GRAPHICS_CPU_GOVERNOR"
 setting = "graphics.cpu_governor"
 values = ["off", "on"]
 
+# What Wipeout HD's scene target keeps of each pixel. `original` is the default
+# and the original's own: an 8-bit target holding sRGB-encoded bytes, each blend
+# clamped as the console's `A8R8G8B8` target clamps it, and the bloom resolve
+# reads it through an sRGB view in one hardware tap. `float` keeps the same
+# encoded values in half floats, unrounded and clamped only where the post chain
+# reads them: this project's own, a little smoother in the darkest gradients and
+# slower on an integrated GPU. Only a title whose scene stores encoded values
+# (HD) has a choice; the row is dropped elsewhere
+# (`Definition::drop_unavailable_scene_precision`). Read when a race builds its
+# scene. See `docs/rendering/hd-track-tone.md`, "The scene target is 8-bit by
+# default".
 [[page.entry]]
 kind = "choice"
-label = "PERFORMANCE OVERLAY"
-string_id = "OAG_GRAPHICS_PERFORMANCE_OVERLAY"
-setting = "graphics.perf_overlay"
-values = ["off", "fps", "pacing", "dev"]
+label = "SCENE PRECISION"
+string_id = "OAG_GRAPHICS_SCENE_PRECISION"
+setting = "graphics.scene_precision"
+values = ["original", "float"]
+
+# What a disc's block-compressed texture becomes on a device that cannot sample BC (a phone's
+# GPU). `original` decodes it to RGBA8, every texel the disc's. `astc` re-encodes that same
+# picture as ASTC 4x4 blocks, about a quarter of the memory and a faster frame, at a small loss:
+# this project's own re-encode, cached on disk and filled in the background, so the first race
+# on a circuit still draws RGBA8. `auto` is the default and follows the hardware: wherever this
+# row is shown, that is `astc`. Offered only on a device that lacks BC and samples ASTC, on any
+# system; the row is dropped everywhere else (`oag_game::texture_cache`). Read by
+# the next race load. See `docs/rendering/texture-compression.md`.
+[[page.entry]]
+kind = "choice"
+label = "TEXTURE COMPRESSION"
+string_id = "OAG_GRAPHICS_TEXTURE_COMPRESSION"
+setting = "graphics.texture_compression"
+values = ["auto", "original", "astc"]
+
+# How the circuit's blended list (trees, translucent floor patches, glass) decides which
+# tree is in front. `original` is the default and is byte-identical to a build without the
+# row: one queue key per mesh from its box centre, far to near, no depth written
+# (`Mesh_SubmitNode`), so a tree can be drawn over a nearer one, and which one changes as the
+# camera pans. `depth` makes the foliage's solid texels (alpha at least one half) occlude what
+# draws after them, so a nearer tree is over a farther one at any angle: this project's own,
+# chosen rather than measured. Only a title whose circuit is the PSP preset (Pulse, Pure) has
+# a choice; the row is dropped elsewhere (`Definition::drop_unavailable_scenery_sort`). See
+# `docs/rendering/draw-order.md`, "Trees overlapping trees on Platinum Rush White". Applies
+# live: the session hands the sort to the race every frame.
+[[page.entry]]
+kind = "choice"
+label = "SCENERY SORT"
+string_id = "OAG_GRAPHICS_SCENERY_SORT"
+setting = "graphics.scenery_sort"
+values = ["original", "depth"]
+# While 3D is on the race sorts by depth whatever is stored (`docs/rendering/stereo.md`,
+# "Pulse and Pure"): original sorts a whole tree mesh by one key, which can contradict the
+# depth the two eyes show.
+pinned = [{ setting = "stereo.mode", value = "on", shows = "depth" }]
+# The note's second condition always holds: a warning takes two.
+warn_when = [{ message = "3D SORTS SCENERY BY DEPTH", all = [
+    { setting = "stereo.mode", value = "on" },
+    { setting = "graphics.scenery_sort", values = ["original", "depth"] },
+] }]
 
 [[page.entry]]
 kind = "back"
@@ -2047,6 +2195,23 @@ string_id = "OAG_MENU_BACK"
 id = "audio"
 title = "AUDIO"
 title_string_id = "OAG_OPTIONS_AUDIO"
+
+# The last is ours, and it is here because the mix has no headroom to give.
+# The original's chain runs unity end to end and lets the hardware saturate
+# (`docs/ghidra/functions/psp-pulse-usa/audio-levels.md`), and eight craft on
+# the grid clear full scale on the effects bus alone - so a player who wants
+# the race not to distort should be able to turn *everything* down at once
+# instead of keeping the two rows above in step. It moves the same master stage
+# the original has and does not expose: group `0x10`, which `Audio_Init` opens
+# at `0x400`.
+#
+# Below the two it scales, which is the order it applies in.
+[[page.entry]]
+kind = "choice"
+label = "MASTER VOLUME"
+string_id = "OAG_AUDIO_MASTER_VOLUME"
+setting = "audio.master_volume"
+values = ["0", "25", "50", "75", "90", "100"]
 
 # Two bus rows, because the original's options menu has exactly two volumes and
 # no more: `"Music Volume"` at `0x08a78658` and `"SFX Volume"` at `0x08a78668`.
@@ -2087,22 +2252,38 @@ string_id = "OAG_AUDIO_ANNOUNCER_VOLUME"
 setting = "audio.speech_volume"
 values = ["0", "25", "50", "75", "90", "100"]
 
-# The last is ours, and it is here because the mix has no headroom to give.
-# The original's chain runs unity end to end and lets the hardware saturate
-# (`docs/ghidra/functions/psp-pulse-usa/audio-levels.md`), and eight craft on
-# the grid clear full scale on the effects bus alone - so a player who wants
-# the race not to distort should be able to turn *everything* down at once
-# instead of keeping the two rows above in step. It moves the same master stage
-# the original has and does not expose: group `0x10`, which `Audio_Init` opens
-# at `0x400`.
-#
-# Below the two it scales, which is the order it applies in.
+# Whether a placed sound (a craft, a weapon) is heard ahead of or behind the camera.
+# `original` is the stereo pan alone, which cannot tell front from back (measured:
+# `docs/ghidra/functions/psp-pulse-usa/positional-audio.md`); `rear_cue` low-passes and
+# lowers a sound behind the camera; `headphones` renders it through a head-related
+# transfer function and is meant for headphones; `auto` (the default) is `headphones` on
+# a headphone output and `rear_cue` on any other, and follows the output when it
+# changes. A pick is remembered for the output it was made on. Every title offers all
+# four. The
+# reference for "behind" is the camera, the original's listener. Music and unplaced
+# cues are never touched.
 [[page.entry]]
 kind = "choice"
-label = "MASTER VOLUME"
-string_id = "OAG_AUDIO_MASTER_VOLUME"
-setting = "audio.master_volume"
-values = ["0", "25", "50", "75", "90", "100"]
+label = "SPATIAL AUDIO"
+string_id = "OAG_AUDIO_SPATIAL_AUDIO"
+setting = "audio.spatial_audio"
+values = ["auto", "original", "rear_cue", "headphones"]
+
+# In which order the race playlist plays: `sequential` (the pool's own numbering, the default) or
+# `random`, a shuffled deck that plays every song before repeating one and never opens a new
+# round on the song that just ended (`oag_sound::shuffle`). Pulse's disc authors this as
+# `Music Order` (`OPT_MUSIC_PL`: Sequential, Random; default sequential) in its Game Options
+# screen, beside the volumes; this build keeps the volumes on this page, so the row sits here
+# for every title, one setting and one row. It is on this page and not the MUSIC page because
+# that page is taken out of the tree on a machine with a single source. Menu loops are authored
+# loops and not a playlist; only a song the race draws from the soundtrack follows the order.
+# Applies from the next song on.
+[[page.entry]]
+kind = "choice"
+label = "MUSIC ORDER"
+string_id = "OAG_AUDIO_MUSIC_ORDER"
+setting = "audio.music_order"
+values = ["sequential", "random"]
 
 # Which release's encode of the **soundtrack** plays. Only the sixteen
 # soundtrack tracks have a proven counterpart on the other disc - a 16-for-16
@@ -2137,39 +2318,6 @@ label = "MUSIC SOURCE"
 string_id = "OAG_AUDIO_MUSIC_SOURCE"
 setting = "audio.music_source"
 values_from = "music_sources"
-
-# In which order the race playlist plays: `sequential` (the pool's own numbering, the default) or
-# `random`, a shuffled deck that plays every song before repeating one and never opens a new
-# round on the song that just ended (`oag_sound::shuffle`). Pulse's disc authors this as
-# `Music Order` (`OPT_MUSIC_PL`: Sequential, Random; default sequential) in its Game Options
-# screen, beside the volumes; this build keeps the volumes on this page, so the row sits here
-# for every title, one setting and one row. It is on this page and not the MUSIC page because
-# that page is taken out of the tree on a machine with a single source. Menu loops are authored
-# loops and not a playlist; only a song the race draws from the soundtrack follows the order.
-# Applies from the next song on.
-[[page.entry]]
-kind = "choice"
-label = "MUSIC ORDER"
-string_id = "OAG_AUDIO_MUSIC_ORDER"
-setting = "audio.music_order"
-values = ["sequential", "random"]
-
-# Whether a placed sound (a craft, a weapon) is heard ahead of or behind the camera.
-# `original` is the stereo pan alone, which cannot tell front from back (measured:
-# `docs/ghidra/functions/psp-pulse-usa/positional-audio.md`); `rear_cue` low-passes and
-# lowers a sound behind the camera; `headphones` renders it through a head-related
-# transfer function and is meant for headphones; `auto` (the default) is `headphones` on
-# a headphone output and `rear_cue` on any other, and follows the output when it
-# changes. A pick is remembered for the output it was made on. Every title offers all
-# four. The
-# reference for "behind" is the camera, the original's listener. Music and unplaced
-# cues are never touched.
-[[page.entry]]
-kind = "choice"
-label = "SPATIAL AUDIO"
-string_id = "OAG_AUDIO_SPATIAL_AUDIO"
-setting = "audio.spatial_audio"
-values = ["auto", "original", "rear_cue", "headphones"]
 
 # (Above MUSIC on purpose: the MUSIC row is dropped when the pool has one source, and a parked
 # row returns to its old index, which then lands past BACK.)
@@ -2214,6 +2362,104 @@ string_id = "OAG_MENU_BACK"
 id = "controls"
 title = "CONTROLS"
 title_string_id = "OAG_OPTIONS_CONTROLS"
+
+[[page.entry]]
+kind = "submenu"
+label = "BUTTONS"
+string_id = "OAG_OPTIONS_BUTTONS"
+target = "buttons"
+
+# A page of its own, with a live picture of the overlay beside the rows
+# (`oag_game::touch_controls::preview`). Only a touchscreen has an overlay to
+# set, so `Definition::drop_touch_controls` takes this row away off Android
+# unless `OAG_TOUCH_CONTROLS` is set (chosen, not measured).
+[[page.entry]]
+kind = "submenu"
+label = "TOUCH CONTROLS"
+string_id = "OAG_CONTROLS_TOUCH_PAGE"
+target = "touch_controls"
+
+# The one row on this page that is not a key binding, and the reason it sits
+# below the bindings rather than above them: it does not rebind a key. It
+# chooses which *gesture* a sideshift takes, which is the original's own
+# `Control_Type` and the reason the bindings above differ between the two -
+# veteran spends both shoulders on the separate airbrakes, novice gives one of
+# them to the sideshift and puts the airbrakes on the other, which picks its
+# side off the steering (both when centred). See
+# `docs/ghidra/functions/psp-pulse-usa/input-bindings.md`.
+#
+# The values are the binary's own tokens, not labels this project chose, so a
+# `custom` third value is deliberately absent: in the original that is a
+# rebinding of *which abstract button each of its eight actions fires*
+# (`ControlMapping2`), a different axis from the key-to-button table the
+# bindings above edit, and one with no menu row here yet.
+[[page.entry]]
+kind = "choice"
+label = "SIDESHIFT"
+string_id = "OAG_CONTROLS_SIDESHIFT"
+setting = "controls.scheme"
+values = ["veteran", "novice"]
+
+# Pilot Assist (HD/Fury and 2048's own option, on every title): the track's
+# corridor yaws the craft off a wall it is about to meet, for a few percent of
+# thrust. `normal` is the gentle level (2048's default), `extreme` is HD's own
+# law (2048 calls it Super). Default normal on Android only, off elsewhere
+# (maintainer's rule). See `docs/physics/pilot-assist.md`.
+[[page.entry]]
+kind = "choice"
+label = "PILOT ASSIST"
+string_id = "OAG_CONTROLS_PILOT_ASSIST"
+setting = "controls.pilot_assist"
+values = ["off", "normal", "extreme"]
+
+# The other two rows that are not key bindings, and the only ones on this page
+# about hardware the original never had: the PSP has no analog triggers. So
+# neither is recovered behaviour, and neither is a rebinding - the shoulders are
+# the airbrakes whatever these say. `airbrakes` puts an airbrake on each trigger
+# and thrust back on cross alone; `thrust_brake` is the older mapping, where R2
+# is a second thrust button and L2 pulls both airbrakes together. See
+# `oag_input::pad::TriggerMode`.
+[[page.entry]]
+kind = "choice"
+label = "TRIGGERS"
+string_id = "OAG_CONTROLS_TRIGGERS"
+setting = "controls.triggers"
+values = ["airbrakes", "thrust_brake"]
+
+# How much airbrake a given pull asks for, as a percentage of a linear one.
+# Ordered low to high rather than default-first, the way BRIGHTNESS is: the
+# first value only decides what the row opens on when nothing *seeds* it, and
+# `settings::menu_seeds` seeds this one. The list must agree with
+# `settings::TriggerSensitivity::OFFERED`, which a test asserts.
+[[page.entry]]
+kind = "choice"
+label = "TRIGGER SENSITIVITY"
+string_id = "OAG_CONTROLS_TRIGGER_SENSITIVITY"
+setting = "controls.trigger_sensitivity"
+values = ["50", "75", "100", "125", "150", "200"]
+
+# What the pad's motors play (`docs/gameplay/rumble.md`). `original` is the
+# title's own small-motor law and is offered only where the original plays
+# patterns (`oag_title::rumble::Rumble`, HD and Omega; `Definition::
+# drop_choice_value`). `ps3` is HD's on/off small motor, `ps4` is Omega's byte
+# sum, the default. See `oag_input::rumble::Mode`.
+[[page.entry]]
+kind = "choice"
+label = "RUMBLE"
+string_id = "OAG_CONTROLS_RUMBLE"
+setting = "controls.rumble"
+values = ["none", "original", "ps3", "ps4"]
+
+[[page.entry]]
+kind = "back"
+label = "BACK"
+string_id = "OAG_MENU_BACK"
+
+# What each button does.
+[[page]]
+id = "buttons"
+title = "BUTTONS"
+title_string_id = "OAG_OPTIONS_BUTTONS"
 
 # Cross or Start confirms a row below, which waits for the next key pressed
 # and gives it exactly that key: `oag_input::bindings::Bindings` steals the
@@ -2317,77 +2563,6 @@ label = "CAMERA VIEW"
 string_id = "OAG_CONTROLS_CAMERA_VIEW"
 button = "select"
 
-# The one row on this page that is not a key binding, and the reason it sits
-# below the bindings rather than above them: it does not rebind a key. It
-# chooses which *gesture* a sideshift takes, which is the original's own
-# `Control_Type` and the reason the bindings above differ between the two -
-# veteran spends both shoulders on the separate airbrakes, novice gives one of
-# them to the sideshift and puts the airbrakes on the other, which picks its
-# side off the steering (both when centred). See
-# `docs/ghidra/functions/psp-pulse-usa/input-bindings.md`.
-#
-# The values are the binary's own tokens, not labels this project chose, so a
-# `custom` third value is deliberately absent: in the original that is a
-# rebinding of *which abstract button each of its eight actions fires*
-# (`ControlMapping2`), a different axis from the key-to-button table the
-# bindings above edit, and one with no menu row here yet.
-[[page.entry]]
-kind = "choice"
-label = "SIDESHIFT"
-string_id = "OAG_CONTROLS_SIDESHIFT"
-setting = "controls.scheme"
-values = ["veteran", "novice"]
-
-# The other two rows that are not key bindings, and the only ones on this page
-# about hardware the original never had: the PSP has no analog triggers. So
-# neither is recovered behaviour, and neither is a rebinding - the shoulders are
-# the airbrakes whatever these say. `airbrakes` puts an airbrake on each trigger
-# and thrust back on cross alone; `thrust_brake` is the older mapping, where R2
-# is a second thrust button and L2 pulls both airbrakes together. See
-# `oag_input::pad::TriggerMode`.
-[[page.entry]]
-kind = "choice"
-label = "TRIGGERS"
-string_id = "OAG_CONTROLS_TRIGGERS"
-setting = "controls.triggers"
-values = ["airbrakes", "thrust_brake"]
-
-# Pilot Assist (HD/Fury and 2048's own option, on every title): the track's
-# corridor yaws the craft off a wall it is about to meet, for a few percent of
-# thrust. `normal` is the gentle level (2048's default), `extreme` is HD's own
-# law (2048 calls it Super). Default normal on Android only, off elsewhere
-# (maintainer's rule). See `docs/physics/pilot-assist.md`.
-[[page.entry]]
-kind = "choice"
-label = "PILOT ASSIST"
-string_id = "OAG_CONTROLS_PILOT_ASSIST"
-setting = "controls.pilot_assist"
-values = ["off", "normal", "extreme"]
-
-# How much airbrake a given pull asks for, as a percentage of a linear one.
-# Ordered low to high rather than default-first, the way BRIGHTNESS is: the
-# first value only decides what the row opens on when nothing *seeds* it, and
-# `settings::menu_seeds` seeds this one. The list must agree with
-# `settings::TriggerSensitivity::OFFERED`, which a test asserts.
-[[page.entry]]
-kind = "choice"
-label = "TRIGGER SENSITIVITY"
-string_id = "OAG_CONTROLS_TRIGGER_SENSITIVITY"
-setting = "controls.trigger_sensitivity"
-values = ["50", "75", "100", "125", "150", "200"]
-
-# What the pad's motors play (`docs/gameplay/rumble.md`). `original` is the
-# title's own small-motor law and is offered only where the original plays
-# patterns (`oag_title::rumble::Rumble`, HD and Omega; `Definition::
-# drop_choice_value`). `ps3` is HD's on/off small motor, `ps4` is Omega's byte
-# sum, the default. See `oag_input::rumble::Mode`.
-[[page.entry]]
-kind = "choice"
-label = "RUMBLE"
-string_id = "OAG_CONTROLS_RUMBLE"
-setting = "controls.rumble"
-values = ["none", "original", "ps3", "ps4"]
-
 # The face button the front end leaves a screen on. `original` is each title's own
 # (`oag_title::FrontEnd::back_button`: the circle, and on Pulse's PS2 the triangle); `circle`
 # and `triangle` are B and Y on an Xbox-layout pad. The button a choice displaces opens Help
@@ -2400,16 +2575,6 @@ label = "MENU BACK"
 string_id = "OAG_CONTROLS_MENU_BACK"
 setting = "controls.menu_back"
 values = ["original", "circle", "triangle"]
-
-# A page of its own, with a live picture of the overlay beside the rows
-# (`oag_game::touch_controls::preview`). Only a touchscreen has an overlay to
-# set, so `Definition::drop_touch_controls` takes this row away off Android
-# unless `OAG_TOUCH_CONTROLS` is set (chosen, not measured).
-[[page.entry]]
-kind = "submenu"
-label = "TOUCH CONTROLS"
-string_id = "OAG_CONTROLS_TOUCH_PAGE"
-target = "touch_controls"
 
 [[page.entry]]
 kind = "back"

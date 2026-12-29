@@ -255,6 +255,17 @@ OAG_OPTIONS_GRAPHICS = { text = "GRÁFICOS", human = false }
 OAG_OPTIONS_AUDIO = { text = "ÁUDIO", human = false }
 OAG_OPTIONS_CONTROLS = { text = "CONTROLES", human = false }
 OAG_OPTIONS_LANGUAGE = { text = "IDIOMA", human = false }
+OAG_OPTIONS_WINDOW = { text = "JANELA", human = false }
+OAG_OPTIONS_PICTURE = { text = "IMAGEM", human = false }
+OAG_OPTIONS_CAMERA = { text = "CÂMERA", human = false }
+OAG_OPTIONS_3D = { text = "3D", human = false }
+OAG_OPTIONS_HUD = { text = "HUD", human = false }
+OAG_OPTIONS_GAME = { text = "JOGO", human = false }
+OAG_OPTIONS_RESOLUTION = { text = "RESOLUÇÃO", human = false }
+OAG_OPTIONS_DETAIL = { text = "DETALHES", human = false }
+OAG_OPTIONS_EFFECTS = { text = "EFEITOS", human = false }
+OAG_OPTIONS_SYSTEM = { text = "SISTEMA", human = false }
+OAG_OPTIONS_BUTTONS = { text = "BOTÕES", human = false }
 OAG_DISPLAY_MONITOR = { text = "MONITOR", human = false }
 OAG_DISPLAY_MONITOR_GAMESCOPE = { text = "O GAMESCOPE MOSTRA UMA SÓ TELA", human = false }
 OAG_DISPLAY_WINDOW_MODE = { text = "MODO DE JANELA", human = false }
@@ -330,7 +341,6 @@ OAG_GRAPHICS_OWN_SHIELD = { text = "ESCUDO PRÓPRIO", human = false }
 OAG_GRAPHICS_QUAKE_FX = { text = "TERREMOTO LEVANTA NAVES", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "REGULADOR DE CPU", human = false }
 OAG_GRAPHICS_PERFORMANCE_OVERLAY = { text = "INDICADOR DE DESEMPENHO", human = false }
-OAG_GRAPHICS_ADVANCED = { text = "AVANÇADO", human = false }
 OAG_AUDIO_MUSIC_VOLUME = { text = "VOLUME DA MÚSICA", human = false }
 OAG_AUDIO_SFX_VOLUME = { text = "VOLUME DE SFX", human = false }
 OAG_AUDIO_ANNOUNCER_VOLUME = { text = "VOLUME DO LOCUTOR", human = false }

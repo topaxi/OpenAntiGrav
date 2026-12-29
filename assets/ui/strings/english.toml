@@ -309,6 +309,17 @@ OAG_OPTIONS_GRAPHICS = { text = "GRAPHICS", human = false }
 OAG_OPTIONS_AUDIO = { text = "AUDIO", human = false }
 OAG_OPTIONS_CONTROLS = { text = "CONTROLS", human = false }
 OAG_OPTIONS_LANGUAGE = { text = "LANGUAGE", human = false }
+OAG_OPTIONS_WINDOW = { text = "WINDOW", human = false }
+OAG_OPTIONS_PICTURE = { text = "PICTURE", human = false }
+OAG_OPTIONS_CAMERA = { text = "CAMERA", human = false }
+OAG_OPTIONS_3D = { text = "3D", human = false }
+OAG_OPTIONS_HUD = { text = "HUD", human = false }
+OAG_OPTIONS_GAME = { text = "GAME", human = false }
+OAG_OPTIONS_RESOLUTION = { text = "RESOLUTION", human = false }
+OAG_OPTIONS_DETAIL = { text = "DETAIL", human = false }
+OAG_OPTIONS_EFFECTS = { text = "EFFECTS", human = false }
+OAG_OPTIONS_SYSTEM = { text = "SYSTEM", human = false }
+OAG_OPTIONS_BUTTONS = { text = "BUTTONS", human = false }
 
 # DISPLAY's own rows - its title is `OAG_OPTIONS_DISPLAY` above.
 OAG_DISPLAY_MONITOR = { text = "MONITOR", human = false }
@@ -395,7 +406,6 @@ OAG_GRAPHICS_OWN_SHIELD = { text = "OWN SHIELD", human = false }
 OAG_GRAPHICS_QUAKE_FX = { text = "QUAKE LIFTS SHIPS", human = false }
 OAG_GRAPHICS_CPU_GOVERNOR = { text = "CPU GOVERNOR", human = false }
 OAG_GRAPHICS_PERFORMANCE_OVERLAY = { text = "PERFORMANCE OVERLAY", human = false }
-OAG_GRAPHICS_ADVANCED = { text = "ADVANCED", human = false }
 
 # AUDIO's own rows - its title is `OAG_OPTIONS_AUDIO` above.
 OAG_AUDIO_MUSIC_VOLUME = { text = "MUSIC VOLUME", human = false }
