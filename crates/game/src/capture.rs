@@ -1147,7 +1147,7 @@ pub fn run(
                     crate::records::TICKER_CAPTURE_SEED,
                 );
                 let (list, clip, page_still) = menu_page(menu_page::MenuPageArgs {
-                    settings: &options.settings,
+                    settings: &options.settings.as_shown(platform, options.size),
                     anisotropy: options.anisotropy,
                     title,
                     platform,

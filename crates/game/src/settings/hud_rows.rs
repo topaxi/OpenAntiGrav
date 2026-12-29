@@ -82,5 +82,19 @@ pub fn set(span: &mut Span, setting: &str, percent: u8, space: Space, target: (f
     true
 }
 
+impl super::Settings {
+    /// These settings as the menu rows read them on a `size` pixel window of `platform`'s
+    /// grid, for a still of a page: an untouched HUD WIDTH reads as its shape's step.
+    #[must_use]
+    pub(crate) fn as_shown(&self, platform: oag_disc::Platform, size: (u32, u32)) -> Self {
+        let mut shown = self.clone();
+        let space = Space::of(platform);
+        let target = (size.0 as f32, size.1 as f32);
+        let span = &mut shown.graphics.hud_span;
+        span.hud_width = Some(self::shown(*span, WIDTH, space, target));
+        shown
+    }
+}
+
 #[cfg(test)]
 mod tests;
