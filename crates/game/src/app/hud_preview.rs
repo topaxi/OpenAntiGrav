@@ -3,6 +3,7 @@
 //!
 //! The title's own layout files and sprites, read on a worker the first time the page is up
 //! and dropped with it. A front end shows sample values; a paused race shows its own.
+//! The web build has no preview: its GPU objects cannot be built on a worker.
 
 use std::path::PathBuf;
 
@@ -84,6 +85,7 @@ impl HudPreview {
 
     /// Called every frame the page is up: starts or takes a load, applies the rows to the
     /// overlay and keeps `readout` for [`Self::draw`].
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn update(
         &mut self,
         gpu: &Gpu,
@@ -102,6 +104,7 @@ impl HudPreview {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn load(
         &mut self,
         gpu: &Gpu,
@@ -257,6 +260,7 @@ impl HudPreview {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn read(request: Request) -> Option<Box<oag_hud::Assets>> {
     let Request {
         key,
