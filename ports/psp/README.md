@@ -225,6 +225,18 @@ road. Kept for its cost on the PSP.
 | --- | --- | --- |
 | laying the eight craft's shadows on the road | figure to be measured | `race/src/main.rs`, where the craft whose shadows are cast are picked |
 
+### Textures in video memory
+
+A texture in main memory is read by the chip over the bus the race's own code waits for. So each
+race from the ISO copies its textures into the video memory above the picture's buffers before it
+writes its lists (`race/src/video.rs`): the exhausts' and effects' (549,408 B on Pulse), the hulls'
+(342,528 B for eight craft), then the circuit's, those most of its pieces use first, as far as the
+room goes. 256 KB below the gantry's card stay free for moving adverts. The originals stay in main
+memory. `result-menu.txt` says what found room (`video memory: ...`).
+
+In a test build `video=none`, `video=effects` and `video=hulls` in `quick.txt` stop there, to
+compare.
+
 ### Where the hot functions stand
 
 The processor's instruction cache holds 16 KB, two lines to a set, and a picture runs far more

@@ -19,6 +19,7 @@ use psp::sys::{
 use crate::effects;
 use crate::gu;
 use crate::scene::Weight;
+use crate::video::{Put, Room};
 
 /// A texture on 16 bytes, as the GE reads it.
 pub(crate) struct Picture {
@@ -28,6 +29,13 @@ pub(crate) struct Picture {
     texels: Vec<u128>,
     /// The RGBA8888 colours the bytes of a `PsmT8` texture name.
     palette: Vec<u128>,
+    /// Where copies of the texels and of the palette lie in video memory.
+    video: [Option<*const u8>; 2],
+}
+
+fn bytes(sixteens: &[u128]) -> &[u8] {
+    // SAFETY: the blocks' own bytes.
+    unsafe { core::slice::from_raw_parts(sixteens.as_ptr().cast(), sixteens.len() * 16) }
 }
 
 /// `bytes` on sixteen bytes, a whole number of `blocks` sixteens.
@@ -44,9 +52,7 @@ impl Picture {
     /// RGBA8888 texels, a byte each with a palette where they have at most 256 colours, as the
     /// discs store most: the same picture off a quarter of the bytes.
     pub(crate) fn of(width: u32, height: u32, rgba: &[u8]) -> Self {
-        // `nopal` in `quick.txt` leaves them at four bytes, to compare.
         if width >= 16
-            && !n3ds_drive::words::quick().has("nopal")
             && let Some((colours, names)) = crate::texels::indexed(rgba)
         {
             let format = TexturePixelFormat::PsmT8;
@@ -109,17 +115,31 @@ impl Picture {
             height: height as i32,
             texels,
             palette,
+            video: [None; 2],
         }
+    }
+
+    /// Copies it into `room`, if that holds it.
+    pub(crate) fn into_video(&mut self, room: &mut Room, put: &mut Put) {
+        self.video = [&self.texels, &self.palette].map(|part| {
+            let bytes = bytes(part);
+            let placed = (!bytes.is_empty()).then(|| room.put(bytes)).flatten();
+            put.add(bytes.len(), placed.is_some());
+            placed
+        });
     }
 
     /// Inside a frame.
     pub(crate) unsafe fn bind(&self) {
+        let [texels, palette] = self.video;
+        let texels = texels.unwrap_or(self.texels.as_ptr().cast());
+        let palette = palette.unwrap_or(self.palette.as_ptr().cast());
         // SAFETY: the caller's; the texels outlive the list.
         unsafe {
             sys::sceGuEnable(GuState::Texture2D);
             if !self.palette.is_empty() {
                 sys::sceGuClutMode(ClutPixelFormat::Psm8888, 0, 0xff, 0);
-                sys::sceGuClutLoad(self.palette.len() as i32 / 2, self.palette.as_ptr().cast());
+                sys::sceGuClutLoad(self.palette.len() as i32 / 2, palette.cast());
             }
             sys::sceGuTexMode(self.format, 0, 0, 1);
             sys::sceGuTexImage(
@@ -127,7 +147,7 @@ impl Picture {
                 self.width,
                 self.height,
                 self.width,
-                self.texels.as_ptr().cast::<c_void>(),
+                texels.cast::<c_void>(),
             );
             sys::sceGuTexFunc(TextureEffect::Modulate, TextureColorComponent::Rgba);
             sys::sceGuTexLevelMode(TextureLevelMode::Const, 0.0);
@@ -384,6 +404,18 @@ impl Flame {
             report.say(line);
         }
         flame
+    }
+
+    /// Copies the textures into `room`: the exhausts', then the effects'.
+    pub fn into_video(&mut self, room: &mut Room) -> Put {
+        let mut put = Put::default();
+        for picture in [&mut self.ribbon, &mut self.flare].into_iter().flatten() {
+            picture.into_video(room, &mut put);
+        }
+        if let Some(effects) = &mut self.effects {
+            effects.into_video(room, &mut put);
+        }
+        put
     }
 
     /// The textures that loaded.
