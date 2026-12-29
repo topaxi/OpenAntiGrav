@@ -726,6 +726,7 @@ fn a_score_eliminator_opponent_spends_a_stale_mine_on_the_shield() {
             oag_title::eliminator::ScorePaceTerms {
                 trigger_share: 0.2,
                 stale_seconds,
+                binds_original_law: false,
             },
             oag_ai::Difficulty::Novice,
         ));
@@ -823,4 +824,58 @@ fn a_clock_moves_the_rules_hash_and_no_clock_leaves_it_alone() {
     let plain = scored(100).core.sim.rules_hash();
     assert_eq!(scored(100).core.sim.rules_hash(), plain);
     assert_ne!(timed().core.sim.rules_hash(), plain);
+}
+
+/// Opponents on the original's law take no score term: a Mine held past every stale time stays,
+/// and no pickup is kept back for the Hard rung's hold. A rule set no original plays binds them
+/// all the same (`crate::score_pace`, `docs/gameplay/race-modes.md`, "The original driver takes
+/// no pace term").
+#[test]
+fn the_original_law_takes_no_score_term_except_where_the_rules_bind_it() {
+    let run = |binds_original_law: bool, law: crate::FireLaw| {
+        let mut race = scored(200);
+        race.core.sim.weapon_ai = Some(std::sync::Arc::new(
+            oag_tables::weapons::ai::WeaponAiStats::default(),
+        ));
+        race.core.sim.set_fire_law(law);
+        race.core.sim.score_pace = Some(crate::score_pace::ScorePace::at(
+            oag_title::eliminator::ScorePaceTerms {
+                trigger_share: 1.0,
+                stale_seconds: Some(10),
+                binds_original_law,
+            },
+            oag_ai::Difficulty::Elite,
+        ));
+        let slot = 1;
+        race.core.sim.world.ships[slot].physics.craft_state = oag_physics::CraftState::Racing;
+        race.core.sim.world.ships[slot].pickup.weapon = Some(oag_tables::weapons::Weapon::Mine);
+        race.core.sim.world.ships[slot].weapon_ai.held_ticks = 6000;
+        let paced = race.core.sim.spending_pace().is_some();
+        let spends_all = race.core.sim.original_law_spends_all();
+        race.spend_opponent_pickup(
+            slot,
+            &oag_physics::ShipControls::default(),
+            &oag_ai::Field::EMPTY,
+        );
+        (
+            paced,
+            spends_all,
+            race.core.sim.world.ships[slot].pickup.weapon.is_some(),
+        )
+    };
+    assert_eq!(
+        run(false, crate::FireLaw::Original),
+        (false, true, true),
+        "the original's law decides alone"
+    );
+    assert_eq!(
+        run(false, crate::FireLaw::Ours),
+        (true, false, false),
+        "our driver keeps the terms"
+    );
+    assert_eq!(
+        run(true, crate::FireLaw::Original),
+        (true, false, false),
+        "a rule set with no original binds both drivers"
+    );
 }

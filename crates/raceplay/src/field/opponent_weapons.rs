@@ -342,7 +342,7 @@ impl Race {
         if self.core.sim.world.ships[slot].standing.finished() {
             return;
         }
-        if let Some(pace) = self.core.sim.score_pace
+        if let Some(pace) = self.core.sim.spending_pace()
             && self.core.sim.world.ships[slot].weapon_ai.held_ticks < pace.hold_ticks
         {
             return;
@@ -353,7 +353,7 @@ impl Race {
         };
         // A score Eliminator's Mine, Bomb or Cannon held past the title's stale time, and not
         // mid-drop, goes on the Shield (`crate::score_pace`).
-        if let Some(stale) = self.core.sim.score_pace.and_then(|pace| pace.stale_ticks)
+        if let Some(stale) = self.core.sim.spending_pace().and_then(|pace| pace.stale_ticks)
             && matches!(
                 weapon,
                 oag_tables::weapons::Weapon::Mine
