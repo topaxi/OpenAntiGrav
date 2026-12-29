@@ -1173,7 +1173,7 @@ nowhere or only partway there.
 On a Wipeout Pure source the main page's first row reads **SINGLE PLAYER** (the
 original's own top row, `Skin.xml`'s `Main Menu`) and opens the disc's chain of
 one-choice screens: mode, class, league or tournament, circuit, then `Team Selection`
-(`oag_ui_screens::pure_chain` for the screens, `oag_game::campaign::pure_chain` for the
+(`oag_ui_screens::pure_chain` for the screens, `oag_raceplay::campaign::pure_chain` for the
 state machine, driven by `Session::open_pure_chain`). It is a screen over the main page,
 the same "takes the tick whole" shape the race box's pickers have, and it answers the
 pad, the wheel and the pointer through one function (`handle_pure_chain`), so both
