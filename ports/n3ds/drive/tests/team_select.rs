@@ -298,3 +298,55 @@ fn the_row_holds_what_the_desktops_holds_at_every_loyalty() {
         "the three profiles must differ: {held:?}"
     );
 }
+
+/// Red if the page of an Eliminator race shows a team's craft in any paint but the mode's, which
+/// is what the race then flies.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn an_eliminators_page_shows_the_modes_paint() {
+    let Some(image) = oag_testdata::image("pulse-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pulse::TITLE;
+    let forced = title.race.eliminator_skin.expect("Pulse forces a paint");
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let offer = Offer::parse(&disc_offer::choices(source, None).expect("choices")).expect("offer");
+    let mut archives = oag_assets::Archives::open(source, title).expect("the disc");
+    let variants = Variants::read(source, title, Box::new(|_, _| true), Box::new(|_, _| true))
+        .expect("the row");
+    let records = Store::default();
+    let mode = oag_race::Mode::Eliminator;
+    let hulls_of = |team: &str| variants.hulls(team, &records);
+    let skins_of = |team: &str| variants.skins(team, mode, &records);
+    let (mut page, _) = TeamSelect::open(&Opening {
+        livery: "",
+        hulls_of: &hulls_of,
+        skins_of: &skins_of,
+        source,
+        title,
+        layout: &front.layout,
+        strings: &front.strings,
+        records: &records,
+        teams: &offer.teams,
+        mode,
+        selected: "",
+    })
+    .expect("the page");
+    for _ in 0..offer.teams.len() {
+        let team = page.selected().expect("a team").to_string();
+        let craft = page
+            .craft(&mut archives, &front.strings, oag_display::space::Space::PSP)
+            .expect("the craft")
+            .expect("a model");
+        assert_eq!(page.livery(), forced, "{team}");
+        let skin = craft.skin.unwrap_or_else(|| panic!("{team}: no paint"));
+        assert!(
+            skin.to_ascii_lowercase().contains("eliminator"),
+            "{team}: {skin}"
+        );
+        assert!(craft.pack.ends_with("eliminator"), "{team}: {}", craft.pack);
+        press(&mut page, Button::Down);
+    }
+}
