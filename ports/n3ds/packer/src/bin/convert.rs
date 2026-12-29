@@ -703,13 +703,7 @@ fn main() -> Result<()> {
                 let entry = oag_raceplay::hull_entry(title, mode, &team, hull);
                 pack(out, image, &entry, to, &["--hull"])?;
                 // The boost plume that goes with this hull, the first of its names the disc ships.
-                let ships = title.race.ships_for(&team);
-                let craft = ships.own_craft(
-                    mode == oag_race::Mode::Zone,
-                    mode == oag_race::Mode::Detonator,
-                );
-                let plume = ships
-                    .boost_entry_names(&team, craft, worn.hull.as_deref())
+                let plume = oag_raceplay::boost_entries(title, mode, &team, worn.hull.as_deref())
                     .into_iter()
                     .find(|name| kept.locate(name).is_some());
                 if let Some(name) = plume {

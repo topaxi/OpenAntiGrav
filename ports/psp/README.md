@@ -283,8 +283,11 @@ race says they stand (`race/src/weapons.rs`, `oag_raceplay`'s `weapon_poses`), f
 the first race and from the disc in the second. A Cannon round is its own model, its bolt streak
 and its muzzle flash (`oag_raceplay::cannon_quads`), and its wall sparks are a particle effect.
 Flares, smoke, blasts, the LeachBeam's beam and the shield's shell are drawn too, for Pulse only
-(see above). Not drawn: the hull's absorb and LeachBeam overlay, the hull's shine pass, the boost
-plume, the missile lock reticle and the Quake's road ripple. Both races draw the circuit's speed pads and weapon pads in
+(see above). In Pulse's disc race the hull glows after an absorb and during the own LeachBeam and
+a boosting craft shows its plume, by `oag_raceplay::craft_glow`, the desktop's rule (Pure's absorb
+glow is not drawn). The overlays are projected by the GE's texture matrix and the plume scrolls by
+its texture offset. Not drawn: the hull's shine pass, the missile lock reticle and the Quake's road
+ripple. Both races draw the circuit's speed pads and weapon pads in
 the race's colours (`race/src/pads.rs`).
 
 Craft are lit by the circuit's own lights, the tunnel scale and its point and spot lamps
@@ -300,7 +303,8 @@ picture, build 5.26 to 5.64 ms, 28 KB less memory free), Pure's Modesto Heights 
 the same with and without.
 
 For a test run (a test build, "Test words") `quick.txt` takes the words of the 3DS's test files (`race/src/script.rs`):
-`give=<weapon>`, `again=<times>` (restarts a race a few seconds in), `fire@<tick>`, `absorb@<tick>`, `fire` (SQUARE on the even ticks; a Cannon never fires on it), `fire-held` (SQUARE held),
+`give=<weapon>`, `again=<times>` (restarts a race a few seconds in), `fire@<tick>`, `absorb@<tick>`, `force-absorb@<tick>:<slot>`, `force-leach@<tick>:<target>`, `freeze@<tick>`
+(the race stops, the picture goes on), `fire` (SQUARE on the even ticks; a Cannon never fires on it), `fire-held` (SQUARE held),
 `hold` (CROSS held and no autopilot, since the autopilot ignores the triggers),
 `arm=<slot>:<weapon>` (that craft is given the weapon again and again), `back` (the rear view), and
 `noweapons` for a race without them, to measure what they cost (both result files say which

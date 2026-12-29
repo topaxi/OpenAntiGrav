@@ -330,14 +330,24 @@ race's clock and lit by the stand-in light the desktop lights a Pulse weapon wit
 packs them with `--weapon`: a hull whose moving parts go into a `.move` file. A Cannon round is
 its own model, its bolt streak and its muzzle flash (`oag_raceplay::cannon_quads`,
 `app/src/flame.rs`), and its wall sparks are a particle effect. Flares, smoke, blasts, the
-LeachBeam's beam and the shield's shell are drawn too. Not drawn: the hull's absorb and LeachBeam
-overlay, the hull's shine pass, the boost plume, the missile lock reticle and the Quake's road
-ripple. A test folder's `fly` file is
+LeachBeam's beam and the shield's shell are drawn too. Not drawn: the hull's shine pass, the
+missile lock reticle and the Quake's road ripple. A test folder's `fly` file is
 `<ticks> [hold] [back] [fire] [fire-held] [fire@<tick>] [absorb@<tick>] [wreck@<tick>]
 [give=<weapon>] [arm=<slot>:<weapon>]` (`app/src/race.rs`, `fly_test`). A Cannon fires only while
 the trigger is held, so it takes `hold fire-held` and no autopilot; `arm=` gives another craft the
 weapon again and again. Its `mode` file names the race it opens on by the MODE
 row's word (`single_race` flies eight craft).
+
+## Hull glow and boost plume
+
+Pulse only. After an absorb and during the own LeachBeam the hull glows, and a boosting craft
+shows its plume. Who, when, how strong and where the texture has slid to are
+`oag_raceplay::craft_glow`'s, shared with the desktop and the PSP; the 3DS only draws. `convert`
+writes a `.glow` pack per hull (the covered meshes with the desktop's projection as texture
+coordinates) and a `.plume` pack with its texture track in the `.move` file (`app/src/craft.rs`).
+A folder converted earlier draws neither and logs one line for each. A test build's `fly` file
+takes `force-absorb@<tick>:<slot>` and `force-leach@<tick>:<target>`. Pure's absorb glow, which
+the desktop draws, is not drawn on the consoles.
 
 ## Craft lights
 

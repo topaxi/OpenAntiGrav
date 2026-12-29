@@ -108,12 +108,7 @@ enum PlumeFile {
 /// `picked` is the player's hull, which names every craft's plume, as on the desktop.
 fn plume_file(session: &Session, team: &str, picked: Option<&str>) -> PlumeFile {
     let mode = session.choice.mode;
-    let ships = session.title.race.ships_for(team);
-    let craft = ships.own_craft(
-        mode == oag_race::Mode::Zone,
-        mode == oag_race::Mode::Detonator,
-    );
-    if ships.boost_entry_names(team, craft, None).is_empty() {
+    if oag_raceplay::boost_entries(session.title, mode, team, None).is_empty() {
         return PlumeFile::None;
     }
     [picked, None]
