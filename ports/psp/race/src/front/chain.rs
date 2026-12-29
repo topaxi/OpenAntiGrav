@@ -11,13 +11,12 @@ use alloc::vec::Vec;
 
 use n3ds_drive::field::Choice;
 use n3ds_drive::menu::cell_choice;
-use n3ds_drive::pure_campaign::{Campaign, Look, Outcome};
+use n3ds_drive::pure_campaign::{Campaign, Look, Outcome, RUNG};
 use n3ds_drive::team_select::CellOutcome;
 
 use oag_core::buttons::Input;
 use oag_hud::sprite::Placed;
 use oag_tables::pure_campaign::Event;
-use oag_tables::race_campaign::Difficulty;
 use oag_ui::frontend::Draw;
 use oag_ui::roles::Roles;
 
@@ -27,10 +26,6 @@ use crate::Power;
 use crate::gu;
 use crate::pages::{Band, sheet_bands};
 use crate::records::Keeper;
-
-/// The rung a Pure event is raced at: it authors none, and the medal of a race on no rung
-/// is judged on this one (`docs/ghidra/functions/psp-pulse-usa/race-campaign.md`).
-const RUNG: Difficulty = Difficulty::Medium;
 
 pub(super) struct ChainPages {
     _chip: gu::Waits,

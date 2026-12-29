@@ -363,3 +363,76 @@ fn every_event_is_a_race_on_its_own_circuit() {
     println!("{} events, {} refused", events.len(), refused.len());
     assert_eq!(refused, Vec::<String>::new());
 }
+
+/// Red if the folder maker's walk stops short of an art screen or leaves the chain off its
+/// first screen.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn reading_every_art_ends_where_it_started() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let (mut campaign, _) = Campaign::open(
+        source,
+        title,
+        &front.layout,
+        &front.strings,
+        Default::default(),
+    )
+    .expect("the chain");
+    let first = campaign.screen();
+    let read = campaign.read_every_art();
+    let report = campaign.take_report();
+    println!("{read} rows with art");
+    assert!(
+        !report.iter().any(|line| line.starts_with("art for")),
+        "{report:?}"
+    );
+    assert!(read > 10, "{read}");
+    assert_eq!(campaign.screen(), first);
+}
+
+/// Red if the chain behind `open_campaign` stops handing a picked event over as a cell, or its
+/// Back stops landing on the screen that picked it.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn the_shared_screens_hand_over_a_picked_event() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let (mut screens, _) = n3ds_drive::campaign_screens::Campaign::open(
+        source,
+        title,
+        &front.layout,
+        &front.strings,
+        Default::default(),
+    )
+    .expect("the chain");
+    assert!(!screens.returns_to_grid());
+    let press = |screens: &mut n3ds_drive::campaign_screens::Campaign, button| {
+        let mut input = Input::new();
+        input.inject_press(button);
+        screens.update(&mut input, &front.skin, Roles::default())
+    };
+    let mut picked = None;
+    for _ in 0..4 {
+        if let n3ds_drive::campaign::Outcome::Race { cell, .. } = press(&mut screens, Button::Cross)
+        {
+            picked = Some(cell);
+        }
+    }
+    assert!(picked.is_some(), "no cell after four confirms");
+    screens.back_to_grids();
+    assert!(matches!(
+        press(&mut screens, Button::Cross),
+        n3ds_drive::campaign::Outcome::Race { .. }
+    ));
+}

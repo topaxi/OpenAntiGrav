@@ -16,6 +16,7 @@ use oag_records::Store;
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_campaign::Event;
 use oag_tables::pure_flow::Step;
+use oag_tables::race_campaign::Difficulty;
 use oag_title::Title;
 use oag_ui::font::{Atlas, Pens};
 use oag_ui::frontend::{Draw, Placed};
@@ -34,6 +35,10 @@ use oag_ui_screens::shell::screens::read_ticker;
 /// Frames a row is rested on before its art is read, so that holding a direction reads
 /// nothing. Chosen.
 pub const ART_REST: u32 = 6;
+
+/// The rung a Pure event is raced at: it authors none, and the medal of a race on no rung is
+/// judged on this one (`docs/ghidra/functions/psp-pulse-usa/race-campaign.md`).
+pub const RUNG: Difficulty = Difficulty::Medium;
 
 /// What a frame's presses asked for.
 pub enum Outcome {
@@ -218,6 +223,33 @@ impl Campaign {
             self.read_art();
         }
         Outcome::Stay
+    }
+
+    /// Reads the art of every row of every screen the records open, so that a folder maker
+    /// records what the console will read. Returns how many rows had art; the chain ends
+    /// where it started.
+    pub fn read_every_art(&mut self) -> usize {
+        let mut read = 0;
+        let tags: Vec<usize> = self.choice.rows().iter().map(|row| row.tag).collect();
+        for tag in tags {
+            self.at = Some((self.chain.at(), tag));
+            self.art = None;
+            self.read_art();
+            read += usize::from(self.art.is_some());
+            if let Chosen::Advanced =
+                pure_chain::choose(&mut self.chain, tag, self.title, &self.records)
+            {
+                self.rebuild();
+                read += self.read_every_art();
+                self.chain.back();
+                self.rebuild();
+            }
+        }
+        self.at = None;
+        self.art = None;
+        self.sheet = self.base.clone();
+        self.revision += 1;
+        read
     }
 
     /// The loader lines of the art read since the last call.

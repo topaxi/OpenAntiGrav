@@ -1026,11 +1026,19 @@ fn run(
                         pick: shown_menu.pick(),
                         keeper: &keeper,
                         hulls_of: &hulls_of,
+                        roles: {
+                            let (back, help) = if leaves {
+                                (Button::Triangle, Button::Circle)
+                            } else {
+                                (Button::Circle, Button::Triangle)
+                            };
+                            oag_ui::roles::Roles { back, help }
+                        },
                     };
                     let (asked, mut lines) =
                         screens.update(&mut menu_input, &host, &mut menu_pages);
                     if matches!(asked, Asked::Stay) {
-                        lines.extend(screens.turn_ship(&host, &mut screen));
+                        lines.extend(screens.turn_ship(&host, &mut screen, &mut menu_pages));
                     }
                     for line in lines {
                         link.line(&line);
@@ -1063,7 +1071,13 @@ fn run(
                 let pick = menu.as_ref().map_or(&last_pick, Front::pick);
                 match cell_choice(pick, &offer, &cell, difficulty) {
                     Ok(race) => {
-                        grid_cell = Some(cell.name.clone());
+                        // Pure's race ends on the menu: there is no grid to return to.
+                        grid_cell = offer
+                            .title()
+                            .campaign
+                            .list_entry
+                            .is_none()
+                            .then(|| cell.name.clone());
                         start = Some(pick.clone());
                         cell_race = Some(race);
                         flow.press(Press::Start);

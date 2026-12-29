@@ -6,6 +6,7 @@ pub mod apply;
 pub mod art;
 pub mod buttons;
 pub mod campaign;
+pub mod campaign_screens;
 pub mod countdown;
 pub mod cup;
 pub mod disc_offer;
