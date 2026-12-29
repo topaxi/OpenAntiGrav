@@ -52,6 +52,16 @@ impl Handles {
         }
     }
 
+    /// Freezes every open handle's voices for a pause.
+    pub(super) fn hold(&self, mixer: &mut Mixer) {
+        for handle in self.0.iter().flatten().flatten() {
+            match handle {
+                Handle::List(playing) => playing.hold(mixer),
+                Handle::Loop(ids) => ids.iter().for_each(|&id| mixer.hold(id)),
+            }
+        }
+    }
+
     /// Ends every handle without its last sound, on leaving the race.
     pub(super) fn stop_all(&mut self, mixer: &mut Mixer) {
         for handle in self.0.iter_mut().flatten().filter_map(Option::take) {

@@ -97,6 +97,56 @@ impl Heard {
         at
     }
 
+    /// Which `~AIRBRAKE_MONO` and `~AUTOPILOT` waveforms sound, by the length and rate of each
+    /// voice.
+    fn held_cue_voices(&self) -> Vec<(Cue, usize)> {
+        let banks = self.race.sounds();
+        let keys: Vec<((Cue, usize), (usize, u32))> = [Cue::AirBrake, Cue::Autopilot]
+            .into_iter()
+            .flat_map(|cue| [0, 1, 2].map(|index| (cue, index)))
+            .map(|(cue, index)| {
+                let (sound, _) = banks.pick_at(cue, index).expect("waveform");
+                ((cue, index), (sound.frames(), sound.sample_rate()))
+            })
+            .collect();
+        let mut heard: Vec<(Cue, usize)> = self.audio.output().with_mixer(|mixer| {
+            mixer
+                .voices()
+                .filter(|voice| !voice.releasing)
+                .filter_map(|voice| {
+                    let key = (voice.sound.frames(), voice.sound.sample_rate());
+                    keys.iter()
+                        .find(|(_, k)| *k == key)
+                        .map(|(named, _)| *named)
+                })
+                .collect()
+        });
+        heard.sort_unstable_by_key(|(cue, index)| (*cue == Cue::Autopilot, *index));
+        heard
+    }
+
+    /// The left brake down and the Autopilot running for long enough to outlast the test.
+    fn hold_brake_and_autopilot(&mut self) -> Vec<(Cue, usize)> {
+        let slot = self.race.core.player_slot();
+        self.race.core.sim.world.ships[slot].autopilot_timer = 60.0;
+        for _ in 0..SPAN {
+            self.tick(true);
+        }
+        self.held_cue_voices()
+    }
+
+    /// The game's pause screen: the race's sounds parked, the world not stepped, the pause
+    /// screen resumed.
+    fn pause(&mut self) -> usize {
+        self.audio.park_race_sfx();
+        for _ in 0..60 {
+            self.audio.tick();
+        }
+        let held = self.audio.held_race_voices();
+        self.audio.resume_race_voices();
+        held
+    }
+
     /// One tick, and the voices that sound after it. The queued cues are dropped, so what is
     /// left is the held voices.
     fn tick(&mut self, left: bool) -> usize {
@@ -170,5 +220,51 @@ fn pure_plays_one_loop_and_no_autopilot_release() {
             let [_, _, ended, after] = race.autopilot();
             assert_eq!((ended, after), (vec![], vec![]), "{image}");
         }
+    }
+}
+
+/// Pulse's pause mutes the held brake and Autopilot without stopping them, and the resume goes
+/// on with both and replays no press sound (`docs/ui/pause-menu.md`, "Sound").
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pulse_holds_the_brake_and_the_autopilot_through_a_pause() {
+    for image in ["pulse-psp-eu.chd", "pulse-psp-usa.chd", "pulse-ps2-eu.chd"] {
+        let Some(mut kept) = Heard::new(image) else {
+            continue;
+        };
+        let before = kept.hold_brake_and_autopilot();
+        assert_eq!(
+            before.len(),
+            2,
+            "{image}: one brake loop, one Autopilot loop: {before:?}"
+        );
+        assert!(kept.pause() >= 2, "{image}: nothing was held");
+        kept.tick(true);
+        assert_eq!(kept.held_cue_voices(), before, "{image}: the resume");
+
+        // Let go in the pause: the release plays on the first tick after it.
+        kept.pause();
+        kept.tick(false);
+        let released = kept.held_cue_voices();
+        assert!(
+            released.contains(&(Cue::AirBrake, 2)) && !released.contains(&before[0]),
+            "{image}: the release after the resume: {released:?}"
+        );
+
+        // Pressed in the pause: the press sound starts with the resume.
+        for _ in 0..SPAN {
+            kept.tick(false);
+        }
+        kept.pause();
+        kept.tick(true);
+        assert!(
+            kept.held_cue_voices().contains(&(Cue::AirBrake, 0)),
+            "{image}: the press after the resume"
+        );
+
+        // Restart and quit cut everything at once.
+        kept.audio.park_race_sfx();
+        kept.audio.stop_race_sfx();
+        assert_eq!(kept.held_cue_voices(), vec![], "{image}: left the race");
     }
 }

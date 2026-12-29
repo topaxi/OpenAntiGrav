@@ -245,11 +245,41 @@ delay has not run out and leaves the sounding word. `pause_menu_ground_truth::a_
 (Pulse), `hd_pauses_its_countdown_voice_too` and the oag-sound `park` tests (a later word does not
 start in the pause, starts the remaining delay after the resume, the sounding word is not cut) pin it.
 
-**Not checked: the engine.** No `SetKeyOff` or `SetPause` of an engine voice (0 to 4) was seen at
-the pause either, so the original's looping engine voice may keep sounding in hardware at its
-last pitch through the pause, against `photo-mode.md`'s "Audio stops" (read off the sequencer's
-hit counts, not heard). Ours stops it (`Audio::stop_race_sfx`). Open: `psp-pause-voices.py --bp
-0x08a76c6c` with `--paused 600` and an audio dump, or a read of the SAS voice's `endx` bit.
+**The held loops and the engine are muted, not stopped (measured 2026-12-29, PPSSPP v1.20.4,
+Pulse USA, Time Trial, music 0; confidence 90).** Audio dumps through a pause of 12 s, with and
+without a held left air brake, and one with the Autopilot running:
+
+| | before START | from 0.15 s after START | at 1 s and on |
+| --- | --- | --- | --- |
+| engine alone / air brake held | RMS 3000 to 4600 | about 40 | peak 2 to 4, the dump's floor |
+| Autopilot running (and the engine) | RMS 3200 to 8800 | RMS 29 over the first 8 s | RMS 0.5, peak 3 |
+
+At START the game writes volume `(0, 0)` once to every sounding voice and restores it at the
+resume. No voice is keyed off. The path: `SoundManager_Update` (`0x0893a2b0`) calls
+`FUN_0893a9dc`, which pauses every handler of the volume groups in `0x701d` (0, 2, 3, 4, 12,
+13, 14) through `FUN_08992d90`; each handler gets `+0x16 |= 2` and `FUN_08992c2c` zeroes its
+voices (`FUN_08994e64`). The resume is `FUN_08992e18` on the same mask. The air brake's and the
+Autopilot's handlers are in group 4 (read live off the handler list). Across the resume:
+
+- **A brake held through the pause keeps its handle**: no new `Scream_StartSound`, no stop call
+  and no play call, so no press sound plays again.
+- **Released in the pause**: the stop (`0x0883cda4`), with the release sound, is called once on
+  the first tick after the resume.
+- **Pressed in the pause**: the play call (`0x0883cd8c`) is hit once at the resume.
+- **The Autopilot's timer does not run in the pause** and its handle is kept.
+
+**Ours, Pulse (PSP, and PS2 by lineage)** does the same: `Audio::park_race_sfx` holds the air
+brake's and the Autopilot's voices and handles and the resume gives them back
+(`oag_sound::sfx::Loops`); the engine ends and is made again with its pitch and rise, which
+is heard the same. Pinned by `pulse_holds_the_brake_and_the_autopilot_through_a_pause`
+(`crates/raceplay/tests/air_brake_sound_ground_truth.rs`). Pure, HD, 2048 and Omega keep
+stopping both loops and reopening them: their pause is unread.
+
+**Open:** the countdown's word that is sounding at START is in the same pause path if its
+group is in `0x701d`; "plays out" above was read off key-offs alone, so it may play out muted.
+Ours lets it be heard. Recipe: `psp-pause-voices.py` with an audio dump, pause during `ready`.
+A swell on the resume (RMS 10000 to 14000 for about 2 s, then back to 3500 to 4000, with and
+without a brake) is unexplained and not reproduced by ours.
 
 **HD and the others: not checked live** (RPCS3 was held by another lane). Statically
 `Scream_TickHandlers` (`0x0062e098`) skips a handler with `+0x22 & 2` set

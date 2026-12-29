@@ -162,6 +162,41 @@ pub(crate) struct Parked {
     gearbox_rng: Option<Rng>,
     /// The one-shots that sound on through a pause and follow their emitters after it.
     shots: Shots,
+    /// The held loops a pause mutes and keeps ([`Banks`]).
+    loops: Option<Loops>,
+}
+
+/// The air brake's and the Autopilot's open handles and the Autopilot's latch, held through a
+/// pause: the resume goes on with them and keys no press sound again
+/// (`docs/ui/pause-menu.md`, "Sound").
+struct Loops {
+    air_brakes: air_brake::Handles,
+    autopilot: Option<repeating::Playing>,
+    autopilot_voices: Vec<VoiceId>,
+    autopilot_open: bool,
+    flap_rng: Rng,
+}
+
+impl std::fmt::Debug for Loops {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Loops").finish_non_exhaustive()
+    }
+}
+
+impl Loops {
+    fn take(voices: &mut SfxVoices, mixer: &mut Mixer) -> Self {
+        voices.air_brakes.hold(mixer);
+        for &id in &voices.autopilot {
+            mixer.hold(id);
+        }
+        Self {
+            air_brakes: std::mem::take(&mut voices.air_brakes),
+            autopilot: voices.repeating.hold_autopilot(mixer),
+            autopilot_voices: std::mem::take(&mut voices.autopilot),
+            autopilot_open: std::mem::take(&mut voices.autopilot_open),
+            flap_rng: voices.flap_rng.clone(),
+        }
+    }
 }
 
 impl Parked {
@@ -175,8 +210,10 @@ impl Parked {
     }
 
     /// Takes what `voices` hands over; the rest of it ends with the pause.
-    fn of(voices: &mut SfxVoices, mixer: &Mixer) -> Self {
+    fn of(voices: &mut SfxVoices, mixer: &mut Mixer) -> Self {
+        let loops = voices.holds_loops.then(|| Loops::take(voices, mixer));
         Self {
+            loops,
             shots: std::mem::take(&mut voices.shots),
             gearbox: std::array::from_fn(|slot| {
                 voices.gearbox[slot].as_ref().map(|craft| craft.keep(mixer))
@@ -231,6 +268,9 @@ pub(super) struct SfxVoices {
     repeating: repeating::Held,
     /// The air brakes' handles.
     air_brakes: air_brake::Handles,
+    /// Whether a pause mutes and keeps [`Self::air_brakes`] and the Autopilot's loop
+    /// ([`Banks`]).
+    holds_loops: bool,
     /// The shield's held voice, while one is up and the alternate drawn was a
     /// loop. See [`Cue::Shield`].
     shield: Vec<VoiceId>,
@@ -367,6 +407,7 @@ impl Audio {
         let warm = std::mem::take(&mut self.engine_warm_ticks);
         let mut parked = std::mem::take(&mut self.parked);
         let wav_frame = self.dump_frames();
+        let mut loops = parked.loops.take();
         let voices = self.sfx.get_or_insert_with(|| {
             let mut rng = Rng::new(SFX_SEED);
             SfxVoices {
@@ -400,6 +441,7 @@ impl Audio {
                 last_listener: None,
                 repeating: repeating::Held::default(),
                 air_brakes: air_brake::Handles::default(),
+                holds_loops: banks.holds_loops_through_pause,
                 shield: Vec::new(),
                 shield_open: false,
                 blowup: Vec::new(),
@@ -421,6 +463,13 @@ impl Audio {
                 rng: Rng::new(SFX_SEED),
             }
         });
+        if let Some(loops) = loops.take() {
+            voices.air_brakes = loops.air_brakes;
+            voices.repeating.restore_autopilot(loops.autopilot);
+            voices.autopilot = loops.autopilot_voices;
+            voices.autopilot_open = loops.autopilot_open;
+            voices.flap_rng = loops.flap_rng;
+        }
         // `SoundManager_Update`'s camera-cut guard, one answer for every voice
         // this tick; the first tick is treated as a cut, which it is.
         let doppler_enabled = voices

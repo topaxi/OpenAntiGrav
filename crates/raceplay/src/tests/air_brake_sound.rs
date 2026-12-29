@@ -122,3 +122,35 @@ fn a_craft_nobody_here_flies_makes_none() {
         crate::air_brake_sound::Sides::default()
     );
 }
+
+#[test]
+fn a_brake_held_over_the_line_sounds_while_the_pad_holds_it() {
+    let mut race = running(CameraView::Close);
+    assert_eq!(hold(&mut race, &[Button::L]), [Some(330), None]);
+    race.core.sim.world.race[0].finished = true;
+    race.note_brakes_under_the_end_screens(&PlayerInputs::single(
+        HeldButtons::new(Button::L.bit()).snapshot(),
+    ));
+    // The ticks under the panels carry no input.
+    race.follow_air_brakes(&PlayerInputs::none());
+    assert_eq!(race.core.air_brakes[0], [Some(330), None]);
+    race.note_brakes_under_the_end_screens(&PlayerInputs::none());
+    race.follow_air_brakes(&PlayerInputs::none());
+    assert_eq!(race.core.air_brakes[0], [None, None]);
+}
+
+#[test]
+fn a_world_standing_still_sounds_neither_brake_nor_autopilot() {
+    let mut race = running(CameraView::Close);
+    assert_eq!(hold(&mut race, &[Button::L]), [Some(330), None]);
+    race.core.sim.world.ships[0].autopilot_timer = 2.0;
+    assert!(race.core.sounding_autopilot());
+    // Finished with no line crossed under the panels: the world is not stepped.
+    race.core.sim.world.race[0].finished = true;
+    assert!(!race.core.runs_on_after_the_end());
+    assert!(!race.core.sounding_autopilot());
+    assert_eq!(
+        race.core.sounding_air_brakes(),
+        crate::air_brake_sound::Sides::default()
+    );
+}

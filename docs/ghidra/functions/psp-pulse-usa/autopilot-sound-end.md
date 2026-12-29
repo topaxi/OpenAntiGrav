@@ -36,12 +36,24 @@ test of the craft's or the race's state in single player.
 | Player absorbs it (the only cancel, [autopilot.md](autopilot.md#absorb-cancels-it-fire-does-not-and-no-corner-holds-it-2026-10-26-autopilot-re)) | the timer is set to 0, so the next update: release | 90 | release |
 | The craft is wrecked | `Ship_SetState` (`0x088443d0`) and the destructor stop other handles only; the timer runs on and releases at its end | 70, static | the same (code read): the timer counts on for a wrecked craft and releases at its end |
 | The craft finishes | the timer keeps running (108 finished expiries live, [autopilot.md](autopilot.md)), release at its end | 80 | release, while the race is drawn |
-| Pause | the sequencer stops and keys nothing off ([pause-menu.md](../../../ui/pause-menu.md)); whether the held loop is heard is unread | unread | the loop is silenced with no release and opens again on resume |
-| End screens | unread | unread | stopped with no release |
-| Race torn down or left | unread (`0x0893a000` to `0x0893bfff` also calls the stop, not traced) | unread | stopped with no release |
+| Pause | muted, not stopped; the timer does not run; on the resume the loop goes on ([pause-menu.md](../../../ui/pause-menu.md), "Sound", measured 2026-12-29) | 90 | the same on Pulse |
+| End screens | the handler lives on, audible (voice volume `0x02bc` on `EndRace Rewards`), while the timer runs down, and ends with its release (measured 2026-12-29 with the timer raised to 400 s, so it outlasted the screens) | 80 | the same while the world runs on; where ours stands still (no line crossed) it is stopped (chosen, not measured) |
+| Race torn down or left | every handler is destroyed at once, no release: `InGame_Destruct` and `Race_CreateModeObject` reach `FUN_08992ea0` (quit and restart measured 2026-12-29, output at the floor) | 85 | stopped with no release |
 
 `FUN_088629f8`, the race record's reset, clears the flag without touching the handle. It is a
 race start, not an ending.
+
+PS2's pause, end screens and teardown were not read: ours plays the PSP's law on PS2 by lineage.
+
+## HD/Fury, 2048, Omega
+
+- **HD/Fury:** `~AUTOPILOT` is stopped by handle in `Autopilot_Update` and ours plays that; no
+  held air brake cue is recovered for HD and ours plays none. Its pause is unread.
+- **2048:** its air brake posts `flaps_l`/`flaps_r` on a press, not a held loop
+  ([gearbox.md](../vita-2048-eu-v104/gearbox.md), "The flap cues"), and ours plays them; its
+  `~AUTOPILOT` is wired; its pause on either is unread.
+- **Omega:** `_AUTOPILOT` is held and ours holds it; no held air brake cue is recovered and ours
+  plays none; its pause is unread.
 
 ## Pure
 
