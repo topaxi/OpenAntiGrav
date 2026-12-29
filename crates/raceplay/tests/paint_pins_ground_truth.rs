@@ -212,3 +212,34 @@ pins! {
     the_concept_hull_in_a_network_eliminator: None, Concept, Network, Eliminator, Original, [0x80c21932fd282fd8, 0x8c43316bd61a4753, 0x545eda2c94524185, 0xd2d345862e6754b5, 0x796cd15bbc919e6c, 0x15487426f7ca46e7, 0x10d2ce28bf4a3592, 0xe2ccbbe5efd1b244];
     a_grid_of_one_team_in_a_disc_paint_over_the_network: None, OneTeamInADiscPaint, Network, SingleRace, Original, [0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c, 0x2cbecc1548aa143c];
 }
+
+#[test]
+#[ignore = "needs data/images/"]
+fn an_eliminators_simulation_load_names_each_slots_skin_and_a_load_says_so_once() {
+    let Some(fixture) = fixture(None) else {
+        return;
+    };
+    let options = |mode| race::Options {
+        source: fixture.image.display().to_string(),
+        class: "VENOM".to_string(),
+        mode,
+        team: Some("Assegai".to_string()),
+        seed: Some(7),
+        no_effects: true,
+        ..race::Options::default()
+    };
+    let sim = race::load_sim(&options(Mode::Eliminator)).expect("the simulation half");
+    for worn in &sim.slot_hulls {
+        let skin = worn.skin.as_deref().expect("the mode paints every craft");
+        assert!(skin.to_lowercase().contains("eliminator"), "{skin}");
+    }
+    let plain = race::load_sim(&options(Mode::SingleRace)).expect("the simulation half");
+    assert!(plain.slot_hulls.iter().all(|worn| worn.skin.is_none()));
+    let loaded = race::load(&options(Mode::Eliminator)).expect("loading the race");
+    let said = loaded
+        .report
+        .iter()
+        .filter(|line| line.starts_with("Eliminator: every craft flies"))
+        .count();
+    assert_eq!(said, 1, "{:#?}", loaded.report);
+}
