@@ -97,7 +97,8 @@ impl HudPreview {
         &mut self,
         gpu: &Gpu,
         settings: &Settings,
-        request: Request,
+        key: Key,
+        request: impl FnOnce(Key) -> Request,
         readout: Readout,
         cockpit: bool,
     ) {
@@ -110,7 +111,7 @@ impl HudPreview {
             self.stepped = Some(web_time::Instant::now());
         }
         self.rows = Some(rows);
-        self.load(gpu, settings, request);
+        self.load(gpu, settings, key, request);
         if let Some((_, overlay)) = &mut self.ready {
             overlay.set_safe_area(settings.graphics.hud_safe_area);
             overlay.set_span(settings.graphics.hud_span);
@@ -118,7 +119,13 @@ impl HudPreview {
         }
     }
 
-    fn load(&mut self, gpu: &Gpu, settings: &Settings, request: Request) {
+    fn load(
+        &mut self,
+        gpu: &Gpu,
+        settings: &Settings,
+        key: Key,
+        request: impl FnOnce(Key) -> Request,
+    ) {
         if let Some((_, task)) = &mut self.loading {
             if !task.is_finished() {
                 return;
@@ -134,13 +141,12 @@ impl HudPreview {
                 }
             }
         }
-        let key = &request.key;
-        if self.ready.as_ref().is_some_and(|(have, _)| have == key)
-            || self.failed.as_ref() == Some(key)
+        if self.ready.as_ref().is_some_and(|(have, _)| have == &key)
+            || self.failed.as_ref() == Some(&key)
         {
             return;
         }
-        let key = request.key.clone();
+        let request = request(key.clone());
         debug!("HUD preview: reading {}'s HUD", key.title);
         // The GPU half is built on the worker too: it costs tens of milliseconds on HD.
         let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
