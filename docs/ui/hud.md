@@ -1602,6 +1602,13 @@ the edge its authored group hangs from. The edge is read once, at load, from the
 | The ring round the craft stays | HD and Omega's proximity arc with the assist indicator inside it, and 2048's radar, are drawn about the craft |
 | An element with no `<Values>` takes no part in a group's extent | 2048's message stack hangs under an invisible holder |
 
+A split screen's authored layout gives each widget the edge it has in the whole-screen layout,
+found by name: HD's half-height region would otherwise put the weapon icon in the middle and its
+ring at the top. A view wider than its region does not move.
+
+The console targets (`psp`, `horizon`) never draw taller than the grid and build
+`anchor_absent.rs` in place of the reader.
+
 The song title ticker is drawn from the playing song and not from the layout: it hangs by its bar,
 or by its first line where it has none (Pure). Elements projected from the world (reticle, name
 tags, rear markers, score popups) do not move.
