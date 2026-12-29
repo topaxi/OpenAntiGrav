@@ -21,7 +21,7 @@ pub(super) fn foreign_drawn(
     weapon_pads: &[oag_vex::pads::PadVolume],
     armed: &super::PadsArmed,
     water: oag_display::display::Water,
-    title: &'static oag_title::Title,
+    (title, options): (&'static oag_title::Title, &super::Options),
     archives: &mut Archives,
     report: &mut Vec<String>,
 ) -> (Model, crate::foreign::art::Extras) {
@@ -34,15 +34,11 @@ pub(super) fn foreign_drawn(
             let mut extras = art::extras(&art, &textures, armed, report);
             extras.big_screen = art::hang_screen(&mut art, &mut textures, report);
             extras.start_board = art::hang_start_board(&mut art, &mut textures, report);
-            art::host_pads(
+            pads(
                 &mut extras,
                 Some(&art),
-                art::PadVolumes {
-                    speedup: speedup_pads,
-                    weapon: weapon_pads,
-                    armed,
-                },
-                title.race.track,
+                [speedup_pads, weapon_pads],
+                (armed, title, options),
                 archives,
                 report,
             );
@@ -70,21 +66,79 @@ pub(super) fn foreign_drawn(
                     .into(),
             );
             let mut extras = crate::foreign::art::Extras::default();
-            crate::foreign::art::host_pads(
+            pads(
                 &mut extras,
                 None,
-                crate::foreign::art::PadVolumes {
-                    speedup: speedup_pads,
-                    weapon: weapon_pads,
-                    armed,
-                },
-                title.race.track,
+                [speedup_pads, weapon_pads],
+                (armed, title, options),
                 archives,
                 report,
             );
             (flat, extras)
         }
     }
+}
+
+/// The pads of a track file in the host title's own art: borrowed from a circuit where the
+/// title keeps pad geometry outside the `.vex`, else [`crate::foreign::art::host_pads`].
+#[cfg(feature = "view")]
+fn pads(
+    extras: &mut crate::foreign::art::Extras,
+    art: Option<&oag_trackfile::art::Art>,
+    [speedup, weapon]: [&[oag_vex::pads::PadVolume]; 2],
+    (armed, title, options): (
+        &super::PadsArmed,
+        &'static oag_title::Title,
+        &super::Options,
+    ),
+    archives: &mut Archives,
+    report: &mut Vec<String>,
+) {
+    use oag_trackfile::art::PadPlate;
+    let volumes = [speedup, weapon];
+    let kinds = [PadPlate::Speedup, PadPlate::Weapon];
+    let plated = std::array::from_fn(|k| {
+        volumes[k]
+            .iter()
+            .map(|volume| art.is_some_and(|a| has_textured_plate(a, kinds[k], volume)))
+            .collect()
+    });
+    if super::borrowed_pads::apply(extras, plated, volumes, title, (options, archives)) {
+        return;
+    }
+    crate::foreign::art::host_pads(
+        extras,
+        art,
+        crate::foreign::art::PadVolumes {
+            speedup,
+            weapon,
+            armed,
+        },
+        title.race.track,
+        archives,
+        report,
+    );
+}
+
+/// Whether the author drew a textured plate of `kind` on `volume`: one of its triangles lies
+/// in it. A plate with no texture is a placeholder the host's pad replaces.
+#[cfg(feature = "view")]
+fn has_textured_plate(
+    art: &oag_trackfile::art::Art,
+    kind: oag_trackfile::art::PadPlate,
+    volume: &oag_vex::pads::PadVolume,
+) -> bool {
+    art.meshes
+        .iter()
+        .filter(|m| m.pad == Some(kind) && m.material.texture.is_some())
+        .any(|m| {
+            m.indices.as_chunks::<3>().0.iter().any(|t| {
+                let middle = std::array::from_fn(|k| {
+                    t.iter().map(|&i| m.positions[i as usize][k]).sum::<f32>() / 3.0
+                });
+                volume.contains(middle)
+            })
+        })
 }
 
 /// A disc circuit as a track in this project's own format: the same inputs

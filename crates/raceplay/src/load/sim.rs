@@ -375,6 +375,8 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
             rule.speed
         ));
     }
+    let weapon_pad_sets =
+        crate::pads::pad_sets(title, options.foreign_track.is_some(), &weapon_pads);
     let pads_armed = PadsArmed {
         weapon: weapon_pads
             .iter()
@@ -1021,7 +1023,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
                 .to_vec()
         }),
         pickup_roster: craft_title.pickup_roster.map(|roster| roster.value),
-        weapon_pad_sets: title.weapon_pad_sets.map(|sets| sets.value),
+        weapon_pad_sets,
         weapon_pad_refresh,
         class_gravity_scale,
         start_boost,

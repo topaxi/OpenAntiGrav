@@ -101,7 +101,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
                 &setup.weapon_pads,
                 &pads_armed,
                 options.water,
-                title,
+                (title, options),
                 &mut archives,
                 &mut report,
             );
@@ -645,6 +645,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     // `ps3_pad_model`, decoded above beside `ps3_weapon_pad_model` - see
     // `pads::ps3_pad_models`' own doc comment for why HD needs a pass of its
     // own rather than reusing `mesh::build_pads`' PSP-shaped one.
+    super::borrowed_pads::finish(&mut foreign_art, &mut archives, &mut report);
     let pad_model = if ps3_pad_model.is_some() {
         ps3_pad_model
     } else if !vex_geometry {

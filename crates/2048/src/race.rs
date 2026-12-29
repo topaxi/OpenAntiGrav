@@ -131,6 +131,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // read here.
     zone_sky: None,
     detonator: Some(DETONATOR),
+    pad_donor: None,
     zone_battle: Some(ZONE_BATTLE),
     team_variants: Some(&TEAM_VARIANTS),
     guest_roster: Some(&GUEST_ROSTER),

@@ -163,6 +163,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // ones, whose primary-branch table is unwired, stay held back
     // (`docs/ghidra/functions/ps3-hdfury-eu/detonator-look.md`, "Cross-title"). The camera scale
     // is HD's, **inherited from HD**: Omega's craft constructor was not read for it.
+    pad_donor: Some(r"Data\environments2048\altima\track.vex"),
     zone_battle: Some(ZONE_BATTLE),
     detonator: Some(&oag_title::Detonator {
         own_circuits_under: Some(LINEAGES[0].prefix),

@@ -441,6 +441,7 @@ const DEFAULTS: RaceDefaults = RaceDefaults {
     zone_fallback: None,
     zone_sky: None,
     detonator: None,
+    pad_donor: None,
     zone_battle: None,
     team_variants: Some(&NATIVE),
     guest_roster: Some(&GUEST_ROSTER),
