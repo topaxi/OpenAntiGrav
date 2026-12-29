@@ -94,7 +94,6 @@ pub fn learning(strings: &StringTable) -> Overlay {
     }
 }
 
-/// Race-clock ticks as `m:ss.hh`.
 /// Says when the stand-in table comes up, for a program's log: once a race, not once a
 /// picture.
 #[derive(Debug, Default)]
