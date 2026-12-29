@@ -484,3 +484,36 @@ fn knocked_onto(route: u16, outer: Range<usize>, inner: Range<usize>) -> u16 {
 fn a_craft_knocked_onto_the_inner_of_two_forks_follows_it() {
     assert_eq!(knocked_onto(2, 4..30, 10..24), 2);
 }
+
+#[test]
+fn the_fork_searched_is_the_one_passed_last() {
+    let search = |forks: &[(u16, usize, usize)], ring| {
+        crate::routes::fork_behind(forks.iter().copied(), ring, 1000)
+    };
+    // Fork 2 inside fork 1.
+    let inside = [(1, 100, 800), (2, 400, 600)];
+    assert_eq!(search(&inside, 50), None);
+    assert_eq!(search(&inside, 100), Some(1));
+    assert_eq!(search(&inside, 399), Some(1));
+    assert_eq!(search(&inside, 400), Some(2));
+    assert_eq!(search(&inside, 600), Some(1), "past the inner merge");
+    assert_eq!(search(&inside, 800), None);
+    // Fork 9 runs over the start line, with fork 1 inside it past the line.
+    let over_the_line = [(1, 100, 300), (9, 900, 500)];
+    for forks in [over_the_line, [over_the_line[1], over_the_line[0]]] {
+        assert_eq!(search(&forks, 950), Some(9));
+        assert_eq!(search(&forks, 50), Some(9));
+        assert_eq!(
+            search(&forks, 200),
+            Some(1),
+            "the larger split is not the later one"
+        );
+        assert_eq!(search(&forks, 400), Some(9));
+    }
+    // Both over the line, and a stretch that ends on it.
+    assert_eq!(search(&[(8, 800, 200), (9, 900, 100)], 50), Some(9));
+    assert_eq!(search(&[(8, 800, 200), (9, 900, 100)], 150), Some(8));
+    assert_eq!(search(&[(8, 700, 0), (9, 800, 0)], 850), Some(9));
+    // The same split: the first in the list.
+    assert_eq!(search(&[(5, 100, 300), (6, 100, 500)], 200), Some(5));
+}
