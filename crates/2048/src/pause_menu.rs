@@ -124,6 +124,7 @@ pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
             tile: "Blue2048",
             cursor: "Orange2048",
             inactive: "Grey2048",
+            hub: Some(crate::options_hub::OPTIONS_HUB),
         }),
     }),
     hud_under_scrim: false,

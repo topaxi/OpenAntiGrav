@@ -783,33 +783,6 @@ fn a_pulse_craft_keeps_its_glass_at_rest_and_its_livery_from_behind() {
     assert!(paint > 0.28, "no livery from behind: {paint}");
 }
 
-/// 2048's `VIEW CONFIG` opens our bindings page over the parked front end, and Back from it
-/// returns to `OptionsControls`, from where the options tick and Back still lead where they did.
-#[test]
-#[ignore = "needs data/extracted/vita/PCSF00007"]
-fn the_2048_view_config_page_returns_to_the_controls_panel() {
-    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
-        return;
-    };
-    let run = super::drive_run(
-        &source,
-        "vita-view-config",
-        "until frontend=\"Boot Intro Movie\" within 600; press start; \
-         until frontend=TitleScreen within 600; press start; \
-         until frontend=GameModeChoice within 600; ticks 60; press triangle; ticks 60; press right right right; ticks 10; press cross; ticks 60; \
-         press circle; ticks 30; press right; press right; press cross; ticks 60; \
-         expect frontend=OptionsControls; press cross; until stage=menu; ticks 60; \
-         expect page=buttons; press circle; ticks 120; expect frontend=OptionsControls; \
-         press circle; ticks 30; press circle; ticks 120; press circle; ticks 60; \
-         expect frontend=GameModeChoice",
-        None,
-        &[],
-        &[],
-        false,
-    );
-    assert!(run.output.status.success(), "{}", run.stderr());
-}
-
 /// Under `controls.menu_back=triangle` the two face buttons trade jobs on 2048's screens, and the
 /// hint drawn with the triangle's glyph is the one that goes back.
 #[test]

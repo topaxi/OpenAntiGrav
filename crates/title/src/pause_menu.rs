@@ -15,6 +15,8 @@
 //!
 //! [ADR-0058]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0058-per-title-behaviour-is-title-data-with-provenance.md
 
+pub mod options_hub;
+
 use crate::effects::Origin;
 
 /// What a pause row does in this build.
@@ -112,6 +114,8 @@ pub struct PauseTouch {
     /// The global a list entry that cannot be chosen is filled with (`Grey2048`, the palette's
     /// inactive colour).
     pub inactive: &'static str,
+    /// OPTIONS drawn as tiles with the settings beside them, `None` for the menu's own list.
+    pub hub: Option<&'static options_hub::OptionsHub>,
 }
 
 /// The two numbers a `<Menu>` widget does not author: how far apart its rows stand and how

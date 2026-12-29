@@ -982,6 +982,8 @@ impl Session {
                     self.settings.graphics.camera_view = view;
                     if let Stage::Race(stage) = self.stack.top_mut() {
                         stage.race.set_camera_view(view);
+                    } else if let Some(stage) = self.stack.paused_race_mut() {
+                        stage.race.set_camera_view(view);
                     }
                 }
                 Err(e) => {

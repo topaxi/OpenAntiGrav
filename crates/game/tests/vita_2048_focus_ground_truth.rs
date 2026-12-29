@@ -154,6 +154,10 @@ fn home_reaches_each_destination_from_the_focused_tile_and_circle_comes_back() {
     ];
     let tiles = [86, 248, 410, 572, 734];
     for (index, destination) in destinations.into_iter().enumerate() {
+        // OPTIONS leaves the front end for this build's page, checked below on its own boot.
+        if destination == w2048::OPTIONS_CAMERA {
+            continue;
+        }
         for _ in 0..index {
             press_release(&mut frontend, &mut input, Button::Right);
         }
@@ -184,6 +188,16 @@ fn home_reaches_each_destination_from_the_focused_tile_and_circle_comes_back() {
     // Left from the first tile wraps to the tick, which Cross leaves by.
     presses(&mut frontend, &mut input, &[Button::Left, Button::Cross]);
     on(&frontend, w2048::NEW_FE_SHELL);
+
+    let (mut frontend, mut input) = loaded(&source);
+    to_home(&mut frontend, &mut input);
+    presses(&mut frontend, &mut input, &[Button::Right; 3]);
+    presses(&mut frontend, &mut input, &[Button::Cross]);
+    assert!(
+        matches!(frontend.launch(), Some(frontend::Launch::Page(page)) if page == "options"),
+        "the OPTIONS tile opens the page: {:?}",
+        frontend.machine().current()
+    );
 }
 
 /// The two-deep screens: Extras' Manual and Credits, Profile's stats arrow.
@@ -255,49 +269,6 @@ fn the_team_grid_moves_its_cursor_and_cross_confirms() {
     assert_ne!(focus(&frontend), start, "a direction moves the cursor cell");
     presses(&mut frontend, &mut input, &[Button::Cross]);
     on(&frontend, w2048::HOME);
-}
-
-/// The options hub and its four panels.
-#[test]
-#[ignore = "needs the extracted package under data/extracted/vita/"]
-fn the_options_panels_mark_the_selected_entry_and_circle_returns_to_the_hub() {
-    let Some(source) = source() else { return };
-    let (mut frontend, mut input) = loaded(&source);
-    to_home(&mut frontend, &mut input);
-    presses(&mut frontend, &mut input, &[Button::Right; 3]);
-    presses(&mut frontend, &mut input, &[Button::Cross]);
-    on(&frontend, w2048::OPTIONS_CAMERA);
-    let before = focus(&frontend);
-    assert!(!before.is_empty());
-    presses(&mut frontend, &mut input, &[Button::Right]);
-    assert_ne!(focus(&frontend), before, "the list's mark follows the step");
-    presses(&mut frontend, &mut input, &[Button::Circle]);
-    on(&frontend, w2048::OPTIONS);
-    let hub = focus(&frontend);
-    assert_eq!(hub.len(), 1, "the hub marks one button: {hub:?}");
-    presses(&mut frontend, &mut input, &[Button::Right]);
-    assert_ne!(focus(&frontend), hub, "Right moves the hub's focus");
-    presses(&mut frontend, &mut input, &[Button::Cross]);
-    on(&frontend, w2048::OPTIONS_AUDIO);
-    assert!(
-        focus(&frontend).contains(&[250, 145, 95, 95]),
-        "the hub marks the AUDIO button while its panel is open: {:?}",
-        focus(&frontend)
-    );
-    let music = focus(&frontend);
-    presses(&mut frontend, &mut input, &[Button::Down]);
-    assert_ne!(
-        focus(&frontend),
-        music,
-        "the focused slider's value is Orange2048 and the other's grey, so Down moves the mark"
-    );
-    if std::env::var_os("OAG_SWEEP").is_some() {
-        for draw in frontend.draw_list().iter().take(6) {
-            println!("{draw:?}");
-        }
-    }
-    presses(&mut frontend, &mut input, &[Button::Circle]);
-    on(&frontend, w2048::OPTIONS);
 }
 
 /// The campaign map: a direction moves the selected event, Circle and Triangle leave.

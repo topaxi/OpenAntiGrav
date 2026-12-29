@@ -661,8 +661,9 @@ end's list, ghosting for about 25 ticks); the other titles' transitions are unch
   entries evenly across the authored rect (**chosen**: no entry authors its own, as on the front end's touch lists).
   The page was drawn from the disc's strings and icons (`every_mode_reads_words_and_draws_its_tiles_...`) and not
   pictured: no headless route reaches a Speed Lap pause on 2048 and the Vita has no frame of it here.
-- **OPTIONS** opens this build's OPTIONS page, as on HD; the disc's is the touch `pause_options` tree
-  (`InGame_PauseOptions.xml`: camera, audio, controls, pilot assist as touch lists and sliders). **Chosen.**
+- **OPTIONS** opens this build's OPTIONS drawn as a page of tiles ([below](#options-as-tiles)); the disc's own
+  is the touch `pause_options` tree (`InGame_PauseOptions.xml`: camera, audio, controls, pilot assist as touch lists
+  and sliders), which reaches a fraction of the settings.
 - **The scene blur is drawn** (2026-12-09): `PauseMenuTop`'s `<SceneBlur>` switches on the executable's
   `PostFx_SceneBlur` (`0x8103b632`): the race's finished picture downsampled (`wo_blur_ds_fp`), blurred twice
   (`wo_blur_fp`) and blended back by `a`, which comes in over 1.1 s and drops the frame the race runs
@@ -709,6 +710,34 @@ rows, words, icons and boxes per mode off the disc
 (`pause_menu_ground_truth::y2048_screens::every_mode_reads_words_and_draws_its_tiles_with_their_icons_off_the_disc`);
 the game driving the first event: START, QUIT and RESTART asking, a tap on a tile
 (`pause_menu_ground_truth::y2048_screens`).
+
+### OPTIONS as tiles
+
+One page on 2048, in the pause and behind Home's OPTIONS tile (`oag_ui_screens::options_hub`). It is a second
+look over the same menu tree (`assets/ui/menu.toml`), not a second list of settings: a row added to a page appears
+on its tile, and a row with no choice stays hidden. The tiles, the camera strip's pictures, what is hidden and
+what keeps the list look are title data (`oag_2048::options_hub`, `oag_title::pause_menu::options_hub`). The
+chrome, header, tile art, dots and music buttons are the disc's screens and textures; the arrangement is this
+project's (the disc authors four panels, not nine tiles).
+
+- **Tiles**: CAMERA, AUDIO, CONTROLS, PILOT ASSIST, GRAPHICS, DISPLAY, HUD, GAME, LANGUAGE. A tile with several
+  menu pages steps through them by arrows, L and R, with dots under the content (a dot is also a click
+  target: on a page with a bar along the bottom, AUDIO's, there are no arrows). A row that opens a page shows it
+  in the same column; CIRCLE returns to the row.
+- **CAMERA** draws CLOSE, FAR and INTERNAL as the disc's three pictures in place of the CAMERA VIEW row. **AUDIO**
+  keeps the disc's volume sliders and SEQUENTIAL and RANDOM; in a race it also shows the playing song and SKIP
+  TRACK (under RANDOM the race's own next pick, starting on return to the race).
+- **GAME**'s last page holds what hangs beside OPTIONS on the main page (RECORDS, MODS, BENCHMARK, LICENCES);
+  those pages keep the list look. They are on the front end's GAME tile only: the pause tree does not hang
+  them. QUIT is not a tile: the pause page has its own leave-race tile.
+- `--original-menu` keeps the disc's panels and the list.
+
+**Omega: not checkable as shared** - its front end and pause are HD's screens, it names no `OptionsHub`, and its
+`InGame_PauseOptions.xml` copy is not read by this build.
+
+Tests: `drive_ground_truth::options_hub_2048` (every tile's page, pause and front end),
+`drive_ground_truth::stereo_modern` (a page reached through two tiles),
+`drive_ground_truth::music::the_2048_audio_toggles_set_the_music_order`.
 
 ## Rows that take effect as the race goes on
 

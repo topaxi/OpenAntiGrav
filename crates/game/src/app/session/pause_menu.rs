@@ -92,6 +92,24 @@ impl Session {
         })
     }
 
+    /// The page of tiles OPTIONS is, where the title draws one: over the race held, or over
+    /// the front end's backdrop. A compare shot keeps the front end's own panels.
+    pub(crate) fn options_hub(&self) -> Option<oag_ui_screens::options_hub::Hub> {
+        let shell = self.shell.as_ref()?;
+        let table = shell.title.pause_menu?;
+        let racing = self.pausing_race();
+        if racing.is_none() && self.original_menu {
+            return None;
+        }
+        let mode = racing.map_or("", pause_mode);
+        let screens = shell.pause_screens.for_mode(table, mode)?;
+        let mut hub = oag_ui_screens::options_hub::Hub::new(screens.hub.clone()?, racing.is_some());
+        hub.place_pictures(&shell.sprites.rgba, shell.sprites.width, &|src| {
+            shell.sprites.get(src)
+        });
+        Some(hub)
+    }
+
     /// The card of the event `stage` was launched from. A Tournament cell words its current
     /// leg under the title (`"%s (%d/%d)"`).
     fn pause_card(stage: &RaceStage, shell: &super::Shell) -> Option<oag_ui::frontend::PauseCard> {

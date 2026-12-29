@@ -153,6 +153,7 @@ impl Session {
             .filter(|_| model.definition().pages[model.definition().root].id == menu::PAUSE_PAGE)
             .map(|pause| pause.scrim_argb);
         let pause_view = pause_scrim.and_then(|_| self.pause_view());
+        let hub = self.options_hub();
         // **The movie planes are asked for only when there is a movie to put in
         // them.** This used to be unconditionally `None`, on the grounds that
         // wanting them would tie the menus to a stage that had played one; that
@@ -334,6 +335,8 @@ impl Session {
             step_dt: 0.0,
             pause_scrim: pause_scrim.map(oag_ui::screen::argb_to_rgba),
             pause_view,
+            hub,
+            hub_shown: false,
             scene_blur: 0.0,
             pad_cursor: true,
             marquee: marquee::Timer::default(),
@@ -589,6 +592,7 @@ impl Session {
             self.drop_split_lobby();
         }
         match event {
+            menu::MenuEvent::SkipSong => self.skip_hub_song(),
             menu::MenuEvent::Changed { setting, value } => {
                 self.apply_setting(setting, value);
                 self.apply_pause_setting(setting);

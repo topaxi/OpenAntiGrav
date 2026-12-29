@@ -242,7 +242,7 @@ BASELINE: dict[str, int] = {
     "crates/ui-screens/src/shell/endrace/pure.rs": 2,
     "crates/ui-screens/src/shell/fonts.rs": 6,
     "crates/ui-screens/src/shell/headings.rs": 1,
-    "crates/ui-screens/src/shell/pause.rs": 3,
+    "crates/ui-screens/src/shell/pause.rs": 2,
     "crates/ui-screens/src/shell/screens.rs": 4,
     "crates/ui-screens/src/shell/sprites.rs": 4,
 }
