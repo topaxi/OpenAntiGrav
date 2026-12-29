@@ -178,7 +178,7 @@ impl TeamSelect {
         // A mode's own craft or paint is flown, so its fixed label is true; of the other rows
         // only what the port holds is offered.
         let fixed = matches!(mode, Mode::Zone | Mode::Detonator)
-            || (mode == Mode::Eliminator && title.race.eliminator_skin.is_some());
+            || oag_raceplay::mode_forces_skin(title.race, mode);
         let has_hulls = title.race.hull_variants.is_some();
         let rows: Vec<_> = teams
             .iter()

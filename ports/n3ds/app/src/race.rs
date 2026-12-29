@@ -511,16 +511,14 @@ fn front(
 /// The livery row of the data folder, whose hulls and paints are the packs the converter
 /// wrote.
 fn variants(offer: &Offer) -> Option<Variants> {
-    let held = Box::new(|team: &str, stem: &str| {
-        let file = field::hull_file(oag_race::Mode::SingleRace, team, Some(stem));
+    let hull =
+        |team: &str, stem: Option<&str>| field::hull_file(oag_race::Mode::SingleRace, team, stem);
+    let held = Box::new(move |team: &str, stem: &str| {
+        let file = hull(team, Some(stem));
         std::path::Path::new(&format!("{file}.pack")).exists()
     });
-    let painted = Box::new(|team: &str, skin: &str| {
-        let worn = oag_raceplay::SlotWorn {
-            hull: None,
-            skin: Some(skin.to_string()),
-        };
-        let file = field::worn_file(oag_race::Mode::SingleRace, team, &worn);
+    let painted = Box::new(move |team: &str, skin: &str| {
+        let file = field::painted_file(&hull(team, None), skin);
         std::path::Path::new(&format!("{file}.pack")).exists()
     });
     Variants::read("disc", offer.title(), held, painted).ok()
