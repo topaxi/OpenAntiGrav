@@ -65,6 +65,7 @@ pub mod frontend;
 pub mod hud;
 pub mod loading;
 pub mod main_menu;
+pub mod options_hub;
 pub mod pause_menu;
 pub mod prompts;
 pub mod race;

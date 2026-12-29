@@ -29,6 +29,8 @@ pub struct PauseScreens {
     pub screens: Vec<crate::pause::PauseScreen>,
     /// The words for the rows and the chrome.
     pub strings: StringTable,
+    /// The OPTIONS page of tiles, on a title that draws one.
+    pub hub: Option<crate::options_hub::HubScreens>,
 }
 
 /// A race's own screen out of [`PauseScreens`], and the screens its rows open as pages of their
@@ -37,6 +39,8 @@ pub struct PauseScreens {
 pub struct RaceScreens {
     pub screen: crate::pause::PauseScreen,
     pub opened: Vec<crate::pause::PauseScreen>,
+    /// The OPTIONS page of tiles, on a title that draws one.
+    pub hub: Option<crate::options_hub::HubScreens>,
 }
 
 impl PauseScreens {
@@ -47,6 +51,7 @@ impl PauseScreens {
         let authored = table.screen_for(mode);
         let find = |name: &str| self.screens.iter().find(|screen| screen.name() == name);
         Some(RaceScreens {
+            hub: self.hub.clone(),
             screen: find(authored.name)?.clone(),
             opened: authored
                 .rows
@@ -76,6 +81,11 @@ impl RaceScreens {
         std::iter::once(&self.screen)
             .chain(&self.opened)
             .flat_map(crate::pause::PauseScreen::sprite_srcs)
+            .chain(
+                self.hub
+                    .iter()
+                    .flat_map(crate::options_hub::HubScreens::sprite_srcs),
+            )
             .collect()
     }
 }
@@ -120,7 +130,11 @@ pub fn pause_textures(
         .map(|screen| screen.path.as_str())
         .collect();
     let under = |outer: &str, inner: &str| inner.starts_with(&format!("{outer}{SEPARATOR}"));
-    let mut out: Vec<String> = Vec::new();
+    let mut out: Vec<String> = layout
+        .touch
+        .and_then(|touch| touch.hub)
+        .map(|hub| hub_textures(archives, hub, &fallback))
+        .unwrap_or_default();
     for screen in &parsed.screens {
         let path = screen.path.as_str();
         if !wanted
@@ -151,6 +165,27 @@ pub fn pause_textures(
         }
     }
     out
+}
+
+/// The textures the OPTIONS page of tiles draws: its tiles' icons and what its screens name.
+fn hub_textures(
+    archives: &mut oag_assets::Archives,
+    hub: &'static oag_title::options_hub::OptionsHub,
+    fallback: &[(&str, &str)],
+) -> Vec<String> {
+    let Ok(xml) = hub_text(archives, hub) else {
+        return Vec::new();
+    };
+    let parsed = Screens::from_xml_with_fallback_globals(&xml, fallback);
+    crate::options_hub::HubScreens::read(
+        hub,
+        &parsed,
+        &StringTable::default(),
+        FaceScales::default(),
+        [960.0, 544.0],
+    )
+    .map(|screens| screens.sprite_srcs().map(str::to_string).collect())
+    .unwrap_or_default()
 }
 
 /// The title's pause screens off its definition file: every screen of
@@ -191,8 +226,20 @@ pub fn read_pause_screens(
             return PauseScreens::default();
         }
     };
+    let hub = layout.touch.and_then(|touch| touch.hub);
+    let hub_xml = hub.and_then(|hub| {
+        hub_text(archives, hub)
+            .map_err(|error| {
+                report.push(format!(
+                    "{}: {error} - OPTIONS is the menu's own list",
+                    hub.definition
+                ));
+            })
+            .ok()
+    });
     let gaps: Vec<&str> = xml
         .split("idstring=\"")
+        .chain(hub_xml.iter().flat_map(|xml| xml.split("idstring=\"")))
         .skip(1)
         .filter_map(|rest| rest.split('"').next())
         .filter(|id| served.get(id).is_none())
@@ -248,7 +295,50 @@ pub fn read_pause_screens(
         screens.len(),
         table.screens.len()
     ));
-    PauseScreens { screens, strings }
+    let hub = hub.zip(hub_xml).and_then(|(table, xml)| {
+        let parsed = Screens::from_xml_with_fallback_globals(&xml, &fallback);
+        let read = crate::options_hub::HubScreens::read(table, &parsed, &strings, faces, grid);
+        if read.is_none() {
+            report.push(format!(
+                "{}: no screen {:?}, {:?} or their colours - OPTIONS is the menu's own list",
+                table.definition, table.chrome, table.audio
+            ));
+        }
+        read
+    });
+    PauseScreens {
+        screens,
+        strings,
+        hub,
+    }
+}
+
+/// The hub's definition file, expanded.
+fn hub_text(
+    archives: &mut oag_assets::Archives,
+    hub: &oag_title::options_hub::OptionsHub,
+) -> Result<String, String> {
+    archives
+        .read_name(hub.definition)
+        .map_err(|e| e.to_string())
+        .and_then(|blob| oag_ui::xml::expand(&blob).map_err(|e| format!("{e:#}")))
+        .map(|xml| lone_first_colours(&xml))
+}
+
+/// The hub's file authors its veil as an `<Image>` with `Color1` alone, which the widget reader
+/// drops (it wants `color` or all four corners). One colour is read as the whole rect's
+/// (**chosen**), for this file only.
+fn lone_first_colours(xml: &str) -> String {
+    xml.lines()
+        .map(|line| {
+            if line.contains("Color1=") && !line.contains("Color2=") {
+                line.replace("Color1=", "color=")
+            } else {
+                line.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The pause list's face scales off the body and menu fonts' line heights: the default role

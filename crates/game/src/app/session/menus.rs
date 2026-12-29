@@ -334,6 +334,7 @@ impl Session {
             step_dt: 0.0,
             pause_scrim: pause_scrim.map(oag_ui::screen::argb_to_rgba),
             pause_view,
+            hub_shown: false,
             scene_blur: 0.0,
             pad_cursor: true,
             marquee: marquee::Timer::default(),
@@ -589,6 +590,7 @@ impl Session {
             self.drop_split_lobby();
         }
         match event {
+            menu::MenuEvent::SkipSong => self.skip_hub_song(),
             menu::MenuEvent::Changed { setting, value } => {
                 self.apply_setting(setting, value);
                 self.apply_pause_setting(setting);

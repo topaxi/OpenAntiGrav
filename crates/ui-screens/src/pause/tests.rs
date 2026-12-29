@@ -597,6 +597,7 @@ mod touch_tiles {
             grid: [960, 544],
             menu_rows: None,
             touch: Some(PauseTouch {
+                hub: None,
                 tile: "Blue2048",
                 cursor: "Orange2048",
                 inactive: "Grey2048",

@@ -19,6 +19,7 @@ use crate::app::gpu::Gpu;
 /// The footer's `Confirm`/`Back` legend and tip ticker.
 mod change;
 mod footer;
+mod hub;
 mod pause_card;
 mod scene_blur;
 /// What is drawn over the menus rather than as one of their pages: the pause tint
@@ -40,6 +41,8 @@ pub(crate) struct PauseView {
     /// The card of the event the race was launched from, drawn on a screen that authors a
     /// `<Callout CurGameMode>`. `None` for a race launched from no card.
     pub(crate) card: Option<oag_ui::frontend::PauseCard>,
+    /// The OPTIONS page of tiles, on a title that draws one.
+    pub(crate) hub: Option<oag_ui_screens::options_hub::Hub>,
 }
 
 /// The front end, and everything only it needs.
@@ -112,6 +115,8 @@ pub(crate) struct MenuStage {
     /// The pause screen as the disc lays it out, when the title has it and the tree opened on
     /// the pause page: drawn in place of the front end's list on that page.
     pub(crate) pause_view: Option<PauseView>,
+    /// Whether the page on screen is drawn as the OPTIONS hub.
+    pub(crate) hub_shown: bool,
     /// How far the blur over the parked race has come in (`a`, 0 to 1), while the pause screen
     /// blurs it ([`oag_ui_screens::pause::PauseScreen::blurs_scene`]); stepped by [`Self::tick`].
     pub(crate) scene_blur: f32,
@@ -210,6 +215,10 @@ impl MenuStage {
     /// The tint over a parked race behind the page on screen: the pause screen's own, or on a page
     /// opened from it the title's [`oag_title::PauseMenu::page_scrim_argb`] where it has one.
     fn frozen_scrim(&self) -> [f32; 4] {
+        if self.hub_shown() {
+            // The hub's own veil is the only tint: the disc's `<Image>` over the blurred race.
+            return [0.0; 4];
+        }
         let page_tint = self.pause_view.as_ref().and_then(|view| {
             oag_ui_screens::pause::page_tint(view.table, self.pause_screen_on_page().is_some())
         });
@@ -218,6 +227,9 @@ impl MenuStage {
 
     /// The page on screen drawn from the disc's own pause or confirm screen, when it is one.
     pub(crate) fn pause_draw(&self) -> Option<menu::Layers> {
+        if let Some(layers) = self.hub_draw() {
+            return Some(layers);
+        }
         let (view, screen) = (self.pause_view.as_ref()?, self.pause_screen_on_page()?);
         let card = view.card_draws(screen, Some(&self.text_atlas));
         Some(oag_ui_screens::pause::draw_list_for(

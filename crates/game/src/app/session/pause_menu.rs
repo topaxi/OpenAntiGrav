@@ -84,7 +84,12 @@ impl Session {
             .into_iter()
             .filter_map(|src| Some((src.to_string(), shell.sprites.get(src)?)))
             .collect();
+        let hub = screens
+            .hub
+            .clone()
+            .map(oag_ui_screens::options_hub::Hub::new);
         Some(crate::app::menu_stage::PauseView {
+            hub,
             card: Self::pause_card(stage, shell),
             screens,
             table,

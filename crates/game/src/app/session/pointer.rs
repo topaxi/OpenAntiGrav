@@ -123,6 +123,9 @@ pub(super) fn menu_pointer(
     if pointer.clicked && pointer.at.is_some_and(|at| stage.tap_pause_card(at)) {
         return Vec::new();
     }
+    if stage.sync_hub() {
+        return super::options_hub::pointer(stage, pointer);
+    }
     let regions = match (stage.pause_view.as_ref(), stage.pause_screen_on_page()) {
         (Some(view), Some(screen)) => {
             oag_ui_screens::pause::regions(screen, view.table, &stage.menu, &stage.skin)

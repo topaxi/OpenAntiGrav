@@ -1001,6 +1001,7 @@ impl Session {
                     for event in events {
                         self.handle_menu(&event);
                     }
+                    self.follow_hub_song();
                     self.play_navs(navs);
                     // **Break if the menu just started or resumed a race**,
                     // the same way the results table above breaks when it

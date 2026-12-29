@@ -62,6 +62,7 @@ pub mod main_menu;
 pub mod menu;
 pub mod now_playing;
 pub mod opponent_autopilot;
+pub mod options_hub;
 pub mod original_driver;
 pub mod particle_program;
 pub mod pause_menu;
