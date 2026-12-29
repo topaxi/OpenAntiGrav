@@ -971,7 +971,8 @@ fn quick() -> (u32, u64, bool) {
 }
 
 /// `3`, `2`, `1` over the last three seconds of the grid's hold, then `GO` for one. A
-/// stand-in for a race with no gantry drawn: the original shows these on the start gantry.
+/// stand-in only where neither the start gantry nor the disc's HUD countdown loads: the
+/// original shows these on the gantry.
 fn countdown(tick: u64) -> Option<screens::Overlay> {
     let go = oag_raceplay::countdown::GO_TICK;
     let said = if tick >= go + 60 || tick < oag_raceplay::countdown::READY_TICK {
@@ -1249,6 +1250,10 @@ fn race(
     let mut counted = (from_disc && picture.gantry.is_none())
         .then(|| countdown::load(&course.source, &session.field.hud, |line| report.say(line)))
         .flatten();
+    if !(from_disc && (picture.gantry.is_some() || counted.is_some())) {
+        report.say("countdown: the disc's own did not load, words stand in".into());
+    }
+    let mut stand_in = screens::StandIn::default();
     let mut screen = gu::Gpu::new();
     // Two lists, the GE a frame behind, unless `quick.txt` asks for the one-list path.
     let (onelist, slow) = switches();
@@ -1480,6 +1485,10 @@ fn race(
             )
         };
         let board = session.field.race.core.results().is_some();
+        if let Some(said) = stand_in.line(board && overlay.is_some() && pausing.text_row().is_none())
+        {
+            report.say(said.into());
+        }
         // The countdown's models are under the display, its words in it.
         if !board
             && pausing.text_row().is_none()

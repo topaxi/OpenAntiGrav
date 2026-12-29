@@ -868,6 +868,7 @@ fn run(
     let mut grid_cell: Option<String> = None;
     // The disc's results screens over a finished race.
     let mut board: Option<Finished> = None;
+    let mut stand_in = screens::StandIn::default();
     let mut pages = finished::read_pages(&offer, disc.as_ref(), &mut |line| link.line(line));
     // The disc's pause page, where the data folder has the menu's extract.
     let mut disc_pause: Option<(Pause, Naming)> = None;
@@ -1849,6 +1850,15 @@ fn run(
         } else if let (Some(shown), Some(shell)) = (&board, &mut disc) {
             listed = shown.list(shell);
         }
+        let results = session.field.race.core.results();
+        let tabled = listed.is_none()
+            && !learning
+            && menu.is_none()
+            && !flow.paused()
+            && results.is_some();
+        if let Some(said) = stand_in.line(tabled) {
+            link.line(said);
+        }
         let overlay: Option<Overlay> = if listed.is_some() {
             None
         } else if learning {
@@ -1859,12 +1869,7 @@ fn run(
         } else if flow.paused() {
             Some(screens::pause(strings, flow.row()))
         } else {
-            session
-                .field
-                .race
-                .core
-                .results()
-                .map(|board| screens::result(strings, board, &session.field.teams))
+            results.map(|board| screens::result(strings, board, &session.field.teams))
         };
         frame.shadow = shadowed as f32;
         let laying = now();

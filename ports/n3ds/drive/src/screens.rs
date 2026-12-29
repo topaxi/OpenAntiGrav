@@ -1,13 +1,16 @@
 //! The pause list and the result table as draw lists in the HUD's 480x272,
 //! for [`crate::ui::Screen`].
 //!
-//! Stand-ins until a port draws the disc's own screens: the layout and colours here are
-//! chosen, not measured. The wording is the disc's wherever it has the string.
+//! Stand-ins: the pause list where a port has no disc page, and the result table only where
+//! the disc's own screens do not load (`docs/architecture/console-targets.md`). The layout
+//! and colours here are chosen, not measured. The wording is the disc's wherever it has the
+//! string.
 
 use oag_raceplay::flow::{PAUSE_ROWS, Pause};
 use oag_raceplay::scoreboard::Board;
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::language::StringTable;
+use oag_ui_screens::endrace::draw::format_ticks;
 
 /// Two layers: `rows` is painted first, in the menu face, then `large` in the HUD's.
 #[derive(Debug, Default)]
@@ -92,14 +95,18 @@ pub fn learning(strings: &StringTable) -> Overlay {
 }
 
 /// Race-clock ticks as `m:ss.hh`.
-fn time(ticks: u64) -> String {
-    let hundredths = ticks * 100 / 60;
-    format!(
-        "{}:{:02}.{:02}",
-        hundredths / 6000,
-        hundredths / 100 % 60,
-        hundredths % 100
-    )
+/// Says when the stand-in table comes up, for a program's log: once a race, not once a
+/// picture.
+#[derive(Debug, Default)]
+pub struct StandIn(bool);
+
+impl StandIn {
+    /// The log's line where `shown`, the stand-in being on this picture, is newly so.
+    pub fn line(&mut self, shown: bool) -> Option<&'static str> {
+        let new = shown && !self.0;
+        self.0 = shown;
+        new.then_some("results: the disc's own screens did not load, a stand-in table is shown")
+    }
 }
 
 /// The finished race: the board's rows, `teams` naming each grid slot. The columns are the
@@ -127,10 +134,10 @@ pub fn result(strings: &StringTable, board: &Board, teams: &[String]) -> Overlay
         };
         let best = row
             .best_lap_ticks
-            .map_or_else(|| "-".to_owned(), |t| time(u64::from(t)));
+            .map_or_else(|| "-".to_owned(), |t| format_ticks(u64::from(t)));
         let total = match row.points.filter(|_| board.scored()) {
             Some(score) => score.points.to_string(),
-            None => row.finish_tick.map_or_else(|| "-".to_owned(), time),
+            None => row.finish_tick.map_or_else(|| "-".to_owned(), format_ticks),
         };
         let cell = |said: &str, x, align| say(said, x, y, 1.0, color, align);
         if board.shows_place() {
