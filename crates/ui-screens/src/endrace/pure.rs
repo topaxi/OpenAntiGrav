@@ -636,19 +636,8 @@ pub fn trophy_pose(page: Page, medal: Medal, ticks: u32, layout: &Layout) -> Opt
     if !shows_trophy(page) || ticks < TROPHY_DELAY_TICKS {
         return None;
     }
-    let name = match medal {
-        Medal::Gold => "gold_trophy",
-        Medal::Silver => "silver_trophy",
-        Medal::Bronze => "bronze_trophy",
-        _ => return None,
-    };
-    let mut model = layout
-        .screen
-        .models
-        .iter()
-        .find(|placed| placed.name.as_deref() == Some(name))?
-        .model
-        .clone();
+    let (_, placed) = super::trophy::placed(layout).find(|(of, _)| *of == medal)?;
+    let mut model = placed.model.clone();
     let shown = ticks - TROPHY_DELAY_TICKS;
     #[expect(clippy::cast_precision_loss, reason = "a few hundred ticks")]
     let (turns, seconds) = (

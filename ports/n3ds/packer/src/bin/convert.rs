@@ -476,12 +476,18 @@ fn main() -> Result<()> {
             }
             oag_raceplay::campaign::unlock::set_unlock_all(false);
         }
+        // A campaign race of Pulse's shows its medal on the results.
+        if let Some(screens) = &worded.end_race {
+            for (name, entry) in screens.cups.entries() {
+                crafts.insert(name, (entry, None));
+            }
+        }
         // A race of Pure's ends on pages of its own, which the console reads as it starts.
         if let Some(source) = &worded.pure_pages {
             let pages = source
                 .read(image, title, &worded.strings)
                 .map_err(|e| anyhow!("the disc's results pages: {e}"))?;
-            for (name, entry) in pages.cup_entries() {
+            for (name, entry) in pages.cups.entries() {
                 crafts.insert(name, (entry, None));
             }
         }
@@ -641,7 +647,7 @@ fn main() -> Result<()> {
             more.extend(["--seat", race]);
         }
         // Pure's medal cups flash through their extra pass.
-        if name.starts_with("cup-") {
+        if name.starts_with("cup-") && shell.pure_pages.is_some() {
             more.push("--shine");
         }
         pack(

@@ -1916,7 +1916,7 @@ fn run(
         let cup = match (&mut board, &disc) {
             (Some(shown), Some(shell)) => shown.cup(
                 session.field.race.core.sim.world.tick,
-                shell.skin.space().size,
+                shell,
                 &mut |line| link.line(line),
             ),
             _ => None,

@@ -7,6 +7,7 @@ pub mod art;
 pub mod buttons;
 pub mod campaign;
 pub mod countdown;
+pub mod cup;
 pub mod disc_offer;
 pub mod field;
 pub mod folders;

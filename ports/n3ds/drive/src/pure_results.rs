@@ -3,14 +3,12 @@
 //! the race the port flies. A console keeps no campaign, so its medal is judged for the page
 //! alone, and no mode of one starts a Tournament.
 
+use crate::cup::{Cup, Cups};
 use crate::field::Field;
 use crate::results::Chosen;
 use oag_core::buttons::{Button, Input};
-use oag_core::math::Mat4;
-use oag_display::space::Space;
 use oag_raceplay::catalogue::{self, Team};
 use oag_raceplay::pure_pages::{Facts, model, shown_medal};
-use oag_tables::race_campaign::Medal;
 use oag_ui::frontend::Draw;
 use oag_ui::language::StringTable;
 use oag_ui_screens::endrace::build::zone_results;
@@ -36,44 +34,7 @@ pub struct Loaded {
     screens: PureScreens,
     teams: Vec<Team>,
     /// The three cups' files, read with the pages so the finish reads nothing.
-    cups: Vec<(String, Vec<u8>)>,
-}
-
-impl Loaded {
-    /// The cups' files, as `(pack name, disc entry)`: what a converter turns into models.
-    #[must_use]
-    pub fn cup_entries(&self) -> Vec<(String, String)> {
-        self.cups
-            .iter()
-            .map(|(entry, _)| (cup_pack(entry), entry.clone()))
-            .collect()
-    }
-
-    /// The disc file of the cup at `entry`.
-    #[must_use]
-    pub fn cup_data(&self, entry: &str) -> Option<&[u8]> {
-        self.cups
-            .iter()
-            .find(|(name, _)| name == entry)
-            .map(|(_, data)| data.as_slice())
-    }
-}
-
-/// The name of the model a port converts the cup at `entry` to.
-#[must_use]
-pub fn cup_pack(entry: &str) -> String {
-    let lower = entry.to_ascii_lowercase();
-    let file = lower.rsplit(['\\', '/']).next().unwrap_or(&lower);
-    format!("cup-{}", file.strip_suffix(".vex").unwrap_or(file))
-}
-
-/// The cup on a results page, this frame.
-pub struct Cup {
-    pub entry: String,
-    pub view_projection: Mat4,
-    pub place: Mat4,
-    /// How far its strips have drawn in.
-    pub seconds: f32,
+    pub cups: Cups,
 }
 
 impl Source {
@@ -101,28 +62,14 @@ impl Source {
             &globals,
         )
         .map_err(|e| format!("{e:#}"))?;
-        let mut teams: Vec<Team> =
-            catalogue::documents(&mut archives, &[title.plugin_definition])
-                .iter()
-                .flat_map(|document| catalogue::teams(document))
-                .collect();
+        let mut teams: Vec<Team> = catalogue::documents(&mut archives, &[title.plugin_definition])
+            .iter()
+            .flat_map(|document| catalogue::teams(document))
+            .collect();
         for team in &mut teams {
             team.key_by_name = title.pack_string_table.is_some();
         }
-        let results = screens.layout(pure::Page::Results);
-        let cups = [Medal::Gold, Medal::Silver, Medal::Bronze]
-            .into_iter()
-            .filter_map(|medal| {
-                let pose = pure::trophy_pose(
-                    pure::Page::Results,
-                    medal,
-                    pure::TROPHY_DELAY_TICKS,
-                    results,
-                )?;
-                let data = archives.read_name(&pose.model.src).ok()?;
-                Some((pose.model.src, data))
-            })
-            .collect();
+        let cups = Cups::read(&mut archives, screens.layout(pure::Page::Results));
         Ok(Loaded {
             screens,
             teams,
@@ -163,7 +110,8 @@ impl Pages {
         let revision = field.race.core.results_revision();
         if self.revision != revision {
             self.revision = revision;
-            self.model.take_field(words(field, strings, &self.loaded.teams));
+            self.model
+                .take_field(words(field, strings, &self.loaded.teams));
         }
     }
 
@@ -200,18 +148,7 @@ impl Pages {
         let page = self.flow.page();
         let ticks = u32::try_from(tick.saturating_sub(self.turned)).unwrap_or(u32::MAX);
         let pose = pure::trophy_pose(page, medal, ticks, self.loaded.screens.layout(page))?;
-        let (view_projection, place) =
-            oag_raceplay::ship_select::show::mode3d_view_projection_fov(
-                &pose.model,
-                Space::PSP,
-                pose.fov_y,
-            )?;
-        Some(Cup {
-            entry: pose.model.src,
-            view_projection,
-            place,
-            seconds: pose.seconds,
-        })
+        Cup::of(pose, true)
     }
 
     #[must_use]

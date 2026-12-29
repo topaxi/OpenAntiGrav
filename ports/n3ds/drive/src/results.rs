@@ -2,6 +2,7 @@
 //! desktop draws them. A campaign cell's race has `EndRace Rewards` between them; no other
 //! race does.
 
+use crate::cup::{Cup, Cups};
 use crate::field::Field;
 use oag_core::buttons::Input;
 use oag_raceplay::tournament::tournament_results;
@@ -11,7 +12,7 @@ use oag_ui::menu::{Frame, Skin};
 use oag_ui_screens::endrace::build::{elimination_results, headline, menu_options, zone_results};
 use oag_ui_screens::endrace::{
     EliminationResults, EndRaceMenu, Event, LapSplit, Layout, MenuOption, Results, Rewards,
-    TournamentResults, ZoneResults,
+    TournamentResults, ZoneResults, trophy,
 };
 
 /// The disc's own two screens, read with the menu's pages.
@@ -19,6 +20,8 @@ pub struct Screens {
     pub results: Layout,
     pub menu: Layout,
     pub rewards: Layout,
+    /// `EndRace Rewards`' three medals.
+    pub cups: Cups,
 }
 
 enum Table {
@@ -43,6 +46,8 @@ pub struct Board {
     menu: EndRaceMenu,
     rewards: Option<Rewards>,
     page: Page,
+    /// Seconds `EndRace Rewards` has been up: what its medal turns by.
+    rewarding: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,6 +111,7 @@ impl Board {
             menu: EndRaceMenu::new(menu_options(field.filing.campaign(), next_leg, false), None),
             rewards: field.filing.rewards.clone(),
             page: Page::Table,
+            rewarding: 0.0,
         }
     }
 
@@ -154,8 +160,27 @@ impl Board {
         chosen
     }
 
-    /// `seconds` passed with this screen up: a Tournament's table turns every three.
+    /// The medal the page up shows: `None` off `EndRace Rewards` and without one.
+    #[must_use]
+    pub fn cup(&self, screens: &Screens) -> Option<Cup> {
+        if self.page != Page::Rewards {
+            return None;
+        }
+        let at = trophy::index(
+            self.rewards.as_ref(),
+            trophy::placed(&screens.rewards).map(|(medal, _)| medal),
+        )?;
+        let (_, placed) = trophy::placed(&screens.rewards).nth(at)?;
+        let pose = trophy::pose(&placed.model, (self.rewarding * 60.0) as u32);
+        Cup::of(pose, false)
+    }
+
+    /// `seconds` passed with this screen up: a Tournament's table turns every three and a medal
+    /// all the while.
     pub fn advance(&mut self, seconds: f32) {
+        if self.page == Page::Rewards {
+            self.rewarding += seconds;
+        }
         if let (Page::Table, Table::Tournament(model)) = (self.page, &mut self.table) {
             model.tick(seconds);
         }
