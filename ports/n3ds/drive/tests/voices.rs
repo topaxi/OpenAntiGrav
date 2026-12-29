@@ -271,3 +271,54 @@ fn a_rendered_zone_race_speaks_and_the_announcer_row_silences_it() {
     // A second of one channel: the first milestone's lines are longer than that.
     assert!(apart > 32_728, "{apart} samples carry the announcer");
 }
+
+#[test]
+#[ignore = "needs a Wipeout Pulse disc image in data/images/"]
+fn the_effects_are_back_at_full_after_the_flight_over_the_grid() {
+    let _banks = BANKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let image = oag_testdata::image("pulse-psp-eu.chd").expect("the image");
+    let image = image.to_str().expect("a path");
+    for mut sound in [Player::new(32_728), Player::compressed()] {
+        let choice = Choice::default();
+        let mut field = Field::load(image, &choice).expect("the race");
+        let none = field.bake_plans().expect("plans");
+        field.take_plans(&none).expect("plans");
+        sound.load(image, &choice, &mut field).expect("banks");
+        sound.set_mix(&Volumes::default());
+        field.play_flyby();
+        assert!(field.race.intro_to_play(), "Pulse flies the grid");
+        let full = sound.mixer().with_mixer(|mixer| mixer.bus_gain(Bus::Sfx));
+        assert!(full > 0.0);
+        let mut input = Input::default();
+        let mut flown = 0;
+        let mut quietest = full;
+        while flown < 2_000 {
+            field.tick(
+                Pad {
+                    held: 0,
+                    x: 0,
+                    y: 0,
+                    brake: false,
+                }
+                .snapshot(&mut input),
+            );
+            sound.tick(&mut field, Listener::at_origin());
+            sound.advance();
+            let gain = sound.mixer().with_mixer(|mixer| mixer.bus_gain(Bus::Sfx));
+            quietest = quietest.min(gain);
+            flown += 1;
+            if !field.race.flying_grid() {
+                break;
+            }
+        }
+        assert!(!field.race.flying_grid(), "the flight ends");
+        assert!(quietest < 1e-6, "the flight opens in silence: {quietest}");
+        let after = sound.mixer().with_mixer(|mixer| mixer.bus_gain(Bus::Sfx));
+        assert!(
+            (after - full).abs() < 1e-6,
+            "effects at {after} of {full} after the flight"
+        );
+    }
+}
