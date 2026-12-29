@@ -63,13 +63,19 @@ fn row_of(name: &str) -> Option<usize> {
     name.strip_prefix("PosTag")?.parse().ok()
 }
 
+/// The tag in the row `name` is, asked for only where there are any.
+fn tag_of<'a>(readout: &'a Readout, name: &str) -> Option<&'a KillTag> {
+    (!readout.kill_tags.is_empty()).then_some(())?;
+    readout.kill_tags.get(row_of(name)?)
+}
+
 /// `name`'s text this frame, or `None` for a row nothing was written to.
 pub(super) fn text(
     readout: &Readout,
     name: &str,
     strings: &oag_ui::language::StringTable,
 ) -> Option<String> {
-    let tag = readout.kill_tags.get(row_of(name)?)?;
+    let tag = tag_of(readout, name)?;
     let who = strings.get_or_id(&tag.team);
     Some(if readout.score_rows {
         let who = if tag.player {
@@ -137,7 +143,7 @@ pub(super) fn header(
 /// The factor `name`'s own scale is multiplied by: the row's `1.0` or
 /// `0.8` - see [`OPPONENT_SCALE`].
 pub(super) fn scale(readout: &Readout, name: &str) -> Option<f32> {
-    let tag = readout.kill_tags.get(row_of(name)?)?;
+    let tag = tag_of(readout, name)?;
     Some(match (readout.score_rows, tag.player) {
         (true, true) => SCORE_PLAYER_SCALE,
         (true, false) | (false, true) => 1.0,
