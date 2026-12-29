@@ -13,8 +13,9 @@ const HOLD_TICKS: u32 = oag_raceplay::score_pace::HARD_HOLD_SECONDS * 60;
 /// Two game-minutes of an Elite Eliminator, far enough for every opponent to take a pickup.
 const TICKS: u32 = 60 * 120;
 
-/// Flies `source`'s Elite score Eliminator on the original's driver and counts the pickups an
-/// opponent spent within [`HOLD_TICKS`] of taking them, while racing throughout.
+/// Flies `source`'s Elite score Eliminator on the original's driver and counts how many of the
+/// pickups its opponents spent went within [`HOLD_TICKS`] of taking them, while racing throughout. A Cannon is left
+/// out: its rounds leave from the trigger, which our hold never gated.
 fn check(source: &std::path::Path) {
     let difficulty = oag_ai::Difficulty::Elite;
     let loaded = oag_raceplay::load_sim(&oag_raceplay::Options {
@@ -42,8 +43,9 @@ fn check(source: &std::path::Path) {
     assert_eq!(race.core.sim.pad_seeking(), PadSeeking::Off);
     race.core.sim.set_autopilot(true);
     let count = race.core.sim.world.ship_count as usize;
-    let mut held_since: Vec<Option<u32>> = vec![None; count];
+    let mut held_since: Vec<Option<(u32, oag_tables::weapons::Weapon)>> = vec![None; count];
     let mut early = 0;
+    let mut spent = 0;
     for tick in 0..TICKS {
         race.tick_sim_only(&PlayerInputs::none());
         for slot in 1..count {
@@ -51,9 +53,12 @@ fn check(source: &std::path::Path) {
             let racing = ship.physics.craft_state == oag_physics::CraftState::Racing;
             match (held_since[slot], ship.pickup.weapon) {
                 _ if !racing => held_since[slot] = None,
-                (None, Some(_)) => held_since[slot] = Some(tick),
-                (Some(since), None) => {
-                    early += u32::from(tick - since < HOLD_TICKS);
+                (None, Some(weapon)) => held_since[slot] = Some((tick, weapon)),
+                (Some((since, weapon)), None) => {
+                    if weapon != oag_tables::weapons::Weapon::Cannon {
+                        spent += 1;
+                        early += u32::from(tick - since < HOLD_TICKS);
+                    }
                     held_since[slot] = None;
                 }
                 _ => {}
@@ -61,9 +66,11 @@ fn check(source: &std::path::Path) {
             assert_eq!(race.core.sim.eliminator_pack_scale(slot), 1.0);
         }
     }
+    // Not `early > 0`: a slot refilled on the tick it empties keeps its clock, so a few spends
+    // fall short of the hold with it on.
     assert!(
-        early > 0,
-        "no opponent spent a pickup within {HOLD_TICKS} ticks of taking it: our hold binds them"
+        early * 2 > spent,
+        "only {early} of {spent} pickups were spent within {HOLD_TICKS} ticks: our hold binds them"
     );
 }
 
