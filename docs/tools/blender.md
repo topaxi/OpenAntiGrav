@@ -268,7 +268,7 @@ Names are not trusted either: a host `entry` or `name` with a `..` or `.` part, 
 or stream), a NUL, or no part at all has no file on either side
 (`images.host_file` returns None and the image counts as missing; Rust's `texture_file` returns
 `None` and `export_host_textures` names it as skipped), so neither the link nor the export can
-reach outside its folder. Export writes the same `host = { entry, name }` rows as before. Keep
+reach outside its folder. Export writes the same `host = { entry, name }` rows as before, with their `also` lists. Keep
 the exported folder under `data/` (never committed) and out of a mod folder.
 **Every title.** One circuit of each title exports whole, with a disc-backed test apiece
 (`crates/raceplay/tests/host_export_ground_truth.rs`, "One circuit of each title"):
@@ -308,6 +308,30 @@ and Omega names (headless Blender 5.3, `roundtrip.py hostreal`): 15 of 15 host i
 each, never packed. **2048 and Omega: ported** (the same `psp2` path, each with its own test).
 Not exported: HD, 2048 and Omega **skies** (HD's is a cubemap `.gtf` the circuit's materials do
 not name); an open item of the track-art thread.
+
+### Another platform's disc
+
+A track made with one disc can miss pictures on another disc of the same title
+([track-file.md](../formats/track-file.md#another-platforms-disc) has the rules). The game finds a
+picture that only moved by itself. For the ones the other disc does not have:
+
+1. Write the suggestions, with the disc the track was made with first:
+
+   ```sh
+   just suggest-host-textures path/to/x.track.toml data/images/pulse-psp-eu.chd data/images/pulse-ps2-eu.chd data/host-suggestions
+   ```
+
+2. Open `suggestions.png`. Each row is one missing picture, then the eight nearest of all the
+   other disc's circuits. The rows and candidates are in the order of `suggestions.toml`.
+3. Keep the candidates that fit in that row's `also` list and put the line in the track file, or
+   put the list on the image in Blender: its **Also at** field takes `[["entry", "name"], ...]`.
+4. Race the track on the other disc. The loader report (`RUST_LOG=warn,oag=debug`) names what is
+   still missing.
+
+The ranking compares the pictures at 24 by 24 pixels, by colour and by pattern, and their file
+names: a part of a name few other pictures have counts most. The weights are chosen, not measured.
+It is a list to choose from, never a choice: the tool changes no track file. An import and an
+export keep `also` (`roundtrip.py host`). The output is disc content: keep it under `data/`.
 
 ### Hillside, the worked example (2026-10-29)
 

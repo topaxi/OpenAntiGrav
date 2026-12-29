@@ -34,6 +34,7 @@ The add-on is registered from this directory, never installed: nothing is writte
 to the Blender user directory.
 """
 
+import json
 import math
 import os
 import sys
@@ -923,6 +924,10 @@ HOST_TITLE_PATHS = (
 )
 
 
+# Where else the first host image is: another platform's disc of the title.
+HOST_ALSO = (("Data\\Environments\\01_Track\\track.vex", "Data\\Environments\\NewStaticAds\\a.tga"),)
+
+
 def host_image(name):
     """A host reference as an import makes it: an 8 x 8 placeholder carrying its two properties."""
     image = bpy.data.images.new(name.rsplit("\\", 1)[-1], 8, 8)
@@ -1006,10 +1011,15 @@ def host_checks(out_dir, manifest=None, folder=None):
         ctx.scene.oag_skybox = False
         ctx.scene.oag_track_host = HOST_SLUG
         for n, key in enumerate(names):
-            quad_with(ctx, f"h{n}", host_image(names[key]), 100.0 + 60.0 * n)
+            image = host_image(names[key])
+            if n == 0:
+                image["oag_host_also"] = json.dumps(HOST_ALSO)
+            quad_with(ctx, f"h{n}", image, 100.0 + 60.0 * n)
         manifest = os.path.join(work, "host.track.toml")
         before = scene.write_track(ctx, manifest)
         assert [t.host for t in before.art.textures] == [(HOST_ENTRY, n) for n in names.values()]
+        assert before.art.textures[0].also == HOST_ALSO, "a host image's further places were not exported"
+        assert all(t.also == () for t in before.art.textures[1:])
         assert not [f for f in os.listdir(work) if f.endswith(".png") and f != "blender_checker.png"], "a host image was written as a file"
     else:
         colours = None
@@ -1017,6 +1027,10 @@ def host_checks(out_dir, manifest=None, folder=None):
     fresh()
     scene.populate(bpy.context, track, os.path.dirname(manifest))
     assert all(i.source != "FILE" for i in bpy.data.images if i.get("oag_host_entry")), "linked with no folder set"
+    again = scene.write_track(bpy.context, os.path.join(work, "again.track.toml"))
+    assert [(t.host, t.also) for t in again.art.textures] == [(t.host, t.also) for t in track.art.textures], (
+        "an import and an export changed the host references"
+    )
     try:
         bpy.ops.oag.link_host_textures(folder="")
     except RuntimeError as e:
