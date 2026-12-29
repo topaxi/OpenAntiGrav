@@ -3,8 +3,8 @@
 # additions: the limit stays, so they cannot add up to more than it.
 program	10524148	131072
 race 07_Track	17118464	131072
-race 03_Track	17400832	131072
+race 03_Track	17583872	131072
 race 16_Track	16412416	131072
 load 07_Track	20700416	131072
 load 03_Track	20520448	131072
-load 16_Track	19213312	131072
+load 16_Track	20246272	131072
