@@ -176,7 +176,8 @@ fn a_paused_race_has_the_preview_and_a_split_screen_has_none() {
          ticks 30; press cross; ticks 10; press cross@1; until stage=race within 6000; \
          ticks 300; press start; ticks 30; escape; until page=main within 600; ticks 30; \
          select options; press cross; until page=options; select hud; press cross; \
-         until page=hud; ticks 200; select \"HUD WIDTH\"; press left; ticks 30; \
+         until page=hud; ticks 30; until background_reads=idle within 1200; ticks 10; \
+         select \"HUD WIDTH\"; press left; ticks 30; \
          expect hud_preview!=up; expect hud_preview!=ready"
     );
     let split = run(
