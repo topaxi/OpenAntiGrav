@@ -21,6 +21,10 @@ keys off the voices and runs what is behind the `0x2b`.
 Confidence **90** for both. The PSP's only writers of `entity+0x58` as a handle are the craft's
 constructor, the opener and `Autopilot_Update`. The PS2's other endings were not searched.
 
+The PS2's names are packed into register constants: the halfwords of the one built at
+`0x001539b0..d0` spell `~AUTOPILOT`, and `0x0016caa0..c8` spells `disengaging`, which is what
+identifies `0x0016ca50` as its `Autopilot_Update`.
+
 ## Each ending
 
 `Weapons_DispatchFire` calls `Autopilot_Update` for every craft whose flag `0x800` is set, with no
@@ -30,7 +34,7 @@ test of the craft's or the race's state in single player.
 | --- | --- | --- | --- |
 | Time runs out | handle stop: release | 90 | release |
 | Player absorbs it (the only cancel, [autopilot.md](autopilot.md#absorb-cancels-it-fire-does-not-and-no-corner-holds-it-2026-10-26-autopilot-re)) | the timer is set to 0, so the next update: release | 90 | release |
-| The craft is wrecked | `Ship_SetState` (`0x088443d0`) and the destructor stop other handles only; the timer runs on and releases at its end | 70, static | not tied to the wreck: releases when the timer runs out |
+| The craft is wrecked | `Ship_SetState` (`0x088443d0`) and the destructor stop other handles only; the timer runs on and releases at its end | 70, static | the same (code read): the timer counts on for a wrecked craft and releases at its end |
 | The craft finishes | the timer keeps running (108 finished expiries live, [autopilot.md](autopilot.md)), release at its end | 80 | release, while the race is drawn |
 | Pause | the sequencer stops and keys nothing off ([pause-menu.md](../../../ui/pause-menu.md)); whether the held loop is heard is unread | unread | the loop is silenced with no release and opens again on resume |
 | End screens | unread | unread | stopped with no release |
