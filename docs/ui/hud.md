@@ -1718,7 +1718,7 @@ values apply as they do with the menu up.
   the rows nor the preview.
 - HUD icons a mod adds are not in it.
 - 2048's front end has its own options screens, so its preview is reached from the pause menu.
-- 2048 and Omega: **ported**, the same loader and draw over their own layouts.
+- 2048 and Omega run the same loader and draw: one frame looked at each, no test of their own.
 
 `crates/game/tests/drive_ground_truth/hud_preview.rs` drives it on Pulse.
 
