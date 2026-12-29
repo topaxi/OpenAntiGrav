@@ -113,6 +113,7 @@ fn moving() -> Track {
         back: Some(Back {
             on: "test.gate/open".into(),
             value: Some(3.0),
+            gives_way: 40.0,
         }),
         ..mover(
             "gate",
@@ -277,6 +278,12 @@ fn a_way_back_that_cannot_be_is_refused_with_what_to_change() {
         |t| value(&mut t.movers[1], Some(f32::NAN)),
         &["oag_off_value is not a finite number"],
     );
+    for seconds in [0.5, -1.0, 601.0, f32::NAN] {
+        refused(
+            |t| t.movers[1].back.as_mut().unwrap().gives_way = seconds,
+            &["oag_gives_way is", "write 1 to 600 seconds, or 0"],
+        );
+    }
     gate(
         |m| m.back.as_mut().unwrap().on = "gate".into(),
         "oag_off \"gate\" is not a channel name",
@@ -285,6 +292,7 @@ fn a_way_back_that_cannot_be_is_refused_with_what_to_change() {
         Some(Back {
             on: "test.gate/shut".into(),
             value: None,
+            gives_way: Back::GIVES_WAY,
         })
     };
     // The picture of the lift says it goes back, and the lift does not.
@@ -534,15 +542,94 @@ fn waiting(starts: f32, trigger: usize) -> Track {
 /// the time they get there, and only there.
 #[test]
 fn a_gate_nobody_can_have_opened_gets_a_warning() {
-    let warnings = |t: &Track| {
-        let parts = to_parts(t, "t.glb").expect("writes");
-        from_parts(&parts.manifest, &parts.glb)
-            .expect("reads")
-            .warnings
-    };
     let behind = warnings(&waiting(0.0, 30));
     assert_eq!(behind.len(), 1, "{behind:?}");
     assert!(behind[0].contains("\"gate\"") && behind[0].contains("starts shut"));
+    assert!(behind[0].contains("about 20 seconds"), "{behind:?}");
     assert_eq!(warnings(&waiting(0.0, 14)), Vec::<String>::new(), "before");
     assert_eq!(warnings(&waiting(60.0, 30)), Vec::<String>::new(), "open");
+
+    let mut gives_way = waiting(0.0, 30);
+    gives_way.movers[0].back = Some(Back {
+        on: format!("{}/shut", gives_way.id),
+        value: None,
+        gives_way: 40.0,
+    });
+    let behind = warnings(&gives_way);
+    assert!(behind[0].contains("has waited 40 seconds"), "{behind:?}");
+}
+
+/// [`waiting`] the other way round: open until its order, and across the road `after` seconds
+/// after that.
+fn shutting(after: f32, back: Option<Back>) -> Track {
+    let mut t = waiting(0.0, 14);
+    let part = &mut t.movers[0].parts[0];
+    let (shut, open) = (part.moves[0].1, part.moves[1].1);
+    part.translation = open;
+    part.moves = vec![(0.0, open), (after, open), (after + 1.0, shut)];
+    t.movers[0].back = back;
+    t
+}
+
+fn warnings(t: &Track) -> Vec<String> {
+    let parts = to_parts(t, "t.glb").expect("writes");
+    from_parts(&parts.manifest, &parts.glb)
+        .expect("reads")
+        .warnings
+}
+
+/// The only road shut for the rest of the race is worth a word: where nothing sends it back and it
+/// does not give way by itself.
+#[test]
+fn a_gate_that_shuts_the_only_road_for_good_gets_a_warning() {
+    let back = |gives_way| {
+        Some(Back {
+            on: "test.oval/again".into(),
+            value: None,
+            gives_way,
+        })
+    };
+    let none = Vec::<String>::new();
+    let never = warnings(&shutting(4.0, None));
+    assert_eq!(never.len(), 1, "{never:?}");
+    assert!(never[0].contains("shuts the only road") && never[0].contains("give it an oag_off"));
+    let unsent = warnings(&shutting(4.0, back(0.0)));
+    assert_eq!(unsent.len(), 1, "{unsent:?}");
+    assert!(unsent[0].contains("nothing on the track sends \"test.oval/again\""));
+    assert_eq!(warnings(&shutting(4.0, back(15.0))), none, "it gives way");
+    let mut sent = shutting(4.0, back(0.0));
+    let mut trigger = sent.triggers[0].clone();
+    trigger.name = "again".into();
+    trigger.emits = Some("test.oval/again".into());
+    sent.triggers.push(trigger);
+    sent.channels.push("test.oval/again".into());
+    assert_eq!(warnings(&sent), none, "something opens it");
+}
+
+/// So is a road that is taken sooner after the order than a craft at full speed can stop.
+#[test]
+fn a_gate_that_shuts_too_soon_gets_a_warning() {
+    let back = Some(Back {
+        on: "test.oval/again".into(),
+        value: None,
+        gives_way: Back::GIVES_WAY,
+    });
+    let soon = warnings(&shutting(1.0, back.clone()));
+    assert_eq!(soon.len(), 1, "{soon:?}");
+    assert!(
+        soon[0].contains("a craft at full speed needs 3.5"),
+        "{soon:?}"
+    );
+    assert_eq!(warnings(&shutting(3.5, back)), Vec::<String>::new());
+
+    // Its way back shuts it too, from its last key.
+    let mut again = waiting(0.0, 14);
+    again.movers[0].back = Some(Back {
+        on: "test.oval/again".into(),
+        value: None,
+        gives_way: Back::GIVES_WAY,
+    });
+    let soon = warnings(&again);
+    assert_eq!(soon.len(), 1, "{soon:?}");
+    assert!(soon[0].contains("after \"test.oval/again\""), "{soon:?}");
 }

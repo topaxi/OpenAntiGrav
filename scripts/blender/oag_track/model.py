@@ -121,6 +121,12 @@ class Part:
     carries: bool = True
 
 
+# The seconds a gate that can be sent back keeps a craft waiting before it opens by itself, and the
+# fewest and most a file may set; 0 is never.
+GIVES_WAY = 15.0
+GIVES_WAY_RANGE = (1.0, 600.0)
+
+
 @dataclass
 class Mover:
     """One animation that moves colliders; the art's half is the `Animation` of the same name."""
@@ -239,8 +245,8 @@ class Animation:
     on: str = None
     # With `on`: only an event carrying exactly this value starts it (`oag_on_value`); None, any.
     on_value: float = None
-    # With `on`, and only where it moves collision: (channel, value or None for any) of what plays it
-    # backwards (`oag_off`, `oag_off_value`).
+    # With `on`, and only where it moves collision: what plays it backwards, as (channel, value or
+    # None for any, seconds until it gives way) (`oag_off`, `oag_off_value`, `oag_gives_way`).
     back: tuple = None
 
 

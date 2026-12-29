@@ -10,6 +10,8 @@
 
 #[cfg(feature = "moving-parts")]
 mod gates;
+#[cfg(feature = "moving-parts")]
+mod give_way;
 #[cfg(not(feature = "moving-parts"))]
 mod off;
 #[cfg(feature = "moving-parts")]

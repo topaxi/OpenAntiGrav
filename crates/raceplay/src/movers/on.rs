@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use oag_core::math::{Quat, Vec3};
+use oag_gameplay::Controller;
 use oag_physics::collide::moving::{Keys, Part, Path, Run, Start, Way};
 use oag_physics::collide::{Aabb, Raycaster};
 use oag_physics::{CollisionWorld, CraftState, Ray, WallResponse};
@@ -10,7 +11,7 @@ use oag_trackfile::Track;
 use oag_trackfile::art::motion::Repeat;
 use oag_trackfile::moving::{Mover as Authored, Trapped};
 
-use super::gates::{Gates, Held};
+use super::gates::{Gates, Held, Order};
 use crate::{Race, RaceSim, respawn::RespawnCause};
 
 /// How far outside the whole way of a part a place still counts as in it, in world units: about
@@ -49,6 +50,8 @@ struct Trigger {
 struct Back {
     channel: u32,
     value: Option<f32>,
+    /// How many ticks a craft waits at it before it opens by itself; `None` for never.
+    gives_way: Option<u32>,
 }
 
 /// How far each triggered animation has got.
@@ -96,6 +99,10 @@ impl Movers {
                 backs.push(mover.back.as_ref().map(|back| Back {
                     channel: oag_ext_abi::channel_key(&back.on),
                     value: back.value,
+                    gives_way:
+                        (back.gives_way > 0.0).then(|| {
+                            (back.gives_way * oag_core::TickRate::DEFAULT.hz() as f32) as u32
+                        }),
                 }));
                 Trigger {
                     index: backs.len() - 1,
@@ -191,6 +198,17 @@ impl Movers {
             && Arc::ptr_eq(&self.ways, &other.ways)
             && Arc::ptr_eq(&self.backs, &other.backs)
             && Arc::ptr_eq(&self.gates, &other.gates)
+    }
+
+    /// How many ticks a craft waits before the animation follows `order` by itself; `None` for
+    /// never.
+    pub(super) fn gives_way(&self, order: Order) -> Option<u32> {
+        self.backs[order.run]?.gives_way
+    }
+
+    /// Whether anything gives way at all.
+    pub(super) fn any_gives_way(&self) -> bool {
+        (self.backs.iter().flatten()).any(|back| back.gives_way.is_some())
     }
 
     /// Whether anything on the circuit waits for a trigger.
@@ -315,12 +333,16 @@ impl RaceSim {
     /// them is in. An animation that something sends back goes where it is told from wherever it
     /// is, on where both are told in one tick. Any other hears nothing while it is running, nor
     /// where it has ended and plays once.
+    /// Last, a gate that has kept a craft waiting for too long opens by itself, unless this tick
+    /// had an order for it.
     pub(crate) fn start_movers(&mut self) {
+        let waited = self.who_waited_too_long();
         let tick = self.world.tick;
         let Movers {
             movers,
             runs,
             backs,
+            held,
             ..
         } = &mut self.movers;
         for mover in movers.iter() {
@@ -330,10 +352,24 @@ impl RaceSim {
             let heard = |channel, value| self.extensions.last_fired(channel, value) == Some(tick);
             let (run, starts) = (&mut runs[on.index], heard(on.channel, on.value));
             if let Some(back) = &backs[on.index] {
-                if starts {
-                    run.turn(Way::On, tick + 1, mover.clock.ticks());
+                let way = if starts {
+                    Some(Way::On)
                 } else if heard(back.channel, back.value) {
-                    run.turn(Way::Back, tick + 1, mover.clock.ticks());
+                    Some(Way::Back)
+                } else {
+                    let mut waited = waited.iter().flatten();
+                    waited
+                        .find(|order| order.run == on.index)
+                        .map(|order| order.way)
+                };
+                if let Some(way) = way {
+                    run.turn(way, tick + 1, mover.clock.ticks());
+                    // Whoever waited at it is not stuck once it moves.
+                    for (slot, stalled) in self.stalled_ticks.iter_mut().enumerate() {
+                        if held.order(slot) == Some(Order { run: on.index, way }) {
+                            *stalled = 0;
+                        }
+                    }
                 }
                 continue;
             }
@@ -349,6 +385,24 @@ impl RaceSim {
     pub(crate) fn adopt_runs(&mut self, runs: Runs) {
         self.movers.runs = runs;
         self.settle_parts();
+    }
+
+    /// Whether craft `slot`, caught by a part, is wrecked: where the author says so, except that an
+    /// opponent is put back once half the field is wreckage. A person always gets what the author
+    /// wrote, at this machine and at any other.
+    fn wrecks_the_caught(&self, slot: usize) -> bool {
+        if self.movers.trapped != Trapped::Destroyed || !self.damage_rules().damage {
+            return false;
+        }
+        let opponent = matches!(
+            self.world.controllers[slot],
+            Controller::Ai | Controller::Watched
+        );
+        let field = usize::from(self.world.ship_count);
+        let wrecks = (self.world.ships[..field].iter())
+            .filter(|ship| ship.physics.craft_state != CraftState::Racing)
+            .count();
+        !opponent || wrecks * 2 < field
     }
 
     /// Whether something that moves gets to `position`, now or later.
@@ -394,11 +448,10 @@ impl Race {
         sample_index: Option<usize>,
     ) -> bool {
         let sim = &mut self.core.sim;
-        let physics = &mut sim.world.ships[slot].physics;
-        if !wall.caught || physics.craft_state != CraftState::Racing {
+        if !wall.caught || sim.world.ships[slot].physics.craft_state != CraftState::Racing {
             return false;
         }
-        if sim.movers.trapped == Trapped::Destroyed && sim.damage_rules().damage {
+        if sim.wrecks_the_caught(slot) {
             sim.last_damager[slot] = None;
             oag_physics::damage::destroy(&mut sim.world.ships[slot].physics);
         } else {

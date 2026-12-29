@@ -48,6 +48,8 @@ const SOONER: f32 = 45.0;
 /// How many ticks a driver waits at a gate that only a trigger can still open before the race
 /// treats it as stuck: 20 s. **Chosen.**
 const PATIENCE: u32 = 1200;
+/// How many ticks after a gate should have given way it does so too. **Chosen.**
+const STILL_SHUT: u32 = 300;
 
 /// The gates on each line a driver may follow: the ring's first, then the routes' in order.
 #[derive(Debug, Default)]
@@ -75,6 +77,16 @@ struct Gate {
     shut: Shut,
     /// When it is on its way back, counted from its last key.
     shut_back: Shut,
+    /// Where its stretch begins, and which way the line goes there.
+    mouth: (Vec3, Vec3),
+}
+
+/// What an animation has to be told so that a gate opens.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Order {
+    /// Its place in [`super::Movers::runs`].
+    pub(super) run: usize,
+    pub(super) way: Way,
 }
 
 /// How the gate each craft is coming to holds it up: `None` where none does.
@@ -88,9 +100,16 @@ struct Hold {
     ceiling: f32,
     /// Whether nothing opens the gate unless somebody starts it.
     for_good: bool,
+    /// What would open it then, where anything does.
+    opens: Option<Order>,
 }
 
 impl Held {
+    /// What would open the gate that holds craft `slot` up, where nothing opens it by itself.
+    pub(super) fn order(&self, slot: usize) -> Option<Order> {
+        self.0[slot].and_then(|hold| hold.opens)
+    }
+
     /// How fast craft `slot` may go: `None` as it likes.
     pub(crate) fn of(&self, slot: usize) -> Option<f32> {
         self.0[slot].map(|hold| hold.ceiling)
@@ -286,7 +305,33 @@ impl Gate {
                 shut.backwards(path)
             },
             shut,
+            mouth: {
+                let at = places[first];
+                (
+                    point(at),
+                    (point(at + STRIDE) - point(at)).normalize_or_zero(),
+                )
+            },
         })
+    }
+
+    /// What opens it for good: to the end of its animation where that is open, else back to the
+    /// beginning. `None` for one that goes by the clock or is shut at both ends.
+    fn order(&self, part: &Part) -> Option<Order> {
+        let (run, path) = (part.trigger()?, part.path());
+        let way = if self.shut.open(path, path.ticks(), 0) {
+            Way::On
+        } else if self.shut.open(path, 0, 0) {
+            Way::Back
+        } else {
+            return None;
+        };
+        Some(Order { run, way })
+    }
+
+    /// Ticks to get over it, which is `long`, from where a craft waits.
+    fn run_up(long: f32) -> u64 {
+        ticks(BEFORE + long + BEFORE, PASSING) as u64 + LATE
     }
 
     /// Whether it stays open from one tick to another, as far as anybody can tell now.
@@ -408,16 +453,17 @@ impl RaceSim {
         let stop = distance - BEFORE;
         let still = braking(stop, 0.0) * room(stop);
         // From the stopping place it takes a run-up; a craft that arrives as it opens needs less.
-        let across = ticks(BEFORE + long + BEFORE, PASSING) as u64 + LATE;
-        let opens = gate.opens(part, runs, now, across);
+        let opens = gate.opens(part, runs, now, Gate::run_up(long));
         let to = |ceiling| Hold {
             ceiling,
             for_good: false,
+            opens: None,
         };
         let Some(opens) = opens.map(|tick| tick - now) else {
             return Some(Hold {
                 ceiling: still,
                 for_good: true,
+                opens: gate.order(part),
             });
         };
         if opens == 0 {
@@ -431,9 +477,32 @@ impl RaceSim {
     /// How long craft `slot` may stand still before the race treats it as stuck, where it waits at
     /// a gate that nobody opens: `None` where it does not.
     pub(crate) fn patience_at_a_gate(&self, slot: usize) -> Option<u32> {
-        self.movers.held.0[slot]
-            .is_some_and(|hold| hold.for_good)
-            .then_some(PATIENCE)
+        let hold = self.movers.held.0[slot].filter(|hold| hold.for_good)?;
+        // One that gives way later than that is waited for, and a while longer.
+        let gives_way = hold.opens.and_then(|order| self.movers.gives_way(order));
+        Some(gives_way.map_or(PATIENCE, |ticks| PATIENCE.max(ticks + STILL_SHUT)))
+    }
+
+    /// What would open the gate a craft at `position` stands before, nearer than `near`, where it
+    /// is shut and nothing opens it by itself.
+    pub(super) fn shut_before(&self, position: Vec3, near: f32) -> Option<Order> {
+        let (runs, now) = (self.movers.runs(), self.world.tick);
+        self.movers.gates.0.iter().find_map(|line| {
+            line.gates.iter().find_map(|gate| {
+                let (mouth, along) = gate.mouth;
+                let away = mouth - position;
+                // Its nose may be in the stretch, up against what shuts it.
+                if away.length() > near || away.dot(along) < -BEFORE {
+                    return None;
+                }
+                let part = &self.collision.parts()[gate.part];
+                let across = Gate::run_up(line.ahead(gate.from, gate.to));
+                match gate.opens(part, runs, now, across) {
+                    Some(_) => None,
+                    None => gate.order(part),
+                }
+            })
+        })
     }
 
     /// Takes the throttle away from a driver that is too fast for the gate it is coming to, and

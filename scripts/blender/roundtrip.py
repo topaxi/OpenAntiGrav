@@ -753,14 +753,14 @@ def moving_checks(out_dir):
     bridge.oag_carries = False
     bridge.scale = (1.0, 0.98, 1.0)
     gate.oag_on, gate.oag_on_value, gate.oag_loop = "test.gate/open", "2", "clamp"
-    gate.oag_off, gate.oag_off_value = "test.gate/open", "3"
+    gate.oag_off, gate.oag_off_value, gate.oag_gives_way = "test.gate/open", "3", 7.1
     ctx.scene.oag_track_trapped = "destroyed"
     path = os.path.join(out_dir, "moving.track.toml")
     track = scene.write_track(ctx, path)
     again = trackfile.read(path)
     assert again.trapped == "destroyed" and names(again)["bridge"] == ("bridge", False)
     clock = {m.name: (m.repeat, m.on, m.on_value, m.back) for m in again.movers}
-    assert clock["gate"] == ("clamp", "test.gate/open", 2.0, ("test.gate/open", 3.0)), clock
+    assert clock["gate"] == ("clamp", "test.gate/open", 2.0, ("test.gate/open", 3.0, 7.1)), clock
     # The picture hangs on the gate and says nothing itself: it has the gate's name and settings.
     drawn = {a.name: (a.repeat, a.on, a.on_value, a.back) for a in again.art.animations}
     assert drawn == clock, (drawn, clock)
@@ -811,6 +811,7 @@ def moving_checks(out_dir):
         ("oag_off_value", "2.0", "one event would start it and send it back"),
         ("oag_off", "", "oag_off_value needs an oag_off"),
         ("oag_off", "gate", "<mod id>/<name>"),
+        ("oag_gives_way", 0.5, "write 1 to 600 seconds"),
     ):
         # Its picture was imported with keys of its own, and has the same settings.
         same = [x for x in ctx.scene.objects if x.get("oag_anim") == "gate"]

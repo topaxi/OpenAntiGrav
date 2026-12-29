@@ -9,7 +9,7 @@ import math
 import struct
 
 from . import motionfile
-from .model import Mover, Part
+from .model import GIVES_WAY_RANGE, Mover, Part
 
 FASTEST = 120.0
 LONGEST = 120.0
@@ -151,7 +151,13 @@ def called(track, index):
 def _check_back(what, mover):
     if mover.back is None:
         return
-    channel, value = mover.back
+    channel, value, gives_way = mover.back
+    least, most = GIVES_WAY_RANGE
+    if gives_way != 0.0 and not least <= gives_way <= most:
+        raise MovingError(
+            f"{what}: oag_gives_way is {gives_way:g}: write {least:g} to {most:g} seconds, or 0 for a gate that never "
+            "opens by itself"
+        )
     if mover.on is None:
         raise MovingError(f"{what}: oag_off needs an oag_on: say what starts it too")
     if mover.repeat == "loop":

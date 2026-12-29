@@ -31,7 +31,7 @@ from bpy_extras import anim_utils
 from mathutils import Quaternion, Vector
 
 from . import f32
-from .model import Animation, Channel
+from .model import GIVES_WAY, Animation, Channel
 
 TOLERANCE = 1e-5
 
@@ -179,11 +179,12 @@ def event_value(obj, key):
 
 
 def back(obj):
-    """(channel, value) of what plays the object's animation backwards, None for nothing."""
+    """(channel, value, seconds until it gives way) of what plays the object's animation backwards,
+    None for nothing."""
     channel, value = obj.oag_off.strip(), event_value(obj, "oag_off_value")
     if not channel and value is not None:
         raise SettingError(f"{obj.name!r}: oag_off_value needs an oag_off")
-    return (channel, value) if channel else None
+    return (channel, value, round(obj.oag_gives_way, 3)) if channel else None
 
 
 def clock(obj):
@@ -209,7 +210,7 @@ def build(groups):
         elif anim.on_value != on_value:
             raise ValueError(f"animation {name!r}: objects disagree on oag_on_value")
         elif anim.back != back:
-            raise ValueError(f"animation {name!r}: objects disagree on oag_off or oag_off_value")
+            raise ValueError(f"animation {name!r}: objects disagree on oag_off, oag_off_value or oag_gives_way")
         anim.channels += chans
     return out
 
@@ -260,7 +261,7 @@ class Keyed:
         obj.oag_loop = anim.repeat
         obj.oag_on = anim.on or ""
         obj.oag_on_value = "" if anim.on_value is None else repr(anim.on_value)
-        off, off_value = anim.back or ("", None)
+        off, off_value, obj.oag_gives_way = anim.back or ("", None, GIVES_WAY)
         obj.oag_off = off
         obj.oag_off_value = "" if off_value is None else repr(off_value)
 

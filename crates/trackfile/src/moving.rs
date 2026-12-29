@@ -118,6 +118,32 @@ impl Part {
         )
     }
 
+    /// Where it stands `second` seconds into its animation, blended as a race blends it.
+    fn at(&self, second: f32) -> ([f32; 3], [f32; 4]) {
+        let share = |from: f32, to: f32| (second - from) / (to - from);
+        let held = |first: f32| second > first;
+        let (first_at, first_turn) = self.start();
+        let at = match segment(&self.moves, second) {
+            Some([(t0, a), (t1, b)]) => add(a, scaled(sub(b, a), share(t0, t1))),
+            None => (self.moves.last())
+                .filter(|_| held(self.moves[0].0))
+                .map_or(first_at, |key| key.1),
+        };
+        let turn = match segment(&self.turns, second) {
+            Some([(t0, a), (t1, b)]) => {
+                let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+                let (side, t) = (if dot < 0.0 { -1.0 } else { 1.0 }, share(t0, t1));
+                let q: [f32; 4] = std::array::from_fn(|i| a[i] + (b[i] * side - a[i]) * t);
+                let long = q.iter().map(|c| c * c).sum::<f32>().sqrt();
+                q.map(|c| c / long)
+            }
+            None => (self.turns.last())
+                .filter(|_| held(self.turns[0].0))
+                .map_or(first_turn, |key| key.1),
+        };
+        (at, turn)
+    }
+
     /// The last second it has a key for.
     fn last(&self) -> f32 {
         let moved = self.moves.last().map_or(0.0, |key| key.0);
@@ -409,6 +435,17 @@ fn check_back(what: &str, mover: &Mover, back: &Back) -> Result<(), Error> {
     crate::props::check_channel(what, "oag_off", &back.on)?;
     if back.value.is_some_and(|value| !value.is_finite()) {
         return Err(refuse(what, "oag_off_value is not a finite number"));
+    }
+    let [least, most] = Back::GIVES_WAY_RANGE;
+    if back.gives_way != 0.0 && !(least..=most).contains(&back.gives_way) {
+        return Err(refuse(
+            what,
+            format!(
+                "oag_gives_way is {}: write {least} to {most} seconds, or 0 for a gate that never \
+                 opens by itself",
+                back.gives_way
+            ),
+        ));
     }
     let Some(on) = &mover.on else {
         return Err(refuse(

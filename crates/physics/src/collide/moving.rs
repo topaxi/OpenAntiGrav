@@ -99,6 +99,15 @@ impl Part {
         }
     }
 
+    /// Which of those runs it goes by.
+    #[must_use]
+    pub fn trigger(&self) -> Option<usize> {
+        match self.start {
+            Start::Clock => None,
+            Start::Trigger(index) => Some(index),
+        }
+    }
+
     /// Ticks into the motion at `tick`.
     #[must_use]
     pub fn elapsed(&self, tick: u64, runs: &[Run]) -> u64 {

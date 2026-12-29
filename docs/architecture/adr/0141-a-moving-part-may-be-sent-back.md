@@ -25,9 +25,17 @@ gate still moves.
    from tick to tick, so a rewind and another machine get the same place.
 5. **Refused**: on a loop, without an `oag_on`, on an animation that moves no collision, and where one
    event would give both orders.
+6. **A gate gives way.** One that stands shut for good opens by itself for a craft that has waited 15
+   seconds. The author has the last word: `oag_gives_way` is another number of seconds, or 0 for
+   never, and an order in the same tick comes first.
+7. **`trapped = "destroyed"` never takes a whole field of opponents.** Once half the field is wrecked,
+   an opponent that is caught is put back. A person always gets what the author wrote. It is decided
+   from who flies the craft and never from which machine is asking.
 
 ## Alternatives
 
+- *Refuse a track whose gate nothing opens.* A module may open it, and the file cannot know.
+- *Put the waiting craft on the other side.* It would drive a road its author has closed.
 - *A second animation for the way back.* Two animations may not move one collider, and what happens
   when one is ordered while the other runs would need a rule that no author can see.
 - *Wait until the movement has ended.* A gate of three seconds would answer an order up to three

@@ -15,7 +15,7 @@ use crate::respawn::RespawnCause;
 use crate::track_race;
 
 /// Where the gate stands: the oval's sample, half a stretch past the speed pad.
-const AT: usize = 22;
+pub(super) const AT: usize = 22;
 /// How far aside the gate stands when it is open.
 const ASIDE: f32 = 60.0;
 
@@ -25,7 +25,7 @@ fn example() -> oag_trackfile::Track {
     oag_trackfile::read(&file).expect("the example").track
 }
 
-fn start(track: oag_trackfile::Track, craft: u8) -> Race {
+pub(super) fn start(track: oag_trackfile::Track, craft: u8) -> Race {
     start_seeded(track, craft, 7)
 }
 
@@ -54,7 +54,7 @@ fn race_of(setup: SimSetup, modules: Prepared, craft: u8) -> Race {
     race
 }
 
-fn run(race: &mut Race, ticks: usize) {
+pub(super) fn run(race: &mut Race, ticks: usize) {
     for _ in 0..ticks {
         race.tick(&PlayerInputs::none());
         race.core.sim.drain_cues();
@@ -118,7 +118,7 @@ fn gate(
     });
 }
 
-fn gated(keys: &[(f32, f32)], repeat: Repeat) -> oag_trackfile::Track {
+pub(super) fn gated(keys: &[(f32, f32)], repeat: Repeat) -> oag_trackfile::Track {
     let mut track = oag_trackfile::fixture::oval();
     gate(&mut track, 0, AT, keys, repeat);
     track
@@ -126,7 +126,7 @@ fn gated(keys: &[(f32, f32)], repeat: Repeat) -> oag_trackfile::Track {
 
 /// Has the first animation of `track` start when a craft flies through a box at sample `at` of
 /// path 0.
-fn trigger(track: &mut oag_trackfile::Track, at: usize) {
+pub(super) fn trigger(track: &mut oag_trackfile::Track, at: usize) {
     let channel = format!("{}/open", track.id);
     let mut to_world = oag_ext_abi::track::IDENTITY;
     to_world[12..15].copy_from_slice(&track.ai.paths[0].points[at].pos);
@@ -437,6 +437,7 @@ fn turned_round() -> oag_trackfile::Track {
     track.movers[0].back = Some(Back {
         on: shut,
         value: None,
+        gives_way: Back::GIVES_WAY,
     });
     track
 }
@@ -534,6 +535,7 @@ fn a_craft_goes_on_to_a_gate_that_opens_on_its_way_back() {
     track.movers[0].back = Some(Back {
         on: format!("{}/shut", track.id),
         value: None,
+        gives_way: Back::GIVES_WAY,
     });
     let gate = Vec3::from(track.ai.paths[0].points[AT].pos);
     let mut race = start(track, 1);

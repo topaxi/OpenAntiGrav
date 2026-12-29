@@ -238,17 +238,21 @@ pub(super) fn read(
             }
         }
         let on = channel_name(&what, extras.as_ref(), "oag_on")?;
-        let on_value = event_value(&what, extras.as_ref(), "oag_on_value")?;
+        let on_value = number(&what, extras.as_ref(), "oag_on_value")?;
         if on.is_none() && on_value.is_some() {
             return Err(Error::accessor(&what, "oag_on_value", "needs an oag_on"));
         }
-        let off_value = event_value(&what, extras.as_ref(), "oag_off_value")?;
+        let off_value = number(&what, extras.as_ref(), "oag_off_value")?;
+        let gives_way = number(&what, extras.as_ref(), "oag_gives_way")?;
         let back = channel_name(&what, extras.as_ref(), "oag_off")?.map(|on| Back {
             on,
             value: off_value,
+            gives_way: gives_way.unwrap_or(Back::GIVES_WAY),
         });
-        if back.is_none() && off_value.is_some() {
-            return Err(Error::accessor(&what, "oag_off_value", "needs an oag_off"));
+        for (key, given) in [("oag_off_value", off_value), ("oag_gives_way", gives_way)] {
+            if back.is_none() && given.is_some() {
+                return Err(Error::accessor(&what, key, "needs an oag_off"));
+            }
         }
         let animation = Animation {
             name,
@@ -283,12 +287,8 @@ fn channel_name(
     })
 }
 
-/// The value an event has to carry, by an extra of an animation.
-fn event_value(
-    what: &str,
-    extras: Option<&Value>,
-    key: &'static str,
-) -> Result<Option<f32>, Error> {
+/// The number an extra of an animation gives.
+fn number(what: &str, extras: Option<&Value>, key: &'static str) -> Result<Option<f32>, Error> {
     extras.and_then(|e| e.get(key)).map_or(Ok(None), |v| {
         let value = v.as_f64().map(|f| f as f32).filter(|f| f.is_finite());
         value
@@ -311,6 +311,9 @@ fn anim_extras(anim: &Animation) -> Value {
         extras["oag_off"] = json!(back.on);
         if let Some(value) = back.value {
             extras["oag_off_value"] = json!(value);
+        }
+        if back.gives_way != Back::GIVES_WAY {
+            extras["oag_gives_way"] = json!(back.gives_way);
         }
     }
     extras
