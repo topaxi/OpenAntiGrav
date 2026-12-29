@@ -26,7 +26,7 @@ use oag_console_pack as pack;
 use oag_mesh::craft_shadow::HullShape;
 use oag_raceplay::SlotWorn;
 use oag_raceplay::craft_edges::CraftModel;
-use oag_raceplay::craft_glow::Overlay;
+use oag_raceplay::craft_glow::Overlay as Glow;
 use oag_raceplay::craft_light;
 use oag_raceplay::flow::{Flow, Step};
 use oag_raceplay::front::options::Options;
@@ -1775,7 +1775,7 @@ fn hull_overlays(
     let race = &seen_from.0.field.race;
     for (slot, ship) in race.core.sim.world.ships.iter().enumerate() {
         // Asked first: hardly a craft wears one, and where a hull stands costs more to say.
-        let glows = Overlay::ALL.map(|which| race.hull_glow(slot, which));
+        let glows = Glow::ALL.map(|which| race.hull_glow(slot, which));
         if glows.iter().all(Option::is_none) {
             continue;
         }
