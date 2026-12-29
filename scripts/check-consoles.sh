@@ -24,6 +24,10 @@ crates=(
 # 3DS checks them.
 horizon_crates=(hud mod music source trackfile)
 
+# The race with the parts a port draws from, and without `view`: it calls the stand-ins above,
+# so a signature changed on one side only fails here.
+race_features=fx,camera,hud,front
+
 skip() {
     echo "check-consoles: SKIPPED, the console targets are NOT checked: $1" >&2
     echo "check-consoles: rustup toolchain install $toolchain --component rust-src" >&2
@@ -52,3 +56,8 @@ for target in "${targets[@]}"; do
         cargo "+$toolchain" check -Z build-std=std,panic_abort --target "$target" \
         "${packages[@]}" "${extra[@]}"
 done
+
+echo "check-consoles: oag-raceplay for ${targets[1]}"
+env "CC_${targets[1]//-/_}=false" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/consoles" \
+    cargo "+$toolchain" check -Z build-std=std,panic_abort --target "${targets[1]}" \
+    -p oag-raceplay --no-default-features --features "$race_features"
