@@ -182,6 +182,7 @@ pub(super) fn export(
     notes.extend(report);
     Ok(oag_trackfile::Track {
         channels: Vec::new(),
+        sends: Vec::new(),
         id: inputs.track,
         title: inputs.label,
         host: Some(oag_source::layers::slug(title)),

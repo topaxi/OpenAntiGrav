@@ -217,6 +217,16 @@ impl super::Extensions {
         self.fired.retain(|&(_, _, at)| at < tick);
     }
 
+    /// The track sends `value` on `channel` about craft `slot` in `tick`: for the modules at their
+    /// next call, for its animations and for its moving collision.
+    pub(crate) fn raise_from_track(&mut self, slot: usize, channel: u32, value: f32, tick: u64) {
+        self.note_fired(channel, value, tick);
+        #[cfg(feature = "extensions")]
+        self.on.mail_from_track(slot, channel, value);
+        #[cfg(not(feature = "extensions"))]
+        let _ = slot;
+    }
+
     /// Notes that `channel` fired with `value` at `tick`. The log holds at most
     /// [`FIRED_LIMIT`] (channel, value) pairs; a module that emits a new value every tick
     /// pushes out the oldest, which no animation can still be waiting on.

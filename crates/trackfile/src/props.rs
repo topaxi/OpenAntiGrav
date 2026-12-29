@@ -139,6 +139,7 @@ pub(crate) fn check(track: &Track) -> Result<(), Error> {
     }
     check_one("props", &track.props)?;
     check_channels(track)?;
+    crate::sends::check(track)?;
     if track.triggers.len() > MAX_TRIGGERS {
         return Err(refuse(
             "triggers",

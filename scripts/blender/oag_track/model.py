@@ -180,8 +180,19 @@ class Track:
     # The collision that moves, and `[track] trapped`: what happens to a craft it leaves no room.
     movers: list = field(default_factory=list)
     trapped: str = "put_back"
+    # What the race sends on `channels` by itself (`[[channels.send]]`).
+    sends: list = field(default_factory=list)
     # What the scene says that an author should look at; never written.
     warnings: list = field(default_factory=list)
+
+
+@dataclass
+class Send:
+    channel: str
+    on: str  # "leader_lap", "craft_lap" or "go"
+    after: float  # laps completed, or seconds after GO
+    every: float = None  # and again every so many; None sends once
+    values: list = field(default_factory=list)  # one is picked for each send; empty is 1
 
 
 # The art section (ADR-0076): what the renderer draws and the simulation never reads.

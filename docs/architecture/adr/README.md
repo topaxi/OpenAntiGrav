@@ -150,6 +150,7 @@ out to be wrong.
 | [0139](0139-a-track-file-may-move-its-collision.md) | A track file may move its collision | Accepted, supersedes a clause of 0076 decision 10 |
 | [0140](0140-a-track-file-places-cameras-a-screen-and-effects.md) | A track file places cameras, a screen, effects and what is seen from where | Accepted |
 | [0141](0141-a-moving-part-may-be-sent-back.md) | A moving part may be sent back | Accepted, supersedes decision 6 of 0139 |
+| [0142](0142-a-track-sends-by-lap-and-by-the-clock.md) | A track sends by lap and by the clock | Accepted |
 
 ## Format
 

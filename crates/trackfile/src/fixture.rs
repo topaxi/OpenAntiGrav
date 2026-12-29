@@ -247,6 +247,7 @@ pub fn oval() -> Track {
         pads: crate::PadRules::default(),
         props: crate::props::Props::new(),
         channels: Vec::new(),
+        sends: Vec::new(),
         speedup_pad_props: Vec::new(),
         weapon_pad_props: Vec::new(),
         path_props: Vec::new(),
