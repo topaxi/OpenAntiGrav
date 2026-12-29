@@ -145,6 +145,8 @@ mod mode_override;
 mod models;
 #[cfg(feature = "moving-parts")]
 mod movers;
+#[cfg(all(feature = "moving-parts", feature = "extensions"))]
+mod movers_and_modules;
 mod multiplayer_time_trial;
 mod near_law;
 mod original_weapon_use;
@@ -188,6 +190,8 @@ pub(crate) mod scene_build;
 mod score_popups;
 mod seat_view;
 mod second_person;
+#[cfg(feature = "moving-parts")]
+mod sends;
 mod shared_half;
 mod shield_flash;
 mod shield_hits;

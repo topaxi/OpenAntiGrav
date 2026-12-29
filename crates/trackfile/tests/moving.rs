@@ -6,6 +6,7 @@ use oag_trackfile::art::motion::{
     Animation, Back, Channel, Interpolation, Keys, Repeat, Target, Trs,
 };
 use oag_trackfile::moving::{FASTEST, LONGEST, MOST_PARTS, Mover, Part};
+use oag_trackfile::sends::{On, Send};
 use oag_trackfile::{Track, Trapped, from_parts, to_parts};
 use oag_vex::collision::{CollisionGeometry, CollisionMesh, CollisionNode, SurfaceKind};
 
@@ -632,4 +633,43 @@ fn a_gate_that_shuts_too_soon_gets_a_warning() {
     let soon = warnings(&again);
     assert_eq!(soon.len(), 1, "{soon:?}");
     assert!(soon[0].contains("after \"test.oval/again\""), "{soon:?}");
+}
+
+/// The race's clock opens a gate as a box on the road does. A lap does not: nobody completes one
+/// on a road that is shut.
+#[test]
+fn a_gate_the_clock_opens_gets_no_warning() {
+    let send = |channel: &str, on, every| Send {
+        channel: channel.into(),
+        on,
+        after: 20.0,
+        every,
+        values: Vec::new(),
+    };
+    let again = "test.oval/again";
+    for (on, every, warned) in [
+        (On::Go, Some(60.0), 0),
+        // Once may be before it shuts.
+        (On::Go, None, 1),
+        (On::LeaderLap, Some(1.0), 1),
+        (On::CraftLap, Some(1.0), 1),
+    ] {
+        let mut shuts = shutting(
+            4.0,
+            Some(Back {
+                on: again.into(),
+                value: None,
+                gives_way: 0.0,
+            }),
+        );
+        shuts.channels.push(again.into());
+        shuts.sends = vec![send(again, on, every)];
+        let warnings = warnings(&shuts);
+        assert_eq!(warnings.len(), warned, "{on:?} {every:?}: {warnings:?}");
+    }
+    for (on, warned) in [(On::Go, 0), (On::LeaderLap, 1)] {
+        let mut starts_shut = waiting(0.0, 30);
+        starts_shut.sends = vec![send(&starts_shut.channels[0], on, None)];
+        assert_eq!(warnings(&starts_shut).len(), warned, "{on:?}");
+    }
 }
