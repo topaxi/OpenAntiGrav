@@ -20,9 +20,10 @@ use oag_ui::frontend::Draw;
 use oag_ui::menu::Value;
 
 use super::Front;
+use super::racebox::RaceBox;
 use crate::Power;
 use crate::gu;
-use crate::pages::{Band, sheet_bands};
+use crate::pages::{Band, card_band, sheet_bands};
 
 /// Who the page was opened for: a campaign cell, or the RACE page.
 pub(super) enum Chooser {
@@ -37,12 +38,21 @@ impl Chooser {
             Self::Race(page) => page,
         }
     }
+
+    fn page_mut(&mut self) -> &mut TeamSelect {
+        match self {
+            Self::Cell(cell) => cell.page_mut(),
+            Self::Race(page) => page,
+        }
+    }
 }
 
 pub(super) struct TeamPages {
     _chip: gu::Waits,
     pub(super) chooser: Chooser,
+    /// The sheet's bands, then one for each still of the team shown.
     pub(super) sheet: Vec<Band>,
+    base: usize,
     pub(super) placed: Vec<(alloc::string::String, Placed)>,
 }
 
@@ -50,12 +60,56 @@ impl TeamPages {
     pub(super) fn new(chooser: Chooser) -> Result<Box<Self>, alloc::string::String> {
         let sheet = sheet_bands(chooser.page().sheet())?;
         let placed = chooser.page().sheet().entries().to_vec();
+        let base = sheet.len();
         Ok(Box::new(Self {
             _chip: gu::Waits,
             chooser,
+            base,
             sheet,
             placed,
         }))
+    }
+
+    /// Reads the team the cursor rests on, between frames: the GE is drained before the
+    /// stills of the one before are freed. `None` while there is nothing to read.
+    #[inline(never)]
+    fn load_cards(
+        &mut self,
+        gpu: &mut gu::Gpu,
+        archives: impl FnOnce() -> Result<oag_assets::Archives, alloc::string::String>,
+        strings: &oag_ui::language::StringTable,
+    ) -> Option<Vec<alloc::string::String>> {
+        if !self.chooser.page().wants_load() {
+            return None;
+        }
+        gpu.drain();
+        self.sheet.truncate(self.base);
+        let page = self.chooser.page_mut();
+        page.drop_cards();
+        let mut archives = match archives() {
+            Ok(archives) => archives,
+            Err(error) => return Some(alloc::vec![error]),
+        };
+        let started = crate::now();
+        let free = crate::free().1;
+        let mut lines = page.load(&mut archives, strings);
+        for (src, card) in page.cards() {
+            match card_band(card.placed.y, &card.texture) {
+                Some(band) => self.sheet.push(band),
+                None => lines.push(format!("{src}: too large for a texture")),
+            }
+        }
+        gpu.flush();
+        let bytes: usize = self.sheet[self.base..].iter().map(Band::bytes).sum();
+        if bytes > 0 {
+            lines.push(format!(
+                "Team Selection's team read in {} ms; stills {} B, heap grew by {} B",
+                crate::now().wrapping_sub(started) / 1000,
+                bytes,
+                free.saturating_sub(crate::free().1)
+            ));
+        }
+        Some(lines)
     }
 
     #[inline(never)]
@@ -84,6 +138,28 @@ enum Asked {
 }
 
 impl Front {
+    /// Reads the stills of the `Team Selection` that is up, whichever opened it.
+    #[inline(never)]
+    pub(super) fn load_team_cards(&mut self, gpu: &mut gu::Gpu) {
+        let team = match &mut self.racebox {
+            Some(RaceBox::Team(team)) => Some(team),
+            _ => match &mut self.campaign {
+                Some(pages) if pages.team.is_some() => pages.team.as_mut(),
+                _ => self.chain.as_mut().and_then(|chain| chain.team.as_mut()),
+            },
+        };
+        let Some(team) = team else {
+            return;
+        };
+        let (source, title) = (&self.source, self.offer.title());
+        let open = || {
+            oag_assets::Archives::open(source, title).map_err(|error| format!("the disc: {error}"))
+        };
+        if let Some(lines) = team.load_cards(gpu, open, &self.strings) {
+            self.lines.extend(lines);
+        }
+    }
+
     /// One frame on the campaign's screens; `Some` when a cell is raced.
     #[inline(never)]
     pub(super) fn update_campaign(&mut self, input: &mut Input) -> Option<(Choice, Power)> {

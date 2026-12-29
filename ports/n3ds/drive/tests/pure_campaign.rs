@@ -14,6 +14,7 @@ use oag_raceplay::front::{Offer, Pick};
 use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_campaign::{Event, free_play_event, is_free_play};
 use oag_tables::race_campaign::Difficulty;
+use oag_ui::frontend::Draw;
 use oag_ui::menu::row_key;
 use std::rc::Rc;
 
@@ -170,6 +171,93 @@ fn a_tournament_medal_opens_the_next_league_after_the_records_are_read_again() {
     again.edit(|held| *held = store);
     let after = leagues(&again);
     assert_eq!(after.len(), 2, "{after:?}");
+}
+
+/// Red if Pure's `Team Selection` stops bringing the rested team's still, its stat bars or
+/// its description, or keeps the still of the team before it.
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn team_selection_shows_the_rested_teams_still_bars_and_description() {
+    let Some(image) = oag_testdata::image("pure-psp-usa.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let title = oag_pure::TITLE;
+    let mut report = Vec::new();
+    let front = shell::load(source, SUPPORT, title, None, &mut report).expect("the front end");
+    let offer = Offer::parse(&disc_offer::choices(source, None).expect("choices")).expect("offer");
+    let (mut page, _) = TeamSelect::open(&Opening {
+        livery: "",
+        hulls_of: &|_| Vec::new(),
+        skins_of: &|_| Vec::new(),
+        source,
+        title,
+        layout: &front.layout,
+        strings: &front.strings,
+        records: &Default::default(),
+        teams: &offer.teams,
+        mode: oag_race::Mode::Tournament,
+        selected: &offer.teams[0].id,
+    })
+    .expect("Team Selection opens on a Pure disc");
+    let mut archives = oag_assets::Archives::open(source, title).expect("the disc");
+    let rows = front.atlases[0].as_ref().expect("the rows' face");
+    let drawn = |page: &TeamSelect| {
+        page.draw(
+            &n3ds_drive::campaign::Look {
+                skin: &front.skin,
+                frame: &front.frame,
+                strings: &front.strings,
+            },
+            &|src| page.sheet().get(src),
+            &|text| text.len() as f32 * 8.0,
+            (rows, None, front.pens),
+        )
+    };
+    let rest = |page: &mut TeamSelect, archives: &mut oag_assets::Archives| {
+        for _ in 0..60 {
+            page.update(&mut Input::new());
+        }
+        assert!(page.wants_load(), "a rested team asks for its still");
+        let lines = page.load(archives, &front.strings);
+        assert!(lines.is_empty(), "{lines:?}");
+        assert!(!page.wants_load(), "and asks once");
+        for _ in 0..120 {
+            page.update(&mut Input::new());
+        }
+        page.cards()
+            .iter()
+            .map(|(name, _)| name.clone())
+            .collect::<Vec<_>>()
+    };
+
+    let first = rest(&mut page, &mut archives);
+    assert!(!first.is_empty(), "no still read");
+    let with = drawn(&page);
+    let text = format!("{with:?}");
+    for label in ["SPEED", "HANDLING", "SHIELD", "THRUST"] {
+        assert!(text.contains(label), "no {label} bar: {text}");
+    }
+    // No label or prompt runs this long: a line of the typed description does.
+    assert!(
+        with.iter()
+            .any(|draw| matches!(draw, Draw::FacedText { text, .. } if text.len() >= 40)),
+        "no description: {text}"
+    );
+
+    let mut input = Input::new();
+    input.inject_press(Button::Down);
+    page.update(&mut input);
+    assert!(page.outdated(), "the still is the team before's");
+    let second = rest(&mut page, &mut archives);
+    assert_ne!(first, second, "another team, another still");
+    let with = drawn(&page);
+    page.drop_cards();
+    let without = drawn(&page);
+    assert!(
+        with.len() > without.len(),
+        "the still and bars add nothing to the page"
+    );
 }
 
 /// Red if a Free Play finish leaves a campaign row, as the desktop's leaves none.

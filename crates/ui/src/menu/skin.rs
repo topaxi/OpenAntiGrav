@@ -657,6 +657,12 @@ impl Skin {
         MESSAGE_GAP * self.from_ours.1
     }
 
+    /// How far apart two lines of the note are, at a row scale of 1.
+    #[must_use]
+    pub fn message_line(&self) -> f32 {
+        self.line_height * MESSAGE_SCALE
+    }
+
     /// The reserved note/preview line's own scale, as a multiple of a row's.
     /// Ours; see [`MESSAGE_SCALE`].
     #[must_use]

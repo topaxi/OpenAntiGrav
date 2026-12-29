@@ -281,19 +281,41 @@ fn draw_list_rows(
     }
 
     if let Some(message) = noted {
-        out.push(Draw::Text {
-            x: list.x - 18.0 * sx,
-            y: list.y + shown as f32 * list.pitch + skin.message_gap(),
-            scale: row_scale * skin.message_scale(),
-            color: WARNING,
-            border: None,
-            align: Align::Left,
-            text: format!("! {message}"),
-            wrap_width: None,
-        });
+        let at = [
+            list.x - 18.0 * sx,
+            list.y + shown as f32 * list.pitch + skin.message_gap(),
+        ];
+        out.push(message_note(skin, at, row_scale, &message, measure));
     }
 
     out
+}
+
+/// The noted row's message under the rows, at `at`. One too long for the line breaks at the
+/// value column's edge and starts that much higher, so its last line ends where a single one
+/// would and clears the frame's footer.
+fn message_note(
+    skin: &Skin,
+    at: [f32; 2],
+    row_scale: f32,
+    message: &str,
+    measure: &dyn Fn(&str) -> f32,
+) -> Draw {
+    let [x, y] = at;
+    let text = format!("! {message}");
+    let scale = row_scale * skin.message_scale();
+    let width = skin.value_right() - x;
+    let broken = (measure(&text) * scale / width).ceil().max(1.0) - 1.0;
+    Draw::Text {
+        x,
+        y: y - broken * skin.message_line() * row_scale,
+        scale,
+        color: WARNING,
+        border: None,
+        align: Align::Left,
+        text,
+        wrap_width: Some(width),
+    }
 }
 
 /// The help line of a page with detail lines under its rows, placed and sized.
@@ -628,16 +650,8 @@ fn draw_text_rows(
     // the page it belongs to instead of floating away from a short one - and so
     // a scrolled page puts it under the window rather than off the bottom.
     if let Some(message) = noted {
-        out.push(Draw::Text {
-            x: margin_x - 18.0,
-            y: column(menu, skin, frame).below(skin),
-            scale: row_scale * skin.message_scale(),
-            color: WARNING,
-            border: None,
-            align: Align::Left,
-            text: format!("! {message}"),
-            wrap_width: None,
-        });
+        let at = [margin_x - 18.0, column(menu, skin, frame).below(skin)];
+        out.push(message_note(skin, at, row_scale, &message, measure));
     }
 
     out
