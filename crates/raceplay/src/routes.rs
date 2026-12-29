@@ -319,6 +319,19 @@ impl RaceSim {
         }
     }
 
+    /// The control point under spline sample `sample`, for a search that starts near it.
+    pub(super) fn control_near(
+        &self,
+        sample: Option<usize>,
+    ) -> Option<oag_gameplay::cage::ControlPoint> {
+        #[cfg(test)]
+        if let Some(instead) = crate::tests::cage_near::INSTEAD.get() {
+            return instead(self.world.tick);
+        }
+        let (path, point) = self.spline.control_of(sample?)?;
+        Some(oag_gameplay::cage::ControlPoint { path, point })
+    }
+
     /// The spline sample slot `slot`'s driver stands on at `ai_index` of its
     /// own line - [`Self::ai_sample`] for a craft that may be on a route.
     #[must_use]

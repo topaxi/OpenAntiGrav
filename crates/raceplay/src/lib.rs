@@ -175,6 +175,7 @@ use oag_vex::vex;
 #[cfg(feature = "view")]
 mod absorb;
 mod access;
+pub mod advert_slots;
 #[cfg(feature = "view")]
 pub mod adverts;
 pub mod ai_driver;

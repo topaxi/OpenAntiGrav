@@ -41,9 +41,8 @@ fn the_unauthored_section_spans_25_across_and_30_up_and_down() {
 #[test]
 fn a_point_inside_the_tube_makes_no_contact_and_one_outside_is_pushed_back_in() {
     let s = level_section();
-    assert!(!s.test(Vec3::new(10.0, 3.0, 7.0)).0);
-    let (outside, boundary, normal) = s.test(Vec3::new(26.0, 2.5, 7.0));
-    assert!(outside);
+    assert!(s.outside(Vec3::new(10.0, 3.0, 7.0)).is_none());
+    let (boundary, normal) = s.outside(Vec3::new(26.0, 2.5, 7.0)).expect("outside");
     // Level with the centre the projection is straight across, at the same `z`.
     assert!(
         (boundary - Vec3::new(25.0, 2.5, 7.0)).length() < 1e-4,
@@ -56,7 +55,7 @@ fn a_point_inside_the_tube_makes_no_contact_and_one_outside_is_pushed_back_in() 
 fn the_tube_is_free_along_the_track() {
     let s = level_section();
     // However far along `z`, the cross-section is the same.
-    assert!(!s.test(Vec3::new(0.0, 2.5, 500.0)).0);
+    assert!(s.outside(Vec3::new(0.0, 2.5, 500.0)).is_none());
 }
 
 /// A craft sitting outside the right wall of the tube is pushed back in, along the inward

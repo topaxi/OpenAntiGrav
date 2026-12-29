@@ -588,6 +588,7 @@ pub fn replay<R: Raycaster + ?Sized>(
         );
         oag_gameplay::cage::pass(
             options.cage.as_ref(),
+            None,
             &mut ship.physics,
             &ship.handling,
             &evaluated.wall,

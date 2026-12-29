@@ -204,6 +204,7 @@ fn every_row_stepped_once_and_its_height_miss_split() {
             let evaluated = step(&mut state, &controls, &handling, &env, &world, frame.dt);
             let caged = oag_gameplay::cage::pass(
                 cage.as_ref(),
+                None,
                 &mut state,
                 &handling,
                 &evaluated.wall,

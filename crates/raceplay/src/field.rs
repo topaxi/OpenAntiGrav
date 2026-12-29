@@ -993,8 +993,10 @@ impl Race {
                 );
             }
             let eliminator_route = self.core.sim.eliminator_route();
+            let sample = self.core.sim.sample_index_for(slot, index);
             let cage = oag_gameplay::cage::pass(
                 self.core.sim.spline.cage(),
+                self.core.sim.control_near(sample),
                 &mut self.core.sim.world.ships[slot].physics,
                 &handling,
                 &evaluated.wall,

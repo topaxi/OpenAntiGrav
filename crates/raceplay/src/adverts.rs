@@ -33,8 +33,6 @@ use crate::drawable::Rest;
 use crate::drawable::draw::ListDraw;
 use crate::gpu_texture::texture_2d;
 use oag_mesh::card::view_projection;
-use oag_tables::billboard_pool::Order;
-use oag_title::adverts::ColourPool;
 
 /// What a circuit's billboard slots become: the start gantry on slot 8's quad,
 /// and an advert drawn into each of the other slots' quads that has a model.
@@ -85,9 +83,6 @@ impl std::fmt::Debug for Card {
     }
 }
 
-/// The catalogue a colour fill draws from, on a title that ships one.
-const CATALOGUE: &str = r"Data\Plugins\PI004\Definition.xml";
-
 /// What a race's seeded advert pool is shuffled from (Pure's).
 ///
 /// The original takes its application clock at each circuit load. Ours takes the
@@ -113,15 +108,12 @@ pub fn pool_seed(options: &crate::Options, circuit: &str) -> u32 {
     (x ^ (x >> 31)) as u32
 }
 
-/// Loads the advert every slot of `manifest` names, for the slots whose
-/// placeholder this circuit's track authors, drawn as `spec` says.
+/// Loads the advert every slot of `manifest` names ([`crate::advert_slots::slots`]),
+/// for the slots whose placeholder this circuit's track authors, drawn as `spec` says.
 ///
-/// Slot 8 is the start gantry and is left to [`crate::gantry`]. **A slot that
-/// names a colour draws its advert from the engine's pool**
-/// ([`oag_tables::billboard_pool`]), and the draws are made for every colour slot
-/// in manifest order, including those without a quad, because each takes its
-/// entry out of the pool. A colour no catalogue entry answers is reported and
-/// left undrawn. Every refusal is a line in `report`.
+/// Slot 8 is the start gantry and is left to [`crate::gantry`]. A colour no
+/// catalogue entry answers is reported and left undrawn. Every refusal is a line
+/// in `report`.
 pub fn load(
     archives: &mut oag_assets::Archives,
     manifest: &oag_tables::trackstartup::TrackStartup,
@@ -131,55 +123,21 @@ pub fn load(
     report: &mut Vec<String>,
 ) -> Vec<Card> {
     let placeholders = oag_mesh::gantry::placeholder_texture_slots(track_model);
-    let catalogue = archives
-        .read_name(CATALOGUE)
-        .map(|blob| oag_tables::billboard_pool::parse(&blob))
-        .unwrap_or_default();
-    let order = match spec.colour_pool {
-        ColourPool::None => None,
-        ColourPool::Counter => Some(Order::Counter),
-        ColourPool::Seeded => {
-            report.push(format!("advert pool shuffled from seed {seed:#010x}"));
-            Some(Order::Seeded(seed))
-        }
-    };
-    let fills = order.map_or_else(Vec::new, |order| {
-        oag_tables::billboard_pool::colour_fills(manifest, catalogue, order)
-    });
+    let slots = crate::advert_slots::slots(
+        archives,
+        manifest,
+        spec,
+        seed,
+        |slot| placeholders.iter().any(|&(_, n)| n == slot),
+        report,
+    );
     let mut cards = Vec::new();
-    for billboard in &manifest.billboards {
-        if billboard.num == 8 || !placeholders.iter().any(|&(_, n)| n == billboard.num) {
+    for crate::advert_slots::Slot { slot, model, note } in slots {
+        report.extend(note);
+        let Some(name) = model else {
             continue;
-        }
-        let name = match billboard.location() {
-            Some(name) => name.to_string(),
-            None => match fills.iter().find(|(num, _)| *num == billboard.num) {
-                Some((_, Some(entry))) => {
-                    report.push(format!(
-                        "billboard slot {}: the colour {:?} draws {} from the engine's advert pool",
-                        billboard.num, billboard.fill, entry.name
-                    ));
-                    entry.location.clone()
-                }
-                _ if order.is_none() => {
-                    report.push(format!(
-                        "billboard slot {} names a colour ({:?}) and this title's advert pool \
-                         order is not measured, so its placeholder draws nothing",
-                        billboard.num, billboard.fill
-                    ));
-                    continue;
-                }
-                _ => {
-                    report.push(format!(
-                        "billboard slot {} names a colour ({:?}) and the advert catalogue \
-                         holds no entry for it, so its placeholder draws nothing",
-                        billboard.num, billboard.fill
-                    ));
-                    continue;
-                }
-            },
         };
-        match load_card(archives, billboard.num, &name, spec, report) {
+        match load_card(archives, slot, &name, spec, report) {
             Ok(card) => {
                 report.push(format!(
                     "billboard slot {}: {name} drawn through its own camera into a {}x{} \
@@ -189,8 +147,7 @@ pub fn load(
                 cards.push(card);
             }
             Err(why) => report.push(format!(
-                "billboard slot {}: {name} not drawn ({why}) - its placeholder draws nothing",
-                billboard.num
+                "billboard slot {slot}: {name} not drawn ({why}) - its placeholder draws nothing"
             )),
         }
     }
