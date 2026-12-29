@@ -102,7 +102,7 @@ pub fn anchor_to_craft(
     readout: &Readout,
     scale: f32,
     space: Space,
-    bend: Option<(f32, f32)>,
+    bend: Option<(f32, [f32; 2])>,
 ) -> Cow<'_, Readout> {
     let inset = (scale - 1.0).abs() >= f32::EPSILON;
     let sighted = inset && readout.sight.is_some_and(|sight| sight.visible());
@@ -115,9 +115,9 @@ pub fn anchor_to_craft(
     }
     let anchor = |at: [f32; 2]| {
         let [x, mut y] = at;
-        if let Some((amplitude, margin)) = bend {
-            let screen = (space.size.0, space.size.1 + 2.0 * margin);
-            y = crate::concave::unbend_y(x, y + margin, screen, amplitude) - margin;
+        if let Some((amplitude, [mx, my])) = bend {
+            let screen = (space.size.0 + 2.0 * mx, space.size.1 + 2.0 * my);
+            y = crate::concave::unbend_y(x + mx, y + my, screen, amplitude) - my;
         }
         let (x, y) = uninset((x, y), scale, space);
         [x, y]

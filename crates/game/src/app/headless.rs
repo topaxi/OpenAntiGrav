@@ -974,7 +974,7 @@ pub(crate) fn race_launch(
                 bloom: render_profile.bloom,
                 glow_offset: render_profile.glow_offset,
                 hud_scale: settings.graphics.hud_scale,
-                hud_safe_area: settings.graphics.hud_safe_area,
+                hud_rows: settings.graphics.hud_rows(),
                 dynamic_hud: settings.display.dynamic_hud,
                 ghost_visible: settings.display.ghost_ship_shown(title),
                 tags: settings.display.tag_settings(title),

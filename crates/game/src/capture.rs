@@ -560,7 +560,7 @@ pub fn run(
                 bloom: render_profile.bloom,
                 glow_offset: render_profile.glow_offset,
                 hud_scale: options.settings.graphics.hud_scale,
-                hud_safe_area: options.settings.graphics.hud_safe_area,
+                hud_rows: options.settings.graphics.hud_rows(),
                 dynamic_hud: options.settings.display.dynamic_hud,
                 ghost_visible: true, // The front-end capture path races nothing.
                 tags: Default::default(),

@@ -391,8 +391,8 @@ pub struct CaptureOptions {
     pub touch_demo: Option<crate::touch_controls::Demo>,
     /// `[graphics] hud_scale`, which only a raster HUD obeys.
     pub hud_scale: oag_display::display::HudScale,
-    /// `[graphics] hud_safe_area`, which only a title with a `Safe Area Setting` obeys.
-    pub hud_safe_area: Option<u8>,
+    /// SCREEN SIZE (only a title with a `Safe Area Setting` obeys it), HUD WIDTH and HEIGHT.
+    pub hud_rows: crate::settings::HudRows,
     /// `[display] dynamic_hud`, which only a title with a `Dynamic HUD` option obeys.
     pub dynamic_hud: oag_display::display::DynamicHud,
     /// `[display] ghost_ship_visible`, resolved by [`crate::settings::Display::ghost_ship_shown`].
@@ -1397,7 +1397,7 @@ pub fn capture(
             Some(framebuffer) => (framebuffer.output().clone(), rect),
             None => (view.clone(), viewport),
         };
-        crate::render::rasterise_hud_icons(&mut hud, hud_viewport, options.hud_safe_area);
+        crate::render::rasterise_hud_icons(&mut hud, hud_viewport, options.hud_rows.safe_area);
         // The HUD and the Pulse or Pure glow in the order the frame plan lists them, as the
         // window draws them.
         scene.set_glow_eye(crate::stereo::capture_eye(eyes.as_ref(), shot));

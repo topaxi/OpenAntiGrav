@@ -1,12 +1,13 @@
-//! Which screen edge each HUD widget hangs from, and the layout moved to the edges of a screen
-//! taller than its grid (`docs/ui/hud.md`, "The HUD on a screen taller than its grid").
+//! Which screen edges each HUD widget hangs from, and the layout moved toward them or toward
+//! the middle (`docs/ui/hud.md`, "The HUD on a screen taller than its grid" and "HUD WIDTH and
+//! HUD HEIGHT").
 //!
-//! The grid is fitted to the screen's width there, so it sits in the middle with a band above
-//! and below. Each widget moves up or down by that band, or stays. **Position only.**
+//! The grid is fitted into the screen, so a screen of another shape has a band beside it or
+//! above and below. Each widget moves across and down by a margin, or stays. **Position only.**
 //!
 //! # Groups
 //!
-//! The unit is the authored group: an element carrying `OffsetX`/`OffsetY` and everything under
+//! Each axis is judged alone, by the same rule: across, read left for top. The unit is the authored group: an element carrying `OffsetX`/`OffsetY` and everything under
 //! it, or one widget under no such element. A group hangs from the top when its highest widget
 //! centre is in the grid's top quarter (a column may run down to four fifths), from the bottom
 //! when its lowest is in the bottom quarter and none is in the top one, and otherwise stays - a
@@ -60,14 +61,111 @@ impl Edge {
     }
 }
 
-/// The edge of every widget of a layout, read off its authored groups.
+/// The side of the screen a widget keeps its distance from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Side {
+    /// The left.
+    Left,
+    /// Neither.
+    #[default]
+    Middle,
+    /// The right.
+    Right,
+}
+
+impl Side {
+    /// The way [`Anchors::reflow`] moves a widget of this side: `-1` left, `1` right.
+    #[must_use]
+    pub fn direction(self) -> f32 {
+        match self {
+            Self::Left => -1.0,
+            Self::Middle => 0.0,
+            Self::Right => 1.0,
+        }
+    }
+}
+
+/// The two edges a widget hangs from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Hang {
+    /// Up and down.
+    pub edge: Edge,
+    /// Left and right.
+    pub side: Side,
+    /// A top group reaching past the middle of the screen (an Eliminator's score list): it goes
+    /// out to the edge, and does not come down into what hangs from the bottom.
+    pub column: bool,
+}
+
+impl Hang {
+    /// How far a widget of these edges moves, `[across, down]`, for [`Span::margins`].
+    #[must_use]
+    pub fn shift(self, margins: [f32; 2]) -> [f32; 2] {
+        let down = if self.column && margins[1] < 0.0 {
+            0.0
+        } else {
+            self.edge.direction() * margins[1]
+        };
+        [self.side.direction() * margins[0], down]
+    }
+}
+
+/// The lowest share of the screen's width HUD WIDTH offers, in percent: below it Pulse's speed
+/// bar runs into the lap times (`docs/ui/hud.md`, "HUD WIDTH and HUD HEIGHT").
+pub const MIN_WIDTH: u8 = 66;
+/// The same for HUD HEIGHT: below it an Eliminator's score list meets the speed bar.
+pub const MIN_HEIGHT: u8 = 70;
+
+/// How much of the screen the HUD's groups span, the player's HUD WIDTH and HUD HEIGHT in
+/// percent. `None` is the untouched row: across, the HUD stays on its grid; down, it reaches
+/// the screen's edges.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub struct Span {
+    /// HUD WIDTH.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hud_width: Option<u8>,
+    /// HUD HEIGHT.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hud_height: Option<u8>,
+}
+
+impl Span {
+    /// How far a right and a bottom widget move out (negative: in) on a screen of `target`
+    /// pixels, `[across, down]` in grid units.
+    #[must_use]
+    pub fn margins(self, space: Space, target: (f32, f32)) -> [f32; 2] {
+        let [scale_x, scale_y] =
+            letterbox_in((target.0 as u32, target.1 as u32), space.display_aspect);
+        let of = |percent: u8, lowest: u8, size: f32, share: f32| {
+            (f32::from(percent.clamp(lowest, 100)) / 100.0 * (size / share) - size) * 0.5
+        };
+        [
+            self.hud_width
+                .map_or(0.0, |p| of(p, MIN_WIDTH, space.size.0, scale_x)),
+            self.hud_height.map_or_else(
+                || vertical_margin(space, target),
+                |p| of(p, MIN_HEIGHT, space.size.1, scale_y),
+            ),
+        ]
+    }
+}
+
+/// What the HUD WIDTH row shows untouched on a screen of `target` pixels: the grid's share of
+/// its width, to the row's nearest step of 2.
+#[must_use]
+pub fn default_width(space: Space, target: (f32, f32)) -> u8 {
+    let [scale_x, _] = letterbox_in((target.0 as u32, target.1 as u32), space.display_aspect);
+    ((scale_x * 50.0).round() as u8 * 2).clamp(MIN_WIDTH, 100)
+}
+
+/// The edges of every widget of a layout, read off its authored groups.
 ///
 /// A widget added after the parse (a spliced indicator, a tier's copy of a badge) has no entry
 /// and takes the edge its own place gives it.
 #[derive(Debug, Clone, Default)]
 pub struct Anchors {
     /// By name, then by the authored point's bits: looked up every frame, without allocating.
-    edges: HashMap<String, Vec<(u32, u32, Edge)>>,
+    edges: HashMap<String, Vec<(u32, u32, Hang)>>,
     /// Name prefixes of the widgets that stay ([`around_craft`]).
     staying: Vec<&'static str>,
 }
@@ -112,18 +210,18 @@ pub fn vertical_margin(space: Space, target: (f32, f32)) -> f32 {
 }
 
 /// One widget's centre, or `None` for one wholly off `area` (`[x, y, width, height]`).
-fn centre(rect: [f32; 4], area: [f32; 4]) -> Option<f32> {
+fn centre(rect: [f32; 4], area: [f32; 4]) -> Option<[f32; 2]> {
     let [x, y, w, h] = rect;
     let [left, top, width, height] = area;
     let parked = w == 0.0 && h == 0.0 && x == left && y == top;
     // A baseline or an origin authored a few units outside is still on the screen; the
     // placeholders are parked far off it.
     let off = parked || x + w <= left - width * 0.1 || y + h <= top - height * 0.1;
-    (!off && x < left + width && y < top + height).then_some(y + h * 0.5)
+    (!off && x < left + width && y < top + height).then_some([x + w * 0.5, y + h * 0.5])
 }
 
 /// The centres of every widget `layout` places on the grid.
-fn centres(layout: &Layout, area: [f32; 4]) -> impl Iterator<Item = f32> {
+fn centres(layout: &Layout, area: [f32; 4]) -> impl Iterator<Item = [f32; 2]> {
     let sprites = layout
         .sprites
         .iter()
@@ -152,20 +250,34 @@ fn centres(layout: &Layout, area: [f32; 4]) -> impl Iterator<Item = f32> {
         .chain(models)
 }
 
-/// The edge a group spanning centres `first..=last` hangs from. One reaching both ends of the
-/// screen (HD's Zone ladder) stays where it is.
-fn edge_of(first: f32, last: f32, area: [f32; 4]) -> Edge {
-    let at = |share: f32| area[1] + area[3] * share;
+/// Which end a group spanning centres `first..=last` hangs from, `-1` the near one and `1` the
+/// far one, along an axis `length` long from `start`. One reaching both ends of the screen
+/// (HD's Zone ladder) stays where it is.
+fn end_of(first: f32, last: f32, start: f32, length: f32) -> i8 {
+    let at = |share: f32| start + length * share;
     if first <= at(0.25) {
-        if last <= at(0.8) {
-            Edge::Top
-        } else {
-            Edge::Middle
-        }
+        if last <= at(0.8) { -1 } else { 0 }
     } else if last >= at(0.75) {
-        Edge::Bottom
+        1
     } else {
-        Edge::Middle
+        0
+    }
+}
+
+/// Where a group whose centres run from `first` to `last` hangs.
+fn hang_of(first: [f32; 2], last: [f32; 2], area: [f32; 4]) -> Hang {
+    Hang {
+        edge: match end_of(first[1], last[1], area[1], area[3]) {
+            -1 => Edge::Top,
+            1 => Edge::Bottom,
+            _ => Edge::Middle,
+        },
+        side: match end_of(first[0], last[0], area[0], area[2]) {
+            -1 => Side::Left,
+            1 => Side::Right,
+            _ => Side::Middle,
+        },
+        column: first[1] <= area[1] + area[3] * 0.25 && last[1] > area[1] + area[3] * 0.5,
     }
 }
 
@@ -237,12 +349,13 @@ impl Anchors {
             if group {
                 let whole = alone(child.clone(), parents);
                 let drawn = alone(without_holders(child), parents);
-                let (mut first, mut last) = (f32::INFINITY, f32::NEG_INFINITY);
+                let (mut first, mut last) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
                 for at in centres(&drawn, area) {
-                    (first, last) = (first.min(at), last.max(at));
+                    first = [first[0].min(at[0]), first[1].min(at[1])];
+                    last = [last[0].max(at[0]), last[1].max(at[1])];
                 }
-                if first <= last {
-                    self.record(&whole, edge_of(first, last, area), area);
+                if first[0] <= last[0] {
+                    self.record(&whole, hang_of(first, last, area), area);
                     continue;
                 }
             }
@@ -251,7 +364,7 @@ impl Anchors {
                 .retain(|c| c.name.eq_ignore_ascii_case("Values"));
             let own = alone(own, parents);
             if let Some(at) = centres(&own, area).next() {
-                self.record(&own, edge_of(at, at, area), area);
+                self.record(&own, hang_of(at, at, area), area);
             }
             parents.insert(0, translation(child));
             self.walk(child, parents, area);
@@ -259,15 +372,15 @@ impl Anchors {
         }
     }
 
-    fn record(&mut self, layout: &Layout, edge: Edge, area: [f32; 4]) {
+    fn record(&mut self, layout: &Layout, hang: Hang, area: [f32; 4]) {
         let on = |rect: [f32; 4]| centre(rect, area).is_some();
         let mut put = |name: &str, x: f32, y: f32, shown: bool| {
-            let edge = if shown { edge } else { Edge::Middle };
+            let hang = if shown { hang } else { Hang::default() };
             let at = (x.to_bits(), y.to_bits());
             let same = self.edges.entry(name.to_string()).or_default();
             match same.iter_mut().find(|(x, y, _)| (*x, *y) == at) {
-                Some(held) => held.2 = edge,
-                None => same.push((at.0, at.1, edge)),
+                Some(held) => held.2 = hang,
+                None => same.push((at.0, at.1, hang)),
             }
         };
         for s in &layout.sprites {
@@ -288,59 +401,78 @@ impl Anchors {
         }
     }
 
-    /// Gives every widget also named in `whole` the edge it has there. A split screen's layout
+    /// Gives every widget also named in `whole` the edges it has there. A split screen's layout
     /// holds the whole screen's widgets in a region half as tall, where its own thresholds would
     /// sort them differently and take a group apart.
     pub fn inherit(&mut self, whole: &Self) {
         for (name, held) in &mut self.edges {
-            if let Some(&(_, _, edge)) = whole.edges.get(name).and_then(|same| same.first()) {
-                held.iter_mut().for_each(|at| at.2 = edge);
+            if let Some(&(_, _, hang)) = whole.edges.get(name).and_then(|same| same.first()) {
+                held.iter_mut().for_each(|at| at.2 = hang);
             }
         }
     }
 
-    /// The edge of the widget `name` whose rectangle is `rect` (a label's point has no size).
+    /// The edges of the widget `name` whose rectangle is `rect` (a label's point has no size).
     #[must_use]
-    pub fn edge(&self, name: &str, rect: [f32; 4], area: [f32; 4]) -> Edge {
+    pub fn hang(&self, name: &str, rect: [f32; 4], area: [f32; 4]) -> Hang {
         if self.staying.iter().any(|prefix| name.starts_with(prefix)) {
-            return Edge::Middle;
+            return Hang::default();
         }
         let at = (rect[0].to_bits(), rect[1].to_bits());
-        if let Some(&(_, _, edge)) = self
+        if let Some(&(_, _, hang)) = self
             .edges
             .get(name)
             .and_then(|same| same.iter().find(|(x, y, _)| (*x, *y) == at))
         {
-            return edge;
+            return hang;
         }
         centre(rect, area)
-            .map(|at| edge_of(at, at, area))
+            .map(|at| hang_of(at, at, area))
             .unwrap_or_default()
     }
 
-    /// `layout` with each widget moved `margin` grid units toward its edge. Sizes, and the
-    /// models a perspective camera draws, are as they were.
+    /// The top or bottom edge of [`Self::hang`].
     #[must_use]
-    pub fn reflow(&self, layout: &Layout, area: [f32; 4], margin: f32) -> Layout {
+    pub fn edge(&self, name: &str, rect: [f32; 4], area: [f32; 4]) -> Edge {
+        self.hang(name, rect, area).edge
+    }
+
+    /// `layout` with each widget moved `[across, down]` grid units toward its edges, or away
+    /// from them where negative. Sizes, and the models a perspective camera draws, are as they
+    /// were.
+    #[must_use]
+    pub fn reflow(&self, layout: &Layout, area: [f32; 4], margins: [f32; 2]) -> Layout {
         let mut out = layout.clone();
-        let shift = |name: &str, rect: [f32; 4]| self.edge(name, rect, area).direction() * margin;
+        let shift = |name: &str, rect: [f32; 4]| {
+            let hang = self.hang(name, rect, area);
+            hang.shift(margins)
+        };
         for s in &mut out.sprites {
-            s.rect[1] += shift(&s.name, s.rect);
+            let [x, y] = shift(&s.name, s.rect);
+            s.rect[0] += x;
+            s.rect[1] += y;
         }
         for f in &mut out.fills {
-            let by = shift(&f.name, f.rect);
-            f.rect[1] += by;
-            f.origin_y += by;
+            let [x, y] = shift(&f.name, f.rect);
+            f.rect[0] += x;
+            f.rect[1] += y;
+            f.origin_y += y;
         }
         for l in &mut out.labels {
-            l.y += shift(&l.name, [l.x, l.y, 0.0, 0.0]);
+            let [x, y] = shift(&l.name, [l.x, l.y, 0.0, 0.0]);
+            l.x += x;
+            l.y += y;
         }
         for m in &mut out.image_models {
-            m.rect[1] += shift(&m.name, m.rect);
+            let [x, y] = shift(&m.name, m.rect);
+            m.rect[0] += x;
+            m.rect[1] += y;
         }
         for m in out.models.iter_mut().filter(|m| m.orthographic) {
             let [x, y, _] = m.position;
-            m.position[1] += shift(&m.name, [x, y, 0.0, 0.0]);
+            let [dx, dy] = shift(&m.name, [x, y, 0.0, 0.0]);
+            m.position[0] += dx;
+            m.position[1] += dy;
         }
         out
     }

@@ -102,7 +102,7 @@ fn a_screen_of_the_grids_shape_or_wider_moves_nothing() {
     let body = format!("{}{}", image("High", 10, 10), image("Low", 250, 10));
     let (layout, anchors) = read(&body);
     assert_eq!(
-        anchors.reflow(&layout, AREA, 0.0).sprites,
+        anchors.reflow(&layout, AREA, [0.0; 2]).sprites,
         layout.sprites,
         "a layout reflowed by nothing is the authored one"
     );
@@ -116,7 +116,7 @@ fn a_taller_screen_moves_each_group_out_by_the_letterbox() {
     assert!((margin - 44.0).abs() < 0.5, "{margin}");
     let body = format!("{}{}", image("High", 10, 10), image("Low", 250, 10));
     let (layout, anchors) = read(&body);
-    let moved = anchors.reflow(&layout, AREA, margin);
+    let moved = anchors.reflow(&layout, AREA, [0.0, margin]);
     let y = |layout: &Layout, name: &str| layout.sprite(name).expect(name).rect[1];
     assert_eq!(y(&moved, "High"), y(&layout, "High") - margin);
     assert_eq!(y(&moved, "Low"), y(&layout, "Low") + margin);

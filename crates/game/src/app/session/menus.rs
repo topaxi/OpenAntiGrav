@@ -411,6 +411,7 @@ impl Session {
                 ("race.class", menu::Value::Text(text)) => menu::Value::Text(
                     oag_raceplay::campaign::unlock::open_class(title, &self.records, text),
                 ),
+                ("graphics.hud_width", _) => self.hud_width_row().unwrap_or(value),
                 ("graphics.render_scale", _) => {
                     menu::Value::Text(self.render_scale_for(rect).to_string())
                 }
