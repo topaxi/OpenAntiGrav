@@ -52,7 +52,10 @@ impl ChainPages {
         let (sheet, revision) = self.campaign.sheet();
         if revision != self.revision {
             self.revision = revision;
-            self.sheet = sheet_bands(sheet)?;
+            let bands = sheet_bands(sheet)?;
+            // The last picture's list may still read the old bands.
+            gu::idle();
+            self.sheet = bands;
             self.placed = sheet.entries().to_vec();
         }
         Ok(())

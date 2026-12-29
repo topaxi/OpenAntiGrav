@@ -1030,6 +1030,7 @@ fn run(
                     let host = campaign::Host {
                         shell,
                         offer: &offer,
+                        locks: &locks,
                         pick: shown_menu.pick(),
                         keeper: &keeper,
                         hulls_of: &hulls_of,
