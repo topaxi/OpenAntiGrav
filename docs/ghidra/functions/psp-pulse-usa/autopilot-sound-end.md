@@ -59,8 +59,9 @@ The live rows were each seen on one boot. PS2's pause, end screens and teardown 
 
 `UCUS-98612`: `Autopilot_Update` (`0x0884c794`, timer `+0x15c`, handle `entity+0xdc`) calls
 `FUN_08835ea0`, which reaches `FUN_0883c3d8`: find the `0x2b`, run the commands behind it. So
-Pure's original plays a release too (confidence 80). Ours does not: Pure's command lists are not
-run here because its sequencer's tick is unmeasured, so Pure keeps one flat pick and no release.
+Pure's original plays a release too (confidence 85: the stop code, and the same four command
+words as Pulse's). Ours does the same: the Autopilot alone runs its list on Pure's measured tick
+([sequencer-tick.md](../psp-pure-usa/sequencer-tick.md)).
 
 ## What ours does
 
@@ -72,4 +73,4 @@ cue and shares the samples, so it adds no sample memory.
 The rejoin hand-back flies on the same timer, so its end plays the release as well.
 
 Pinned by `crates/raceplay/tests/air_brake_sound_ground_truth.rs` on Pulse PSP EU, PSP USA and
-PS2 EU.
+PS2 EU and Pure PSP EU and USA.

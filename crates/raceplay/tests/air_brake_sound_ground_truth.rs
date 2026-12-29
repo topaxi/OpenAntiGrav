@@ -227,16 +227,20 @@ fn pulse_plays_a_press_a_loop_and_a_release() {
     }
 }
 
-/// Pure's list has the same release, and nothing here runs it: the title's sequence tick is
-/// unmeasured, so its Autopilot keeps one picked waveform and no release.
+/// Pure's cue lists are run for the Autopilot alone, on its measured tick
+/// (`docs/ghidra/functions/psp-pure-usa/sequencer-tick.md`): its air brake is one loop with no
+/// release, its Autopilot a blip, a loop and a release.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
-fn pure_plays_one_loop_and_no_autopilot_release() {
+fn pure_plays_one_air_brake_loop_and_the_autopilots_release() {
     for image in ["pure-psp-eu.chd", "pure-psp-usa.chd"] {
         if let Some((added, mut race)) = added(image) {
             assert_eq!(added, [1, 1, 0, 0], "{image}");
-            let [_, _, ended, after] = race.autopilot();
-            assert_eq!((ended, after), (vec![], vec![]), "{image}");
+            assert_eq!(
+                race.autopilot(),
+                [vec![BLIP], vec![LOOP], vec![RELEASE], vec![]],
+                "{image}: the Autopilot's cue"
+            );
         }
     }
 }
