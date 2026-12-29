@@ -359,7 +359,7 @@ output callback. Confidence 90 for the S21, nothing here speaks for other phones
 | Frames per callback | varies, 2 to 1282; gaps of 0 to 36 ms |
 
 - **Healthy runs underrun nowhere**: 0 device underruns in 15 s of Pulse's front
-  end and 90 s of an HD/Fury race (about 9 frames a second at 2320x1080).
+  end and 90 s of an HD/Fury race (7 to 9 frames a second at 2320x1080, `dist` build, a fresh profile).
 - **Underruns recover.** A stall of 200 ms, then 90 ms every half second for
   30 s, inside the callback: 55 underruns, the last within half a second of the
   last stall, none afterwards. The buffer read 3846 after the first and stayed.
@@ -371,13 +371,45 @@ output callback. Confidence 90 for the S21, nothing here speaks for other phones
   `(aaudio.mixer_bursts, default 2, + 1)` bursts. On the S21 that is 3846 of a
   3848 capacity. A device whose capacity is many bursts would be shrunk to three;
   none has been seen.
-- **The health line's `late callback(s)` count is not a fault signal here.** It
-  read about 27 per report with no underrun at all. `output/device.rs` compares
-  the time since the previous callback with *this* callback's length, which
-  assumes one size for every callback.
-- **The render-ahead ring (60 ms) is shorter than this device buffer (80 ms).**
-  It dropped 6 buffers at startup and none later on a healthy run; under the
-  injected stalls it dropped about one per report.
+
+### A callback larger than the ring
+
+The callback copies out of a ring our render thread fills 60 ms ahead. Held in
+whole 512-frame chunks, that is surely at least 2368 frames at 48 kHz (49 ms). A
+device that asks for more in one call was padded with silence on **every** call,
+and the content was delayed rather than lost: slow and scratchy for as long as
+the stream ran. The tests (`crates/audio/src/output/tests/ring.rs`) drive the
+callback's body against the render thread's pass with no device. Share of the
+frames asked for that held audio, before the ring followed the callback:
+
+| Callback | 5 ms | 20 ms | 60 ms | 80 ms | 120 ms | 200 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before | 100 % | 100 % | 88 % | 66 % | 44 % | 26 % |
+| After | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % |
+
+- The target is now the larger of 60 ms and the largest call (on Android, at
+  least one burst) plus one chunk, up to 500 ms, for the rest of the stream. A
+  device with small calls, the S21 among them, is held exactly as before. A
+  raise is one `info` line naming the frames asked for and the new depth.
+- **This is a candidate for a report of stuttering, slowed-down sound on a
+  Snapdragon 8 Elite (issue 61), not a confirmed cause.** No such phone has been
+  measured; a log with that `info` line, or without it, decides it.
+- Not covered: several calls back to back that together exceed the ring. The S21
+  still drops 6 buffers as its stream starts.
+
+### What the health line says
+
+- **Device underruns** are counted there, as reports from the stream, not as the
+  device's own counter. They were one `error` line each, written from the audio
+  thread.
+- **Late callbacks** are judged against the buffer before, and where a burst is
+  known never under two bursts: the S21 hands one 26.7 ms period over in pieces,
+  on a mixer that ticks every 20 ms. Against *this* call's length the S21 read
+  about 27 late per report with no underrun; an HD/Fury race of 100 s now reads 1
+  (at startup), with 0 underruns, the same 3848-frame buffer and no raise.
+- A `debug` line at open names the rate, channels, format and the frames of one
+  device buffer. Capacity, buffer size and performance mode are not reachable
+  through cpal's public API.
 
 ## Adding a game
 
