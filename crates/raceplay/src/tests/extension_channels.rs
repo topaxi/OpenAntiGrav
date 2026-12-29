@@ -213,6 +213,38 @@ pub(super) mod with_modules {
         source(id, &body, &[])
     }
 
+    /// Answers every event on channel `on` with `then` (name, value) in the call that hears it.
+    pub(in crate::tests) fn relay(id: &str, on: &str, then: (&str, f32)) -> Source {
+        let c = REPLY + 4;
+        let body = format!(
+            "(block $done (loop $next
+               (br_if $done (i32.ge_u (local.get $i) (i32.load (i32.const {count}))))
+               (local.set $p (i32.add (i32.const {EVENTS}) (i32.mul (local.get $i) (i32.const {len}))))
+               (if (i32.and (i32.eq (i32.load8_u (local.get $p)) (i32.const 10))
+                            (i32.eq (i32.load (i32.add (local.get $p) (i32.const {event_channel}))) (i32.const {on})))
+                 (then
+                   (i32.store (i32.const {REPLY}) (i32.const 1))
+                   (i32.store8 (i32.const {c}) (i32.const 23))
+                   (i32.store8 (i32.const {slot}) (i32.load8_u (i32.add (local.get $p) (i32.const {event_slot}))))
+                   (f32.store (i32.const {value_at}) (f32.const {value}))
+                   (i32.store (i32.const {word_at}) (i32.const {channel}))))
+               (local.set $i (i32.add (local.get $i) (i32.const 1)))
+               (br $next)))
+             i32.const 0",
+            count = IO + oag_ext_abi::EVENT_COUNT_AT as i32,
+            len = oag_ext_abi::EVENT_LEN,
+            event_channel = oag_ext_abi::EVENT_CHANNEL,
+            event_slot = oag_ext_abi::EVENT_SLOT,
+            on = key(on) as i32,
+            slot = c + oag_ext_abi::COMMAND_SLOT as i32,
+            value_at = c + oag_ext_abi::COMMAND_VALUE as i32,
+            word_at = c + oag_ext_abi::COMMAND_WORD as i32,
+            channel = key(then.0) as i32,
+            value = then.1,
+        );
+        source(id, &body, &[then.0])
+    }
+
     #[derive(Debug, PartialEq)]
     pub(in crate::tests) struct Heard {
         pub(in crate::tests) count: u32,
