@@ -1026,14 +1026,6 @@ fn run(
                         pick: shown_menu.pick(),
                         keeper: &keeper,
                         hulls_of: &hulls_of,
-                        roles: {
-                            let (back, help) = if leaves {
-                                (Button::Triangle, Button::Circle)
-                            } else {
-                                (Button::Circle, Button::Triangle)
-                            };
-                            oag_ui::roles::Roles { back, help }
-                        },
                     };
                     let (asked, mut lines) =
                         screens.update(&mut menu_input, &host, &mut menu_pages);

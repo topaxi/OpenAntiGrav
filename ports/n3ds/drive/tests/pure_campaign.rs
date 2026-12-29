@@ -15,13 +15,12 @@ use oag_tables::pure_ai_stats::PureClass;
 use oag_tables::pure_campaign::{Event, free_play_event, is_free_play};
 use oag_tables::race_campaign::Difficulty;
 use oag_ui::menu::row_key;
-use oag_ui::roles::Roles;
 use std::rc::Rc;
 
 fn press(campaign: &mut Campaign, skin: &oag_ui::menu::Skin, button: Button) -> Outcome {
     let mut input = Input::new();
     input.inject_press(button);
-    campaign.update(&mut input, skin, Roles::default())
+    campaign.update(&mut input, skin)
 }
 
 /// Takes row 0 of each screen (`downs` moves down first) until an event is named.
@@ -244,7 +243,7 @@ fn a_rested_row_shows_its_art_and_description() {
     press(&mut campaign, skin, Button::Cross);
     let before = campaign.sheet().1;
     for _ in 0..90 {
-        campaign.update(&mut Input::new(), skin, Roles::default());
+        campaign.update(&mut Input::new(), skin);
     }
     let report = campaign.take_report();
     assert!(
@@ -420,7 +419,7 @@ fn the_shared_screens_hand_over_a_picked_event() {
     let press = |screens: &mut n3ds_drive::campaign_screens::Campaign, button| {
         let mut input = Input::new();
         input.inject_press(button);
-        screens.update(&mut input, &front.skin, Roles::default())
+        screens.update(&mut input, &front.skin)
     };
     let mut picked = None;
     for _ in 0..4 {

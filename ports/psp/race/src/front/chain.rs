@@ -18,7 +18,6 @@ use oag_core::buttons::Input;
 use oag_hud::sprite::Placed;
 use oag_tables::pure_campaign::Event;
 use oag_ui::frontend::Draw;
-use oag_ui::roles::Roles;
 
 use super::team::{Chooser, TeamPages};
 use super::{BODY, Front, ROWS, TITLE};
@@ -126,11 +125,7 @@ impl Front {
 
     /// One frame on the chain's screens; `Some` when an event is raced.
     #[inline(never)]
-    pub(super) fn update_chain(
-        &mut self,
-        input: &mut Input,
-        roles: Roles,
-    ) -> Option<(Choice, Power)> {
+    pub(super) fn update_chain(&mut self, input: &mut Input) -> Option<(Choice, Power)> {
         if let Some(event) = self.chain.as_mut().and_then(|chain| chain.picked.take()) {
             return self.open_event_team(&event);
         }
@@ -150,7 +145,7 @@ impl Front {
                     CellOutcome::Race { cell, chosen, .. } => Asked::Race(cell, chosen),
                 }
             } else {
-                match chain.campaign.update(input, &self.skin, roles) {
+                match chain.campaign.update(input, &self.skin) {
                     Outcome::Stay => Asked::Nothing,
                     Outcome::Closed => Asked::Close,
                     Outcome::Start(event) => Asked::Choose(event),

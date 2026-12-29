@@ -455,16 +455,12 @@ impl Front {
     }
 
     #[inline(never)]
-    fn update_screens(
-        &mut self,
-        input: &mut Input,
-        roles: oag_ui::roles::Roles,
-    ) -> Option<(Choice, Power)> {
+    fn update_screens(&mut self, input: &mut Input) -> Option<(Choice, Power)> {
         if input.pressed_mask() != 0 {
             self.note = None;
         }
         if self.chain.is_some() {
-            return self.update_chain(input, roles);
+            return self.update_chain(input);
         }
         self.update_campaign(input)
     }
@@ -668,7 +664,7 @@ impl Front {
             return self.update_racebox(input);
         }
         if self.campaign.is_some() || self.chain.is_some() {
-            return self.update_screens(input, roles);
+            return self.update_screens(input);
         }
         let mut relanguage = false;
         for event in self.menu.update(input) {

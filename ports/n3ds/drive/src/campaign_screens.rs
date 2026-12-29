@@ -11,7 +11,6 @@ use oag_ui::font::{Atlas, Pens};
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Frame, Skin};
-use oag_ui::roles::Roles;
 use oag_ui_screens::campaign::footer::NavigationLegend;
 
 use crate::{campaign, pure_campaign};
@@ -99,11 +98,11 @@ impl Campaign {
         }
     }
 
-    /// One frame's presses. `roles` are the MENU BACK row's buttons, which the chain reads.
-    pub fn update(&mut self, input: &mut Input, skin: &Skin, roles: Roles) -> campaign::Outcome {
+    /// One frame's presses, Circle leaving a page.
+    pub fn update(&mut self, input: &mut Input, skin: &Skin) -> campaign::Outcome {
         match self {
             Self::Grids(grids) => grids.update(input),
-            Self::Chain { chain, event } => match chain.update(input, skin, roles) {
+            Self::Chain { chain, event } => match chain.update(input, skin) {
                 pure_campaign::Outcome::Stay => campaign::Outcome::Stay,
                 pure_campaign::Outcome::Closed => campaign::Outcome::Closed,
                 pure_campaign::Outcome::Start(picked) => {

@@ -22,7 +22,6 @@ use oag_ui::font::{Atlas, Pens};
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Frame, Skin};
-use oag_ui::roles::Roles;
 use oag_ui_screens::campaign::footer::{
     NavigationLegend, Prompts, TickerLayout, description_draws,
 };
@@ -193,9 +192,9 @@ impl Campaign {
         }
     }
 
-    /// One frame's presses. `roles` are the MENU BACK row's buttons.
-    pub fn update(&mut self, input: &mut Input, skin: &Skin, roles: Roles) -> Outcome {
-        self.choice.set_roles(roles);
+    /// One frame's presses, where Circle is the button that leaves: a port exchanges the
+    /// buttons for its MENU BACK row before any page reads them.
+    pub fn update(&mut self, input: &mut Input, skin: &Skin) -> Outcome {
         for event in self.choice.update(input) {
             match event {
                 screen::Event::Moved => {}

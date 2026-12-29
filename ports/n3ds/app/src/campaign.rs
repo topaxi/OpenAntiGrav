@@ -76,8 +76,6 @@ pub struct Host<'a> {
     pub keeper: &'a Keeper,
     /// The alternate hulls a team may fly, as `Team Selection` offers them.
     pub hulls_of: &'a dyn Fn(&str) -> Vec<String>,
-    /// The MENU BACK row's buttons.
-    pub roles: oag_ui::roles::Roles,
 }
 
 impl Screens {
@@ -159,7 +157,7 @@ impl Screens {
                 Vec::new(),
             );
         }
-        match self.campaign.update(input, &host.shell.skin, host.roles) {
+        match self.campaign.update(input, &host.shell.skin) {
             Outcome::Stay => (Asked::Stay, self.campaign.take_report()),
             Outcome::Closed => (Asked::Closed, Vec::new()),
             Outcome::Race { cell, difficulty } => {
