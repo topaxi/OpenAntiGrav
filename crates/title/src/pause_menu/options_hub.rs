@@ -19,9 +19,11 @@ pub struct OptionsHub {
     pub strip: HubStrip,
     /// Rows that open a page of switches and show which are on: `(page id, setting prefix)`.
     pub summaries: &'static [(&'static str, &'static str)],
-    /// The row ids of OPTIONS no tile shows.
+    /// The row ids no tile shows.
     pub hidden: &'static [&'static str],
-    /// The disc's string heading the rows of OPTIONS that no tile claims, a page of GAME.
+    /// Pages a row opens that keep the menu's own look: they draw more than rows.
+    pub listed: &'static [&'static str],
+    /// The disc's string heading the rows another source hung beside OPTIONS, a page of GAME.
     pub loose_word: &'static str,
     /// The disc's page dot.
     pub dot: &'static str,

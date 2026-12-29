@@ -118,10 +118,7 @@ impl Hub {
     pub(super) fn sheets(&self, menu: &Menu, tile: usize) -> Vec<Sheet> {
         let own = self.tile_sheets(menu, tile);
         let chain = menu.chain_above(BASE);
-        let under = matches!(
-            self.screens.table.tiles.get(tile).map(|tile| tile.source),
-            Some(HubSource::Page(id)) if chain.first().copied() == page_at(menu, id)
-        );
+        let under = own.iter().any(|sheet| sheet.chain.first() == chain.first());
         if !under || chain.len() < 2 || own.iter().any(|sheet| sheet.chain == chain) {
             return own;
         }
@@ -132,6 +129,21 @@ impl Hub {
             sheet.opened = true;
         }
         sheets
+    }
+
+    /// The main page's rows attached to the one that opens OPTIONS, the hidden ones left out.
+    fn beside_options(&self, menu: &Menu) -> Vec<usize> {
+        let definition = menu.definition();
+        let root = &definition.pages[definition.root];
+        let Some(options) = root.row_with_id(BASE) else {
+            return Vec::new();
+        };
+        self.rows_of(menu, root)
+            .into_iter()
+            .filter(|&row| {
+                row != options && root.is_attached(row) && root.family_of(row) == options
+            })
+            .collect()
     }
 
     fn tile_sheets(&self, menu: &Menu, tile: usize) -> Vec<Sheet> {
@@ -183,23 +195,19 @@ impl Hub {
                 } else {
                     sheets = chunk(&[at], None, &rows, ROWS);
                 }
-                // What another source hung on OPTIONS and no tile claims is GAME's last page.
-                if id == "game"
-                    && let Some(base) = base
-                {
-                    let loose: Vec<usize> = self
-                        .rows_of(menu, &definition.pages[base])
-                        .into_iter()
-                        .filter(|&row| match &definition.pages[base].entries[row] {
-                            Entry::Submenu { target, .. } => *target != at,
-                            _ => true,
-                        })
-                        .collect();
+                // What another source hung beside OPTIONS on the main page is GAME's last page.
+                if id == "game" {
+                    let loose = self.beside_options(menu);
                     if !loose.is_empty() {
                         for sheet in &mut sheets {
                             sheet.name = Some(page.title.clone());
                         }
-                        sheets.extend(chunk(&[], self.screens.loose.as_ref(), &loose, ROWS));
+                        sheets.extend(chunk(
+                            &[definition.root],
+                            self.screens.loose.as_ref(),
+                            &loose,
+                            ROWS,
+                        ));
                     }
                 }
                 self.lay_strip(page, &mut sheets);

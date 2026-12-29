@@ -26,6 +26,9 @@ impl Hub {
             return false;
         }
         let current = menu.page().id.clone();
+        if self.listed(&current) {
+            return false;
+        }
         if !self.entered {
             // On OPTIONS itself the first tile; on a page of the tree (a rebuild), its tile.
             let tile = (0..self.screens.table.tiles.len())
@@ -46,6 +49,11 @@ impl Hub {
         self.sheets(menu, self.tile)
             .iter()
             .any(|sheet| self.page_of(menu, sheet) == menu.page().id)
+    }
+
+    /// Whether the page `id` keeps the menu's own look.
+    fn listed(&self, id: &str) -> bool {
+        self.screens.table.listed.contains(&id)
     }
 
     fn page_of(&self, menu: &Menu, sheet: &Sheet) -> String {
@@ -178,7 +186,8 @@ impl Hub {
             Some(_) => {
                 let before = menu.page().id.clone();
                 out.extend(menu.confirm_row());
-                if menu.page().id != before && menu.is_within(BASE) {
+                if menu.page().id != before && menu.is_within(BASE) && !self.listed(&menu.page().id)
+                {
                     (self.sheet, self.item) = (0, 0);
                     self.show(menu);
                 }

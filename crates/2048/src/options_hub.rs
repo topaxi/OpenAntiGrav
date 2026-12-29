@@ -31,6 +31,7 @@ pub const OPTIONS_HUB: &OptionsHub = &OptionsHub {
     },
     summaries: &[("music", "audio.music_pool")],
     hidden: &["quit"],
+    listed: &["records", "mods", "licences"],
     loose_word: "FE_EXTRAS",
     dot: r"Data\FE\NewImages\Button_Indicator_Dot.gtf",
     tiles: &[
