@@ -201,6 +201,8 @@ pub mod catalogue;
 pub mod catch_up;
 #[cfg(feature = "fx")]
 pub mod craft_fx;
+#[cfg(feature = "fx")]
+pub mod craft_glow;
 #[cfg(feature = "craft-shadow")]
 pub mod craft_shadow;
 #[cfg(feature = "front")]

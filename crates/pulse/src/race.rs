@@ -674,6 +674,18 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     }),
 };
 
+/// The absorb hull overlay's texture, a literal in the executable: string at
+/// `0x08a88378`, loaded by `Texture_LoadEffectSurfaces` (`0x0890cc1c`) into
+/// `DAT_08af2800`, which `HullOverlay_DrawAbsorb` binds.
+pub const OVERLAY_TEXTURE: &str = r"Data\Tex\Weapons\absorb_surface.mip";
+
+/// The LeachBeam hull overlay's texture, the other half of the same pair:
+/// string at `0x08a8839c`, loaded by `Texture_LoadEffectSurfaces` into
+/// `DAT_08af2804`, which `HullOverlay_SubmitLeachBeamBatched` (`0x0890e140`)
+/// binds - measured reading it about ten times a frame for the whole life of
+/// a beam. See `docs/ghidra/functions/psp-pulse-usa/cannon-quake-leachbeam.md`.
+pub const LEACH_OVERLAY_TEXTURE: &str = r"Data\Tex\Weapons\leachbeam_surface.mip";
+
 #[cfg(test)]
 mod tests {
     use super::ships;
