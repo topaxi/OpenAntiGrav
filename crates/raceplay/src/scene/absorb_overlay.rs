@@ -9,22 +9,16 @@
 //! they are drawn - kept out of `frame.rs` under the 1,000-line rule.
 
 use super::*;
+use crate::craft_glow::{HullGlow, Overlay};
 use crate::drawable::TrackCull;
 
-/// Which overlay a pass is over.
-#[derive(Clone, Copy)]
-enum Overlay {
-    Absorb,
-    LeachBeam,
-}
-
 impl Scene {
-    /// The slots whose `which` overlay draws this frame, with its pulse.
+    /// The slots whose `which` overlay draws this frame, with how it draws.
     fn hull_overlays<'a>(
         &'a self,
         race: &'a Race,
         which: Overlay,
-    ) -> impl Iterator<Item = (usize, &'a Drawable, f32)> + 'a {
+    ) -> impl Iterator<Item = (usize, &'a Drawable, HullGlow)> + 'a {
         let drawn = usize::from(race.core.sim.ship_count());
         let drawables = match which {
             Overlay::Absorb => &self.absorb_overlay[0],
@@ -36,21 +30,12 @@ impl Scene {
             .take(drawn)
             .filter_map(move |(slot, overlay)| {
                 let overlay = overlay.as_ref()?;
-                if !race.core.sim.ship_active(slot) || race.view.hides_hull_of(&race.core, slot) {
-                    return None;
-                }
-                let pulse = match which {
-                    Overlay::Absorb => race.absorb_overlay_pulse(slot),
-                    Overlay::LeachBeam => race.leach_overlay_pulse(slot),
-                };
-                Some((slot, overlay, pulse?))
+                Some((slot, overlay, race.hull_glow(slot, which)?))
             })
     }
 
-    /// Writes every live overlay's pose, tint and scroll: the craft's own
-    /// matrix, [`oag_fx::hull_overlay::tint`] of
-    /// [`oag_fx::hull_overlay::alpha`], and
-    /// the texture coordinates slid by [`oag_fx::hull_overlay::scroll`].
+    /// Writes every live overlay's pose, tint and scroll: the craft's own matrix and
+    /// [`Race::hull_glow`]'s answer.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn write_absorb_overlays(
         &self,
@@ -73,21 +58,15 @@ impl Scene {
             cull,
             scratch,
         );
-        for which in [Overlay::Absorb, Overlay::LeachBeam] {
-            for (slot, overlay, pulse) in self.hull_overlays(race, which) {
+        for which in Overlay::ALL {
+            for (slot, overlay, glow) in self.hull_overlays(race, which) {
                 overlay.write(
                     queue,
                     view_projection,
                     race.view.ship_model_matrix_of(&race.core, slot),
                     prev_vp * prev.ship(slot, race),
                 );
-                let a = oag_fx::hull_overlay::alpha(pulse);
-                overlay.write_overlay(
-                    queue,
-                    oag_fx::hull_overlay::tint(a),
-                    oag_fx::hull_overlay::scroll(pulse),
-                    scratch,
-                );
+                overlay.write_overlay(queue, glow.tint, glow.scroll, scratch);
             }
         }
     }

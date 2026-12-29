@@ -3,12 +3,14 @@
 
 use oag_core::math::Mat4;
 use oag_raceplay::Race;
+use oag_raceplay::craft_glow::Overlay;
 use oag_raceplay::craft_light::HullRig;
 
 use crate::gpu;
 use crate::light;
 use crate::scene::Scene;
 
+#[derive(Clone, Copy)]
 pub struct Craft<'a> {
     pub rig: Option<&'a HullRig>,
     pub race: &'a Race,
@@ -69,4 +71,55 @@ pub fn draw(
         }
         hull.draw(screen, &which);
     }
+}
+
+/// Every overlay `craft` wears now, over its hull: `overlay` is the hull's glow pack. Which,
+/// how strongly and where its texture has slid to are `oag_raceplay::craft_glow`'s.
+pub fn glow(
+    screen: &mut gpu::Gpu,
+    overlay: &mut Scene,
+    craft: &Craft<'_>,
+    rows: &dyn Fn(Mat4) -> [[f32; 4]; 4],
+) {
+    for (texture, which) in (0..).zip(Overlay::ALL) {
+        let Some(worn) = craft.race.hull_glow(craft.slot, which) else {
+            continue;
+        };
+        overlay.tint = Some(worn.tint);
+        overlay.over = Some(texture);
+        // The pack's `t` is the desktop's `v` flipped.
+        screen.uvmap([1.0, 1.0, 0.0, -worn.scroll]);
+        // The texels alone, unlit: the hull's lights are not the overlay's.
+        let unlit = Craft {
+            rig: None,
+            ..*craft
+        };
+        draw(screen, overlay, &unlit, rows);
+        screen.uvmap([1.0, 1.0, 0.0, 0.0]);
+    }
+}
+
+/// The boost plume `craft` shows now, added over what is drawn: `plume` is the pack of the
+/// craft's plume model. When it shows and where its texture has slid to are the race's.
+pub fn plume(
+    screen: &mut gpu::Gpu,
+    plume: &mut Scene,
+    craft: &Craft<'_>,
+    rows: &dyn Fn(Mat4) -> [[f32; 4]; 4],
+) {
+    let &Craft {
+        race, slot, model, ..
+    } = craft;
+    if !race.plume_shown(slot) {
+        return;
+    }
+    let uv = race.plume_uv(slot, plume.track());
+    let ((su, sv), (ou, ov)) = (uv.scale, uv.offset);
+    screen.matrix(rows(model));
+    screen.unlit();
+    // The packed `t` is `1 - v`.
+    screen.uvmap([su, sv, ou, 1.0 - sv - ov]);
+    let every: Vec<usize> = (0..plume.draws.len()).collect();
+    plume.draw(screen, &every);
+    screen.uvmap([1.0, 1.0, 0.0, 0.0]);
 }

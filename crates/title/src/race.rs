@@ -186,6 +186,7 @@ impl ShipPaths {
 }
 
 mod announcer;
+mod boost;
 mod class_names;
 mod class_rule;
 mod fresh;

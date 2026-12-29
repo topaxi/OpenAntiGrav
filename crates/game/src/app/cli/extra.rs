@@ -300,6 +300,12 @@ pub(crate) struct WreckArgs {
     #[arg(long, value_name = "TICK:SLOT", requires = "race")]
     pub(crate) force_hit: Option<String>,
 
+    /// With `--race --screenshot`, play the absorb feedback on one craft at the end of a
+    /// tick: `TICK:SLOT`, e.g. `200:0`. A verification aid for what an absorb shows on a
+    /// hull; no energy moves. See [`oag_raceplay::Race::force_absorb`].
+    #[arg(long, value_name = "TICK:SLOT", requires = "race")]
+    pub(crate) force_absorb: Option<String>,
+
     /// With `--race --mode detonator --screenshot`, set the Detonator score at the end of a
     /// tick: `TICK:SCORE`, e.g. `60:200000`. A verification aid for what the HUD shows as the
     /// score passes a campaign cell's targets (with `--campaign-cell`), there because a headless

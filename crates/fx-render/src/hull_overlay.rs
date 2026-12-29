@@ -2,7 +2,7 @@
 //! sits with the GPU half; the laws it draws by are [`oag_fx::hull_overlay`].
 
 use oag_core::math::Vec3;
-use oag_fx::hull_overlay::{REPEAT, stamps_mask};
+use oag_fx::hull_overlay::{stamps_mask, texcoord};
 use oag_mesh::mesh::{Model, ModelTexture};
 use std::sync::Arc;
 
@@ -26,7 +26,7 @@ pub fn build(
     model.label = format!("{} (absorb overlay)", hull.label);
     for (index, vertex) in model.vertices.iter_mut().enumerate() {
         let input = Vec3::from_array(vertex.position) / scale;
-        vertex.texcoord = [REPEAT * input.x, -REPEAT * input.z];
+        vertex.texcoord = texcoord(input);
         let lit = ships.iter().any(|range| range.contains(&(index as u32)));
         // Alpha is the mask write: 1 replaces the mask under [`BLEND`], 0 keeps it.
         let stamps = lit && stamps_mask(vertex.glow);

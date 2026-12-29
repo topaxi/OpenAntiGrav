@@ -201,6 +201,8 @@ pub mod catalogue;
 pub mod catch_up;
 #[cfg(feature = "fx")]
 pub mod craft_fx;
+#[cfg(feature = "fx")]
+pub mod craft_glow;
 #[cfg(feature = "craft-shadow")]
 pub mod craft_shadow;
 #[cfg(feature = "front")]
@@ -244,7 +246,7 @@ pub use load::load_flight;
 #[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 pub use load::load_panel as load_track_panel;
 pub use load::mode_forces_skin;
-pub use load::{SlotWorn, hull_entry, offered_skins};
+pub use load::{SlotWorn, boost_entries, hull_entry, offered_skins};
 #[cfg(feature = "view")]
 mod contact_fx;
 #[cfg(feature = "fx")]

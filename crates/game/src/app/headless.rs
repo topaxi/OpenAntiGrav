@@ -893,6 +893,10 @@ pub(crate) fn race_launch(
                     "wreck",
                 )?,
                 force_hit: crate::app::args::force_at_slot(cli.wreck.force_hit.as_deref(), "hit")?,
+                force_absorb: crate::app::args::force_at_slot(
+                    cli.wreck.force_absorb.as_deref(),
+                    "absorb",
+                )?,
                 force_detonator_score: crate::app::args::force_at_slot(
                     cli.wreck.force_detonator_score.as_deref(),
                     "Detonator score",

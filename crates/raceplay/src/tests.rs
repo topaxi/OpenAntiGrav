@@ -39,6 +39,7 @@ mod correction;
 mod countdown;
 pub(crate) mod craft_cull;
 mod craft_flash;
+mod craft_glow;
 mod craft_shadows;
 mod cue_endings;
 mod cues;

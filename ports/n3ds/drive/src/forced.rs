@@ -1,6 +1,7 @@
 //! The test words that force a moment of a race for a still, read by both consoles' test
 //! files: `hit@<tick>` (a weapon hit on the person's craft), `wreck@<tick>` (the nearest craft
-//! ahead destroyed), `wreck-own@<tick>` (the person's destroyed) and `cockpit` (the cockpit
+//! ahead destroyed), `force-absorb@<tick>:<slot>` (the absorb feedback on a craft),
+//! `force-leach@<tick>:<target>` (the person's LeachBeam locked on a craft), `wreck-own@<tick>` (the person's destroyed) and `cockpit` (the cockpit
 //! view). `pack=<rivals>` measures the race of someone who does not lead: its autopilot eases
 //! off and catches up to stay behind that many rivals ([`Forced::follow`]).
 
@@ -11,6 +12,8 @@ pub struct Forced {
     hit: Option<u64>,
     wreck_ahead: Option<u64>,
     wreck_own: Option<u64>,
+    absorb: Option<(u64, usize)>,
+    leach: Option<(u64, u8)>,
     /// The race is watched from the cockpit view; the port sets it, with its other views.
     pub cockpit: bool,
     /// How many rivals the person's craft lets go ahead.
@@ -25,7 +28,17 @@ impl Forced {
     /// Takes `word` if it is one of these.
     pub fn take(&mut self, word: &str) -> bool {
         let at = |prefix| word.strip_prefix(prefix).and_then(|tick: &str| tick.parse().ok());
-        if word == "cockpit" {
+        if let Some((tick, slot)) = word
+            .strip_prefix("force-absorb@")
+            .and_then(|w| w.split_once(':'))
+        {
+            self.absorb = tick.parse().ok().zip(slot.parse().ok());
+        } else if let Some((tick, target)) = word
+            .strip_prefix("force-leach@")
+            .and_then(|w| w.split_once(':'))
+        {
+            self.leach = tick.parse().ok().zip(target.parse().ok());
+        } else if word == "cockpit" {
             self.cockpit = true;
         } else if let Some(tick) = at("hit@") {
             self.hit = Some(tick);
@@ -48,6 +61,8 @@ impl Forced {
             || self.wreck_ahead.is_some()
             || self.wreck_own.is_some()
             || self.pack.is_some()
+            || self.absorb.is_some()
+            || self.leach.is_some()
     }
 
     /// Forces what is asked at `tick`.
@@ -60,6 +75,16 @@ impl Forced {
         }
         if self.wreck_own == Some(tick) {
             field.wreck_own();
+        }
+        if let Some((at, slot)) = self.absorb
+            && at == tick
+        {
+            field.race.force_absorb(slot);
+        }
+        if let Some((at, target)) = self.leach
+            && at == tick
+        {
+            field.race.core.sim.force_leach_lock(0, target);
         }
         if let Some(rivals) = self.pack {
             Self::follow(field, rivals);

@@ -8,6 +8,8 @@
 //! skipped by the recorder, so a title without a plume or a wreck needs no case here.
 
 use super::draw_ids::{DrawId, Pool};
+use crate::craft_glow::Overlay;
+
 use super::frame::craft::{cockpit_shield_visible, shell_visible, spike_boost_visible};
 use super::view_pass::{Draw, DrawList};
 use super::weapon_models::BlastsActive;
@@ -226,7 +228,7 @@ pub(super) fn plan_draws(facts: &ViewFacts<'_>) -> DrawList {
     }
     draws.mark("boost plumes");
     for (slot, &present) in roster.boost.iter().enumerate().take(drawn) {
-        if !present || !race.core.sim.ship_active(slot) || !race.exhaust_of(slot).plume_visible() {
+        if !present || !race.plume_shown(slot) {
             continue;
         }
         // Additive for every list, not just the transparent one - see
@@ -384,18 +386,12 @@ fn absorb_overlays(draws: &mut DrawList, facts: &ViewFacts<'_>, drawn: usize) {
             draws.overlay(id(Pool::Shine, slot));
         }
     }
-    for (pool, pulse) in [
-        (
-            Pool::AbsorbOverlay,
-            Race::absorb_overlay_pulse as fn(&Race, usize) -> Option<f32>,
-        ),
-        (Pool::LeachOverlay, Race::leach_overlay_pulse),
+    for (pool, which) in [
+        (Pool::AbsorbOverlay, Overlay::Absorb),
+        (Pool::LeachOverlay, Overlay::LeachBeam),
     ] {
         for slot in 0..drawn {
-            if race.core.sim.ship_active(slot)
-                && !race.view.hides_hull_of(&race.core, slot)
-                && pulse(race, slot).is_some()
-            {
+            if race.hull_glow(slot, which).is_some() {
                 draws.overlay(id(pool, slot));
             }
         }
