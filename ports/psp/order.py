@@ -2,11 +2,13 @@
 
 `order.py <elf> <places> <folder>` reads a linked program and writes the linker's order of
 functions into `folder`, printing the file's path; `order.py --check <elf> <places>` says how
-many of a program's functions stand where `places` wants them.
+many of a program's functions stand where `places` wants them, and fails once too much of what
+ran in the search is gone or longer.
 
 The cache has 128 sets of two lines of 64 bytes. A line of `places` is a set and a function:
 the set its first byte is to fall in, so that functions that run after one another do not push
-each other out. Between two of them the order has functions that no picture runs, chosen by
+each other out; between them its share of the lines that ran, in millionths, and its length in
+lines when it was searched for. Between two of them the order has functions that no picture runs, chosen by
 their sizes to fill the gap to the byte.
 """
 
@@ -19,8 +21,17 @@ import sys
 from collections import Counter, defaultdict
 
 LINE, CACHE = 64, 128 * 64
-# A crate's hash in a name changes with its version; the rest of the name stays.
+# Of the lines that ran, in per cent, how much may be gone or longer before the check fails
+# (`tools/README.md`, "When the places are stale").
+STALE = 2
+# A crate's hash in a name changes with its version, and the number the linker gives a function
+# that several parts of the program hold changes with any code; the rest of the name stays.
 HASH = re.compile(r"Cs[0-9A-Za-z]*_")
+COPY = re.compile(r"\.[0-9]+$")
+
+
+def plain(name):
+    return COPY.sub("", HASH.sub("Cs_", name))
 
 
 def functions(path):
@@ -40,21 +51,27 @@ def functions(path):
     return [(start, *found[start]) for start in sorted(found)]
 
 
-def wanted(places, names):
-    """The set of each named function that is in the program, by its full name."""
-    plain = defaultdict(list)
-    for name in names:
-        plain[HASH.sub("Cs_", name)].append(name)
-    out, missing = {}, 0
+def rows(places):
+    """The set, share, length and name of each line."""
     for line in pathlib.Path(places).read_text().splitlines():
         if line and not line.startswith("#"):
-            at, name = line.split()
-            same = plain.get(name, [])
-            if len(same) == 1:
-                out[same[0]] = int(at)
-            else:
-                missing += 1
-    return out, missing
+            at, share, lines, name = line.split()
+            yield int(at), int(share), int(lines), name
+
+
+def wanted(places, names):
+    """The set of each named function that is in the program, by its full name, and the names
+    the program does not hold. Nothing says which copy of a function runs, so all of them stand
+    in its set."""
+    copies, sets = defaultdict(list), defaultdict(list)
+    for name in names:
+        copies[plain(name)].append(name)
+    for at, _, _, name in rows(places):
+        sets[name].append(at)
+    out = {
+        copy: at[i % len(at)] for name, at in sets.items() for i, copy in enumerate(copies[name])
+    }
+    return out, [name for name in sets if not copies[name]]
 
 
 def fill(gap, sizes, rng):
@@ -106,14 +123,51 @@ def order(elf, places):
     return out
 
 
+def stale(known, wanted):
+    """What of `wanted`, the rows of a `places`, no longer fits the functions `known`: each one's
+    share of what ran in per cent, its name, and what became of it. One that got shorter fits."""
+    lengths = {}
+    for _, size, name in known:
+        # Nothing says which copy ran, so one that fits is enough.
+        lines = -(-size // LINE)
+        lengths[plain(name)] = min(lengths.get(plain(name), lines), lines)
+    out = []
+    for _, share, lines, name in wanted:
+        now = lengths.get(name)
+        if now is None or now > lines:
+            what = "gone or renamed" if now is None else f"{lines} lines, now {now}"
+            out.append((share / 10_000, name, what))
+    return sorted(out, reverse=True)
+
+
+def check(elf, places):
+    """Whether so little is stale that the places still serve."""
+    known = functions(elf)
+    starts = {name: start for start, _, name in known}
+    targets, missing = wanted(places, starts)
+    good = sum(starts[n] % CACHE == at * LINE for n, at in targets.items())
+    print(f"{good} of {len(targets) + len(missing)} hot functions in place, {len(missing)} not found")
+    bad = stale(known, rows(places))
+    share = sum(s for s, _, _ in bad)
+    if share < STALE:
+        print(f"places.txt: {share:.1f} % of what runs is gone or longer (fails from {STALE} %)")
+        return True
+    print("#" * 78)
+    print(f"FAIL places.txt: {share:.1f} % of what runs in a race is gone or longer than when its")
+    print(f"places were searched for (limit {STALE} %). The program is built, but slower than it")
+    print("need be. In ports/psp, with <folder> as tools/README.md says:")
+    print("  ./build-race.sh --features test-words")
+    print("  tools/places.sh target/mipsel-sony-psp/release/psp-race.EBOOT.PBP <folder>")
+    print("and build again. The most run of them:")
+    for part, name, what in bad[:8]:
+        print(f"  {part:4.1f} %  {what}: {name}")
+    print("#" * 78)
+    return False
+
+
 def main():
     if sys.argv[1] == "--check":
-        elf, places = sys.argv[2:]
-        starts = {name: start for start, _, name in functions(elf)}
-        targets, missing = wanted(places, starts)
-        good = sum(starts[n] % CACHE == at * LINE for n, at in targets.items())
-        print(f"{good} of {len(targets) + missing} hot functions in place, {missing} not found")
-        return
+        sys.exit(0 if check(*sys.argv[2:]) else 1)
     elf, places, folder = sys.argv[1:]
     text = "\n".join(order(elf, places)) + "\n"
     path = pathlib.Path(folder) / f"order-{hashlib.sha256(text.encode()).hexdigest()[:16]}.txt"
@@ -121,4 +175,5 @@ def main():
     print(path.resolve())
 
 
-main()
+if __name__ == "__main__":
+    main()

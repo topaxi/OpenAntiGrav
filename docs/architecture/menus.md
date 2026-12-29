@@ -98,7 +98,7 @@ Select credit line), by cutting the glyphs in the fade into strips of their own 
 panel's wipe stay hard. A too-long value on an unselected bare-text row is clipped and shows
 its end, where the scroll finishes, so it fades the same way.
 
-On Pulse's GRAPHICS page ANISOTROPIC FILTERING is one letter wider than its room in English,
+On Pulse's GRAPHICS, DETAIL page ANISOTROPIC FILTERING is one letter wider than its room in English,
 so it holds, slides to the final letter and holds. The German and French labels fit there, as
 the English one does on Pure, HD/Fury, 2048 and Omega.
 
@@ -833,10 +833,10 @@ headlessly, but through two different mechanisms, worth keeping straight: the
 *text* is `crate::rebind::prompt` under its own unit tests (a table entry
 overriding English and still substituting; no table falling back to English
 and still naming the button). The *drawing* - the scrim, the centring, the
-wrap - is `oag_game::prompt::message_draw`, and `--menu-page controls
+wrap - is `oag_game::prompt::message_draw`, and `--menu-page buttons
 --menu-prompt binding` reaches that same function through
 `crate::capture::menu_page::prompt_draws`'s own new `"binding"` arm, off
-whichever row's `button` the CONTROLS page opens on first (not off
+whichever row's `button` the BUTTONS page opens on first (not off
 `crate::rebind::prompt`, since a still capture opens no row and confirms no
 key) - so a live capture and this flag cannot draw two different *layouts*
 for the same text, the same guarantee `rename`/`rename-note`/`delete`/
@@ -1183,9 +1183,8 @@ closes from the first. The order of the screens is read off their redirects
 [Pure's campaign](../formats/pure-campaign.md). The screens are drawn on the title's own frame
 (`oag_ui_screens::pure_chain::draw_list`, the same `Layers` the race box's pickers return, so
 the barcode, arrows and `Confirm` legend are the page's own), the rows 18 grid lines apart
-(`FlowFiles::row_pitch`, measured on PPSSPP); the medal word and the context line are ours
-(chosen, not measured). The original draws no context line on any chain screen (PPSSPP pairs, 2026-10-29), so
-`--menu-page pure-chain` draws none and the live screen keeps it.
+(`FlowFiles::row_pitch`, measured on PPSSPP); the medal word is ours
+(chosen, not measured). Like the original, no chain screen says what was chosen before it (PPSSPP pairs, 2026-10-29).
 Which campaign a title opens is
 [`oag_title::Campaign::dialect`](../../crates/title/src/campaign.rs), and the chain's
 files, the classes a fresh profile offers and the row's wording are fields beside it
@@ -2019,18 +2018,37 @@ synthetic events the unit tests drive. The window title updated to
 ESC-rewiring row (deleted 2026-08-19 once this closed it) for the fuller
 account of the two-symptom-one-cause diagnosis.
 
-## DISPLAY against GRAPHICS
+## The settings pages
 
-Two pages under OPTIONS rather than one, and the line between them is **whether
-the renderer would notice**:
+OPTIONS leads to short pages of one subject each, so a player finds a setting by what it is about
+and rarely scrolls. DISPLAY and GRAPHICS hold no settings of their own, only the rows that open
+their pages:
 
-| | Rows | What they have in common |
-| --- | --- | --- |
-| DISPLAY | MONITOR, WINDOW MODE, WINDOW SIZE, ASPECT RATIO, VSYNC, FRAME LIMIT, BRIGHTNESS, GAMMA | The picture's container, and how a finished frame reaches a screen |
-| GRAPHICS | RENDERER, RENDER SCALE, RECONSTRUCTION, UPSCALER SHARPNESS, MSAA, ANISOTROPIC FILTERING, FIELD OF VIEW, PERFORMANCE OVERLAY | How the picture is drawn |
+| Page | Rows |
+| --- | --- |
+| DISPLAY, WINDOW | MONITOR, WINDOW MODE, WINDOW SIZE, FULLSCREEN RESOLUTION, ASPECT RATIO, VSYNC, FRAME LIMIT (CANVAS SIZE on the web) |
+| DISPLAY, PICTURE | BRIGHTNESS, GAMMA, SCREEN FILTER, SCREEN FILTER STRENGTH |
+| DISPLAY, CAMERA | CAMERA VIEW, CHASE CAMERA, FIELD OF VIEW, BOOST FOV KICK, BOOST ZOOM |
+| DISPLAY, 3D | 3D MODE, 3D DEPTH, 3D OUTPUT, 3D EYE ORDER; no page on a title without 3D (2048, Omega) |
+| GRAPHICS, RESOLUTION | RENDER SCALE, TARGET FPS, MINIMUM RESOLUTION, RECONSTRUCTION, UPSCALER SHARPNESS, MSAA |
+| GRAPHICS, DETAIL | MODEL DETAIL, TEXTURE DETAIL, ANISOTROPIC FILTERING, SHADOWS, SHADOW RESOLUTION, CIRCUIT LIGHTING, WATER, REFLECTION RESOLUTION |
+| GRAPHICS, EFFECTS | MOTION BLUR, BLUR RESOLUTION, BLOOM, GLOW OFFSET, WEATHER, TRAIL LENGTH, TRAIL ORDER, WINGTIP CONTRAILS, OWN SHIELD, QUAKE LIFTS SHIPS, ADVERT BOARDS, MOD SHADERS |
+| GRAPHICS, SYSTEM | PERFORMANCE OVERLAY, RENDERER, CPU GOVERNOR, SCENE PRECISION, TEXTURE COMPRESSION, SCENERY SORT |
+| HUD | SCREEN SIZE, HUD STYLE, DYNAMIC HUD, MULTIPLAYER TAGS, REAR MARKERS, FRONT END STYLE |
+| AUDIO | the volumes, SPATIAL AUDIO, MUSIC ORDER, MUSIC SOURCE, and the MUSIC page |
+| CONTROLS | the BUTTONS and TOUCH CONTROLS pages, then the scheme, PILOT ASSIST, the triggers and RUMBLE |
+| GAME | PLAYER NAME, PLAYER TAG, the ghosts, OPPONENT PAINT, PAUSE ON FOCUS LOSS, and the AI PILOTS page |
 
-RENDERER is the most literal case of that criterion there is - it is *what*
-draws - which is why it sits on GRAPHICS despite resembling MONITOR in every
+**Sub pages and not subtitles between the rows**: a subtitle takes a row of its own, and Pulse
+shows seven rows at a time. A page of up to seven rows and BACK is the aim; WINDOW, DETAIL,
+EFFECTS, AUDIO and BUTTONS are longer, and `menu_settings_pages.rs` names them so that no other
+page grows past it unnoticed. A page nothing is left on takes the row that opens it with it.
+
+**Where a row sits says nothing about where it is stored**: the settings keep their keys
+(`[display]`, `[graphics]`), so moving a row between pages leaves every settings file as it is.
+
+DISPLAY is how a finished frame reaches a screen and GRAPHICS how it is drawn. RENDERER is *what*
+draws - which is why it sits under GRAPHICS despite resembling MONITOR in every
 mechanical respect: both are hardware the definition file cannot enumerate, both
 come through `values_from`, both fall back rather than fail on a name the machine
 no longer has. See [`crate::adapter`](../../crates/game/src/adapter.rs) for what
@@ -2038,7 +2056,7 @@ it can offer, and in particular for why "render on the CPU" is a row that appear
 only on a machine with a software driver installed rather than a switch this
 project could provide.
 
-A row can also be **absent on a title that cannot honour it**. BOOST ZOOM (GRAPHICS,
+A row can also be **absent on a title that cannot honour it**. BOOST ZOOM (DISPLAY, CAMERA,
 `graphics.boost_zoom`, `off`/`on`, default `off`, restart required) borrows HD's boost
 zoom-streak ring for the titles that draw none, so
 `menu::Definition::drop_unavailable_boost_zoom` removes it unless
@@ -2048,7 +2066,7 @@ the RACE page's VARIANT row is (a title is fixed for the life of a boot), not gr
 setting is a flat `[graphics]` boolean rather than a per-title render profile entry: it is a
 taste switch, not a render cost, and `--race` reads it before the title is known.
 
-WINGTIP CONTRAILS (GRAPHICS ADVANCED, `graphics.wingtip_contrails`, `off`/`on`, default `off`,
+WINGTIP CONTRAILS (GRAPHICS, EFFECTS, `graphics.wingtip_contrails`, `off`/`on`, default `off`,
 restart required) is the same shape for HD's wingtip contrails
 ([`hd-wingtip-contrails.md`](../rendering/hd-wingtip-contrails.md)):
 `menu::Definition::drop_unavailable_wingtip_contrails` removes the row on a title that carries the
@@ -2056,7 +2074,7 @@ class (`oag_title::Title::wingtip`: HD, 2048, Omega), leaving it on Pulse and Pu
 and the texture off an HD-lineage source (`oag_game::launcher::wingtip_lender`) and lays the ribbon from the
 craft's wing-tip `Ship Collision Fx` locators; with no source, nothing is drawn and the loader report says so.
 
-OWN SHIELD (GRAPHICS ADVANCED, `graphics.own_shield`, `off`/`on`, default `off`, restart required) draws our
+OWN SHIELD (GRAPHICS, EFFECTS, `graphics.own_shield`, `off`/`on`, default `off`, restart required) draws our
 own HD/Fury-style shield shell in place of the disc's ([`own-shield.md`](../rendering/own-shield.md)). It reads
 nothing from another disc, so it has no lender: `menu::Definition::drop_unavailable_own_shield` removes the row
 on a title whose `oag_title::Looks::own_shield` rule is unread (HD, 2048, Omega draw the HD-style shield
@@ -2587,7 +2605,7 @@ falling back to the scan.
 
 ## PAUSE ON FOCUS LOSS
 
-`display.pause_on_focus_loss` (DISPLAY page, `on`/`off`, default `on`, chosen, not measured):
+`display.pause_on_focus_loss` (GAME page, `on`/`off`, default `on`, chosen, not measured):
 whether a race pauses into its pause menu when the window loses focus. Minimising and Android
 `Suspended` pause whatever it says. See `docs/tools/android.md`, "Pausing when the window goes
 away".

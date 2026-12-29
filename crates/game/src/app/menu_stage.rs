@@ -479,7 +479,7 @@ impl MenuStage {
         // parked race any more, which the two tests in
         // `menu/tests/frame.rs` pin directly.
         frozen_race: bool,
-        // The CONTROLS page's key-capture prompt, already resolved to text
+        // The BUTTONS page's key-capture prompt, already resolved to text
         // and off `Session::awaiting_binding` - `Session::draw`'s call site
         // again, for the same reason `bound_keys` and `frozen_race` both
         // are: this stage holds no session state of its own. `Some` draws
@@ -1233,7 +1233,7 @@ impl MenuStage {
         // The key-capture prompt, last of all - even over a page mid-tween or
         // a pilot-editor prompt, neither of which can be open at the same
         // time as a capture in practice (a capture only opens from the
-        // CONTROLS page's own confirm, off the raw `Input` `Session::
+        // BUTTONS page's own confirm, off the raw `Input` `Session::
         // maybe_begin_binding` reads ahead of `Menu::update`), but there is
         // no invariant enforcing that here, so "last" is the same safe
         // default the pilot-editor prompt above picked for itself.

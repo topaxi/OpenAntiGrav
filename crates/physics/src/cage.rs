@@ -88,8 +88,8 @@ impl Section {
         }
     }
 
-    /// `FUN_088327b8`: whether `point` is outside, and the boundary point and inward normal
-    /// it is pushed along.
+    /// `FUN_088327b8`: the boundary point and inward normal `point` is pushed along when it is
+    /// outside, `None` when it is not.
     ///
     /// Four quarter-ellipses in the `(lateral, vertical)` plane: the vertical centre is the
     /// left extreme's height, the lateral centre the top's or bottom's lateral position
@@ -97,10 +97,9 @@ impl Section {
     /// The boundary point is the radial projection in the ellipse's normalised space, at
     /// `point`'s own position along the tube.
     #[must_use]
-    pub fn test(&self, point: Vec3) -> (bool, Vec3, Vec3) {
+    pub fn outside(&self, point: Vec3) -> Option<(Vec3, Vec3)> {
         let l = point.dot(self.lateral);
         let v = point.dot(self.vertical);
-        let u = point.dot(self.along);
         let centre_v = self.left.dot(self.vertical);
         let (centre_l, extreme_v) = if centre_v < v {
             (self.top.dot(self.lateral), self.top.dot(self.vertical))
@@ -120,6 +119,9 @@ impl Section {
         let x = (l - centre_l) / half_l;
         let y = (v - centre_v) / half_v;
         let r2 = x * x + y * y;
+        if r2.is_nan() || r2 <= 1.0 {
+            return None;
+        }
         let inverse = 1.0 / r2.sqrt();
         let (xn, yn) = (inverse * x, inverse * y);
         let normal = unit(
@@ -128,8 +130,8 @@ impl Section {
         );
         let boundary = self.lateral * (centre_l + half_l * xn)
             + self.vertical * (centre_v + half_v * yn)
-            + self.along * u;
-        (r2 > 1.0, boundary, normal)
+            + self.along * point.dot(self.along);
+        Some((boundary, normal))
     }
 }
 
@@ -161,15 +163,9 @@ impl Located {
     /// segment end share this rule.
     #[must_use]
     pub fn outside(&self, point: Vec3) -> Option<(Vec3, Vec3)> {
-        let (outside, mut boundary, mut normal) = self.section.test(point);
-        if !outside {
-            return None;
-        }
+        let (mut boundary, mut normal) = self.section.outside(point)?;
         if let Some(sibling) = &self.sibling {
-            let (outside_sibling, other, other_normal) = sibling.test(point);
-            if !outside_sibling {
-                return None;
-            }
+            let (other, other_normal) = sibling.outside(point)?;
             if (other - point).length_squared() < (boundary - point).length_squared() {
                 boundary = other;
                 normal = other_normal;

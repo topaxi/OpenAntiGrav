@@ -452,6 +452,25 @@ pub fn lay_menu(
     lay_screen(screen, 1.0, pictures, fit, into, runs)
 }
 
+/// Puts a fill's `triangle` that is thinner than a pixel on the whole pixel its middle lies
+/// in: a rule one unit high is less than a row of this screen, and between two rows' centres
+/// it draws nothing.
+fn thicken(triangle: &mut [Vertex]) {
+    for axis in 0..2 {
+        let ends = triangle.iter().map(|vertex| vertex.at[axis]);
+        let low = ends.clone().fold(f32::MAX, f32::min);
+        let high = ends.clone().fold(f32::MIN, f32::max);
+        let upright = ends.clone().all(|at| at == low || at == high);
+        if !upright || high <= low || high - low >= 1.0 {
+            continue;
+        }
+        let pixel = f32::midpoint(low, high).floor();
+        for vertex in &mut *triangle {
+            vertex.at[axis] = pixel + f32::from(u8::from(vertex.at[axis] == high));
+        }
+    }
+}
+
 /// [`lay_menu`] of a `screen` laid out before, `alpha` over all its colours.
 pub fn lay_screen(
     screen: &Screen,
@@ -527,6 +546,12 @@ pub fn lay_screen(
                         uv: [(uv[0] + right) / wide, 1.0 - (uv[1] - top - down) / high],
                         color: bytes_of([r, g, b, a * alpha]),
                     };
+                }
+                for (into, from) in into.chunks_exact_mut(3).zip(from.chunks_exact(3)) {
+                    // A fill reads one texel at every corner.
+                    if from.iter().all(|vertex| vertex.uv == from[0].uv) {
+                        thicken(into);
+                    }
                 }
             }
         }
@@ -641,7 +666,7 @@ impl Kept {
 
 #[cfg(test)]
 mod tests {
-    use super::{Atlas, distinct};
+    use super::{Atlas, Draw, Fit, Pictures, Screen, Vertex, distinct, lay_menu};
 
     #[test]
     fn a_face_that_is_a_clone_of_another_is_kept_once() {
@@ -650,5 +675,64 @@ mod tests {
         let (kept, at) = distinct([&face, &copy, &other, &face]);
         assert_eq!(kept.len(), 2);
         assert_eq!(at, [0, 0, 1, 0]);
+    }
+
+    /// Where a white fill of `rect` on the PSP's grid lands on the 3DS's screen:
+    /// left, top, right and bottom.
+    fn laid(rect: [f32; 4]) -> [f32; 4] {
+        let atlas = Atlas::build();
+        let faces = oag_ui::quads::Faces {
+            atlas: &atlas,
+            face_atlas: None,
+            face_role: None,
+            buttons_atlas: None,
+            buttons_role: "",
+            substitution: &oag_ui::prompt::Substitution::default(),
+            hud: oag_ui::quads::HudStretch::default(),
+        };
+        let pictures = Pictures {
+            sheet: (64, 64),
+            cuts: &[],
+            widths: &[],
+            faces: [(atlas.width, atlas.height); 3],
+        };
+        let list = [Draw::GradientFill {
+            rect,
+            left: [1.0; 4],
+            right: [1.0; 4],
+        }];
+        let mut into = [Vertex::default(); 6];
+        let fit = Fit::of((480.0, 272.0), (400.0, 240.0));
+        let used = lay_menu(
+            &mut Screen::default(),
+            &list,
+            &faces,
+            &pictures,
+            fit,
+            &mut into,
+            &mut Vec::new(),
+        );
+        assert_eq!(used, 6);
+        let end = |axis: usize, pick: fn(f32, f32) -> f32| {
+            into.iter().map(|v| v.at[axis]).reduce(pick).expect("six")
+        };
+        [
+            end(0, f32::min),
+            end(1, f32::min),
+            end(0, f32::max),
+            end(1, f32::max),
+        ]
+    }
+
+    #[test]
+    fn a_line_one_unit_high_takes_a_whole_row_of_pixels_wherever_it_stands() {
+        for y in 0..272 {
+            let [left, top, right, bottom] = laid([50.0, y as f32, 190.0, 1.0]);
+            assert!(right - left > 158.0, "its length is its own");
+            assert_eq!(bottom - top, 1.0, "at {y}");
+            assert_eq!(top.fract(), 0.0, "at {y}");
+        }
+        let [_, top, _, bottom] = laid([50.0, 33.0, 190.0, 4.0]);
+        assert!((bottom - top - 4.0 * 400.0 / 480.0).abs() < 0.001);
     }
 }

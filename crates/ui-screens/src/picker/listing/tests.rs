@@ -43,7 +43,11 @@ fn skin() -> Skin {
 
 /// Sixteen teams, the count the original lists with every pack installed.
 fn picker(selected: usize) -> Picker {
-    let entries = (0..16)
+    listed(16, selected)
+}
+
+fn listed(teams: usize, selected: usize) -> Picker {
+    let entries = (0..teams)
         .map(|at| Entry {
             id: format!("T{at}"),
             label: format!("TEAM {at}"),
@@ -121,6 +125,41 @@ fn the_strip_shows_nine_rows_and_the_focused_one_stays_among_them() {
         press(&mut picker, Button::Up);
     }
     assert_eq!((picker.index(), picker.list_window()), (0, Some(0..9)));
+}
+
+/// Ten is every team Pure ships: none may leave the strip, which ends over the description.
+#[test]
+fn a_click_reaches_the_tenth_team_and_no_row_leaves_the_strip() {
+    let mut picker = listed(10, 9);
+    let rows = targets(&picker, &layout(), &skin(), &|_| None);
+    let row = |picker: &[_], index| {
+        picker.iter().find_map(
+            |target: &crate::picker::pointer::Target| match target.what {
+                What::Entry(at) if at == index => Some(target.rect),
+                _ => None,
+            },
+        )
+    };
+    assert_eq!(picker.list_window(), Some(1..10));
+    for index in 1..10 {
+        let [_, y, _, height] = row(&rows, index).expect("a row");
+        assert!(
+            y >= 45.0 && y + height <= 207.5,
+            "row {index}: {y} {height}"
+        );
+    }
+    let [x, y, width, height] = row(&rows, 9).expect("the last row");
+    let at = (x + width / 2.0, y + height / 2.0);
+    let events = picker.pointer(
+        &Pointer {
+            at: Some(at),
+            clicked: true,
+            ..Pointer::default()
+        },
+        &rows,
+    );
+    assert!(!events.is_empty(), "the click did nothing");
+    assert_eq!(picker.index(), 9);
 }
 
 #[test]
@@ -208,4 +247,25 @@ fn a_finger_on_a_row_drags_the_list_and_one_elsewhere_does_not() {
     };
     assert_eq!(drag((30.0, 190.0)), (3, Some(3..12)));
     assert_eq!(drag((400.0, 190.0)), (0, Some(0..9)), "off the list column");
+}
+
+#[test]
+fn a_listed_team_is_named_once() {
+    let picker = picker(3);
+    let layers = draw_list(
+        &picker,
+        &layout(),
+        &skin(),
+        &Frame::default(),
+        None,
+        false,
+        &|_| None,
+        &|_| 0.0,
+    );
+    let named = layers
+        .flatten()
+        .iter()
+        .filter(|draw| matches!(draw, Draw::Text { text, .. } | Draw::FacedText { text, .. } if text == "TEAM 3"))
+        .count();
+    assert_eq!(named, 1, "in its row, and nowhere else on the page");
 }

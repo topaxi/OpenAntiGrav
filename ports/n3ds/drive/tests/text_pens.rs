@@ -94,8 +94,7 @@ fn the_3ds_keeps_every_stem_of_pures_snapped_text() {
 #[test]
 fn the_ports_pass_the_shells_rules_to_every_page_but_the_results() {
     let psp = include_str!("../../../psp/race/src/front.rs");
-    assert!(psp.contains("self.paint_scaled(list, scale, self.rules);"));
-    assert!(psp.contains("self.paint_scaled(&list, 1.0, self.rules);"));
+    assert!(psp.contains("self.paint_with(list, self.rules);"));
     assert_eq!(psp.matches("self.paint_results(&list);").count(), 2);
     let n3ds = include_str!("../../app/src/race.rs");
     assert_eq!(n3ds.matches("shell.rules").count(), 2);

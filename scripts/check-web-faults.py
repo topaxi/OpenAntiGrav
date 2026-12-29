@@ -57,13 +57,16 @@ def live_settings() -> list[str]:
     """Changes six settings that rebuild GPU passes from the menus while the page runs.
 
     The keys follow `assets/ui/menu.toml`'s row order (a disabled row still takes the
-    cursor): OPTIONS > GRAPHICS sets RENDER SCALE, RECONSTRUCTION and MSAA, then
-    ADVANCED sets MOTION BLUR, SHADOWS and SCREEN FILTER. A row moved there moves a
-    press here; `--expect-saved` then fails naming the setting that did not change.
+    cursor; a page left by its BACK row keeps the parent's cursor): OPTIONS > GRAPHICS >
+    RESOLUTION sets RENDER SCALE, RECONSTRUCTION and MSAA, DETAIL sets SHADOWS, EFFECTS
+    MOTION BLUR, and OPTIONS > DISPLAY > PICTURE the SCREEN FILTER. A row moved there moves
+    a press here; `--expect-saved` then fails naming the setting that did not change.
     """
     walk = ("Down Down Down Down Enter Down Enter"
-            " Down Right Down Down Down Right Down Down Right Down Down Down Enter"
-            " Right Down Down Right Down Down Down Down Down Down Right")
+            " Enter Right Down Down Down Right Down Down Right Down Enter"
+            " Down Enter Down Down Down Right Up Up Up Up Enter"
+            " Down Enter Right Up Enter"
+            " Down Down Enter Up Enter Down Enter Down Down Right")
     args = ["--init-script", MENU_READY, "--press", "Enter@6", "--press", "Enter@9"]
     for step, key in enumerate(walk.split()):
         key = key if key == "Enter" else f"Arrow{key}"
@@ -147,7 +150,7 @@ def cases(pulse: Path, scratch: Path, boot: float) -> list[Case]:
         # screen filter once froze Firefox there (docs/tools/web.md, "The page's thread may not wait").
         Case("saved-screen-filter", "clean", ["--init-script", SCREEN_FILTER]),
         # The same and five more passes rebuilt from the menus while the page draws.
-        Case("live-settings", "clean", live_settings(), at=48),
+        Case("live-settings", "clean", live_settings(), at=68),
     ]
     for name, kind, extra in (
         ("disc-garbage", "disc-unsupported", ["--image", str(scratch / "garbage.iso")]),

@@ -12,7 +12,7 @@
 //! **What START writes** is what `--window-seats` writes: [`Session::window_layout`] (one
 //! `WindowSeats` per window), `windows_wanted` for the event loop to open the windows on its
 //! next pass (`Session::screens_to_open`), the monitor of each further window, and the cut of
-//! window 1. Window 1's own mode and monitor are the DISPLAY page's rows
+//! window 1. Window 1's own mode and monitor are the WINDOW page's rows
 //! (`display.window_mode`, `display.monitor`), which the screen's rows set through the same
 //! `apply_setting`, so the two pages never disagree. The layout is remembered in
 //! `[race] window_seats` and `window_monitors` the way the RACE page's choices are, with no
@@ -195,14 +195,14 @@ impl Session {
 
     /// Writes the screen's choice: the layout the race box deals the people by, the windows
     /// the event loop opens or closes, each further window's monitor, window 1's cut, mode
-    /// and monitor (the DISPLAY page's rows, only when they changed: setting them moves and
+    /// and monitor (the WINDOW page's rows, only when they changed: setting them moves and
     /// resizes the window), and the profile's memory of it all.
     fn apply_window_layout(&mut self, screen: &oag_ui_screens::window_layout::Picker) {
         use oag_display::display::{Monitor, WindowMode};
         let monitors = self.monitor_names();
         // What the screen opened on, before this writes anything: `--windows-fullscreen` opens it
         // on FULLSCREEN without the profile saying so, and only a change the player made is
-        // written to the DISPLAY page's row.
+        // written to the WINDOW page's row.
         let opened_fullscreen = self.starting_fullscreen();
         let name_of = |monitor: usize| monitors.get(monitor).cloned().unwrap_or_default();
         // Under gamescope every window of a client is mapped full-output at 0,0 and one shows, so
@@ -268,7 +268,7 @@ impl Session {
         }
     }
 
-    /// Moves a DISPLAY page row to `value`, for a setting the layout screen wrote, so the page
+    /// Moves a WINDOW page row to `value`, for a setting the layout screen wrote, so the page
     /// does not show what it held before.
     fn seed_display_row(&mut self, setting: &str, value: String) {
         if let Some(stage) = self.stack.menus_mut() {

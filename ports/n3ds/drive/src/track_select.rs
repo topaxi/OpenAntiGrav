@@ -96,6 +96,38 @@ pub struct Cards {
     pub outline: Option<Outline>,
 }
 
+/// `stills` as cards in rows below a sheet `height` rows high, one texture each.
+pub(crate) fn cards_below(
+    stills: Vec<show::Still>,
+    height: u32,
+    lines: &mut Vec<String>,
+) -> Vec<(String, Card)> {
+    let mut cards = Vec::new();
+    let mut top = height.next_multiple_of(ROW_ALIGN);
+    for (src, blob) in stills {
+        let texture = match oag_texture::texture::Texture::parse(&blob) {
+            Ok(texture) => texture,
+            Err(error) => {
+                lines.push(format!("{src}: {error} - that card draws nothing"));
+                continue;
+            }
+        };
+        let placed = Placed {
+            x: 0,
+            y: top,
+            width: u32::from(texture.width),
+            height: u32::from(texture.height),
+            quad_extent: None,
+            quad_centre: None,
+            blend: None,
+            scale: [1.0, 1.0],
+        };
+        top = (top + placed.height).next_multiple_of(ROW_ALIGN);
+        cards.push((src, Card { texture, placed }));
+    }
+    cards
+}
+
 pub struct TrackSelect {
     picker: Picker,
     layout: Layout,
@@ -320,28 +352,7 @@ impl TrackSelect {
             &mut lines,
         ) {
             Ok((slideshow, stills)) => {
-                let mut top = self.sprites.height.next_multiple_of(ROW_ALIGN);
-                for (src, blob) in stills {
-                    let texture = match oag_texture::texture::Texture::parse(&blob) {
-                        Ok(texture) => texture,
-                        Err(error) => {
-                            lines.push(format!("{src}: {error} - that card draws nothing"));
-                            continue;
-                        }
-                    };
-                    let placed = Placed {
-                        x: 0,
-                        y: top,
-                        width: u32::from(texture.width),
-                        height: u32::from(texture.height),
-                        quad_extent: None,
-                        quad_centre: None,
-                        blend: None,
-                        scale: [1.0, 1.0],
-                    };
-                    top = (top + placed.height).next_multiple_of(ROW_ALIGN);
-                    self.cards.cards.push((src, Card { texture, placed }));
-                }
+                self.cards.cards = cards_below(stills, self.sprites.height, &mut lines);
                 Some(slideshow)
             }
             Err(error) => {

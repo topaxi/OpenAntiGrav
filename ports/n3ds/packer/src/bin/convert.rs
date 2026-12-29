@@ -26,6 +26,8 @@ use oag_source::extract::{self, MANIFEST, Manifest};
 
 #[path = "../music.rs"]
 mod music;
+#[path = "../pure_menu.rs"]
+mod pure_menu;
 
 const GANTRY: &str = "/Data/Environments/321_Go/321Go_StartFinish.vex";
 
@@ -402,6 +404,7 @@ fn main() -> Result<()> {
             &mut Vec::new(),
         )
         .map_err(|e| anyhow!("the disc's front end in {language}: {e}"))?;
+        let hulls = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
         // Pulse's RACE CAMPAIGN screens read on the console what they read here.
         if title.name == oag_pulse::TITLE.name {
             n3ds_drive::campaign::Campaign::open(
@@ -412,8 +415,14 @@ fn main() -> Result<()> {
                 Default::default(),
             )
             .map_err(|e| anyhow!("the disc's campaign in {language}: {e}"))?;
-            // And the Team Selection a cell of it opens, with each team's screen and hull.
-            let hulls = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
+        }
+        // Pure's SINGLE PLAYER chain, every screen's art.
+        if title.campaign.list_entry.is_some() {
+            pure_menu::record(image, title, &worded)
+                .with_context(|| format!("the disc's campaign in {language}"))?;
+        }
+        if title.name == oag_pulse::TITLE.name || title.campaign.list_entry.is_some() {
+            // And the Team Selection a cell or an event opens, with each team's screen and hull.
             // What `Team Selection` may show: each team's ordinary hull, the row's other
             // hulls and its paints.
             let mut archives = oag_assets::Archives::open(image, title)?;
@@ -431,7 +440,7 @@ fn main() -> Result<()> {
                 .collect();
             for mode in hulls.into_iter().filter(|mode| lists.modes.contains(mode)) {
                 {
-                    let (page, _) = n3ds_drive::team_select::TeamSelect::open(
+                    let (mut page, _) = n3ds_drive::team_select::TeamSelect::open(
                         &n3ds_drive::team_select::Opening {
                             livery: "",
                             hulls_of: &|_| Vec::new(),
@@ -447,6 +456,10 @@ fn main() -> Result<()> {
                         },
                     )
                     .map_err(|e| anyhow!("the disc's Team Selection in {language}: {e}"))?;
+                    // A team's still and stat bars, where its screen authors them.
+                    for line in page.load_every(&mut archives, &worded.strings) {
+                        println!("{line}");
+                    }
                     for team in &lists.teams {
                         let paints = skins
                             .iter()
@@ -472,6 +485,9 @@ fn main() -> Result<()> {
                     }
                 }
             }
+        }
+        if title.name == oag_pulse::TITLE.name {
+            let mut archives = oag_assets::Archives::open(image, title)?;
             // And `Track Creation`, with every circuit's stills, outline and length.
             let (locks, _) = n3ds_drive::locks::Locks::read(image, title);
             oag_raceplay::campaign::unlock::set_unlock_all(true);
@@ -652,11 +668,7 @@ fn main() -> Result<()> {
         for mode in hulled.into_iter().filter(|mode| lists.modes.contains(mode)) {
             let zone = mode == oag_race::Mode::Zone;
             // Zone's craft is the mode's, on whatever circuit.
-            let circuits = circuit_hulls
-                .iter()
-                .copied()
-                .filter(|_| !zone)
-                .map(Some);
+            let circuits = circuit_hulls.iter().copied().filter(|_| !zone).map(Some);
             // And the VARIANT row's other hulls, where the team ships them.
             let ordinary = title.race.ships_for(&team).hull;
             let variants = title

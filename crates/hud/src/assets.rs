@@ -98,6 +98,9 @@ pub struct Assets {
     /// read only for a race of two or more people. `None` for everything else, and for a
     /// layout that is absent or refused, which is reported at load.
     pub tag_label: Option<Label>,
+    /// The screen edge each widget of [`Self::layout`] hangs from, for a screen taller than
+    /// [`Self::space`].
+    pub anchors: crate::anchor::Anchors,
 }
 
 /// A title's own split-screen HUD for two players: one layout per player.
@@ -113,6 +116,8 @@ pub struct SplitAssets {
     /// one view's height for a top-and-bottom split, right by its width for a left-and-right
     /// one.
     pub step: (f32, f32),
+    /// Each player's layout's edges, within its own region.
+    pub anchors: [crate::anchor::Anchors; 2],
 }
 
 impl SplitAssets {

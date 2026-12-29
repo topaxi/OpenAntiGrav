@@ -12,6 +12,29 @@ use oag_ui_screens::endrace::{Loyalty, Rewards};
 
 use crate::field::{Choice, Field};
 
+/// A campaign cell, the rung it is raced at and its campaign's name in the records.
+pub(crate) type RacedCell = (
+    oag_tables::race_campaign::Cell,
+    oag_tables::race_campaign::Difficulty,
+    String,
+);
+
+/// What a campaign cell's medal is judged from, `tournament_rank` the person's place in a
+/// finished series. `None` outside a campaign.
+pub(crate) fn cell_run<'a>(
+    cell: &'a Option<RacedCell>,
+    title: &'static oag_title::Title,
+    tournament_rank: Option<u8>,
+) -> Option<CellRun<'a>> {
+    cell.as_ref().map(|(cell, difficulty, campaign)| CellRun {
+        cell,
+        difficulty: *difficulty,
+        title: campaign,
+        counting: title.campaign.counting_modes,
+        tournament_rank,
+    })
+}
+
 /// One race's part in the records file.
 pub(crate) struct Filing {
     key: Key,
@@ -20,11 +43,7 @@ pub(crate) struct Filing {
     title: &'static oag_title::Title,
     team: String,
     /// The campaign cell raced, and the records' name for its campaign.
-    cell: Option<(
-        oag_tables::race_campaign::Cell,
-        oag_tables::race_campaign::Difficulty,
-        String,
-    )>,
+    pub(crate) cell: Option<RacedCell>,
     /// What `EndRace Rewards` says of a finished cell, from when it was filed.
     pub(crate) rewards: Option<Rewards>,
     counted: Counted,
@@ -179,17 +198,7 @@ impl Records {
         let tournament_rank = field
             .standings()
             .and_then(|standings| standings.final_rank(field.race.core.player_slot()));
-        let run = field
-            .filing
-            .cell
-            .as_ref()
-            .map(|(cell, difficulty, title)| CellRun {
-                cell,
-                difficulty: *difficulty,
-                title,
-                counting: field.filing.title.campaign.counting_modes,
-                tournament_rank,
-            });
+        let run = cell_run(&field.filing.cell, field.filing.title, tournament_rank);
         field.race.core.file_record(
             &mut self.store,
             key,

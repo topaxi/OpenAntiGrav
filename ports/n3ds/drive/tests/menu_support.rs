@@ -37,11 +37,10 @@ fn the_3ds_shows_these_rows() {
             "race: START",
             "race: BACK",
             "options: DISPLAY",
-            "options: GRAPHICS",
+            "options: HUD",
             "options: AUDIO",
             "options: CONTROLS",
-            "options: PLAYER NAME",
-            "options: PLAYER TAG",
+            "options: GAME",
             "options: LANGUAGE",
             "options: BACK",
             "records: MODE",
@@ -49,28 +48,32 @@ fn the_3ds_shows_these_rows() {
             "records: BACK",
             "extras: LICENCES",
             "extras: BACK",
-            "display: SCREEN SIZE",
-            "display: REAR MARKERS",
+            "display: CAMERA",
             "display: BACK",
-            "graphics: CAMERA VIEW",
-            "graphics: CHASE CAMERA",
-            "graphics: ADVANCED",
-            "graphics: BACK",
+            "hud: REAR MARKERS",
+            "hud: BACK",
             "audio: MUSIC VOLUME",
             "audio: SFX VOLUME",
             "audio: ANNOUNCER VOLUME",
             "audio: MUSIC ORDER",
             "audio: BACK",
+            "controls: BUTTONS",
             "controls: SIDESHIFT",
-            "controls: TRIGGERS",
             "controls: PILOT ASSIST",
-            "controls: MENU BACK",
+            "controls: TRIGGERS",
             "controls: BACK",
+            "game: PLAYER NAME",
+            "game: PLAYER TAG",
+            "game: BACK",
             "licences: COMPONENT",
             "licences: BACK",
-            "graphics_advanced: FIELD OF VIEW",
-            "graphics_advanced: BOOST FOV KICK",
-            "graphics_advanced: BACK",
+            "camera: CAMERA VIEW",
+            "camera: CHASE CAMERA",
+            "camera: FIELD OF VIEW",
+            "camera: BOOST FOV KICK",
+            "camera: BACK",
+            "buttons: MENU BACK",
+            "buttons: BACK",
         ]
     );
 }
@@ -94,9 +97,9 @@ fn the_3ds_takes_every_row_it_shows() {
     every_setting_row_does_something(&tree, &["licences.row"]);
 }
 
-/// `RACE CAMPAIGN` reads a grid-shaped campaign, so a title without one does not list the row.
+/// A list campaign (Pure's `SINGLE PLAYER`) opens off the same row a grid does.
 #[test]
-fn a_title_without_a_campaign_grid_lists_no_campaign_row() {
+fn a_list_campaign_is_listed_on_the_main_page() {
     for support in [
         n3ds_drive::menu::SUPPORT,
         include_str!("../../../psp/race/menu-support.txt"),
@@ -105,9 +108,7 @@ fn a_title_without_a_campaign_grid_lists_no_campaign_row() {
             .expect("the tree");
         let main = rows(&tree);
         assert!(
-            !main
-                .iter()
-                .any(|row| row.contains("CAMPAIGN") || row.contains("SINGLE PLAYER")),
+            main.iter().any(|row| row.ends_with("SINGLE PLAYER")),
             "{main:?}"
         );
     }

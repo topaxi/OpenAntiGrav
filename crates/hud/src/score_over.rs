@@ -21,6 +21,7 @@ fn applies(layout: &Layout, readout: &Readout) -> bool {
 
 /// The craft `PosTag<n>` names this frame.
 fn row<'a>(layout: &Layout, readout: &'a Readout, name: &str) -> Option<&'a KillTag> {
+    (!readout.kill_tags.is_empty()).then_some(())?;
     let row: usize = name.strip_prefix("PosTag")?.parse().ok()?;
     readout
         .kill_tags

@@ -170,7 +170,7 @@ pub(crate) fn menu(report: &mut Report) {
             // Before the menu is built again: its small pieces would settle in the race's empty
             // chunks and keep them from the next race (`ports/psp/README.md`, "Memory").
             crate::oag_trim_heap();
-            front.home();
+            front.home(&choice.class);
         }
         for step in flow.take_log() {
             report.say(format!("flow {step:?}"));

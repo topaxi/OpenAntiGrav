@@ -63,7 +63,7 @@ target/release/convert <pure-psp image> <folder> "Vineta K,Modesto Heights" Feis
 ```
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
-on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds DISPLAY (SCREEN SIZE, and on
+on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds DISPLAY (REAR MARKERS, and on
 Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA, and on ADVANCED FIELD OF VIEW and BOOST
 FOV KICK),
 AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, on a New
@@ -96,8 +96,18 @@ row holds Classic alone.
 One converted before the wrecks (about 0.35 MB) keeps a destroyed craft's hull.
 Test builds file the autopilot's races to `testrecords.toml` with a `testrecords`
 file in the RomFS.
-Open: Pure's chain of cells, trophies, the desktop's in-race medal
-message.
+Open: trophies, the desktop's in-race medal message.
+
+On a Pure disc the menu's SINGLE PLAYER opens the disc's list chain (`n3ds_drive::pure_campaign`:
+mode, class, league or tournament, circuit, team), filled off `records.toml` as the desktop's
+(`docs/formats/pure-campaign.md`). Only what the records open is listed. An event is raced at the
+medal rung `pure_campaign::RUNG`, files its medal, and its race ends on the menu. A tournament runs
+leg by leg with `Next Race`. `convert` walks every screen of the chain for its art, so a Pure
+folder converted before the chain has to be converted again (about 2.6 MB more). After a race
+that opened something, the desktop's `Show Unlocks` pages stand over the menu, one per entry
+(`n3ds_drive::pure_reveal`, `docs/formats/pure-campaign.md`, "What this build shows"), and are
+left with A or START. They are not kept: after a restart they do not come back. An event on a
+circuit the folder was not converted with is refused with a line in the log.
 
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
 circuit the records have not opened is listed with the line on what opens it and is not started,
@@ -142,7 +152,7 @@ The pause page's tree is built as the race loads and copied at each pause
 (`n3ds_drive::shell::PauseTrees`), on both consoles. The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a new language loads
 the menu again beside the race; the row can return when that load is small and fast). As on the
 desktop, the volumes and MUSIC ORDER act on the race as it resumes, and SIDESHIFT, PILOT ASSIST
-and CAMERA VIEW from the next race or RESTART RACE. SCREEN SIZE, CHASE CAMERA and FIELD OF VIEW act on the race as it
+and CAMERA VIEW from the next race or RESTART RACE. CHASE CAMERA and FIELD OF VIEW act on the race as it
 resumes; BOOST FOV KICK and HUD STYLE from the next race. Not drawn: the disc's song picker (no in-race
 music buttons yet) and PHOTO MODE (no photo mode).
 

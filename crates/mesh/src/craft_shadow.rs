@@ -23,6 +23,17 @@ use crate::mesh::GpuVertex;
 /// on a banked corner and inside a loop.
 pub const LIFT: f32 = 0.15;
 
+/// Room for one hull's silhouette as cast, in triangles, before [`HullShape::lay_on`].
+///
+/// The most measured on a drawn craft hull is 74, on Pure; Pulse's reach 42 on PSP and 62 on
+/// PS2, in up to 7 rings (`docs/rendering/shadows.md`, "Room for a full field's hulls").
+/// The margin above that is **chosen, not measured**.
+pub const MAX_CAST_TRIANGLES: usize = 96;
+
+/// Room for one hull's vertices as [`HullShape::append_to`] writes them once laid on the road,
+/// where each cast triangle is four.
+pub const MAX_LAID_VERTICES: usize = MAX_CAST_TRIANGLES * 4 * 3;
+
 /// How many units nearer the eye than it stands a hull's polygon is depth-tested
 /// (`shadow.wesl` reads it from the vertex's `lit`).
 ///

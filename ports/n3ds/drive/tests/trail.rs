@@ -81,3 +81,23 @@ fn the_shared_corners_make_the_engines_own_triangles() {
     println!("the farthest nozzle is {farthest} away");
     assert!(compared > 50_000, "only {compared} corners compared");
 }
+
+/// Red if the strip leaves out a triangle of the list, adds one, or draws them in another order.
+#[test]
+fn the_strip_is_the_layers_triangles_in_their_order() {
+    let sorted = |t: &[u16]| {
+        let mut t = [t[0], t[1], t[2]];
+        t.sort_unstable();
+        t
+    };
+    let strip: Vec<_> = trail::STRIP
+        .windows(3)
+        .map(sorted)
+        .filter(|[a, b, c]| a != b && b != c)
+        .collect();
+    let list: Vec<_> = trail::TRIANGLES[..trail::LAYER_INDICES]
+        .chunks(3)
+        .map(sorted)
+        .collect();
+    assert_eq!(strip, list);
+}

@@ -60,10 +60,17 @@ pub fn slot_of(name: &str) -> Option<usize> {
     WIDGETS.iter().position(|widget| *widget == name)
 }
 
+/// What stands in the slot `name` is. `None` for any other widget, and while no slot holds a
+/// line, which is most of a race: asked first, so a widget's name is not compared with four.
+fn line_of<'a>(readout: &'a super::Readout, name: &str) -> Option<&'a Option<MessageLine>> {
+    readout.messages.iter().any(Option::is_some).then_some(())?;
+    readout.messages.get(slot_of(name)?)
+}
+
 /// A slot's colour, alpha included, or `None` for any other widget.
 #[must_use]
 pub(super) fn colour(readout: &super::Readout, name: &str) -> Option<[f32; 4]> {
-    readout.messages[slot_of(name)?]
+    line_of(readout, name)?
         .as_ref()
         .filter(|line| !line.authored)
         .map(|line| line.color)
@@ -73,8 +80,8 @@ pub(super) fn colour(readout: &super::Readout, name: &str) -> Option<[f32; 4]> {
 /// (`FUN_088cd3a4`); every other widget keeps `border` as it was.
 #[must_use]
 pub(super) fn fade_border(readout: &super::Readout, name: &str, border: [f32; 4]) -> [f32; 4] {
-    let line = slot_of(name)
-        .and_then(|slot| readout.messages[slot].as_ref())
+    let line = line_of(readout, name)
+        .and_then(Option::as_ref)
         .filter(|line| !line.authored && line.fades_border);
     match line {
         Some(line) => [border[0], border[1], border[2], border[3] * line.color[3]],

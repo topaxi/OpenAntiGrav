@@ -544,7 +544,7 @@ That is a choice. In a race Back is the pause *menu* (the race is parked, and
 backing out of the menus resumes it); the Start button's own pause freezes the race
 with no menu, as before. The manifest sets `android:enableOnBackInvokedCallback="false"`
 so a newer target SDK's predictive-back cannot swallow the key. A key capture on the
-CONTROLS page treats Back as cancel, like Escape.
+BUTTONS page treats Back as cancel, like Escape.
 
 Verified on Waydroid (`adb shell input keyevent 4`): from the RACE page Back went to
 the root (log line `system back`, at `debug`), at the root and at the Language Selection the
@@ -794,7 +794,7 @@ title was observed on a phone, so there is nothing to match and no confidence sc
   which is what Windows sends; X11 reports neither as an event, so it is covered only where
   the platform sends one). Focus loss (`Focused(false)`: alt-tab, the Steam overlay on the
   Deck, a shade pulled down on Android) pauses the race **only if `[display]
-  pause_on_focus_loss` is on**, a row on the DISPLAY page. Default **on**: an unseen race is
+  pause_on_focus_loss` is on**, a row on the GAME page. Default **on**: an unseen race is
   a crash and a lost lap, a paused one costs a press; a second-monitor player turns it off.
   Focus loss leaves the audio running.
 - A run with no menus (`--race` windowed) freezes the tick the way Start does instead.

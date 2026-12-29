@@ -4,6 +4,11 @@
 //!
 //! [`ForCell`] is the page between a confirmed campaign cell and its race.
 //!
+//! A team whose screen authors no turning ship (Wipeout Pure's) authors a still of it with its
+//! stat bars. Those are read once the cursor rests, each still a texture of its own in rows
+//! below the sheet's last ([`TeamSelect::cards`]), and the team's description is typed along
+//! the footer.
+//!
 //! The livery row is the shared one less what the port's data does not hold: `Classic`, the
 //! paints and hulls the team has open, and a mode's own fixed craft or paint as its label.
 
@@ -20,12 +25,18 @@ use oag_tables::race_campaign::{Cell, Difficulty};
 use oag_title::Title;
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
-use oag_ui_screens::campaign::footer::{NavigationLegend, Prompts};
+use oag_ui_screens::campaign::footer::{
+    NavigationLegend, Prompts, TickerLayout, description_draws,
+};
+use oag_ui_screens::picker::slideshow::{
+    CARD_FADE_SECONDS, STEP_FADE_SECONDS, Slideshow, fade_draw,
+};
 use oag_ui_screens::picker::{Event, Kind, Layout, Picker, draw_list};
 use oag_ui_screens::shell::selection::{read_selection, selection_layout};
 
 use crate::campaign::Look;
 use crate::field::painted_file;
+use crate::track_select::{Card, cards_below};
 
 /// Seconds the cursor rests on a paint before a port reads it.
 const REST_SECONDS: f32 = 0.2;
@@ -83,9 +94,16 @@ pub struct TeamSelect {
     layout: Layout,
     sprites: oag_hud::sprite::Sheet,
     nav_legend: Option<NavigationLegend>,
+    ticker: Option<TickerLayout>,
     craft: CraftSource,
     /// Seconds since the cursor last moved.
     rested: f32,
+    /// Whether this title's screens show a still and type a description; `None` until the
+    /// first team's screen is read.
+    pictured: Option<bool>,
+    /// The team [`Self::load`] last read, with its screen's chain.
+    shown: Option<(usize, Option<Slideshow>)>,
+    cards: Vec<(String, Card)>,
 }
 
 /// What the turning ship of the selected team is read from.
@@ -203,6 +221,8 @@ impl TeamSelect {
         }
         let mut picker = page.picker(rows, selected, livery, &|_| Vec::new());
         picker.set_help_available(screen.layout.help.is_some());
+        // Pure lists nine teams and scrolls the rest (`docs/ui/selection-screens.md`).
+        picker.fit(&screen.layout);
         // Neither console has a music playlist to open.
         picker.hide_playlist_prompt();
         Ok((
@@ -211,6 +231,10 @@ impl TeamSelect {
                 layout: screen.layout,
                 sprites: screen.sprites,
                 nav_legend: screen.nav_legend,
+                ticker: screen.ticker,
+                pictured: None,
+                shown: None,
+                cards: Vec::new(),
                 craft: CraftSource {
                     title,
                     mode,
@@ -253,6 +277,118 @@ impl TeamSelect {
             }
         }
         Outcome::Stay
+    }
+
+    /// Whether the cursor has rested on a team whose still is not read.
+    #[must_use]
+    pub fn wants_load(&self) -> bool {
+        self.pictured != Some(false)
+            && self.rested >= REST_SECONDS
+            && self
+                .shown
+                .as_ref()
+                .is_none_or(|(index, _)| *index != self.picker.index())
+    }
+
+    /// Whether the stills shown are another team's than the one under the cursor.
+    #[must_use]
+    pub fn outdated(&self) -> bool {
+        self.shown
+            .as_ref()
+            .is_some_and(|(index, _)| *index != self.picker.index())
+    }
+
+    /// Lets go of the stills shown. A port whose graphics chip reads them frees its copies
+    /// first and then calls this.
+    pub fn drop_cards(&mut self) {
+        self.shown = None;
+        self.cards.clear();
+    }
+
+    /// Counts the team under the cursor as shown with nothing, for a port whose disc did not
+    /// open: it asks again when the cursor moves, not on every picture.
+    pub fn give_up(&mut self) {
+        self.drop_cards();
+        self.shown = Some((self.picker.index(), None));
+    }
+
+    /// Reads the selected team's screen and its stills, and returns the loader's lines. A
+    /// screen with a turning ship reads nothing further and is not asked again.
+    pub fn load(
+        &mut self,
+        archives: &mut oag_assets::Archives,
+        strings: &StringTable,
+    ) -> Vec<String> {
+        self.load_at(self.picker.index(), archives, strings)
+    }
+
+    fn load_at(
+        &mut self,
+        index: usize,
+        archives: &mut oag_assets::Archives,
+        strings: &StringTable,
+    ) -> Vec<String> {
+        let mut lines = Vec::new();
+        self.drop_cards();
+        let Some(team) = self
+            .picker
+            .entries()
+            .get(index)
+            .map(|entry| entry.id.as_str())
+        else {
+            return lines;
+        };
+        let Some((_, location)) = self.craft.locations.iter().find(|(id, _)| id == team) else {
+            self.shown = Some((index, None));
+            return lines;
+        };
+        let globals: Vec<(&str, &str)> = self
+            .craft
+            .globals
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
+        let chain =
+            oag_raceplay::ship_select::show::chain(archives, location, false, &globals, strings);
+        let show = match chain {
+            Ok(show) => show,
+            Err(error) => {
+                lines.push(format!("{error:#}"));
+                self.shown = Some((index, None));
+                return lines;
+            }
+        };
+        let pictured = show.model.is_none();
+        self.pictured = Some(pictured);
+        if !pictured {
+            return lines;
+        }
+        let stills =
+            oag_raceplay::ship_select::show::read_stills(archives, show.sources(), &mut lines);
+        self.cards = cards_below(stills, self.sprites.height, &mut lines);
+        self.shown = Some((index, Some(show)));
+        lines
+    }
+
+    /// Reads every team listed, as a converter recording the page's files does, and returns
+    /// the loader's lines.
+    pub fn load_every(
+        &mut self,
+        archives: &mut oag_assets::Archives,
+        strings: &StringTable,
+    ) -> Vec<String> {
+        let mut lines = Vec::new();
+        for index in 0..self.picker.entries().len() {
+            lines.extend(self.load_at(index, archives, strings));
+        }
+        self.drop_cards();
+        lines
+    }
+
+    /// The selected team's stills, once [`Self::load`] read them.
+    #[must_use]
+    pub fn cards(&self) -> &[(String, Card)] {
+        &self.cards
     }
 
     /// The selected team's id.
@@ -332,6 +468,10 @@ impl TeamSelect {
         strings: &StringTable,
         space: Space,
     ) -> Result<Option<Craft>, String> {
+        // A page of stills has no ship to read, and its screen is not opened again to say so.
+        if self.pictured == Some(true) {
+            return Ok(None);
+        }
         let source = &self.craft;
         let Some((_, location)) = source.locations.iter().find(|(id, _)| id == team) else {
             return Ok(None);
@@ -405,8 +545,8 @@ impl TeamSelect {
         &self.sprites
     }
 
-    /// The page as it stands. `placed` finds a picture on [`Self::sheet`], `measure` is the
-    /// text's ink width and `help` what `Ship Help`'s overlay is set in: the rows' face, the
+    /// The page as it stands. `placed` finds a picture on [`Self::sheet`] (the stills of
+    /// [`Self::cards`] are found here), `measure` is the text's ink width and `help` what `Ship Help`'s overlay is set in: the rows' face, the
     /// third slot's (the `small` face, as the desktop sets it) and the pen.
     #[must_use]
     pub fn draw(
@@ -416,6 +556,13 @@ impl TeamSelect {
         measure: &dyn Fn(&str) -> f32,
         help: HelpFaces<'_>,
     ) -> Vec<Draw> {
+        let pictured = |src: &str| {
+            self.cards
+                .iter()
+                .find(|(name, _)| name == src)
+                .map(|(_, card)| card.placed)
+                .or_else(|| placed(src))
+        };
         let mut layers = draw_list(
             &self.picker,
             &self.layout,
@@ -423,13 +570,37 @@ impl TeamSelect {
             look.frame,
             None,
             false,
-            placed,
+            &pictured,
             measure,
         );
+        if !self.outdated()
+            && let Some((_, Some(show))) = &self.shown
+        {
+            let seconds = self.picker.since_selection();
+            let alpha = (seconds / CARD_FADE_SECONDS).clamp(0.0, 1.0)
+                * self.picker.entry_alpha(self.picker.index());
+            layers.body.extend(
+                show.draws_fading(seconds, STEP_FADE_SECONDS, &pictured)
+                    .into_iter()
+                    .map(|draw| fade_draw(draw, alpha)),
+            );
+        }
         layers
             .body
-            .extend(help_layer(&self.picker, &self.layout, placed, help));
+            .extend(help_layer(&self.picker, &self.layout, &pictured, help));
         let mut list = layers.flatten();
+        if self.pictured == Some(true)
+            && let (Some(ticker), Some(line)) = (&self.ticker, self.picker.description())
+        {
+            let (rows, small, pens) = help;
+            let measure = oag_ui_screens::shell::fonts::description_ink(rows, small, pens);
+            list.extend(description_draws(
+                ticker,
+                line,
+                Some(self.picker.since_selection()),
+                &measure,
+            ));
+        }
         if let Some(legend) = &self.nav_legend {
             let shown = Prompts::of(self.layout.screen.navigation_buttons, Prompts::back(true));
             list.extend(legend.draw_prompts(&self.layout.faces, shown));
@@ -477,6 +648,11 @@ impl ForCell {
     #[must_use]
     pub fn page(&self) -> &TeamSelect {
         &self.page
+    }
+
+    /// The page, for the port to read its stills into.
+    pub fn page_mut(&mut self) -> &mut TeamSelect {
+        &mut self.page
     }
 
     pub fn update(&mut self, input: &mut Input) -> CellOutcome {

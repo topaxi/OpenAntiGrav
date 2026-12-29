@@ -170,7 +170,7 @@ impl Front {
             layout: &self.layout,
             strings: &self.strings,
             records: &self.records,
-            teams: &self.offer.teams,
+            teams: &self.shown.teams,
             mode,
             selected: &self.pick.team,
         })?;
@@ -261,6 +261,8 @@ impl Front {
     /// stills of the one before are freed.
     #[inline(never)]
     pub fn load_cards(&mut self, gpu: &mut gu::Gpu) {
+        self.load_team_cards(gpu);
+        self.load_chain_art(gpu);
         let Some(RaceBox::Track(track)) = &mut self.racebox else {
             return;
         };

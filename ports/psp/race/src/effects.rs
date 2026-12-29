@@ -18,6 +18,7 @@ use psp::sys::{self, GuPrimitive, GuTexWrapMode};
 
 use crate::flame::{Mix, Picture, Point, add_as, add_with, colour};
 use crate::scene::Weight;
+use crate::video::{Put, Room};
 use crate::{disc, gu};
 
 /// The sheet's sides: what the effects of a race with weapons take.
@@ -208,6 +209,14 @@ impl Effects {
             cannon: [None, None],
             rounds: [Vec::new(), Vec::new()],
         })
+    }
+
+    /// Copies the pictures' textures into `room`, the small ones first.
+    pub fn into_video(&mut self, room: &mut Room, put: &mut Put) {
+        let small = self.cannon.iter_mut().chain([&mut self.beam]).flatten();
+        for picture in small.chain([&mut self.sheet]) {
+            picture.into_video(room, put);
+        }
     }
 
     /// The LeachBeam ribbon's texture, drawn once it is here.

@@ -4,6 +4,7 @@
 //! nor keeps the code behind them (`ports/psp/README.md`, "Test words").
 
 use std::path::PathBuf;
+use std::sync::{Mutex, PoisonError};
 
 /// Whether this program takes test words at all.
 pub const ON: bool = cfg!(feature = "test-words");
@@ -54,10 +55,26 @@ impl Words {
     }
 }
 
-/// The words of the PSP's [`QUICK`].
+static NONE: Words = Words(String::new());
+/// What [`quick`] read, until [`forget`].
+static READ: Mutex<Option<&'static Words>> = Mutex::new(None);
+
+/// The words of the PSP's [`QUICK`], read once: a word asked for on every picture may not cost it
+/// a read from the memory stick.
 #[must_use]
-pub fn quick() -> Words {
-    Words::of(QUICK)
+pub fn quick() -> &'static Words {
+    if !ON {
+        return &NONE;
+    }
+    let mut read = READ.lock().unwrap_or_else(PoisonError::into_inner);
+    read.get_or_insert_with(|| Box::leak(Box::new(Words::of(QUICK))))
+}
+
+/// The file was put aside: from here on [`quick`] has no words.
+pub fn forget() {
+    if ON {
+        *READ.lock().unwrap_or_else(PoisonError::into_inner) = Some(&NONE);
+    }
 }
 
 /// Whether the file at `path` is there to be taken as a word.

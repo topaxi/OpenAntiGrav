@@ -84,7 +84,7 @@ fn race_at_powers(image: &Path, tag: &str, to_a_race: &str, powers: &[&str]) {
     }
 }
 
-/// The DISPLAY page's rows, opened from the pause menu with no environment switch, turn 3D on
+/// The 3D page's rows, opened from the pause menu with no environment switch, turn 3D on
 /// over the paused race. Returns the paused screen's halves' difference at 0 and at 100.
 fn rows_from_pause(image: &Path, tag: &str, to_a_race: &str, pause: &str) -> [usize; 2] {
     let dir = oag_testdata::scratch::dir(&format!("drive-stereo-{tag}-pause"));
@@ -92,7 +92,8 @@ fn rows_from_pause(image: &Path, tag: &str, to_a_race: &str, pause: &str) -> [us
     let mods = dir.join("no-mods");
     let script = format!(
         "{to_a_race}; ticks 200; {pause}; press cross; until page=options; select display; \
-         press cross; until page=display; set stereo.mode=on; set stereo.power=0; ticks 10; \
+         press cross; until page=display; select 3D; press cross; until page=stereo; \
+         set stereo.mode=on; set stereo.power=0; ticks 10; \
          screenshot {}; set stereo.power=100; ticks 10; screenshot {}",
         flat.display(),
         deep.display(),

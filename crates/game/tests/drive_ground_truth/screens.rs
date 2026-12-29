@@ -799,7 +799,7 @@ fn the_2048_view_config_page_returns_to_the_controls_panel() {
          until frontend=GameModeChoice within 600; ticks 60; press triangle; ticks 60; press right right right; ticks 10; press cross; ticks 60; \
          press circle; ticks 30; press right; press right; press cross; ticks 60; \
          expect frontend=OptionsControls; press cross; until stage=menu; ticks 60; \
-         expect page=controls; press circle; ticks 120; expect frontend=OptionsControls; \
+         expect page=buttons; press circle; ticks 120; expect frontend=OptionsControls; \
          press circle; ticks 30; press circle; ticks 120; press circle; ticks 60; \
          expect frontend=GameModeChoice",
         None,

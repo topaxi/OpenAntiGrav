@@ -1,4 +1,4 @@
-//! What a platform with a fixed surface does to the DISPLAY page: a phone's window is the whole
+//! What a platform with a fixed surface does to the WINDOW page: a phone's window is the whole
 //! panel and cannot be resized, moved or put on another monitor, so its rows are left out and the
 //! game is fullscreen at the panel's native size unless the player picks a smaller render size.
 //!
@@ -15,7 +15,7 @@ pub const MOBILE_HIDDEN_ROWS: [&str; 3] = [
     "display.window_size",
 ];
 
-/// The rows this platform leaves out of the DISPLAY page, other than the web build's
+/// The rows this platform leaves out of the WINDOW page, other than the web build's
 /// ([`super::web::HIDDEN_ROWS`]).
 #[must_use]
 pub fn hidden_rows(mobile: bool) -> &'static [&'static str] {

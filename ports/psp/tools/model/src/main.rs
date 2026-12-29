@@ -29,6 +29,7 @@ psp-model <EBOOT.PBP> <folder> <out> [name=value ...]
 
 Runs the program with <folder> as its memory stick and writes <out>.lists, .functions, .calls,
 .misses (cache misses by instruction, and whether the data was the program's, a stack's or heap)
+.steps (the race steps the program times, by its own parts, and what `rest` is made of)
 and whatever the program itself writes, as <out>.<its name>.
 
   costs=FILE         other costs than costs.txt; any one of them can also be given by name
@@ -37,15 +38,18 @@ and whatever the program itself writes, as <out>.<its name>.
   placement=N        functions elsewhere in the instruction cache, N a random seed (0: as linked)
   pad=ADDRESS        16 KB from this hexadecimal address on cost nothing, as in the scratchpad
   tick=NAME          the end of the name of the function that is a race step
-  trace=N,N,...      race steps to search a placement for, which goes to <out>.places
-  passes=N           how often the search goes through all functions (6)";
+  trace=N,N,...      race steps whose instructions go to <out>.runs
+
+psp-model places <EBOOT.PBP> <out> <runs> ...
+
+Searches a placement for the functions of those race steps, of any number of runs of this one
+program, and writes it to <out>.";
 
 struct Options {
     costs: Costs,
     wanted: Wanted,
     leave: u64,
     trace: Vec<u64>,
-    passes: usize,
 }
 
 impl Options {
@@ -68,7 +72,6 @@ impl Options {
             },
             leave: u64::MAX,
             trace: Vec::new(),
-            passes: 6,
         };
         for (name, value) in pairs {
             match name {
@@ -84,7 +87,6 @@ impl Options {
                 "trace" => {
                     options.trace = value.split(',').map(str::parse).collect::<Result<_, _>>()?
                 }
-                "passes" => options.passes = value.parse()?,
                 _ => {
                     if !options.costs.set(name, value.parse()?) {
                         return Err(format!("unknown: {name}").into());
@@ -101,6 +103,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     let [eboot, folder, out, rest @ ..] = &words[..] else {
         return Err(USAGE.into());
     };
+    if eboot == "places" {
+        let program = Program::load(&std::fs::read(folder)?, &mut Memory::new());
+        let mut pictures = Vec::new();
+        for runs in rest {
+            pictures.extend(search::read_runs(&std::fs::read(runs)?));
+        }
+        if pictures.is_empty() {
+            return Err(USAGE.into());
+        }
+        std::fs::write(out, search::places(&pictures, &program.functions))?;
+        return Ok(());
+    }
     let options = Options::read(rest)?;
     let mut memory = Memory::new();
     let program = Program::load(&std::fs::read(eboot)?, &mut memory);
@@ -123,11 +137,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         .profile
         .write_functions(&program, file("functions")?)?;
     machine.profile.write_misses(file("misses")?)?;
+    machine.profile.write_steps(&program, file("steps")?)?;
     machine.profile.write_calls(&program, file("calls")?)?;
     if !machine.trace.pictures.is_empty() {
-        let pictures = &machine.trace.pictures;
-        let places = search::places(pictures, &program.functions, options.passes);
-        std::fs::write(format!("{out}.places"), places)?;
+        search::write_runs(&machine.trace.pictures, file("runs")?)?;
     }
     Ok(())
 }

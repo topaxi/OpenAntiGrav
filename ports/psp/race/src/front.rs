@@ -3,8 +3,10 @@
 //! (`crates/ui-screens/tests/shell_menu_ground_truth.rs`). The pages stay loaded through a race,
 //! for its pause screen.
 
+mod chain;
 mod craft;
 mod racebox;
+mod reveal;
 mod team;
 
 use alloc::rc::Rc;
@@ -178,6 +180,8 @@ pub struct Front {
     start_held: bool,
     screen: Screen,
     campaign: Option<Box<CampaignPages>>,
+    /// Pure's `SINGLE PLAYER` chain, while it is up.
+    chain: Option<Box<chain::ChainPages>>,
     /// The ship turning on `Team Selection`.
     craft: Option<Box<craft::CraftPages>>,
     cup: Option<Box<craft::Cup>>,
@@ -191,6 +195,7 @@ pub struct Front {
     entering: Option<racebox::Open>,
     /// The campaign cell the race about to run, or just run, was launched from.
     resume_campaign: Option<String>,
+    reveal: reveal::Reveal,
     /// What the campaign's loads found, for the report.
     lines: Vec<String>,
     layout: shell::Layout,
@@ -370,10 +375,12 @@ impl Front {
             start_held: false,
             screen: Screen::default(),
             campaign: None,
+            chain: None,
             craft: None,
             cup: None,
             opening: false,
             resume_campaign: None,
+            reveal: Default::default(),
             choosing: None,
             racebox: None,
             entering: None,
@@ -411,13 +418,17 @@ impl Front {
     }
 
     /// Back on the first page, the picks as they were left, as the desktop returns from a race.
-    pub fn home(&mut self) {
+    pub fn home(&mut self, class: &str) {
         self.note = None;
         self.reading = None;
         self.racebox = None;
         self.entering = None;
         // The race just run may have opened something.
-        self.records = card_records(&mut self.lines);
+        let before = core::mem::replace(&mut self.records, card_records(&mut self.lines));
+        if before.campaign_rows() != self.records.campaign_rows() {
+            self.reveal.unread = Some((before, class.into()));
+            self.say_loading();
+        }
         self.shown = self
             .locks
             .offer(&self.offer, &self.records, &self.pick.class);
@@ -440,6 +451,31 @@ impl Front {
     /// What the campaign's loads found since it was last asked.
     pub fn take_lines(&mut self) -> Vec<String> {
         core::mem::take(&mut self.lines)
+    }
+
+    /// Opens the title's campaign screens, on the cell just raced where they are a grid's.
+    #[inline(never)]
+    fn open_screens(&mut self) {
+        let cell = self.resume_campaign.take();
+        if self.offer.title().campaign.list_entry.is_some() {
+            self.open_chain();
+            return;
+        }
+        self.open_campaign();
+        if let (Some(cell), Some(pages)) = (cell, &mut self.campaign) {
+            pages.campaign.land_on(&cell);
+        }
+    }
+
+    #[inline(never)]
+    fn update_screens(&mut self, input: &mut Input) -> Option<(Choice, Power)> {
+        if input.pressed_mask() != 0 {
+            self.note = None;
+        }
+        if self.chain.is_some() {
+            return self.update_chain(input);
+        }
+        self.update_campaign(input)
     }
 
     #[inline(never)]
@@ -568,7 +604,11 @@ impl Front {
 
     /// Whether the next [`Front::update`] stops to load, drawing nothing meanwhile.
     pub fn opening(&self) -> bool {
-        self.opening || self.choosing.is_some() || self.entering.is_some()
+        self.reveal.unread.is_some()
+            || self.opening
+            || self.choosing.is_some()
+            || self.entering.is_some()
+            || self.chain_waits()
     }
 
     /// A line drawn over the page until the next press.
@@ -627,12 +667,11 @@ impl Front {
             self.keep_name();
             return None;
         }
+        if self.update_reveal(input) {
+            return None;
+        }
         if core::mem::take(&mut self.opening) {
-            let cell = self.resume_campaign.take();
-            self.open_campaign();
-            if let (Some(cell), Some(pages)) = (cell, &mut self.campaign) {
-                pages.campaign.land_on(&cell);
-            }
+            self.open_screens();
             return None;
         }
         if let Some((cell, difficulty)) = self.choosing.take() {
@@ -644,11 +683,8 @@ impl Front {
         if self.racebox.is_some() {
             return self.update_racebox(input);
         }
-        if self.campaign.is_some() {
-            if input.pressed_mask() != 0 {
-                self.note = None;
-            }
-            return self.update_campaign(input);
+        if self.campaign.is_some() || self.chain.is_some() {
+            return self.update_screens(input);
         }
         let mut relanguage = false;
         for event in self.menu.update(input) {
@@ -933,6 +969,9 @@ impl Front {
             self.draw_warning();
             return;
         }
+        if self.draw_reveal() {
+            return;
+        }
         if let Some(reader) = &self.reading {
             let list = reader.draw();
             self.paint(&list);
@@ -940,6 +979,10 @@ impl Front {
         }
         if self.racebox.is_some() {
             self.draw_racebox();
+            return;
+        }
+        if self.chain.is_some() {
+            self.draw_chain();
             return;
         }
         let records = self.record_rows();
@@ -1173,7 +1216,7 @@ impl Front {
         self.paint_results(&list);
     }
 
-    /// The boot notice, which SCREEN SIZE leaves alone as on the desktop.
+    /// The boot notice.
     #[inline(never)]
     fn draw_warning(&mut self) {
         let Some(warning) = &self.warning else {
@@ -1181,23 +1224,21 @@ impl Front {
         };
         let list = warning.list(&self.strings, self.skin.space().size, self.offer.title());
         let (icon, ticks) = (warning.icon(), warning.ticks());
-        self.paint_scaled(&list, 1.0, self.rules);
+        self.paint(&list);
         saver::paint_boot_icon(icon, ticks);
     }
 
     /// A page of the menu, drawn by the title's own text rules.
     fn paint(&mut self, list: &[Draw]) {
-        let scale = self.settings.options.screen_scale(self.offer.title());
-        self.paint_scaled(list, scale, self.rules);
+        self.paint_with(list, self.rules);
     }
 
     /// A results page, which takes no pen rule, as in the desktop's window.
     fn paint_results(&mut self, list: &[Draw]) {
-        let scale = self.settings.options.screen_scale(self.offer.title());
-        self.paint_scaled(list, scale, HudStretch::default());
+        self.paint_with(list, HudStretch::default());
     }
 
-    fn paint_scaled(&mut self, list: &[Draw], scale: f32, rules: HudStretch) {
+    fn paint_with(&mut self, list: &[Draw], rules: HudStretch) {
         let Some(rows) = self.atlases[ROWS].as_ref() else {
             return;
         };
@@ -1212,7 +1253,6 @@ impl Front {
         let mut list = list.to_vec();
         list.extend(saver::question(&self.skin));
         self.footer = saving::footer_of(&list);
-        let list = oag_hud::safe_area::inset_list(&list, scale, space);
         let list = crate::film::paint(&list);
         let faces = Faces {
             atlas: rows,
@@ -1226,14 +1266,22 @@ impl Front {
         self.screen.clear();
         self.screen.set(list, &faces, 0);
         let sheet = match &self.racebox {
+            _ if self.reveal.pages.is_some() => self
+                .reveal
+                .pages
+                .as_ref()
+                .map_or(&self.sheet, |(_, sheet)| sheet),
             Some(racebox::RaceBox::Track(track)) => &track.sheet,
             Some(racebox::RaceBox::Team(team)) => &team.sheet,
-            None => self.campaign.as_ref().map_or(&self.sheet, |campaign| {
-                campaign
-                    .team
-                    .as_ref()
-                    .map_or(&campaign.sheet, |team| &team.sheet)
-            }),
+            None => match &self.chain {
+                Some(chain) => chain.sheet(),
+                None => self.campaign.as_ref().map_or(&self.sheet, |campaign| {
+                    campaign
+                        .team
+                        .as_ref()
+                        .map_or(&campaign.sheet, |team| &team.sheet)
+                }),
+            },
         };
         pages::submit(
             &self.screen,

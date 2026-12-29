@@ -1,8 +1,11 @@
-//! `RACE CAMPAIGN`'s screens on the 3DS: `n3ds_drive::campaign` and the `Team Selection` a cell
-//! opens (`n3ds_drive::team_select`), each over its own textures, laid as the menu's pages are.
+//! The campaign's screens on the 3DS (`n3ds_drive::campaign_screens`: Pulse's `RACE CAMPAIGN`,
+//! Pure's `SINGLE PLAYER` chain) and the `Team Selection` a cell opens
+//! (`n3ds_drive::team_select`), each over its own textures, laid as the menu's pages are.
 
 use n3ds_drive::Input;
-use n3ds_drive::campaign::{Campaign, Look, Outcome};
+use n3ds_drive::campaign::{Look, Outcome};
+use n3ds_drive::campaign_screens::{Campaign, Look as CampaignLook};
+use n3ds_drive::locks::Locks;
 use n3ds_drive::menu::cell_choice;
 use n3ds_drive::shell::{self, Shell};
 use n3ds_drive::team_select::{CellOutcome, Chosen, ForCell, Opening, TeamSelect};
@@ -32,6 +35,8 @@ pub fn team_list(
 pub struct Screens {
     campaign: Campaign,
     placed: Vec<(String, Placed)>,
+    /// The revision of the campaign's sheet the pages were made from.
+    revision: u32,
     /// The menu's pages, set aside while these are up.
     menu_pages: Option<Pages>,
     /// `Team Selection`, while a confirmed cell waits on its team.
@@ -68,6 +73,7 @@ pub enum Asked {
 pub struct Host<'a> {
     pub shell: &'a Shell,
     pub offer: &'a Offer,
+    pub locks: &'a Locks,
     pub pick: &'a Pick,
     pub keeper: &'a Keeper,
     /// The alternate hulls a team may fly, as `Team Selection` offers them.
@@ -103,14 +109,16 @@ impl Screens {
         }
         let faces =
             [shell::ROWS, shell::BODY, shell::TITLE].map(|slot| shell.atlases[slot].as_ref());
-        let own = Pages::of(campaign.sheet(), faces, 2)
-            .ok_or("out of memory for the campaign's screens")?;
-        let placed = campaign.sheet().entries().to_vec();
+        let sheet = campaign.sheet();
+        let revision = campaign.art().1;
+        let own = Pages::of(sheet, faces, 2).ok_or("out of memory for the campaign's screens")?;
+        let placed = sheet.entries().to_vec();
         let menu_pages = pages.replace(own);
         Ok((
             Self {
                 campaign,
                 placed,
+                revision,
                 menu_pages,
                 team: None,
                 turning: Turning::default(),
@@ -153,8 +161,8 @@ impl Screens {
                 Vec::new(),
             );
         }
-        match self.campaign.update(input) {
-            Outcome::Stay => (Asked::Stay, Vec::new()),
+        match self.campaign.update(input, &host.shell.skin) {
+            Outcome::Stay => (Asked::Stay, self.campaign.take_report()),
             Outcome::Closed => (Asked::Closed, Vec::new()),
             Outcome::Race { cell, difficulty } => {
                 match self.open_team(host, &cell, difficulty, pages) {
@@ -183,6 +191,7 @@ impl Screens {
         let shell = host.shell;
         let mode = cell_choice(host.pick, host.offer, cell, difficulty)?.mode;
         let records = host.keeper.store();
+        let open = host.locks.offer(host.offer, &records, &host.pick.class);
         let (page, lines) = TeamSelect::open(&Opening {
             livery: host.pick.livery(),
             hulls_of: host.hulls_of,
@@ -192,7 +201,7 @@ impl Screens {
             layout: &shell.layout,
             strings: &shell.strings,
             records: &records,
-            teams: &host.offer.teams,
+            teams: &open.teams,
             mode,
             selected: &host.pick.team,
         })?;
@@ -210,13 +219,53 @@ impl Screens {
         Ok(lines)
     }
 
-    /// Reads the selected team's ship when the selection has changed.
-    pub fn turn_ship(&mut self, host: &Host<'_>, screen: &mut gpu::Gpu) -> Vec<String> {
+    /// Takes newer row art: its stills alone are uploaded. The last picture may still read
+    /// the old textures, so the GPU is waited for first.
+    fn upload(&mut self, screen: &mut gpu::Gpu, pages: &mut Option<Pages>) -> Vec<String> {
+        let (art, revision) = self.campaign.art();
+        if revision == self.revision {
+            return Vec::new();
+        }
+        self.revision = revision;
+        screen.settle();
+        let on_sheet = self.campaign.sheet().entries();
+        self.placed = art
+            .iter()
+            .map(|(src, card)| (src.clone(), card.placed))
+            .chain(on_sheet.iter().cloned())
+            .collect();
+        let cards: Vec<_> = art
+            .iter()
+            .map(|(_, card)| (card.placed.y, &card.texture))
+            .collect();
+        if let Some(pages) = pages
+            && !pages.set_cards(&cards)
+        {
+            return vec!["out of memory for the campaign's art".to_string()];
+        }
+        Vec::new()
+    }
+
+    /// Takes the campaign's new art, or reads the selected team's ship when the selection has
+    /// changed.
+    pub fn turn_ship(
+        &mut self,
+        host: &Host<'_>,
+        screen: &mut gpu::Gpu,
+        pages: &mut Option<Pages>,
+    ) -> Vec<String> {
         let Some(team) = &mut self.team else {
+            return self.upload(screen, pages);
+        };
+        let Some(archives) = &mut team.archives else {
             return Vec::new();
         };
+        if team.for_cell.page().wants_load() {
+            let page = team.for_cell.page_mut();
+            return load_stills(page, archives, &host.shell.strings, screen, pages);
+        }
         let page = team.for_cell.page();
-        let (Some(selected), Some(archives)) = (page.selected(), &mut team.archives) else {
+        let Some(selected) = page.selected() else {
             return Vec::new();
         };
         let space = host.shell.skin.space();
@@ -263,6 +312,15 @@ impl Screens {
             frame: &shell.frame,
             strings: &shell.strings,
         };
+        let campaign_look = CampaignLook {
+            skin: &shell.skin,
+            frame: &shell.frame,
+            strings: &shell.strings,
+            legend: shell.legend.as_ref(),
+            rows,
+            small: shell.atlases[shell::BODY].as_ref(),
+            pens: shell.pens,
+        };
         let pictures = self.team.as_ref().map_or(&self.placed, |team| &team.placed);
         let placed = |src: &str| {
             pictures
@@ -278,9 +336,30 @@ impl Screens {
         if let Some(team) = &self.team {
             list.extend(team_list(team.for_cell.page(), shell, &look, &placed)?);
         } else {
-            let footer = self.campaign.footer();
-            list.extend(self.campaign.draw(&look, &placed, (rows, None), &footer));
+            list.extend(self.campaign.draw(&campaign_look, &placed));
         }
         Some(list)
     }
+}
+
+/// Reads the stills of the team `page`'s cursor rests on into `pages`' textures, the GPU
+/// waited for first: it may still read the last team's.
+pub(crate) fn load_stills(
+    page: &mut TeamSelect,
+    archives: &mut oag_assets::Archives,
+    strings: &oag_ui::language::StringTable,
+    screen: &mut gpu::Gpu,
+    pages: &mut Option<Pages>,
+) -> Vec<String> {
+    screen.settle();
+    let mut lines = page.load(archives, strings);
+    let cards: Vec<_> = (page.cards().iter())
+        .map(|(_, card)| (card.placed.y, &card.texture))
+        .collect();
+    if let Some(pages) = pages
+        && !pages.set_cards(&cards)
+    {
+        lines.push("out of memory for the team's stills".into());
+    }
+    lines
 }

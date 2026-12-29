@@ -1,5 +1,4 @@
-//! One screen of Wipeout Pure's SINGLE PLAYER chain: a title, a context line and
-//! a list of one-choice rows.
+//! One screen of Wipeout Pure's SINGLE PLAYER chain: a title and a list of one-choice rows.
 //!
 //! **The chain is the disc's, and so is the look.** Pure walks `Single Player`
 //! (mode), `Class Selection`, `League Selection` or `Tournament Selection`,
@@ -11,8 +10,7 @@
 //! ink, on the skin's background. A PPSSPP capture of a fresh profile
 //! (2026-10-12) shows the original **hides** what the profile has not opened
 //! instead of drawing it locked, and this does the same. **Chosen, not
-//! measured:** the medal word drawn at a row's right edge and its inks, and the
-//! context line (what has been chosen so far) between the title and the first row; the original
+//! measured:** the medal word drawn at a row's right edge and its inks; the original
 //! also draws a help line, a bottom bar and per-screen art that are not drawn
 //! here.
 //!
@@ -100,7 +98,6 @@ pub struct Choice {
     title: String,
     /// The distance between two rows in the PSP's 272-line grid.
     pitch: f32,
-    context: String,
     rows: Vec<Row>,
     selected: usize,
     window: ListWindow,
@@ -177,12 +174,11 @@ impl Choice {
 
     /// A screen on `rows`, with the cursor on the first row.
     #[must_use]
-    pub fn new(title: String, context: String, pitch: f32, rows: Vec<Row>) -> Self {
+    pub fn new(title: String, pitch: f32, rows: Vec<Row>) -> Self {
         Self {
             roles: oag_ui::roles::Roles::default(),
             title,
             pitch,
-            context,
             rows,
             selected: 0,
             window: ListWindow::default(),
@@ -226,12 +222,6 @@ impl Choice {
     #[must_use]
     pub fn rows(&self) -> &[Row] {
         &self.rows
-    }
-
-    /// The context line.
-    #[must_use]
-    pub fn context(&self) -> &str {
-        &self.context
     }
 
     fn move_by(&mut self, direction: i32) -> bool {
@@ -392,21 +382,11 @@ impl Choice {
         )
     }
 
-    /// The rows and the context line, drawn on the skin's grid.
+    /// The rows, drawn on the skin's grid.
     #[must_use]
     pub fn body(&self, skin: &Skin) -> Vec<Draw> {
         let layout = Layout::new(skin, self.pitch, self.strip);
         let mut out = Vec::new();
-        if !self.context.is_empty() {
-            out.push(Draw::plain(
-                layout.text_x,
-                layout.rows_y - layout.line * 0.5,
-                layout.scale * 0.5,
-                skin.normal(),
-                Align::Left,
-                self.context.clone(),
-            ));
-        }
         let first = self.window_start(&layout);
         for (slot, row) in self
             .rows

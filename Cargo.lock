@@ -3540,6 +3540,7 @@ dependencies = [
  "oag-testdata",
  "oag-title",
  "oag-trackfile",
+ "oag-vex",
  "quinn-proto",
  "rcgen",
  "ring",
@@ -3775,6 +3776,7 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "bytemuck",
+ "log",
  "oag-assets",
  "oag-core",
  "oag-display",

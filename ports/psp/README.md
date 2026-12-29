@@ -225,18 +225,37 @@ road. Kept for its cost on the PSP.
 | --- | --- | --- |
 | laying the eight craft's shadows on the road | figure to be measured | `race/src/main.rs`, where the craft whose shadows are cast are picked |
 
+### Textures in video memory
+
+A texture in main memory is read by the chip over the bus the race's own code waits for. So each
+race from the ISO copies its textures into the video memory above the picture's buffers before it
+writes its lists (`race/src/video.rs`): the exhausts' and effects' (549,408 B on Pulse), the hulls'
+(342,528 B for eight craft), then the circuit's, those most of its pieces use first, as far as the
+room goes. 256 KB below the gantry's card stay free for moving adverts. The originals stay in main
+memory. `result-menu.txt` says what found room (`video memory: ...`).
+
+In a test build `video=none`, `video=effects` and `video=hulls` in `quick.txt` stop there, to
+compare.
+
 ### Where the hot functions stand
 
 The processor's instruction cache holds 16 KB, two lines to a set, and a picture runs far more
 code than that. `build-race.sh` therefore links twice: `order.py` reads the functions' sizes from
 the first link and gives the linker an order in which each function of `race/places.txt` starts in
 its set, with functions no picture runs as filling. The code itself is the same. The build prints
-how many stand in place; one that is renamed or gone is left out, and the rest still fit.
+how many stand in place and fails when too much of what runs has changed since the search; one that is
+renamed or gone is left out, and the rest still fit.
 
-`places.txt` was searched for against the instruction lines of six pictures of race 2, traced in a
-model of the processor. A function that grew much since then costs time, never correctness: search
-again after large changes (`tools/README.md`). By the model a fresh search takes 0.6 to
-0.7 ms off a race step and picture of 12 to 13 ms; a console has not measured it.
+`places.txt` was searched for against the instruction lines of race steps and pictures of seven
+races, traced in a model of the processor: in the middle of the field, in the lead and with
+Cannons. A function that grew much since then costs time, never correctness: search again after
+large changes (`tools/README.md`, which has the model's figures).
+
+The same code gives the same program in every folder, which `places.txt` needs: `stable-rustc.py`
+stands before the compiler and names each crate by what it is. Cargo names a crate outside this
+workspace by its absolute path, and the compiler's order and inlining follow the names; a second
+folder then had 346 functions of another length. The wrapper the machine has set up
+(`build.rustc-wrapper`) is still called.
 
 Outside `ports/psp/` nothing is changed: the toolchain's `rust-src` and the fetched crates are
 copied into `target/`, and the copies are what gets patched. Cargo's registry and git caches in
@@ -292,6 +311,10 @@ PPSSPP gives, so a whole sitting in PPSSPP is run with it.
 in turn, eight craft on the autopilot, everything drawn on every lap, figures in
 `result-menu.txt`, then the menu. `quick.txt` is then renamed to `quick-done.txt`, so the next
 start is a player's, on the launcher.
+
+`pack=5` beside `race=` measures a race in the middle of the field: the autopilot eases off and
+catches up to stay behind the first five rivals, who fly as they always do. The race is another
+one, so its state hash is not the plain race's.
 
 Pulse's and Pure's boot notice about saving comes before the menu (`docs/ui/save-notice.md`, "Boot
 notice"), until OK, DON'T SHOW AGAIN is taken. A run with a `quick.txt` skips it unless the file holds the word `notice`.
@@ -374,6 +397,14 @@ screens have no title ticker or hex glow; the desktop's in-race medal message is
 Tournament cell runs leg by leg with Next Race; quitting or switching off between legs loses it,
 as on the desktop.
 
+On a Pure disc SINGLE PLAYER opens the disc's list chain (`n3ds_drive::pure_campaign`: mode,
+class, league or tournament, circuit, team), filled off `records.toml`, and only what the
+records open is listed. An event files its medal (judged at `pure_campaign::RUNG`) and its race
+ends on the menu; a tournament runs leg by leg with Next Race. Open, not decisions of the port:
+the desktop's `Show Unlocks` pages are not shown, and `Team Selection` draws the team list
+without the ship, stat bars and description. Opening the chain takes about 5 MB of heap with
+33 MB free in the menu.
+
 The RACE page locks what the desktop locks (`n3ds_drive::locks`, the desktop's own gate): a
 circuit the records have not opened is listed with the line on what opens it and is not started,
 a speed class or team is absent, and a pick that has become
@@ -413,7 +444,7 @@ when a race finishes or is left, with a second copy `records.toml.new`; delete b
 write none. `testrecords` in `quick.txt` files an autopilot's race in `testrecords.toml`
 instead, for a test run; nothing in the menu sets it and `records.toml` is left alone.
 
-OPTIONS holds DISPLAY (SCREEN SIZE, and on Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA,
+OPTIONS holds DISPLAY (REAR MARKERS, and on Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA,
 and on ADVANCED FIELD OF VIEW and BOOST FOV KICK), AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC
 ORDER), CONTROLS (SIDESHIFT, PILOT ASSIST, MENU
 BACK), PLAYER NAME, PLAYER TAG (asked on the first launch a
@@ -427,7 +458,7 @@ there); this draws it flat, and its painter keeps the draws that did not change.
 The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a new language loads
 the menu again beside the race; the row can return when that load is small and fast) and POWER MODE
 (a device setting). As on the desktop, the volumes and MUSIC ORDER act on the race as it resumes,
-and SIDESHIFT, PILOT ASSIST and CAMERA VIEW from the next race or RESTART RACE. SCREEN SIZE, CHASE CAMERA and FIELD OF VIEW act on the race as it
+and SIDESHIFT, PILOT ASSIST and CAMERA VIEW from the next race or RESTART RACE. CHASE CAMERA and FIELD OF VIEW act on the race as it
 resumes; BOOST FOV KICK and HUD STYLE from the next race. Not drawn: the
 disc's song picker (no in-race music buttons yet) and PHOTO MODE (no photo mode).
 
@@ -457,6 +488,12 @@ a late one.
 
 `race/src/pace.rs` decides how many race steps a picture takes. After a change to it:
 `rustc --edition 2024 --test -A dead_code race/src/pace.rs -o target/pace && target/pace`.
+
+### Keeping the race display's list
+
+Tried and left out: keeping the display's list of draws from picture to picture while what it was
+laid out from stays. On a real PSP in the middle of a pack it gave 0.5 pictures a second (51.4 to
+51.9 on `07_Track`, 53.4 to 53.9 on `16_Track`), too little for a list that can show an old value.
 
 ### Alpha tests
 

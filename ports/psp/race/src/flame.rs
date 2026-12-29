@@ -11,14 +11,15 @@ use oag_fx::exhaust::{Ribbon, TrailHead, TrailLaw};
 use oag_raceplay::weapon_fx::placed::Camera;
 use oag_raceplay::{Race, craft_fx};
 use psp::sys::{
-    self, BlendFactor, BlendOp, GuPrimitive, GuState, GuTexWrapMode, MatrixMode, MipmapLevel,
-    TextureColorComponent, TextureEffect, TextureFilter, TextureLevelMode, TexturePixelFormat,
-    VertexType,
+    self, BlendFactor, BlendOp, ClutPixelFormat, GuPrimitive, GuState, GuTexWrapMode, MatrixMode,
+    MipmapLevel, TextureColorComponent, TextureEffect, TextureFilter, TextureLevelMode,
+    TexturePixelFormat, VertexType,
 };
 
 use crate::effects;
 use crate::gu;
 use crate::scene::Weight;
+use crate::video::{Put, Room};
 
 /// A texture on 16 bytes, as the GE reads it.
 pub(crate) struct Picture {
@@ -26,16 +27,41 @@ pub(crate) struct Picture {
     width: i32,
     height: i32,
     texels: Vec<u128>,
+    /// The RGBA8888 colours the bytes of a `PsmT8` texture name.
+    palette: Vec<u128>,
+    /// Where copies of the texels and of the palette lie in video memory.
+    video: [Option<*const u8>; 2],
+}
+
+fn bytes(sixteens: &[u128]) -> &[u8] {
+    // SAFETY: the blocks' own bytes.
+    unsafe { core::slice::from_raw_parts(sixteens.as_ptr().cast(), sixteens.len() * 16) }
+}
+
+/// `bytes` on sixteen bytes, a whole number of `blocks` sixteens.
+fn sixteens(bytes: &[u8], blocks: usize) -> Vec<u128> {
+    let mut to = vec![0_u128; bytes.len().div_ceil(16).next_multiple_of(blocks)];
+    // SAFETY: the blocks hold at least `bytes.len()` bytes.
+    unsafe {
+        core::ptr::copy_nonoverlapping(bytes.as_ptr(), to.as_mut_ptr().cast(), bytes.len());
+    }
+    to
 }
 
 impl Picture {
+    /// RGBA8888 texels, a byte each with a palette where they have at most 256 colours, as the
+    /// discs store most: the same picture off a quarter of the bytes.
     pub(crate) fn of(width: u32, height: u32, rgba: &[u8]) -> Self {
-        let mut texels = vec![0_u128; rgba.len().div_ceil(16)];
-        // SAFETY: the blocks hold at least `rgba.len()` bytes.
-        unsafe {
-            core::ptr::copy_nonoverlapping(rgba.as_ptr(), texels.as_mut_ptr().cast(), rgba.len());
+        if width >= 16
+            && let Some((colours, names)) = crate::texels::indexed(rgba)
+        {
+            let format = TexturePixelFormat::PsmT8;
+            // The chip loads a palette in blocks of eight colours.
+            let palette = sixteens(colours.as_flattened(), 2);
+            return Self::upload(format, width, height, sixteens(&names, 1), palette);
         }
-        Self::upload(TexturePixelFormat::Psm8888, width, height, texels)
+        let format = TexturePixelFormat::Psm8888;
+        Self::upload(format, width, height, sixteens(rgba, 1), Vec::new())
     }
 
     /// RGBA8888 texels kept as four bits a channel, half the memory and the bus.
@@ -51,44 +77,77 @@ impl Picture {
             // SAFETY: the blocks hold two bytes a texel.
             unsafe { texels.as_mut_ptr().cast::<u16>().add(i).write(packed) };
         }
-        Self::upload(TexturePixelFormat::Psm4444, width, height, texels)
+        Self::upload(
+            TexturePixelFormat::Psm4444,
+            width,
+            height,
+            texels,
+            Vec::new(),
+        )
     }
 
     pub(crate) fn height(&self) -> u32 {
         self.height as u32
     }
 
-    fn upload(format: TexturePixelFormat, width: u32, height: u32, mut texels: Vec<u128>) -> Self {
-        let bytes = if matches!(format, TexturePixelFormat::Psm8888) {
-            4
-        } else {
-            2
+    fn upload(
+        format: TexturePixelFormat,
+        width: u32,
+        height: u32,
+        mut texels: Vec<u128>,
+        palette: Vec<u128>,
+    ) -> Self {
+        let bytes = match format {
+            TexturePixelFormat::Psm8888 => 4,
+            TexturePixelFormat::PsmT8 => 1,
+            _ => 2,
         };
         crate::texels::into_blocks(&mut texels, width as usize * bytes / 16);
-        // SAFETY: the texture's own bytes.
-        unsafe {
-            sys::sceKernelDcacheWritebackRange(texels.as_ptr().cast(), texels.len() as u32 * 16);
+        for block in [&texels, &palette] {
+            // SAFETY: the texture's own bytes.
+            unsafe {
+                sys::sceKernelDcacheWritebackRange(block.as_ptr().cast(), block.len() as u32 * 16);
+            }
         }
         Self {
             format,
             width: width as i32,
             height: height as i32,
             texels,
+            palette,
+            video: [None; 2],
         }
+    }
+
+    /// Copies it into `room`, if that holds it.
+    pub(crate) fn into_video(&mut self, room: &mut Room, put: &mut Put) {
+        self.video = [&self.texels, &self.palette].map(|part| {
+            let bytes = bytes(part);
+            let placed = (!bytes.is_empty()).then(|| room.put(bytes)).flatten();
+            put.add(bytes.len(), placed.is_some());
+            placed
+        });
     }
 
     /// Inside a frame.
     pub(crate) unsafe fn bind(&self) {
+        let [texels, palette] = self.video;
+        let texels = texels.unwrap_or(self.texels.as_ptr().cast());
+        let palette = palette.unwrap_or(self.palette.as_ptr().cast());
         // SAFETY: the caller's; the texels outlive the list.
         unsafe {
             sys::sceGuEnable(GuState::Texture2D);
+            if !self.palette.is_empty() {
+                sys::sceGuClutMode(ClutPixelFormat::Psm8888, 0, 0xff, 0);
+                sys::sceGuClutLoad(self.palette.len() as i32 / 2, palette.cast());
+            }
             sys::sceGuTexMode(self.format, 0, 0, 1);
             sys::sceGuTexImage(
                 MipmapLevel::None,
                 self.width,
                 self.height,
                 self.width,
-                self.texels.as_ptr().cast::<c_void>(),
+                texels.cast::<c_void>(),
             );
             sys::sceGuTexFunc(TextureEffect::Modulate, TextureColorComponent::Rgba);
             sys::sceGuTexLevelMode(TextureLevelMode::Const, 0.0);
@@ -199,7 +258,7 @@ unsafe fn blend(mix: Mix) {
     }
 }
 
-/// One craft's ribbon, its texture bound: each ring once, and [`trail::TRIANGLES`] over them.
+/// One craft's ribbon, its texture bound: each ring once, and [`trail::STRIP`] over them.
 /// A layer too dark for its largest colour to reach one in 255 adds nothing and is left out.
 ///
 /// # Safety
@@ -237,14 +296,14 @@ unsafe fn add_ribbon(ribbon: &Ribbon, weight: &mut Weight) {
             if !whole || lit == 0 {
                 continue;
             }
-            let indices = trail::LAYER_INDICES;
+            let indices = trail::STRIP_INDICES;
             weight.draws += 1;
             weight.vertices += indices as u32;
             sys::sceGuDrawArray(
-                GuPrimitive::Triangles,
+                GuPrimitive::TriangleStrip,
                 POINT | VertexType::INDEX_16BIT,
                 indices as i32,
-                trail::TRIANGLES.as_ptr().cast(),
+                trail::STRIP.as_ptr().cast(),
                 block.cast_const().cast(),
             );
         }
@@ -345,6 +404,18 @@ impl Flame {
             report.say(line);
         }
         flame
+    }
+
+    /// Copies the textures into `room`: the exhausts', then the effects'.
+    pub fn into_video(&mut self, room: &mut Room) -> Put {
+        let mut put = Put::default();
+        for picture in [&mut self.ribbon, &mut self.flare].into_iter().flatten() {
+            picture.into_video(room, &mut put);
+        }
+        if let Some(effects) = &mut self.effects {
+            effects.into_video(room, &mut put);
+        }
+        put
     }
 
     /// The textures that loaded.

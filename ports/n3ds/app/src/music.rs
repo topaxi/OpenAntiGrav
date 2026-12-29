@@ -5,8 +5,8 @@ use n3ds_drive::music::{Jukebox, Want};
 use oag_audio::MusicStream;
 use oag_sound::MusicOrder;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// The thread's stack: the jukebox's chunk is on it.
 const STACK: usize = 0x1_0000;
@@ -21,6 +21,10 @@ struct Shared {
     errors: AtomicU32,
     /// The soundtrack's song a race is on, counted from 1.
     track: AtomicU32,
+    /// The voice-over wanted, and a count of the changes to it, from 1.
+    voice: Mutex<(u32, Option<String>)>,
+    /// The count of the voice-over the stream holds, 0 where it holds none.
+    speaking: AtomicU32,
 }
 
 struct Reader {
@@ -58,7 +62,11 @@ impl Music {
             },
             jukebox.tracks()
         );
-        let shared = Arc::new(Shared::default());
+        let shared = Arc::new(Shared {
+            // 0 is "no voice-over in the stream".
+            voice: Mutex::new((1, None)),
+            ..Shared::default()
+        });
         let reader = Box::into_raw(Box::new(Reader {
             jukebox,
             shared: Arc::clone(&shared),
@@ -94,6 +102,26 @@ impl Music {
     pub fn want(&self, want: Want) {
         let index = WANTS.iter().position(|&each| each == want).unwrap_or(0);
         self.shared.want.store(index as u8, Ordering::Release);
+    }
+
+    /// The voice-over to come ahead of a race's song ([`n3ds_drive::music::voice`]), or none.
+    pub fn speak(&self, name: Option<&str>) {
+        let mut voice = self.voice();
+        if voice.1.as_deref() != name {
+            *voice = (voice.0 + 1, name.map(str::to_owned));
+        }
+    }
+
+    /// Whether the stream holds the voice-over last asked for.
+    pub fn speaking(&self) -> bool {
+        self.shared.speaking.load(Ordering::Acquire) == self.voice().0
+    }
+
+    fn voice(&self) -> std::sync::MutexGuard<'_, (u32, Option<String>)> {
+        self.shared
+            .voice
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn set_order(&self, order: MusicOrder) {
@@ -133,6 +161,7 @@ impl Drop for Music {
 unsafe extern "C" fn run(reader: *mut core::ffi::c_void) {
     // SAFETY: the pointer is the `Reader` made for this thread alone.
     let mut reader = unsafe { Box::from_raw(reader.cast::<Reader>()) };
+    let mut spoken = 0;
     while !reader.shared.stop.load(Ordering::Acquire) {
         let want = usize::from(reader.shared.want.load(Ordering::Acquire));
         let order = if reader.shared.random.load(Ordering::Acquire) {
@@ -144,7 +173,23 @@ unsafe extern "C" fn run(reader: *mut core::ffi::c_void) {
         reader
             .jukebox
             .want(WANTS.get(want).copied().unwrap_or(Want::Off));
+        let (count, name) = {
+            let voice = reader
+                .shared
+                .voice
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            (voice.0, (voice.0 != spoken).then(|| voice.1.clone()))
+        };
+        if let Some(name) = name {
+            // The same clip asked for anew starts from its beginning.
+            reader.jukebox.speak(None);
+            reader.jukebox.speak(name.as_deref());
+            spoken = count;
+        }
         reader.jukebox.pump();
+        let speaking = if reader.jukebox.speaking() { count } else { 0 };
+        reader.shared.speaking.store(speaking, Ordering::Release);
         let errors = u32::try_from(reader.jukebox.errors).unwrap_or(u32::MAX);
         reader.shared.errors.store(errors, Ordering::Relaxed);
         let track = u32::try_from(reader.jukebox.track() + 1).unwrap_or(0);

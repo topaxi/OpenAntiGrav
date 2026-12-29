@@ -1,4 +1,4 @@
-//! The SCREEN SIZE row on the DISPLAY page, driven the way a player drives it: the range is the
+//! The SCREEN SIZE row on the HUD page, driven the way a player drives it: the range is the
 //! booted title's `Safe Area Setting` slider, it opens on the value the title draws at, and a
 //! step emits the setting the session writes to `[graphics] hud_safe_area`.
 //!
@@ -37,7 +37,7 @@ fn select(menu: &mut Menu, setting: &str) {
     panic!("{setting} is not on this page");
 }
 
-/// The DISPLAY page as `Session::open_menus` builds it: the title's values supplied and the
+/// The HUD page as `Session::open_menus` builds it: the title's values supplied and the
 /// saved value seeded.
 fn display(title: &oag_title::Title, platform: oag_disc::Platform, saved: Option<u8>) -> Menu {
     let mut definition = Definition::built_in(&oag_ui::language::StringTable::default())
@@ -45,7 +45,7 @@ fn display(title: &oag_title::Title, platform: oag_disc::Platform, saved: Option
     definition.drop_unavailable_hud_style(title);
     definition.drop_unavailable_dynamic_hud(title);
     let mut menu = Menu::new(definition);
-    assert!(menu.open("display"), "the display page exists");
+    assert!(menu.open("hud"), "the HUD page exists");
     menu.supply(ValueSource::SafeAreas, &safe_area_choices(title));
     let mut settings = Settings::default();
     settings.graphics.hud_safe_area = saved;
@@ -73,7 +73,7 @@ fn offered(menu: &Menu) -> Vec<String> {
         .entries
         .iter()
         .find(|entry| entry.setting() == Some(SETTING))
-        .expect("the SCREEN SIZE row is on the DISPLAY page")
+        .expect("the SCREEN SIZE row is on the HUD page")
     {
         Entry::Choice { values, .. } => values.iter().map(|choice| choice.value.clone()).collect(),
         other => panic!("not a choice row: {other:?}"),

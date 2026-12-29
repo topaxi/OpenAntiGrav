@@ -299,7 +299,7 @@
   PSP-3000 panel, the 1000/2000 panel, and three CRTs including the PS2's
   interlaced television over composite), a `<config dir>/oag/shaders/`
   directory a player's own presets load from live, and a per-title
-  `screen_filter` row on the GRAPHICS page. Not reverse engineering - nothing
+  `screen_filter` row on the DISPLAY, PICTURE page. Not reverse engineering - nothing
   on a disc authors a display - and the page says where every number came
   from. [ADR-0053](../architecture/adr/0053-screen-filters-are-loadable-wgsl-after-the-composite.md)
 

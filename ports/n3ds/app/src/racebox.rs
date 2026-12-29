@@ -12,6 +12,7 @@ use n3ds_drive::track_select::{self, TrackSelect};
 use oag_raceplay::front::Offer;
 use oag_ui::frontend::{Draw, Placed};
 
+use crate::campaign::load_stills;
 use crate::gpu;
 use crate::menu_gpu::Pages;
 use crate::records::Keeper;
@@ -97,6 +98,7 @@ fn open_team(host: &Host<'_>, front: &Front) -> Result<(TeamSelect, Vec<String>)
     let shell = host.shell;
     let records = host.keeper.store();
     let pick = front.pick();
+    let open = host.locks.offer(host.offer, &records, &pick.class);
     let hulls_of = |team: &str| front.hulls(team);
     let mode = choice(pick, host.offer).mode;
     TeamSelect::open(&Opening {
@@ -108,7 +110,7 @@ fn open_team(host: &Host<'_>, front: &Front) -> Result<(TeamSelect, Vec<String>)
         layout: &shell.layout,
         strings: &shell.strings,
         records: &records,
-        teams: &host.offer.teams,
+        teams: &open.teams,
         mode,
         selected: &pick.team,
     })
@@ -269,6 +271,10 @@ impl RaceBox {
                 lines
             }
             State::Team(page) => {
+                if page.wants_load() {
+                    let strings = &host.shell.strings;
+                    return load_stills(page, &mut self.archives, strings, screen, pages);
+                }
                 let Some(selected) = page.selected() else {
                     return Vec::new();
                 };

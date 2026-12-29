@@ -166,7 +166,7 @@ pub fn records_table(
 }
 
 /// `rows` under the page's own rows, as draws: a label and a value each, banded where the page
-/// takes a band.
+/// takes a band. An empty row keeps its place clear for the page's note and draws nothing.
 #[must_use]
 pub fn lines(
     model: &menu::Menu,
@@ -177,6 +177,7 @@ pub fn lines(
     let banded = lines_are_banded(&model.page().id);
     rows.iter()
         .enumerate()
+        .filter(|(_, (label, value))| !(label.is_empty() && value.is_empty()))
         .flat_map(|(index, (label, value))| {
             let back = banded.then(|| record_row_back(model, skin, index));
             back.into_iter().chain(record_row_draw(

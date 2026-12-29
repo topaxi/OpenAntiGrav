@@ -1287,7 +1287,7 @@ decompile only.
 
 Every recorded call (probe and sweep, five weapons, Moa Therma and Outpost 7) was put to this
 engine's own cage, the one that already holds the craft (`oag_gameplay::cage::CageTrack::locate` on
-the recorded point, then `oag_physics::cage::Section::test`, outside when outside the section and
+the recorded point, then `oag_physics::cage::Section::outside`, outside when outside the section and
 its sibling's): **1,187 of 1,187 agree** on whether the original returned `4`, with no false
 positive and no miss, and on the 17 that did the boundary point agrees to **0.000 unit** and the
 normal within 0.03 degrees.
