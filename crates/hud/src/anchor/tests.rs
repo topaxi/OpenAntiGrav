@@ -125,3 +125,12 @@ fn a_taller_screen_moves_each_group_out_by_the_letterbox() {
         layout.sprite("High").expect("High").rect[2..]
     );
 }
+
+#[test]
+fn a_split_layout_takes_the_whole_screens_edge_by_name() {
+    let (_, whole) = read(&image("Box", 4, 8));
+    let (layout, mut split) = read(&image("Box", 120, 8));
+    assert_eq!(edge(&layout, &split, "Box"), Edge::Middle);
+    split.inherit(&whole);
+    assert_eq!(edge(&layout, &split, "Box"), Edge::Top);
+}

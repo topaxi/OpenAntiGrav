@@ -25,6 +25,9 @@ impl Anchors {
     pub fn read(_authored: &Authored, _area: [f32; 4], _staying: Vec<&'static str>) -> Self {
         Self
     }
+
+    /// Nothing to take.
+    pub fn inherit(&mut self, _whole: &Self) {}
 }
 
 /// No widget is held to the craft where none moves.

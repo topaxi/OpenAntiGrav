@@ -163,3 +163,36 @@ fn vita_2048_groups_hang_from_their_edges_and_the_radar_stays() {
         ],
     );
 }
+
+/// A player's half-height split layout keeps each widget on its whole-screen edge, so the weapon
+/// box and the position panel stay with the lap counter.
+#[test]
+#[ignore = "needs a disc image"]
+fn hd_split_layouts_hang_as_the_whole_screen_does() {
+    let Some(image) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let loaded = race::load(&race::Options {
+        source: image.display().to_string(),
+        mode: oag_race::Mode::SingleRace,
+        views: 2,
+        no_effects: true,
+        ..race::Options::default()
+    })
+    .expect("loading the race");
+    let split = loaded
+        .hud
+        .split
+        .as_ref()
+        .expect("the authored split layouts");
+    for (slot, layout) in split.layouts.iter().enumerate() {
+        for name in ["PickupBackground", "DamageBar", "PositionPanel", "LapPanel"] {
+            let sprite = layout.sprite(name).unwrap_or_else(|| panic!("no {name}"));
+            assert_eq!(
+                split.anchors[slot].edge(name, sprite.rect, split.region(slot)),
+                Top,
+                "slot {slot}: {name}"
+            );
+        }
+    }
+}

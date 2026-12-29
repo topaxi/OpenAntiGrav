@@ -288,6 +288,17 @@ impl Anchors {
         }
     }
 
+    /// Gives every widget also named in `whole` the edge it has there. A split screen's layout
+    /// holds the whole screen's widgets in a region half as tall, where its own thresholds would
+    /// sort them differently and take a group apart.
+    pub fn inherit(&mut self, whole: &Self) {
+        for (name, held) in &mut self.edges {
+            if let Some(&(_, _, edge)) = whole.edges.get(name).and_then(|same| same.first()) {
+                held.iter_mut().for_each(|at| at.2 = edge);
+            }
+        }
+    }
+
     /// The edge of the widget `name` whose rectangle is `rect` (a label's point has no size).
     #[must_use]
     pub fn edge(&self, name: &str, rect: [f32; 4], area: [f32; 4]) -> Edge {

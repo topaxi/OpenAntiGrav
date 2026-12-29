@@ -413,7 +413,11 @@ pub(super) fn load_hud(
     let layout = layout
         .map(|layout| splice_field_strip(archives, title, layout, space, options, mode, report));
 
-    let (split, split_columns) = split_assets(archives, hud, mode, views, space, art, report);
+    let (mut split, mut split_columns) =
+        split_assets(archives, hud, mode, views, space, art, report);
+    for family in split.iter_mut().chain(&mut split_columns) {
+        family.anchors.iter_mut().for_each(|a| a.inherit(&anchors));
+    }
     // The sheet packs the textures of every layout this race can draw, the
     // whole-screen one first so a race with no split packs what it always did.
     let sheet = match (
