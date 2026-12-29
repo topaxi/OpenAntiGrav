@@ -16,12 +16,11 @@ pub(in crate::load) struct Chosen {
 }
 
 impl Chosen {
-    /// The paint [`oag_livery::load`] is given.
-    pub(in crate::load) fn paint(&self) -> oag_livery::Paint<'_> {
-        oag_livery::Paint {
+    /// The hull and paint the livery is given.
+    pub(in crate::load) fn worn(&self) -> crate::load::looks::Worn<'_> {
+        crate::load::looks::Worn {
             hull_variant: self.hull_variant.as_deref(),
             skin: self.skin.as_deref(),
-            livery: None,
         }
     }
 }
@@ -49,7 +48,7 @@ pub(in crate::load) fn field(
         return Vec::new();
     };
     // An Eliminator paints every craft itself, save for the pictures that say they are for it.
-    let forced = options.mode == oag_race::Mode::Eliminator && title.race.eliminator_skin.is_some();
+    let forced = crate::load::looks::mode_forces_skin(title.race, options.mode);
     if options.network
         || (mode_paints(title, options.mode)
             && !(forced && options.opponent_paint == OpponentPaint::Random))

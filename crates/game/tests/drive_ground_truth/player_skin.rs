@@ -2,6 +2,8 @@
 //! on both Pulse discs (`docs/gameplay/player-skins.md`).
 
 /// Puts one picture in the profile's own skin folder, takes Ship Select to it and into a race.
+/// The player's pictures close the row, after the disc's skins and hulls, so one step to the left
+/// of the first value is the picture however many the disc offers.
 fn drive_a_picked_skin(image: &str, tag: &str) {
     let Some(image) = oag_testdata::image(image) else {
         return;
@@ -23,7 +25,7 @@ fn drive_a_picked_skin(image: &str, tag: &str) {
         "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
          until screen=picker within 600; press cross; until screen.id=ship-select; \
          select Feisar; until screen.preview=Feisar within 3600; \
-         press right; press right; press right; ticks 30; press cross; \
+         press left; ticks 30; press cross; \
          until stage=race within 6000; config graphics.perf_overlay=fps",
         None,
         &[(
@@ -115,7 +117,8 @@ fn pixels_of(profile: &std::path::Path, name: &str, wanted: impl Fn(&[u8; 4]) ->
 
 /// A picture saved while Ship Select shows it repaints the craft, and one dropped in beside it
 /// joins the row, without leaving the screen.
-fn drive_a_saved_skin(image: &str, tag: &str) {
+/// `offered` is how many values the disc itself puts on the row.
+fn drive_a_saved_skin(image: &str, tag: &str, offered: usize) {
     let Some(image) = oag_testdata::image(image) else {
         return;
     };
@@ -128,14 +131,15 @@ fn drive_a_saved_skin(image: &str, tag: &str) {
         "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
          until screen=picker within 600; press cross; until screen.id=ship-select; \
          select Feisar; until screen.preview=Feisar within 3600; \
-         press right; press right; press right; ticks 90; \
+         press left; ticks 90; \
          until screen.preview=Feisar within 100000; ticks 30; screenshot {before}; \
          until screen.repaints>=1 within 100000; ticks 30; screenshot {after}; \
-         until screen.liveries>=5 within 100000; press right; ticks 90; \
+         until screen.liveries>={both} within 100000; press right; ticks 90; \
          until screen.preview=Feisar within 100000; ticks 30; screenshot {second}",
         before = before.display(),
         after = scratch.join("after.png").display(),
         second = scratch.join("second.png").display(),
+        both = offered + 2,
     );
     let painter = std::thread::spawn(move || {
         let waited = std::time::Instant::now();
@@ -182,13 +186,13 @@ fn drive_a_saved_skin(image: &str, tag: &str) {
 #[test]
 #[ignore = "needs a disc image"]
 fn a_skin_saved_while_shown_repaints_the_craft_on_psp() {
-    drive_a_saved_skin("data/images/pulse-psp-eu.chd", "skin-live-psp");
+    drive_a_saved_skin("data/images/pulse-psp-eu.chd", "skin-live-psp", 5);
 }
 
 #[test]
 #[ignore = "needs a disc image"]
 fn a_skin_saved_while_shown_repaints_the_craft_on_ps2() {
-    drive_a_saved_skin("data/images/pulse-ps2-eu.chd", "skin-live-ps2");
+    drive_a_saved_skin("data/images/pulse-ps2-eu.chd", "skin-live-ps2", 4);
 }
 
 #[test]

@@ -482,3 +482,26 @@ fn a_fingers_tap_on_the_way_out_cancels() {
     entry.set_back_word("BACK");
     assert_eq!(entry.pointer(&tap, &skin), Outcome::Cancelled);
 }
+
+/// The original's pace, and a menu's own repeat adds no step of its own.
+#[test]
+fn a_held_direction_scrolls_the_glyphs() {
+    let mut entry = TagEntry::new(labels(), geometry(3), ALPHABET, "a");
+    let mut input = Input::default();
+    let mut nav = oag_core::repeat::MenuNav::default();
+    let mut stepped = Vec::new();
+    for tick in 0..30 {
+        nav.feed(1.0 / 60.0, Button::Up.bit(), &mut input);
+        let _ = entry.update(&mut input);
+        if !entry.take_nav().is_empty() {
+            stepped.push(tick);
+        }
+    }
+    let expected: Vec<i32> = [0].into_iter().chain((10..30).step_by(2)).collect();
+    assert_eq!(stepped, expected);
+    nav.feed(1.0 / 60.0, 0, &mut input);
+    let _ = entry.update(&mut input);
+    nav.feed(1.0 / 60.0, Button::Up.bit(), &mut input);
+    let _ = entry.update(&mut input);
+    assert_eq!(entry.take_nav().len(), 1, "a new press steps at once");
+}

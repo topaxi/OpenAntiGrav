@@ -1962,15 +1962,42 @@ second time, the second the frames with no pass at all.
 | Pulse `06_Track` | 15 % | 15 % |
 | Pulse Moa Therma | 0 % | 0 % |
 
-The pass's GPU time (mean per frame, release, RX 7800 XT, load average above 8 throughout, so
-read the counts before the times): Fort Gale 145 to 67 us (7601 to 3634 passes in 7601 frames),
-Blue Ridge 125 to 23 us (7195 to 1168). The scene pass's GPU time is unchanged.
+**GPU time** (mean of the `glass` pass in microseconds, whole race, release, RX 7800 XT, load
+average 23 to 33, so read the pass counts before the times). "One pass" is the mean over the
+frames that drew it after the change; "per frame" spreads it over every frame.
+
+| Circuit | One pass | Per frame before | Per frame after | Passes before to after |
+| --- | ---: | ---: | ---: | --- |
+| `16_Track` | 386 | 349 | 66 | 6922 to 1187 |
+| Blue Ridge | 146 | 120 | 23 | 7195 to 1168 |
+| Reservoir | 188 | 164 | 68 | 10027 to 3645 |
+| Fort Gale | 140 | 148 | 67 | 7601 to 3634 |
+| `06_Track` | 235 | 229 | 200 | 5994 to 5100 |
+| Vineta K | 44 | 57 | 36 | 6139 to 5000 |
+| Moa Therma | 157 | 156 | 157 | 7189 to 7189 |
+
+Vineta K's passes include the clear-only ones of a camera under the water. The scene pass's GPU
+time is unchanged. The CPU time of recording the second circuit was not measured apart from load.
 
 **Pixels** (2026-12-29): 94 captures (106 images, the 3D race writing each eye too) across Fort
 Gale, Moa Therma, Blue Ridge, Reservoir, `16_Track`, a split and a 3D race, before and after,
 0 differing pixels in each. As a control, a build that always skips the mirror changes 2 of 16
 Fort Gale captures, 9 of 16 Moa Therma, 3 of 16 Reservoir and 6 of 10 Blue Ridge captures taken
 with water in view, so the mirror is visible in the set.
+
+**Two views that disagree** (2026-12-29). A whole race was logged per view to find frames where
+one view draws the mirror and the other does not, and those were captured before and after:
+
+- **Split screen** (Fort Gale): the seats disagree in 633 of 7518 frames. 17 captures, 0
+  differing pixels; an always-skip build changes 5 of them, so the drawing seat really shows water.
+- **3D** (`16_Track`, Blue Ridge, `06_Track`, Vineta K, Reservoir): the eyes disagree in 21, 6, 2
+  and 261 frames of the first four; Reservoir has 6 such two-view frames (its frames with a third
+  view are not counted, since which view is which was not logged). Fort Gale never does. 0
+  differing pixels in either eye. The 3D captures can see a missing mirror: 11 Moa Therma and Fort
+  Gale poses that differ against an always-skip build in mono differ in 3D too. That build changes
+  none of the poses where the eyes disagree, so there the difference in the decision is at the
+  margin, with no water pixel in the drawing eye. No pose was found where the eyes decide
+  differently and one of them visibly shows water.
 
 ### Enhanced: the waterfalls
 

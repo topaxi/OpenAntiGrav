@@ -36,7 +36,13 @@ fn the_picks_come_back_from_the_settings_they_were_kept_in() {
     let mut kept = Kept::default();
     pick.store(&mut kept.race, &mut kept.ai);
     let back = Kept::read(&kept.text_over("").expect("writes")).expect("reads");
-    assert_eq!(Pick::kept(&offer, &back.race, &back.ai), pick);
+    // The hull is not a setting here: it is neither written nor read back.
+    let kept_pick = Pick {
+        variant: String::new(),
+        ..pick
+    };
+    assert_eq!(Pick::kept(&offer, &back.race, &back.ai), kept_pick);
+    assert!(back.race.variant.is_empty());
     assert_eq!(back.race.class, "flash");
 }
 

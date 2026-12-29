@@ -11,7 +11,7 @@ use crate::view::ViewRaw;
 use oag_gameplay::triggers::TRIGGER_THRESHOLD;
 
 /// A stick axis is believed once a reading of it is within this of centre. **Chosen, not
-/// measured**: an axis inside it presses no menu direction ([`crate::repeat::STICK_ENTER`] is
+/// measured**: an axis inside it presses no menu direction ([`oag_core::repeat::STICK_ENTER`] is
 /// past it once deadzoned).
 pub const STICK_REST: f32 = 0.5;
 

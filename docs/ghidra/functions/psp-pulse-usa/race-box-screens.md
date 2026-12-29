@@ -602,6 +602,63 @@ no `Redirect` whose `forward` is a face button (the single page's is `forward="c
 HelpSingle`, six `forward="circle"` redirects in the PS2's whole selection file, none on that
 screen), and no code path in the update opens it. 85 that the PS2's shared Ship Select has no Help.
 
+### The hulls on the livery row (read running 2026-12-28)
+
+The `skin` cycler of `Team Selection` holds the team's hulls beside its skins. There is no second
+row: `TeamSelection_BuildLiveryList` (`0x088ea08c`) takes each `PI_TeamModel` of the team that
+passes `Definition_IsUnlocked`, then each of its `PI_ModelSkin`s.
+
+Read on PPSSPP v1.20.4, USA image, software renderer (the EU `Definition.xml` is byte-identical;
+the EU image was not run):
+
+- One list per team, in this order: `Classic`, `Alternative`, `Eliminator`, `Concept`, `Zone`. Left
+  and right walk it and wrap at both ends. A team step goes back to `Classic`.
+- Fresh profile: `Classic` alone, arrows dimmed, no padlock and no text.
+- Unlocked (the dev-unlock byte): `Concept` keeps the team's four ratings, loyalty bar and help
+  text, and the race flies the Concept hull (Time Trial and Single Race).
+- Reopening the screen after a Concept race showed `Classic` (one walk, confidence 60).
+
+Confidence **90** on the list, the wrap and the reset: seen on the running game and matching the
+static read. Handling: Time Trial at rest, Classic against Concept, showed no difference in the
+craft and body blocks beyond float jitter and timers (confidence 60; the tuning blocks behind
+pointers were not compared, and `Definition.xml` gives a model only a `location`).
+
+**PS2** (file census, nothing run): `PI001\Definition.xml` authors `Normal` and `Zone` for its 12
+teams and no `Concept`, though `extra.vex` ships. A hull is offered only where the team authors a
+row for it, since the unlock test passes a stem with no `<Unlock>` rows.
+
+**Implemented** (`oag_raceplay::ship_select::livery_row::offered_hulls`, desktop, PSP and 3DS): the
+row lists `Classic`, the opened skins and the opened hulls (the consoles fly no skin). A hull pick
+is `race.variant`, held with no skin; a team step resets both. A network room's row holds no hull,
+since the room's messages carry none.
+
+**A hull also moves the point a Plasma bolt starts from**, not only what is drawn: the bolt
+leaves from the loaded hull's `Ship Muzzle` locator, scaled by the craft's 0.75 rows
+(`oag_weapons::projectile::plasma::muzzle`). Measured in the hull files (model units, distance
+from the team's `ship.vex` locator, eight base teams): PSP discs at most **2.85** (Triakis
+`zone01`; 2.13 world units), Concept at most 1.73. The PS2 EU disc matches except Goteki,
+whose `ship.vex` authors its muzzle at z -0.73, so its `zone01` starts 7.75 model units (5.8
+world) further forward. In a single-player race the opponents follow the player's hull
+(`load/opponent_paint.rs`, `field_hull`), so this moves the whole field's bolts. One seeded
+eight-craft race of 3600 ticks gave the same state hash on all three hulls; whether a Plasma
+was fired in it was not checked. A fired Plasma starts at a different point per hull (tests
+`replay_hull_plasma_ground_truth`).
+
+**Where the original takes the point from.** `Plasma_Init` (`0x0885bd18`) seeds the bolt's
+matrix from the craft's weapon node, which is the hull's authored `Ship Muzzle` locator
+(confidence 85, probed on Assegai's default hull only, `plasma.md`, "The head sits on the
+craft's weapon node"). That the original reads the **picked** hull's locator is **unread**:
+it follows from the node coming out of the hull file the craft loads, and no Concept or Zone
+craft has been probed.
+
+**Two machines cannot differ.** A network race's options carry `hull_variant: None` for every
+seat (`oag_net::race`, `oag_game::net_play`), its room row offers no hull, and the field never
+takes the host's pick there (`load/opponent_paint.rs`, `follows`, `!options.network`). Split
+screen is one machine; each seat holds its own pick, and the replay header records each.
+
+The boost plume follows the picked hull too (`exhaust.md`, "The plume follows the picked
+hull").
+
 ## `LeftLayer`'s own `transition` attribute is a fade duration
 
 Both screens' info panel is wrapped in `Data\Plugins\PI001\GUI\

@@ -286,7 +286,15 @@ pub struct TagEntry {
     cursor: usize,
     note: Option<String>,
     navs: NavLog,
+    /// Ticks Up and Down have been held.
+    scrolls: [u32; 2],
 }
+
+/// Ticks Up or Down is held before the glyph scrolls again, **measured**
+/// (`docs/ghidra/functions/psp-pulse-usa/menu-sounds.md`, "`TagInput`").
+const SCROLL_FIRST: u32 = 10;
+/// Ticks between the scrolls that follow, **measured** with it.
+const SCROLL_EVERY: u32 = 2;
 
 impl TagEntry {
     /// The buttons this screen backs out on, from `oag_title::Title::menu_buttons`.
@@ -322,7 +330,22 @@ impl TagEntry {
             cursor: 0,
             note: None,
             navs: NavLog::default(),
+            scrolls: [0; 2],
         }
+    }
+
+    /// Whether the glyph scrolls this tick: on the press, and again while it is held. The hold is
+    /// counted here because the widget repeats faster than a menu's rows do, so what a menu's own
+    /// repeat ([`oag_core::repeat`]) adds is taken and dropped.
+    fn scrolls(&mut self, input: &mut Input, button: Button) -> bool {
+        let pressed = input.take(button);
+        let held = &mut self.scrolls[usize::from(button == Button::Down)];
+        if !input.is_still_held(button) {
+            *held = 0;
+            return pressed;
+        }
+        *held += 1;
+        *held >= SCROLL_FIRST && (*held - SCROLL_FIRST).is_multiple_of(SCROLL_EVERY)
     }
 
     /// The sounds the row called for since the last call, **measured**
@@ -439,9 +462,9 @@ impl TagEntry {
     ///
     /// Up/down cycles the glyph under the cursor and left/right moves along
     /// the row and onto the confirm slot: **measured** (`TagInput_Update`,
-    /// `docs/formats/fexml.md`'s `TagInput` section). Cross on a cell, circle
-    /// as a step back and the widget's autorepeat are the original's and are
-    /// not modelled here; Circle cancelling and Square deleting are ours.
+    /// `docs/formats/fexml.md`'s `TagInput` section), and so is what holding
+    /// them does. Cross on a cell and circle as a step back are the original's
+    /// and are not modelled here; Circle cancelling and Square deleting are ours.
     pub fn update(&mut self, input: &mut Input) -> Outcome {
         let length = self.cells.len();
         if input.take(Button::Right) {
@@ -458,10 +481,10 @@ impl TagEntry {
                 self.navs.push(Nav::Decline);
             }
         }
-        if input.take(Button::Up) {
+        if self.scrolls(input, Button::Up) {
             self.cycle(true);
         }
-        if input.take(Button::Down) {
+        if self.scrolls(input, Button::Down) {
             self.cycle(false);
         }
         if input.take(Button::Square) {

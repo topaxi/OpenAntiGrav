@@ -31,8 +31,7 @@ fn follows(title: &oag_title::Title, options: &crate::Options) -> bool {
 
 /// Whether `mode` dresses every craft itself.
 fn mode_paints(title: &oag_title::Title, mode: Mode) -> bool {
-    matches!(mode, Mode::Zone | Mode::Detonator)
-        || (mode == Mode::Eliminator && title.race.eliminator_skin.is_some())
+    matches!(mode, Mode::Zone | Mode::Detonator) || super::looks::mode_forces_skin(title.race, mode)
 }
 
 /// Whether `slot` is one no person flies.

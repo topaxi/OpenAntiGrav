@@ -54,6 +54,19 @@ pub fn pens_of(skin: &oag_title::MenuSkin) -> oag_ui::font::Pens {
     oag_ui::font::Pens::of(skin.snapped_pens, skin.bearing_pens)
 }
 
+/// How `skin`'s front end draws its text: the pens of [`pens_of`], and whether it takes one pass.
+/// What the desktop sets on a menu page's renderer and a console's menu pages lay with. A results
+/// page takes none of it, as in the desktop's window.
+#[must_use]
+pub fn text_rules(skin: &oag_title::MenuSkin) -> oag_ui::quads::HudStretch {
+    oag_ui::quads::HudStretch {
+        snapped_pens: skin.snapped_pens,
+        bearing_pens: skin.bearing_pens,
+        one_pass: skin.one_pass_text,
+        ..Default::default()
+    }
+}
+
 /// A text's width at scale 1 in `atlas`, on the pen the renderer draws it with: what a marquee, a
 /// right-aligned value, a wrapped name and the footer ticker measure against.
 pub fn text_ink(

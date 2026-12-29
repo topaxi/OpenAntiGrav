@@ -75,9 +75,10 @@ pub fn install_faces(
     let (third, third_role) =
         oag_ui_screens::shell::fonts::third_atlas_slot(skin, title_font, buttons_font);
     renderer.set_buttons_atlas(device, queue, third, third_role);
-    renderer.set_snapped_pens(skin.snapped_pens);
-    renderer.set_bearing_pens(skin.bearing_pens);
-    renderer.set_one_pass_text(skin.one_pass_text);
+    let rules = oag_ui_screens::shell::fonts::text_rules(skin);
+    renderer.set_snapped_pens(rules.snapped_pens);
+    renderer.set_bearing_pens(rules.bearing_pens);
+    renderer.set_one_pass_text(rules.one_pass);
 }
 
 /// Puts the menu face into the second glyph slot of a boot-sequence renderer, for a title whose
