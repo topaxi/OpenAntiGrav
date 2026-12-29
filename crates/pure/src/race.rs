@@ -430,6 +430,8 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         origin: oag_title::Origin::Measured,
     }),
     air_brake: true,
+    autopilot_list_tick: Some(oag_title::SequenceTick::Psp),
+    pause_holds_loops: true,
     pad_refused: None,
     weapon_copies: Some(oag_title::pre_race::Sourced::measured(oag_title::CopyLaw {
         counts_stopping: true,

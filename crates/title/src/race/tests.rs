@@ -377,6 +377,8 @@ const SOUNDS: SoundBanks = SoundBanks {
     wwise: None,
     vr: None,
     air_brake: false,
+    autopilot_list_tick: None,
+    pause_holds_loops: false,
     pad_refused: None,
     weapon_copies: None,
     streamed_speech: None,

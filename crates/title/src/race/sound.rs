@@ -103,6 +103,15 @@ pub struct SoundBanks {
     /// Whether the title holds `~AIRBRAKE_MONO` in [`Self::hud`] while an air brake is down, as
     /// Pulse and Pure do (`docs/ghidra/functions/psp-pulse-usa/air-brake-sound.md`).
     pub air_brake: bool,
+    /// The tick `~AUTOPILOT` in [`Self::hud`] counts its command list in, where it is measured
+    /// and no other cue of the title runs on it yet: the Autopilot alone then plays its list and
+    /// its release. [`None`] where the title's other ticks already decide it, or it is unmeasured.
+    /// Pure's (`docs/ghidra/functions/psp-pure-usa/sequencer-tick.md`).
+    pub autopilot_list_tick: Option<crate::SequenceTick>,
+    /// Whether this title's pause was read to mute the held air brake and Autopilot sounds and
+    /// keep them, so ours holds their handles instead of ending them
+    /// (`docs/ui/pause-menu.md`, "Sound"). `false` where the pause is unread.
+    pub pause_holds_loops: bool,
     /// The instance limit rule [`Self::weapons`] is played by, where the bank is not hashed (a
     /// hashed one has the Vita's); [`None`] where no limit is applied. See [`CopyLaw`].
     pub weapon_copies: Option<crate::pre_race::Sourced<CopyLaw>>,

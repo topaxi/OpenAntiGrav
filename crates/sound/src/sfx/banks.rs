@@ -58,6 +58,8 @@ pub struct Banks {
     /// The waiting lifetimes of a title's speech queue
     /// ([`oag_title::StreamedSpeech::queue_ticks`]); `None` where lines start at once.
     pub(super) speech_queue: Option<[u16; 2]>,
+    /// The title's pause rule ([`oag_title::SoundBanks::pause_holds_loops`]).
+    pub(super) pause_holds_loops: bool,
     /// What loading did, for the race's own report.
     pub report: Vec<String>,
     /// The previous pick for each multi-alternate cue, mirroring `operand[3]`,
@@ -201,6 +203,7 @@ impl Banks {
             &|cue| cue.name(),
         );
         loaded.weapon_limits = weapons;
+        loaded.pause_holds_loops = banks.pause_holds_loops;
         loaded.leach_attach = banks.leach_attach;
         loaded.zone_gear_up = banks.crossfade.map_or(&[], |c| c.zone_gear_up);
         loaded.zone = zone;

@@ -154,14 +154,70 @@ pub use xfade::{
 
 /// What a pause keeps of each craft's continuous voices: the gearbox's state and where its voices
 /// stood, the engine's volume rise and the generator that draws the gearboxes' alternates, which
-/// the voices the resume creates take back.
-#[derive(Debug, Default)]
+/// the voices the resume creates take back, and the handles the pause holds.
+#[derive(Default)]
 pub(crate) struct Parked {
     gearbox: [Option<gearbox::Kept>; oag_gameplay::MAX_SHIPS],
     intensity: [Option<f32>; oag_gameplay::MAX_SHIPS],
     gearbox_rng: Option<Rng>,
     /// The one-shots that sound on through a pause and follow their emitters after it.
     shots: Shots,
+    /// The handles a pause mutes and keeps, so the resume starts none of them afresh.
+    handles: HeldHandles,
+}
+
+/// The air brakes' handles and the Autopilot's (its list, its `autopilot_eng` voices and whether
+/// it is running), with the flaps' generator, held through a pause on a title whose pause was
+/// read to hold them ([`oag_title::SoundBanks::pause_holds_loops`];
+/// `docs/ui/pause-menu.md`, "Sound"). Empty on any other.
+#[derive(Default)]
+struct HeldHandles {
+    air_brakes: air_brake::Handles,
+    list: Option<repeating::Playing>,
+    engaging: Vec<VoiceId>,
+    engaged: bool,
+    flap_rng: Option<Rng>,
+}
+
+impl std::fmt::Debug for HeldHandles {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HeldHandles").finish_non_exhaustive()
+    }
+}
+
+impl HeldHandles {
+    fn take(voices: &mut SfxVoices, mixer: &mut Mixer) -> Self {
+        let held = Self {
+            air_brakes: std::mem::take(&mut voices.air_brakes),
+            list: voices.repeating.take_autopilot(),
+            engaging: std::mem::take(&mut voices.autopilot),
+            engaged: std::mem::take(&mut voices.autopilot_open),
+            flap_rng: Some(voices.flap_rng.clone()),
+        };
+        for id in held.ids() {
+            mixer.hold(id);
+        }
+        held
+    }
+
+    /// Ends every held handle without its release, and takes it out of its cue's count: a
+    /// held voice nobody owns would loop for ever once the mixer lets its held voices go.
+    fn stop(mut self, mixer: &mut Mixer) {
+        self.air_brakes.stop_all(mixer);
+        if let Some(playing) = self.list.take() {
+            playing.stop(mixer);
+        }
+        for id in self.engaging {
+            mixer.stop(id);
+        }
+    }
+
+    fn ids(&self) -> impl Iterator<Item = VoiceId> {
+        self.air_brakes
+            .ids()
+            .chain(self.list.iter().flat_map(repeating::Playing::ids))
+            .chain(self.engaging.iter().copied())
+    }
 }
 
 impl Parked {
@@ -175,8 +231,14 @@ impl Parked {
     }
 
     /// Takes what `voices` hands over; the rest of it ends with the pause.
-    fn of(voices: &mut SfxVoices, mixer: &Mixer) -> Self {
+    fn of(voices: &mut SfxVoices, mixer: &mut Mixer) -> Self {
+        let handles = if voices.holds_loops {
+            HeldHandles::take(voices, mixer)
+        } else {
+            HeldHandles::default()
+        };
         Self {
+            handles,
             shots: std::mem::take(&mut voices.shots),
             gearbox: std::array::from_fn(|slot| {
                 voices.gearbox[slot].as_ref().map(|craft| craft.keep(mixer))
@@ -231,6 +293,9 @@ pub(super) struct SfxVoices {
     repeating: repeating::Held,
     /// The air brakes' handles.
     air_brakes: air_brake::Handles,
+    /// Whether a pause mutes and keeps [`Self::air_brakes`] and the Autopilot's loop
+    /// ([`Banks::pause_holds_loops`]).
+    holds_loops: bool,
     /// The shield's held voice, while one is up and the alternate drawn was a
     /// loop. See [`Cue::Shield`].
     shield: Vec<VoiceId>,
@@ -395,17 +460,22 @@ impl Audio {
                     .gearbox_rng
                     .take()
                     .unwrap_or_else(|| Rng::new(GEARBOX_SEED)),
-                flap_rng: Rng::new(GEARBOX_SEED),
+                flap_rng: parked
+                    .handles
+                    .flap_rng
+                    .take()
+                    .unwrap_or_else(|| Rng::new(GEARBOX_SEED)),
                 ambience_rng: Rng::new(AMBIENCE_SEED),
                 last_listener: None,
-                repeating: repeating::Held::default(),
-                air_brakes: air_brake::Handles::default(),
+                repeating: repeating::Held::with_autopilot(parked.handles.list.take()),
+                air_brakes: std::mem::take(&mut parked.handles.air_brakes),
+                holds_loops: banks.pause_holds_loops,
                 shield: Vec::new(),
                 shield_open: false,
                 blowup: Vec::new(),
                 blowup_open: false,
-                autopilot: Vec::new(),
-                autopilot_open: false,
+                autopilot: std::mem::take(&mut parked.handles.engaging),
+                autopilot_open: std::mem::take(&mut parked.handles.engaged),
                 ambience: track::Ambience::default().on_bus(banks.group_bus(8)),
                 plasma_travel: TravelVoices::new(),
                 rocket_travel: TravelVoices::new(),
@@ -1092,14 +1162,16 @@ impl Audio {
         self.stop_pre_race_voice();
         self.stop_continuous_race_sfx();
         self.sfx = None;
-        self.parked = Parked::at_seek();
+        let dropped = std::mem::replace(&mut self.parked, Parked::at_seek());
+        self.output.with_mixer(|mixer| dropped.handles.stop(mixer));
         self.engine_warm_ticks = tick;
         self.race_tick(frame);
         self.engine_warm_ticks = 0;
     }
 
     /// Parks the race's sound for a pause screen that keeps the race: the continuous voices
-    /// (engines, shield, ambience) end, to be rebuilt from the state on resume, a cue's words
+    /// (engines, shield, ambience) end, to be rebuilt from the state on resume, the air brakes'
+    /// and the Autopilot's handles are held silent and given back, a cue's words
     /// that have not begun (the countdown's `ready` and `go`, an announcer line) wait with their
     /// delays, and the word already sounding plays out, as in the original. The flyby's
     /// voice-over, which belongs to the music player, freezes. A sound started after this call,
@@ -1148,7 +1220,8 @@ impl Audio {
     /// carried-over [`SfxVoices`] would hold a `VoiceId` into a reused pool and
     /// an engine past its rising-edge snap.
     pub fn stop_race_sfx(&mut self) {
-        self.parked = Parked::default();
+        let dropped = std::mem::take(&mut self.parked);
+        self.output.with_mixer(|mixer| dropped.handles.stop(mixer));
         self.stop_held_race_voices();
         // The flyby's voice-over is a race voice too: quitting from the pause menu mid-flyby
         // must not leave it over the front end.

@@ -219,6 +219,11 @@ impl Playing {
         self.keep(mixer);
     }
 
+    /// The voices the handle has keyed that may still be sounding.
+    pub(super) fn ids(&self) -> impl Iterator<Item = VoiceId> {
+        self.voices.iter().map(|voice| voice.id)
+    }
+
     /// Ends the handle without its release: every voice it keyed stops,
     /// sounding or not yet. For leaving a race.
     pub fn stop(mut self, mixer: &mut Mixer) {
@@ -367,6 +372,19 @@ pub struct Held {
 pub(super) const TICK_SECONDS: f64 = 1.0 / super::super::TICK_HZ as f64;
 
 impl Held {
+    /// Nothing held but an Autopilot's handle a pause kept.
+    pub(super) fn with_autopilot(autopilot: Option<Playing>) -> Self {
+        Self {
+            autopilot,
+            ..Self::default()
+        }
+    }
+
+    /// Hands the Autopilot's handle to a pause, open as it is.
+    pub(super) fn take_autopilot(&mut self) -> Option<Playing> {
+        self.autopilot.take()
+    }
+
     /// The player's `~SHIELD`: opened when the shield comes up and released when it
     /// drops. HD plays it on the craft's emitter (`Craft_ActivateShield`); this
     /// port plays the player's dry, the other crafts' on theirs

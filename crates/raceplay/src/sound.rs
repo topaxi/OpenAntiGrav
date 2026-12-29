@@ -193,7 +193,7 @@ pub fn frame_of<'a>(
             .map_or(0.0, |ship| {
                 ship.physics.shield * 100.0 / ship.handling.dimensions.shield.max(f32::MIN_POSITIVE)
             }),
-        autopilot_active: core.autopilot_is_active(),
+        autopilot_active: core.sounding_autopilot(),
         air_brakes: core.sounding_air_brakes(),
         thrust_gated: oag_race::RaceState::thrust_gated(core.sim.world.tick),
         sight: ears.sight,

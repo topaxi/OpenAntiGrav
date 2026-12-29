@@ -1305,3 +1305,176 @@ fn stats(audio: &oag_sound::Audio) -> (u64, u64) {
         .output()
         .with_mixer(|mixer| (mixer.clipped(), mixer.limited()))
 }
+
+/// How many voices of the race's effect buses sound.
+fn sounding(audio: &oag_sound::Audio) -> usize {
+    audio.output().with_mixer(|mixer| {
+        mixer.voices_on(Cue::Autopilot.bus()) + mixer.voices_on(Cue::Engaging.bus())
+    })
+}
+
+/// A race frame in which nothing sounds but what `autopilot` and `brake` hold.
+fn held_frame(banks: &Banks, autopilot: bool, brake: bool) -> oag_sound::sfx::RaceFrame<'_> {
+    let mut air_brakes = [[None; 2]; oag_gameplay::MAX_SHIPS];
+    air_brakes[0][0] = brake.then_some(330);
+    let (emitters, announcer, class_announcer) = Default::default();
+    oag_sound::sfx::RaceFrame {
+        banks,
+        emitters: Box::leak(Box::new(emitters)),
+        announcer: Box::leak(Box::new(announcer)),
+        class_announcer: Box::leak(Box::new(class_announcer)),
+        cues: Vec::new(),
+        mod_sounds: Vec::new(),
+        mod_loops: Vec::new(),
+        announcements: Vec::new(),
+        class_announcements: Vec::new(),
+        listener: oag_audio::Listener::at_origin(),
+        craft: [None; oag_gameplay::MAX_SHIPS],
+        mod_craft: [None; oag_gameplay::MAX_SHIPS],
+        slot_teams: [None; oag_gameplay::MAX_SHIPS],
+        player_slot: 0,
+        local_seats: Default::default(),
+        throttle: 0.0,
+        thrusts: Default::default(),
+        leans: Default::default(),
+        zones: [0; oag_gameplay::MAX_SHIPS],
+        reversing: false,
+        ground_heights: [4.0; oag_gameplay::MAX_SHIPS],
+        landing_cue: true,
+        speed_class: None,
+        internal_view: false,
+        projectiles: &const { oag_weapons::projectile::Projectiles::new() },
+        running: true,
+        shielded: Default::default(),
+        exploding: false,
+        energy: 100.0,
+        air_brakes,
+        autopilot_active: autopilot,
+        thrust_gated: false,
+        sight: oag_race::sight::State::Absent,
+        quake_points: [None; 2],
+        leach_beams: [None; oag_weapons::projectile::leach_beam::POOL_SIZE],
+    }
+}
+
+/// Pure's banks with the Autopilot's and the air brake's loops, under the title's sound table
+/// with its pause rule set to `holds`.
+fn pure_loop_banks(path: &Path, holds: bool) -> Banks {
+    let opened =
+        oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
+            .expect("opening the source");
+    let mut sounds = *opened.title.race.sounds;
+    assert!(sounds.pause_holds_loops, "Pure's pause was read");
+    sounds.pause_holds_loops = holds;
+    let mut archives = opened.archives;
+    let mut banks = Banks::load(
+        &mut archives,
+        &sounds,
+        false,
+        oag_title::SequenceTick::Unknown,
+    );
+    let tick = sounds.autopilot_list_tick.expect("Pure's Autopilot tick");
+    banks.load_named(
+        &mut archives,
+        sounds.hud,
+        tick,
+        &[(Cue::Autopilot, "~AUTOPILOT")],
+    );
+    assert!(sounds.air_brake, "Pure holds an air brake cue");
+    banks.load_named(
+        &mut archives,
+        sounds.hud,
+        oag_title::SequenceTick::Unknown,
+        &[(Cue::AirBrake, "~AIRBRAKE_MONO")],
+    );
+    banks
+}
+
+/// A pause holds the Autopilot's and the air brake's handles, so the resume runs the same loop on:
+/// no press sound and no `autopilot_eng` a second time (`docs/ui/pause-menu.md`, "Sound"; Pure's
+/// original measured in `docs/ghidra/functions/psp-pure-usa/pause-and-leaving-sound.md`).
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn pure_resumes_a_held_autopilot_and_air_brake_without_replaying_them() {
+    let Some(path) = image("pure-psp-eu.chd") else {
+        return;
+    };
+    let banks = pure_loop_banks(&path, true);
+
+    let mut audio = oag_sound::Audio::open(
+        &oag_sound::settings::Settings::default(),
+        None,
+        None,
+        oag_audio::MIN_BUFFER,
+        true,
+    );
+    let step = |audio: &mut oag_sound::Audio, count: usize| {
+        for _ in 0..count {
+            audio.race_tick(held_frame(&banks, true, true));
+            audio.tick();
+        }
+    };
+    step(&mut audio, 120);
+    let before = sounding(&audio);
+    assert!(
+        before >= 2,
+        "the two loops sound before the pause: {before}"
+    );
+
+    audio.park_race_sfx();
+    assert_eq!(
+        audio.held_race_voices(),
+        before,
+        "both loops are held, not ended"
+    );
+    for _ in 0..60 {
+        audio.tick();
+    }
+    audio.resume_race_voices();
+    step(&mut audio, 3);
+    assert_eq!(sounding(&audio), before, "the resume starts nothing afresh");
+
+    // A seek during a pause ends the handles the pause holds: nothing would let go of them.
+    audio.park_race_sfx();
+    audio.rebuild_race_sfx(held_frame(&banks, false, false), 1);
+    audio.resume_race_voices();
+    for _ in 0..30 {
+        audio.tick();
+    }
+    assert_eq!(sounding(&audio), 0, "no held loop outlives the seek");
+}
+
+/// Holding through a pause is the title's rule, not the engine's: with the rule off, both loops
+/// end at the pause. HD, 2048 and Omega have it off, their pauses being unread.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_title_outside_the_pause_rule_holds_no_loop() {
+    for sounds in [
+        oag_hd::race::SOUND_BANKS,
+        oag_2048::race::SOUND_BANKS,
+        oag_omega::race::SOUND_BANKS,
+    ] {
+        assert!(!sounds.pause_holds_loops);
+    }
+    let Some(path) = image("pure-psp-eu.chd") else {
+        return;
+    };
+    let banks = pure_loop_banks(&path, false);
+    let mut audio = oag_sound::Audio::open(
+        &oag_sound::settings::Settings::default(),
+        None,
+        None,
+        oag_audio::MIN_BUFFER,
+        true,
+    );
+    for _ in 0..120 {
+        audio.race_tick(held_frame(&banks, true, true));
+        audio.tick();
+    }
+    assert!(
+        sounding(&audio) >= 2,
+        "the two loops sound before the pause"
+    );
+    audio.park_race_sfx();
+    assert_eq!(audio.held_race_voices(), 0, "nothing is held");
+}

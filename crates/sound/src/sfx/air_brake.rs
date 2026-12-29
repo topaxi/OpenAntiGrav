@@ -3,8 +3,8 @@
 //! sounds and at which angle is the race's to say ([`super::RaceFrame::air_brakes`]).
 //!
 //! Pulse's list keys a press sound and a loop together, detuned by one draw, and a last sound
-//! when the handle is let go. Pure's is one loop, on a build whose sequencer tick is unread, so
-//! no list runs there and its loop is held as it is.
+//! when the handle is let go. Pure's is one loop; its list is not run and the loop is held as it
+//! is.
 
 use oag_audio::{Mixer, VoiceId};
 use oag_core::Rng;
@@ -50,6 +50,17 @@ impl Handles {
                 playing.advance(TICK_SECONDS, mixer, bus, Where::DRY, rng);
             }
         }
+    }
+
+    /// Every open handle's voices.
+    pub(super) fn ids(&self) -> impl Iterator<Item = VoiceId> {
+        self.0.iter().flatten().flatten().flat_map(|handle| {
+            let (list, held): (Vec<VoiceId>, &[VoiceId]) = match handle {
+                Handle::List(playing) => (playing.ids().collect(), &[]),
+                Handle::Loop(ids) => (Vec::new(), ids),
+            };
+            list.into_iter().chain(held.iter().copied())
+        })
     }
 
     /// Ends every handle without its last sound, on leaving the race.

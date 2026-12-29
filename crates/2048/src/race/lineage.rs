@@ -120,6 +120,8 @@ const BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     hashed_cues: Some(WEAPON_CUES),
     streamed_speech: None,
     air_brake: false,
+    autopilot_list_tick: None,
+    pause_holds_loops: false,
     pad_refused: None,
     ..*super::SOUND_BANKS
 };

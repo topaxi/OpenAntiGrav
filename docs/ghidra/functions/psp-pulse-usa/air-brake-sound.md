@@ -103,12 +103,21 @@ beyond the reading:
   button.
 - **A second person at the same machine has a pair of their own**, as on the PS2. Their view is
   always the far camera, or the look back.
-- **When the world stands still under the end screens the sound ends** (chosen, not measured):
-  no tick is left there to see the button go up.
-- **A pause ends the sound without the release** (chosen, not measured), as it ends the engine's. A
-  brake still down on resuming starts a new play, press sound first. What the original does with a
-  held brake in its pause is unread: it stops the cue sequencer and keys no voice off
-  ([pause-menu.md](../../../ui/pause-menu.md), "Sound"), so its loop may sound on.
+- **When the world stands still under the end screens the handle is let go, so the release
+  plays** (chosen, not measured):
+  no tick is left there to see the button go up. Our own endings that stop the world are the
+  only ones; the original's keeps ticking ([below](#pause-and-end-screens)).
+
+## Pause and end screens
+
+Measured 2026-12-29, PPSSPP v1.20.4, Pulse USA, Time Trial, one boot, one run each.
+
+| Ending | Original | Confidence | Ours, Pulse |
+| --- | --- | --- | --- |
+| Pause | the handler is paused and its voices muted; no release, no new press on resume; a release or press made in the pause takes effect after it ([pause-menu.md](../../../ui/pause-menu.md), "Sound") | 90 | the same |
+| Crossing the line, `Race End Photo` | the handle lives on while the button is down; letting go plays the release | 80 | the same: the pads are noted under the panels (`Race::note_brakes_under_the_end_screens`) |
+| `EndRace Results` / `Rewards` | a held handle was not tested; a new press opens none (`race_manager+0x7c8` reads 4, the play needs 2) | 70 | no new press once finished |
+| Restart, quit | every handler is gone at once, output at the floor, no release (`FUN_0893a8d4` / `FUN_08992ea0`, from `InGame_Destruct` and `Race_CreateModeObject`) | 85 | the same: stopped with no release |
 
 Tests: `crates/raceplay/src/tests/air_brake_sound.rs` (when and from where),
 `crates/raceplay/tests/air_brake_sound_ground_truth.rs` (which voices, off the discs).
