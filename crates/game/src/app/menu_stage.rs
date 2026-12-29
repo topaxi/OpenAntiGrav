@@ -1330,9 +1330,7 @@ impl MenuStage {
             view,
             &rows,
             viewport,
-            clip.and_then(|(index, left, right)| {
-                Some((index.checked_sub(split)?, left, right))
-            }),
+            clip.and_then(|(index, left, right)| Some((index.checked_sub(split)?, left, right))),
         );
         Ok(())
     }

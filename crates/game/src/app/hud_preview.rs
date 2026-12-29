@@ -66,7 +66,7 @@ pub(crate) struct HudPreview {
     /// The HUD on screen, and what it was read for. Kept while another is being read, so a
     /// stepped HUD STYLE does not blink.
     ready: Option<(Key, Box<Overlay>)>,
-    loading: Option<(Key, oag_thread::Task<Option<Box<oag_hud::Assets>>>)>,
+    loading: Option<(Key, oag_thread::Task<Option<Box<Overlay>>>)>,
     /// A load that produced no HUD, so it is not asked for again every frame.
     failed: Option<Key>,
     readout: Readout,
@@ -119,13 +119,20 @@ impl HudPreview {
     }
 
     fn load(&mut self, gpu: &Gpu, settings: &Settings, request: Request) {
-        if let Some((key, task)) = &mut self.loading {
+        if let Some((_, task)) = &mut self.loading {
             if !task.is_finished() {
                 return;
             }
-            let key = key.clone();
-            let assets = self.loading.take().and_then(|(_, mut task)| task.join());
-            self.take(gpu, settings, key, assets.and_then(Result::ok).flatten());
+            if let Some((key, mut task)) = self.loading.take() {
+                match task.join().and_then(Result::ok).flatten() {
+                    Some(overlay) => self.ready = Some((key, overlay)),
+                    None => {
+                        warn!("HUD preview: no HUD to show");
+                        self.ready = None;
+                        self.failed = Some(key);
+                    }
+                }
+            }
         }
         let key = &request.key;
         if self.ready.as_ref().is_some_and(|(have, _)| have == key)
@@ -135,42 +142,21 @@ impl HudPreview {
         }
         let key = request.key.clone();
         debug!("HUD preview: reading {}'s HUD", key.title);
-        let task = oag_thread::Task::spawn("hud-preview", move || read(request));
-        self.loading = Some((key, task));
-    }
-
-    fn take(
-        &mut self,
-        gpu: &Gpu,
-        settings: &Settings,
-        key: Key,
-        assets: Option<Box<oag_hud::Assets>>,
-    ) {
-        let started = web_time::Instant::now();
-        let built = assets.and_then(|assets| {
-            Overlay::new(
-                gpu.device(),
-                gpu.queue(),
-                gpu.format(),
-                &assets,
-                settings.graphics.hud_scale,
-            )
-            .map_err(|error| warn!("HUD preview: {error:#}"))
-            .ok()
-            .flatten()
+        // The GPU half is built on the worker too: it costs tens of milliseconds on HD.
+        let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
+        let format = gpu.format();
+        let scale = settings.graphics.hud_scale;
+        let guard = oag_thread::gpu_workers::Guard::enter("hud-preview");
+        let task = oag_thread::Task::spawn("hud-preview", move || {
+            guard.hold_to_thread_end();
+            let assets = read(request)?;
+            Overlay::new(&device, &queue, format, &assets, scale)
+                .map_err(|error| warn!("HUD preview: {error:#}"))
+                .ok()
+                .flatten()
+                .map(Box::new)
         });
-        debug!(
-            "HUD preview: overlay built in {:.1} ms",
-            started.elapsed().as_secs_f64() * 1e3
-        );
-        match built {
-            Some(overlay) => self.ready = Some((key, Box::new(overlay))),
-            None => {
-                warn!("HUD preview: no HUD to show");
-                self.ready = None;
-                self.failed = Some(key);
-            }
-        }
+        self.loading = Some((key, task));
     }
 
     /// What the menu does this frame.
@@ -259,7 +245,7 @@ impl MakeWay for oag_ui::menu::Layers {
         let centre = (size.0 * 0.5, size.1 * 0.5);
         match how {
             Yield::Stay => self,
-            Yield::Fade => self.zoomed(centre, 1.0, 0.12),
+            Yield::Fade => self.zoomed(centre, 1.0, 0.3),
             Yield::Shrink => self.zoomed(centre, 0.55, 1.0),
         }
     }

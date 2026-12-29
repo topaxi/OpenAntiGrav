@@ -34,8 +34,7 @@ impl Session {
                 parked.run.campaign_cell.as_ref(),
                 parked.record_target.as_ref(),
             );
-            let cockpit =
-                parked.race.camera_view() == oag_display::display::CameraView::Internal;
+            let cockpit = parked.race.camera_view() == oag_display::display::CameraView::Internal;
             Some((readout, parked.race.core.sim.world.mode(), cockpit))
         });
         let mut options = options.clone();
