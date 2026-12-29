@@ -163,7 +163,7 @@ fn check_runtime_layout(title: &Title, skin: &str, loaded: &race::Loaded) {
         place: 8,
         ships: 8,
         // 130 ticks: 2.16 s.
-        lap_ticks: oag_hud::live::Live::new(130),
+        lap_ticks: 130,
         shield: 100.0,
         shield_max: 100.0,
         ..oag_hud::Readout::default()

@@ -187,7 +187,7 @@ fn one_view_each(count: usize) -> Vec<Readout> {
     (0..count)
         .map(|_| Readout {
             mode: oag_race::Mode::SingleRace,
-            speed_kmh: oag_hud::live::Live::new(120.0),
+            speed_kmh: 120.0,
             lap: 1,
             laps: 3,
             ..Readout::blank()

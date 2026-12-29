@@ -185,7 +185,7 @@ fn flash_forces_red_above_the_floor() {
 #[test]
 fn the_flash_does_not_bleed_into_the_speed_bar() {
     let mut readout = readout_with(90.0, 100.0, true);
-    readout.speed_kmh = crate::live::Live::new(300.0);
+    readout.speed_kmh = 300.0;
     let color = drawn_colour(&readout, "SpeedBar").expect("a half-full speed bar draws");
     assert_eq!(color, argb_to_rgba(0xFF7D_EFC0));
 }
@@ -231,7 +231,7 @@ fn absorbing_suppresses_forced_red_below_the_floor() {
 fn absorbing_blinks_even_when_healthy() {
     let mut readout = readout_with(90.0, 100.0, false);
     readout.shield_absorbing = true;
-    readout.shield_blink_phase = crate::live::Live::new(0.2); // floor(0.2*8)=1, the "off" half of the cycle.
+    readout.shield_blink_phase = 0.2; // floor(0.2*8)=1, the "off" half of the cycle.
     let colours = drawn_colours(&readout, "ShieldBar");
     let bar = colours.last().expect("a 90% absorbing bar still draws");
     assert_eq!(bar[3], 0.0, "the off phase zeroes the bar's own alpha");
@@ -255,7 +255,7 @@ fn glow_of(
 fn absorbing(phase: f32) -> Readout {
     let mut readout = readout_with(90.0, 100.0, false);
     readout.shield_absorbing = true;
-    readout.shield_blink_phase = crate::live::Live::new(phase);
+    readout.shield_blink_phase = phase;
     readout
 }
 
@@ -378,17 +378,17 @@ fn no_flash_layer_outside_the_absorb_window() {
 #[test]
 fn blink_phase_toggles_every_eighth_of_a_second() {
     let phase_0 = Readout {
-        shield_blink_phase: crate::live::Live::new(0.0),
+        shield_blink_phase: 0.0,
         ..Readout::blank()
     };
     assert!(phase_0.shield_blink_phase_on(), "t=0.0s, phase 0, even");
     let phase_1 = Readout {
-        shield_blink_phase: crate::live::Live::new(0.133),
+        shield_blink_phase: 0.133,
         ..Readout::blank()
     };
     assert!(!phase_1.shield_blink_phase_on(), "t=0.133s, phase 1, odd");
     let phase_2 = Readout {
-        shield_blink_phase: crate::live::Live::new(0.25),
+        shield_blink_phase: 0.25,
         ..Readout::blank()
     };
     assert!(phase_2.shield_blink_phase_on(), "t=0.25s, phase 2, even");

@@ -198,7 +198,7 @@ fn expand(list: &mut Vec<Draw>, copies: u32, centre: [f32; 2], centres: &[[f32; 
 /// Draws every widget of `frame` `n` times for this boost and records the glow stamps in
 /// [`Frame::glow`]: the speed bar's fill (`speed`, its rectangle) while a boost runs, and the
 /// `absorb` stamps, each repeated and shifted with its widget. With no boost the widgets are drawn
-/// once and only the `absorb` stamps are recorded. Whether it drew any widget more than once.
+/// once and only the `absorb` stamps are recorded.
 pub(super) fn smear(
     frame: &mut Frame,
     art: &oag_title::HudArt,
@@ -206,11 +206,11 @@ pub(super) fn smear(
     readout: &Readout,
     speed: &[[f32; 4]],
     absorb: &[GlowStamp],
-) -> bool {
+) {
     let n = copies(art, readout);
     let Some(law) = art.boost_smear.filter(|_| n >= 2) else {
         frame.glow.extend_from_slice(absorb);
-        return false;
+        return;
     };
     let centre = [f32::from(law.centre[0]), f32::from(law.centre[1])];
     let value = stamp(art, readout);
@@ -240,7 +240,6 @@ pub(super) fn smear(
     expand(&mut frame.small_text, n, centre, &[], true);
     expand(&mut frame.default_text, n, centre, &[], true);
     expand(&mut frame.skin_text, n, centre, &[], true);
-    true
 }
 
 #[cfg(test)]

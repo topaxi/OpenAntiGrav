@@ -40,8 +40,9 @@ the sum, and fails from 2 % on with the most run of them and the commands above.
 built all the same, so the search can take it. A new function is not counted, only what it took
 over from.
 
-Of ten commits in a row it would have failed one, the cage's, which wrote hot code anew (4.9 %);
-the others came to 0.5 % or less, a player's build against the test build's list to 0.3 %.
+Counted one against the next, two of 17 commits would have failed: the cage's, which wrote hot code
+anew (4.9 %), and a merge of `main` (3.4 %). The others came to 1.5 % or less, a player's build
+against the test build's list to 0.3 %.
 
 Too little to fail does not mean free: the sum grows until the next search, so search again before
 a build is timed against another. `python3 -I test_order.py` tests the counting.

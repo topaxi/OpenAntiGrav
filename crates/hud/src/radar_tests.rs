@@ -113,9 +113,7 @@ fn art_with_radar() -> oag_title::HudArt {
 fn the_dot_of_a_slot_moves_and_fades_and_the_others_stay_hidden() {
     let layout = half_radar_layout();
     let mut readout = Readout::blank();
-    let mut slots = readout.radar_blips.get();
-    slots[3] = Some(blip([0.0, 0.0, 100.0]));
-    readout.radar_blips = slots.into();
+    readout.radar_blips[3] = Some(blip([0.0, 0.0, 100.0]));
     let dots = super::radar::dot_sprites(&layout, &art_with_radar(), &readout);
     assert_eq!(dots.len(), 1);
     assert_eq!(dots[0].name, "RadarDot3");
@@ -128,9 +126,7 @@ fn the_dot_of_a_slot_moves_and_fades_and_the_others_stay_hidden() {
 #[test]
 fn a_title_that_does_not_draw_the_radar_draws_no_dots() {
     let mut readout = Readout::blank();
-    let mut slots = readout.radar_blips.get();
-    slots[0] = Some(blip([0.0, 0.0, 100.0]));
-    readout.radar_blips = slots.into();
+    readout.radar_blips[0] = Some(blip([0.0, 0.0, 100.0]));
     let art = oag_title::HudArt {
         always_on: &[],
         ..*oag_pulse::hud::ART

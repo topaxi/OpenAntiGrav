@@ -94,8 +94,7 @@ fn watch(run: &mut Run, race: &Race) {
             .collect(),
     );
     let readout = race.readout();
-    run.clocks
-        .push((readout.lap_ticks.get(), readout.race_ticks.get()));
+    run.clocks.push((readout.lap_ticks, readout.race_ticks));
     if TEXT_AT.contains(&tick) {
         run.text.push((tick, format!("{:?}", race.core.sim)));
     }
@@ -280,7 +279,7 @@ fn seeks_reproduce(title: &str, timeline: &mut Timeline, run: &Run) {
         );
         let readout = timeline.probe().readout();
         assert_eq!(
-            (readout.lap_ticks.get(), readout.race_ticks.get()),
+            (readout.lap_ticks, readout.race_ticks),
             run.clocks[target as usize],
             "{title}: the HUD's lap and race clocks at tick {target} after a seek"
         );

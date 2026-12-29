@@ -251,7 +251,7 @@ fn clocks(ticks: u64) -> Vec<(u64, u64)> {
     );
     let at = |race: &Race| {
         let readout = race.readout();
-        (readout.lap_ticks.get(), readout.race_ticks.get())
+        (readout.lap_ticks, readout.race_ticks)
     };
     let mut clocks = vec![at(&race)];
     for tick in 0..ticks {
@@ -283,7 +283,7 @@ fn the_hud_clocks_after_a_seek_are_the_live_races_at_that_tick() {
         viewer.seek(&mut race, target);
         let readout = race.readout();
         assert_eq!(
-            (readout.lap_ticks.get(), readout.race_ticks.get()),
+            (readout.lap_ticks, readout.race_ticks),
             live[target as usize],
             "the HUD's clocks after a seek to tick {target}"
         );

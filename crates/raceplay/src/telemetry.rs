@@ -236,17 +236,15 @@ impl Race {
             if self.core.sim.course.is_some() {
                 readout.lap = held.lap;
             }
-            readout.race_ticks = held.race_ticks.into();
-            readout.lap_ticks = held.lap_ticks.into();
+            readout.race_ticks = held.race_ticks;
+            readout.lap_ticks = held.lap_ticks;
         }
         if let Some(hud) = self.view.capture_hud.as_ref().filter(|_| primary) {
             readout.place = hud.place;
             readout.lap = hud.lap;
-            readout.lap_ticks = hud.lap_ticks.into();
-            readout.race_ticks = hud.race_ticks.into();
-            if let Some(speed) = hud.speed_kmh {
-                readout.speed_kmh = speed.into();
-            }
+            readout.lap_ticks = hud.lap_ticks;
+            readout.race_ticks = hud.race_ticks;
+            readout.speed_kmh = hud.speed_kmh.unwrap_or(readout.speed_kmh);
             if let Some(percent) = hud.shield_percent {
                 readout.shield = readout.shield_max * percent * 0.01;
             }
@@ -265,7 +263,7 @@ impl Race {
             }
             if let Some(flash) = hud.shield_flash {
                 readout.shield_flashing = flash.timer > 0.0;
-                readout.shield_blink_phase = oag_hud::live::Live::new(flash.blink);
+                readout.shield_blink_phase = flash.blink;
             }
             if let Some(seconds) = hud.autopilot_seconds.filter(|&seconds| seconds > 0.0) {
                 // The same icon fallback and countdown a running Autopilot gives above.

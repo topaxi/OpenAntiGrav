@@ -83,8 +83,8 @@ fn check_event_3(source: &Path, [pass, elite, best]: [&str; 3], best_seconds: u6
         apply_record_target(&mut readout, target.as_ref(), None);
         readout.time_trial_pace = oag_hud::pace_for(
             readout.mode,
-            readout.race_ticks.get(),
-            readout.lap_ticks.get(),
+            readout.race_ticks,
+            readout.lap_ticks,
             None,
             target.as_ref(),
         );

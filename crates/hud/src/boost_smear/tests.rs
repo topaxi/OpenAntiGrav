@@ -60,7 +60,7 @@ fn with_art<R>(art: &oag_title::HudArt, f: impl FnOnce(&Context<'_>) -> R) -> R 
 
 fn boosting(phase: f32) -> Readout {
     Readout {
-        speed_kmh: crate::live::Live::new(500.0),
+        speed_kmh: 500.0,
         boost_phase: phase,
         ..Readout::blank()
     }

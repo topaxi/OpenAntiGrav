@@ -122,7 +122,7 @@ fn every_view_draws_its_own_slots_numbers_inside_its_own_rectangle() {
     // in something the HUD prints.
     let speeds: Vec<u32> = views
         .iter()
-        .map(|v| v[0].readout.speed_kmh.get() as u32)
+        .map(|v| v[0].readout.speed_kmh as u32)
         .collect();
     assert!(
         speeds.iter().any(|&s| s != speeds[0]),

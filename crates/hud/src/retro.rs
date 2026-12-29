@@ -158,7 +158,7 @@ fn tenths(cx: &Context<'_>, readout: &Readout, kind: RetroHud, label: &Label) ->
         }),
         RetroHud::Wipeout2097 => {
             let clock = cx.layout.label("CurrentTime")?;
-            let text = time_parts(kind, readout.lap_ticks.get()).0;
+            let text = time_parts(kind, readout.lap_ticks).0;
             Some(Label {
                 x: label.x - cx.layout.tenths_local_x
                     + width(cx, clock, &text, clock.scale)
@@ -213,10 +213,10 @@ pub(super) fn text(cx: &Context<'_>, readout: &Readout, label: &Label) -> Option
         // The place counter's `0` padding is a literal on a nameless widget.
         "" => label.string.clone(),
         // The skins author the unit as a label of their own, or not at all.
-        "SpeedBarText" => Some(format!("{:.0}", readout.speed_kmh.get().max(0.0))),
+        "SpeedBarText" => Some(format!("{:.0}", readout.speed_kmh.max(0.0))),
         "Lap Outof" if readout.speed_lap && readout.lap > 0 => Some(SPEED_LAP_TOTAL.to_string()),
-        "CurrentTime" => Some(time_parts(kind, readout.lap_ticks.get()).0),
-        "CurrentTimeTenths" => Some(time_parts(kind, readout.lap_ticks.get()).1),
+        "CurrentTime" => Some(time_parts(kind, readout.lap_ticks).0),
+        "CurrentTimeTenths" => Some(time_parts(kind, readout.lap_ticks).1),
         // `wo3` prints the percentage; `2097` never writes the widget.
         "ShieldBarText" => Some(match kind {
             RetroHud::Wipeout3 => super::runtime::shield_digits(readout),
@@ -296,7 +296,7 @@ fn energy_rgb(readout: &Readout) -> u32 {
     let percent = readout.shield_fraction() * 100.0;
     let flashing =
         readout.shield_absorbing || readout.shield_flashing_whole || percent <= CRITICAL_PERCENT;
-    let on = (readout.shield_blink_phase_whole.get() * PHASES_PER_SECOND).floor() as i64 % 2 == 0;
+    let on = (readout.shield_blink_phase_whole * PHASES_PER_SECOND).floor() as i64 % 2 == 0;
     if !(flashing && on) {
         0x00FF_FFFF
     } else if readout.shield_absorbing {

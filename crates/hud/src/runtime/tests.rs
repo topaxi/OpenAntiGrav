@@ -215,10 +215,7 @@ fn a_critical_readout_flashes_the_background_and_blinks_the_number() {
         ..readout(15.0)
     };
     // The accumulator at 0 is phase 0 (on); at 0.133 s it is phase 1 (off).
-    let (on, off) = (
-        at(crate::live::Live::new(0.0)),
-        at(crate::live::Live::new(0.133)),
-    );
+    let (on, off) = (at(0.0), at(0.133));
     with_hd(oag_hd::hud::ART, |cx| {
         assert_eq!(colour(cx, &on, "DamageBarBg"), Some(argb(0xFFFF_0000)));
         assert_eq!(colour(cx, &on, "ShieldBarText"), Some(argb(0xFF16_64FF)));
@@ -259,20 +256,20 @@ fn a_hit_flashes_a_healthy_readout() {
 /// the original; the off start follows from it).
 #[test]
 fn the_phase_is_the_accumulators_and_not_the_race_clock() {
-    let r = |race_ticks: u64, phase| Readout {
-        race_ticks: race_ticks.into(),
+    let r = |race_ticks, phase| Readout {
+        race_ticks,
         shield_blink_phase_whole: phase,
         ..readout(15.0)
     };
     with_hd(oag_hd::hud::ART, |cx| {
         for ticks in [0, 8, 1000] {
             assert_eq!(
-                colour(cx, &r(ticks, crate::live::Live::new(0.9833)), "DamageBarBg"),
+                colour(cx, &r(ticks, 0.9833), "DamageBarBg"),
                 Some(argb(0xFFFF_FFFF)),
                 "off at {ticks} whatever the clock says"
             );
             assert_eq!(
-                colour(cx, &r(ticks, crate::live::Live::new(0.0)), "DamageBarBg"),
+                colour(cx, &r(ticks, 0.0), "DamageBarBg"),
                 Some(argb(0xFFFF_0000))
             );
         }
@@ -289,10 +286,7 @@ fn absorbing_blinks_the_fill_and_the_number_and_keeps_the_background_white() {
         shield_blink_phase_whole,
         ..readout(90.0)
     };
-    let (on, off) = (
-        at(crate::live::Live::new(0.0)),
-        at(crate::live::Live::new(0.133)),
-    );
+    let (on, off) = (at(0.0), at(0.133));
     with_hd(oag_hd::hud::ART, |cx| {
         for r in [&on, &off] {
             assert_eq!(colour(cx, r, "DamageBarBg"), Some(argb(0xFFFF_FFFF)));
@@ -541,7 +535,7 @@ fn shielded() -> Readout {
     Readout {
         shield_seconds: 1.967,
         shield_flashing_whole: true,
-        shield_blink_phase_whole: crate::live::Live::new(0.133),
+        shield_blink_phase_whole: 0.133,
         ..readout(100.0)
     }
 }
@@ -678,9 +672,7 @@ fn a_title_without_the_rule_draws_no_proximity_arc() {
 
 fn near_readout(gap: f32, right: f32) -> Readout {
     let mut readout = Readout::blank();
-    let mut slots = readout.proximity_craft.get();
-    slots[3] = Some(crate::proximity::Candidate { gap, right });
-    readout.proximity_craft = slots.into();
+    readout.proximity_craft[3] = Some(crate::proximity::Candidate { gap, right });
     readout
 }
 

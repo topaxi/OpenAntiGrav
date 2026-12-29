@@ -10,12 +10,10 @@
 //! Nothing here needs a GPU, which is what lets a test ask what a real race's
 //! HUD would draw. [`super::Overlay`] is the half that does.
 
-use super::kept::{Record, Widget};
-use super::widgets::{self, LabelRules, Marks, Pass};
 use super::{
-    Draw, Label, Layout, Precision, Readout, Sprite, format_lap_time,
+    Draw, Font, Label, Layout, Precision, Readout, Sprite, format_lap_time, is_screen_positioned,
     lap_splits::{lap_split_row_text, lap_split_sprites},
-    text_rules::TextRules,
+    text_rules::{TextRules, top_edge},
 };
 
 /// The colour a glyph's baked outline takes when a widget names none.
@@ -188,15 +186,15 @@ pub(super) fn text_for(
         // speed `%.0f` (below 5 as `0`), puts everything but the last two characters in
         // `SpeedL` and the last two in `SpeedR`, or all of a short string in `SpeedR`.
         "SpeedL" | "SpeedR" => {
-            let shown = readout.speed_kmh.get().max(0.0);
+            let shown = readout.speed_kmh.max(0.0);
             let digits = format!("{:.0}", if shown < 5.0 { 0.0 } else { shown });
             let split = digits.len().saturating_sub(2);
             let (head, tail) = digits.split_at(if digits.len() < 3 { 0 } else { split });
             Some(if label.name == "SpeedL" { head } else { tail }.to_string())
         }
         "SpeedBarText" => Some(match speed_unit {
-            true => format!("{:.0} kmh", readout.speed_kmh.get().max(0.0)),
-            false => format!("{:.0}", readout.speed_kmh.get().max(0.0)),
+            true => format!("{:.0} kmh", readout.speed_kmh.max(0.0)),
+            false => format!("{:.0}", readout.speed_kmh.max(0.0)),
         }),
         // HD's and Omega's thrust readout: the whole percent, truncated
         // (`98.99999` prints `98`, as the original's frames do), then `%`.
@@ -295,7 +293,7 @@ pub(super) fn text_for(
             (readout.place > 0 && readout.ships > 0).then(|| readout.ships.to_string())
         }
         // Running clocks: tenths. See [`Precision`].
-        "CurrentTime" => Some(format_lap_time(readout.lap_ticks.get(), Precision::Tenths)),
+        "CurrentTime" => Some(format_lap_time(readout.lap_ticks, Precision::Tenths)),
         // Pulse authors an `idstring` caption here; HD's `HUD_lap_times.xml`
         // authors `string="1"` in the lap hexagon instead. The widget is
         // `hud+0x298`: bound once, and rewritten only by
@@ -327,7 +325,7 @@ pub(super) fn text_for(
         // see [`time_trial_colour`].
         "TotalTime" => (!place_shown).then(|| match readout.time_trial_pace {
             Some(pace) => format_lap_time(u64::from(pace.remaining_ticks), total_precision),
-            None => format_lap_time(readout.race_ticks.get(), total_precision),
+            None => format_lap_time(readout.race_ticks, total_precision),
         }),
         "TotalTimeTxt" => (!place_shown)
             .then(|| match readout.time_trial_pace {
@@ -851,7 +849,7 @@ impl Frame {
 /// too faint to see at that exposure, this rule is what to revisit.
 #[must_use]
 pub fn draw_list(cx: &Context<'_>, readout: &Readout) -> Frame {
-    list(cx, readout, Sight::Drawn, &mut Record::default())
+    list(cx, readout, Sight::Drawn)
 }
 
 /// [`draw_list`] without the lock-on reticle, for a caller that places the reticle itself
@@ -859,7 +857,7 @@ pub fn draw_list(cx: &Context<'_>, readout: &Readout) -> Frame {
 /// [`draw_list`] given the readout with `sight` taken out, without copying the readout.
 #[must_use]
 pub fn draw_list_without_sight(cx: &Context<'_>, readout: &Readout) -> Frame {
-    list(cx, readout, Sight::Left, &mut Record::default())
+    list(cx, readout, Sight::Left)
 }
 
 /// Whether [`list`] draws the readout's lock-on reticle.
@@ -869,13 +867,7 @@ enum Sight {
     Left,
 }
 
-/// [`draw_list`], noting in `record` what can be kept of it.
-pub(super) fn recorded_list(cx: &Context<'_>, readout: &Readout, record: &mut Record) -> Frame {
-    list(cx, readout, Sight::Drawn, record)
-}
-
-fn list(cx: &Context<'_>, readout: &Readout, sight: Sight, record: &mut Record) -> Frame {
-    record.open(readout);
+fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
     if readout.looking_back {
         return super::reverse_view::frame(cx, readout);
     }
@@ -907,17 +899,15 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight, record: &mut Record) 
         &ungated
     };
     let mut frame = Frame::default();
-    let mut marks = Marks::default();
-    let pass = Pass {
-        cx,
-        readout,
-        styles: readout.ext.styles(),
-    };
+    let mut stamped: Vec<[f32; 4]> = Vec::new();
+    let mut absorbed: Vec<super::boost_smear::GlowStamp> = Vec::new();
+
+    let styles = readout.ext.styles();
     // An always-on name draws **once**, even where the layout authors it twice.
     // See `ONE_WIDGET_PER_NAME`.
     let mut drawn_once: Vec<&str> = Vec::new();
     let hide_panel = super::head_to_head::hides_place_panel(cx, readout);
-    for (index, sprite) in cx.layout.sprites.iter().enumerate() {
+    for sprite in &cx.layout.sprites {
         if (hide_panel && sprite.name == "PositionPanel")
             || super::dialect_2048::replaced_by_pad_meter(cx.art, &sprite.name, readout)
             || !(cx.art.always_on.contains(&sprite.name.as_str())
@@ -927,9 +917,148 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight, record: &mut Record) 
             continue;
         }
         drawn_once.push(sprite.name.as_str());
-        let before = record.before(readout, &frame, &marks);
-        widgets::sprite(&pass, sprite, &mut frame, &mut marks);
-        record.widget(readout, Widget::Sprite(index), before, &frame, &marks);
+        // `EnergyBg`'s critical-threshold tint, 2048 only - see
+        // `dialect_2048::energy_bg_tint`. Tried after HD's own runtime
+        // mechanism so a title with both never has one silently mask the
+        // other; only one of the two ever answers `Some` for a given name.
+        let tinted = super::retro::tinted(cx, readout, sprite)
+            .or_else(|| super::runtime::tinted(cx, readout, sprite))
+            .or_else(|| super::dialect_2048::energy_bg_tint(sprite, readout));
+        let fill = super::runtime::shield_fill(cx, readout, sprite);
+        let backing = super::runtime::countdown_backing(cx, readout, sprite);
+        let sprite = tinted.as_ref().unwrap_or(sprite);
+        let tip_dx = super::bar_tip::dx(cx, readout, &sprite.name);
+        let marked;
+        let sprite = if tip_dx == 0.0 {
+            sprite
+        } else {
+            marked = Sprite {
+                rect: [
+                    sprite.rect[0] + tip_dx,
+                    sprite.rect[1],
+                    sprite.rect[2],
+                    sprite.rect[3],
+                ],
+                ..sprite.clone()
+            };
+            &marked
+        };
+        // `ShieldBar`'s absorb flash, painted *under* the bar - see
+        // `shield_bar::tint`. `None` outside the absorb window.
+        let mut flash = None;
+        let mut added = None;
+        let bar = bar_fraction(&sprite.name, readout, cx.art);
+        let drawn = match bar {
+            // A bar at zero is not drawn at all: a zero-width quad is a
+            // degenerate triangle pair, and asking the rasteriser to do nothing
+            // is worse than not asking.
+            Some(fraction) if fraction <= 0.0 => None,
+            Some(fraction) => {
+                let tipped = cx
+                    .art
+                    .bar_tip
+                    .is_some_and(|law| law.bars.iter().any(|bar| bar.fill == sprite.name));
+                let extra = super::ext_draws::bar_extra(&readout.ext, &sprite.name);
+                // A tipped bar's cropped fill ends in the art's pointed tip, so the added
+                // share is split off that fill whole.
+                // The fill is cropped without its strings and drawn from the widget's own
+                // `src`; only a bar with an added share splits a whole copy.
+                let mut cropped = if let Some(extra) = extra {
+                    let (base, tail) = if tipped {
+                        let whole = super::bar_tip::crop(sprite, fraction);
+                        super::ext_draws::split_bar(&whole, 1.0, extra)
+                    } else {
+                        super::ext_draws::split_bar(sprite, fraction, extra)
+                    };
+                    added = tail.and_then(|tail| sprite_draw(&tail, cx.sheet));
+                    base
+                } else if let Some(cropped) = super::retro::cropped(cx, sprite, fraction) {
+                    cropped
+                } else if tipped {
+                    super::bar_tip::crop_geometry(sprite, fraction)
+                } else {
+                    crop_geometry(sprite, fraction)
+                };
+                // `ShieldBar` alone: confirmed against the digits this
+                // function formats, `"%"` and not `"kmh"`. See
+                // `shield_bar::tint` for the three rules it applies.
+                if sprite.name == "ShieldBar" {
+                    flash = super::shield_bar::tint(
+                        &mut cropped,
+                        &sprite.src,
+                        readout,
+                        cx.art,
+                        cx.sheet,
+                    );
+                }
+                sprite_draw_from(&sprite.src, &cropped, cx.sheet)
+            }
+            // `EnergyBar`/`EnergyBarDelay`, 2048 only - see
+            // `dialect_2048::vertical_bar_fraction`. The frames show `EnergyBar` live as
+            // opaque white rather than its authored green at half alpha
+            // (`dialect_2048::ENERGY_BAR_RUNTIME_COLOUR`); `EnergyBarDelay` is authored white.
+            None => match super::dialect_2048::vertical_bar_fraction(&sprite.name, readout) {
+                Some(fraction) if fraction <= 0.0 => None,
+                Some(fraction) => {
+                    let mut cropped = crop_vertically(sprite, fraction);
+                    if let Some(colour) = super::dialect_2048::energy_bar_colour(&sprite.name) {
+                        cropped.color = colour;
+                    }
+                    sprite_draw(&cropped, cx.sheet)
+                }
+                None => sprite_draw(sprite, cx.sheet),
+            },
+        };
+        let element = styles.then(|| super::ext_draws::element_of(&sprite.name));
+        let element = element.flatten();
+        let recolour = !sprite.name.ends_with("Bg") && !sprite.name.ends_with("BG");
+        let styled = |draw: Draw, recolour: bool| match element {
+            Some(element) => super::ext_draws::style(&readout.ext, element, recolour, draw),
+            None => draw,
+        };
+        frame.sprites.extend(flash.map(|draw| styled(draw, false)));
+        if cx
+            .art
+            .boost_smear
+            .is_some_and(|law| law.stamp == sprite.name)
+            && let Some(Draw::Sprite { rect, .. }) = &drawn
+        {
+            stamped.push(*rect);
+        }
+        if super::concave::COLUMNED.contains(&sprite.name.as_str())
+            && let Some(Draw::Sprite { rect, .. }) = &drawn
+        {
+            frame.columns.push(*rect);
+        }
+        if let Some(law) = cx.art.absorb_glow.filter(|law| law.fill == sprite.name)
+            && readout.shield_absorbing
+            && let Some(Draw::Sprite { rect, .. }) = &drawn
+        {
+            absorbed.push(super::boost_smear::GlowStamp {
+                rect: *rect,
+                value: law.value,
+                view: None,
+            });
+        }
+        // A bar's fill keeps its own alpha, as does the shield fill; every other lit panel scales.
+        frame.sprites.extend(
+            drawn
+                .map(|draw| {
+                    if bar.is_some() {
+                        draw
+                    } else {
+                        lit_draw(cx, draw)
+                    }
+                })
+                .map(|draw| styled(draw, recolour)),
+        );
+        frame.sprites.extend(added.map(|draw| styled(draw, false)));
+        frame
+            .sprites
+            .extend(backing.map(|draw| styled(lit_draw(cx, draw), recolour)));
+        frame
+            .sprites
+            .extend(fill.map(|draw| styled(draw, recolour)));
     }
     frame.sprites.extend(
         super::runtime::arc_sprites(cx, readout)
@@ -954,11 +1083,9 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight, record: &mut Record) 
     }
 
     // A title that draws its gauge as models (Pure) puts it where the always-on bars would be.
-    let before = record.before(readout, &frame, &marks);
     frame
         .sprites
         .extend(super::bar_models::bar_model_draws(cx, readout));
-    record.widget(readout, Widget::BarModels, before, &frame, &marks);
 
     // The lock-on reticle, over the bars and under the text - it is the only
     // HUD sprite anchored on the *world* rather than on the screen, so it moves
@@ -1052,33 +1179,144 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight, record: &mut Record) 
 
     // Head2Head's own gap readout replaces the place widgets wholesale.
     let head_to_head = super::head_to_head::draws(cx, readout, &mut frame);
-    let rules = LabelRules {
-        next_row,
-        place_shown,
-        speed_unit,
-        position_combined,
-        ghost_rows,
-        head_to_head,
-    };
-    record.rules = Some(rules);
 
-    for (index, label) in cx.layout.labels.iter().enumerate() {
-        let before = record.before(readout, &frame, &marks);
-        widgets::label(&pass, &rules, label, &mut frame);
-        record.widget(readout, Widget::Label(index), before, &frame, &marks);
+    for label in &cx.layout.labels {
+        if !is_screen_positioned(&label.name)
+            || (head_to_head && super::head_to_head::owns(&label.name))
+        {
+            continue;
+        }
+        let placed = super::retro::placed(cx, readout, label)
+            .or_else(|| super::dialect_2048::placed_sub_weapon(cx, readout, label));
+        let label = placed.as_ref().unwrap_or(label);
+        let tipped = super::retro::text(cx, readout, label)
+            .or_else(|| super::bar_tip::text(cx.art, readout, &label.name, speed_unit))
+            .or_else(|| super::runtime::countdown_text(cx, readout, &label.name))
+            .or_else(|| {
+                super::time_trial_pace::ladder_caption(cx.art, readout, &label.name, cx.strings)
+            })
+            .or_else(|| super::pickup_figures::text(cx.art, readout, label, cx.strings));
+        // A score-over-target layout writes its own widgets over every other rule.
+        let ruled = super::score_over::text(cx.layout, readout, &label.name, cx.strings);
+        let generic = || {
+            tipped.or_else(|| {
+                text_for(
+                    label,
+                    readout,
+                    cx.strings,
+                    TextRules {
+                        place_shown,
+                        speed_unit,
+                        classes: cx.art.zone_speed_classes,
+                        shield_percent: cx.art.shield_percent,
+                        position_combined,
+                        ghost_rows,
+                        total_precision: if cx.art.total_time_hundredths {
+                            Precision::Hundredths
+                        } else {
+                            Precision::Tenths
+                        },
+                    },
+                )
+            })
+        };
+        let Some(text) = ruled.unwrap_or_else(generic) else {
+            continue;
+        };
+        if text.is_empty() {
+            continue;
+        }
+        // The kill column's rows are drawn at the size the row's own craft
+        // gets: the player's larger. Everything downstream reads `label`.
+        let scaled;
+        let factor = super::score_over::scale(cx.layout, readout, label)
+            .or_else(|| super::kill_tags::scale(readout, &label.name))
+            .or_else(|| super::xp_popup::scale(readout, &label.name));
+        let label = match factor {
+            Some(factor) => {
+                scaled = Label {
+                    scale: label.scale * factor,
+                    ..label.clone()
+                };
+                &scaled
+            }
+            None => label,
+        };
+        let line_height = match label.font {
+            Font::Small => cx.small_line_height,
+            Font::Default => cx.default_line_height,
+            Font::Skin => cx.skin_line_height,
+            Font::Hud => cx.hud_line_height,
+        };
+        // The next class's name is the one widget in any layout whose authored
+        // position this build overrides, because the layout authors it as a
+        // placeholder - `zone_next_row` carries the whole reasoning.
+        let placed = next_row.filter(|_| label.name == NEXT_CLASS_WIDGETS[1]);
+        let (score_dx, align) = super::zone_score::place(cx, readout, label, &text);
+        let draw = Draw::Text {
+            x: placed.map_or(
+                label.x
+                    + lap_one_dx(cx, readout, &label.name)
+                    + super::time_trial_pace::trailing_one_dx(cx.art, &label.name, &text)
+                    + super::bar_tip::dx(cx, readout, &label.name)
+                    + super::zone_battle::dx(cx, readout, label)
+                    + score_dx,
+                |(_, text)| text[0],
+            ),
+            // The row's `y` is a **top** edge - every `ZonePlus1`-`ZonePlus10`
+            // is `vertalign="top"` - and this label rides that line directly,
+            // so it takes it unconverted rather than through `top_edge`.
+            y: placed.map_or_else(|| top_edge(cx.art, label, line_height), |(_, text)| text[1])
+                - super::xp_popup::rise(readout, &label.name),
+            scale: label.scale,
+            color: super::retro::colour(cx, readout, &label.name)
+                .or_else(|| super::score_over::colour(cx.layout, readout, &label.name))
+                .or_else(|| super::messages::colour(readout, &label.name))
+                .or_else(|| super::detonator::colour(readout, &label.name))
+                .or_else(|| super::time_gap::colour(readout, &label.name))
+                .or_else(|| super::time_trial_pace::time_trial_colour(readout, &label.name))
+                .or_else(|| super::runtime::colour(cx, readout, &label.name))
+                .map_or_else(
+                    || lit_colour(cx, label.color),
+                    |colour| lit_colour(cx, colour),
+                ),
+            // The layout's own `BorderColor`, which is what makes the HUD fonts'
+            // baked outline visible as an outline rather than as more glyph. The
+            // 57 widgets that name none still get one - the original draws it -
+            // from the layout's `HudBGColour`. See `oag_ui::font::Atlas::luma`.
+            border: Some(super::messages::fade_border(
+                readout,
+                &label.name,
+                outline_colour(cx, label.border.unwrap_or(cx.default_border)),
+            )),
+            align,
+            text,
+            wrap_width: None,
+        };
+        let element = styles.then(|| super::ext_draws::element_of(&label.name));
+        let draw = match element.flatten() {
+            Some(element) => super::ext_draws::style(&readout.ext, element, true, draw),
+            None => draw,
+        };
+        let shadow = text_shadow(cx, &draw);
+        let list = match label.font {
+            Font::Small => &mut frame.small_text,
+            Font::Default => &mut frame.default_text,
+            Font::Skin => &mut frame.skin_text,
+            Font::Hud => &mut frame.hud_text,
+        };
+        list.extend(shadow.map(|draw| draw.stretched(label.stretch)));
+        list.push(draw.stretched(label.stretch));
     }
 
     super::score_popup::append(&mut frame, cx, readout);
     // The whole HUD, sprites and text alike, slides with the drawn lean on the titles that
     // measured it - see `sway`.
-    if cx.art.sway.is_some() {
-        let lean = readout.steer_lean_follower.get();
-        super::sway::slide(&mut frame, super::sway::offset(cx.art, lean));
-    }
-    let Marks { stamped, absorbed } = &marks;
-    let smeared =
-        super::boost_smear::smear(&mut frame, cx.art, cx.layout, readout, stamped, absorbed);
-    record.close(readout, smeared);
+    super::sway::slide(
+        &mut frame,
+        super::sway::offset(cx.art, readout.steer_lean_follower),
+    );
+    super::boost_smear::smear(&mut frame, cx.art, cx.layout, readout, &stamped, &absorbed);
     frame
 }
 

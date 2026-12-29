@@ -48,7 +48,7 @@ fn a_measured_sway_slides_every_draw_by_minus_fifteen_per_unit_of_lean() {
         ..Readout::blank()
     };
     let leaning = Readout {
-        steer_lean_follower: crate::live::Live::new(LEAN),
+        steer_lean_follower: LEAN,
         ..still.clone()
     };
     let before = draw_list(&cx, &still);
@@ -73,7 +73,7 @@ fn a_title_with_no_sway_leaves_the_hud_where_it_is() {
     assert!(cx.art.sway.is_none(), "Pulse's HUD is fixed on the screen");
     let still = Readout::blank();
     let leaning = Readout {
-        steer_lean_follower: crate::live::Live::new(LEAN),
+        steer_lean_follower: LEAN,
         ..Readout::blank()
     };
     assert_eq!(draw_list(&cx, &still), draw_list(&cx, &leaning));
@@ -82,10 +82,10 @@ fn a_title_with_no_sway_leaves_the_hud_where_it_is() {
 #[test]
 fn the_y_term_is_drawn_as_zero() {
     let readout = Readout {
-        steer_lean_follower: crate::live::Live::new(-0.7),
+        steer_lean_follower: -0.7,
         ..Readout::blank()
     };
-    let [x, y] = offset(&swaying(), readout.steer_lean_follower.get());
+    let [x, y] = offset(&swaying(), readout.steer_lean_follower);
     assert_eq!(x, 10.5);
     assert_eq!(y, 0.0);
 }

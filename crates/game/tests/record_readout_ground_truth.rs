@@ -92,7 +92,7 @@ fn a_time_trial_draws_the_record_caption_and_counts_down_to_it() {
     let mut readout = race.readout();
     assert_eq!(readout.mode, oag_race::Mode::TimeTrial);
     // Ticks in the countdown are not race time: the clock has not started.
-    assert_eq!(readout.race_ticks.get(), 0);
+    assert_eq!(readout.race_ticks, 0);
 
     let fresh = RecordTarget::new(oag_race::Mode::TimeTrial, "VENOM", Some(&stats), None, None);
     readout.time_trial_pace = pace_for(readout.mode, 0, 0, None, fresh.as_ref());

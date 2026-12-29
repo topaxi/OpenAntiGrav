@@ -383,13 +383,6 @@ one picture every two ticks, 3D on (an emulator's processor time, not a console'
 | HUD step, mean | 2.2 ms | 0.9 ms |
 | HUD step, mean of the slowest 1 % | 15.2 ms | 3.9 ms |
 
-Both ports also keep the list of draws itself (`oag_hud::KeptAssets`). While nothing in the readout
-changed but values that change on nearly every tick (speed, clocks, lean, radar, proximity, the
-shield's blink), only the widgets that read one of those are laid out again. Such a value notes its
-own reads (`oag_hud::live`), so no list says which widget needs what. In a single race three lists of
-four are kept; a boost, a hit and most other modes change more and lay out the whole list. Tests:
-`kept_hud` in `drive/tests/offer.rs`, against the plain list on every tick of a race.
-
 The picture may not change with it: `cargo run --release -p n3ds-check --bin hud <image>
 [ticks] [hold] [give=<weapon>]` runs a race with the HUD laid out as the console does and again
 the plain way, each draw by itself and the glow texel by texel, and stops at the first corner,

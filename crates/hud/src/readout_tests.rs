@@ -74,15 +74,15 @@ fn a_bar_fraction_never_leaves_zero_to_one() {
     let mut readout = Readout::blank();
     let full = 600.0;
 
-    readout.speed_kmh = crate::live::Live::new(0.0);
+    readout.speed_kmh = 0.0;
     assert!((readout.speed_fraction(full) - 0.0).abs() < 1e-6);
-    readout.speed_kmh = crate::live::Live::new(300.0);
+    readout.speed_kmh = 300.0;
     assert!((readout.speed_fraction(full) - 0.5).abs() < 1e-6);
     // Over the maximum clamps rather than overflowing the bar.
-    readout.speed_kmh = crate::live::Live::new(900.0);
+    readout.speed_kmh = 900.0;
     assert!((readout.speed_fraction(full) - 1.0).abs() < 1e-6);
     // Reverse reads as empty, not as a negative-width quad.
-    readout.speed_kmh = crate::live::Live::new(-50.0);
+    readout.speed_kmh = -50.0;
     assert!((readout.speed_fraction(full) - 0.0).abs() < 1e-6);
 }
 
@@ -202,7 +202,7 @@ fn the_two_fonts_go_to_separate_passes() {
     let layout = Layout::from_xml(SAMPLE);
     let strings = strings();
     let readout = Readout {
-        speed_kmh: crate::live::Live::new(300.0),
+        speed_kmh: 300.0,
         lap: 2,
         ..Readout::blank()
     };
@@ -539,7 +539,7 @@ fn no_two_live_labels_overlap() {
     let layout = Layout::from_xml(SAMPLE);
     let strings = strings();
     let readout = Readout {
-        speed_kmh: crate::live::Live::new(300.0),
+        speed_kmh: 300.0,
         lap: 2,
         laps: 3,
         ..Readout::blank()

@@ -561,7 +561,7 @@ pub(super) fn state_sprites(
     }
     if readout.pad_meter.is_none() {
         for i in 0..5u32 {
-            let lit = readout.speed_kmh.get() >= (i + 1) as f32 * SPEED_BAR_STEP_KMH;
+            let lit = readout.speed_kmh >= (i + 1) as f32 * SPEED_BAR_STEP_KMH;
             if let (true, Some(bar)) = (lit, layout.sprite(&format!("SpeedBar{i}"))) {
                 out.push(bar.clone());
             }

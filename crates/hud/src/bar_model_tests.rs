@@ -75,7 +75,7 @@ fn gauge_draws_at(scale: u32, speed: f32, shield: f32) -> Vec<Draw> {
         template_digit: None,
     };
     let readout = Readout {
-        speed_kmh: crate::live::Live::new(speed),
+        speed_kmh: speed,
         shield,
         shield_max: 100.0,
         ..Readout::blank()
@@ -164,7 +164,7 @@ fn the_speed_digits_split_after_the_hundreds() {
     let label = |name: &str| layout.label(name).expect("authored above").clone();
     let text = |name: &str, speed: f32| {
         let readout = Readout {
-            speed_kmh: crate::live::Live::new(speed),
+            speed_kmh: speed,
             ..Readout::blank()
         };
         text_for(

@@ -2,8 +2,6 @@
 //! its view keeps (messages, bar animations, the sight) over it; a port that draws with its own
 //! renderer reads this one.
 
-use oag_hud::live::Live;
-
 use super::*;
 
 impl SimRace {
@@ -19,9 +17,7 @@ impl SimRace {
         let counted = self.sim.course.is_some();
         let held = self.sim.held_for_hud(slot);
         oag_hud::Readout {
-            speed_kmh: Live::new(
-                ship.physics.body.linear_velocity.length() * oag_core::math::SPEED_TO_KMH,
-            ),
+            speed_kmh: ship.physics.body.linear_velocity.length() * oag_core::math::SPEED_TO_KMH,
             // The ship's own pool, which wall contact spends and absorbing a
             // pickup pays back into - `oag_physics::damage`.
             shield: ship.physics.shield,
@@ -56,12 +52,12 @@ impl SimRace {
             // release. `oag_race::race_clock_ticks` has the measurement.
             // The gates and animations that need the raw tick read
             // `world.tick` themselves.
-            race_ticks: Live::new(oag_race::race_clock_ticks(self.sim.world.tick)),
-            lap_ticks: Live::new(if counted {
+            race_ticks: oag_race::race_clock_ticks(self.sim.world.tick),
+            lap_ticks: if counted {
                 race.lap_ticks(self.sim.world.tick)
             } else {
                 oag_race::race_clock_ticks(self.sim.world.tick)
-            }),
+            },
             best_lap_ticks: race.best_lap_ticks,
             // Gated the same as `lap`/`laps` above: a track with no closed ring
             // has no lap history either.
@@ -98,8 +94,8 @@ impl SimRace {
             } else {
                 0
             },
-            radar_blips: Live::new(self.radar_blips(slot)),
-            proximity_craft: Live::new(self.proximity_craft(slot)),
+            radar_blips: self.radar_blips(slot),
+            proximity_craft: self.proximity_craft(slot),
             pickup_figures: self.sim.pickup_figures(slot),
             head_to_head: self.head_to_head(slot),
             kill_tags: self.kill_tags(slot),
@@ -108,7 +104,7 @@ impl SimRace {
             race_line: self.sim.race_line(slot),
             // The drawn lean's follower, which a title with a measured sway slides its whole HUD
             // by (`oag_hud::Readout::steer_lean_follower`). Display state, never hashed.
-            steer_lean_follower: Live::new(ship.physics.steer_lean_follower),
+            steer_lean_follower: ship.physics.steer_lean_follower,
             ..oag_hud::Readout::default()
         }
     }

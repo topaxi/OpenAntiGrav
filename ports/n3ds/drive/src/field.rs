@@ -2,7 +2,6 @@
 //! race, loaded headless and ticked with one person's input. The console and the host build the same
 //! race from the same options, so their world hashes are compared tick for tick.
 
-use std::borrow::Cow;
 use std::cell::RefCell;
 
 use oag_core::math::{Mat4, Vec3};
@@ -259,7 +258,7 @@ pub struct Field {
     /// The circuit's lights as a craft reads them; `None` where it authors none.
     pub lights: Option<HullRig>,
     /// The disc's HUD for this race.
-    pub hud: oag_hud::KeptAssets,
+    pub hud: oag_hud::Assets,
     /// The track panel over the flight; `None` once it has faded, and where the title and
     /// disc have none.
     pub panel: Option<Box<oag_raceplay::track_panel::Assets>>,
@@ -424,7 +423,7 @@ impl Field {
             record,
             stats,
             filing,
-            hud: oag_hud::KeptAssets::new(hud),
+            hud,
             screen_scale: 1.0,
             fov: Default::default(),
             outlines: RefCell::new(hulls.iter().map(|_| OutlineScratch::default()).collect()),
@@ -461,8 +460,8 @@ impl Field {
         readout.incoming = self.warnings.shown().clone();
         readout.time_trial_pace = oag_hud::pace_for(
             readout.mode,
-            readout.race_ticks.get(),
-            readout.lap_ticks.get(),
+            readout.race_ticks,
+            readout.lap_ticks,
             None,
             self.record.as_ref(),
         );
@@ -499,53 +498,42 @@ impl Field {
     /// What the HUD draws this tick, or `None` where the disc authored none that loaded.
     #[must_use]
     pub fn hud_frame(&self) -> Option<oag_hud::Frame> {
-        self.with_hud_frame(oag_hud::Frame::clone)
-    }
-
-    /// Gives `then` what [`Self::hud_frame`] does, without a copy of what stayed the same since
-    /// the last picture.
-    pub fn with_hud_frame<R>(&self, then: impl FnOnce(&oag_hud::Frame) -> R) -> Option<R> {
         if !self.race.hud_shown() {
             return None;
         }
         // Bare: the look back of a title that hides its HUD, which keeps the markers alone.
         let bare = self.race.hud_bare();
         let hud = &self.hud;
+        let layout = hud.layout.as_ref()?;
+        let cx = oag_hud::Context {
+            layout,
+            strings: &hud.strings,
+            sheet: &hud.sheet,
+            art: hud.art,
+            hud_line_height: hud.font.line_height,
+            small_line_height: hud.small_font.line_height,
+            default_line_height: hud.default_font.line_height,
+            skin_line_height: hud.skin_font.line_height,
+            skin_atlas: Some(&hud.skin_font),
+            template_digit: oag_hud::TemplateDigit::of(&hud.font),
+            default_border: layout.default_border(),
+            tag_label: hud.tag_label.as_ref(),
+        };
         // HUD STYLE OFF keeps the start word, which the desktop draws with its countdown,
         // outside the Safe Area Setting.
-        if hud.hidden {
-            let mut frame = oag_hud::Frame::default();
-            if !bare {
-                self.append_start_word(&mut frame, &hud.context()?);
-            }
-            return Some(then(&frame));
-        }
-        let readout = self.readout();
-        let anchored =
-            oag_hud::safe_area::anchor_to_craft(&readout, self.screen_scale, hud.space, None);
-        let readout = match anchored {
-            Cow::Owned(anchored) => anchored,
-            Cow::Borrowed(_) => readout,
+        let mut frame = if hud.hidden {
+            oag_hud::Frame::default()
+        } else {
+            let readout = self.readout();
+            let readout =
+                oag_hud::safe_area::anchor_to_craft(&readout, self.screen_scale, hud.space, None);
+            let list = oag_hud::draw_list(&cx, &readout);
+            oag_hud::safe_area::safe_area_frame(list, self.screen_scale, hud.space.size)
         };
-        let plain = (self.screen_scale - 1.0).abs() < f32::EPSILON;
-        hud.list(readout, |cx, list| {
-            if plain && (bare || self.start_word().is_none()) {
-                return then(list);
-            }
-            let size = hud.space.size;
-            let mut frame =
-                oag_hud::safe_area::safe_area_frame(list.clone(), self.screen_scale, size);
-            if !bare {
-                self.append_start_word(&mut frame, cx);
-            }
-            then(&frame)
-        })
-    }
-
-    /// The start's word widget that is up now.
-    fn start_word(&self) -> Option<oag_hud::start_countdown::Word> {
-        let tick = self.race.core.sim.world.tick;
-        oag_hud::start_countdown::shown_at(self.hud.art.start_countdown, tick)?.word
+        if !bare {
+            self.append_start_word(&mut frame, &cx);
+        }
+        Some(frame)
     }
 
     /// Puts the running race on the OPTIONS rows as the pause page leaves them
@@ -586,7 +574,10 @@ impl Field {
     #[inline(never)]
     fn append_start_word(&self, frame: &mut oag_hud::Frame, cx: &oag_hud::Context<'_>) {
         let hud = &self.hud;
-        let Some(word) = self.start_word() else {
+        let tick = self.race.core.sim.world.tick;
+        let Some(word) = oag_hud::start_countdown::shown_at(hud.art.start_countdown, tick)
+            .and_then(|shown| shown.word)
+        else {
             return;
         };
         let Some(text) = word.text(&hud.strings) else {

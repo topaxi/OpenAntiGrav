@@ -69,7 +69,7 @@ fn rects(frame: &Frame) -> Vec<[f32; 4]> {
 
 fn readout(speed_kmh: f32, ext: Outputs) -> Readout {
     Readout {
-        speed_kmh: crate::live::Live::new(speed_kmh),
+        speed_kmh,
         shield: 80.0,
         shield_max: 100.0,
         ext,
