@@ -36,7 +36,7 @@ fn still(image: &Path, profile: &Path, page: &str, held: &str) -> Vec<u8> {
     std::fs::read(&out).expect("the screenshot was written")
 }
 
-/// A saved monitor name longer than any row, so the focused `MONITOR` value on the DISPLAY page
+/// A saved monitor name longer than any row, so the focused `MONITOR` value on the WINDOW page
 /// overflows its room; Pure's AUDIO page has nothing that overflows.
 fn long_named_monitor(profile: &Path) {
     let dir = profile.join("config/oag");
@@ -58,9 +58,6 @@ fn a_menu_page_still_scrolls_an_overflowing_row_and_leaves_a_page_that_fits() {
     long_named_monitor(profile.path());
     let moving =
         |page| still(&image, profile.path(), page, "0") != still(&image, profile.path(), page, "2");
-    assert!(
-        moving("display"),
-        "the focused MONITOR value did not scroll"
-    );
+    assert!(moving("window"), "the focused MONITOR value did not scroll");
     assert!(!moving("audio"), "a page that fits moved with the time");
 }

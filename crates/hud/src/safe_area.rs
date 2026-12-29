@@ -93,7 +93,8 @@ pub fn inset_point(point: (f32, f32), scale: f32, space: Space) -> (f32, f32) {
 /// back on the craft: the reticle, the name tags, the look-back markers and the score popups.
 /// Those are projected from the world into the screen's grid, so the safe area (`scale`,
 /// [`safe_area_frame`]) and the `Dynamic HUD` warp (`bend`, its amplitude; `None` flat) must not
-/// move them. Their size still follows the safe area. Call it on a whole-screen readout ahead of
+/// move them. `bend` carries the amplitude and how far the screen reaches beyond the grid.
+/// Their size still follows the safe area. Call it on a whole-screen readout ahead of
 /// the list; a split screen's views take no safe area. The reticle is drawn flat over a bent HUD,
 /// so it takes the inset alone. Borrowed back when there is nothing to move.
 #[must_use]
@@ -101,7 +102,7 @@ pub fn anchor_to_craft(
     readout: &Readout,
     scale: f32,
     space: Space,
-    bend: Option<f32>,
+    bend: Option<(f32, f32)>,
 ) -> Cow<'_, Readout> {
     let inset = (scale - 1.0).abs() >= f32::EPSILON;
     let sighted = inset && readout.sight.is_some_and(|sight| sight.visible());
@@ -114,8 +115,9 @@ pub fn anchor_to_craft(
     }
     let anchor = |at: [f32; 2]| {
         let [x, mut y] = at;
-        if let Some(amplitude) = bend {
-            y = crate::concave::unbend_y(x, y, space.size, amplitude);
+        if let Some((amplitude, margin)) = bend {
+            let screen = (space.size.0, space.size.1 + 2.0 * margin);
+            y = crate::concave::unbend_y(x, y + margin, screen, amplitude) - margin;
         }
         let (x, y) = uninset((x, y), scale, space);
         [x, y]

@@ -342,7 +342,6 @@ fn art_follows_the_focused_row_and_single_player_has_none() {
         answer_to_class(&mut disc.chain);
         let mut choice = Choice::new(
             "CLASS".into(),
-            String::new(),
             18.0,
             (0..2)
                 .map(|tag| Row::event(format!("C{tag}"), tag, Status::Open, String::new()))

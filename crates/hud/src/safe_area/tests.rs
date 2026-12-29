@@ -168,7 +168,7 @@ fn a_mark_on_a_craft_stays_on_it_on_a_bent_hud() {
                 player_tags: vec![tag(craft)],
                 ..Readout::default()
             };
-            let moved = anchor_to_craft(&readout, scale, space, Some(amplitude));
+            let moved = anchor_to_craft(&readout, scale, space, Some((amplitude, 0.0)));
             let [x, y] = drawn(moved.player_tags[0].screen, scale, space);
             let y = y + crate::concave::dy(x, y, space.size, amplitude);
             assert!(
