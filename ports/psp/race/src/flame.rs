@@ -279,7 +279,7 @@ impl Flame {
     pub fn load(
         race: &mut Race,
         teams: &[std::string::String],
-        (mode, hulls): (oag_race::Mode, &[Option<std::string::String>]),
+        (mode, hulls): (oag_race::Mode, &[oag_raceplay::SlotWorn]),
         weapons: bool,
         source: &str,
         report: &mut crate::report::Report,
@@ -300,8 +300,8 @@ impl Flame {
         let weapons = n3ds_drive::fx::throws_effects(disc.title, weapons);
         let player = race.core.player_slot();
         let flown = teams.get(player).is_some_and(|team| {
-            let own = hulls.get(player).and_then(Option::as_deref);
-            let entry = n3ds_drive::field::hull_entry(disc.title, mode, team, own);
+            let own = hulls.get(player).and_then(|worn| worn.hull.as_deref());
+            let entry = oag_raceplay::hull_entry(disc.title, mode, team, own);
             disc.archives.read_name(&entry).is_ok()
         });
         if flown {
@@ -316,7 +316,7 @@ impl Flame {
             let blasts =
                 weapons.then(|| effects::Blasts::load(&mut disc.archives, disc.title, &mut said));
             let shields = weapons.then(|| {
-                let own = hulls.get(player).and_then(Option::as_deref);
+                let own = hulls.get(player).and_then(|worn| worn.hull.as_deref());
                 effects::Shields::load(&mut disc.archives, disc.title, teams, own, &mut said)
             });
             flame.effects = effects::Effects::new(&art, blasts, shields);

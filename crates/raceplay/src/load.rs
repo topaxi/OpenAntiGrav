@@ -67,7 +67,7 @@ pub(crate) mod sim;
 mod sun_flare;
 pub use sim::{ModsDiffer, PadsArmed, SimLoad, load_sim};
 mod looks;
-pub use looks::mode_forces_skin;
+pub use looks::{SlotWorn, hull_entry, mode_forces_skin, offered_skins};
 mod opponent_paint;
 #[cfg(feature = "view")]
 mod skin;
@@ -92,7 +92,7 @@ pub use track_stats::{authored_length, circuit_stats, stats_entry};
 pub use view::load_view;
 mod variant;
 #[cfg(feature = "view")]
-mod water;
+pub(crate) mod water;
 #[cfg(feature = "view")]
 mod weapon_models;
 mod zone_cameras;

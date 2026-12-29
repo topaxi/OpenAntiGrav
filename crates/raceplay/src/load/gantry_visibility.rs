@@ -74,6 +74,10 @@ pub(super) fn gantry_card(title: &oag_title::Title) -> Option<&oag_title::advert
 /// name it was read under: the presence decides which path runs, and the bytes
 /// are asked for one thing only - a 2048-lineage model's mesh-object count, to
 /// check a `.pvs` against.
+///
+/// `board_from` is the host title's circuit whose card a track file's own start board shows
+/// (`[art.start_board]`), `None` for a disc circuit and for a track file without a board. Its
+/// manifest is read for slot 8 alone.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build(
     archives: &mut oag_assets::Archives,
@@ -86,6 +90,7 @@ pub(super) fn build(
     vex_geometry: bool,
     (adverts_spec, adverts_off): (Option<&oag_title::adverts::Adverts>, &str),
     gantry_card: Option<&oag_title::adverts::Adverts>,
+    board_from: Option<&str>,
     zone_shared: bool,
     title_wide_grade: bool,
     options: &crate::Options,
@@ -116,6 +121,8 @@ pub(super) fn build(
     // also runs on real geometry (`vex_geometry`), whose paths are `\`-joined
     // where HD's are `/`-joined; `rfind('/')` alone found nothing on Pulse.
     let has_ps3_geometry = ps3_geometry.is_some();
+    // A track file's own board has its picture upright on every title, and no other slot.
+    let adverts_spec = adverts_spec.filter(|_| board_from.is_none());
     let mut gantry = None;
     let mut adverts = Vec::new();
     // Whether anything named a slot 8 at all, which is what separates "the gantry
@@ -123,10 +130,11 @@ pub(super) fn build(
     // otherwise reports nothing at all - see the block after this one.
     let mut named_slot_8 = false;
     let mut unserved_why: Vec<(u32, String)> = Vec::new();
-    if (has_ps3_geometry || vex_geometry)
-        && let Some(name) = track
+    let manifest_of = board_from.unwrap_or(track);
+    if (has_ps3_geometry || vex_geometry || board_from.is_some())
+        && let Some(name) = manifest_of
             .rfind(['/', '\\'])
-            .map(|at| format!("{}/trackstartup.xml", &track[..at]))
+            .map(|at| format!("{}/trackstartup.xml", &manifest_of[..at]))
         && let Ok(blob) = archives.read_name(&name)
     {
         let mut manifest =
@@ -181,7 +189,14 @@ pub(super) fn build(
             named_slot_8 = true;
             // Pulse's clock is measured; the PS3 titles run HD's own
             // race-manager window off their asset's `GO` edge (`gantry::clock`).
-            let clock = if has_ps3_geometry {
+            let hd_family = match board_from {
+                Some(_) => !matches!(
+                    archives.layout.platform,
+                    oag_disc::Platform::Psp | oag_disc::Platform::Ps2
+                ),
+                None => has_ps3_geometry,
+            };
+            let clock = if hd_family {
                 super::super::gantry::ClockRule::HdRaceManager
             } else {
                 super::super::gantry::ClockRule::Measured
@@ -198,7 +213,7 @@ pub(super) fn build(
                     clock,
                     report,
                 ));
-            } else {
+            } else if board_from.is_none() {
                 gantry = super::super::gantry::place(
                     archives,
                     model,
@@ -209,6 +224,13 @@ pub(super) fn build(
                 );
             }
         }
+    }
+    if board_from.is_some() && !adverts.iter().any(|card| card.slot == 8) {
+        report.push(
+            "art start board: this title counts down on no card, so the board draws nothing"
+                .to_string(),
+        );
+        named_slot_8 = true;
     }
     // **Draw nothing and say so**, on the one route into `place` that reports
     // nothing itself: a circuit whose manifest is missing, unreadable, or

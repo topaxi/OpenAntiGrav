@@ -230,6 +230,8 @@ pub const VIEW: bool = cfg!(feature = "view");
 mod ammo_gauge;
 #[cfg(feature = "view")]
 pub mod big_screen;
+#[cfg(feature = "view")]
+pub mod branch_light;
 #[cfg(feature = "camera")]
 mod cockpit_hit;
 #[cfg(feature = "camera")]
@@ -239,6 +241,7 @@ pub use load::load_flight;
 #[cfg(all(feature = "camera", feature = "hud", feature = "endrace-pages"))]
 pub use load::load_panel as load_track_panel;
 pub use load::mode_forces_skin;
+pub use load::{SlotWorn, hull_entry, offered_skins};
 #[cfg(feature = "view")]
 mod contact_fx;
 #[cfg(feature = "fx")]

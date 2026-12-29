@@ -83,6 +83,7 @@ pub(crate) struct FrameWork {
     pub(crate) shadow_gathers: u32,
     pub(crate) scenery_clocks: u32,
     pub(crate) advert_cards: u32,
+    pub(crate) mirrors: u32,
     /// The craft's texture-animation and node tables (`write_anims`, `write_node_anims`).
     pub(crate) craft_anims: u32,
     /// The craft shine passes' environment-mapped coordinates (`Scene::write_shine`).
@@ -936,7 +937,7 @@ impl Scene {
             device,
             queue,
             behind_glass,
-            sky_model.as_ref(),
+            (sky_model.as_ref(), &track_model),
             mesh_render::BuildOptions {
                 sample_count: 1,
                 ..targets.written(zone_art, shadow_maps)

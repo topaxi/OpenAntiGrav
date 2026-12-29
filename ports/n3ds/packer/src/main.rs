@@ -205,6 +205,14 @@ fn main() -> Result<()> {
         }
         model
     };
+    // `--paint <entry>`: the skin a mode forces over a craft, on its hull's texture slots.
+    if let Some(skin) = std::env::args().skip_while(|a| a != "--paint").nth(1) {
+        let data = mesh::read_blob(&spec, &skin)?;
+        let painted =
+            n3ds_drive::field::paint_hull(&mut model, &data, &skin).map_err(anyhow::Error::msg)?;
+        anyhow::ensure!(painted > 0, "{skin} names no texture slot of {name}");
+        println!("{painted} texture slot(s) repainted from {skin}");
+    }
     // `--seat <race hull>`: a front-end hull's flaps, carried through the race hull's hinges.
     if let Some(race) = std::env::args().skip_while(|a| a != "--seat").nth(1) {
         let race_model = mesh::build(&race, &mesh::read_blob(&spec, &race)?)?;

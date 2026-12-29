@@ -2,11 +2,12 @@
 //! and a Classic circuit of Pure flies its own hull.
 
 use n3ds_drive::disc_offer;
-use n3ds_drive::field::{Choice, Field, hull_entry, options};
+use n3ds_drive::field::{Choice, Field, options};
 use n3ds_drive::menu::choice;
 use n3ds_drive::pure_results::Pages;
 use oag_gameplay::input::InputSnapshot;
 use oag_raceplay::front::Offer;
+use oag_raceplay::hull_entry;
 
 fn offer_of(name: &str) -> (String, Offer) {
     let image = oag_testdata::image(name).expect("the image");

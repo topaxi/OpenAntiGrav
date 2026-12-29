@@ -97,9 +97,14 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
     let mut slots = Vec::new();
     let mut wrecks = Vec::new();
     let mut missing = 0;
+    let mut unpainted = 0;
     let mut notes = session.notes.clone();
-    for (team, own) in session.field.teams.iter().zip(&session.field.slot_hulls) {
-        let file = field::hull_file(session.choice.mode, team, own.as_deref());
+    for (team, worn) in session.field.teams.iter().zip(&session.field.slot_hulls) {
+        let mut file = field::worn_file(session.choice.mode, team, worn);
+        if worn.skin.is_some() && std::fs::metadata(format!("{file}.pack")).is_err() {
+            file = field::hull_file(session.choice.mode, team, worn.hull.as_deref());
+            unpainted += 1;
+        }
         let at = match files.iter().position(|f| *f == file) {
             Some(at) => at,
             None => {
@@ -123,6 +128,12 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
             }
         });
     }
+    if unpainted > 0 {
+        notes.push(format!(
+            "no painted pack for {unpainted} craft, which fly their plain hulls: convert the disc \
+             again"
+        ));
+    }
     if missing > 0 {
         notes.push(format!(
             "no wreck pack for {missing} craft, which keep their hulls: convert the disc again"
@@ -144,7 +155,7 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         .field
         .slot_hulls
         .get(session.field.race.core.player_slot())
-        .and_then(Option::as_deref);
+        .and_then(|worn| worn.hull.as_deref());
     let blasts = blasts::Blasts::load(session.weapons, &session.field.teams, own, &mut notes)?;
 
     Ok(World {

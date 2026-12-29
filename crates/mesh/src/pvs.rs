@@ -416,6 +416,12 @@ impl Default for VisibleSet {
 }
 
 impl VisibleSet {
+    /// The set holding exactly the sections in `mask`.
+    #[cfg(test)]
+    pub(crate) fn of_mask(mask: u64) -> Self {
+        Self { mask }
+    }
+
     /// Hide nothing. The value every uncertain path falls back to.
     #[must_use]
     pub fn everything() -> Self {

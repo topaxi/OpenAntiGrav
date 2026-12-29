@@ -199,6 +199,11 @@ impl std::fmt::Debug for Drawable {
 }
 
 impl Drawable {
+    /// The model this draws.
+    pub(super) fn model(&self) -> &Model {
+        &self.model
+    }
+
     /// Asks the open `BuildCacheScope` for the pipelines [`Self::new`] would build `model`
     /// with under `options`, and builds nothing else (`mesh_render::request_pipelines`).
     pub(super) fn request_pipelines(
