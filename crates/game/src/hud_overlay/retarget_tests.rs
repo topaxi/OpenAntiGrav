@@ -186,3 +186,61 @@ fn hud_style_off_draws_nothing_but_keeps_the_overlay() {
         );
     }
 }
+
+/// A draw on a screen taller than the grid moves the top widgets up by the letterbox, and the
+/// next draw at the grid's own shape puts them back where the disc authors them. Dropping
+/// `Overlay::fit` turns this red.
+#[test]
+fn a_draw_on_a_taller_screen_moves_the_hud_to_its_edges() {
+    gpu!(device, queue, format);
+    let mut overlay = super::Overlay::new(
+        &device,
+        &queue,
+        format,
+        &assets(),
+        oag_display::display::HudScale::default(),
+    )
+    .expect("the overlay")
+    .expect("a layout");
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("taller"),
+        size: wgpu::Extent3d {
+            width: 480,
+            height: 360,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let view = target.create_view(&Default::default());
+    let readout = Readout::default();
+    let mut top_after = |height: f32| {
+        let mut encoder = device.create_command_encoder(&Default::default());
+        overlay.draw(
+            &device,
+            &queue,
+            &mut encoder,
+            &view,
+            &readout,
+            None,
+            (0.0, 0.0, 480.0, height),
+        );
+        queue.submit([encoder.finish()]);
+        overlay
+            .layout
+            .sprite("PickupBackground")
+            .expect("the widget")
+            .rect[1]
+    };
+    let authored = top_after(272.0);
+    assert_eq!(authored, 5.0);
+    // 480 wide shows the 480 x 272 grid at its own size, leaving 44 rows above and below at 360.
+    let moved = top_after(360.0);
+    assert!((moved - (authored - 44.0)).abs() < 0.5, "{moved}");
+    assert_eq!(top_after(272.0), authored);
+}
