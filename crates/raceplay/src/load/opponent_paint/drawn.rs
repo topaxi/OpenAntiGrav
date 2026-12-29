@@ -16,12 +16,11 @@ pub(in crate::load) struct Chosen {
 }
 
 impl Chosen {
-    /// The paint [`oag_livery::load`] is given.
-    pub(in crate::load) fn paint(&self) -> oag_livery::Paint<'_> {
-        oag_livery::Paint {
+    /// The hull and paint the livery is given.
+    pub(in crate::load) fn worn(&self) -> crate::load::looks::Worn<'_> {
+        crate::load::looks::Worn {
             hull_variant: self.hull_variant.as_deref(),
             skin: self.skin.as_deref(),
-            livery: None,
         }
     }
 }

@@ -679,22 +679,31 @@ pub(super) fn grid(
         (hull_variant, circuit_hull),
         report,
     );
-    let mut slot_paints: Vec<Option<oag_livery::Paint<'_>>> = field
+    let mut worn: Vec<Option<super::looks::Worn<'_>>> = field
         .iter()
-        .map(|chosen| chosen.as_ref().map(super::opponent_paint::Chosen::paint))
+        .map(|chosen| chosen.as_ref().map(super::opponent_paint::Chosen::worn))
         .collect();
     // Read before the mode's own paints fill the slots: a drawn field may give an opponent the
     // craft of a seated person who wears the same, any other field may not.
-    let painted_field = !slot_paints.is_empty();
-    let forced = super::looks::mode_forces_skin(craft_title.race, options.mode);
-    if forced {
+    let painted_field = !worn.is_empty();
+    if super::looks::mode_forces_skin(craft_title.race, options.mode) {
         let picked = |slot: usize| match slot {
             0 => skin.as_deref(),
             _ => seat_paints.get(slot - 1).and_then(|paint| paint.skin),
         };
-        slot_paints = super::looks::force(slot_teams, slot_paints, picked, &forced_skins);
+        worn = super::looks::force(slot_teams, worn, picked, &forced_skins);
     }
-    let hull_variant = hull_variant.filter(|_| !forced);
+    let slot_paints: Vec<Option<oag_livery::Paint<'_>>> = worn
+        .iter()
+        .map(|worn| {
+            worn.map(|worn| oag_livery::Paint {
+                hull_variant: worn.hull_variant,
+                skin: worn.skin,
+                livery: None,
+            })
+        })
+        .collect();
+    let hull_variant = super::looks::variant(craft_title, 0, options, hull_variant);
     let mut liveries = oag_livery::load(
         archives,
         slot_teams,

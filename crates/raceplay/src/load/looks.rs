@@ -1,13 +1,97 @@
-//! What a craft wears where the mode, not a pick, decides: an Eliminator of a title that
-//! paints every craft (`oag_title::RaceDefaults::eliminator_skin`). `Ship_LoadModel`'s
-//! `case 8`/`case 0x12` builds `%s\Ship.vex` and applies that skin with no unlock check
-//! (`docs/ghidra/functions/psp-pulse-usa/ship-skin.md`).
+//! What each grid slot wears: the hull file it flies and the paint over it, where the mode, the
+//! circuit, a pick or the field's law says. The simulation reads the hulls and the livery both.
 
 use oag_race::Mode;
 
-/// Whether `mode` paints every craft itself, on the plain hull.
-pub(super) fn mode_forces_skin(race: &oag_title::RaceDefaults, mode: Mode) -> bool {
+/// Whether `mode` paints every craft itself, on the plain hull
+/// (`oag_title::RaceDefaults::eliminator_skin`). `Ship_LoadModel`'s `case 8`/`case 0x12` builds
+/// `%s\Ship.vex` and applies that skin with no unlock check
+/// (`docs/ghidra/functions/psp-pulse-usa/ship-skin.md`).
+#[must_use]
+pub fn mode_forces_skin(race: &oag_title::RaceDefaults, mode: Mode) -> bool {
     mode == Mode::Eliminator && race.eliminator_skin.is_some()
+}
+
+/// The variant `slot` picks: none where the mode forces its paint, else the player's, the
+/// field's where it follows the player, or a second seat's own.
+pub(super) fn variant<'a>(
+    title: &oag_title::Title,
+    slot: usize,
+    options: &'a crate::Options,
+    hull_variant: Option<&'a str>,
+) -> Option<&'a str> {
+    match slot {
+        _ if mode_forces_skin(title.race, options.mode) => None,
+        0 => hull_variant,
+        _ if super::opponent_paint::is_opponent(slot, options) => {
+            super::opponent_paint::field_hull(title, options, hull_variant)
+        }
+        _ => options
+            .seat_picks
+            .get(slot - 1)
+            .and_then(|pick| pick.hull_variant.as_deref()),
+    }
+}
+
+/// The hull entry `slot`'s livery is built from.
+pub(super) fn entry(
+    title: &oag_title::Title,
+    team: &str,
+    slot: usize,
+    options: &crate::Options,
+    (hull_variant, circuit_hull): (Option<&str>, Option<&'static str>),
+) -> String {
+    let variant = variant(title, slot, options, hull_variant);
+    let ships = title.race.ships_for(team);
+    ships.hull_entry_name(
+        team,
+        ships.own_craft(options.mode == Mode::Zone, options.mode == Mode::Detonator),
+        circuit_hull.or(variant),
+    )
+}
+
+/// The hull file every slot flies in place of its team's ordinary one, `None` for the
+/// ordinary one: the circuit's own, else the slot's variant where the team ships it, which
+/// `ships` asks of an entry. A mode with a craft of its own swaps none.
+#[cfg_attr(any(target_os = "psp", target_os = "horizon"), optimize(size))]
+#[inline(never)]
+pub(super) fn hulls(
+    title: &oag_title::Title,
+    slot_teams: &[String],
+    options: &crate::Options,
+    (hull_variant, circuit_hull): (Option<&str>, Option<&'static str>),
+    mut ships: impl FnMut(&str) -> bool,
+) -> Vec<Option<String>> {
+    slot_teams
+        .iter()
+        .enumerate()
+        .map(|(slot, team)| {
+            let paths = title.race.ships_for(team);
+            let own = paths.own_craft(options.mode == Mode::Zone, options.mode == Mode::Detonator);
+            if own.is_some() {
+                return None;
+            }
+            if let Some(hull) = circuit_hull {
+                return Some(hull.to_string());
+            }
+            let variant = variant(title, slot, options, hull_variant)
+                .filter(|stem| !stem.eq_ignore_ascii_case(paths.hull))?;
+            // A team that ships no hull of the player's model flies its own.
+            let entry = paths.hull_entry_name(team, None, Some(variant));
+            (!super::opponent_paint::is_opponent(slot, options) || ships(&entry))
+                .then(|| variant.to_string())
+        })
+        .collect()
+}
+
+/// What a slot wears instead of what the mode or its pick says.
+#[cfg(feature = "view")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct Worn<'a> {
+    /// The hull stem it flies, where not its team's own.
+    pub hull_variant: Option<&'a str>,
+    /// The paint over it.
+    pub skin: Option<&'a str>,
 }
 
 /// `painted` with every slot that has no paint of its own given the mode's: the plain hull and
@@ -17,25 +101,24 @@ pub(super) fn mode_forces_skin(race: &oag_title::RaceDefaults, mode: Mode) -> bo
 #[cfg(feature = "view")]
 pub(super) fn force<'a>(
     slot_teams: &[String],
-    mut painted: Vec<Option<oag_livery::Paint<'a>>>,
+    mut painted: Vec<Option<Worn<'a>>>,
     picked: impl Fn(usize) -> Option<&'a str>,
     forced: &'a [(String, String)],
-) -> Vec<Option<oag_livery::Paint<'a>>> {
+) -> Vec<Option<Worn<'a>>> {
     painted.resize(slot_teams.len(), None);
-    for (slot, (team, paint)) in slot_teams.iter().zip(&mut painted).enumerate() {
-        if paint.is_some() {
+    for (slot, (team, worn)) in slot_teams.iter().zip(&mut painted).enumerate() {
+        if worn.is_some() {
             continue;
         }
         let own = picked(slot).filter(|skin| oag_title::player_skin::is_player_skin(skin));
         let mode = forced.iter().find(|(id, _)| id == team);
-        *paint = Some(oag_livery::Paint {
+        *worn = Some(Worn {
             hull_variant: None,
             skin: own.or(mode.map(|(_, entry)| entry.as_str())),
-            livery: None,
         });
     }
     painted
 }
 
-#[cfg(all(test, feature = "view"))]
+#[cfg(test)]
 mod tests;
