@@ -7,7 +7,7 @@ use n3ds_drive::{Input, TICK_SECONDS};
 use oag_core::repeat::MenuNav;
 use oag_display::display::CameraView;
 use oag_raceplay::flow::{self, Command, Flow, Press as Key, Step};
-use oag_raceplay::front::options::{Display, Graphics, Options, Volumes};
+use oag_raceplay::front::options::{Display, Options, Volumes};
 use psp::sys::{CtrlButtons, SceCtrlData};
 
 use crate::front::{Finished, Front};
@@ -26,8 +26,7 @@ pub(crate) struct Press {
     pub again: bool,
     /// An audio row was changed on the pause pages: the sound is mixed again.
     pub mix: Option<Volumes>,
-    /// The GRAPHICS rows, where a row of the pause pages changed.
-    pub graphics: Option<Graphics>,
+    /// The DISPLAY rows, where a row of the pause pages changed.
     pub display: Option<Display>,
     /// The pause page was taken down and the race goes on: the rows it leaves.
     pub closed: Option<Options>,
@@ -227,7 +226,6 @@ impl<'a> Pausing<'a> {
             press.confirmed = down.contains(CtrlButtons::CROSS);
             let asked = front.pause_update(pause, &mut self.input, start);
             press.mix = asked.changed.then(|| front.options().audio);
-            press.graphics = asked.changed.then(|| front.options().graphics);
             press.display = asked.changed.then(|| front.options().display);
             if asked.restart {
                 self.flow.choose(flow::Pause::Restart)

@@ -1357,9 +1357,6 @@ fn race(
         if let Some(display) = &press.display {
             session.field.follow_display(display);
         }
-        if let Some(graphics) = &press.graphics {
-            session.field.set_screen_size(graphics.hud_safe_area);
-        }
         if let Some(options) = &press.closed {
             session.field.take_live_choices(options);
         }
