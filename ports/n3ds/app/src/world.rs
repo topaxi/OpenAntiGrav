@@ -36,6 +36,8 @@ pub(crate) struct World {
     /// The hulls' absorb and LeachBeam overlays, and each grid slot's among them.
     glows: Vec<Scene>,
     glow_slots: Vec<Option<usize>>,
+    plumes: Vec<Scene>,
+    plume_slots: Vec<Option<usize>>,
     /// Each grid slot's wreck among `hulls`, `None` where the folder holds none.
     pub(crate) wrecks: Vec<Option<usize>>,
     pub(crate) shadows: shadow::Shadows,
@@ -85,6 +87,42 @@ fn load_hull(file: &str) -> Result<Scene, String> {
     Ok(hull)
 }
 
+/// A packed plume with its texture track.
+fn load_plume(file: &str) -> Result<Scene, String> {
+    let mut plume = load_hull(file)?;
+    let name = format!("{file}.move");
+    let bytes = std::fs::read(&name).map_err(|e| format!("{name}: {e}"))?;
+    plume.set_moving(moving::Moving::read(&bytes, plume.draws.len())?);
+    Ok(plume)
+}
+
+/// Where `team`'s boost plume is, among the packs the converter wrote.
+enum PlumeFile {
+    /// The title has no plume of its own.
+    None,
+    /// The folder was converted before the plume packs were written.
+    Missing,
+    Found(String),
+}
+
+/// `picked` is the player's hull, which names every craft's plume, as on the desktop.
+fn plume_file(session: &Session, team: &str, picked: Option<&str>) -> PlumeFile {
+    let mode = session.choice.mode;
+    let ships = session.title.race.ships_for(team);
+    let craft = ships.own_craft(
+        mode == oag_race::Mode::Zone,
+        mode == oag_race::Mode::Detonator,
+    );
+    if ships.boost_entry_names(team, craft, None).is_empty() {
+        return PlumeFile::None;
+    }
+    [picked, None]
+        .into_iter()
+        .map(|hull| format!("{}.plume", field::hull_file(mode, team, hull)))
+        .find(|file| std::fs::metadata(format!("{file}.pack")).is_ok())
+        .map_or(PlumeFile::Missing, PlumeFile::Found)
+}
+
 /// Everything of the pictures a race takes from the files: dropped whole for another.
 pub(crate) fn load_world(session: &Session) -> Result<World, String> {
     let read = |name: &str| std::fs::read(name).map_err(|e| format!("{name}: {e}"));
@@ -106,6 +144,14 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
     let mut glows = Vec::new();
     let mut glow_slots = Vec::new();
     let mut unlit = 0;
+    let mut plume_files: Vec<String> = Vec::new();
+    let mut plumes = Vec::new();
+    let mut plume_slots = Vec::new();
+    let mut bare = 0;
+    // The player's hull names every craft's plume, as the desktop's does.
+    let picked = session.field.slot_hulls[session.field.race.core.player_slot()]
+        .hull
+        .clone();
     let glowing = n3ds_drive::fx::throws_effects(session.title, session.weapons);
     for (team, worn) in session.field.teams.iter().zip(&session.field.slot_hulls) {
         let mut file = field::worn_file(session.choice.mode, team, worn);
@@ -137,6 +183,21 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
                 None
             }
         });
+        plume_slots.push(match plume_file(session, team, picked.as_deref()) {
+            PlumeFile::None => None,
+            PlumeFile::Missing => {
+                bare += 1;
+                None
+            }
+            PlumeFile::Found(file) => Some(match plume_files.iter().position(|f| *f == file) {
+                Some(at) => at,
+                None => {
+                    plumes.push(load_plume(&file)?);
+                    plume_files.push(file);
+                    plume_files.len() - 1
+                }
+            }),
+        });
         let file = field::wreck_file(session.choice.mode, team);
         wrecks.push(match files.iter().position(|f| *f == file) {
             Some(at) => Some(at),
@@ -160,6 +221,11 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
     if unlit > 0 {
         notes.push(format!(
             "no glow pack for {unlit} craft, whose hulls never glow: convert the disc again"
+        ));
+    }
+    if bare > 0 {
+        notes.push(format!(
+            "no plume pack for {bare} craft, which boost without one: convert the disc again"
         ));
     }
     if missing > 0 {
@@ -202,6 +268,8 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         slots,
         glows,
         glow_slots,
+        plumes,
+        plume_slots,
         wrecks,
         shadows: shadow::Shadows::new().ok_or("out of memory for shadows")?,
         hud: hud::Hud::new(&session.field).ok_or("out of memory for the HUD")?,
@@ -432,6 +500,26 @@ impl World {
                     .draw(screen, &seen.weapons, true, &|model| rows(view * model));
                 self.blasts
                     .draw(screen, &seen.blasts, &|model| rows(view * model));
+                // As on the desktop, the person's plume burns where their hull is not drawn too.
+                let me = session.field.race.core.player_slot();
+                let unseen = (!session.field.race.draws_own_ship()).then_some(me);
+                for &slot in seen.craft.iter().chain(unseen.as_ref()) {
+                    let Some(at) = self.plume_slots.get(slot).copied().flatten() else {
+                        continue;
+                    };
+                    let craft = craft::Craft {
+                        rig: None,
+                        race: &session.field.race,
+                        slot,
+                        before: session.before[slot],
+                        model: model_matrix_of(&world.ships[slot]),
+                        levels: [0.0; 2],
+                        amount: 0.0,
+                    };
+                    craft::plume(screen, &mut self.plumes[at], &craft, &|model| {
+                        rows(view * model)
+                    });
+                }
                 screen.unlit();
                 screen.matrix(rows(view));
                 self.flame.draw(screen, rows(view));

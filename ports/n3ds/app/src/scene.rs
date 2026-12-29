@@ -137,6 +137,11 @@ impl Scene {
         self.moving = Some(moving);
     }
 
+    /// The texture track of what moves in this scene, `None` where nothing scrolls.
+    pub fn track(&self) -> Option<&oag_vex::vex::TexTransform> {
+        self.moving.as_ref().and_then(Moving::track)
+    }
+
     /// Puts `which`, blended draws, in the order `view` sees them ([`Moving::order`]).
     pub fn order_blended(&self, which: &mut [usize], view: &Mat4) {
         if let Some(moving) = &self.moving {

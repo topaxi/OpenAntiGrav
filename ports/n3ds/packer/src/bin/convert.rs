@@ -702,6 +702,21 @@ fn main() -> Result<()> {
                 let to = PathBuf::from(format!("{}.pack", field::worn_file(mode, &team, &worn)));
                 let entry = oag_raceplay::hull_entry(title, mode, &team, hull);
                 pack(out, image, &entry, to, &["--hull"])?;
+                // The boost plume that goes with this hull, the first of its names the disc ships.
+                let ships = title.race.ships_for(&team);
+                let craft = ships.own_craft(
+                    mode == oag_race::Mode::Zone,
+                    mode == oag_race::Mode::Detonator,
+                );
+                let plume = ships
+                    .boost_entry_names(&team, craft, worn.hull.as_deref())
+                    .into_iter()
+                    .find(|name| kept.locate(name).is_some());
+                if let Some(name) = plume {
+                    let hull_file = field::hull_file(mode, &team, worn.hull.as_deref());
+                    let to = PathBuf::from(format!("{hull_file}.plume.pack"));
+                    pack(out, image, &name, to, &["--plume"])?;
+                }
                 // The absorb and LeachBeam glows over it, whatever it is painted.
                 if n3ds_drive::fx::throws_effects(title, true) {
                     let hull_file = field::hull_file(mode, &team, worn.hull.as_deref());

@@ -162,7 +162,10 @@ fn main() -> Result<()> {
     // A weapon is a hull whose parts move: its vertices stay in their node's space and the
     // nodes go into the `.move` file beside the pack.
     let glowing = std::env::args().any(|a| a == "--glow");
-    let hull = weapon || glowing || std::env::args().any(|a| a == "--hull");
+    // `--plume`: a craft's boost plume, added over the picture, its texture track beside it
+    // in the `.move` file.
+    let plume = std::env::args().any(|a| a == "--plume");
+    let hull = weapon || glowing || plume || std::env::args().any(|a| a == "--hull");
     let sky = std::env::args().any(|a| a == "--sky");
     let board = std::env::args().skip_while(|a| a != "--gantry").nth(1);
     let blob = mesh::read_blob(&spec, &name)?;
@@ -427,6 +430,12 @@ fn main() -> Result<()> {
                     alpha_ref: 0.0,
                     glow: 0.0,
                 },
+                None if plume => pack::Material {
+                    surface: pack::Surface::Other,
+                    blend: pack::Blend::Additive,
+                    alpha_ref: 0.0,
+                    glow: 0.0,
+                },
                 None => material,
             };
             let material = materials
@@ -478,7 +487,7 @@ fn main() -> Result<()> {
                 draws.push(pack::Draw {
                     list,
                     culled: call.culled,
-                    writes_depth: list != pack::List::Transparent || call.writes_depth,
+                    writes_depth: !plume && (list != pack::List::Transparent || call.writes_depth),
                     material: material as u16,
                     texture: slot.unwrap_or(pack::NO_TEXTURE),
                     centre,
@@ -644,7 +653,7 @@ fn main() -> Result<()> {
         };
         std::fs::write(out, craft::write(&sidecar))?;
     }
-    if weapon || (!hull && !sky) {
+    if weapon || plume || (!hull && !sky) {
         let hidden = gantry
             .as_ref()
             .map_or_else(Default::default, |g| g.hidden(&keys));

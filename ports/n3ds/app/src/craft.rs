@@ -98,3 +98,28 @@ pub fn glow(
         screen.uvmap([1.0, 1.0, 0.0, 0.0]);
     }
 }
+
+/// The boost plume `craft` shows now, added over what is drawn: `plume` is the pack of the
+/// craft's plume model. When it shows and where its texture has slid to are the race's.
+pub fn plume(
+    screen: &mut gpu::Gpu,
+    plume: &mut Scene,
+    craft: &Craft<'_>,
+    rows: &dyn Fn(Mat4) -> [[f32; 4]; 4],
+) {
+    let &Craft {
+        race, slot, model, ..
+    } = craft;
+    if !race.plume_shown(slot) {
+        return;
+    }
+    let uv = race.plume_uv(slot, plume.track());
+    let ((su, sv), (ou, ov)) = (uv.scale, uv.offset);
+    screen.matrix(rows(model));
+    screen.unlit();
+    // The packed `t` is `1 - v`.
+    screen.uvmap([su, sv, ou, 1.0 - sv - ov]);
+    let every: Vec<usize> = (0..plume.draws.len()).collect();
+    plume.draw(screen, &every);
+    screen.uvmap([1.0, 1.0, 0.0, 0.0]);
+}
