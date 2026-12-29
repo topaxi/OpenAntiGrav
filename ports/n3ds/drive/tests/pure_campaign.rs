@@ -334,7 +334,7 @@ fn a_rested_row_shows_its_art_and_description() {
     // Arcade, Vector, the first league's screen.
     press(&mut campaign, skin, Button::Cross);
     press(&mut campaign, skin, Button::Cross);
-    let before = campaign.sheet().1;
+    let before = campaign.art().1;
     for _ in 0..90 {
         campaign.update(&mut Input::new(), skin);
     }
@@ -343,11 +343,14 @@ fn a_rested_row_shows_its_art_and_description() {
         !report.iter().any(|line| line.starts_with("art for")),
         "{report:?}"
     );
-    let (sheet, revision) = campaign.sheet();
+    let (cards, revision) = campaign.art();
     assert_ne!(before, revision, "the league's art is read");
     let pictures = std::cell::Cell::new(0);
     let placed = |src: &str| {
-        let found = sheet.get(src);
+        let found = cards
+            .iter()
+            .find(|(name, _)| name == src)
+            .map(|(_, card)| card.placed);
         pictures.set(pictures.get() + usize::from(found.is_some()));
         found
     };
@@ -356,6 +359,11 @@ fn a_rested_row_shows_its_art_and_description() {
     let line = &campaign.rows()[0].description;
     let word = line.split_whitespace().next().expect("a description");
     assert!(drawn.contains(word), "{word}: {drawn}");
+    let under = campaign.sheet().height;
+    assert!(cards.iter().all(|(_, card)| card.placed.y >= under));
+    // A step to another row draws no old art and uploads nothing.
+    press(&mut campaign, skin, Button::Down);
+    assert_eq!(campaign.art().1, revision, "a step moves no art");
 }
 
 fn look(front: &shell::Shell) -> Look<'_> {
