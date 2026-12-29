@@ -195,6 +195,7 @@ impl Texture {
             c3d::C3D_TexSetFilter(&mut *tex, ctru_sys::GPU_LINEAR, ctru_sys::GPU_LINEAR);
             if whole {
                 c3d::C3D_TexSetFilterMipmap(&mut *tex, ctru_sys::GPU_LINEAR);
+                c3d::C3D_TexSetLodBias(&mut *tex, LEVEL_BIAS);
             }
             c3d::C3D_TexSetWrap(&mut *tex, ctru_sys::GPU_REPEAT, ctru_sys::GPU_REPEAT);
             if !vram {
@@ -204,6 +205,12 @@ impl Texture {
         }
     }
 }
+
+/// Added to the unit's own choice of level, in levels. The unit goes by the direction a picture
+/// is squeezed most in, so a floor seen flat falls to its coarse levels right ahead of the craft;
+/// the original's level goes by the distance alone. Chosen, not measured
+/// (`ports/n3ds/README.md`, "The level a texture is read at").
+const LEVEL_BIAS: f32 = -1.0;
 
 /// A small picture the GPU draws into and then samples: RGB565 in video memory.
 pub struct Card {
