@@ -295,12 +295,7 @@ impl Pick {
     /// A title with no alternate hulls has no livery row on a port and leaves the file's.
     pub fn store(&self, title: &oag_title::Title, race: &mut Race, ai: &mut Ai) {
         if title.race.hull_variants.is_some() {
-            let row = if self.variant.is_empty() {
-                &self.skin
-            } else {
-                &self.variant
-            };
-            pick_on_skin_row(title, race, row);
+            pick_on_skin_row(title, race, self.livery());
         }
         race.mode.clone_from(&self.mode);
         race.class = self.class.to_lowercase();
