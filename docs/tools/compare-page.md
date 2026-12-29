@@ -2924,6 +2924,20 @@ three compared (Talon's Junction, Tech de Ra, The Amphiseum). 2048's line was no
 difference remains, outside the score: a campaign event prints its medal target (`GOLD`) where ours, launched by
 `--track`, has no event to take it from and prints `TOTAL`.
 
+**The GO board's phase** (checked 2026-12-29 over the tour records). The `3 2 1 GO` board runs on the original's gantry
+node time, which no race clock gives. Only the HD records hold it (`original.gantry_seconds`, all 144, 24 of them grids),
+and their `ours.flags` already pass `--gantry-seconds` (`compare_env.gantry_pin`), which `tour_rerender.py` keeps. The
+2048 (133), Pulse PSP (192), Pulse PS2 (192) and Pure (72) records hold no board time, so their redraws are not pinned and
+the board can stand in another phase. To close it, read the value at the grab, record it as `original.gantry_seconds`,
+and pin ours with `gantry_pin(value, presented lag in 60 Hz ticks)`:
+
+| Title | Read | State |
+| --- | --- | --- |
+| Pulse PSP | the gantry `Mesh` node's `+0x40` ([gantry-clock.md](../ghidra/functions/psp-pulse-usa/gantry-clock.md)); `scripts/psp-gantry-clock.py` logs it at the `Model_GetAnimTime` load, `0x089128fc` | read live; not in the pair script |
+| 2048 | node `+0xc0`, what `MeshImporter_GetTime` (`0x81288716`) returns, on `[[RaceManager+0x11b3c]+0x3c]` ([gantry-clock.md](../ghidra/functions/vita-2048-eu-v104/gantry-clock.md)) | static read (the offset: disassembly); the manager's address in a running guest is not located |
+| Pulse PS2 | the same node in `SCES_547.48` | not recovered |
+| Pure | nothing to read: it ships no track-side gantry ([start-gantry.md](../rendering/start-gantry.md)) | - |
+
 **The held Turbo.** Ours holds one wherever the original's picture does. `tour_rerender.py` reads that off the original's
 pickup slot (`holds_turbo`) and passes `--hud-pickup Turbo`, which draws the settled icon. In 2048 the slot is empty on
 the grid, in the nine single-race circuits, and at Modesto Heights 83 % and Queens Mall 63 % and 67 %.
