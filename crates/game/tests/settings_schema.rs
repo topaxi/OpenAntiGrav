@@ -37,6 +37,7 @@ fn populated() -> Settings {
         .insert("folder:/music".into(), true);
     s.audio
         .choose_spatial(Some("usb-codec"), oag_audio::SpatialChoice::Headphones);
+    s.stereo.button = vec!["pad:l1".into(), "key:F3".into()];
     s.race.window_monitors = vec!["DP-1".into()];
     s.race.window_panes = vec!["a".into()];
     s.online.address = "example.org:4433".into();

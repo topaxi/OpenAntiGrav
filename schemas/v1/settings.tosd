@@ -516,6 +516,12 @@ optional = true
 type = "boolean"
 optional = true
 
+# The keys and pad buttons held together to switch 3D, each `key:NAME` or `pad:NAME`; empty is none.
+[types.stereo.button]
+type = "array"
+itemtype = "string"
+optional = true
+
 # [launcher]: the title chooser's look, and each card's remembered picture.
 [types.launcher]
 type = "table"
