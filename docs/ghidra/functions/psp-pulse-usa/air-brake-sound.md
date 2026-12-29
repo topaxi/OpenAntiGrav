@@ -105,6 +105,10 @@ beyond the reading:
   always the far camera, or the look back.
 - **When the world stands still under the end screens the sound ends** (chosen, not measured):
   no tick is left there to see the button go up.
+- **A pause ends the sound without the release** (chosen, not measured), as it ends the engine's. A
+  brake still down on resuming starts a new play, press sound first. What the original does with a
+  held brake in its pause is unread: it stops the cue sequencer and keys no voice off
+  ([pause-menu.md](../../../ui/pause-menu.md), "Sound"), so its loop may sound on.
 
 Tests: `crates/raceplay/src/tests/air_brake_sound.rs` (when and from where),
 `crates/raceplay/tests/air_brake_sound_ground_truth.rs` (which voices, off the discs).
