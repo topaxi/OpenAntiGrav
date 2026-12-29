@@ -271,7 +271,8 @@ pub(super) fn body(
     }
     // The team's own name sits where the disc's `List` puts its rows - the
     // panel's inner left edge, three down - which no `Text` widget authors.
-    if picker.kind() == Kind::Ship {
+    // A page with a `<Menu>` (Pure's) names every team in its rows instead.
+    if picker.kind() == Kind::Ship && screen.menu.is_none() {
         // Not authored by any widget of its own - see above - so it fades
         // in with whatever panel text is, the `skin` label beside it.
         let skin_text = screen

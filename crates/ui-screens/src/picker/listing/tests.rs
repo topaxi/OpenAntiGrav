@@ -209,3 +209,24 @@ fn a_finger_on_a_row_drags_the_list_and_one_elsewhere_does_not() {
     assert_eq!(drag((30.0, 190.0)), (3, Some(3..12)));
     assert_eq!(drag((400.0, 190.0)), (0, Some(0..9)), "off the list column");
 }
+
+#[test]
+fn a_listed_team_is_named_once() {
+    let picker = picker(3);
+    let layers = draw_list(
+        &picker,
+        &layout(),
+        &skin(),
+        &Frame::default(),
+        None,
+        false,
+        &|_| None,
+        &|_| 0.0,
+    );
+    let named = layers
+        .flatten()
+        .iter()
+        .filter(|draw| matches!(draw, Draw::Text { text, .. } | Draw::FacedText { text, .. } if text == "TEAM 3"))
+        .count();
+    assert_eq!(named, 1, "in its row, and nowhere else on the page");
+}
