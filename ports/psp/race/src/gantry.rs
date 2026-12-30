@@ -54,6 +54,12 @@ pub fn circuit(
         let said = circuit.lay_bands(&data)?;
         say(said);
     }
+    let road = &disc_source.title.looks.road_ripple;
+    if road.applies(disc_source.archives.layout.platform)
+        && let Some(why) = circuit.lay_road(&data)
+    {
+        say(why);
+    }
     say(match &circuit.sets {
         Some(sets) => alloc::format!(
             "visibility sets: {} sections, {} swap pairs, {} ms",

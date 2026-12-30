@@ -185,16 +185,14 @@ impl Race {
     /// If `slot` is not a ship slot.
     #[must_use]
     pub fn ship_shine_colour(&self, slot: usize, seconds: f32) -> [f32; 3] {
-        let Some(pass) = &self.view.hull_points.pass else {
+        if self.view.hull_points.pass.is_none() {
             return [1.0; 3];
-        };
+        }
         let at = self.view.ship_model_matrix_of(&self.core, slot).w_axis;
-        let [ambient, directional, point, spot] = self.hull_light_scale(slot).unwrap_or([255; 4]);
-        let points = self
-            .view
+        let scale = self.hull_light_scale(slot).unwrap_or([255; 4]);
+        self.view
             .hull_points
-            .accumulated([at.x, at.y, at.z], seconds, [point, spot]);
-        pass.at([ambient, directional], points)
+            .shine_colour([at.x, at.y, at.z], seconds, scale)
     }
 }
 

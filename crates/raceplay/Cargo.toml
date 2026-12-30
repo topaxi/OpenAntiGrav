@@ -115,6 +115,9 @@ hud = ["dep:oag-hud", "dep:oag-mesh", "dep:oag-ui"]
 # The start gantry's clock and board windows (`src/gantry.rs`), without what draws it:
 # `view`'s, and a port's.
 gantry-clock = ["dep:oag-mesh"]
+# The Quake's wave in the road, without what draws it (`src/quake_road.rs`): `view`'s, and a
+# port's that lifts its own vertices.
+quake-road = ["dep:oag-mesh"]
 # The craft effects without what draws them (`src/craft_fx.rs`): the exhaust flame, flare and
 # ribbon, advanced by the race's own tick. `view`'s, and a port's.
 fx = ["dep:oag-fx", "dep:oag-mesh"]
@@ -134,6 +137,7 @@ view = [
     "fx",
     "craft-light",
     "craft-shadow",
+    "quake-road",
     "gantry-clock",
     "hud",
     "dep:bytemuck",

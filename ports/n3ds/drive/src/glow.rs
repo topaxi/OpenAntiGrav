@@ -52,15 +52,15 @@ pub struct Lit {
 
 /// The sheet's mean colour over `uv` (sheet pixels), each texel weighted by its alpha, and
 /// the mean alpha.
-fn mean(sheet: &Sheet, uv: [f32; 4]) -> [f32; 4] {
+fn mean(sheet: &Texels<impl Fn(usize, usize) -> [u8; 4]>, uv: [f32; 4]) -> [f32; 4] {
     let [u, v, wide, high] = uv;
     let at = |value: f32, size: u32| (value.max(0.0).round() as u32).min(size) as usize;
     let (from_x, from_y) = (at(u, sheet.width), at(v, sheet.height));
     let (to_x, to_y) = (at(u + wide, sheet.width), at(v + high, sheet.height));
     let (mut sum, mut alpha) = ([0_u32; 3], 0_u32);
     for y in from_y..to_y {
-        let row = y * sheet.width as usize;
-        for p in sheet.rgba[(row + from_x) * 4..(row + to_x) * 4].chunks_exact(4) {
+        for x in from_x..to_x {
+            let p = (sheet.at)(x, y);
             let a = u32::from(p[3]);
             for c in 0..3 {
                 sum[c] += u32::from(p[c]) * a;
@@ -82,7 +82,7 @@ fn mean(sheet: &Sheet, uv: [f32; 4]) -> [f32; 4] {
 }
 
 /// What glows in `frame`: each stamp's rectangle in the colour of the sprites drawn on it.
-fn lit(frame: &Frame, sheet: &Sheet) -> Vec<Lit> {
+fn lit(frame: &Frame, sheet: &Texels<impl Fn(usize, usize) -> [u8; 4]>) -> Vec<Lit> {
     let mut lit = Vec::new();
     // A boost's copies share their picture: each is read off the sheet once.
     let mut means: Vec<([f32; 4], [f32; 4])> = Vec::new();
@@ -237,7 +237,34 @@ fn kept(count: usize, same: impl Fn(usize, usize) -> bool) -> Vec<usize> {
 /// The glow of `frame`, to be added over a HUD laid on a grid of `grid` units.
 #[must_use]
 pub fn mesh(frame: &Frame, sheet: &Sheet, grid: (f32, f32)) -> Mesh {
+    let row = sheet.width as usize;
+    let at = |x: usize, y: usize| {
+        let p = &sheet.rgba[(y * row + x) * 4..][..4];
+        [p[0], p[1], p[2], p[3]]
+    };
+    let texels = Texels {
+        width: sheet.width,
+        height: sheet.height,
+        at,
+    };
+    mesh_of(frame, &texels, grid)
+}
+
+/// [`mesh`] for a sheet whose pixels do not lie row after row.
+#[must_use]
+pub fn mesh_of(
+    frame: &Frame,
+    sheet: &Texels<impl Fn(usize, usize) -> [u8; 4]>,
+    grid: (f32, f32),
+) -> Mesh {
     spread(&lit(frame, sheet), grid)
+}
+
+/// A HUD sheet's size and how one of its RGBA8888 texels is read.
+pub struct Texels<F: Fn(usize, usize) -> [u8; 4]> {
+    pub width: u32,
+    pub height: u32,
+    pub at: F,
 }
 
 /// [`mesh`] for rectangles already coloured.

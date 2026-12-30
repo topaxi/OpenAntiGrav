@@ -271,6 +271,10 @@ pub struct Field {
     shadow_axis: Vec3,
     /// The circuit's lights as a craft reads them; `None` where it authors none.
     pub lights: Option<HullRig>,
+    /// Whether this title's craft wear the gloss pass the converter packs.
+    pub glossed: bool,
+    /// The road the Quake's wave lifts.
+    pub road: crate::road::Road,
     /// The disc's HUD for this race.
     pub hud: oag_hud::Assets,
     /// The track panel over the flight; `None` once it has faded, and where the title and
@@ -344,7 +348,7 @@ impl Field {
     /// As `oag_raceplay::load_sim`.
     pub fn load(source: &str, choice: &Choice) -> Result<Self, String> {
         let options = options(source, choice);
-        let loaded = oag_raceplay::load_sim(&options).map_err(|e| format!("{e:#}"))?;
+        let mut loaded = oag_raceplay::load_sim(&options).map_err(|e| format!("{e:#}"))?;
         let circuit_hull = loaded.circuit_hull;
         let view = ViewSetup::headless_on(&options, &loaded.circuit);
         let teams = loaded.setup.slot_teams.clone();
@@ -356,6 +360,27 @@ impl Field {
             None,
             None,
         );
+        let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
+            .map_err(|e| format!("{e:#}"))?;
+        // The road the Quake's wave lifts, placed before the race takes the course; none
+        // where no weapon can be fired.
+        let road = if disc
+            .title
+            .looks
+            .road_ripple
+            .applies(disc.archives.layout.platform)
+            && options.weapons_on()
+        {
+            crate::road::Road::new(oag_raceplay::build_ripples(
+                &loaded.track_blob,
+                &loaded.setup.ai,
+                loaded.setup.course.as_ref(),
+                [oag_raceplay::Held::File; 3],
+                &mut loaded.report,
+            ))
+        } else {
+            Default::default()
+        };
         let circuit = loaded.circuit;
         #[cfg(feature = "sound")]
         let emitters = oag_sound::sfx::TrackEmitters::parse(&circuit, &loaded.track_blob);
@@ -391,8 +416,6 @@ impl Field {
                 .sim
                 .use_original_ai(None, options.difficulty.level());
         }
-        let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
-            .map_err(|e| format!("{e:#}"))?;
         let mut locators = Vec::with_capacity(teams.len());
         let mut hulls: Vec<Option<Occluder>> = teams
             .iter()
@@ -416,7 +439,19 @@ impl Field {
                 );
         race.set_hull_locators(disc.title, locators);
         let filing = crate::records::Filing::new(disc.title, choice, &circuit);
-        let lights = HullRig::from_vex(&loaded.track_blob);
+        let mut lights = HullRig::from_vex(&loaded.track_blob);
+        // The circuit's lights colour the hull's extra pass where the craft's title does so.
+        let glossed = disc
+            .title
+            .looks
+            .hull_shine_lit
+            .applies(disc.archives.layout.platform);
+        if let Some(rig) = lights.as_mut()
+            && glossed
+            && let Ok(nodes) = oag_vex::vex::nodes(&loaded.track_blob)
+        {
+            rig.light_shine(&loaded.track_blob, &nodes);
+        }
         report.push(match &lights {
             Some(rig) => format!(
                 "craft lights: {} directional(s), {} point and spot lights",
@@ -454,6 +489,7 @@ impl Field {
         }
         Ok(Self {
             title: disc.title,
+            road,
             reticle: crate::reticle::Reticle::new(&hud),
             dynamic_hud: Default::default(),
             #[cfg(feature = "sound")]
@@ -470,6 +506,7 @@ impl Field {
             shadow_axis,
             slot_hulls,
             lights,
+            glossed,
             race,
             teams,
             report,

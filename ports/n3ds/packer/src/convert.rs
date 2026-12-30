@@ -865,13 +865,18 @@ pub fn convert(
         meter.line(&format!("  plans of {id}"));
     }
 
+    // Which files of the disc the folder keeps.
+    let kept = oag_source::title::open_source(disc, Vec::new(), Vec::new())?.archives;
+    let platform = kept.layout.platform;
+    // Which vertices the Quake's wave lifts, where the title ripples its road.
+    let ripple = circuit_args(title, platform);
     let cards = title.adverts.filter(|adverts| adverts.gantry_card);
     meter.expect(Stage::Circuits, lists.circuits.race.len() + zoned_count);
     for Item { id, entry, label } in &lists.circuits.race {
         meter.step(Stage::Circuits, label)?;
         let at = PathBuf::from("circuits").join(id);
         store.folder(&at)?;
-        pack(store, meter, image, entry, &at.join("circuit.pack"), &[])?;
+        pack(store, meter, image, entry, &at.join("circuit.pack"), ripple)?;
         pack(store, meter, image, entry, &at.join("sky.pack"), &["--sky"])?;
         if cards.is_some() {
             pack(
@@ -894,14 +899,12 @@ pub fn convert(
             .join(id)
             .join(oag_console_pack::ZONE_FOLDER);
         store.folder(&at)?;
-        pack(store, meter, image, &zone, &at.join("circuit.pack"), &[])?;
+        pack(store, meter, image, &zone, &at.join("circuit.pack"), ripple)?;
         pack(store, meter, image, &zone, &at.join("sky.pack"), &["--sky"])?;
         if title.adverts.is_some() {
             pack_adverts(store, meter, image, &zone, &at)?;
         }
     }
-    // The whole grid's hulls, whichever team the person flies.
-    let kept = oag_source::title::open_source(disc, Vec::new(), Vec::new())?.archives;
     // Every paint a hull may wear: the row's, and what a mode forces over it.
     let paints = {
         let mut archives = oag_assets::Archives::open(image, title)?;
@@ -928,6 +931,9 @@ pub fn convert(
             .map_or_else(|| team.to_string(), |item| item.label.clone())
     };
     let mut ships = Vec::new();
+    // A craft's own hull is packed with its extra pass where the title draws one; its wreck
+    // never wears it.
+    let raced = hull_args(title, platform);
     let hulled = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
     for team in &dealt {
         let shown = label_of(team);
@@ -967,7 +973,7 @@ pub fn convert(
                 };
                 let to = format!("{}.pack", field::worn_file(mode, team, &worn));
                 let entry = oag_raceplay::hull_entry(title, mode, team, hull);
-                ships.push(Job::new(&entry, to, &["--hull"], &shown));
+                ships.push(Job::new(&entry, to, raced, &shown));
                 // The boost plume that goes with this hull, the first of its names the disc ships.
                 let plume = oag_raceplay::boost_entries(title, mode, team, worn.hull.as_deref())
                     .into_iter()
@@ -989,7 +995,7 @@ pub fn convert(
                         hull: worn.hull.clone(),
                     };
                     let to = format!("{}.pack", field::worn_file(mode, team, &worn));
-                    let more = ["--hull", "--paint", skin];
+                    let more = [raced, &["--paint", skin]].concat();
                     ships.push(Job::new(&entry, to, &more, &shown));
                 }
             }
@@ -1131,6 +1137,26 @@ pub fn convert(
     Ok(())
 }
 
+/// What a circuit's pack is asked for beyond its draws: the map of the vertices the Quake's
+/// wave lifts, where the title ripples its road.
+fn circuit_args(
+    title: &oag_title::Title,
+    platform: oag_title::Platform,
+) -> &'static [&'static str] {
+    match title.looks.road_ripple.applies(platform) {
+        true => &["--ripple"],
+        false => &[],
+    }
+}
+
+/// The packer's arguments for a craft's race hull.
+fn hull_args(title: &oag_title::Title, platform: oag_title::Platform) -> &'static [&'static str] {
+    match title.looks.hull_shine.applies(platform) {
+        true => &["--hull", "--shine"],
+        false => &["--hull"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Circuits, Item, circuits_of};
@@ -1147,6 +1173,19 @@ mod tests {
 
     fn ids(items: &[Item]) -> Vec<&str> {
         items.iter().map(|item| item.id.as_str()).collect()
+    }
+
+    #[test]
+    fn a_pulse_circuit_is_packed_with_its_road_map_and_a_pure_one_is_not() {
+        let psp = oag_title::Platform::Psp;
+        assert_eq!(super::circuit_args(oag_pulse::TITLE, psp), ["--ripple"]);
+        assert!(super::circuit_args(oag_pure::TITLE, psp).is_empty());
+    }
+
+    #[test]
+    fn a_pulse_race_hull_is_packed_with_its_extra_pass() {
+        let args = super::hull_args(oag_pulse::TITLE, oag_title::Platform::Psp);
+        assert_eq!(args, ["--hull", "--shine"]);
     }
 
     #[test]

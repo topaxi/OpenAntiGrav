@@ -8,6 +8,20 @@ use oag_raceplay::craft_light::{self, HullRig};
 
 use crate::gpu::Lights;
 
+/// The colour of the extra pass on the craft in `slot` (`HullPointLights::shine_colour`).
+pub fn shine(
+    rig: &HullRig,
+    race: &Race,
+    slot: usize,
+    before: Option<usize>,
+    model: Mat4,
+) -> [f32; 3] {
+    let at = model.w_axis.truncate();
+    let scale = craft_light::light_scale(&race.core, slot, at, before).unwrap_or([255; 4]);
+    let clock = race.core.sim.world.tick as f32 * n3ds_drive::TICK_SECONDS as f32;
+    rig.points.shine_colour(at.to_array(), clock, scale)
+}
+
 /// The lights on the craft in `slot`, whose model matrix is `model`; `before` is
 /// [`craft_light::located`]'s answer for it.
 pub fn craft(

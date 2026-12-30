@@ -1,8 +1,8 @@
 //! The Quake's road ripple on one drawable: which of its vertices move this
-//! frame, uploaded - see [`oag_render::ripple`] for what moves and why.
+//! frame, uploaded - see [`crate::quake_ripple`] for what moves and why.
 
+use crate::quake_ripple::{Ripple, Wave};
 use oag_mesh::mesh::GpuVertex;
-use oag_render::ripple::{Ripple, Wave};
 
 use super::Drawable;
 

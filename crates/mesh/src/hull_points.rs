@@ -171,6 +171,22 @@ impl HullPointLights {
         kept.into_iter().flatten()
     }
 
+    /// The colour a craft's hull extra pass is drawn in, `0..=1`: white where the circuit sets no
+    /// [`Self::pass`], else [`crate::hull_lights::HullPassColour::at`] for a craft at `position`
+    /// under its four spline `scale` bytes, with its point and spot lights' share. `seconds` is the
+    /// scenery clock.
+    #[must_use]
+    pub fn shine_colour(&self, position: [f32; 3], seconds: f32, scale: [u8; 4]) -> [f32; 3] {
+        let Some(pass) = &self.pass else {
+            return [1.0; 3];
+        };
+        let [ambient, directional, point, spot] = scale;
+        pass.at(
+            [ambient, directional],
+            self.accumulated(position, seconds, [point, spot]),
+        )
+    }
+
     /// What the chosen lights add to the colour the builder returns
     /// ([`crate::hull_lights::HullPassColour::at`]'s `points`): each one's colour times its
     /// strength times 255 times its scale byte, unclamped. The scale is not

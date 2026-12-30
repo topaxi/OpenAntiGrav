@@ -741,7 +741,7 @@ weapons the *pool* would hand out and the authored *odds* never do.
   lifts the road's own vertices into a raised-cosine bump - 12 units at 0.3 s,
   gone at 5 s, 50 to 150 units wide, rolling at 270 units a second - read at
   instruction level, matched to the short live on PPSSPP, and drawn by
-  `oag_render::ripple` from the track file's own `Quake` span table. The craft
+  `oag_raceplay::quake_ripple` from the track file's own `Quake` span table. The craft
   does not ride it, measured: the road rose 10.8 units under a stationary
   craft whose body did not. So the damage path still needs none of it. See
   that page's "the ripple itself" and "measured live" sections. A single travelling instance

@@ -5,6 +5,7 @@ use alloc::vec::Vec;
 use core::ffi::c_void;
 
 use n3ds_drive::field::Field;
+use n3ds_drive::glow as hud_glow;
 use n3ds_drive::painter::FACES;
 use n3ds_drive::screens::Overlay;
 use n3ds_drive::ui::Screen;
@@ -16,6 +17,8 @@ use psp::sys::{
     self, BlendFactor, BlendOp, ClutPixelFormat, GuPrimitive, GuState, MipmapLevel,
     TextureColorComponent, TextureEffect, TextureFilter, TexturePixelFormat, VertexType,
 };
+
+mod glow;
 
 use crate::gu;
 use crate::pages::{self, Band};
@@ -217,6 +220,8 @@ pub struct Painter {
     /// Lays out the draws that changed.
     screen: Screen,
     kept: [Vec<Kept>; FACES.len()],
+    /// Whether the sheet's pixels lie in the GE's blocks, not row after row.
+    blocks: bool,
 }
 
 impl Painter {
@@ -225,7 +230,8 @@ impl Painter {
     /// The HUD's sheet is read by the GE where it lies where its width allows: its pixels are
     /// the GE's from here, so the field outlives the painter and nothing reads them again.
     pub fn new(field: &mut Field) -> Result<Self, std::string::String> {
-        let sheet = if pages::fits_in_place(&field.hud.sheet) {
+        let blocks = pages::fits_in_place(&field.hud.sheet);
+        let sheet = if blocks {
             // SAFETY: the caller keeps the field's sheet as long as the painter, and the race
             // reads only its placements.
             unsafe { pages::sheet_in_place(&mut field.hud.sheet) }?
@@ -248,6 +254,7 @@ impl Painter {
             fonts,
             screen: Screen::default(),
             kept: Default::default(),
+            blocks,
         })
     }
 
@@ -269,6 +276,7 @@ impl Painter {
         let flat_from = hud.hud_text.len();
         hud.hud_text.extend(sight);
         let hud_bend = hud.bend;
+        let glow = (!hud.glow.is_empty()).then(|| self.glow_mesh(field, &hud));
         // The song line's text is cut to its bar, in grid units; the brackets are not.
         let cuts: [Vec<Option<(f32, f32)>>; 5] = core::array::from_fn(|list| {
             let flat = if list == 1 { flat_from } else { usize::MAX };
@@ -359,9 +367,33 @@ impl Painter {
                     }
                 }
             }
+            if let Some(mesh) = &glow {
+                glow::draw(mesh, Fit::of(field));
+            }
             sys::sceGuEnable(GuState::DepthTest);
         }
         count as u32
+    }
+
+    /// The glow of `frame`, read off the sheet where the painter left it.
+    #[inline(never)]
+    fn glow_mesh(&self, field: &Field, frame: &oag_hud::Frame) -> hud_glow::Mesh {
+        let sheet = &field.hud.sheet;
+        let (row, blocks) = (sheet.width as usize * 4, self.blocks);
+        // One reader for both layouts: a second would be a second copy of the mesh's code.
+        let texels = hud_glow::Texels {
+            width: sheet.width,
+            height: sheet.height,
+            at: move |x, y| {
+                if blocks {
+                    crate::texels::block_texel(&sheet.rgba, row, x, y)
+                } else {
+                    let p = &sheet.rgba[y * row + x * 4..][..4];
+                    [p[0], p[1], p[2], p[3]]
+                }
+            },
+        };
+        hud_glow::mesh_of(frame, &texels, field.hud.space.size)
     }
 
     /// Lays out the draws of list `at` that are not what they were.

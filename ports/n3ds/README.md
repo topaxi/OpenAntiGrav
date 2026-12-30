@@ -345,13 +345,27 @@ race's clock and lit by the stand-in light the desktop lights a Pulse weapon wit
 packs them with `--weapon`: a hull whose moving parts go into a `.move` file. A Cannon round is
 its own model, its bolt streak and its muzzle flash (`oag_raceplay::cannon_quads`,
 `app/src/flame.rs`), and its wall sparks are a particle effect. Flares, smoke, blasts, the
-LeachBeam's beam and the shield's shell are drawn too. Not drawn: the hull's shine pass, the
-missile lock reticle and the Quake's road ripple. A test folder's `fly` file is
+LeachBeam's beam and the shield's shell are drawn too. Not drawn: the
+missile lock reticle. A test folder's `fly` file is
 `<ticks> [hold] [back] [fire] [fire-held] [fire@<tick>] [absorb@<tick>] [wreck@<tick>]
 [give=<weapon>] [arm=<slot>:<weapon>]` (`app/src/race.rs`, `fly_test`). A Cannon fires only while
 the trigger is held, so it takes `hold fire-held` and no autopilot; `arm=` gives another craft the
 weapon again and again. Its `mode` file names the race it opens on by the MODE
 row's word (`single_race` flies eight craft).
+
+## The Quake's road ripple
+
+Pulse's wave lifts the road, its speed pads and its weapon pads in front of the craft that
+fired it, by the desktop's own law (`oag_raceplay::quake_ripple`; `drive/src/road.rs` names the
+vertices, `app/src/road.rs` moves them in the linear buffer). Which vertices can move comes from
+`circuit.ripple`, which `convert` writes for a title whose road ripples (`packer --ripple`);
+the packer then merges two such vertices only where every wave lifts them alike. A folder
+converted before it leaves the road flat and logs one line. Craft do not ride the wave, and
+Pure has none (`docs/gameplay/weapon-lineage.md`).
+
+On 16_Track the map is 297 KB and the pack is the size it was. While a wave is up, a picture
+costs about 3.1 ms of CPU in Azahar (1,900 vertices: 1.7 ms of heights, 1.4 ms of writes), and
+nothing otherwise. Not measured on a console.
 
 ## Hull glow and boost plume
 
@@ -362,6 +376,16 @@ writes a `.glow` pack per hull (the covered meshes with the desktop's projection
 coordinates) and a `.plume` pack with its texture track in the `.move` file (`app/src/craft.rs`).
 A folder converted earlier draws neither and logs one line for each. A test build's `fly` file
 takes `force-absorb@<tick>:<slot>` and `force-leach@<tick>:<target>`.
+
+## Hull gloss
+
+The hull's extra pass is drawn as the desktop's: its environment map under the fixed light pair
+(`oag_mesh::mesh::shine_pass`), in the race's colour, added. `convert` packs the draws into the
+race hull and painted skins where the title wears them (`packer --shine`) and leaves out draws the
+texture's alpha weighs, which is every one of Pure's. A folder converted earlier draws none and
+logs one line. On 16_Track's grid (tick 229, box 52x48 at 174,135 of 400x240 in both pictures,
+Azahar) the lit hull reads 119.4 grey against the desktop's 126.5; the pass adds +10.8 here and
++6.9 on the desktop, a difference not explained.
 
 ## Craft lights
 

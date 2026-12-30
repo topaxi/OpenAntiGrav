@@ -41,7 +41,6 @@ pub mod collision;
 pub mod ghost;
 pub mod loading;
 pub mod probe_blend;
-pub mod ripple;
 pub mod shadow;
 pub mod shine;
 pub mod texgen;

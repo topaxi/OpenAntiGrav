@@ -165,7 +165,7 @@ bytes (leading floats, links, path and `t` range) are not decoded.
 
 1. **The road ripple.** Every circuit authors a `Quake` node ("The road span table"),
    and the executable carries `Quake_Importer.cpp`. Pulse's wave lifts the road along
-   its own table (`oag_render::ripple`); Pure's ripple is **unread** and ours draws none
+   its own table (`oag_raceplay::quake_ripple`); Pure's ripple is **unread** and ours draws none
    by default. The frames captured here show no obvious lift, but nobody compared them
    frame for frame. With the opt-in `graphics.quake_fx` (ours, drawn only) the
    table's batches are lifted under HD's program. A taller road wave than HD's is not
