@@ -340,7 +340,12 @@ impl Session {
             // race.
             "display.front_end_style" => {
                 self.settings.display.front_end_style = text.to_string();
-                self.reload_loading_assets();
+                let title = self.shell.as_ref().map(|shell| shell.title);
+                if title.is_some_and(crate::front_end_style::restyles_menus) {
+                    self.resupply_language();
+                } else {
+                    self.reload_loading_assets();
+                }
             }
             "display.hud_style" => self.settings.display.hud_style = text.to_string(),
             "display.opponent_paint" => match text.parse::<display::OpponentPaint>() {

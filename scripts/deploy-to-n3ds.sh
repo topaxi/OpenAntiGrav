@@ -30,7 +30,13 @@ features=()
 while (($#)); do
     case "$1" in
         --skip-build) build=0 ;;
-        --3dsx) file="${2:?--3dsx needs a file}"; build=0; shift ;;
+        --3dsx)
+            file="${2:?--3dsx needs a file}"
+            # An option taken for the file would be lost, `--dry-run` with it.
+            [[ $file != -* ]] || die "--3dsx needs a file, not $file (just deploy n3ds takes the file alone)"
+            build=0
+            shift
+            ;;
         --test-words) features=(--features test-words) ;;
         --dry-run) dry=1 ;;
         -*) die "unknown option $1" ;;

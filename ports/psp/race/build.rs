@@ -8,6 +8,11 @@ fn main() {
         println!("cargo:rustc-link-arg-bins=--symbol-ordering-file={order}");
         println!("cargo:rustc-link-arg-bins=--no-warn-symbol-ordering");
     }
+    // The link map, which `check-link-licences.py` reads.
+    println!("cargo:rerun-if-env-changed=OAG_PSP_MAP");
+    if let Ok(map) = std::env::var("OAG_PSP_MAP") {
+        println!("cargo:rustc-link-arg-bins=-Map={map}");
+    }
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let root = manifest.join("../../..").canonicalize().unwrap();
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());

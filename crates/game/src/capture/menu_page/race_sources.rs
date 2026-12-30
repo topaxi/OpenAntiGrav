@@ -27,7 +27,7 @@ pub(super) fn supply(
     model.supply(oag_ui::menu::ValueSource::Tracks, tracks);
     model.supply(
         oag_ui::menu::ValueSource::FrontEndStyles,
-        &crate::front_end_style::choices(title.loading),
+        &crate::front_end_style::choices(title),
     );
     model.supply(
         oag_ui::menu::ValueSource::Teams,

@@ -91,6 +91,16 @@ Six icon pairs were decoded and are finished pictures. In the patched program (v
 Ghidra project) the byte the selector writes is `0x01af1672`: two writers, both in `FUN_0156fff0`, and
 21 reads. The reading functions were not decompiled, so which of these files each one would pick is unread.
 
+**Ours.** A build with the `dev-cli` feature offers HD and FURY in the FRONT END STYLE row on Omega
+(`BootProfile::unused_styles`, `oag_game::front_end_style`); a packaged build does not, so it shows what
+the original shows. FURY takes the `Fury_Colours` block, the block corners HD/Fury draws on a dark
+ground, and a loading screen with the five `_fury` instruction pictures. Changing the row reads the
+menus again without a restart. Not wired: the `_fury` icons, badges, adverts, emblems and
+`EnvSettings`, as their readers are unread. There is no moving backdrop, because `skin.xml` starts
+`BackgroundAnimFury` disabled and none of the ship point clouds HD/Fury flies (`.points2`) are in
+Omega's archives. The setting is one for every title, so FURY saved on HD/Fury turns Omega's menus dark too
+in such a build.
+
 ## Open
 
 - The `bgAnim` flag change on `FE Screen` in the `WOHD_Colours` branch (`|= 6`):

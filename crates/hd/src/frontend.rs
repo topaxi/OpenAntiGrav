@@ -370,6 +370,7 @@ pub const BOOT: &oag_title::BootProfile = &oag_title::BootProfile {
     fallback_globals: &[],
     // Its skins are baked per archive: no template block to overwrite from.
     colour_template: None,
+    unused_styles: &[],
     // No src-less widget found on this title yet.
     fallback_images: &[],
 };

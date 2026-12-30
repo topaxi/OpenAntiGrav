@@ -41,6 +41,11 @@ oag-pulse = { path = "../../../crates/pulse" }
 oag-tables = { path = "../../../crates/tables" }
 oag-title = { path = "../../../crates/title" }
 
+[build-dependencies]
+# The programs' icon, drawn from `assets/icons/`.
+resvg = { version = "0.51", default-features = false }
+oag-texture = { path = "../../../crates/texture" }
+
 [features]
 # The test files in the RomFS (`n3ds_drive::words`): off, a build is a player's.
 test-words = ["n3ds-drive/test-words"]

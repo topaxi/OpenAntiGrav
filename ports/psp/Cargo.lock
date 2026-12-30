@@ -1478,6 +1478,7 @@ name = "oag-ui-screens"
 version = "0.6.0"
 dependencies = [
  "anyhow",
+ "flate2",
  "log",
  "oag-assets",
  "oag-core",

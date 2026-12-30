@@ -38,6 +38,9 @@ use psp::sys::{self, CtrlButtons, CtrlMode, SceCtrlData};
 use report::Report;
 use settings::Settings;
 
+// First, so that its macros reach the modules below.
+#[macro_use]
+mod screen;
 mod bands;
 #[path = "../../../n3ds/app/src/camera.rs"]
 #[allow(dead_code)] // the eye law and the 3DS's screen
@@ -199,7 +202,7 @@ fn recorded(data: &SceCtrlData) -> Pad {
 fn progress(done: usize, of: usize) {
     let tenth = (of / 10).max(1);
     if done % tenth == 0 && done / tenth < 10 {
-        psp::dprint!("{}0% ", done / tenth);
+        screen_print!("{}0% ", done / tenth);
     }
 }
 
@@ -534,10 +537,10 @@ fn check(report: &mut Report, recording: &[u8], source: &str) {
             differs = Some(tick);
         }
         if tick % 300 == 299 {
-            psp::dprint!("{} ", tick + 1);
+            screen_print!("{} ", tick + 1);
         }
     }
-    psp::dprintln!("");
+    screen_println!("");
     report.say(match differs {
         None => format!(
             "SAME AS DESKTOP: 8 craft, {ticks} ticks, final hash {:016x}",
@@ -673,7 +676,7 @@ impl Picture {
             files.push(file);
             sky
         });
-        psp::dprintln!("");
+        screen_println!("");
         let mut names: Vec<&String> = Vec::new();
         let mut hulls = Vec::new();
         let mut slots = Vec::new();
@@ -2032,7 +2035,7 @@ fn iso_race(recording: &[u8], picture: &mut Picture, power: Power) {
 fn report_panics() {
     std::panic::set_hook(std::boxed::Box::new(|info| {
         let text = format!("PANIC: {info}\n");
-        psp::dprintln!("{}", text);
+        screen_println!("{}", text);
         // A thread of ours has no working directory, so the whole path.
         let path = format!("{}panic.txt\0", report::folder().unwrap_or(""));
         // SAFETY: the path ends in a nul and the handle is closed.
@@ -2054,8 +2057,8 @@ fn report_panics() {
 /// The screen before the race: the choice of power, and who drives. CROSS starts by hand;
 /// left alone, the autopilot starts with the choice as it stands.
 fn choose(power: &mut Power) -> bool {
-    psp::dprintln!("UP or DOWN changes the power, CROSS starts:");
-    let show = |power: Power| psp::dprintln!("  > {}", power.name());
+    screen_println!("UP or DOWN changes the power, CROSS starts:");
+    let show = |power: Power| screen_println!("  > {}", power.name());
     show(*power);
     let wait = if quick().0 > 0 { 1 } else { WAIT_FRAMES };
     let mut before = pad().buttons;
@@ -2107,6 +2110,12 @@ unsafe extern "Rust" {
     safe fn oag_uncut() -> usize;
     /// The allocator's low mark (`alloc_impl.rs`).
     safe static OAG_LOWEST_FREE: core::sync::atomic::AtomicUsize;
+}
+
+/// The allocator's last words (`alloc_impl.rs`). Allocates nothing.
+#[unsafe(no_mangle)]
+fn oag_say_out_of_memory(wanted: usize) {
+    screen_println!("OUT OF MEMORY, {wanted} B wanted: see oom.txt. HOME quits.");
 }
 
 /// Starts the low mark again from what is free now.
@@ -2224,7 +2233,7 @@ fn run() {
     // load them a second time: from here SELECT races the ISO again.
     loop {
         iso_race(recording.bytes(), &mut picture, power);
-        psp::dprintln!("DONE. SELECT races again, HOME quits.");
+        screen_println!("DONE. SELECT races again, HOME quits.");
         let mut held = pad().buttons;
         loop {
             vblank();
