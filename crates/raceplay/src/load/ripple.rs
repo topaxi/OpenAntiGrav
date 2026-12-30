@@ -268,6 +268,32 @@ pub(super) fn build(
     build_over(track_blob, ai, course, held, report)
 }
 
+/// The road, the speed pads and the weapon pads: the three classes a span's batch can be in.
+const PICKS: [fn(vex::classes::Classes) -> Option<u32>; 3] =
+    [|c| c.mesh, |c| c.speedup_pad, |c| c.weapon_pad];
+
+/// The vertices of each of the three classes that some span can move, sorted, numbered as the
+/// class's batches walk to them. A port that packs its own vertices keeps these apart.
+///
+/// # Errors
+///
+/// Why the file's spans or batches do not read.
+pub fn movable_vertices(track_blob: &[u8]) -> Result<[Vec<u32>; 3], String> {
+    let spans = read_spans(track_blob)?;
+    let mut out: [Vec<u32>; 3] = Default::default();
+    for (found, pick) in out.iter_mut().zip(PICKS) {
+        let placements = mesh::batch_placements(track_blob, pick).map_err(|e| format!("{e:#}"))?;
+        for span in &spans {
+            if let Some(batch) = placements.iter().find(|p| p.header == span.batch) {
+                found.extend(crate::quake_ripple::span_vertices(span, batch).map(|(i, _)| i));
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+    }
+    Ok(out)
+}
+
 /// What a caller draws of one of the three models a span can land in.
 #[derive(Debug, Clone, Copy)]
 pub enum Held<'a> {
@@ -301,11 +327,9 @@ pub fn build_over(
         return Ripples::default();
     };
     let places = SpanPlaces::new(&spans, ai, course);
-    let picks: [fn(vex::classes::Classes) -> Option<u32>; 3] =
-        [|c| c.mesh, |c| c.speedup_pad, |c| c.weapon_pad];
     let mut built = [None, None, None];
     let mut totals = Built::default();
-    for ((slot, held), pick) in built.iter_mut().zip(held).zip(picks) {
+    for ((slot, held), pick) in built.iter_mut().zip(held).zip(PICKS) {
         if matches!(held, Held::Nothing) {
             continue;
         }
@@ -398,10 +422,8 @@ fn mark_lifted(
             return 0;
         }
     };
-    let picks: [fn(vex::classes::Classes) -> Option<u32>; 3] =
-        [|c| c.mesh, |c| c.speedup_pad, |c| c.weapon_pad];
     let mut marked = 0usize;
-    for (model, pick) in models.into_iter().zip(picks) {
+    for (model, pick) in models.into_iter().zip(PICKS) {
         let Some(model) = model else {
             continue;
         };

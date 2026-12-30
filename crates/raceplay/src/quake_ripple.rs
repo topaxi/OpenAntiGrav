@@ -194,14 +194,8 @@ impl Ripple {
                     d - origin
                 }
             };
-            let movable: Vec<Movable> = span
-                .parameters
-                .iter()
-                .enumerate()
-                .filter_map(|(k, p)| {
-                    let p = (*p)?;
-                    let index = batch.vertices.start + u32::try_from(k).ok()?;
-                    (index < batch.vertices.end).then_some(())?;
+            let movable: Vec<Movable> = span_vertices(span, batch)
+                .filter_map(|(index, p)| {
                     Some(Movable {
                         index,
                         along: wrap(place(i, p)?),
@@ -283,21 +277,17 @@ impl Ripple {
         [movable.up[0] * h, movable.up[1] * h, movable.up[2] * h]
     }
 
-    /// Moves to `wave` - `None` once the Quake is gone - and hands every
-    /// vertex range whose picture changed to `upload`, rebuilt from `base`.
+    /// Moves to `wave` - `None` once the Quake is gone - and hands `rewrite` every vertex
+    /// range whose picture changed, with what to add to its authored positions: one entry
+    /// per vertex and owning span, to be added in turn, none for a range settling back.
     ///
-    /// A batch displaced last frame and clear of the bump now is rewritten
-    /// undisplaced, which is how the road settles back exactly: the original
-    /// cancels its own previous write bit for bit, so the authored position is
-    /// the only place a vertex ever returns to.
-    ///
-    /// `scratch` is refilled per range and owned by the caller.
-    pub fn update(
+    /// A batch displaced last frame and clear of the bump now is handed over empty, which is
+    /// how the road settles back exactly: the original cancels its own previous write bit for
+    /// bit, so the authored position is the only place a vertex ever returns to.
+    pub fn move_to(
         &mut self,
         wave: Option<Wave>,
-        base: &[GpuVertex],
-        scratch: &mut Vec<GpuVertex>,
-        mut upload: impl FnMut(u32, &[GpuVertex]),
+        mut rewrite: impl FnMut(Range<u32>, &[(u32, [f32; 3])]),
     ) {
         let now: Vec<usize> = match &wave {
             Some(w) => (0..self.batches.len())
@@ -309,28 +299,49 @@ impl Ripple {
         let mut dirty: Vec<usize> = self.shown.iter().chain(&now).copied().collect();
         dirty.sort_unstable();
         dirty.dedup();
+        let mut lifts = Vec::new();
         for i in dirty {
             let batch = &self.batches[i];
-            let range = batch.vertices.start as usize..batch.vertices.end as usize;
-            let Some(authored) = base.get(range) else {
-                continue;
+            lifts.clear();
+            if let Some(w) = wave.as_ref().filter(|_| now.binary_search(&i).is_ok()) {
+                for owner in batch.owners.iter().filter(|o| self.overlaps(o, w)) {
+                    lifts.extend(
+                        owner
+                            .movable
+                            .iter()
+                            .map(|m| (m.index, self.lift(owner.origin, m, w))),
+                    );
+                }
+            }
+            rewrite(batch.vertices.clone(), &lifts);
+        }
+        self.shown = now;
+    }
+
+    /// [`Self::move_to`] over a model's vertices: each changed range is rebuilt in `scratch`
+    /// from `base` and handed to `upload`. `scratch` is refilled per range and owned by the
+    /// caller.
+    pub fn update(
+        &mut self,
+        wave: Option<Wave>,
+        base: &[GpuVertex],
+        scratch: &mut Vec<GpuVertex>,
+        mut upload: impl FnMut(u32, &[GpuVertex]),
+    ) {
+        self.move_to(wave, |vertices, lifts| {
+            let Some(authored) = base.get(vertices.start as usize..vertices.end as usize) else {
+                return;
             };
             scratch.clear();
             scratch.extend_from_slice(authored);
-            if let Some(w) = wave.as_ref().filter(|_| now.binary_search(&i).is_ok()) {
-                for owner in batch.owners.iter().filter(|o| self.overlaps(o, w)) {
-                    for m in &owner.movable {
-                        let lift = self.lift(owner.origin, m, w);
-                        let v = &mut scratch[(m.index - batch.vertices.start) as usize];
-                        for (axis, by) in v.position.iter_mut().zip(lift) {
-                            *axis += by;
-                        }
-                    }
+            for &(index, lift) in lifts {
+                let v = &mut scratch[(index - vertices.start) as usize];
+                for (axis, by) in v.position.iter_mut().zip(lift) {
+                    *axis += by;
                 }
             }
-            upload(batch.vertices.start, scratch);
-        }
-        self.shown = now;
+            upload(vertices.start, scratch);
+        });
     }
 
     /// Adds this frame's displacement to `vertex`, the model's vertex `index`,
@@ -355,6 +366,17 @@ impl Ripple {
             }
         }
     }
+}
+
+/// The vertices of `batch` that `span` can move, each with its parameter along the span.
+pub(crate) fn span_vertices<'a>(
+    span: &'a Span,
+    batch: &'a BatchPlacement,
+) -> impl Iterator<Item = (u32, f32)> + 'a {
+    span.parameters.iter().enumerate().filter_map(|(k, p)| {
+        let index = batch.vertices.start + u32::try_from(k).ok()?;
+        (index < batch.vertices.end).then_some((index, (*p)?))
+    })
 }
 
 /// `-lerp(down_start, down_end, p)`: the span's up axis at parameter `p`, in
