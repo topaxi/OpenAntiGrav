@@ -74,7 +74,7 @@ impl RaceSim {
     /// (`Quake_SpanIntensityAt` compares it with the front's); where two routes share road the
     /// nearest sample of the whole track picks either, so this asks the front's own road.
     pub(crate) fn on_road(&self, path: u16, position: Vec3) -> bool {
-        self.spline.on_road(path, position)
+        self.spline.on_road(&self.roads, path, position)
     }
 
     /// Which of `wave`'s fronts reach `position`: both on a wave that has none.

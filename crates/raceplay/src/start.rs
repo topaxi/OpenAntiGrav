@@ -918,6 +918,7 @@ impl Race {
                     world,
                     collision,
                     movers,
+                    roads: Arc::new(spline.roads()),
                     spline: Arc::new(spline),
                     course: course.map(Arc::new),
                     // Only the Zone-mask modes read these (Zone and Detonator), so the rest

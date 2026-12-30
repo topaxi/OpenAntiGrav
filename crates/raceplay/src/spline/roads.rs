@@ -20,7 +20,7 @@ const ROOM: f32 = 1.001;
 /// A path has hundreds of points of over a hundred bytes each, and a Quake asks for every craft
 /// and every laid mine on every tick: a console's cache holds these and not the points.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Roads(Vec<Vec<Block>>);
+pub(crate) struct Roads(Vec<Vec<Block>>);
 
 /// A block's first point, and how far from it a place on the road of any of its points can be.
 #[derive(Debug, Clone, PartialEq)]
