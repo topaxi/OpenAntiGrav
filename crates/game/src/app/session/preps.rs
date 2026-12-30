@@ -144,8 +144,8 @@ impl Session {
         tree: Option<TreeInputs>,
     ) {
         self.preps.shell = Some(Prepared::spawn("shell-reload", move || {
-            let (shell, _archives, title) =
-                crate::boot::load_shell(&options).map_err(|e| format!("{e:#}"))?;
+            let (shell, _archives, title) = crate::boot::load_shell_in(&options, style.as_deref())
+                .map_err(|e| format!("{e:#}"))?;
             let loading = crate::loading::Assets::load_for(
                 &options.source,
                 &shell.strings,

@@ -160,3 +160,25 @@ fn a_translated_menu_words_the_values_too() {
         .any(|pin| matches!(&pin.shows, oag_ui::menu::Shows::Label { text, .. } if text == "ZONENMODUS"));
     assert!(pinned, "a fixed row keeps the project's own word");
 }
+
+#[test]
+fn the_psp_menu_still_lists_the_licences_after_the_picked_rows_go() {
+    let words = StringTable::default();
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+        let mut tree = n3ds_drive::menu::tree(PSP, &words, title).expect("the tree");
+        n3ds_drive::menu::complete(&mut tree, title, PSP, true).expect("the menu");
+        let rows = rows(&tree);
+        assert!(rows.contains(&"main: EXTRAS".to_owned()), "{}", title.name);
+        assert!(
+            rows.contains(&"extras: LICENCES".to_owned()),
+            "{}",
+            title.name
+        );
+        assert!(
+            rows.iter()
+                .any(|row| row.starts_with("licences: OpenAntiGrav")),
+            "{}: {rows:?}",
+            title.name
+        );
+    }
+}

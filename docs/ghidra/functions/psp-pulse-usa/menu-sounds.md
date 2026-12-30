@@ -143,7 +143,8 @@ The widget class is registered by `FUN_088cbcbc` (it passes the string `TagInput
 | Square | any | silent | none |
 
 Holding **Up or Down** repeats, each repeat with `UPDOWN` (the decompile reads `Input_IsHeld` for those two only: first
-repeat after 10 frames, then every 2); Left, Right, Cross and Circle are presses only. **Cross on the confirm slot plays
+repeat after 10 frames, then every 2; the front end presents at 30 Hz, `docs/ui/menus-original.md`, so 0.33 s and
+then 15 glyphs a second, which the port plays as 20 and 4 of its 60 Hz ticks); Left, Right, Cross and Circle are presses only. **Cross on the confirm slot plays
 two cues on the same press, within a frame or two of each other** (the debugger's clock cannot say which): the widget's own advance has nowhere to go (`DECLINE`) and the sibling
 `ConfirmButton_Update` then accepts (`ACCEPT`), measured on `NameSetup2FromBoot` and `TagSetup2FromBoot` (a 10 cell
 name and a 3 cell tag). A blank name did not stop the cursor reaching the slot. The decompile also reads a flag

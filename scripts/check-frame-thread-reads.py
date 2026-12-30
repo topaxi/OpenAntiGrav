@@ -49,6 +49,7 @@ TOKENS = (
     "with_menu_archives(",
     "open_archives(",
     "load_shell(",
+    "load_shell_in(",
     "Archive::open(",
     "Archives::open(",
     "open_file(",
@@ -79,6 +80,9 @@ WORKER_FILES = ("crates/raceplay/src/load/",)
 # file -> the functions in it that only ever run on a worker. Each name is
 # followed by the spawn that reaches it.
 WORKER_FNS: dict[str, tuple[str, ...]] = {
+    # `load_shell`: hands on to `load_shell_in` and reads nothing itself. Every call of either
+    # name is counted where it is made.
+    "crates/game/src/boot.rs": ("load_shell",),
     # `games_folder_holds_package`: from `verdict`, which only the `check-files` and `add-game`
     # jobs (`launcher_stage/adding.rs`) call.
     "crates/game/src/launcher/add.rs": ("games_folder_holds_package",),

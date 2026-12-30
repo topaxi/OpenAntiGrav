@@ -62,8 +62,9 @@ fn keep(circuit: &str, shown: Vec<u8>) {
     }
 }
 
-/// Red if a craft of a race is drawn off the circuit's line, or if a picture in which nothing
-/// moved is sent to the screen again.
+/// Red if a craft of a race is drawn off the circuit's line, if one before the own craft is
+/// told as behind it or a lap away, or if a picture in which nothing moved is sent to the
+/// screen again.
 fn every_craft_is_on_the_line(image: &str, circuit: &str) {
     let (mut field, mut map) = raced(image, circuit);
     let line = picture(&mut map);
@@ -72,6 +73,15 @@ fn every_craft_is_on_the_line(image: &str, circuit: &str) {
     for tick in 0..2400 {
         field.tick(InputSnapshot::default());
         map.follow(&field);
+        for (note, ahead) in map.notes() {
+            let Ok(seconds) = note.parse::<f32>() else {
+                continue;
+            };
+            assert!(
+                seconds.abs() < 60.0 && (seconds == 0.0 || (seconds < 0.0) == ahead),
+                "{circuit}: {note} for a craft that is ahead: {ahead}, tick {tick}"
+            );
+        }
         if tick % 240 != 239 {
             continue;
         }

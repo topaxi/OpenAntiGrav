@@ -1,10 +1,11 @@
 //! The camera and the air brake flaps as a console's race has them, on the disc's own data.
 
 use n3ds_drive::TICK_SECONDS;
-use n3ds_drive::field::Field;
+use n3ds_drive::field::{Choice, Field, options};
 use n3ds_drive::forced::Forced;
 use oag_display::display::CameraView;
 use oag_gameplay::InputSnapshot;
+use oag_raceplay::{Race, ViewSetup};
 use oag_raceplay::race_camera::Picture;
 
 const ASPECT: f32 = 400.0 / 240.0;
@@ -364,4 +365,116 @@ fn a_consoles_flight_shows_the_track_panel_and_lets_it_go() {
         field.tick(InputSnapshot::EMPTY);
     }
     assert!(field.panel.is_none(), "the panel's pictures were kept");
+}
+
+/// Red if a port's Pure Zone race frames from the player team's file instead of `Zone_01`'s, or
+/// frames it differently from the desktop's race
+/// (`docs/gameplay/race-modes.md`, "Pure's Zone cameras are `Zone_01`'s own").
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn a_consoles_pure_zone_race_frames_from_zone_01_as_the_desktop_does() {
+    let Some(image) = oag_testdata::image("pure-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let choice = Choice {
+        mode: oag_race::Mode::Zone,
+        track: r"Data\Zone\01_Zone\track.vex".to_string(),
+        ..Choice::default()
+    };
+    let loaded = oag_raceplay::load_sim(&options(source, &choice)).expect("the race loads");
+    let mut disc =
+        oag_source::title::open_server_source(source, Vec::new(), Vec::new()).expect("opens");
+    let zone = disc
+        .archives
+        .read_name(r"Data\Ships\Zone_01\handlingstats.xml")
+        .expect("Zone_01's file");
+    let zone = oag_tables::handling::from_blob(&zone).expect("it parses");
+    assert_eq!(loaded.stats.external_camera_close, zone.external_camera_close);
+    assert_eq!(loaded.stats.external_camera_far, zone.external_camera_far);
+
+    let view = ViewSetup::headless_on(&options(source, &choice), &loaded.circuit);
+    let mut desktop = Race::start(loaded.setup, view, loaded.modules);
+    let mut port = Field::load(source, &choice).expect("the port loads");
+    let team = Choice {
+        mode: oag_race::Mode::TimeTrial,
+        track: r"Data\Environments\01_Vineta_K\track.vex".to_string(),
+        ..choice.clone()
+    };
+    let mut team = Field::load(source, &team).expect("the port loads");
+    let fov = port.fov;
+    for camera in [CameraView::Close, CameraView::Far] {
+        port.race.set_camera_view(camera);
+        desktop.set_camera_view(camera);
+        team.race.set_camera_view(camera);
+        let (ported, wanted) = (
+            port.race.camera_picture(fov, ASPECT),
+            desktop.camera_picture(fov, ASPECT),
+        );
+        assert_eq!(
+            (ported.fov, ported.eye),
+            (wanted.fov, wanted.eye),
+            "{camera:?}"
+        );
+        let theirs = team.race.camera_picture(fov, ASPECT).fov;
+        assert!(
+            (ported.fov - theirs).abs() > 0.05,
+            "{camera:?}: {} is the team's {theirs}",
+            ported.fov
+        );
+    }
+}
+
+/// Red if a port's results table leaves the spectator camera alone under the d-pad, lets the
+/// press carry to the next page, or takes the end menu's up and down.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_results_table_cuts_the_spectator_with_the_d_pad() {
+    let Some(mut field) = raced_field() else {
+        return;
+    };
+    let slot = field.race.core.player_slot();
+    let tick = field.race.core.sim.world.tick;
+    field.race.core.sim.world.ships[slot].standing.finish_tick = Some(tick);
+    field.race.core.sim.world.race[slot].finished = true;
+    for _ in 0..seconds(3.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    let mut board = n3ds_drive::results::Board::of(&field);
+    let mut press = |field: &mut Field, board: &mut n3ds_drive::results::Board, button| {
+        let mut input = InputSnapshot::EMPTY;
+        input.buttons.inject_press(button);
+        board.spectate(&mut field.race, &mut input.buttons);
+        input.buttons
+    };
+    let mode = field.race.spectator_mode();
+    let mut left = press(&mut field, &mut board, n3ds_drive::Button::Up);
+    assert_ne!(field.race.spectator_mode(), mode, "the table left the camera");
+    assert!(
+        !left.take(n3ds_drive::Button::Up),
+        "the press carried over"
+    );
+    let watched = field.race.spectated();
+    press(&mut field, &mut board, n3ds_drive::Button::Right);
+    for _ in 0..seconds(0.1) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert_ne!(field.race.spectated(), watched, "right left the craft");
+
+    let mut confirm = InputSnapshot::EMPTY;
+    confirm.buttons.inject_press(n3ds_drive::Button::Cross);
+    board.press(&mut confirm.buttons, false);
+    let mode = field.race.spectator_mode();
+    let mut left = press(&mut field, &mut board, n3ds_drive::Button::Up);
+    assert_eq!(field.race.spectator_mode(), mode, "the menu's up cut the camera");
+    assert!(left.take(n3ds_drive::Button::Up), "the menu lost its up");
+}
+
+/// Red if a port stops calling [`n3ds_drive::results::Board::spectate`] on its finished race.
+#[test]
+fn both_consoles_send_the_d_pad_to_the_table() {
+    let n3ds = include_str!("../../app/src/race.rs");
+    assert!(n3ds.contains("shown.spectate(&mut session.field, &mut menu_input);"));
+    let psp = include_str!("../../../psp/race/src/main.rs");
+    assert!(psp.contains("pausing.spectate(&mut session.field);"));
 }

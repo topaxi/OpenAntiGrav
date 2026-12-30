@@ -3,19 +3,19 @@
 # One entry point for putting a build on a device: `just deploy <target> [what] [args]`.
 #
 # Usage:
-#   scripts/deploy.sh android|deck [REV | FILE] [args for the target's script]
+#   scripts/deploy.sh android|deck|n3ds [REV | FILE] [args for the target's script]
 #
 #   (nothing)   Build the current checkout and deploy it.
 #   REV         Any git rev (hash, tag, branch). Built in a worktree at
 #               data/deploy-wt/<hash>, removed again afterwards (also when the
 #               build fails). The artifact is kept in data/deploy-builds/, so
-#               it can be redeployed as a FILE without a rebuild.
-#   FILE        An existing file (an .apk for android; for deck an AppImage or
+#               it can be redeployed as a FILE without a rebuild. Not for n3ds.
+#   FILE        An existing file (an .apk for android, a .3dsx for n3ds; for deck an AppImage or
 #               any other ELF / shebang executable): checked, then deployed as
 #               is, nothing is built.
 #
 # Everything else (--serial S, --reinstall, --dry-run, user@host, ...) goes to
-# scripts/deploy-to-android.sh or scripts/deploy-to-deck.sh unchanged. The
+# scripts/deploy-to-<target>.sh unchanged. The
 # current checkout's deploy script always does the deploying, so an old rev
 # needs nothing but its build scripts.
 #
@@ -28,7 +28,7 @@ project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 die() { echo "error: $*" >&2; exit 1; }
 
 target="${1:-}"
-[[ $target == android || $target == deck ]] || die "usage: just deploy android|deck [REV | FILE] [args]"
+[[ $target == android || $target == deck || $target == n3ds ]] || die "usage: just deploy android|deck|n3ds [REV | FILE] [args]"
 shift
 
 # A real APK is a zip holding an AndroidManifest.xml; a deck payload must be
@@ -43,6 +43,8 @@ validate_artifact() {
         if command -v aapt2 >/dev/null; then
             aapt2 dump badging "$f" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*versionName='\([^']*\)'.*/\1 \2/p" | head -n1 | sed 's/^/apk: /'
         fi
+    elif [[ $target == n3ds ]]; then
+        [[ $(head -c4 "$f") == 3DSX ]] || die "$f is not a .3dsx"
     else
         local magic
         magic="$(head -c4 "$f" | od -An -tx1 | tr -d ' \n')"
@@ -69,12 +71,15 @@ script="$project_root/scripts/deploy-to-$target.sh"
 
 if [[ -n $artifact ]]; then
     validate_artifact "$artifact"
-    exec "$script" "${pass[@]}" "--$([[ $target == android ]] && echo apk || echo appimage)" "$artifact"
+    declare -A flag=([android]=--apk [deck]=--appimage [n3ds]=--3dsx)
+    exec "$script" "${pass[@]}" "${flag[$target]}" "$artifact"
 fi
 
 if [[ -z $rev ]]; then
     exec "$script" "${pass[@]}"
 fi
+
+[[ $target != n3ds ]] || die "n3ds takes no git rev: check $rev out and deploy that"
 
 hash="$(git -C "$project_root" rev-parse --short=9 "$rev^{commit}")"
 wt="$project_root/data/deploy-wt/$hash"

@@ -1,4 +1,4 @@
-//! A few lines of figures over the picture, drawn by the GE in the debug screen's font. A
+//! A few lines of figures over the picture, drawn by the GE in the engine's built-in glyphs. A
 //! stand-in: these are not the engine's own HUD.
 
 use alloc::vec::Vec;
@@ -27,7 +27,7 @@ impl Figures {
     pub fn new() -> Self {
         let mut texels = vec![0_u128; SIDE * SIDE * 2 / 16];
         let into = texels.as_mut_ptr().cast::<u16>();
-        for (at, &bits) in psp::debug::MSX_FONT.iter().take(256 * 8).enumerate() {
+        for (at, &bits) in crate::screen::cells().iter().enumerate() {
             let (glyph, row) = (at / 8, at % 8);
             for column in 0..8 {
                 if bits & (0x80 >> column) != 0 {

@@ -24,6 +24,64 @@ pub(crate) fn style_of(settings: &crate::settings::Settings) -> Option<&str> {
     (!name.is_empty()).then_some(name)
 }
 
+/// The styles `title` ships and its own program never picks. None in a build without the
+/// `dev-cli` feature, so a packaged game offers what the original offers.
+fn unused(title: &'static oag_title::Title) -> &'static [oag_title::boot::UnusedStyle] {
+    match title.front_end {
+        Some(front_end) if cfg!(feature = "dev-cli") => front_end.boot.unused_styles,
+        _ => &[],
+    }
+}
+
+/// The one of `styles` named `style`.
+fn named(
+    styles: &'static [oag_title::boot::UnusedStyle],
+    style: Option<&str>,
+) -> Option<&'static oag_title::boot::UnusedStyle> {
+    let style = style?;
+    styles
+        .iter()
+        .find(|unused| unused.loading.name.eq_ignore_ascii_case(style))
+}
+
+/// Whether the menus of `title` are drawn in the saved style, so a change of it has to read
+/// them again. Elsewhere they are in the style of the archive the source serves.
+#[must_use]
+pub(crate) fn restyles_menus(title: &'static oag_title::Title) -> bool {
+    !unused(title).is_empty()
+}
+
+/// `profile` with the colours of the saved `style`, where that is one of its unused ones.
+#[must_use]
+pub(crate) fn boot_profile(
+    profile: &'static oag_title::BootProfile,
+    style: Option<&str>,
+) -> oag_title::BootProfile {
+    let styles = if cfg!(feature = "dev-cli") {
+        profile.unused_styles
+    } else {
+        &[]
+    };
+    let mut profile = *profile;
+    if let Some(unused) = named(styles, style) {
+        profile.colour_template = Some(unused.colour_template);
+    }
+    profile
+}
+
+/// The styles a title's front end comes in, by the disc's own names: what the menu's
+/// `FRONT END STYLE` row steps through.
+#[must_use]
+pub(crate) fn choices(title: &'static oag_title::Title) -> Vec<oag_ui::menu::Choice> {
+    title
+        .loading
+        .into_iter()
+        .flat_map(|loading| loading.features)
+        .chain(unused(title).iter().map(|unused| &unused.loading))
+        .map(|style| oag_ui::menu::Choice::plain(style.name))
+        .collect()
+}
+
 /// What a saved style resolves to on one source.
 #[derive(Debug)]
 pub struct Resolved {
@@ -61,11 +119,19 @@ pub fn resolve(
         let xml = oag_ui::xml::expand(blob).ok()?;
         Some(Screens::from_xml_with_fallbacks(&xml, &[], &[], template))
     };
+    let unused = named(unused(title), style);
     let mut root = loading.palette.and_then(|_| {
         let front_end = title.front_end?;
         let blob = archives.read_name(front_end.root).ok()?;
-        screens(&blob, front_end.boot.colour_template)
+        screens(&blob, boot_profile(front_end.boot, style).colour_template)
     });
+    if let Some(unused) = unused {
+        return Resolved {
+            chosen: Some(&unused.loading),
+            root,
+            taken_from: None,
+        };
+    }
     let dark_ground = loading
         .palette
         .zip(root.as_ref())
@@ -173,5 +239,34 @@ impl ScreenStyle {
             blocks.fury = fury;
         }
         frame
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(title: &'static oag_title::Title) -> Vec<String> {
+        choices(title).into_iter().map(|c| c.value).collect()
+    }
+
+    /// HD/Fury offers its two styles in every build. Omega offers the one it ships and never
+    /// picks in a build with the development flags only, so its row is hidden in a packaged one.
+    #[test]
+    fn omegas_unused_style_is_offered_by_development_builds_alone() {
+        assert_eq!(names(oag_hd::TITLE), ["HD", "FURY"]);
+        assert!(!restyles_menus(oag_hd::TITLE));
+
+        let dev = cfg!(feature = "dev-cli");
+        let expected: &[&str] = if dev { &["HD", "FURY"] } else { &["HD"] };
+        assert_eq!(names(oag_omega::TITLE), expected);
+        assert_eq!(restyles_menus(oag_omega::TITLE), dev);
+
+        let profile = oag_omega::TITLE.front_end.expect("a front end").boot;
+        let template = |style| boot_profile(profile, style).colour_template;
+        assert_eq!(template(None), Some("WOHD_Colours"));
+        assert_eq!(template(Some("HD")), Some("WOHD_Colours"));
+        let fury = if dev { "Fury_Colours" } else { "WOHD_Colours" };
+        assert_eq!(template(Some("fury")), Some(fury));
     }
 }

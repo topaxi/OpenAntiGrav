@@ -167,6 +167,27 @@ pub fn drop_picked_rows(
     Ok(())
 }
 
+/// Makes `definition`, a tree built from `support`, the one a console's menu runs on:
+/// without TEAM and TRACK where [`drop_picked_rows`] takes them off (`pages`), and with the
+/// LICENCES page's rows. In this order: the list rows go in after the last pass over the
+/// support list, which names their template and would drop them.
+///
+/// # Errors
+///
+/// The list does not read.
+pub fn complete(
+    definition: &mut Definition,
+    title: &'static oag_title::Title,
+    support: &str,
+    pages: bool,
+) -> Result<(), String> {
+    if pages {
+        drop_picked_rows(definition, title, support)?;
+    }
+    licences::expand(definition);
+    Ok(())
+}
+
 /// [`tree`] with the disc's pause screen for a race in `mode` at its root, holding the rows
 /// the port serves, as the desktop opens it over a parked race.
 ///
@@ -411,10 +432,7 @@ impl Front {
     ) -> Result<Self, String> {
         let mut definition = tree(support, strings, offer.title())?;
         hide_racebox(&mut definition, offer.title(), support, offer)?;
-        if pages {
-            drop_picked_rows(&mut definition, offer.title(), support)?;
-        }
-        licences::expand(&mut definition);
+        complete(&mut definition, offer.title(), support, pages)?;
         let mut menu = Menu::new(definition);
         pick.supply(&mut menu, offer, strings);
         supply_screen(&mut menu, offer.title(), strings);

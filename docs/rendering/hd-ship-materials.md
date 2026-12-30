@@ -1255,3 +1255,22 @@ ramp-dark hull. The white-violet wing rims are `nitro_emissive_outlines`, still 
 list is its five 2048 teams; the twelve HD-derived teams, nitro included, are reachable through RACE REMIX's craft title only
 (`GUEST_ROSTER.offered = false`, `docs/formats/2048-dlc.md`), not gated on the Fury pack being mounted; whether the original offers
 `_n1` hulls in 2048 and behind which unlock is unmeasured (**open**).
+
+## Harimau's default livery ships without a gloss layer
+
+2026-12-30, from a player's report, checked by decoding level 0 of every ship livery picture. **Confidence 97**
+that the file is as described; 85 that it is an authoring slip, from it being the only one.
+
+- `/data/ships/harimau/textures_dlc/livery1/harimau_livery.gtf` (DXT5, 1024x1024) has an alpha of 255 in every
+  texel of level 0 and of all the smaller levels down to 8x8, so nothing of the gloss is left in the file. The hull's gloss
+  weight is that alpha, so the whole hull takes the full specular lobe and reflection.
+- **The same bytes in every HD source**: the EU HD/Fury disc, the EU PSN HD, its updated install and the
+  Asian trial. No update replaces it.
+- **No other livery a player picks is flat**: Harimau's own `livery2` to `livery4` average 121, 111 and 107, and the
+  other teams' standard, Fury and Concept liveries all vary. Flat too, and not liveries: every
+  `zone_tp_1024.gtf` and Feisar's `feisarhd_skin1_1024dg.gtf`.
+- **Omega: checked, differs.** Its re-made `hdships/harimau/Livery1/Harimau_Livery.gnf` (8192x8192) has a full
+  gloss layer (0 to 239, mean 57). It is no drop-in for HD's: Omega redrew the picture, and its gloss
+  values are on another scale (its `Livery2` averages 61 where HD's averages 121).
+
+Ours draws the file as it is, as the original does.

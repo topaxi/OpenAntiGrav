@@ -52,8 +52,7 @@ global="FE Style">` row exists in any of the 45 front-end XML files of
 choice. HD, which does, has `OPT_FE_STYLE` and a byte at `0x009947c8`
 (`FrontEnd_IsFuryStyle`, [menu-blocks.md](../ps3-hdfury-eu/menu-blocks.md)).
 
-**The patch's `eboot.bin` is what runs**, and it was read too (it is not in the
-Ghidra project): its SELF segment table maps file offset `0x5430` to virtual
+**The patch's `eboot.bin` is what runs**, and it was read too: its SELF segment table maps file offset `0x5430` to virtual
 address `0` (text) and `0x99d990` to `0x99c000` (data); the six `WOHD_Colours`
 references are at `0x5703ed ... 0x5705d9` (add the image base for Ghidra's
 addresses), and the selector at `0x5700da` is the same shape:
@@ -72,7 +71,35 @@ The patch has a string the base lacks, `WOHDFURY`; nothing was read of what uses
 ## Why the compare is against itself (not read)
 
 Probably a compile-time constant standing where a setting once stood, the
-remains of an option Omega dropped. That is a guess and nothing here depends on it.
+remains of an option Omega dropped; the unused art below fits that. It is a guess and
+nothing here depends on it.
+
+## The Fury art that ships unused
+
+2026-12-30, by name over the merged archives (`scripts/psarc.py list`):
+
+- `data/fe/images/*_fury.gnf`: mode, speed class and option icons, `badges_fury`, and the
+  instruction pictures (`absorb`, `barrel_roll`, `flip`, `pilot_assist`, `side_shift_tap`). 27 of
+  the icons also ship as `*_fury.2x.gnf`. HD/Fury's disc has `singlerace_fury` and `zone_fury` at the
+  single size only (`DATA00`, `DATA02`, `DATA05` and `DATA06` searched; the other icons not compared).
+- `data/fe/fe.fury.EnvSettings`, `fe.fury.track.EnvSettings`, `fe.fury.medal.EnvSettings` and
+  `fury.EnvSettings`: menu scene lighting, separate from HD's `fe.EnvSettings`.
+- `data/fe/ads/lsad_fury_{16x9,4x3}_0{1,2,3}.gnf` and a `TrackSelectEmblem_fury.gnf` for HD's circuits
+  and the four Zone circuits. The 2048 circuits have none.
+
+Six icon pairs were decoded and are finished pictures. In the patched program (v1.07, now in the
+Ghidra project) the byte the selector writes is `0x01af1672`: two writers, both in `FUN_0156fff0`, and
+21 reads. The reading functions were not decompiled, so which of these files each one would pick is unread.
+
+**Ours.** A build with the `dev-cli` feature offers HD and FURY in the FRONT END STYLE row on Omega
+(`BootProfile::unused_styles`, `oag_game::front_end_style`); a packaged build does not, so it shows what
+the original shows. FURY takes the `Fury_Colours` block, the block corners HD/Fury draws on a dark
+ground, and a loading screen with the five `_fury` instruction pictures. Changing the row reads the
+menus again without a restart. Not wired: the `_fury` icons, badges, adverts, emblems and
+`EnvSettings`, as their readers are unread. There is no moving backdrop, because `skin.xml` starts
+`BackgroundAnimFury` disabled and none of the ship point clouds HD/Fury flies (`.points2`) are in
+Omega's archives. The setting is one for every title, so FURY saved on HD/Fury turns Omega's menus dark too
+in such a build.
 
 ## Open
 

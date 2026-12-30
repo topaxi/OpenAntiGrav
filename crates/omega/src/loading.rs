@@ -95,6 +95,48 @@ pub const FEATURES: &[oag_title::loading::FeatureStyle] = &[oag_title::loading::
     ],
 }];
 
+/// The same five in the Fury styling, whose pictures ship and which the executable never picks
+/// (`docs/ghidra/functions/ps4-omega-eu/fe-style-colours.md`). The name is HD's `FE Style`
+/// value.
+pub const FURY: oag_title::loading::FeatureStyle = oag_title::loading::FeatureStyle {
+    name: "FURY",
+    dark_ground: true,
+    mode_icons: &[],
+    mode_stills: MODE_STILLS,
+    features: &[
+        feature(
+            r"Data\FE\Images\Barrel_Roll_fury.gnf",
+            "MAN_2_BR",
+            "FE_INSTRUCTIONS",
+            "FE_BR_INST",
+        ),
+        feature(
+            r"Data\FE\Images\Side_Shift_Tap_fury.gnf",
+            "MAN_2_SS",
+            "FE_INSTRUCTIONS",
+            "FE_SS_INST",
+        ),
+        feature(
+            r"Data\FE\Images\Pilot_Assist_fury.gnf",
+            "FE_PILOT_ASSIST",
+            "ONL_CON_DESC",
+            "FE_PA_INST",
+        ),
+        feature(
+            r"Data\FE\Images\Absorb_fury.gnf",
+            "IG_HUD_ABSORB",
+            "FE_INSTRUCTIONS",
+            "FE_ABSORB_INST",
+        ),
+        feature(
+            r"Data\FE\Images\Flip_fury.gnf",
+            "FE_FLIP",
+            "FE_INSTRUCTIONS",
+            "FE_FLIP_INST",
+        ),
+    ],
+};
+
 const fn feature(
     image: &'static str,
     title: &'static str,

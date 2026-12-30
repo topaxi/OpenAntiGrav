@@ -171,6 +171,11 @@ impl Minimap {
         &self.drawn
     }
 
+    /// What stands beside each craft of the order, and whether that craft is before the own one.
+    pub fn notes(&self) -> impl Iterator<Item = (&str, bool)> {
+        self.wanted.iter().map(|row| (row.note.as_str(), row.ahead))
+    }
+
     /// Has the whole picture taken again, after something else stood on the screen.
     pub fn renew(&mut self) {
         self.changed = [true; WIDTH];
@@ -328,10 +333,11 @@ fn rows_of(field: &Field) -> Vec<Row> {
     let world = &core.sim.world;
     let own = core.player_slot();
     let places = core.places();
-    let length = core.sim.course().map_or(0.0, Course::length);
+    // The distance the places go by: on the grid a craft is behind the line, not a lap on.
     let along = |slot: usize| {
         let standing = &world.ships[slot].standing;
-        Some(standing.lap as f32 * length + standing.progress?)
+        standing.progress?;
+        Some(standing.distance(core.sim.course()?))
     };
     let pace = world.ships[own]
         .physics

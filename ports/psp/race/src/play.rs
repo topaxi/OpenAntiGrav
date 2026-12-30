@@ -34,7 +34,7 @@ pub(crate) fn menu(report: &mut Report) {
             1 => "1 CSO file cannot be read. Unpack it to ISO.".into(),
             n => format!("{n} CSO files cannot be read. Unpack them to ISO."),
         };
-        psp::dprintln!("{}", why);
+        screen_println!("{}", why);
         report.say(why);
         return;
     }

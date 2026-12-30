@@ -189,6 +189,15 @@ impl Provenance {
     }
 }
 
+/// A front-end style a source ships and never shows ([`BootProfile::unused_styles`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnusedStyle {
+    /// The [`BootProfile::colour_template`] of the style.
+    pub colour_template: &'static str,
+    /// Its name and its loading screen pictures.
+    pub loading: crate::loading::FeatureStyle,
+}
+
 /// One title's boot sequence, as data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BootProfile {
@@ -255,6 +264,10 @@ pub struct BootProfile {
     /// executable copies one style's values over the base block's. `None` where
     /// there is nothing to overwrite.
     pub colour_template: Option<&'static str>,
+    /// Styles whose data the source ships and whose own program never picks. Empty where
+    /// there are none. Only a build with development flags offers them
+    /// (`oag_game::front_end_style`).
+    pub unused_styles: &'static [UnusedStyle],
     /// `Image` widgets this title's XML gives no `src` at all (assigned
     /// programmatically on the original, the gap [`Self::fallback_globals`] fills
     /// for a colour), matched by the widget's `name` against an archive entry a
@@ -334,6 +347,7 @@ mod tests {
         picker_from_loaded_faces: false,
         fallback_globals: &[],
         colour_template: None,
+        unused_styles: &[],
         fallback_images: &[],
     };
 

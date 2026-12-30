@@ -115,6 +115,14 @@ impl Board {
         }
     }
 
+    /// The d-pad while the table is up, which the race's spectator camera takes as it does on
+    /// the desktop's `Race End Photo` (a console has no screen of its own before the table).
+    pub fn spectate(&self, race: &mut oag_raceplay::Race, input: &mut Input) {
+        if self.page == Page::Table {
+            race.spectator_buttons(input);
+        }
+    }
+
     /// One frame's presses. `start` is START's edge: on the table it advances like the
     /// accept button (`crates/game/src/app/session/endrace.rs`, `tick_endrace`).
     pub fn press(&mut self, input: &mut Input, start: bool) -> Chosen {
