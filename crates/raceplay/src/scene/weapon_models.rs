@@ -339,14 +339,9 @@ impl super::Scene {
         weapon_scene: &mesh_render::Scene,
     ) -> [bool; crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS] {
         let mut active = [false; crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS];
-        for (slot, draw) in race
-            .disruptor_halo_draws(race.view.view(&race.core).inverse())
-            .into_iter()
-            .enumerate()
-        {
-            let (Some((matrix, tint, age)), Some(drawable)) =
-                (draw, self.plasma_blast.disruptor_halo.get(slot))
-            else {
+        let camera = race.view.view(&race.core).inverse();
+        for (slot, (matrix, tint, age)) in race.disruptor_halo_draws(camera) {
+            let Some(drawable) = self.plasma_blast.disruptor_halo.get(slot) else {
                 continue;
             };
             active[slot] = true;
