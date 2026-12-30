@@ -1583,6 +1583,12 @@ fn race(
         let mut here = Spent::default();
         panel::Panel::tidy(&mut panel, &session.field);
         let lens = Lens::of(&session);
+        // The GE's end of the last picture is waited for in here, so it is work.
+        let mut lifted = now();
+        if from_disc {
+            lift_road(picture, &mut session);
+        }
+        lifted = now().wrapping_sub(lifted);
         let (mut weight, craft) =
             picture.draw(&mut screen, (&session, &lens), from_disc, shown, &mut here);
         if from_disc {
@@ -1665,7 +1671,7 @@ fn race(
             report.save_aside();
         }
 
-        let work = ticked + took;
+        let work = ticked + took + lifted;
         // The figures are the race's: a paused frame is not one of them.
         if pausing.paused() {
             running = Running::default();
@@ -1964,6 +1970,13 @@ fn plume_of(
     disc::Circuit::from_vex(&data, false)
         .inspect_err(|why| say(format!("{entry}: {why}, no boost plume")))
         .ok()
+}
+
+/// The circuit's vertices to where the Quake's wave has them now.
+#[inline(never)]
+fn lift_road(picture: &mut Picture, session: &mut Session) {
+    let field = &mut session.field;
+    picture.disc.lift_road(field.road.lifts(&field.race));
 }
 
 /// The second race, from the card's own ISO and with the disc's circuit; its figures go to

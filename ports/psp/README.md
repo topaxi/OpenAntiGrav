@@ -290,8 +290,26 @@ Flares, smoke, blasts, the LeachBeam's beam and the shield's shell are drawn too
 (see above). In a disc race the hull glows after an absorb (Pulse and Pure) and during the own
 LeachBeam, and a boosting craft shows its plume (both Pulse's), by `oag_raceplay::craft_glow`, the
 desktop's rule. The overlays are projected by the GE's texture matrix and the plume scrolls by
-its texture offset. Not drawn: the missile lock reticle and the Quake's road ripple. Both races draw the circuit's speed pads and weapon pads in
-the race's colours (`race/src/pads.rs`).
+its texture offset. Not drawn: the missile lock reticle. Pulse's Quake lifts the road in a disc
+race. Both races draw the circuit's speed pads and weapon pads in the race's colours
+(`race/src/pads.rs`).
+
+Pulse's wave lifts the road, its speed pads and its weapon pads by the desktop's own law
+(`oag_raceplay::quake_ripple`, `n3ds_drive::road`). The GE draws the track file's own vertex
+blocks, so `race/src/disc/ripple.rs` rewrites the 16-bit positions of the named vertices in the
+file's copy and puts them back before the next picture. It waits for the GE first
+(`gu::idle`), only while a wave stands, and that wait is part of the picture's work time. A race from a converted folder
+leaves the road flat. Pure has no ripple (`docs/gameplay/weapon-lineage.md`).
+
+On a real PSP (2026-12-30, silent, over USB, `give=quake fire` in every race, so far more
+Quakes than in play: a stress, not a normal race; state hashes equal per pair):
+
+| circuit | road lifted | pictures a second | work mean, ms | worst, ms | lowest free, bytes |
+|---|---|---|---|---|---|
+| 16_Track | yes | 39.3 | 26.20 | 58.05 | 14,232,320 |
+| 16_Track | no | 45.9 | 22.22 | 52.48 | 14,385,920 |
+| 07_Track | yes | 29.0 | 37.32 | 80.00 | 14,958,336 |
+| 07_Track | no | 32.9 | 33.33 | 74.98 | 15,134,720 |
 
 Craft are lit by the circuit's own lights, the tunnel scale and its point and spot lamps
 (`oag_raceplay::craft_light`, the desktop's rule) on the GE's four hardware lights
@@ -559,6 +577,7 @@ What hangs it (PSP-3000, LME 6.61, 2026-12-26), and what to do instead:
 | `ldstart flash0:/kd/sc_sascore.prx` | its first mix waits for the Media Engine for ever | no sound over USB: the program does not try |
 | loading the ATRAC3+ decoder for the music | the same wait, in the menu | no music over USB: the program does not try; `usb.py free` ends it in an older build |
 | `reset` with `sceSAScore` loaded | the PSP hung in that second, once | `usb.py stop`, which refuses |
+| a GE signal (`sceGuSignal` with its callback) in the race's list | the race hung on the first picture, screen black, both of two runs; PPSSPP does not show it | wait with `gu::idle` |
 | `modstun` or `kill` on the running program | it stopped at a breakpoint and the link was gone | leave the race by its own menu, then `usb.py stop` |
 
 - A PSP that hangs keeps its USB link, so `lsusb` proves nothing: `usb.py status` asks the shell.

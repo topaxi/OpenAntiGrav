@@ -17,6 +17,7 @@ use oag_vex::vex;
 use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
 
 mod overlay;
+mod ripple;
 mod shine;
 
 use crate::bands::Bands;
@@ -282,6 +283,7 @@ pub struct Circuit {
     pads_shown: bool,
     /// The circuit's own shadows, on a title that draws them.
     bands: Bands,
+    road: ripple::Road,
     /// Each texture transform now: scale, then offset.
     uv: Vec<([f32; 2], [f32; 2])>,
     /// What divides a model position into the overlays' texture input, where they can be
@@ -338,6 +340,7 @@ impl Circuit {
             pad_pieces: Vec::new(),
             pads_shown: false,
             bands: Bands::default(),
+            road: ripple::Road::default(),
             overlay_scale: None,
         }
     }
@@ -838,6 +841,7 @@ impl Circuit {
             pad_pieces,
             pads_shown: false,
             bands: Bands::default(),
+            road: ripple::Road::default(),
             overlay_scale: overlay::scale(data),
         };
         circuit.animate(0.0, EVERYWHERE);
