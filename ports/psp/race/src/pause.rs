@@ -169,6 +169,14 @@ impl<'a> Pausing<'a> {
         self.board.is_some()
     }
 
+    /// The d-pad the last [`Self::press`] left on the results table, for the race's spectator
+    /// camera ([`n3ds_drive::results::Board::spectate`]).
+    pub fn spectate(&mut self, field: &mut Field) {
+        if let Some(Finished::Table(board)) = &self.board {
+            board.spectate(&mut field.race, &mut self.input);
+        }
+    }
+
     /// START opens and closes the pause list; the finished race's screens take their own.
     pub fn press(
         &mut self,

@@ -71,6 +71,13 @@ impl Finished {
         }
     }
 
+    /// [`Board::spectate`]; Pure's pages have no spectator.
+    pub fn spectate(&self, field: &mut Field, input: &mut Input) {
+        if let Self::Table(board, _) = self {
+            board.spectate(&mut field.race, input);
+        }
+    }
+
     /// One frame's presses. `start` is START's edge.
     pub fn press(
         &mut self,

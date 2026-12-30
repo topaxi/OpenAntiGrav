@@ -367,7 +367,9 @@ True, confidence 85 (two live reads on one PPSSPP boot, a disc-authored match to
 - **What is wired**: `oag_raceplay::load::zone_cameras` takes the five camera blocks from the Zone craft's own file when the
   title's Zone craft is a ship directory of its own (`ZoneCraft::OwnShip`, Pure) and the race is on the Zone mask. The six
   physics blocks of that file stay unread (no `<Class>`, `handling::parse` drops them, `pures_zone_mode_file_authors_its_blocks_outside_any_class`):
-  a Zone race still flies the player's team's numbers, which is a hybrid the original is not. Reading them is an open lane
+  a Zone race still flies the player's team's numbers, which is a hybrid the original is not. The console ports frame the
+  same way, from the disc on PSP and the converted folder on 3DS (`load_sim` builds the camera rigs off the overlaid stats,
+  `a_consoles_pure_zone_race_frames_from_zone_01_as_the_desktop_does` in `ports/n3ds/drive`). Reading them is an open lane
   (below), because Pure's Zone engine, turning and antigrav numbers have no live measurement here.
 - **Hull**: the original's drawn hull node in both states has axes of length `0.75` (read at `Ship_UpdateCameraRigs`,
   `*(entity + 0x9ec) + 0x80`), the racing value, and the picture's hull is the shape ours draws from `Data\Ships\Zone_01\Ship.vex`

@@ -491,9 +491,8 @@ impl PortWeaponFx {
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
     #[inline(never)]
     pub(crate) fn schedule_absorb(&mut self, slot: usize) {
-        if self.armed {
-            self.absorb.schedule(slot);
-        }
+        // Nothing is scheduled until a burst is set.
+        self.absorb.schedule(slot);
     }
 
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
@@ -561,6 +560,26 @@ impl Race {
             .bomb_blast_pulse
             .is_some_and(|blast| blast.shockwave_fades);
         fx.hd_bomb_blast = title.weapon_models.bomb_blast_hd.is_some();
+    }
+
+    /// Arms the absorb burst alone: every other effect's trigger stays unanswered.
+    // Out of line: the port's load functions are close to what a MIPS branch reaches.
+    #[inline(never)]
+    pub(crate) fn set_absorb_effect(
+        &mut self,
+        title: &oag_title::Title,
+        library: &psys::Library,
+        instances: usize,
+        anchors: Vec<Vec<SparkAnchor>>,
+    ) {
+        let fx = &mut self.fx.weapons;
+        fx.stage = psys::Stage::with_instances(instances);
+        fx.handles = EffectHandles::resolve(title, library);
+        fx.absorb.burst = absorb_burst_for(title);
+        fx.absorb.anchors = anchors
+            .iter()
+            .map(|slot| slot.iter().map(|anchor| anchor.position).collect())
+            .collect();
     }
 
     /// Arms the screen washes where `title`'s own source draws them: every kind on the PSP

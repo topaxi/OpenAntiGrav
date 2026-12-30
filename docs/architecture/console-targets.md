@@ -127,8 +127,12 @@ While the camera stands away from the craft (the last three) a port masks its dr
 camera's own section (`Race::off_craft_section`), not by the craft's. Each console draws the
 static's two strips itself; the node, its offsets and its noise are the camera's.
 
-Not shared with the consoles: the flights a transit seat or the demo camera flies, the lift a
-Quake wave gives the camera and the d-pad on the race-end photo screen.
+Behind the finished race, the d-pad cuts the spectator while the results table is up
+(`Race::spectator_buttons`, `n3ds_drive::results::Board::spectate`): a console has no
+`Race End Photo` of its own, where the desktop takes it, and the table takes no d-pad.
+
+Not shared with the consoles: the flights a transit seat or the demo camera flies and the lift a
+Quake wave gives the camera.
 
 The PSP draws the flaps of the ISO's hulls only. The converted-folder race behind the `quick.txt`
 measuring words, which a player's card has no files for, keeps them shut.
@@ -181,6 +185,12 @@ relies on.
 - `ports/n3ds/check-link.sh`, run by `build.sh`, fails when a program's link map names it.
 - `race.3dsx` grew from 8,878,420 to 8,886,512 bytes (+8,092) with this change, and the other
   four programs by 6,216 to 8,284 bytes.
+
+## BRIGHTNESS and GAMMA
+
+Neither console offers the two rows: each has a brightness control of its own, and neither
+drawing chip can apply a gamma curve in a blend. The 3DS's LCD colour table could, but it is
+system state with no documented restore on exit, and the port writes none.
 
 ## Draw code per console
 

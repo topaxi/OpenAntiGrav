@@ -9,8 +9,9 @@ use oag_raceplay::craft_glow::Overlay;
 use glam::{Mat4, Vec3};
 use n3ds_drive::trail;
 use oag_fx::exhaust::{Ribbon, TrailHead, TrailLaw};
+use oag_raceplay::Race;
+use oag_raceplay::craft_fx::{self, ConsoleEffects};
 use oag_raceplay::weapon_fx::placed::Camera;
-use oag_raceplay::{Race, craft_fx};
 use psp::sys::{
     self, BlendFactor, BlendOp, ClutPixelFormat, GuPrimitive, GuState, GuTexWrapMode, MatrixMode,
     MipmapLevel, TextureColorComponent, TextureEffect, TextureFilter, TextureLevelMode,
@@ -374,7 +375,8 @@ impl Flame {
         // The race's own, before the effects' title gate narrows it: the hulls glow by
         // the title's looks.
         let armed = weapons;
-        let weapons = n3ds_drive::fx::throws_effects(disc.title, weapons);
+        let throws = n3ds_drive::fx::throws_effects(disc.title, weapons);
+        let weapons = throws == ConsoleEffects::All;
         let player = race.core.player_slot();
         let flown = teams.get(player).is_some_and(|team| {
             let own = hulls.get(player).and_then(|worn| worn.hull.as_deref());
@@ -386,7 +388,7 @@ impl Flame {
                 &mut disc.archives,
                 disc.title,
                 n3ds_drive::field::TRACK,
-                (mode, weapons),
+                (mode, throws),
                 effects::SIDE,
                 &mut said,
             );
@@ -407,7 +409,7 @@ impl Flame {
                 effects.set_cannon(craft_fx::cannon_art(&mut disc.archives, &mut said));
             }
             if flame.effects.is_some() {
-                grid.arm(race, &mut disc.archives, disc.title, &art, weapons);
+                grid.arm(race, &mut disc.archives, disc.title, &art, throws);
             }
             // The load's small buffers, before the race cuts its own.
             drop(art);

@@ -1415,6 +1415,7 @@ fn race(
             session.field.race.camera_view(),
             &mut |error| report.say(format!("no pause screen: {error}")),
         );
+        pausing.spectate(&mut session.field);
         restart |= press.restart;
         if let Some(sound) = &mut picture.sound {
             if let Some(volumes) = &press.mix {

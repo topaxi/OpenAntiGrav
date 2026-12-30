@@ -1402,7 +1402,7 @@ fn run(
             && menu.is_none()
             && pass.is_none()
             && disc_screens
-            && let Some(Loaded { session, .. }) = &race
+            && let Some(Loaded { session, .. }) = &mut race
         {
             menu_nav.feed(
                 TICK_SECONDS,
@@ -1415,6 +1415,7 @@ fn run(
                 Some(shown) => {
                     shown.advance((ms((at - last) as f64) / 1e3) as f32);
                     let pressed = down.contains(KeyPad::START);
+                    shown.spectate(&mut session.field, &mut menu_input);
                     let chosen = shown.press(&session.field, shell, &mut menu_input, pressed);
                     if chosen.again {
                         command = Some(flow.again());
