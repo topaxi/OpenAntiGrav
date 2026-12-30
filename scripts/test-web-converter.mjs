@@ -1,17 +1,23 @@
 #!/usr/bin/env node
-// Drives the console converter's page in headless Chromium (docs/tools/web-converter.md, "Test").
+// Drives the website's converter page in headless Chromium (docs/tools/web-converter.md,
+// "Test"). The page is the website's build, served by `wrangler pages dev` so that its
+// middleware fetches the converter from a second local port, as it does from the asset bucket.
 //
-//   node scripts/test-web-converter.mjs --site target/convert-3ds --image DISC --work DIR \
-//     [--expect CLI_OUTDIR] [--circuits a,b|all] [--teams a|all] [--classes a|all] [--shots DIR]
-//     [--only folder] [--second DISC2 --second-circuits a --second-teams a]
+//   node scripts/test-web-converter.mjs --website CHECKOUT --payload target/convert-3ds \
+//     --image DISC --work DIR [--expect CLI_OUTDIR] [--circuits a,b|all] [--teams a|all]
+//     [--classes a|all] [--shots DIR] [--only folder]
+//     [--second DISC2 --second-circuits a --second-teams a]
 //
-// Converts through the folder target (a folder of the browser's own file system stands in
-// for the card) and through the ZIP, compares both with the command line's folder when
-// --expect is given, cancels a run and feeds the page a file that is no disc. The bar must
-// only rise and reach 100 % with the result. --shots writes screenshots at both widths.
+// CHECKOUT is built already (`npm run build`). Converts through the folder target (a folder of
+// the browser's own file system stands in for the card) and through the ZIP, compares both with
+// the command line's folder when --expect is given, cancels a run, tries to leave the page mid
+// run, and feeds the page a file that is no disc, a missing and an unknown converter. The bar
+// must only rise and reach 100 % with the result. The whole disc is what the page converts; the
+// test keeps a small set through `window.oagOnly`. --shots writes screenshots at both widths.
 // --second converts another game's disc into the same card and checks the first stays
-// untouched, in the folder and the ZIP way. --only folder runs the folder conversion alone. Each conversion leaves its steps with
-// their times in DIR/timeline-NAME.json and prints the browser's peak memory.
+// untouched, in the folder and the ZIP way. --only folder runs the folder conversion alone.
+// Each conversion leaves its steps with their times in DIR/timeline-NAME.json and prints the
+// browser's peak memory.
 
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -25,31 +31,59 @@ const need = (name) => {
   if (!args.has(name)) throw new Error(`--${name} is needed`);
   return args.get(name);
 };
-const site = resolve(need("site"));
+const website = resolve(need("website"));
+const payload = resolve(need("payload"));
 const image = resolve(need("image"));
 const work = resolve(need("work"));
 const shots = args.has("shots") ? resolve(args.get("shots")) : null;
+const list = (name, fallback) => args.get(name) ?? fallback;
 const choice = {
-  circuit: (args.get("circuits") ?? "16_Track").split(","),
-  team: (args.get("teams") ?? "Assegai").split(","),
-  class: (args.get("classes") ?? "VENOM").split(","),
+  circuits: list("circuits", "16_Track"),
+  teams: list("teams", "Assegai"),
+  classes: list("classes", "VENOM"),
 };
 const WIDTHS = { desktop: [1100, 900], phone: [390, 844] };
 
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json" };
+const types = { ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json" };
+// What the payload server answers instead of the file, per path: `null` is a missing file.
+const faults = new Map();
 const server = createServer((request, response) => {
-  const path = join(site, decodeURIComponent(new URL(request.url, "http://x").pathname).replace(/\/$/, "/index.html"));
+  const path = decodeURIComponent(new URL(request.url, "http://x").pathname).replace(/^\/convert-3ds\//, "");
+  if (faults.has(path)) {
+    const body = faults.get(path);
+    response.writeHead(body === null ? 404 : 200, { "content-type": "application/json" }).end(body ?? "");
+    return;
+  }
+  const file = join(payload, path);
   try {
-    statSync(path);
+    statSync(file);
   } catch {
     response.writeHead(404).end();
     return;
   }
-  response.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" });
-  createReadStream(path).pipe(response);
+  response.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" });
+  createReadStream(file).pipe(response);
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
-const origin = `http://127.0.0.1:${server.address().port}/`;
+
+const PORT = 8788;
+const wrangler = spawn(process.env.WRANGLER ?? "wrangler", [
+  "pages", "dev", "dist", "--port", String(PORT), "--ip", "127.0.0.1",
+  "--binding", `CONVERT_ORIGIN=http://127.0.0.1:${server.address().port}`,
+], { cwd: website, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" } });
+let wranglerSaid = "";
+wrangler.stdout.on("data", (chunk) => (wranglerSaid += chunk));
+wrangler.stderr.on("data", (chunk) => (wranglerSaid += chunk));
+const endWrangler = () => { try { process.kill(-wrangler.pid); } catch {} };
+process.on("exit", endWrangler);
+const origin = `http://127.0.0.1:${PORT}/`;
+for (let n = 0; ; n++) {
+  if (wrangler.exitCode !== null || n > 300) throw new Error(`wrangler did not start: ${wranglerSaid}`);
+  try {
+    if ((await fetch(`${origin}convert/3ds/`)).ok) break;
+  } catch {}
+  await new Promise((done) => setTimeout(done, 200));
+}
 
 for (const dir of ["profile", "downloads", "card", "zip"]) rmSync(join(work, dir), { recursive: true, force: true });
 mkdirSync(join(work, "downloads"), { recursive: true });
@@ -77,8 +111,13 @@ await new Promise((done) => (socket.onopen = done));
 let sent = 0;
 const waiting = new Map();
 const errors = [];
+const dialogs = [];
 socket.onmessage = ({ data }) => {
   const message = JSON.parse(data);
+  if (message.method === "Page.javascriptDialogOpening") {
+    dialogs.push(message.params.message);
+    send("Page.handleJavaScriptDialog", { accept: false }, message.sessionId).catch(() => {});
+  }
   if (message.method === "Runtime.exceptionThrown") errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
   const at = waiting.get(message.id);
   if (!at) return;
@@ -160,18 +199,14 @@ async function pick(file) {
 }
 
 async function open() {
-  await page("Page.navigate", { url: origin });
-  await until("the channels", `document.querySelector("#version-note")?.textContent.includes("data format")`);
+  await page("Page.navigate", { url: `${origin}convert/3ds/` });
+  await until("the converter", `document.querySelector("#channel-note")?.textContent.includes("data format")`);
 }
 
 async function offer(disc = image, picked = choice) {
   await pick(disc);
-  await until("the choices", `!document.querySelector("#save").hidden`);
-  await run(`for (const [kind, ids] of Object.entries(${JSON.stringify(picked)})) {
-    for (const input of document.querySelectorAll('[data-kind="' + kind + '"] input')) {
-      input.checked = ids[0] === "all" || ids.some((id) => id.toLowerCase() === input.value.toLowerCase());
-    }
-  }`);
+  await until("the disc", `!document.querySelector("#save").hidden`);
+  await run(`window.oagOnly = ${JSON.stringify(picked)}`);
 }
 
 const target = (value) => run(`document.querySelector('input[name="target"][value="${value}"]').click()`);
@@ -275,6 +310,11 @@ try {
     await run(`document.querySelector("#start").click()`);
     await until("a quarter done", `Number(document.querySelector("#bar").getAttribute("aria-valuenow")) >= 15`, 1800);
     await shot("middle");
+    dialogs.length = 0;
+    await run(`document.querySelector('.nav a[href="/start/"]').click()`);
+    await sleep(1000);
+    check(dialogs.length === 1 && (await run(`!document.querySelector("#run").hidden`)),
+      "leaving mid run asks first, and staying keeps it running");
     await run(`document.querySelector("#cancel").click()`);
     await sleep(1000);
     const left = await run(CARD);
@@ -298,9 +338,9 @@ try {
 
   const second = args.get("second") && resolve(args.get("second"));
   const secondChoice = {
-    circuit: (args.get("second-circuits") ?? "Vineta K").split(","),
-    team: (args.get("second-teams") ?? "Assegai").split(","),
-    class: choice.class,
+    circuits: list("second-circuits", "Vineta K"),
+    teams: list("second-teams", "Assegai"),
+    classes: choice.classes,
   };
   if (second) {
     await open();
@@ -315,6 +355,7 @@ try {
   if (only) {
     check(!errors.length, `no uncaught errors (${errors.join("; ")})`);
     chromium.kill();
+    endWrangler();
     process.exit(0);
   }
   await open();
@@ -367,9 +408,27 @@ try {
   await until("the refusal", `document.querySelector("#pick-status").classList.contains("failed")`);
   check(await run(`document.querySelector("#pick-status").textContent.includes("not a disc image")`), "a file that is no disc is refused in words");
   await shot("wrong-image");
+
+  const channelNote = async () => {
+    await page("Page.navigate", { url: `${origin}convert/3ds/` });
+    await until("the channel note", `!!document.querySelector("#channel-note") && !document.querySelector("#channel-note").textContent.startsWith("Looking")`);
+    return run(`document.querySelector("#channel-note").textContent`);
+  };
+  const info = JSON.parse(readFileSync(join(payload, "release", "info.json")));
+  faults.set("release/info.json", JSON.stringify({ ...info, protocol: 2 }));
+  check((await channelNote()).includes("cannot run"), "an unknown protocol is refused in words");
+  check(await run(`document.querySelector("#disc").disabled`), "no file can be picked then");
+  faults.set("release/info.json", null);
+  faults.set("nightly/info.json", null);
+  check((await channelNote()).includes("No converter is available"), "a missing converter is said in words");
+  faults.set("nightly/info.json", JSON.stringify({ ...info, channel: "nightly" }));
+  check((await channelNote()).includes("turn on Nightly build"), "the other channel is offered");
+  await shot("no-release");
+  faults.clear();
   check(!errors.length, `no uncaught errors (${errors.join("; ")})`);
 } finally {
   chromium.kill();
+  endWrangler();
   server.close();
   socket.close();
 }

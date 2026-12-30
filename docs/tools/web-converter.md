@@ -5,9 +5,10 @@ folder the 3DS program reads. Nothing is uploaded: the disc is read from the pic
 with `FileReaderSync` in a Web Worker, and the files go to a folder the player picks or
 into a ZIP the page builds.
 
-The page is `ports/n3ds/web` (the converter library compiled to WebAssembly, plus
-`site/`). It converts nothing itself: the library is the one the `convert` command line
-runs (`ports/n3ds/packer`), so the two write the same files.
+The page itself is in the website's repository (`/convert/3ds/`). This repository builds what
+it loads: `ports/n3ds/web` (the converter library compiled to WebAssembly, `site/worker.js`)
+and FFmpeg's module. The page converts nothing: the library is the one the `convert` command
+line runs (`ports/n3ds/packer`), so the two write the same files.
 
 ## Building
 
@@ -16,12 +17,37 @@ scripts/build-web-converter.sh release target/convert-3ds
 scripts/build-web-converter.sh nightly target/convert-3ds
 ```
 
-One page serves both channels: each has its own folder (`release/`, `nightly/`) with its
-worker, module, FFmpeg build and `info.json` (build label and data format). The page offers
-the release first, shows the data format of the one chosen, and marks a channel it does not
-have as not available. It needs what `scripts/build-web.sh` needs, and the
+Each channel is a folder: `info.json` and a folder named after its content holding
+`worker.js`, `avcodec.js`, the module and `oag_av.wasm`. The website serves them as
+`/convert-3ds/<channel>/`, from the asset bucket through its middleware, so that they come
+from the page's own origin (a browser starts no worker from another one). `info.json` is
+`{protocol, channel, build, dataVersion, program, worker}`; `program` is where the matching
+3DS program is offered and may be empty. It needs what `scripts/build-web.sh` needs, and the
 `assets/mods/official` submodule (the converter applies the official mods' weapon numbers,
 built into the module).
+
+`ports/n3ds/web/site/index.html` is a bare page for trying the worker by hand.
+
+## The page and the worker
+
+Protocol 1. A page and a converter built at different times meet here, so a change that
+breaks either side takes the next number, and the page refuses a number it does not know.
+The page starts `worker.js` as a module worker, sends one message and ends the worker when it
+is answered.
+
+| Page sends | Worker answers |
+| --- | --- |
+| `{type: "probe", disc: File}` | `{type: "disc", game, folder, bytes, steps: [{id, label}]}` or `failed` |
+| `{type: "convert", disc: File}` | `progress`, `folder`, `write`, `remove`, `line`, then `done` or `failed` |
+
+- `disc`: `folder` is `pulse` or `pure` (the files go to `oag-n3ds/<folder>/`), `bytes` what
+  the whole game takes there, `steps` the run's steps in order.
+- `progress`: `{step, fraction, text}`; `fraction` is of the whole run and only rises.
+- `folder {path}`, `write {path, bytes}`, `remove {path}`: files relative to the game's
+  folder, to be done in the order sent.
+- `failed`: `{message}`, a sentence the player can read.
+- `convert` takes an optional `only: {circuits, teams, classes}`, comma-separated ids as the
+  command line takes them, for the test. Without it everything on the disc is converted.
 
 ## What matches the command line
 
@@ -83,12 +109,17 @@ clock and the bar's stripes moving: 2.5 s on an idle machine, 18 s on a loaded o
 ## Test
 
 ```sh
-node scripts/test-web-converter.mjs --site target/convert-3ds \
-  --image data/images/pulse-psp-eu.chd --work target/web-converter-test --expect CLI_OUTDIR
+# in the website checkout: npm ci && npm run build
+node scripts/test-web-converter.mjs --website ../website --payload target/convert-3ds \
+  --image data/images/pulse-psp-eu.chd --work target/web-converter-test --expect CLI_OUTDIR \
+  --circuits 16_Track --teams Assegai --classes VENOM
 ```
 
-It drives headless Chromium: converts to a folder (the browser's own file system stands in
-for the card) and to a ZIP, compares both with the command line's folder, cancels a run,
-fills the card, feeds it a file that is no disc, and checks that the bar only rises and
-reaches 100 % with the result. `--shots DIR` writes screenshots at desktop and phone width.
+It serves the built website with `wrangler pages dev`, whose middleware fetches the converter
+from a second local port, and drives headless Chromium: converts to a folder (the browser's
+own file system stands in for the card) and to a ZIP, compares both with the command line's
+folder, cancels a run, tries to leave mid run, fills the card, feeds it a file that is no
+disc, takes the converter away or changes its protocol number, and checks that the bar only
+rises and reaches 100 % with the result. `--shots DIR` writes screenshots at desktop and
+phone width.
 It needs a disc image and is not part of `just`.

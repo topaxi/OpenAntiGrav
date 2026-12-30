@@ -117,13 +117,6 @@ pub fn start() {
     oag_disc::mount::register(DISC, Arc::new(Disc));
 }
 
-/// The data folder format this module writes.
-#[wasm_bindgen]
-#[must_use]
-pub fn data_version() -> String {
-    oag_console_pack::DATA_VERSION.to_string()
-}
-
 /// What the picked disc offers, as `choices.txt` words it.
 #[wasm_bindgen]
 pub fn choices() -> Result<String, String> {
