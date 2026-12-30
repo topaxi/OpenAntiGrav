@@ -210,20 +210,13 @@ impl RaceView {
         // The reticle is the primary person's; every other person-flown slot
         // reads the same lock through [`RaceSim::sight_target`] without one.
         let primary = core.player_slot();
-        if let Some(held) = core.sim.sight_held(primary) {
-            self.sight.set_held(held);
-        }
-        let target = core.sim.sight_target(primary);
-        let screen = self.sight.screen();
-        let projected = target.and_then(|slot| {
-            let world = core.sim.world.ships[slot as usize].physics.body.position;
+        let mut sight = self.sight;
+        let (aim, state) = core.sim.follow_sight(primary, &mut sight, |world, screen| {
             self.project_for_sight(core, world, screen, sight::DRAW_RANGE)
         });
-        self.sight_aim = target.zip(projected);
-        // The lock is the simulation's ([`RaceSim::advance_locks`]); this reticle
-        // only puts the brackets on the craft and follows it.
-        let locked = core.sim.locks[primary].locked();
-        self.sight_state = self.sight.follow(core.sim.dt, projected, locked);
+        self.sight = sight;
+        self.sight_aim = aim;
+        self.sight_state = state;
         self.update_viewed_sights(core);
         self.advance_tag_fades(core);
     }
@@ -248,24 +241,18 @@ impl RaceView {
         }
         let primary = core.player_slot();
         for slot in (0..self.viewport_count()).filter(|&slot| slot != primary) {
-            if let Some(held) = core.sim.sight_held(slot) {
-                self.huds[slot].sight.set_held(held);
-            }
-            let target = core.sim.sight_target(slot);
-            let screen = self.huds[slot].sight.screen();
+            let mut sight = self.huds[slot].sight;
             // The camera accessors follow the viewpoint; put the player's back
             // after, as the draw does.
             self.set_viewpoint(core, slot);
-            let projected = target.and_then(|target| {
-                let world = core.sim.world.ships[target as usize].physics.body.position;
+            let (aim, state) = core.sim.follow_sight(slot, &mut sight, |world, screen| {
                 self.project_for_sight(core, world, screen, sight::DRAW_RANGE)
             });
             self.reset_viewpoint();
-            let dt = core.sim.dt;
-            let locked = core.sim.locks[slot].locked();
             let hud = &mut self.huds[slot];
-            hud.sight_aim = target.zip(projected);
-            hud.sight_state = hud.sight.follow(dt, projected, locked);
+            hud.sight = sight;
+            hud.sight_aim = aim;
+            hud.sight_state = state;
         }
     }
 }
