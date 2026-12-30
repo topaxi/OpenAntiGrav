@@ -496,6 +496,7 @@ with a turning model: Ship Select, the campaign's team page, Track Select's outl
 results' medal. With it in, the right eye was photographed on a real New 3DS (2026-12-30): Ship
 Select twice, the team page, the gold medal page and a race three times, all without holes. A
 race does not call it and never showed the fault in those pictures.
+With the slider down Ship Select was seen without holes on the same console, the same day.
 
 In 3D the selected team's ship is drawn through each eye by the desktop's rule and the game's own
 pair (`docs/rendering/stereo.md`, "The ship-select craft"); the circuit's outline, the medal and
