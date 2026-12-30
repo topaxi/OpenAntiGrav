@@ -33,7 +33,8 @@ pub fn pack(
     let listing = oag_music::listing(disc.title, &mut disc.archives)?;
     let wanted = songs.unwrap_or(listing.len()).min(listing.len());
     let clips = voice_entries(&disc);
-    meter.expect(Stage::Music, 1 + wanted + clips.len());
+    meter.expect(Stage::Music, 1 + wanted);
+    meter.expect(Stage::Voices, clips.len());
     meter.step(Stage::Music, "the menu's song")?;
     match oag_music::load_front_end(disc.title, &mut disc.archives, &cache)? {
         Some((name, sound)) => meter.line(&write(store, music::MENU, &sound, &name)?.0),
@@ -71,7 +72,7 @@ fn voices(
 ) -> Result<()> {
     let (mut clips, mut bytes) = (0, 0);
     for (id, entry) in entries {
-        meter.step(Stage::Music, &format!("voice-over {id}"))?;
+        meter.step(Stage::Voices, &format!("voice-over {id}"))?;
         let sound = oag_music::load_named(&mut disc.archives, entry, cache)
             .with_context(|| format!("voice-over {id}"))?;
         let to = music::voice(entry);

@@ -158,7 +158,11 @@ fn circuits_of(offered: &Circuits, ids: &str) -> Result<Circuits> {
                 found = true;
             }
         }
-        ensure!(found, "no circuit {id} on the disc");
+        ensure!(
+            found,
+            "no circuit {id}; the disc has {:?}",
+            ids_of(&offered.race)
+        );
     }
     let apart = offered
         .race
@@ -171,6 +175,10 @@ fn circuits_of(offered: &Circuits, ids: &str) -> Result<Circuits> {
     Ok(picked)
 }
 
+fn ids_of(items: &[Item]) -> Vec<&str> {
+    items.iter().map(|item| item.id.as_str()).collect()
+}
+
 /// The `items` whose ids the comma-separated `ids` name, in that order.
 fn named(items: &[Item], ids: &str, what: &str) -> Result<Vec<Item>> {
     ids.split(',')
@@ -179,10 +187,7 @@ fn named(items: &[Item], ids: &str, what: &str) -> Result<Vec<Item>> {
                 .iter()
                 .find(|item| item.id.eq_ignore_ascii_case(id))
                 .cloned()
-                .with_context(|| {
-                    let all: Vec<&str> = items.iter().map(|item| item.id.as_str()).collect();
-                    format!("no {what} {id}; the disc has {all:?}")
-                })
+                .with_context(|| format!("no {what} {id}; the disc has {:?}", ids_of(items)))
         })
         .collect()
 }
@@ -416,7 +421,8 @@ pub fn convert(
     meter.expect(Stage::Ships, title.teams.len() * 6);
     meter.expect(Stage::Models, 30);
     meter.expect(Stage::Menu, LANGUAGES);
-    meter.expect(Stage::Music, 40);
+    meter.expect(Stage::Music, 18);
+    meter.expect(Stage::Voices, 30);
 
     // The hulls a circuit flies instead of a team's own, where the title has any.
     let mut circuit_hulls = BTreeSet::new();

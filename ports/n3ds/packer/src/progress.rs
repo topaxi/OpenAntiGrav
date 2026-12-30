@@ -14,10 +14,11 @@ pub enum Stage {
     Models,
     Menu,
     Music,
+    Voices,
 }
 
 impl Stage {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Read,
         Self::Disc,
         Self::Plans,
@@ -26,18 +27,22 @@ impl Stage {
         Self::Models,
         Self::Menu,
         Self::Music,
+        Self::Voices,
     ];
 
     /// The seconds one unit takes, as a weight against the other stages'.
     const fn weight(self) -> f32 {
         match self {
-            Self::Read | Self::Plans => 0.9,
-            Self::Disc => 0.01,
-            Self::Circuits => 4.0,
-            Self::Ships => 0.3,
-            Self::Models => 0.2,
-            Self::Menu => 0.1,
-            Self::Music => 3.0,
+            Self::Read => 1.0,
+            Self::Plans => 0.6,
+            Self::Disc => 0.02,
+            Self::Circuits => 2.0,
+            Self::Ships => 0.08,
+            Self::Models => 0.03,
+            Self::Menu => 0.3,
+            // A song, and one of the far shorter voice-overs.
+            Self::Music => 7.0,
+            Self::Voices => 0.4,
         }
     }
 }
@@ -106,7 +111,7 @@ impl<'a> Meter<'a> {
 
     /// The last step, of a conversion whose last file is written.
     pub(crate) fn finish(&mut self) {
-        let stage = Stage::Music;
+        let stage = Stage::Voices;
         let total = self.total[stage as usize];
         self.listener.step(&Step {
             stage,
