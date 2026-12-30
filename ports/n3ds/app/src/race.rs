@@ -84,6 +84,7 @@ mod racebox;
 mod records;
 mod reveal;
 mod saver;
+mod road;
 mod scene;
 mod session;
 mod shadow;
@@ -1818,6 +1819,11 @@ fn run(
         let clock = session.field.race.core.sim.world.tick as f32 * TICK_SECONDS;
         world.circuit.animate(clock);
         world.weapons.animate(clock);
+        if let Some(road) = &mut world.road {
+            let field = &mut session.field;
+            let lifts = field.road.lifts(&field.race);
+            road.apply(&mut screen, world.circuit.vertices(), lifts);
+        }
         world.circuit.pad_colours.clear();
         if session.weapons {
             let ready = oag_mesh::weapon_pad::ready_colour(clock);

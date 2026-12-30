@@ -44,6 +44,11 @@ impl Scene {
         Self::load_into(circuit, true)
     }
 
+    /// The draws' vertices, one after another, for what moves them in place.
+    pub fn vertices(&mut self) -> &mut gpu::Linear {
+        &mut self.vertices
+    }
+
     /// [`Scene::load`] with every texture in linear memory: filling video memory needs the
     /// GPU idle ([`gpu::Gpu::loading`]), which a load between presses does not give.
     pub fn load_linear(circuit: &pack::Pack<'_>) -> Result<Self, &'static str> {

@@ -39,6 +39,7 @@ mod light;
 mod moving;
 mod pads;
 mod psp;
+mod ripple;
 mod shadows;
 
 /// A directional light for the few vertices the file leaves unlit. **Chosen**, for the
@@ -331,10 +332,15 @@ fn main() -> Result<()> {
         model.alpha_tested_draws.len(),
         model.transparent_draws.len(),
     ];
-    let weapon_pads = if circuit {
+    let (weapon_pads, bases) = if circuit {
         pads::append(&mut model, &name, &blob)?
     } else {
-        pads::WeaponPads::default()
+        Default::default()
+    };
+    let mut road = if circuit && std::env::args().any(|a| a == "--ripple") {
+        ripple::Road::of(&blob, bases)
+    } else {
+        ripple::Road::default()
     };
     // Each pack draw of a weapon pad, and which pad.
     let mut pad_draws: Vec<(u16, u16)> = Vec::new();
@@ -485,7 +491,7 @@ fn main() -> Result<()> {
             let mut vertices = Vec::new();
             let mut list_indices: Vec<u8> = Vec::new();
             // Vertices that pack to the same bytes (and the same normal) are one vertex.
-            let mut same: BTreeMap<[u8; pack::PICA_VERTEX + 4], u16> = BTreeMap::new();
+            let mut same: BTreeMap<([u8; pack::PICA_VERTEX + 4], u32), u16> = BTreeMap::new();
             let mut flush = |vertices: &mut Vec<u8>, list_indices: &mut Vec<u8>| {
                 if list_indices.is_empty() {
                     return;
@@ -533,6 +539,7 @@ fn main() -> Result<()> {
             for triangle in indices.as_chunks::<3>().0 {
                 if local.len() + 3 > usize::from(u16::MAX) {
                     counts.split += 1;
+                    road.draw_written(vertices.len() / pack::PICA_VERTEX);
                     flush(&mut vertices, &mut list_indices);
                     local.clear();
                     same.clear();
@@ -603,18 +610,25 @@ fn main() -> Result<()> {
                         );
                         key[..pack::PICA_VERTEX].copy_from_slice(&bytes);
                         key[pack::PICA_VERTEX..].copy_from_slice(&normal);
-                        *same.entry(key).or_insert_with(|| {
+                        let mut new = false;
+                        let packed = *same.entry((key, road.apart(index))).or_insert_with(|| {
+                            new = true;
                             let next = (vertices.len() / pack::PICA_VERTEX) as u16;
                             vertices.extend_from_slice(&bytes);
                             if hull {
                                 normals.extend(normal);
                             }
                             next
-                        })
+                        });
+                        if new {
+                            road.note(index, packed);
+                        }
+                        packed
                     });
                     list_indices.extend_from_slice(&at.to_le_bytes());
                 }
             }
+            road.draw_written(vertices.len() / pack::PICA_VERTEX);
             flush(&mut vertices, &mut list_indices);
         }
     }
@@ -654,6 +668,9 @@ fn main() -> Result<()> {
     let bytes = pack::write(&built);
     pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
     std::fs::write(&out, &bytes)?;
+    if let Some(map) = road.sidecar() {
+        std::fs::write(std::path::Path::new(&out).with_extension("ripple"), map)?;
+    }
     if hull {
         let out = std::path::Path::new(&out).with_extension("craft");
         let sidecar = craft::Craft {

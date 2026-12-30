@@ -606,11 +606,17 @@ fn main() -> Result<()> {
         println!("  plans of {id}");
     }
 
+    // Which vertices the Quake's wave lifts, where the title ripples its road.
+    let platform = oag_source::title::open_source(image, Vec::new(), Vec::new())?
+        .archives
+        .layout
+        .platform;
+    let ripple = circuit_args(title, platform);
     let cards = title.adverts.filter(|adverts| adverts.gantry_card);
     for Item { id, entry, .. } in &lists.circuits.race {
         let at = PathBuf::from("circuits").join(id);
         std::fs::create_dir_all(out.join(&at))?;
-        pack(out, image, entry, at.join("circuit.pack"), &[])?;
+        pack(out, image, entry, at.join("circuit.pack"), ripple)?;
         pack(out, image, entry, at.join("sky.pack"), &["--sky"])?;
         if cards.is_some() {
             pack(
@@ -637,7 +643,7 @@ fn main() -> Result<()> {
             .join(id)
             .join(oag_console_pack::ZONE_FOLDER);
         std::fs::create_dir_all(out.join(&at))?;
-        pack(out, image, &zone, at.join("circuit.pack"), &[])?;
+        pack(out, image, &zone, at.join("circuit.pack"), ripple)?;
         pack(out, image, &zone, at.join("sky.pack"), &["--sky"])?;
         if title.adverts.is_some() {
             pack_adverts(out, image, &zone, &at)?;
@@ -878,6 +884,18 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+/// What a circuit's pack is asked for beyond its draws: the map of the vertices the Quake's
+/// wave lifts, where the title ripples its road.
+fn circuit_args(
+    title: &oag_title::Title,
+    platform: oag_title::Platform,
+) -> &'static [&'static str] {
+    match title.looks.road_ripple.applies(platform) {
+        true => &["--ripple"],
+        false => &[],
+    }
+}
+
 /// The packer's arguments for a craft's race hull.
 fn hull_args(title: &oag_title::Title, platform: oag_title::Platform) -> &'static [&'static str] {
     match title.looks.hull_shine.applies(platform) {
@@ -902,6 +920,13 @@ mod tests {
 
     fn ids(items: &[Item]) -> Vec<&str> {
         items.iter().map(|item| item.id.as_str()).collect()
+    }
+
+    #[test]
+    fn a_pulse_circuit_is_packed_with_its_road_map_and_a_pure_one_is_not() {
+        let psp = oag_title::Platform::Psp;
+        assert_eq!(super::circuit_args(oag_pulse::TITLE, psp), ["--ripple"]);
+        assert!(super::circuit_args(oag_pure::TITLE, psp).is_empty());
     }
 
     #[test]

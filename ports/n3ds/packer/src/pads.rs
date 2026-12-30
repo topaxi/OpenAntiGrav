@@ -10,6 +10,13 @@ use std::ops::Range;
 #[derive(Default)]
 pub struct WeaponPads(Vec<Range<u32>>);
 
+/// Where the speed pads' and the weapon pads' vertices start in the circuit's model.
+#[derive(Default, Clone, Copy)]
+pub struct Bases {
+    pub speed: u32,
+    pub weapon: u32,
+}
+
 impl WeaponPads {
     /// The weapon pad `vertex` belongs to.
     pub fn of(&self, vertex: u32) -> Option<u16> {
@@ -19,16 +26,23 @@ impl WeaponPads {
 }
 
 /// Puts `blob`'s pads behind the draws of `model`, the circuit built from the same file.
-pub fn append(model: &mut Model, name: &str, blob: &[u8]) -> Result<WeaponPads> {
-    add(model, mesh::build_pads(name, blob, None)?)?;
+pub fn append(model: &mut Model, name: &str, blob: &[u8]) -> Result<(WeaponPads, Bases)> {
+    let speed = add(model, mesh::build_pads(name, blob, None)?)?;
     let weapon = mesh::build_weapon_pads(name, blob, None)?;
     let ranges = weapon.node_vertex_ranges.clone();
     let base = add(model, weapon)?;
-    Ok(WeaponPads(
+    let pads = WeaponPads(
         ranges
             .into_iter()
             .map(|r| r.start + base..r.end + base)
             .collect(),
+    );
+    Ok((
+        pads,
+        Bases {
+            speed,
+            weapon: base,
+        },
     ))
 }
 
