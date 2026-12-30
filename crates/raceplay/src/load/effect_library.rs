@@ -71,20 +71,18 @@ pub(crate) fn load(sources: Sources<'_>, effects: &mut psys::Library, report: &m
     }
 }
 
-/// The effects `triggers` name for `title`, read out of its archives: what a port loads of a
-/// race that does not throw every effect.
-pub(crate) fn load_triggers(
+/// The title's collision spark alone, on a single-source race: what [`load`] reads of it.
+pub(crate) fn load_collision_spark(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
     track: &str,
-    triggers: &[Option<oag_title::Trigger>],
     effects: &mut psys::Library,
     report: &mut Vec<String>,
 ) {
     let platform = archives.layout.platform;
-    let names = title
-        .effects
-        .triggered_names_where(platform, |trigger| triggers.contains(&Some(trigger)));
+    let names = title.effects.triggered_names_where(platform, |trigger| {
+        trigger == oag_title::Trigger::CollisionSpark
+    });
     assets::sprite_memo::scoped(|| {
         Side {
             owner: title,

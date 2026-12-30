@@ -524,7 +524,7 @@ impl RaceView {
             self.plasma.spawn(core, at);
         }
         if kind == oag_tables::weapons::Weapon::Disruptor {
-            self.spawn_disruptor_halo(at);
+            self.disruptor.spawn_halo(at);
         }
         // The Bomb's own two-model detonation - `Trigger::BombSmokering`
         // below is one third of it, the psys smoke ring; the hemisphere and

@@ -421,15 +421,15 @@ fn pure_halo_law() -> oag_title::weapons::DisruptorHalo {
 #[test]
 fn a_disruptor_halo_eases_fades_and_retires_at_one_second() {
     let mut race = race_with_a_grid();
-    race.view.spawn_disruptor_halo(Vec3::ZERO);
+    race.view.disruptor.spawn_halo(Vec3::ZERO);
     assert!(
-        race.view.disruptor_halos.iter().all(Option::is_none),
+        race.view.disruptor.halos.iter().all(Option::is_none),
         "no law, no halo"
     );
 
-    race.view.disruptor_halo_law = Some(pure_halo_law());
+    race.view.disruptor.halo_law = Some(pure_halo_law());
     let at = Vec3::new(4.0, 5.0, 6.0);
-    race.view.spawn_disruptor_halo(at);
+    race.view.disruptor.spawn_halo(at);
     for _ in 0..30 {
         race.view.advance_plasma_blast_models(&race.core, DT);
     }
