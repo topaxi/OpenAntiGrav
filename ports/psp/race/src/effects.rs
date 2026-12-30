@@ -77,13 +77,17 @@ impl Shields {
                     return *at;
                 }
                 let names = shield_entries(title, platform, team, team_model);
+                let mut misses = Vec::new();
                 let at = names
                     .iter()
-                    .find_map(|name| load_model(archives, name, report))
+                    .find_map(|name| load_model(archives, name, &mut misses))
                     .map(|model| {
                         models.push(model);
                         models.len() - 1
                     });
+                if at.is_none() {
+                    report.append(&mut misses);
+                }
                 loaded.push((team, at));
                 at
             })

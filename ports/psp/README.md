@@ -52,16 +52,16 @@ next load. The limit is 16 KiB because a race asks for buffers of 9 to 14 KB eve
 picture, which at 8 KiB made 243 to 447 kernel calls in lap 1 (PPSSPP, eight craft); at 16 KiB
 it makes 0 to 2.
 
-Open: Pure's largest circuits have the least room. `08_Sinucit` flown by one craft in PPSSPP at a
-console's memory had 5.3 MB free at its lowest; a Single Race of eight there is unmeasured. A
-restart there may reload its pictures.
+Every title's weapon and wreck effects are loaded. Pure's, measured in PPSSPP at a console's
+memory with eight craft, four races in one start and rockets fired the whole time, leave at least
+12.3 MB free in a race and 16.5 MB at the load on `08_Sinucit`, `09_Citta_Nuova_V`,
+`03_Modesto_Heights` and `01_Vineta_K`. They take 540 KB of video memory (81 KB without), so
+circuit data that fitted there stays in ordinary memory.
 
-Weapon effects (every particle and the bomb's two blast models) are Pulse's, but for the burst
-of an absorbed pickup, which Pure's races throw too (the one effect and its sprite,
-`oag_raceplay::craft_fx::ConsoleEffects::Absorb`). With Pure's whole set loaded,
-`03_Modesto_Heights` had 2.5 MB free at its lowest (8.8 MB without), against 6.5 MB on Pulse's
-`16_Track` with its own: Pure's particle library and sheet kept about 4.7 MB at the load against
-Pulse's 2.4 MB (PPSSPP at a console's memory; why is not read).
+Pure's effects are heavier than Pulse's to draw: under constant rocket fire Pure keeps 2,200 to
+3,500 particles alive against Pulse's 270 to 800. In PPSSPP, mean work time per picture on
+`08_Sinucit` was 3.6 ms without them and 4.1 ms with them in a weapons race without forced fire,
+and 14.3 ms under constant rocket fire (Pulse's `07_Track` in the same stress: 10.2 ms).
 
 ### Test words
 

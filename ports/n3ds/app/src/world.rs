@@ -245,7 +245,13 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
         .slot_hulls
         .get(session.field.race.core.player_slot())
         .and_then(|worn| worn.hull.as_deref());
-    let blasts = blasts::Blasts::load(session.weapons, &session.field.teams, own, &mut notes)?;
+    let blasts = blasts::Blasts::load(
+        session.weapons,
+        session.title,
+        &session.field.teams,
+        own,
+        &mut notes,
+    )?;
 
     Ok(World {
         sight: Sight::new(&circuit.path),
