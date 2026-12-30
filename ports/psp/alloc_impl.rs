@@ -107,6 +107,11 @@ unsafe fn block(size: usize, end: SceSysMemBlockTypes) -> (SceUid, *mut u8) {
     (id, sys::sceKernelGetBlockHeadAddr(id).cast())
 }
 
+unsafe extern "Rust" {
+    /// Says it on the screen, without allocating. The program's: this crate draws no words.
+    safe fn oag_say_out_of_memory(wanted: usize);
+}
+
 /// Appends `oom.txt` with what was asked for and what the kernel had left, says so on the
 /// screen and stops until HOME: the abort that would follow a failed allocation writes nothing
 /// and can hang the console. Nothing here allocates.
@@ -136,10 +141,7 @@ unsafe fn say_failed(wanted: usize) -> ! {
         sys::DisplayPixelFormat::Psm8888,
         sys::DisplaySetBufSync::NextFrame,
     );
-    crate::dprintln!(
-        "OUT OF MEMORY, {} B wanted: see oom.txt. HOME quits.",
-        wanted
-    );
+    oag_say_out_of_memory(wanted);
     loop {
         sys::sceKernelSleepThread();
     }

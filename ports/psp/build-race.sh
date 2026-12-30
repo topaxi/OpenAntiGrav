@@ -20,8 +20,6 @@ cp -a "$(registry psp)" "$psp"
 patch -s -d "$libm" -p1 <libm-sqrt.patch
 patch -s -d "$libm" -p1 <libm-sincos.patch
 cp sincos.rs "$libm/src/math/sincosf_fixed.rs"
-# The debug screen's font, for the figures drawn over the race.
-sed -i 's/^const MSX_FONT/pub const MSX_FONT/' "$psp/src/debug.rs"
 # `sceSas`, which the crate does not declare.
 cp sascore.rs "$psp/src/sys/sascore.rs"
 printf 'mod sascore;\npub use sascore::*;\n' >>"$psp/src/sys/mod.rs"
