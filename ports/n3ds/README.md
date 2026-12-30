@@ -61,6 +61,12 @@ program holds no game data. It reads data folders that `convert` writes from you
 from `sdmc:/oag-n3ds/` (or from its RomFS in a test build), and refuses a folder of another
 format version.
 
+While a race loads the upper screen holds the desktop's loading screen as it stands once it has
+faded in, the same for both eyes (`app/src/loading.rs`; what it shows is `n3ds_drive::loading`'s).
+Pulse's tips come off `disc/`; Pure's two pictures and the colours Pulse's card carries down the
+taller screen stand in `loading/` beside it. A folder converted before them shows none and says so
+in the log.
+
 ```sh
 cargo build --release -p n3ds-packer
 target/release/convert <pulse-psp image> <folder> 16_Track,03_Track Assegai,Feisar VENOM,FLASH
