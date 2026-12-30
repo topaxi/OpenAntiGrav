@@ -379,7 +379,8 @@ impl Pending {
         let music_discs = self.music_discs(source);
         let options = self.boot_options(source);
 
-        let (mut boot_shell, mut archives, title) = boot::load_shell(&options)?;
+        let (mut boot_shell, mut archives, title) =
+            boot::load_shell_in(&options, crate::front_end_style::style_of(&self.settings))?;
         log::info!("{}: {source}", title.name);
         // Drained rather than iterated: `boot::assemble` appends its own lines
         // to this same list, and the hand-off prints what it finds there.

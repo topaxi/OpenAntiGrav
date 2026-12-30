@@ -1282,7 +1282,7 @@ impl Shell {
                 .collect(),
             zone_target_default: boot_shell.race_setup.zone_target_default.clone(),
             weapons: boot_shell.race_setup.weapon_choices(&boot_shell.strings),
-            front_end_styles: crate::front_end_style::choices(boot_shell.loading),
+            front_end_styles: crate::front_end_style::choices(title),
             teams: boot_shell
                 .teams
                 .iter()

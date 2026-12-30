@@ -21,6 +21,20 @@ fn omega() -> Option<PathBuf> {
     oag_testdata::exact("data/extracted/ps4")
 }
 
+fn options(source: &std::path::Path) -> boot::Options {
+    boot::Options {
+        source: source.display().to_string(),
+        language: None,
+        dlc: Vec::new(),
+        leg: oag_ui::frontend::Leg::LogoFmv,
+        movie: None,
+        audio_cache: oag_source::cache::default_audio_cache_dir(),
+        extent: oag_game::movie::Extent::Frames(1),
+        no_video: true,
+        find_texture_packs: None,
+    }
+}
+
 fn skin(source: &std::path::Path) -> String {
     let mut archives = oag_omega::open(&source.display().to_string()).expect("Omega opens");
     let bytes = archives
@@ -80,17 +94,7 @@ fn the_template_moves_exactly_the_colour_ids_the_base_block_declares_differently
 #[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
 fn the_boot_reads_wohd_and_the_ship_select_bar_has_two_colours() {
     let Some(source) = omega() else { return };
-    let options = boot::Options {
-        source: source.display().to_string(),
-        language: None,
-        dlc: Vec::new(),
-        leg: oag_ui::frontend::Leg::LogoFmv,
-        movie: None,
-        audio_cache: oag_source::cache::default_audio_cache_dir(),
-        extent: oag_game::movie::Extent::Frames(1),
-        no_video: true,
-        find_texture_packs: None,
-    };
+    let options = options(&source);
     let shell = boot::load_shell(&options).expect("the shell loads").0;
     let resolve = |name: &str| {
         shell
@@ -124,4 +128,39 @@ fn the_boot_reads_wohd_and_the_ship_select_bar_has_two_colours() {
         bars.iter().all(|&color| color == 0xFF01_0001),
         "the bars' left halves are WOHD's HD_Grey, not the grey they are laid over: {bars:x?}"
     );
+}
+
+/// A build with the development flags boots Omega's menus in the Fury colours it ships, when
+/// that style is saved; HD's name and an unknown one leave the program's own choice. The
+/// style's loading screen pictures are all in the archives.
+#[cfg(feature = "dev-cli")]
+#[test]
+#[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
+fn a_development_build_boots_the_unused_fury_style_when_it_is_saved() {
+    let Some(source) = omega() else { return };
+    let options = options(&source);
+    let ground = |style| {
+        let shell = boot::load_shell_in(&options, style)
+            .expect("the shell loads")
+            .0;
+        let blocks = shell.frame.blocks.as_ref().is_some_and(|b| b.fury);
+        let ground = shell
+            .screens
+            .resolve("FEGlobals->HD_BG")
+            .and_then(parse_argb);
+        (ground, blocks, shell.fury_backdrop.is_some())
+    };
+    // The ground's colour, Fury's cut block corners, and an animated backdrop.
+    assert_eq!(ground(Some("FURY")), (Some(0xFF00_0000), true, false));
+    let own = (Some(0xFFFF_FFFF), false, true);
+    assert_eq!(ground(None), own);
+    assert_eq!(ground(Some("HD")), own);
+    assert_eq!(ground(Some("NO SUCH STYLE")), own);
+
+    let mut archives = oag_omega::open(&source.display().to_string()).expect("Omega opens");
+    for feature in oag_omega::loading::FURY.features {
+        archives
+            .read_name(feature.image)
+            .unwrap_or_else(|e| panic!("{}: {e:#}", feature.image));
+    }
 }
