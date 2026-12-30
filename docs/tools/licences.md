@@ -102,6 +102,12 @@ link map names. A crate whose code was all inlined leaves no symbol: the list co
 `cargo tree`, and the check only finds what arrived unlisted. It found two that `cargo
 tree` does not name because `std` brings them: `compiler_builtins` and `rustc-demangle`.
 
+### The programs' own pictures
+
+The 3DS programs' `.smdh` icon is drawn by `ports/n3ds/app/build.rs` from
+`assets/icons/16x16.svg`, not taken from libctru's `default_icon.png`, whose licence
+nothing states for the picture itself.
+
 ### A file for a release
 
 `scripts/gen-licences.py --files [DIR]` writes `DIR/psp/LICENCES.txt` and

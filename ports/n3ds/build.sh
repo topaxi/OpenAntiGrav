@@ -27,10 +27,11 @@ for elf in "$out"/*.elf; do
     extra=()
     name=$(basename "$elf")
     if [[ -n ${ROMFS:-} && ($name == circuit.elf || $name == race.elf || $name == soundtest.elf) ]]; then
-        # 3dsxtool refuses a RomFS without the title and icon block (SMDH).
+        # 3dsxtool refuses a RomFS without the title and icon block (SMDH). `app/build.rs`
+        # draws the icon.
         smdhtool --create "OAG ${TITLE:-${name%.elf}} $OAG_VERSION" \
             "prototype $OAG_VERSION" "OpenAntiGrav" \
-            "$DEVKITPRO/libctru/default_icon.png" "${elf%.elf}.smdh"
+            "$out/icon.png" "${elf%.elf}.smdh"
         extra=(--smdh="${elf%.elf}.smdh" --romfs="$ROMFS")
     fi
     3dsxtool "$elf" "${elf%.elf}.3dsx" "${extra[@]}"
