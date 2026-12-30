@@ -28,6 +28,14 @@ built into the module).
 
 `ports/n3ds/web/site/index.html` is a bare page for trying the worker by hand.
 
+## Publishing
+
+The `converter` job of `.github/workflows/pages.yml` builds a channel and uploads it
+(`scripts/upload-web-converter.sh`): a tag's run as `release`, any other as `nightly`,
+`info.json` last. The job is off unless the repository variable `CONVERT_3DS` is `true`, so
+nothing is published before a release carries the 3DS program; `CONVERT_3DS_PROGRAM_URL` fills
+the page's link to it. The website needs its page and middleware deployed as well.
+
 ## The page and the worker
 
 Protocol 1. A page and a converter built at different times meet here, so a change that
