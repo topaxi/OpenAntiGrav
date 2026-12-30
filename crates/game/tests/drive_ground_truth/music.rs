@@ -60,9 +60,9 @@ fn the_music_page_saves_its_switches() {
     );
 }
 
-/// 2048's own `OptionsAudio` toggles are the music order setting: a pick on them is saved the
-/// tick it moves, and a later boot's toggles start on it (a Left on a screen that did not would
-/// be no change, leaving `random` saved).
+/// SEQUENTIAL and RANDOM on 2048's OPTIONS are the music order setting: a pick on them is
+/// saved the tick it moves, and a later boot's buttons start on it (a Left on a page that did
+/// not would be no change, leaving `random` saved).
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn the_2048_audio_toggles_set_the_music_order() {
@@ -72,8 +72,8 @@ fn the_2048_audio_toggles_set_the_music_order() {
     let to_audio = "until frontend=\"Boot Intro Movie\" within 600; press start; \
                     until frontend=TitleScreen within 600; press start; \
                     until frontend=GameModeChoice within 600; ticks 60; press triangle; ticks 60; press right right right; ticks 10; \
-                    press cross; ticks 60; press circle; ticks 30; press right; press cross; \
-                    ticks 60; expect frontend=OptionsAudio; press down; press down";
+                    press cross; until stage=menu; ticks 60; press right; ticks 5; expect page=audio; \
+                    press cross; press down; press down";
     let saved_order = |run: &super::Run| {
         let saved = std::fs::read_to_string(run.profile.join("config/oag/settings.toml"))
             .expect("the run saved its settings");

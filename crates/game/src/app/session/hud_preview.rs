@@ -40,7 +40,11 @@ pub(super) fn tick_menu(
         .into_iter()
         .any(|button| buttons.is_pressed(button))
     };
-    let mut events = stage.menu.update(controls.buttons_mut());
+    let mut events = if stage.sync_hub() {
+        super::options_hub::update(stage, controls, back)
+    } else {
+        stage.menu.update(controls.buttons_mut())
+    };
     if let Some(pointer) = preview.pointer(pointer) {
         events.extend(pointer::menu_pointer(
             stage,

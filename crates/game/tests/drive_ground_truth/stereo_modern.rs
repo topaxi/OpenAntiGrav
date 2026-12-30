@@ -86,13 +86,25 @@ fn race_at_powers(image: &Path, tag: &str, to_a_race: &str, powers: &[&str]) {
 
 /// The 3D page's rows, opened from the pause menu with no environment switch, turn 3D on
 /// over the paused race. Returns the paused screen's halves' difference at 0 and at 100.
-fn rows_from_pause(image: &Path, tag: &str, to_a_race: &str, pause: &str) -> [usize; 2] {
+/// From OPTIONS drawn as a list to its 3D page.
+const LIST_TO_3D: &str = "until page=options; select display; press cross; until page=display; \
+                          select 3D; press cross; until page=stereo";
+/// The same from 2048's tiles: DISPLAY's last page, past the window's two and the picture's.
+const VITA_TILES_TO_3D: &str = "until page=camera; press down; press right; press right; \
+                                until page=window; press r; ticks 2; press r; ticks 2; press r; until page=stereo";
+
+fn rows_from_pause(
+    image: &Path,
+    tag: &str,
+    to_a_race: &str,
+    pause: &str,
+    to_3d: &str,
+) -> [usize; 2] {
     let dir = oag_testdata::scratch::dir(&format!("drive-stereo-{tag}-pause"));
     let (flat, deep) = (dir.join("flat.png"), dir.join("deep.png"));
     let mods = dir.join("no-mods");
     let script = format!(
-        "{to_a_race}; ticks 200; {pause}; press cross; until page=options; select display; \
-         press cross; until page=display; select 3D; press cross; until page=stereo; \
+        "{to_a_race}; ticks 200; {pause}; press cross; {to_3d}; \
          set stereo.mode=on; set stereo.power=0; ticks 10; \
          screenshot {}; set stereo.power=100; ticks 10; screenshot {}",
         flat.display(),
@@ -129,7 +141,7 @@ fn a_2048_race_at_no_depth_is_one_picture_to_both_eyes() {
 #[ignore = "needs the extracted 2048 package"]
 fn the_3d_rows_are_offered_from_2048s_pause_menu() {
     let Some(image) = vita() else { return };
-    rows_from_pause(&image, "2048", VITA_TO_A_RACE, VITA_PAUSE);
+    rows_from_pause(&image, "2048", VITA_TO_A_RACE, VITA_PAUSE, VITA_TILES_TO_3D);
 }
 
 fn omega_race() -> String {
@@ -151,7 +163,7 @@ fn the_3d_rows_are_offered_from_omegas_pause_menu() {
     let Some(image): Option<PathBuf> = omega() else {
         return;
     };
-    let [flat, _] = rows_from_pause(&image, "omega", &omega_race(), OMEGA_PAUSE);
+    let [flat, _] = rows_from_pause(&image, "omega", &omega_race(), OMEGA_PAUSE, LIST_TO_3D);
     assert_eq!(flat, 0, "omega: paused at 0");
 }
 

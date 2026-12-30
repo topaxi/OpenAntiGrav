@@ -173,7 +173,8 @@ impl View {
 /// `title_key` applies only to a name the title being played authored, the one name the table
 /// can hold a key for; a key it lacks shows the name's own title. Any other name is shown as it
 /// is. **Chosen, not measured.**
-fn song_text(
+#[must_use]
+pub fn song_text(
     strings: &oag_ui::language::StringTable,
     title_key: Option<&str>,
     played: &str,

@@ -268,6 +268,8 @@ pub struct TouchState {
     /// The screen and back stack to come back to from a page opened by a settings panel, see
     /// [`Frontend::return_to_mode_grid`].
     pub(super) page_return: Option<(String, Vec<String>)>,
+    /// The menu page that stands for the disc's OPTIONS panels.
+    options_page: Option<&'static str>,
     /// What a confirmed tap asked for, once one has. Read by the
     /// composition root through [`Frontend::launch`].
     pub launch: Option<Launch>,
@@ -405,6 +407,13 @@ impl Frontend {
     /// house on the mode grid and no button hints.
     pub fn use_original_controls(&mut self) {
         self.touch.original_controls = true;
+        self.touch.options_page = None;
+    }
+
+    /// Has a tile that leads to the disc's OPTIONS panels open the page `page` of this
+    /// build's menus instead.
+    pub fn set_options_page(&mut self, page: &'static str) {
+        self.touch.options_page = Some(page);
     }
 
     /// Gives `GameModeChoice` this build's own tiles - see the module docs.
@@ -566,7 +575,12 @@ impl Frontend {
             .unwrap_or_else(|| "confirm".to_string());
         let action = match (&button.idstring, &button.redirect) {
             (Some(id), _) if button.toggle => Action::Toggle(id.clone()),
-            (_, Some(target)) => Action::Redirect(target.clone()),
+            (_, Some(target)) => match self.touch.options_page {
+                Some(page) if target == w2048::OPTIONS_CAMERA => {
+                    Action::Launch(Launch::Page(page.to_string()))
+                }
+                _ => Action::Redirect(target.clone()),
+            },
             _ => Action::Toggle(name.clone()),
         };
         let disabled = self.leads_nowhere(screen, &action);

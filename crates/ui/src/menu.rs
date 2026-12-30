@@ -600,6 +600,7 @@ mod page;
 pub use page::{Page, RowMeta};
 
 mod expand;
+mod hub;
 pub use expand::RowItem;
 mod definition;
 mod items;
@@ -611,6 +612,8 @@ pub use definition::{
 /// What the menus did on a tick, for the composition root to act on.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MenuEvent {
+    /// SKIP TRACK on a title's OPTIONS page of tiles.
+    SkipSong,
     /// An `action` row was activated.
     Fired(Action),
     /// A `launch_race` row that names its inputs by setting key was activated.

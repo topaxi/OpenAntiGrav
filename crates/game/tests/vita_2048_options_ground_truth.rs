@@ -1,5 +1,5 @@
-//! 2048's options panels as a player drives them, by pad and by tap: the music order toggles
-//! and sliders of `OptionsAudio`, and `OptionsControls`' `VIEW CONFIG`.
+//! The disc's own `OptionsAudio` panel under `--original-menu`, by pad and by tap: the music
+//! order toggles and sliders, and `OptionsControls`' `VIEW CONFIG`.
 
 use oag_2048::frontend::states as w2048;
 use oag_game::boot;
@@ -17,6 +17,8 @@ fn options_audio_toggles_and_sliders_answer_the_pad_and_a_tap() {
     let Some(source) = source() else { return };
     let loaded = boot::load(&options(&source)).expect("the whole boot");
     let mut frontend = loaded.frontend;
+    // The disc's own panels, which a comparison with the original keeps.
+    frontend.use_original_controls();
     drive_to_home(&mut frontend);
     let mut input = Input::new();
     for _ in 0..3 {
@@ -81,6 +83,8 @@ fn options_controls_view_config_opens_the_bindings_page_and_comes_back() {
     let Some(source) = source() else { return };
     let loaded = boot::load(&options(&source)).expect("the whole boot");
     let mut frontend = loaded.frontend;
+    // The disc's own panels, which a comparison with the original keeps.
+    frontend.use_original_controls();
     drive_to_home(&mut frontend);
     let mut input = Input::new();
     for _ in 0..3 {
@@ -106,7 +110,7 @@ fn options_controls_view_config_opens_the_bindings_page_and_comes_back() {
             })
             .count()
     };
-    assert_eq!(boxes(&frontend), 1, "the button alone, no motion list");
+    assert_eq!(boxes(&frontend), 4, "the button and the disc's motion list");
     let page = |frontend: &oag_ui::frontend::Frontend| match frontend.launch() {
         Some(frontend::Launch::Page(id)) => Some(id.clone()),
         _ => None,

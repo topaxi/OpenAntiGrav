@@ -16,15 +16,33 @@ pub struct RacePlaylist {
 
 impl Audio {
     /// The playlist the race music plays from, worded with each song's title alone (no artist),
-    /// or `None` before a race song has played.
-    ///
-    /// The booted soundtrack's songs first, in its own order, then every other enabled source's.
-    /// A disc track is named by its listing (or its other pressing's, already listed); a folder
-    /// file by its file name, **chosen**: its tags are read only when it plays.
+    /// in the order [`Self::pick_race_song`] counts them. `None` with no race song.
     #[must_use]
     pub fn race_playlist(&self, discs: &MusicDiscs) -> Option<RacePlaylist> {
+        let (songs, playing) = self.race_songs(discs)?;
+        let titles = songs.into_iter().map(|song| song.name.title).collect();
+        Some(RacePlaylist { titles, playing })
+    }
+
+    /// The song the race playlist stands on, artist and all, whether or not it is sounding: a
+    /// parked race's music is stopped, and a pause page still names it.
+    #[must_use]
+    pub fn listed_race_song(&self, discs: &MusicDiscs) -> Option<crate::NowPlaying> {
+        let (mut songs, playing) = self.race_songs(discs)?;
+        let song = songs.swap_remove(playing);
+        Some(crate::NowPlaying {
+            serial: 0,
+            started: 0,
+            name: Some(song.name),
+            author: song.author,
+            track: song.track,
+        })
+    }
+
+    /// Every song of the race playlist as its source names it, and the one it stands on.
+    fn race_songs(&self, discs: &MusicDiscs) -> Option<(Vec<song::Song>, usize)> {
         let playing = self.race_index?;
-        let mut titles = Vec::new();
+        let mut songs = Vec::new();
         if discs.pool.booted_enabled()
             && let Some((source, platform)) = discs.pick(MusicSource::Auto)
             && let Some(listing) = discs.listings.known(source, platform)
@@ -40,13 +58,11 @@ impl Audio {
                     author,
                     counterpart,
                 );
-                titles.push(
-                    song.map_or_else(|| format!("Track {}", position + 1), |song| song.name.title),
-                );
+                songs.push(song.unwrap_or_else(|| unnamed(format!("Track {}", position + 1))));
             }
         }
         for extra in discs.pool.extras() {
-            titles.push(match extra {
+            songs.push(match extra {
                 pool::Extra::Disc {
                     source,
                     platform,
@@ -61,15 +77,34 @@ impl Audio {
                     Some(title),
                     None,
                 )
-                .map_or_else(|| format!("Track {}", position + 1), |song| song.name.title),
-                pool::Extra::File(path) => path
-                    .file_stem()
-                    .and_then(|stem| stem.to_str())
-                    .unwrap_or_default()
-                    .to_string(),
+                .unwrap_or_else(|| unnamed(format!("Track {}", position + 1))),
+                pool::Extra::File(path) => unnamed(
+                    path.file_stem()
+                        .and_then(|stem| stem.to_str())
+                        .unwrap_or_default()
+                        .to_string(),
+                ),
             });
         }
-        (playing < titles.len()).then_some(RacePlaylist { titles, playing })
+        (playing < songs.len()).then_some((songs, playing))
+    }
+
+    /// Moves a parked race's playlist to the song a skip would take: the next one, or under
+    /// Random the one the shuffle draws. It starts when the race music starts again.
+    /// Returns whether the playlist moved.
+    pub fn skip_parked_race_song(&mut self, discs: &MusicDiscs) -> bool {
+        let Some(list) = self.race_playlist(discs) else {
+            return false;
+        };
+        let len = list.titles.len();
+        if len < 2 {
+            return false;
+        }
+        let next = match self.race_order.take_next(list.playing, len) {
+            crate::playlist::Pick::Exact(index) => index,
+            _ => (list.playing + 1) % len,
+        };
+        self.pick_race_song(next)
     }
 
     /// Moves the race playlist to song `index`, to start from its beginning when the race music
@@ -87,6 +122,18 @@ impl Audio {
         self.race_prefetch = None;
         self.race_job = None;
         true
+    }
+}
+
+/// A song nothing names but by `title`.
+fn unnamed(title: String) -> song::Song {
+    song::Song {
+        name: oag_music::song_names::SongName {
+            artist: None,
+            title,
+        },
+        author: None,
+        track: None,
     }
 }
 

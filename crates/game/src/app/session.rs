@@ -88,6 +88,7 @@ mod online;
 #[path = "session/online_web.rs"]
 mod online;
 mod opening_reads;
+mod options_hub;
 mod pacing;
 pub(crate) mod pause;
 mod pause_menu;
