@@ -32,7 +32,11 @@ struct Trials {
     wait: u32,
     /// Whether a ship was drawn since the last [`frame`].
     drawn: bool,
-    said: bool,
+    /// Each way's GPU milliseconds, summed, and the frames summed.
+    gpu: [(f32, u32); 4],
+    /// Frames since the way changed or the lower screen was written.
+    frames: u32,
+    said: u32,
     /// A square over the whole screen, and its two triangles.
     square: Linear,
     indices: Linear,
@@ -82,7 +86,9 @@ fn open() -> Option<Trials> {
         left: 0,
         wait: 0,
         drawn: false,
-        said: false,
+        gpu: [(0.0, 0); 4],
+        frames: 0,
+        said: 0,
         square: Linear::copy_of(&square)?,
         indices: Linear::copy_of(&indices)?,
     })
@@ -121,15 +127,27 @@ pub fn name() -> String {
 }
 
 /// Once a picture, after it was handed to the GPU: takes the burst's pictures and chooses the
-/// next picture's way. `burst` asks for one. True where the way changed.
-pub fn frame(screen: &mut gpu::Gpu, link: &mut Link, burst: bool) -> bool {
+/// next picture's way. `burst` asks for one, `gpu_ms` is what the GPU took over the last
+/// picture it finished, `left` says a page was taken or left, which starts the means over.
+/// True where the way changed.
+pub fn frame(screen: &mut gpu::Gpu, link: &mut Link, burst: bool, left: bool, gpu_ms: f32) -> bool {
     with(|trials| {
         if !std::mem::take(&mut trials.drawn) {
             trials.since = now();
             return false;
         }
-        if !std::mem::replace(&mut trials.said, true) {
-            say(trials.way);
+        if left {
+            (trials.gpu, trials.frames) = ([(0.0, 0); 4], 0);
+            say(trials);
+        }
+        // The first figures after a change are the way before's.
+        trials.frames += 1;
+        if trials.frames > 2 {
+            let (sum, count) = &mut trials.gpu[trials.way];
+            (*sum, *count) = (*sum + gpu_ms, *count + 1);
+        }
+        if trials.said == 0 || trials.frames.is_multiple_of(60) {
+            say(trials);
         }
         if burst && trials.left == 0 {
             trials.left = SHOTS * NAMES.len() as u32;
@@ -171,16 +189,27 @@ fn set(trials: &mut Trials, way: usize) -> bool {
     let changed = way != trials.way;
     trials.way = way;
     if changed {
-        say(way);
+        trials.frames = 0;
+        say(trials);
     }
     changed
 }
 
-fn say(way: usize) {
+fn say(trials: &mut Trials) {
+    trials.said += 1;
     println!(
-        "\x1b[2J\x1b[H\n\n  HOLES TEST\n\n  {}\n\n  ZL: take the pictures",
-        NAMES[way]
+        "\x1b[2J\x1b[H\n HOLES TEST\n\n now: {}\n",
+        NAMES[trials.way]
     );
+    println!(" GPU ms of the page, mean:");
+    for (name, (sum, count)) in NAMES.iter().zip(trials.gpu) {
+        let letter = &name[..1];
+        match count {
+            0 => println!("   {letter}  -"),
+            _ => println!("   {letter}  {:.2}  ({count} frames)", sum / count as f32),
+        }
+    }
+    println!("\n ZL: take the pictures");
 }
 
 fn now() -> u64 {

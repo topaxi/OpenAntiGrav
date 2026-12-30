@@ -1783,7 +1783,13 @@ fn run(
                 link.shot();
             }
             // The figures are one way's alone.
-            if holes::frame(&mut screen, link, down.contains(KeyPad::ZL)) {
+            if holes::frame(
+                &mut screen,
+                link,
+                down.contains(KeyPad::ZL),
+                down.intersects(KeyPad::A | KeyPad::B),
+                frame.gpu,
+            ) {
                 meter.take();
             }
             continue;
