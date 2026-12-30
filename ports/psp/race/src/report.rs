@@ -89,7 +89,7 @@ impl Report {
 
     pub fn say(&mut self, line: String) {
         if !self.quiet {
-            psp::dprintln!("{}", line);
+            screen_println!("{}", line);
         }
         self.lines.push(line);
     }

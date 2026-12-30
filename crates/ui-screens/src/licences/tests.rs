@@ -48,7 +48,13 @@ fn the_console_lists_are_complete_and_name_their_libraries() {
         (
             "psp",
             include_str!("../../../../assets/ui/licences-psp.toml"),
-            &["psp", "libunwind (LLVM)", "Unbounded"][..],
+            &[
+                "psp",
+                "libunwind (LLVM)",
+                "Unbounded",
+                "compiler_builtins",
+                "rustc-demangle",
+            ][..],
         ),
         (
             "3ds",
@@ -60,6 +66,8 @@ fn the_console_lists_are_complete_and_name_their_libraries() {
                 "newlib",
                 "devkitARM start-up code (crtls)",
                 "GCC runtime (libgcc and start files)",
+                "compiler_builtins",
+                "rustc-demangle",
             ][..],
         ),
     ] {
@@ -91,6 +99,32 @@ fn every_component_is_complete(document: &Document) {
         for target in &component.targets {
             assert!(document.targets.contains(target), "{name}: {target}");
         }
+    }
+}
+
+/// What a console program reads is what the file says: every field and every text.
+#[test]
+fn a_ports_baked_records_read_as_its_file_does() {
+    for (label, file, packed) in [
+        (
+            "psp",
+            include_str!("../../../../assets/ui/licences-psp.toml"),
+            &include_bytes!(concat!(env!("OUT_DIR"), "/licences-psp.bin"))[..],
+        ),
+        (
+            "3ds",
+            include_str!("../../../../assets/ui/licences-3ds.toml"),
+            &include_bytes!(concat!(env!("OUT_DIR"), "/licences-3ds.bin"))[..],
+        ),
+    ] {
+        let read = Document::parse(file).unwrap_or_else(|e| panic!("{label}: {e}"));
+        let baked = Document::unpack(packed).unwrap_or_else(|| panic!("{label}: records"));
+        assert_eq!(baked.targets, read.targets, "{label}");
+        assert_eq!(baked.project, read.project, "{label}");
+        assert_eq!(baked.components, read.components, "{label}");
+        assert_eq!(baked.text, read.text, "{label}");
+        assert!(baked.components.len() > 50, "{label}");
+        assert!(packed.len() * 3 < file.len(), "{label}: {} B", packed.len());
     }
 }
 

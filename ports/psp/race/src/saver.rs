@@ -54,7 +54,7 @@ impl Job {
             |ms| unsafe {
                 sys::sceKernelDelayThread(ms * 1000);
             },
-            |line| psp::dprintln!("{}", line),
+            |line| screen_println!("{}", line),
         );
         self.lines = match said {
             Ok(mut lines) => {

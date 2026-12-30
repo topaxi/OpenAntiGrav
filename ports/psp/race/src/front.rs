@@ -296,7 +296,7 @@ impl Front {
             ..fitted(&kept, &shown)
         };
         n3ds_drive::menu::hide_racebox(&mut definition, title, support, &shown)?;
-        n3ds_drive::menu::drop_picked_rows(&mut definition, title, support)?;
+        n3ds_drive::menu::complete(&mut definition, title, support, true)?;
         let menu = front_menu(
             &definition,
             &shown,
@@ -829,7 +829,7 @@ impl Front {
         };
         let mut definition = words.definition;
         n3ds_drive::menu::hide_racebox(&mut definition, title, &self.support, &shown)?;
-        n3ds_drive::menu::drop_picked_rows(&mut definition, title, &self.support)?;
+        n3ds_drive::menu::complete(&mut definition, title, &self.support, true)?;
         self.menu = front_menu(
             &definition,
             &shown,
