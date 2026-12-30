@@ -60,15 +60,17 @@ pub trait Corner: Debug {
 #[derive(Debug)]
 struct Layer<C: Corner> {
     corner: C,
+    profile: Option<[f32; 4]>,
     vertices: Vec<C::Vertex>,
-    /// How many quads each particle's one became, a capped bar three.
+    /// How many quads each particle's one became, a bar with two ends three.
     parts: Vec<u8>,
 }
 
 impl<C: Corner> Layer<C> {
-    fn with_room(corner: C, most: usize) -> Self {
+    fn with_room(corner: C, profile: Option<[f32; 4]>, most: usize) -> Self {
         Self {
             corner,
+            profile,
             // Were each a capped bar, so that no race grows it.
             vertices: Vec::with_capacity(most * 18),
             parts: Vec::with_capacity(most),
@@ -100,7 +102,7 @@ impl<C: Corner> Sink for Layer<C> {
     fn put(&mut self, quad: &Quad, kept: Kept) {
         let paint = self.corner.paint(quad.colour());
         let corner = &self.corner;
-        let parts = quad.lay(kept, &mut self.vertices, |at, uv| {
+        let parts = quad.lay(kept, self.profile, &mut self.vertices, |at, uv| {
             corner.vertex(at, uv, paint)
         });
         self.parts.push(parts);
@@ -145,13 +147,14 @@ pub struct Quads<C: Corner> {
 }
 
 impl<C: Corner + Copy> Quads<C> {
-    /// Room for `most` quads of each of the two lists that fill.
+    /// Room for `most` quads of each of the two lists that fill, off the sheet that has the
+    /// glow of the quads without a sprite at `profile` ([`psys::Library::profile_cell`]).
     #[must_use]
-    pub fn with_room(corner: C, most: usize) -> Self {
+    pub fn with_room(corner: C, profile: Option<[f32; 4]>, most: usize) -> Self {
         Self {
-            underlay: Layer::with_room(corner, 0),
-            additive: Layer::with_room(corner, most),
-            over: Layer::with_room(corner, most),
+            underlay: Layer::with_room(corner, profile, 0),
+            additive: Layer::with_room(corner, profile, most),
+            over: Layer::with_room(corner, profile, most),
         }
     }
 

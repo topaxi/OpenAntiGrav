@@ -27,7 +27,7 @@ type Corner = ([f32; 3], [f32; 2]);
 /// What a port is handed: how many quads, and the corners.
 fn laid(quad: &Quad, kept: Kept) -> (u8, Vec<Corner>) {
     let mut out = Vec::new();
-    let parts = quad.lay(kept, &mut out, |at, uv| (at.to_array(), uv));
+    let parts = quad.lay(kept, None, &mut out, |at, uv| (at.to_array(), uv));
     (parts, out)
 }
 

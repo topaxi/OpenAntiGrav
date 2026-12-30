@@ -109,6 +109,12 @@ pub fn console_art(
         );
     }
     library.repack_if_unplaced();
+    if !library.place_profile() {
+        report.push(
+            "the effects' sheet has no room for the glow: a particle without a sprite is not drawn"
+                .to_string(),
+        );
+    }
     library.release_sprites();
     art_of(archives, title, library)
 }

@@ -1429,6 +1429,7 @@ mod riding;
 mod tint;
 use particle::Particle;
 pub use tint::Tint;
+pub mod profile;
 mod quad;
 mod sink;
 use quad::{billboard, quad};

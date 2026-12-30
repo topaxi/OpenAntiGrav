@@ -17,6 +17,7 @@ mod exhaust_pipeline;
 mod hd_trail_encoded_tap;
 mod lens_flare_draw;
 mod mod_shader_draw;
+mod profile_sprite;
 mod psys_layer_order;
 mod soft_particles;
 mod sun_flare_draw;

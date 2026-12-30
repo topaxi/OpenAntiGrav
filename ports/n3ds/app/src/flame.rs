@@ -75,6 +75,8 @@ struct Particles {
     texture: gpu::Texture,
     /// The sheet's side over its rows: the particles' coordinates are of the side.
     down: f32,
+    /// [`Sheet::profile`].
+    profile: Option<[f32; 4]>,
 }
 
 /// A particle's corner as the GPU reads it, `down` being [`Particles::down`].
@@ -174,6 +176,7 @@ fn particles(sheet: &Sheet) -> Option<Particles> {
     Some(Particles {
         texture,
         down: sheet.side as f32 / sheet.height as f32,
+        profile: sheet.profile,
     })
 }
 
@@ -190,7 +193,7 @@ impl Flame {
         let particles = effects.sheet.as_ref().and_then(particles);
         let quads = particles
             .as_ref()
-            .map(|p| Quads::with_room(SheetCorner { down: p.down }, LIST_QUADS));
+            .map(|p| Quads::with_room(SheetCorner { down: p.down }, p.profile, LIST_QUADS));
         Some(Self {
             flare: picture(&effects.flare),
             ribbon: picture(&effects.ribbon),
