@@ -62,7 +62,8 @@ is answered.
 The same choice on the same disc gives the same files by name, and the same bytes for
 everything but the converted sound (`music/*.adp`, `voice/*.adp`). The browser decodes with
 FFmpeg's C paths compiled to WebAssembly and the command line with the machine's assembly,
-so a few decoded samples differ before the ADPCM encoding. On a Pulse selection all 49 sound
+so a few decoded samples differ. A command line forced onto the C paths matches the browser
+in 37 of 49 Pulse files; what differs in the other 12 is not established. On a Pulse selection all 49 sound
 files differ: 630,629 of 235,468,016 decoded samples (0.27 %), the largest by 4,187 of
 32,768, the mean over all samples of those files 0.13.
 
