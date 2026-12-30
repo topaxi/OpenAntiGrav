@@ -27,6 +27,18 @@ race's textures are copied into video memory by the processor. A mover would be 
 read from the code, not measured. On the 3DS `Gpu::loading` covers the whole load and citro3d is used
 from one thread, the loader's.
 
+The 3DS thus has two ways to the screen: the GPU one, which the loader holds for the whole load, and
+the CPU's framebuffer, which a second thread could write beside it.
+
+Also open on the still screen:
+
+- A 3DS folder with one circuit shows no screen on Next Race: the pick does not change, so no pictures
+  reload (`ports/n3ds/app/src/race.rs`). The desktop shows one. Read in the code, not seen.
+- On the PSP, painting the screen adds about 0.3 s before a Pulse race load and 0.5 s before a Pure one
+  (PPSSPP; the load itself takes as long as before). Where that time goes is not measured.
+- `cargo test -p n3ds-drive -p n3ds-packer` in one run does not compile the drive's `port_camera` test
+  (the two packages' features unify); `-p n3ds-drive` alone passes. Cause beyond that not read.
+
 ## Next Steps
 
 1. Move the wave walk into `oag-ui-screens`, without `wgpu`, with the constants injected through
