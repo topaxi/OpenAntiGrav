@@ -496,6 +496,7 @@ impl ValueSource {
         matches!(
             self,
             Self::MusicSources
+                | Self::FrontEndStyles
                 | Self::RaceVariant
                 | Self::EliminatorRules
                 | Self::TournamentRaces

@@ -1282,18 +1282,7 @@ impl Shell {
                 .collect(),
             zone_target_default: boot_shell.race_setup.zone_target_default.clone(),
             weapons: boot_shell.race_setup.weapon_choices(&boot_shell.strings),
-            // The disc's own names for its stylings, so the row offers what the
-            // source has rather than a list this build holds.
-            front_end_styles: boot_shell
-                .loading
-                .map(|loading| {
-                    loading
-                        .features
-                        .iter()
-                        .map(|style| menu::Choice::plain(style.name))
-                        .collect()
-                })
-                .unwrap_or_default(),
+            front_end_styles: crate::front_end_style::choices(boot_shell.loading),
             teams: boot_shell
                 .teams
                 .iter()

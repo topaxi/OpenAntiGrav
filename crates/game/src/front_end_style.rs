@@ -24,6 +24,17 @@ pub(crate) fn style_of(settings: &crate::settings::Settings) -> Option<&str> {
     (!name.is_empty()).then_some(name)
 }
 
+/// The styles a title's loading screen comes in, by the disc's own names: what the menu's
+/// `FRONT END STYLE` row steps through.
+#[must_use]
+pub(crate) fn choices(loading: Option<&oag_title::loading::Loading>) -> Vec<oag_ui::menu::Choice> {
+    loading
+        .into_iter()
+        .flat_map(|loading| loading.features)
+        .map(|style| oag_ui::menu::Choice::plain(style.name))
+        .collect()
+}
+
 /// What a saved style resolves to on one source.
 #[derive(Debug)]
 pub struct Resolved {

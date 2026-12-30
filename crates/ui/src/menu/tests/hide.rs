@@ -59,6 +59,21 @@ fn a_supply_of_nothing_or_one_hides_the_row_and_two_shows_it() {
 }
 
 #[test]
+fn a_disc_with_one_front_end_style_or_none_has_no_style_row() {
+    const STYLE: &str = "display.front_end_style";
+    let mut menu = Menu::new(built_in());
+    assert!(menu.open("hud"));
+
+    for offered in [vec![], vec![Choice::plain("only")]] {
+        menu.supply(ValueSource::FrontEndStyles, &offered);
+        assert_eq!(rows_of(&menu, STYLE), 0, "{} value(s)", offered.len());
+    }
+
+    menu.supply(ValueSource::FrontEndStyles, &two());
+    assert_eq!(rows_of(&menu, STYLE), 1);
+}
+
+#[test]
 fn a_row_returns_to_the_place_it_left() {
     let mut shown = Menu::new(built_in());
     shown.supply(ValueSource::MusicSources, &two());
