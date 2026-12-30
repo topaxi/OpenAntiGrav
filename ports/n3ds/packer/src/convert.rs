@@ -233,9 +233,8 @@ struct Planned<'a> {
 /// - the circuit and mode: the track, its files and the mode's tables;
 /// - the class: the handling and speed tables, the same for every circuit and team;
 /// - the team: its handling, textures and sounds;
-/// - the team with the hull it flies: the mode's own craft (Zone, Detonator) or the
-///   hull the circuit's kind gives every craft (Pure's Classic league),
-///   `load::looks::entry`.
+/// - the team with the hull it flies, [`oag_raceplay::hull_entry`]: the mode's own craft or
+///   the hull the circuit's kind gives every craft (Pure's Classic league).
 ///
 /// So every circuit of every mode is loaded once, every class once, and every team
 /// once for each kind of hull, on the first circuit that flies it. A load with
@@ -246,19 +245,21 @@ fn race_plan<'a>(
     lists: &'a Offer,
 ) -> Vec<Planned<'a>> {
     let documents = oag_raceplay::catalogue::documents(archives, &[title.plugin_definition]);
-    let tracks = oag_raceplay::catalogue::all_tracks_of_kinds(&documents, title.race.circuit_kinds);
+    let tracks = n3ds_drive::disc_offer::tracks(title, &documents);
     let mut covered = Vec::new();
     let mut plan = Vec::new();
     for &mode in &lists.modes {
         for circuit in lists.circuits.of(mode) {
-            let hull = (
-                mode == oag_race::Mode::Zone,
-                mode == oag_race::Mode::Detonator,
-                oag_raceplay::ship_select::livery_row::circuit_hull(title, &tracks, &circuit.entry),
-            );
-            let new_hull = !covered.contains(&hull);
+            let own =
+                oag_raceplay::ship_select::livery_row::circuit_hull(title, &tracks, &circuit.entry);
+            let hulls: Vec<String> = title
+                .teams
+                .iter()
+                .map(|team| oag_raceplay::hull_entry(title, mode, team.id, own))
+                .collect();
+            let new_hull = !covered.contains(&hulls);
             if new_hull {
-                covered.push(hull);
+                covered.push(hulls);
             }
             plan.push(Planned {
                 mode,
@@ -490,11 +491,13 @@ pub fn convert(
                 }
             })
             .sum::<usize>();
-    let zoned_count = if lists.modes.contains(&oag_race::Mode::Zone) {
-        lists.circuits.zone.len()
-    } else {
-        0
-    };
+    // Zone flies an environment of its own, which stands no gantry. A circuit that is its
+    // own Zone environment is packed as one.
+    let zoned = lists
+        .modes
+        .contains(&oag_race::Mode::Zone)
+        .then_some(&lists.circuits.zone);
+    let zoned_count = zoned.map_or(0, Vec::len);
     const LANGUAGES: usize = 5;
     let reads = loads + variants + title.teams.len() + 1;
     meter.expect(Stage::Read, reads + LANGUAGES);
@@ -831,12 +834,6 @@ pub fn convert(
     }
 
     let cards = title.adverts.filter(|adverts| adverts.gantry_card);
-    // Zone flies an environment of its own, which stands no gantry. A circuit that is its
-    // own Zone environment is packed as one.
-    let zoned = lists
-        .modes
-        .contains(&oag_race::Mode::Zone)
-        .then_some(&lists.circuits.zone);
     meter.expect(Stage::Circuits, lists.circuits.race.len() + zoned_count);
     for Item { id, entry, label } in &lists.circuits.race {
         meter.step(Stage::Circuits, label)?;
