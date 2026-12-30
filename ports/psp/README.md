@@ -200,6 +200,9 @@ card or Media Engine lock, which could still stall the music or the card, nor a 
 the decoder. The test words `filmhangload`, `filmhangdecode` and `filmslow` inject a load that
 never returns, a decode that never returns and 200 ms a picture.
 
+Each new song of a race brings up the desktop's song line (`oag_raceplay::now_playing`), with
+the names read off the disc with the soundtrack.
+
 ### `psp` in `std`'s own lists, from a clean toolchain
 
 Needs: `rustup toolchain install nightly-2026-10-08 -c rust-src`, `cargo-psp` as above, and
@@ -453,7 +456,7 @@ when a race finishes or is left, with a second copy `records.toml.new`; delete b
 write none. `testrecords` in `quick.txt` files an autopilot's race in `testrecords.toml`
 instead, for a test run; nothing in the menu sets it and `records.toml` is left alone.
 
-OPTIONS holds DISPLAY (REAR MARKERS, and on Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA,
+OPTIONS holds DISPLAY (REAR MARKERS, on Pulse DYNAMIC HUD, and on Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA,
 and on ADVANCED FIELD OF VIEW and BOOST FOV KICK), AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC
 ORDER), CONTROLS (SIDESHIFT, PILOT ASSIST, MENU
 BACK), PLAYER NAME, PLAYER TAG (asked on the first launch a
@@ -461,8 +464,8 @@ person drives, `docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES
 MASTER VOLUME row: the console has its own volume control, so the master stays at full. SELECT in
 a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
-ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
-there); this draws it flat, and its painter keeps the draws that did not change.
+ends. DYNAMIC HUD bends the race display as the desktop's row does (`oag_hud::concave`): the
+painter keeps the flat draws that did not change and warps the vertices as it copies them.
 
 The pause screen's GAME OPTIONS opens the OPTIONS rows above, less LANGUAGE (a new language loads
 the menu again beside the race; the row can return when that load is small and fast) and POWER MODE

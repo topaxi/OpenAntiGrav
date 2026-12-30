@@ -48,6 +48,7 @@ fn the_psp_would_show_these_rows() {
             "extras: BACK",
             "display: CAMERA",
             "display: BACK",
+            "hud: DYNAMIC HUD",
             "hud: REAR MARKERS",
             "hud: BACK",
             "audio: MUSIC VOLUME",

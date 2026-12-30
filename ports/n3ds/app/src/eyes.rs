@@ -61,6 +61,12 @@ pub fn eye_shift(side: f32, strength: f32, fov_y: f32) -> (f32, f32) {
     (b, -a / (t * ASPECT))
 }
 
+/// The view depth at which both eyes see a point where the mono camera does.
+pub fn screen_depth(fov_y: f32) -> f32 {
+    let (per_w, plain) = eye_shift(1.0, 1.0, fov_y);
+    -plain / per_w
+}
+
 /// Whether a sphere may show in either eye of `view`.
 pub fn sees(view: &Mat4, centre: [f32; 3], radius: f32) -> bool {
     sees_at(view, centre, radius, FOV_Y)

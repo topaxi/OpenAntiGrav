@@ -35,10 +35,13 @@ pub mod records;
 pub mod replay;
 pub mod report;
 pub mod results;
+pub mod reticle;
 pub mod saving;
 pub mod screens;
 pub mod shell;
 pub mod sight;
+#[cfg(feature = "sound")]
+mod song_line;
 #[cfg(feature = "sound")]
 pub mod sound;
 #[cfg(feature = "sound")]

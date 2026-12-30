@@ -295,6 +295,13 @@ pub struct Field {
     flash: oag_hud::shield_flash::ShieldFlash,
     /// The HUD's incoming-weapon warnings, fed by the race's raises.
     warnings: oag_hud::incoming::Warnings,
+    /// The lock brackets.
+    reticle: crate::reticle::Reticle,
+    /// The song-name marquee, where the title authors one and its layout loaded.
+    #[cfg(feature = "sound")]
+    pub(crate) song: crate::song_line::SongLine,
+    /// The DYNAMIC HUD row ([`Self::follow_display`]).
+    dynamic_hud: oag_display::display::DynamicHud,
     /// Set where something takes the race's cues after each tick (`sound.rs`); they are
     /// dropped here otherwise.
     pub heard: bool,
@@ -439,11 +446,18 @@ impl Field {
             disc.title,
             &mut report,
         ));
+        #[cfg(feature = "sound")]
+        let song =
+            crate::song_line::SongLine::load(&mut disc.archives, disc.title, &hud, &mut report);
         if let Some(record) = &mut record {
             record.total_counts_up = hud.art.total_counts_up;
         }
         Ok(Self {
             title: disc.title,
+            reticle: crate::reticle::Reticle::new(&hud),
+            dynamic_hud: Default::default(),
+            #[cfg(feature = "sound")]
+            song,
             circuit_hull,
             panel,
             record,
@@ -497,6 +511,7 @@ impl Field {
         if self.looking_back {
             readout.rear_markers = self.rear_markers();
         }
+        readout.sight = Some(*self.reticle.sight());
         readout
     }
 
@@ -521,14 +536,28 @@ impl Field {
     /// Takes the DISPLAY rows that apply to this race while it runs.
     pub fn follow_display(&mut self, display: &oag_raceplay::front::options::Display) {
         self.race.set_rear_markers(display.rear_markers);
+        self.dynamic_hud = display.dynamic_hud;
+        #[cfg(feature = "sound")]
+        self.song.follow(display.dynamic_hud);
     }
 
     /// What the HUD draws this tick, or `None` where the disc authored none that loaded.
     #[must_use]
     pub fn hud_frame(&self) -> Option<oag_hud::Frame> {
+        let (mut frame, sight) = self.hud_frame_and_sight()?;
+        frame.sprites.extend(sight);
+        Some(frame)
+    }
+
+    /// [`Self::hud_frame`] with the lock brackets' sprites apart, for a picture of two eyes
+    /// that stands them at the marked craft's depth ([`Self::sight_depth`]).
+    #[must_use]
+    pub fn hud_frame_and_sight(&self) -> Option<(oag_hud::Frame, Vec<oag_ui::frontend::Draw>)> {
         if !self.race.hud_shown() {
             return None;
         }
+        let cockpit = self.race.camera_view() == oag_display::display::CameraView::Internal;
+        let (shown, bent) = oag_hud::concave::dynamic_hud(self.hud.art, self.dynamic_hud, cockpit);
         // Bare: the look back of a title that hides its HUD, which keeps the markers alone.
         let bare = self.race.hud_bare();
         let hud = &self.hud;
@@ -548,15 +577,35 @@ impl Field {
             tag_label: hud.tag_label.as_ref(),
         };
         // HUD STYLE OFF keeps the start word, which the desktop draws with its countdown.
-        let mut frame = if hud.hidden {
+        let mut sight = Vec::new();
+        let mut frame = if hud.hidden || !shown {
             oag_hud::Frame::default()
         } else {
-            oag_hud::draw_list(&cx, &self.readout())
+            let readout = self.readout();
+            if let Some(reticle) = readout.sight.as_ref().filter(|_| !bare) {
+                sight = oag_hud::sight_draws(&cx, reticle);
+            }
+            oag_hud::draw_list_without_sight(&cx, &readout)
         };
         if !bare {
             self.append_start_word(&mut frame, &cx);
         }
-        Some(frame)
+        // The warp is the HUD's own: the look back's markers sit on craft and stay flat.
+        if bent && !bare && !hud.hidden {
+            let bend = oag_hud::concave::Bend::of(hud.art, hud.space.size);
+            oag_hud::concave::bend_frame(&mut frame, bend);
+        }
+        #[cfg(feature = "sound")]
+        if shown && !bare && !hud.hidden {
+            crate::song_line::append(&mut frame, &self.song, layout.default_border(), &hud.sheet);
+        }
+        Some((frame, sight))
+    }
+
+    /// The view depth of the craft the lock brackets stand on.
+    #[must_use]
+    pub fn sight_depth(&self) -> Option<f32> {
+        self.reticle.depth()
     }
 
     /// Puts the running race on the OPTIONS rows as the pause page leaves them
@@ -884,6 +933,9 @@ impl Field {
             }
         }
         self.race.tick(&inputs);
+        self.reticle.follow(&self.race, self.fov);
+        #[cfg(feature = "sound")]
+        self.song.advance();
         self.score_leg();
         let ship = &self.race.core.sim.world.ships[slot];
         let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);

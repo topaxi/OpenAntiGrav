@@ -2,19 +2,18 @@
 //! animation stepped once per tick.
 //!
 //! The picture is `oag_hud::now_playing`; this half holds the [`View`] a race load builds and
-//! the two `Race` methods that drive it - [`Race::note_song`] when the music starts a song and
-//! the step inside the tick. Display state, out of the hash, like the HUD's other bars.
+//! the methods that drive it - [`View::note`] when the music starts a song and [`View::advance`]
+//! once a tick, which the desktop reaches through [`Race`] and a console port holds itself.
+//! Display state, out of the hash, like the HUD's other bars.
 //!
 //! A title whose [`oag_title::Music::now_playing`] is `None` gets no [`View`], and a layout or
 //! font that will not read leaves it out with a line in the load report. Nothing stands in. See
 //! `docs/formats/now-playing.md`.
 
 #[cfg(feature = "view")]
-use crate::RaceView;
+use crate::{Race, RaceView};
 use oag_hud::now_playing::{Display, geometry};
 use oag_title::now_playing::Show;
-
-use crate::Race;
 
 /// The display, its font (to measure how far the text has to scroll) and the last song seen.
 #[derive(Debug, Clone)]
@@ -22,7 +21,7 @@ pub struct View {
     display: Display,
     font: oag_ui::font::Atlas,
     separator: &'static str,
-    /// The language's strings, for a title whose nodes name a key ([`oag_title::now_playing::NowPlaying::title_key`]).
+    /// The strings the display reads ([`kept_strings`]).
     strings: oag_ui::language::StringTable,
     title_key: Option<&'static str>,
     /// The title being played: the only author whose names the string table can hold a key for.
@@ -98,7 +97,7 @@ impl View {
             display: Display::new(geometry, &authored),
             font: hud.small_font.clone(),
             separator: authored.separator,
-            strings: hud.strings.clone(),
+            strings: kept_strings(&hud.strings, authored.title_key),
             title_key: authored.title_key,
             played: title.name,
             lines,
@@ -112,6 +111,7 @@ impl View {
 
     /// Holds the display on a capture's song, `song.ticks` updates into its animation, and freezes
     /// it there ([`crate::CaptureSong`]).
+    #[cfg(feature = "view")]
     pub fn pin(&mut self, song: &crate::CaptureSong) {
         self.serial = 1;
         self.show(&oag_sound::NowPlaying {
@@ -167,6 +167,25 @@ impl View {
     }
 }
 
+/// The strings the display reads. A title with no key to look a song up by reads the numbered
+/// track's words alone, and a whole language table is too much memory to hold for that.
+fn kept_strings(
+    all: &oag_ui::language::StringTable,
+    title_key: Option<&str>,
+) -> oag_ui::language::StringTable {
+    if title_key.is_some() {
+        return all.clone();
+    }
+    let mut kept = oag_ui::language::StringTable::default();
+    if let Some(text) = all.get(TRACK_WORDS) {
+        kept.merge([(TRACK_WORDS.to_string(), text.to_string())].into());
+    }
+    kept
+}
+
+/// The id of the words for a track nothing names.
+const TRACK_WORDS: &str = "OAG_HUD_TRACK_N";
+
 /// The marquee's text for `song`.
 ///
 /// A disc track nothing names reads through the string table (`OAG_HUD_TRACK_N`). The title's
@@ -199,7 +218,7 @@ fn song_title(
 ) -> String {
     let own = song.author == Some(played);
     match (song.track, title_key) {
-        (Some(number), _) => strings.get("OAG_HUD_TRACK_N").map_or_else(
+        (Some(number), _) => strings.get(TRACK_WORDS).map_or_else(
             || name.title.clone(),
             |text| text.replace("{}", &number.to_string()),
         ),
@@ -211,7 +230,7 @@ fn song_title(
     }
 }
 
-impl Race {
+impl View {
     /// The race music started a song (or has not yet): shows its name the way the title does,
     /// once per song, on the tick it is told. `None` for a song the disc does not name, which
     /// shows nothing.
@@ -219,35 +238,77 @@ impl Race {
     /// The display follows the sound and does not wait for the light itself: a title whose
     /// original starts the song at the release (`oag_title::Music::race_song_start`) holds the
     /// song until then in `oag_sound::Audio`, which reports nothing while it is held.
-    pub fn note_song(&mut self, song: Option<&oag_sound::NowPlaying>) {
-        let Some(view) = self.view.now_playing.as_mut() else {
+    pub fn note(&mut self, song: Option<&oag_sound::NowPlaying>) {
+        let Some(song) = song.filter(|song| song.serial != self.serial && !self.pinned) else {
             return;
         };
-        let Some(song) = song.filter(|song| song.serial != view.serial && !view.pinned) else {
-            return;
-        };
-        view.serial = song.serial;
+        self.serial = song.serial;
         // `ShowNowPlaying` shows nothing while the HUD is off, and the song it skipped is not
         // shown later: the next one is.
-        if !view.hud_shown {
-            return;
+        if self.hud_shown {
+            self.show(song);
         }
-        view.show(song);
     }
 
-    /// Shows the song the music is on again, on the player's request. Unlike [`Self::note_song`]
+    /// Shows the song the music is on again, on the player's request. Unlike [`Self::note`]
     /// it shows a song already shown; it still shows nothing while the HUD is off, for a song
-    /// the disc does not name, or when the title has no display.
+    /// the disc does not name.
+    pub fn show_again(&mut self, song: Option<&oag_sound::NowPlaying>) {
+        let Some(song) = song.filter(|_| !self.pinned) else {
+            return;
+        };
+        self.serial = song.serial;
+        if self.hud_shown {
+            self.show(song);
+        }
+    }
+
+    /// The player's `Dynamic HUD` choice, on a title whose options have one (anything else is
+    /// ignored). `off` takes a marquee that is up down and keeps the next songs from showing one;
+    /// switching back on shows nothing until a song starts. Display state, so a frame loop
+    /// may set it every frame.
+    pub fn set_dynamic_hud(&mut self, choice: oag_display::display::DynamicHud) {
+        self.hud_shown = !self.gated || choice.shows_hud();
+        if !self.hud_shown && !self.pinned {
+            self.display.hide();
+        }
+    }
+
+    /// One tick of the marquee.
+    pub fn advance(&mut self) {
+        if !self.pinned {
+            self.display.step();
+        }
+    }
+
+    /// The marquee as this tick draws it, in the HUD's grid.
+    #[must_use]
+    pub fn marquee(&self) -> Option<oag_hud::now_playing::Marquee> {
+        let marquee = self.display.marquee()?;
+        if self.grid_scale == 1.0 {
+            return Some(marquee);
+        }
+        Some(marquee.placed(&oag_hud::Placement {
+            scale: self.grid_scale,
+            offset: [0.0, 0.0],
+            clip: [-1.0e9, -1.0e9, 2.0e9, 2.0e9],
+        }))
+    }
+}
+
+#[cfg(feature = "view")]
+impl Race {
+    /// [`View::note`] on the race's marquee.
+    pub fn note_song(&mut self, song: Option<&oag_sound::NowPlaying>) {
+        if let Some(view) = self.view.now_playing.as_mut() {
+            view.note(song);
+        }
+    }
+
+    /// [`View::show_again`] on the race's marquee.
     pub fn show_song_again(&mut self, song: Option<&oag_sound::NowPlaying>) {
-        let Some(view) = self.view.now_playing.as_mut() else {
-            return;
-        };
-        let Some(song) = song.filter(|_| !view.pinned) else {
-            return;
-        };
-        view.serial = song.serial;
-        if view.hud_shown {
-            view.show(song);
+        if let Some(view) = self.view.now_playing.as_mut() {
+            view.show_again(song);
         }
     }
 
@@ -266,17 +327,10 @@ impl Race {
         }
     }
 
-    /// The player's `Dynamic HUD` choice, on a title whose options have one (anything else is
-    /// ignored). `off` takes a marquee that is up down and keeps the next songs from showing one;
-    /// switching back on shows nothing until a song starts. Display state, so the frame loop
-    /// may set it every frame.
+    /// [`View::set_dynamic_hud`] on the race's marquee.
     pub fn set_dynamic_hud(&mut self, choice: oag_display::display::DynamicHud) {
-        let Some(view) = self.view.now_playing.as_mut() else {
-            return;
-        };
-        view.hud_shown = !view.gated || choice.shows_hud();
-        if !view.hud_shown && !view.pinned {
-            view.display.hide();
+        if let Some(view) = self.view.now_playing.as_mut() {
+            view.set_dynamic_hud(choice);
         }
     }
 
@@ -291,16 +345,7 @@ impl Race {
         if self.view.viewport_count() > 1 {
             return None;
         }
-        let view = self.view.now_playing.as_ref()?;
-        let marquee = view.display.marquee()?;
-        if view.grid_scale == 1.0 {
-            return Some(marquee);
-        }
-        Some(marquee.placed(&oag_hud::Placement {
-            scale: view.grid_scale,
-            offset: [0.0, 0.0],
-            clip: [-1.0e9, -1.0e9, 2.0e9, 2.0e9],
-        }))
+        self.view.now_playing.as_ref()?.marquee()
     }
 }
 
@@ -308,8 +353,8 @@ impl Race {
 impl RaceView {
     /// One tick of the marquee.
     pub(super) fn advance_now_playing(&mut self) {
-        if let Some(view) = self.now_playing.as_mut().filter(|view| !view.pinned) {
-            view.display.step();
+        if let Some(view) = self.now_playing.as_mut() {
+            view.advance();
         }
     }
 }
@@ -318,7 +363,7 @@ impl RaceView {
 mod tests {
     use oag_ui::language::StringTable;
 
-    use super::song_text;
+    use super::{TRACK_WORDS, kept_strings, song_text};
 
     fn song(
         title: &str,
@@ -407,5 +452,13 @@ Keyed Title"></Entry>
             song_text(&german, None, "Wipeout Pulse", " - ", &named).as_deref(),
             Some("Artist - Titel 3")
         );
+    }
+
+    #[test]
+    fn a_title_without_a_song_key_keeps_only_the_numbered_tracks_words() {
+        let kept = kept_strings(&table(), None);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept.get(TRACK_WORDS), Some("Track {}"));
+        assert_eq!(kept_strings(&table(), Some("MUS_{}")), table());
     }
 }

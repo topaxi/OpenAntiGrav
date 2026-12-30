@@ -298,8 +298,7 @@ impl World {
         let circuit = (0..self.circuit.draws.len())
             .filter(|&i| {
                 let draw = &self.circuit.draws[i];
-                draw.sections & in_sight != 0
-                    && eyes::sees_at(&view, draw.centre, draw.radius, fov)
+                draw.sections & in_sight != 0 && eyes::sees_at(&view, draw.centre, draw.radius, fov)
             })
             .collect();
         let craft = (0..usize::from(world.ship_count))
@@ -518,6 +517,10 @@ impl World {
                 screen.unlit();
                 screen.matrix(rows(view));
                 self.flame.draw(screen, rows(view));
+                // Before anything sets the eye's shift anew.
+                let marked = session.field.sight_depth();
+                self.hud
+                    .draw_sight(screen, marked.unwrap_or_else(|| eyes::screen_depth(fov)));
                 self.hit_static.draw(screen);
                 let mut count = self.countdown.as_mut().filter(|_| counting);
                 if let Some(countdown) = count.take_if(|countdown| countdown.under_hud()) {

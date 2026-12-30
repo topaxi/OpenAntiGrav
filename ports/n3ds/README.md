@@ -68,16 +68,15 @@ target/release/convert <pure-psp image> <folder> "Vineta K,Modesto Heights" Feis
 ```
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
-on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds DISPLAY (REAR MARKERS, and on
-Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA, and on ADVANCED FIELD OF VIEW and BOOST
+on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds DISPLAY (REAR MARKERS, on Pulse DYNAMIC
+HUD, and on Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA, and on ADVANCED FIELD OF VIEW and BOOST
 FOV KICK),
 AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, on a New
 3DS TRIGGERS, PILOT ASSIST, MENU BACK), PLAYER NAME, PLAYER TAG (asked on the first launch a person drives,
 `docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES. There is no MASTER VOLUME row: the console has its own volume control, so the master
 stays at full. SELECT in a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
-ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
-there); this draws it flat.
+ends. DYNAMIC HUD bends the race display as the desktop's row does (`oag_hud::concave`).
 
 The menus name the 3DS's own buttons (`n3ds_drive::buttons`): A confirms; B leaves on Pulse and X on
 Pure, as the PSP's circle and triangle do (`docs/ui/back-and-help.md`). MENU BACK reads B and X, where
@@ -203,6 +202,10 @@ its place for the next race, and goes on to the next song at the end of one, in 
 MUSIC ORDER row picks (`oag_sound::playlist`; a change is heard from the next song). A song that cannot
 be read is tried for five seconds and then left until another is wanted. A folder without
 `music/` races without it and says so. The music's figures follow the `sound:` line of the log.
+
+Each new song of a race brings up the desktop's song line (`oag_raceplay::now_playing`), with the
+artist and title the converter writes to `music/names.txt` from the disc. A folder converted
+without that file shows no line and says so once; convert the disc again for it.
 
 Measured on a New 3DS, 2026-12-26 (one craft, 2D, 16_Track): 0 frames starved, 0 read errors,
 0 underruns over 2,185 buffers; the mixer 709 us a tick with the music, the worst buffer 1,654 us

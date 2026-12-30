@@ -54,7 +54,7 @@ impl Default for Sighting {
 
 impl Sighting {
     /// A title's reticle, off its loaded HUD.
-    #[cfg(feature = "view")]
+    #[cfg(feature = "hud")]
     #[must_use]
     pub fn of(hud: &oag_hud::Assets) -> Self {
         let view = hud.sight_screen();

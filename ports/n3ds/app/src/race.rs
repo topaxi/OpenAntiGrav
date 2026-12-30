@@ -1709,6 +1709,9 @@ fn run(
             menu.is_some(),
             race.as_ref().map(|race| &race.session),
         );
+        if let Some(race) = race.as_mut() {
+            audio.name_song(&mut race.session);
+        }
         let steps = flow.take_log();
         for step in &steps {
             link.line(&format!("flow {step:?}"));

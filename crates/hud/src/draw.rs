@@ -781,6 +781,9 @@ pub struct Frame {
     /// The rectangles, in the HUD's grid, of the sprites the `Dynamic HUD` warp cuts into
     /// columns ([`super::concave::COLUMNED`]): what a bent HUD draws as a strip.
     pub columns: Vec<[f32; 4]>,
+    /// The warp a renderer that moves its own vertices applies to every draw it
+    /// [`crate::concave::bends`], set by [`crate::concave::bend_frame`].
+    pub bend: Option<crate::concave::Bend>,
 }
 
 /// One view's share of a [`Frame`]: its draws run from these indices of the five

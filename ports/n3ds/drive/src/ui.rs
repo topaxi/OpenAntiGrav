@@ -38,6 +38,18 @@ impl Screen {
 
     /// Adds `list`, its text set in `atlas` (the face numbered `number`) by `style`'s rules.
     pub fn list(&mut self, list: &[Draw], atlas: &Atlas, number: usize, style: HudStretch) {
+        self.list_within(list, atlas, number, style, None);
+    }
+
+    /// [`Self::list`] with the text cut to `bounds` (left and right, in grid units).
+    pub fn list_within(
+        &mut self,
+        list: &[Draw],
+        atlas: &Atlas,
+        number: usize,
+        style: HudStretch,
+        bounds: Option<(f32, f32)>,
+    ) {
         let faces = Faces {
             atlas,
             face_atlas: None,
@@ -47,7 +59,7 @@ impl Screen {
             substitution: &Substitution::none(),
             hud: style,
         };
-        self.set(list, &faces, number);
+        self.set_within(list, &faces, number, bounds);
     }
 
     /// Adds `list`, set in `faces` by their rules; a run in [`Texture::Face`] or
@@ -56,9 +68,19 @@ impl Screen {
     /// [`Texture::Face`]: oag_ui::quads::triangles::Texture::Face
     /// [`Texture::Buttons`]: oag_ui::quads::triangles::Texture::Buttons
     pub fn set(&mut self, list: &[Draw], faces: &Faces<'_>, number: usize) {
+        self.set_within(list, faces, number, None);
+    }
+
+    fn set_within(
+        &mut self,
+        list: &[Draw],
+        faces: &Faces<'_>,
+        number: usize,
+        bounds: Option<(f32, f32)>,
+    ) {
         self.quads.clear();
         for draw in list {
-            faces.push(&mut self.quads, draw, None);
+            faces.push(&mut self.quads, draw, bounds);
         }
         self.scratch.clear();
         self.scratch.expand(&self.quads);

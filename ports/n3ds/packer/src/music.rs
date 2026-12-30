@@ -34,6 +34,14 @@ pub fn pack(out: &Path, image: &str, songs: Option<usize>) -> Result<Vec<String>
             .with_context(|| format!("song {}", index + 1))?;
         lines.push(write(out, &music::track(index), &sound, "song")?);
     }
+    let names = oag_music::song_names::names(disc.title, &mut disc.archives, &listing[..wanted])?;
+    let named = names.iter().flatten().count();
+    std::fs::write(out.join(music::NAMES), music::names_text(&names))
+        .context("writing the song names")?;
+    lines.push(format!(
+        "  {}: {named} of {wanted} songs named",
+        music::NAMES
+    ));
     lines.extend(voices(&mut disc, out, &cache)?);
     let _ = std::fs::remove_dir_all(cache);
     Ok(lines)
