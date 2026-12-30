@@ -105,6 +105,34 @@ impl RaceSim {
         &self.locks[slot]
     }
 
+    /// One tick of the reticle a person sees for `slot`, over whatever camera `project` is:
+    /// the desktop's and both console ports'. It takes the weapon's set, puts the brackets on
+    /// the craft the lock would take and follows this simulation's lock. The second half of
+    /// the answer is that craft and where `project` put it.
+    ///
+    /// Display only. `project` answers where a craft is on the reticle's own grid
+    /// ([`sight::Sight::screen`]), or `None` behind the camera or out of range.
+    pub fn follow_sight(
+        &self,
+        slot: usize,
+        sight: &mut sight::Sight,
+        project: impl FnOnce(Vec3, [f32; 2]) -> Option<sight::Projected>,
+    ) -> (Option<(u8, sight::Projected)>, sight::State) {
+        if let Some(held) = self.sight_held(slot) {
+            sight.set_held(held);
+        }
+        let target = self.sight_target(slot);
+        let screen = sight.screen();
+        let projected = target.and_then(|target| {
+            project(
+                self.world.ships[target as usize].physics.body.position,
+                screen,
+            )
+        });
+        let state = sight.follow(self.dt, projected, self.locks[slot].locked());
+        (target.zip(projected), state)
+    }
+
     /// The craft `slot`'s lock is over, or `None`: what [`Self::lock_of`] is seeking or has
     /// locked, for a caller that draws its own reticle over that craft. `None` while `slot`
     /// holds nothing that locks or no craft is in the window.
