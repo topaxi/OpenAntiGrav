@@ -21,8 +21,8 @@ const STEPS = {
 
 // What the whole game takes on the card: the command line converter's folders, rounded up.
 const GAMES = {
-  pulse: { game: "Wipeout Pulse", bytes: 560e6 },
-  pure: { game: "Wipeout Pure", bytes: 320e6 },
+  pulse: { game: "Wipeout Pulse", bytes: 580e6 },
+  pure: { game: "Wipeout Pure", bytes: 330e6 },
 };
 const WRONG_IMAGE = "This file is not a disc image the converter knows. Pick your own Wipeout Pulse or Wipeout Pure PSP disc image (.iso or .chd).";
 

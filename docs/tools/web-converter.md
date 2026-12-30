@@ -82,7 +82,7 @@ run stopped on the Zone and Medievil hulls of a Classic circuit.
 Loading every mode by circuit by team by class was 4,352 loads on a Pulse disc, of which 45
 read anything no earlier load had (22 of 3,200 on Pure). The rule takes 195 loads on Pulse and
 147 on Pure, and gives the same files, byte for byte, as the full product did on Pulse EU and
-USA and both Pure pressings (command line, 2026-12-30).
+USA, both Pure pressings and Pure USA 1.04 (command line, 2026-12-30).
 
 ## Time and memory
 
@@ -94,9 +94,9 @@ Measured on the workstation, headless Chromium, one circuit, one team and one cl
 | Command line | 68 s | 196 MB |
 | Browser, idle machine, folder or ZIP | 61 s | 852 MiB folder, 1,032 MiB ZIP |
 
-A whole Pulse disc is 551 MB in 1,075 files. The command line takes 3 min 32 s (43 min 34 s
+A whole Pulse disc is 575 MB in 1,075 files. The command line takes 3 min 32 s (43 min 34 s
 with the full product of loads, on a busier machine) with a 268 MB peak; a whole Pure disc,
-315 MB, 1 min 57 s (10 min 50 s). Neither has been run in a browser.
+329 MB, 1 min 57 s (10 min 50 s). Neither has been run in a browser.
 
 The worker never returns to the browser while it converts, so file slices are not released
 until it ends. It reads the disc in 1 MiB pieces and keeps the last 192 of them; without
