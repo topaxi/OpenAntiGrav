@@ -363,8 +363,9 @@ The hull's extra pass is drawn as the desktop's: its environment map under the f
 (`oag_mesh::mesh::shine_pass`), in the race's colour, added. `convert` packs the draws into the
 race hull and painted skins where the title wears them (`packer --shine`) and leaves out draws the
 texture's alpha weighs, which is every one of Pure's. A folder converted earlier draws none and
-logs one line. On 16_Track's grid the pass adds more light here than on the desktop (hull box
-+12.6 grey against +6.9, lit hull within 10 grey of the desktop's).
+logs one line. On 16_Track's grid (tick 229, box 52x48 at 174,135 of 400x240 in both pictures,
+Azahar) the lit hull reads 119.4 grey against the desktop's 126.5; the pass adds +10.8 here and
++6.9 on the desktop, a difference not explained.
 
 ## Craft lights
 

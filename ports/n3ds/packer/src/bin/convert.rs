@@ -696,10 +696,7 @@ fn main() -> Result<()> {
                 .chain(variants.map(|hull| (hull, false)));
             // A craft's own hull is packed with its extra pass where the title draws one; its
             // wreck never wears it.
-            let raced: &[&str] = match title.looks.hull_shine.applies(kept.layout.platform) {
-                true => &["--hull", "--shine"],
-                false => &["--hull"],
-            };
+            let raced = hull_args(title, kept.layout.platform);
             for (hull, painted) in flown {
                 let worn = SlotWorn {
                     hull: hull.map(String::from),
@@ -881,6 +878,14 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+/// The packer's arguments for a craft's race hull.
+fn hull_args(title: &oag_title::Title, platform: oag_title::Platform) -> &'static [&'static str] {
+    match title.looks.hull_shine.applies(platform) {
+        true => &["--hull", "--shine"],
+        false => &["--hull"],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Circuits, Item, circuits_of};
@@ -897,6 +902,12 @@ mod tests {
 
     fn ids(items: &[Item]) -> Vec<&str> {
         items.iter().map(|item| item.id.as_str()).collect()
+    }
+
+    #[test]
+    fn a_pulse_race_hull_is_packed_with_its_extra_pass() {
+        let args = super::hull_args(oag_pulse::TITLE, oag_title::Platform::Psp);
+        assert_eq!(args, ["--hull", "--shine"]);
     }
 
     #[test]
