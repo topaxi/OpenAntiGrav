@@ -4,13 +4,14 @@
 # First on the console: the Homebrew Launcher, then Y.
 #
 # Usage:
-#   scripts/deploy-to-n3ds.sh [ADDRESS] [--skip-build] [--3dsx FILE] [--test-words] [--dry-run]
+#   scripts/deploy-to-n3ds.sh [ADDRESS] [--skip-build] [--3dsx FILE] [--test-words] [--no-data] [--dry-run]
 #
 #   ADDRESS       The console's address. Without one (and without $OAG_N3DS_HOST) 3dslink looks
 #                 for the console by broadcast.
 #   --skip-build  Send what ports/n3ds/build.sh built last.
 #   --3dsx FILE   Send this file; build nothing.
 #   --test-words  Build with the feature `test-words` (ports/n3ds/README.md).
+#   --no-data     Build without game data: the game reads the memory card's own folder.
 #   --dry-run     Say what would happen; build and send nothing.
 #
 # DEVKITPRO is the devkitPro folder; default data/tools/devkitpro, then /opt/devkitpro. The game
@@ -26,6 +27,7 @@ address="${OAG_N3DS_HOST:-}"
 file=""
 build=1
 dry=0
+data=1
 features=()
 while (($#)); do
     case "$1" in
@@ -38,6 +40,7 @@ while (($#)); do
             shift
             ;;
         --test-words) features=(--features test-words) ;;
+        --no-data) data=0 ;;
         --dry-run) dry=1 ;;
         -*) die "unknown option $1" ;;
         *) address="$1" ;;
@@ -52,7 +55,8 @@ fi
 export DEVKITPRO
 link="$DEVKITPRO/tools/bin/3dslink"
 [[ -x $link ]] || die "no 3dslink in $DEVKITPRO: set DEVKITPRO to a devkitPro folder"
-if [[ -z ${ROMFS:-} && -d $root/data/n3ds ]]; then ROMFS="$root/data/n3ds"; fi
+((data)) || unset ROMFS
+if ((data)) && [[ -z ${ROMFS:-} && -d $root/data/n3ds ]]; then ROMFS="$root/data/n3ds"; fi
 [[ -n ${ROMFS:-} ]] && { ROMFS="$(realpath "$ROMFS")"; export ROMFS; }
 target="${CARGO_TARGET_DIR:-$root/ports/n3ds/target}"
 [[ -n $file ]] || file="$target/armv6k-nintendo-3ds/release/race.3dsx"
