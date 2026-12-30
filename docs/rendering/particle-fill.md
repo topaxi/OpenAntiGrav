@@ -525,6 +525,27 @@ no miss, 25 of 26 (`Zone_3` did not load at the time of the count);
 [particle_sheet_ground_truth.rs](../../crates/raceplay/tests/particle_sheet_ground_truth.rs) holds
 the default and one 2048-era circuit.
 
+### A console's sheet has the glow of a particle without a sprite
+
+2026-12-30. The PSP and the 3DS have no fragment program, so `psys.wesl`'s procedural profile has
+to reach them as pixels. Until then a quad with no sprite went out with its coordinates 0 to 1, and
+the whole 512x512 sheet was stretched over it: Pure's Quake was a wall of rings, lightning and
+debris. `psys::profile` holds the profile as a function, `Library::place_profile` puts a 31x31
+sprite of it on the sheet after every sprite of the disc's, and `Quad::lay` lays it: one quad for a
+round glow, three for a bar whose ends are shorter than half of it. A quad that needs it where it
+was not placed is left out.
+
+- The function is held against the shader on a device (`oag-fx-render`, `profile_sprite.rs`), the
+  laid pieces against the function (`oag-fx`, `psys/profile/tests.rs`).
+- **Which particles**: ten emitters of eight of Pure's weapon and wreck effects, `WO_QUAKE`'s and
+  `WO_QUAKE_VR`'s two each among them; none of Pulse's, whose streaks keep their sprites, and none
+  in a race without weapons. No sprite is placed where nothing needs it.
+- **Room**: free space inside the 460 rows both titles use, so the GPU's 512 rows do not grow
+  (`a_consoles_sheet_has_the_glow_of_its_bare_particles`, `crates/raceplay/tests/fx/main.rs`).
+- The original draws the Quake's bars with their own sprites
+  ([particle-bars.md](../ghidra/functions/psp-pure-usa/particle-bars.md)); this is the desktop's
+  look, not that.
+
 ### Against the capture
 
 `--force-rocket-hit TICK:SLOT` puts a craft on a Rocket in flight, as `--force-missile-hit`

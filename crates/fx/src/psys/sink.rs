@@ -43,7 +43,7 @@ pub enum Kept {
 
 impl Kept {
     /// The corner of each of a quad's six vertices.
-    const fn corners(self) -> [usize; 6] {
+    pub(super) const fn corners(self) -> [usize; 6] {
         match self {
             Self::Both => [0, 1, 2, 1, 3, 2],
             Self::First => [0, 1, 2, 0, 0, 0],
@@ -115,13 +115,20 @@ impl Quad {
 
     /// Appends its triangles for a renderer with no fragment program, `vertex` making one of a
     /// position and a final texture coordinate, and says how many quads they are: a class-7 bar
-    /// is cut into the three its folded `v` is linear on, any other quad stays one.
+    /// is cut into the three its folded `v` is linear on, one that samples no sprite into the
+    /// pieces of the profile's sprite at `profile`, any other quad stays one. A quad that needs
+    /// the profile where there is none is not laid: its coordinates are of no cell, and would
+    /// show the whole sheet.
     pub fn lay<V: Copy>(
         &self,
         kept: Kept,
+        profile: Option<[f32; 4]>,
         out: &mut Vec<V>,
         vertex: impl Fn(Vec3, [f32; 2]) -> V,
     ) -> u8 {
+        if self.is_bare() {
+            return profile.map_or(0, |cell| self.lay_profile(cell, kept, out, vertex));
+        }
         let order = kept.corners();
         if self.normal[0] != CAPPED {
             let corner = |i: usize| vertex(self.at[i], self.uv[i]);
