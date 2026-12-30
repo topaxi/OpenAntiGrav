@@ -9,9 +9,8 @@
 
 use oag_ui::language::StringTable;
 
+use oag_ui_screens::loading::pictures;
 use oag_ui_screens::loading::tip_card;
-
-use super::pictures;
 
 /// Everything the screen needs off the disc.
 ///

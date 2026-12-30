@@ -870,7 +870,6 @@ mod bars;
 mod feature;
 pub mod icon;
 mod layout;
-mod pictures;
 mod stereo;
 pub mod track;
 mod wording;

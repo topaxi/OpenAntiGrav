@@ -108,7 +108,7 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `read` and `entry`: part of `loading::Assets::load`, which the `loading-assets` and
     # `shell-reload` jobs run. The boot's preparation, a still's capture and the launcher's pick
     # run the whole of `load` in place; the last is listed in `frame-thread-reads.md`.
-    "crates/game/src/loading/pictures.rs": ("read", "entry"),
+    "crates/ui-screens/src/loading/pictures.rs": ("read", "entry"),
     # `read_xml`: part of the same `loading::Assets::load`. `read_picture`: the body of the
     # `loading tip pictures` task. A console port calls both while it loads.
     "crates/ui-screens/src/loading/tip_card.rs": ("read_xml", "read_picture"),
