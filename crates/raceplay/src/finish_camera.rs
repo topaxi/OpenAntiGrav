@@ -564,8 +564,19 @@ impl RaceSim {
     }
 }
 
-#[cfg(feature = "view")]
+#[cfg(any(feature = "view", feature = "camera"))]
 impl Race {
+    /// The d-pad on the screen after the finish ([`Self::spectator_press`] for each press held
+    /// in `input`, which takes them so none carries to the next screen).
+    pub fn spectator_buttons(&mut self, input: &mut oag_gameplay::input::Input) {
+        use oag_gameplay::input::Button;
+        for button in [Button::Up, Button::Down, Button::Left, Button::Right] {
+            if input.take(button) {
+                self.spectator_press(button);
+            }
+        }
+    }
+
     /// A d-pad press on `Race End Photo`: up and down step the spectator camera's mode, left
     /// and right the craft it watches (see [`FinishCamera::cycle`]). Only after a line finish,
     /// the one way the original reaches that screen (a wreck never does), and only once the
@@ -581,7 +592,7 @@ impl Race {
         }
         let slots = usize::from(self.core.sim.world.ship_count);
         let live = self.core.sim.spectator_subjects();
-        let Some(director) = self.view.rig.director.as_deref_mut() else {
+        let Some(director) = self.rig_mut().director.as_deref_mut() else {
             return false;
         };
         match button {
@@ -596,8 +607,7 @@ impl Race {
     /// The mode the post-race camera is in, `None` before it starts or where there is none.
     #[must_use]
     pub fn spectator_mode(&self) -> Option<ViewMode> {
-        self.view
-            .rig
+        self.rig()
             .director
             .as_ref()
             .and_then(|director| director.mode())
