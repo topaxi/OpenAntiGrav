@@ -78,9 +78,35 @@ and keyboard libraries are, because the AppImage carries copies. The mods shippe
 
 Both ports show EXTRAS > LICENCES with a list of their own, since a console program links
 none of the desktop's platform crates: `assets/ui/licences-psp.toml` and
-`licences-3ds.toml`, each embedded only in its own build (`cfg(target_os)` in
-`oag_ui_screens::licences`), parsed when the page is opened and dropped after. Rows and
-reader are the desktop's screens. `just gen-licences` writes all three files.
+`licences-3ds.toml`. Rows and reader are the desktop's screens. `just gen-licences`
+writes all three files.
+
+A console program does not carry the TOML. `crates/ui-screens/build.rs` turns each port's
+file into records (`src/licences/records.rs`: every string is its length and bytes, every
+list its count and items), deflated with zlib, and `oag_ui_screens::licences` inflates
+them when the page is looked at and drops them after, so no TOML reader is linked for the
+list (`a_ports_baked_records_read_as_its_file_does` holds the two readings equal). The
+PSP's records are 31 KB against 151 KB of TOML, the 3DS's 54 KB against 292 KB.
+
+Both ports finish a menu with `n3ds_drive::menu::complete`, which adds the list's rows
+after the rows that are dropped for picking a circuit or a team: a filter over the menu
+that runs later drops every list row, and the page and EXTRAS with them.
+
+### The link check
+
+`scripts/check-link-licences.py psp|3ds program.elf program.map`, run by
+`ports/psp/build-race.sh` and `ports/n3ds/build.sh`, fails when a program links something
+its list does not name. Rust is one object after link-time optimisation, so the Rust half
+comes from the crate names in the symbols; the C half from the archives and objects the
+link map names. A crate whose code was all inlined leaves no symbol: the list comes from
+`cargo tree`, and the check only finds what arrived unlisted. It found two that `cargo
+tree` does not name because `std` brings them: `compiler_builtins` and `rustc-demangle`.
+
+### A file for a release
+
+`scripts/gen-licences.py --files [DIR]` writes `DIR/psp/LICENCES.txt` and
+`DIR/3ds/LICENCES.txt` (`target/licences` by default) from the committed lists, for a
+release archive to carry beside the program. Nothing publishes it yet.
 
 - The crates come from `cargo tree` in the port's workspace, for its triple. A port whose
   dependencies are not fetched is reported as `skipped:` by `just check-licences`, and a
@@ -88,8 +114,8 @@ reader are the desktop's screens. `just gen-licences` writes all three files.
 - Neither list names `zip` or zstd: the consoles read no zip (`docs/architecture/console-targets.md`).
 - What `cargo` does not know about is `CONSOLE_BUNDLED` in the script: PSP, LLVM's
   `libunwind` (prebuilt in the `psp` crate); 3DS, `libctru`, `citro3d`, `newlib`, the
-  devkitARM start-up code and GCC's runtime. The 3DS set was read from the program's link
-  map. PromptFont and the Rust standard library are on both, and the launcher's Unbounded
+  devkitARM start-up code and GCC's runtime; both, `compiler_builtins` and
+  `rustc-demangle`. The 3DS set was read from the program's link map. PromptFont and the Rust standard library are on both, and the launcher's Unbounded
   lettering where a port's sources use the launcher.
 
 Licence texts fetched from upstream (checked 2026-12-26, with the toolchain versions the
@@ -102,6 +128,10 @@ ports were built with):
 | `newlib-COPYING.txt` | `devkitPro/newlib` `COPYING.NEWLIB`, branch `devkitPro` (newlib 4.6.0.20260123) |
 | `GCC-exception-3.1.txt`, `GPL-3.0-or-later.txt` | `gcc-mirror/gcc` `COPYING.RUNTIME` and `COPYING3`, branch `releases/gcc-16.1.0` |
 
+`compiler-builtins-LICENSE.txt` and `rustc-demangle-MIT.txt` are the files in the pinned
+nightly's `rust-src` (`library/compiler-builtins/LICENSE.txt`,
+`library/vendor/rustc-demangle-0.1.28/LICENSE-MIT`; 2026-12-30).
+
 The devkitARM start-up code's MPL-2.0 is stated in the header of `devkitPro/devkitarm-crtls`'
 `3dsx_crt0.s` (1.2.6).
 
@@ -113,6 +143,11 @@ workstation, dev and release alike). Native builds parse it on a thread of its o
 startup; the browser parses it when the menus first open, since its page thread must not
 wait for another. Opening the longest component (`wayland-protocols-plasma`) lays out its
 lines in 11 ms. `just check-licences` takes 5 s, most of it `cargo tree`.
+
+On a PSP the program is held in memory whole. Baking the list made it 157 KB smaller and
+left as much more free in a race on `07_Track` (PPSSPP with the large memory, 2026-12-30;
+state hash at tick 1800 unchanged); the 3DS program's `.text` is 303 KB smaller
+(`arm-none-eabi-size`).
 
 ## For the maintainer
 

@@ -37,6 +37,7 @@ const DATA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/licences-psp.bin")
 const DATA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/licences-3ds.bin"));
 
 #[cfg(any(test, target_os = "psp", target_os = "horizon"))]
+#[allow(dead_code)] // `build.rs` writes with the other half of it
 mod records;
 
 /// The id of the list page in `assets/ui/menu.toml`.
