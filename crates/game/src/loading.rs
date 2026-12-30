@@ -847,8 +847,6 @@ const COUNTS: [f32; 4] = [0.85, 0.9, 0.95, 1.0];
 const CURRENT_SCALE: f32 = 0.8;
 const CURRENT: [f32; 4] = [0.5, 0.58, 0.66, 1.0];
 
-/// How far apart the counted rows sit on the centred layout.
-///
 /// The kind of game a race is, for the tip rules: over a network on `venue`, else a campaign
 /// event when `campaign`.
 #[must_use]
@@ -861,6 +859,8 @@ pub fn game_kind(venue: Option<Venue>, campaign: bool) -> GameKind {
     }
 }
 
+/// How far apart the counted rows sit on the centred layout.
+///
 /// The gap `CURRENT_Y` was defined at, kept as the pitch now that both
 /// layouts space their three rows the same way from their own first one.
 const CENTRED_ROW_PITCH: f32 = 16.0;

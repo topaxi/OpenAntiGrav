@@ -34,6 +34,8 @@ Also open on the still screen:
 
 - A 3DS folder with one circuit shows no screen on Next Race: the pick does not change, so no pictures
   reload (`ports/n3ds/app/src/race.rs`). The desktop shows one. Read in the code, not seen.
+- On a real PSP (2026-12-30) painting the screen took 593 ms before a Pulse load of about 12 s and 988 ms before
+  a Pure load of about 11 s.
 - On the PSP, painting the screen adds about 0.3 s before a Pulse race load and 0.5 s before a Pure one
   (PPSSPP; the load itself takes as long as before). Where that time goes is not measured.
 - `cargo test -p n3ds-drive -p n3ds-packer` in one run does not compile the drive's `port_camera` test
