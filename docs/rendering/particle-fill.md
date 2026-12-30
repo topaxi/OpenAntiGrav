@@ -565,20 +565,22 @@ The third keeps every bit of the first 600 ticks. After that the two can part on
 loop starts again, where the exact curve jumps; the short form is on the exact curve slightly more
 often than the long one was.
 
-The slow seconds in milliseconds a picture, from the model of the PSP that counts instructions
-and cache misses. It reads slower than the console, so its columns compare with each other only.
-"Without effects" and "glow" are the real PSP.
+On the real PSP, the same race before and after the three, state hash at tick 1800 the same
+(`4ccea6d9ee198063`): 53.8 to 55.3 pictures a second, work 17.20 to 16.11 ms on average, the worst
+picture 64.4 to 49.9 ms, 3.0 MB more free at the lowest. The slow seconds, in milliseconds a picture:
 
-| Second | PSP, without effects | PSP, glow | Model, glow | Model, all three |
-| --- | --- | --- | --- | --- |
-| 48 | 26.8 | 51.8 | 57.4 | 41.7 |
-| 49 | 25.4 | 43.5 | 55.3 | 34.4 |
-| 50 | 22.7 | 31.3 | 53.1 | 23.7 |
-| 51 | 19.1 | 30.0 | 49.4 | 28.1 |
-| 128 | 20.0 | 33.5 | 38.1 | 26.9 |
-| 129 | 27.1 | 45.4 | 52.2 | 49.7 |
+| Second | Without effects | Before | After |
+| --- | --- | --- | --- |
+| 48 | 26.8 | 51.3 | 33.1 |
+| 49 | 25.4 | 46.6 | 26.5 |
+| 50 | 22.7 | 32.4 | 22.7 |
+| 51 | 19.1 | 29.9 | 25.0 |
+| 52 | 16.7 | 26.2 | 24.4 |
+| 113 | 16.8 | 27.6 | 23.1 |
+| 128 | 20.0 | 30.6 | 24.0 |
+| 129 | 27.1 | 49.0 | 42.0 |
 
-Second 129 hardly moved: its cost is laying the quads out for the GE, about 500 a picture.
+Second 129 is the slowest left: about 500 quads a picture are laid out for the GE.
 
 ### Against the capture
 
