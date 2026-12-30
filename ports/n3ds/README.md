@@ -31,6 +31,9 @@ itself, and the code behind them are compiled in only with the feature `test-wor
 DEVKITPRO=... ./build.sh --features test-words
 ```
 
+`just send-3ds [ADDRESS]` sends the built `race.3dsx` to a console whose Homebrew Launcher waits
+for it (Y); without an address it looks for the console on the network.
+
 Such a build says `test words: taken` as it starts. Data in the RomFS or the card is read either
 way: a player's build with data built in is a player's build. It writes `records.toml`,
 `settings.toml`, `race.txt` (rewritten each start), `races.txt` (a block added at each finish),

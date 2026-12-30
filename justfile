@@ -211,6 +211,19 @@ check-web:
 check-consoles:
     ./scripts/check-consoles.sh
 
+# Sends the last 3DS build (`ports/n3ds/build.sh`) to a 3DS on this network. First on the
+# console: the Homebrew Launcher, then Y. Without an address the console is found by itself;
+# `just send-3ds ADDRESS` where a router keeps broadcasts back. `3dslink` comes from the PATH
+# or from DEVKITPRO's tools.
+send-3ds address="" file="ports/n3ds/target/armv6k-nintendo-3ds/release/race.3dsx":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="$PATH:${DEVKITPRO:-/opt/devkitpro}/tools/bin"
+    command -v 3dslink >/dev/null || { echo "3dslink not found: set DEVKITPRO to a devkitPro folder" >&2; exit 1; }
+    [ -f "$2" ] || { echo "no build at $2: run ports/n3ds/build.sh first" >&2; exit 1; }
+    echo "build of $(date -r "$2" '+%Y-%m-%d %H:%M'), $(du -h --apparent-size "$2" | cut -f1)"
+    exec 3dslink ${1:+-a "$1"} -r 10 "$2"
+
 # `--tests` builds what has tests to run - libraries, binaries, integration tests.
 #
 # `--cargo-profile quick` builds the workspace at opt-level 0 (Cargo.toml's
