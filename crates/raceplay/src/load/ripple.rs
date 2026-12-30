@@ -36,6 +36,7 @@
 
 use crate::quake_ripple::{Built, Ripple};
 use oag_mesh::mesh::{self, BatchPlacement, Model};
+use std::collections::BTreeMap;
 use oag_race::course::Course;
 use oag_vex::quake::{self, Span};
 use oag_vex::track::AiTrack;
@@ -273,23 +274,32 @@ const PICKS: [fn(vex::classes::Classes) -> Option<u32>; 3] =
     [|c| c.mesh, |c| c.speedup_pad, |c| c.weapon_pad];
 
 /// The vertices of each of the three classes that some span can move, sorted, numbered as the
-/// class's batches walk to them. A port that packs its own vertices keeps these apart.
+/// class's batches walk to them, each with its group: two vertices of one group are moved by
+/// the same spans at the same places, so every wave lifts them alike. A port that packs and
+/// merges its own vertices merges within a group only.
 ///
 /// # Errors
 ///
 /// Why the file's spans or batches do not read.
-pub fn movable_vertices(track_blob: &[u8]) -> Result<[Vec<u32>; 3], String> {
+pub fn movable_vertices(track_blob: &[u8]) -> Result<[Vec<(u32, u32)>; 3], String> {
     let spans = read_spans(track_blob)?;
-    let mut out: [Vec<u32>; 3] = Default::default();
+    let mut groups: BTreeMap<Vec<(usize, u32)>, u32> = BTreeMap::new();
+    let mut out: [Vec<(u32, u32)>; 3] = Default::default();
     for (found, pick) in out.iter_mut().zip(PICKS) {
-        let placements = mesh::batch_placements(track_blob, pick).map_err(|e| format!("{e:#}"))?;
-        for span in &spans {
+        let placements =
+            mesh::batch_placements(track_blob, pick).map_err(|e| format!("{e:#}"))?;
+        let mut moved: BTreeMap<u32, Vec<(usize, u32)>> = BTreeMap::new();
+        for (i, span) in spans.iter().enumerate() {
             if let Some(batch) = placements.iter().find(|p| p.header == span.batch) {
-                found.extend(crate::quake_ripple::span_vertices(span, batch).map(|(i, _)| i));
+                for (vertex, p) in crate::quake_ripple::span_vertices(span, batch) {
+                    moved.entry(vertex).or_default().push((i, p.to_bits()));
+                }
             }
         }
-        found.sort_unstable();
-        found.dedup();
+        for (vertex, by) in moved {
+            let next = groups.len() as u32;
+            found.push((vertex, *groups.entry(by).or_insert(next)));
+        }
     }
     Ok(out)
 }
