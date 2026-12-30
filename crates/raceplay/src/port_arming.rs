@@ -12,6 +12,7 @@ use oag_fx::psys;
 use oag_mesh::locators::SparkAnchor;
 
 use crate::Race;
+use crate::craft_fx::ConsoleEffects;
 
 /// What a race's craft effects are armed with.
 #[derive(Debug)]
@@ -25,7 +26,9 @@ pub struct PortArming<'a> {
 /// What the weapon effects are armed with, on top of the wall sparks.
 #[derive(Debug)]
 pub struct PortWeaponArming<'a> {
-    /// Every effect the craft can throw.
+    /// Which effects are armed: [`ConsoleEffects::Sparks`] arms none.
+    pub throws: ConsoleEffects,
+    /// The effects loaded for `throws`.
     pub library: &'a psys::Library,
     /// The effects the port holds at once.
     pub instances: usize,
@@ -52,6 +55,10 @@ impl Race {
             let Some(weapons) = arming.weapons else {
                 return;
             };
+            if weapons.throws == ConsoleEffects::Absorb {
+                self.set_absorb_effect(title, weapons.library, weapons.instances, weapons.anchors);
+                return;
+            }
             self.set_weapon_effects(title, weapons.library, weapons.instances);
             self.set_screen_flash(title, weapons.platform);
             // The hit and contact sparks' gates, and the cue each raises.

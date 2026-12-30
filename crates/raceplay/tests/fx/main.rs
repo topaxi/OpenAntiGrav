@@ -1031,7 +1031,7 @@ fn a_pulse_consoles_art_places_every_sprite_on_512_and_plays_as_the_full_load() 
         &mut disc.archives,
         disc.title,
         &track,
-        (options.mode, true),
+        (options.mode, craft_fx::ConsoleEffects::All),
         512,
         &mut Vec::new(),
     );
