@@ -127,6 +127,14 @@ impl Eye {
     pub fn projection(&self, projection: Mat4) -> Mat4 {
         Mat4::from_translation(Vec3::new(-self.side.sign() * self.pair.b, 0.0, 0.0)) * projection
     }
+
+    /// `view_projection` of a camera standing at the origin and looking down `-Z`, as a
+    /// selection screen's craft is posed, through this eye: the offset goes in the view, which
+    /// is the identity, and the shift after the projection.
+    #[must_use]
+    pub fn through(&self, view_projection: Mat4) -> Mat4 {
+        self.projection(view_projection) * self.view(Mat4::IDENTITY)
+    }
 }
 
 /// Both eyes of `pair`, in eye order.
@@ -204,5 +212,23 @@ mod tests {
             "{disparity}"
         );
         assert!((disparity - 52.0).abs() < 0.1, "{disparity}");
+    }
+
+    /// Red if a selection screen's craft loses its depth: both eyes see a point at
+    /// `A * m00 / B` where the mono camera does, and a nearer one crosses them.
+    #[test]
+    fn a_posed_craft_stands_in_depth() {
+        let pair = EyePair { a: 0.2, b: 0.02 };
+        let camera = oag_core::math::camera::perspective(1.0, 1.5, 1.0, 100.0);
+        let far = pair.a * camera.to_cols_array_2d()[0][0] / pair.b;
+        let across = |depth: f32| {
+            let [left, right] = eyes(pair).map(|eye| {
+                let at = eye.through(camera) * Vec4::new(0.0, 0.0, -depth, 1.0);
+                at.x / at.w
+            });
+            right - left
+        };
+        assert!(across(far).abs() < 1e-6, "{}", across(far));
+        assert!(across(far * 0.5) < -1e-3 && across(far * 2.0) > 1e-3);
     }
 }
