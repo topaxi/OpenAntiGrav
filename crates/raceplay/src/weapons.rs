@@ -199,7 +199,7 @@ impl Race {
     pub(crate) fn absorb_feedback(&mut self, slot: usize) {
         // The absorb handler (`FUN_08844ec4`) ends on
         // `Ship_PlayAbsorbFeedback` (`0x08840640`) unless the mode is an
-        // Eliminator, which returned above: the `ABSORB` cue, then the
+        // Eliminator, which the caller has ruled out: the `ABSORB` cue, then the
         // `WO_WEAPON_ABSORB` burst staggered over the hull's locators.
         // See `race::absorb` and `docs/ghidra/functions/psp-pulse-usa/shield.md`.
         self.core.sim.cues.push(oag_gameplay::cue::CueEvent::new(
