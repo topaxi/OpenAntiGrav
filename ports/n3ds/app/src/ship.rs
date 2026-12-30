@@ -79,8 +79,8 @@ impl Ship {
         self.from = now() - (f64::from(seconds) * f64::from(ctru_sys::SYSCLOCK_ARM11)) as u64;
     }
 
-    /// Over the page just drawn into an eye.
-    pub fn draw(&mut self, screen: &mut gpu::Gpu) {
+    /// Over the page just drawn into an eye. `both` says both eyes are drawn.
+    pub fn draw(&mut self, screen: &mut gpu::Gpu, both: bool) {
         let seconds = (now() - self.from) as f64 / f64::from(ctru_sys::SYSCLOCK_ARM11);
         self.scene.animate(seconds as f32);
         let (wide, tall) = self.fit;
@@ -98,6 +98,9 @@ impl Ship {
             ]
         };
         self.scene.environment = self.place;
+        if both {
+            screen.clear_depth();
+        }
         screen.unlit();
         screen.matrix(rows(Mat4::IDENTITY));
         for blended in [false, true] {

@@ -119,6 +119,11 @@ impl Overlap {
         unsafe { ctru_sys::GPUCMD_SetBuffer(self.lists[self.list], WORDS as u32, 0) };
     }
 
+    /// Whether the last frame handed over showed both eyes.
+    pub fn both(&self) -> bool {
+        self.submitted == Some(true)
+    }
+
     /// The draws from here on go to `target`, which is cleared to `rgba` first.
     pub fn eye(&mut self, eye: usize, target: *mut c3d::C3D_RenderTarget, rgba: u32) {
         self.clears[eye] = Some(rgba);

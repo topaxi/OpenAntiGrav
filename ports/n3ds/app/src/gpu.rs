@@ -4,6 +4,7 @@
 
 use std::ffi::CString;
 use std::mem::MaybeUninit;
+use std::rc::Rc;
 
 use citro3d_sys as c3d;
 use oag_console_pack as pack;
@@ -13,6 +14,14 @@ use crate::camera;
 
 mod overlap;
 use overlap::Overlap;
+
+/// The matrix of what is laid in the top screen's pixels, `x` right and `y` down.
+pub const FLAT: [[f32; 4]; 4] = [
+    [0.0, -1.0 / 120.0, 0.0, 1.0],
+    [-1.0 / 200.0, 0.0, 0.0, 1.0],
+    [0.0, 0.0, 0.0, -0.5],
+    [0.0, 0.0, 0.0, 1.0],
+];
 
 /// The top screen as the GPU sees it: turned a quarter.
 const WIDTH: i32 = 240;
@@ -344,6 +353,29 @@ pub struct Gpu {
     pub bench: Bench,
     /// [`Gpu::flat`].
     flat: bool,
+    /// [`cover`], for [`Gpu::clear_depth`].
+    cover: Rc<[Linear; 2]>,
+}
+
+/// A square over the top screen in its pixels, and its two triangles.
+fn cover() -> Option<[Linear; 2]> {
+    let square: Vec<u8> = [[0.0, 0.0], [400.0, 0.0], [0.0, 240.0], [400.0, 240.0]]
+        .into_iter()
+        .flat_map(|[x, y]: [f32; 2]| {
+            let vertex = Vertex {
+                at: [x, y, 0.0],
+                uv: [0.0; 2],
+                paint: [0; 4],
+            };
+            let words = vertex.at.into_iter().chain(vertex.uv);
+            words.flat_map(f32::to_le_bytes).chain(vertex.paint)
+        })
+        .collect();
+    let indices: Vec<u8> = [0_u16, 1, 2, 2, 1, 3]
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    Some([Linear::copy_of(&square)?, Linear::copy_of(&indices)?])
 }
 
 /// What a benchmark pass changes in every eye's drawing.
@@ -444,6 +476,7 @@ impl Gpu {
                 low: None,
                 bench: Bench::default(),
                 flat: false,
+                cover: Rc::new(cover()?),
             })
         }
     }
@@ -493,6 +526,11 @@ impl Gpu {
         if let Some(overlap) = &mut self.overlap {
             overlap.finish();
         }
+    }
+
+    /// Whether the last picture handed over showed both eyes.
+    pub fn both(&self) -> bool {
+        self.overlap.as_ref().is_some_and(Overlap::both)
     }
 
     /// Runs `load` with the GPU idle and its copies done as they are asked for, as filling
@@ -645,6 +683,24 @@ impl Gpu {
             ctru_sys::GPUCMD_AddSingleParam((0xf << 16) | ctru_sys::GPUREG_FRAMEBUFFER_FLUSH, 1);
             ctru_sys::GPUCMD_AddSingleParam((0xf << 16) | ctru_sys::GPUREG_EARLYDEPTH_CLEAR, 1);
         }
+    }
+
+    /// Writes the far depth over the whole of the eye and no colour. Without it a real New
+    /// 3DS cuts blocks out of a model drawn over a page, in the right eye
+    /// (`ports/n3ds/README.md`, "Holes in the right eye").
+    pub fn clear_depth(&mut self) {
+        let cover = Rc::clone(&self.cover);
+        self.over(false);
+        self.shift(0.0, 0.0);
+        self.matrix(FLAT);
+        self.texture(None);
+        // SAFETY: state calls inside a frame.
+        unsafe {
+            c3d::C3D_DepthTest(true, ctru_sys::GPU_ALWAYS, ctru_sys::GPU_WRITE_DEPTH);
+            c3d::C3D_DepthMap(true, 0.0, 0.0);
+        }
+        self.draw(&cover[0], 0, &cover[1], 0, 6, None);
+        self.behind(false);
     }
 
     /// Scale, then offset, of the texture coordinates of the draws from here on.

@@ -645,7 +645,8 @@ fn run(
     // A test build that carries its data: it opens on the data's first entries, whatever the
     // card kept.
     let testing = ROMFS.testing(root);
-    // ZR takes a picture, in a test build made for playing too when it carries a `shots` file.
+    // ZR takes a picture, in a test build made for playing too when it carries a `shots` file;
+    // with ZL held it takes the right eye.
     let pictures = testing || ROMFS.given("shots");
     let mut options = if testing {
         Options::default()
@@ -1781,7 +1782,7 @@ fn run(
             }
             if pictures && down.contains(KeyPad::ZR) {
                 screen.settle();
-                link.shot();
+                link.shot_for(hid.keys_held().contains(KeyPad::ZL), screen.both());
             }
             continue;
         };
@@ -2016,7 +2017,7 @@ fn run(
         }
         if pictures && down.contains(KeyPad::ZR) {
             screen.settle();
-            link.shot();
+            link.shot_for(hid.keys_held().contains(KeyPad::ZL), screen.both());
             if still {
                 // Both eyes as the GPU left them, for comparing two builds.
                 for eye in 0..2 {
