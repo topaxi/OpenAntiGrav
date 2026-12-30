@@ -68,6 +68,19 @@ pub(super) fn play_name(
 }
 
 impl Session {
+    /// Gives the audio the track of the style the menus are in: read with the front end's music
+    /// at the start, and taking over from it when the style changes.
+    pub(super) fn follow_menu_track(&mut self) {
+        let Some(shell) = &self.shell else { return };
+        crate::sound::follow_menu_track(
+            &mut self.audio,
+            shell.title,
+            &self.settings,
+            &shell.frame,
+            &self.music_discs,
+        );
+    }
+
     /// The sound of the press that pauses a race, from the title's data.
     pub(super) fn pause_nav(&self) -> Option<Nav> {
         let cues = self.shell.as_ref()?.title.race.sounds.frontend?.cues;

@@ -404,8 +404,11 @@ fn an_audio_row_opens_the_audio_page_and_the_pause_page_is_a_column_not_a_strip(
         matches!(page.entries[1], Entry::Submenu { target, .. } if target == audio),
         "AUDIO OPTIONS opens the AUDIO page"
     );
+    let at = (definition.pages.iter())
+        .position(|page| page.id == PAUSE_PAGE)
+        .expect("the pause page");
     assert!(
-        !super::super::strip::suits(page),
+        !Menu::new(definition.clone()).is_strip_page(at),
         "every row is navigation, and the disc authors this screen as a column on HD"
     );
 }

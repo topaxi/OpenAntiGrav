@@ -88,6 +88,7 @@ impl Session {
         }
         if let Some(flyers) = campaign.flyers.as_mut() {
             flyers.anisotropy = self.anisotropy;
+            flyers.pipelines = std::sync::Arc::clone(&self.gpu.preview_pipelines);
         }
         // A mod campaign has no `Campaign Selection` of its own: HD's
         // two campaigns are the disc's.

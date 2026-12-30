@@ -1437,3 +1437,7 @@
 0x0040f7b0	function	SpotLight_PickForModel	82	spot-shadow-maps.md
 0x00410f70	function	SpotLight_UpdateVisible	82	spot-shadow-maps.md
 0x00410988	function	SpotLight_BuildMatrices	80	spot-shadow-maps.md
+0x00213d88	function	CampaignSelection_SetCardTargets	82	../ps4-omega-eu/campaign-selection.md
+0x00214238	function	CampaignSelection_Update	85	../ps4-omega-eu/campaign-selection.md
+0x002fb198	function	Music_PlayFrontEnd	88	sound.md
+0x0015e140	function	FrontEnd_ApplyStyle	82	sound.md

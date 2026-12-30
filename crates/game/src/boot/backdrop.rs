@@ -16,6 +16,7 @@ use oag_ui::menu::Picture;
 use oag_ui::scene_backdrop::Widget;
 
 use super::fury::{self, FuryAssets};
+use super::lent::Lent;
 use super::scene::{self, SceneAssets};
 use crate::render::Renderer;
 
@@ -24,25 +25,33 @@ use crate::render::Renderer;
 pub enum MenuBackdrop {
     /// The Fury style's point clouds.
     Fury(Arc<FuryAssets>),
+    /// The same, off another title's disc, once a worker has read it.
+    Lent(Lent),
     /// The HD style's filtered 3D scene.
     Scene(Box<SceneAssets>),
 }
 
 /// Reads whichever backdrop this source's style draws, or says why none.
 ///
-/// `scene_enabled` is [`oag_title::BootProfile::menu_scene`]: the widget is in
-/// every HD-lineage skin and only some titles draw it.
+/// `profile` says whether the title draws the scene widget, which is in every HD-lineage skin
+/// ([`oag_title::BootProfile::menu_scene`]), and whether its Fury style is one it ships and
+/// never shows, whose clouds another title's disc lends ([`Lent`]).
 pub(super) fn load(
     archives: &mut oag_assets::Archives,
-    (fury_style, scene_enabled): (bool, bool),
+    (fury_style, profile): (bool, &oag_title::BootProfile),
     skin_xml: Option<&str>,
     report: &mut Vec<String>,
 ) -> Option<Arc<MenuBackdrop>> {
     if fury_style {
-        return fury::load(archives, true, skin_xml, report)
+        let tints = fury::read_tints(skin_xml, report)?;
+        if crate::front_end_style::is_unused(profile) {
+            let candidates = oag_source::source::candidates();
+            return Some(Arc::new(MenuBackdrop::Lent(Lent::start(candidates, tints))));
+        }
+        return fury::read(archives, tints, report)
             .map(|assets| Arc::new(MenuBackdrop::Fury(assets)));
     }
-    if !scene_enabled {
+    if !profile.menu_scene {
         return None;
     }
     let Some(widget) = skin_xml.and_then(|xml| Widget::read(&fexml::parse(xml))) else {
@@ -54,17 +63,42 @@ pub(super) fn load(
 }
 
 impl MenuBackdrop {
-    /// Puts the backdrop's GPU side on `renderer`, once per menu stage, the
-    /// way the sprite sheet is.
-    pub fn install(&self, renderer: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue) {
+    /// The Fury style's assets, where this is that style and they are read.
+    fn fury(&self) -> Option<&Arc<FuryAssets>> {
         match self {
-            Self::Fury(assets) => renderer.set_fury_backdrop(
+            Self::Fury(assets) => Some(assets),
+            Self::Lent(lent) => lent.landed(),
+            Self::Scene(_) => None,
+        }
+    }
+
+    /// [`Self::fury`] for a still, which waits for a lent one.
+    fn fury_for_still(&self) -> Option<&Arc<FuryAssets>> {
+        match self {
+            Self::Lent(lent) => lent.wait(),
+            Self::Fury(_) | Self::Scene(_) => self.fury(),
+        }
+    }
+
+    /// Whether this is a lent backdrop that is read: a stage opened before it landed has
+    /// still to install it.
+    #[must_use]
+    pub fn lent_landed(&self) -> bool {
+        matches!(self, Self::Lent(lent) if lent.landed().is_some())
+    }
+
+    /// Puts the backdrop's GPU side on `renderer`, once per menu stage, the
+    /// way the sprite sheet is. A lent one that is not read yet puts nothing.
+    pub fn install(&self, renderer: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue) {
+        if let Self::Scene(assets) = self {
+            renderer.set_scene_backdrop(device, queue, assets.model.clone());
+        } else if let Some(assets) = self.fury() {
+            renderer.set_fury_backdrop(
                 device,
                 queue,
                 &assets.clouds,
                 (assets.bloom, assets.model_bloom),
-            ),
-            Self::Scene(assets) => renderer.set_scene_backdrop(device, queue, assets.model.clone()),
+            );
         }
     }
 
@@ -72,28 +106,27 @@ impl MenuBackdrop {
     /// screen with models loads ([`crate::render::Renderer::fury_scene_frame`]).
     #[must_use]
     pub fn takes_models(&self) -> bool {
-        matches!(self, Self::Fury(assets) if assets.model_bloom.is_some())
+        self.fury()
+            .is_some_and(|assets| assets.model_bloom.is_some())
     }
 
     /// The per-stage state: the model that moves, fresh from its first frame.
     #[must_use]
     pub fn live(self: &Arc<Self>) -> Option<Live> {
-        match &**self {
-            Self::Fury(assets) => {
-                oag_ui::backdrop::Fury::new(assets.settings.clone(), assets.first, fury::SEED).map(
-                    |model| Live::Fury {
-                        model: Box::new(model),
-                        tints: assets.tints.clone(),
-                        eye: None,
-                    },
-                )
-            }
-            Self::Scene(assets) => Some(Live::Scene {
+        if let Self::Scene(assets) = &**self {
+            return Some(Live::Scene {
                 model: oag_ui::scene_backdrop::Scene::new(assets.widget.clone()),
                 assets: Arc::clone(self),
                 eye: None,
-            }),
+            });
         }
+        let assets = self.fury()?;
+        let model = oag_ui::backdrop::Fury::new(assets.settings.clone(), assets.first, fury::SEED)?;
+        Some(Live::Fury {
+            model: Box::new(model),
+            tints: assets.tints.clone(),
+            eye: None,
+        })
     }
 
     /// The picture of a captured page: the model run `anim_seconds` in, with
@@ -110,7 +143,8 @@ impl MenuBackdrop {
     ) -> Option<Picture> {
         let (_, _, w, h) = viewport;
         match self {
-            Self::Fury(assets) => {
+            Self::Fury(_) | Self::Lent(_) => {
+                let assets = self.fury_for_still()?;
                 let (mut model, frames) = assets.at_start(anim_seconds, fury_path)?;
                 for _ in 0..frames {
                     model.tick(&oag_ui::backdrop::SILENCE);
@@ -158,7 +192,7 @@ impl MenuBackdrop {
         ),
         layer: Option<crate::render::DrawSceneLayer<'_>>,
     ) {
-        let Self::Fury(assets) = self else {
+        let Some(assets) = self.fury_for_still() else {
             return;
         };
         let Some((mut model, frames)) = assets.at_start(anim_seconds, fury_path) else {

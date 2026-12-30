@@ -101,6 +101,8 @@ impl Session {
                 return;
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.read_campaign_ahead();
     }
 
     fn asked(&self, kind: Kind) -> Asked {

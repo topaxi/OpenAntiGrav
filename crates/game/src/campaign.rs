@@ -479,7 +479,7 @@ fn load_hd(
             .campaign
             .fury_card_gain
             .unwrap_or(crate::flyer::FURY_GAIN),
-        title.campaign.selection_card_scale.unwrap_or(1.0),
+        title.campaign.selection_cards,
         title.campaign.grid_card_pose,
     );
     // `Cell Selection`'s own `Confirm`/`Back` legend, off the shared
@@ -686,7 +686,7 @@ fn load_flyers(
     screens: &oag_ui::screen::Screens,
     chooser: Option<&oag_ui_screens::campaign::selection::Chooser>,
     fury_gain: f32,
-    campaign_scale: f32,
+    selection_cards: Option<oag_title::campaign::SelectionCards>,
     grid_pose: Option<oag_title::campaign::CardPose>,
 ) -> Option<crate::flyer::Flyers> {
     // Every card: the base campaign's eight, Fury's eight and the two
@@ -750,8 +750,14 @@ fn load_flyers(
         .iter()
         .any(|widget| widget.name == oag_ui_screens::campaign::flyer::GRID_WIDGET)
         .then(|| {
+            let begun = web_time::Instant::now();
             let mut flyers = crate::flyer::Flyers::load(archives, widgets, &cards)
-                .with_campaigns(campaigns, campaign_scale);
+                .with_campaigns(campaigns, selection_cards);
+            log::debug!(
+                "{} flyer cards read in {:.0?}",
+                cards.len(),
+                begun.elapsed()
+            );
             if let Some(pose) = grid_pose {
                 flyers.grid_pose = crate::flyer::Pose {
                     yaw: pose.yaw,
@@ -809,7 +815,21 @@ fn chooser_screens(
         Layout::read_authored(screens, name, strings, faces, grid, authored)
     });
     match (selection, chooser) {
-        (Some(selection), Some(chooser)) => (Some(selection), Some(chooser)),
+        (Some(mut selection), Some(mut chooser)) => {
+            if let Some(cards) = title.campaign.selection_cards {
+                let scale = grid[0] / authored[0];
+                let counters: Vec<[f32; 2]> = (cards.counters.iter())
+                    .map(|[x, y]| [x * scale, y * scale])
+                    .collect();
+                chooser.move_counters(&mut selection, &counters);
+            }
+            crop_counter_medals(
+                &mut selection.screen.images,
+                title.campaign.medal_rows()[0],
+                grid[0] / authored[0],
+            );
+            (Some(selection), Some(chooser))
+        }
         _ => {
             // A title with no `screen_archive` has no chooser to find, which is
             // how its campaign is authored, not a gap worth a warning.
@@ -821,6 +841,25 @@ fn chooser_screens(
                 );
             }
             (None, None)
+        }
+    }
+}
+
+/// Cuts the gold medal the two medal counters show out of the shared atlas: the widgets name
+/// the whole of it and the screen's update writes the crop, `61` px square, in the last of the
+/// atlas's three `183` px difficulty blocks (`docs/ui/campaign-screens.md`, "The counters and the medal").
+/// `gold` is the stored row gold is in.
+///
+/// This is the frame it rests on; the screen turns it from there.
+fn crop_counter_medals(images: &mut [oag_ui::screen::Image], gold: u8, scale: f32) {
+    use oag_ui_screens::campaign::selection::{MEDAL_BLOCK, MEDAL_FIRST_BLOCK, MEDAL_SIDE as SIDE};
+    #[allow(clippy::cast_precision_loss, reason = "a block of three")]
+    let first_block = MEDAL_FIRST_BLOCK as f32 * MEDAL_BLOCK;
+    for image in images {
+        if (image.name.as_deref()).is_some_and(|name| name.starts_with("MedalImage")) {
+            (image.u, image.v) = (Some(0.0), Some(first_block + f32::from(gold) * SIDE));
+            (image.texture_width, image.texture_height) = (Some(SIDE), Some(SIDE));
+            (image.width, image.height) = (Some(SIDE * scale), Some(SIDE * scale));
         }
     }
 }
@@ -905,7 +944,7 @@ fn load_omega(
             .campaign
             .fury_card_gain
             .unwrap_or(crate::flyer::FURY_GAIN),
-        title.campaign.selection_card_scale.unwrap_or(1.0),
+        title.campaign.selection_cards,
         title.campaign.grid_card_pose,
     );
     // See [`load_hd`]'s own identical call - Omega's front end is HD's
@@ -938,13 +977,7 @@ fn load_omega(
         .iter()
         .flat_map(|layout| &layout.screen.images)
     {
-        // `MedalImage*` is never drawn (`oag_ui_screens::campaign::selection::draw_list`).
-        let drawn = !image
-            .name
-            .as_deref()
-            .unwrap_or("")
-            .starts_with("MedalImage");
-        if !drawn || blobs.iter().any(|(name, _)| *name == image.src) {
+        if blobs.iter().any(|(name, _)| *name == image.src) {
             continue;
         }
         match read_omega_texture(archives, &image.src) {

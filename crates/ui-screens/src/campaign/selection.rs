@@ -243,6 +243,33 @@ impl Chooser {
         })
     }
 
+    /// Moves each campaign's counter, its label, medal and number, by its entry of `offsets`,
+    /// `[x, y]` on the screen's grid; `layout` is this screen's own.
+    pub fn move_counters(&mut self, layout: &mut Layout, offsets: &[[f32; 2]]) {
+        let offset = |chooser: &Self, name: &str| {
+            owner(chooser, name)
+                .and_then(|entry| offsets.get(entry).copied())
+                .unwrap_or([0.0; 2])
+        };
+        for image in &mut layout.screen.images {
+            let [x, y] = offset(self, image_name(image));
+            image.x += x;
+            image.y += y;
+        }
+        for text in &mut layout.screen.texts {
+            let [x, y] = offset(self, text.name.as_deref().unwrap_or(""));
+            text.x += x;
+            text.y += y;
+        }
+        let moves: Vec<[f32; 2]> = (self.labels.iter())
+            .map(|label| offset(self, label.name.as_deref().unwrap_or("")))
+            .collect();
+        for (label, [x, y]) in self.labels.iter_mut().zip(moves) {
+            label.position.0 += x;
+            label.position.1 += y;
+        }
+    }
+
     /// The entries, in `campaignList` order.
     #[must_use]
     pub fn entries(&self) -> &[Entry] {
@@ -512,6 +539,63 @@ impl CampaignSelection {
     }
 }
 
+/// How far above its authored `y` the rank number's line starts: the widget is the screen's one
+/// `vertalign="middle"`, so its `y` is the middle of the line. **Chosen, not measured** in the
+/// face's own numbers; it centres the digit in the shield as the original's frame has it.
+const RANK_RAISE: f32 = 14.0;
+
+/// What stands in the space the campaigns' flyer cards fill.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Cards {
+    /// No card loaded: this build's own names and outline stand in for them.
+    Missing,
+    /// On their way to a new selection. No campaign's counter shows until they are there.
+    Turning,
+    /// Standing where the selection puts them, for this many seconds. Infinite in a still: the
+    /// counter is all there and its medal rests.
+    Settled(f32),
+}
+
+/// How long the chosen campaign's counter takes to come up once the cards stand. The original
+/// shows it in one step; the fade is **ours**.
+const COUNTER_FADE_SECONDS: f32 = 0.15;
+
+/// The side of one medal in the atlas the counters are cut from, and how far apart its three
+/// difficulty blocks are.
+pub const MEDAL_SIDE: f32 = 61.0;
+/// See [`MEDAL_SIDE`].
+pub const MEDAL_BLOCK: f32 = 183.0;
+/// The block a counter's medal starts on.
+pub const MEDAL_FIRST_BLOCK: u32 = 2;
+
+/// The medal a counter shows `seconds` after it came up: its frame along the atlas and its
+/// difficulty block.
+///
+/// The original turns it once, sixteen frames, in every forty-nine, and takes the next block in
+/// the middle of the turn, where the medal is seen from its edge
+/// (`docs/ghidra/functions/ps4-omega-eu/campaign-selection.md`, "The counters").
+fn medal_frame(seconds: f32) -> (u32, u32) {
+    const TURN: u32 = 16;
+    const CYCLE: u32 = 49;
+    const CHANGES_AT: u32 = 12;
+    if !seconds.is_finite() {
+        return (0, MEDAL_FIRST_BLOCK);
+    }
+    let ticks = (seconds.max(0.0) * 60.0) as u32;
+    let (turns, tick) = (ticks / CYCLE, ticks % CYCLE);
+    let block = MEDAL_FIRST_BLOCK + turns % 3 + u32::from(tick >= CHANGES_AT);
+    (if tick < TURN { tick } else { 0 }, block % 3)
+}
+
+/// The name `image` is known by: its own, or its picture's where the screen gives it none
+/// (2048's rank shield).
+fn image_name(image: &oag_ui::screen::Image) -> &str {
+    image.name.as_deref().unwrap_or_else(|| {
+        let file = image.src.rsplit(['\\', '/']).next().unwrap_or("");
+        file.split('.').next().unwrap_or(file)
+    })
+}
+
 /// Which entry a per-campaign widget belongs to, by the tag its name carries
 /// (`NumMedalsTextHD`, `FuryGoldMedalsMiniText`) or, for 2048's rank block
 /// (`RankText`, `TotalXPBg`, `TotalXPFill`, `Rank_Icon_Endrace`), the entry
@@ -530,7 +614,7 @@ fn owner(chooser: &Chooser, name: &str) -> Option<usize> {
 
 /// `Campaign Selection`'s draw list.
 ///
-/// `cards` is whether the flyer cards are drawn behind it. **When they are,
+/// `cards` is how the flyer cards behind it stand. **When they are drawn,
 /// the stand-ins for them are not**: the selected column's white outline and
 /// the campaign names ([`ENTRY_NAME_Y`]) were this build's own invention for a
 /// screen with nothing in the space the cards fill, and an RPCS3 frame draws
@@ -571,7 +655,7 @@ pub fn draw_list(
     race_behind: bool,
     sprites: &dyn Fn(&str) -> Option<Placed>,
     footer_overlay: &[Draw],
-    cards: bool,
+    cards: Cards,
 ) -> Layers {
     let chooser = model.chooser();
     let mut layers = Layers::behind(skin, frame, backdrop, race_behind);
@@ -585,7 +669,25 @@ pub fn draw_list(
     // RPCS3 frame with Fury selected has none beside the turned `HD` card and
     // one with `HD` selected none beside Fury's.
     let shown = |name: &str| {
-        owner(chooser, name).is_none_or(|entry| !cards || entry == model.selected().index())
+        owner(chooser, name).is_none_or(|entry| match cards {
+            Cards::Missing => true,
+            Cards::Turning => false,
+            Cards::Settled(_) => entry == model.selected().index(),
+        })
+    };
+    let (counter_alpha, medal) = match cards {
+        Cards::Settled(seconds) => (
+            (seconds / COUNTER_FADE_SECONDS).clamp(0.0, 1.0),
+            medal_frame(seconds),
+        ),
+        _ => (1.0, medal_frame(f32::INFINITY)),
+    };
+    // A widget of the chosen campaign's counter comes up with it; the screen's own stand.
+    let raised = |name: &str, mut draw: Draw| {
+        if owner(chooser, name).is_some() {
+            draw.fade(counter_alpha);
+        }
+        draw
     };
     for fill in &screen.fills {
         let name = fill.name.as_deref().unwrap_or("");
@@ -597,22 +699,31 @@ pub fn draw_list(
         if name == "TotalXPFill" {
             continue;
         }
-        out.push(fill_draw(fill));
+        out.push(raised(name, fill_draw(fill)));
     }
     for image in &screen.images {
-        let name = image.name.as_deref().unwrap_or("");
-        // Both crop no sub-rect of `Hexmedal_HD.mip`'s own shared
-        // multi-colour atlas, unlike `Target0/1/2 Medal`'s use of the same
-        // atlas elsewhere on this title (`u`/`v`/`TxtrWidth`) - drawing
-        // either as authored would show the whole atlas, not a clean glyph.
-        // Not drawn rather than guessed at; see the module doc.
-        if name.starts_with("MedalImage") || !shown(name) {
+        let name = image_name(image);
+        if !shown(name) {
             continue;
         }
         let Some(placed) = sprites(&image.src) else {
             continue;
         };
-        out.push(image_draw(image, placed));
+        let draw = if name.starts_with("MedalImage") {
+            let (frame, block) = medal;
+            #[allow(clippy::cast_precision_loss, reason = "sixteen frames, three blocks")]
+            let turned = oag_ui::screen::Image {
+                u: Some(frame as f32 * MEDAL_SIDE),
+                v: image
+                    .v
+                    .map(|v| v + (block as f32 - MEDAL_FIRST_BLOCK as f32) * MEDAL_BLOCK),
+                ..image.clone()
+            };
+            image_draw(&turned, placed)
+        } else {
+            image_draw(image, placed)
+        };
+        out.push(raised(name, draw));
     }
     for text in &screen.texts {
         let name = text.name.as_deref().unwrap_or("");
@@ -648,25 +759,38 @@ pub fn draw_list(
         if !content.chars().all(|c| u32::from(c) < 0x250) {
             continue;
         }
-        out.push(text_draw(text, &content, layout));
+        let lifted = oag_ui::screen::Text {
+            y: text.y - if name == "RankText" { RANK_RAISE } else { 0.0 },
+            ..text.clone()
+        };
+        out.push(raised(name, text_draw(&lifted, &content, layout)));
     }
+
+    out.extend(super::hd::cell_brackets::draws(
+        &screen.brackets,
+        sprites,
+        oag_ui::screen::EntryClock::finished().seconds(),
+    ));
 
     // The screen's `<MiniText>` labels: the subtitle, the medal and rank
     // captions, drawn as the pickers' headings are - a square bullet and small
     // text. Placed from the raw tree, see [`Chooser::read`].
-    let headings: Vec<crate::picker::hd::MiniText> = chooser
-        .labels
-        .iter()
-        .filter(|label| shown(label.name.as_deref().unwrap_or("")))
-        .map(|label| crate::picker::hd::MiniText {
+    for label in &chooser.labels {
+        let name = label.name.as_deref().unwrap_or("");
+        if !shown(name) {
+            continue;
+        }
+        let heading = crate::picker::hd::MiniText {
             x: label.position.0,
             y: label.position.1,
             text: strings.get_or_id(&label.idstring).to_string(),
             color: label.color,
-        })
-        .collect();
-    crate::picker::hd::draw_labels(&headings, &mut out);
-    if !cards {
+        };
+        let mut drawn = Vec::new();
+        crate::picker::hd::draw_labels(&[heading], &mut drawn);
+        out.extend(drawn.into_iter().map(|draw| raised(name, draw)));
+    }
+    if cards == Cards::Missing {
         let grey = screen
             .texts
             .iter()

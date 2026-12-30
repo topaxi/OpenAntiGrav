@@ -394,6 +394,8 @@ pub struct Preview {
     stepped: Option<stepped_hull::Order>,
     /// See [`Self::set_turn`].
     turn: [f32; 2],
+    /// The part of the screen [`Self::draw_matrices`] draws in, `0..=1` from the left.
+    columns: [f32; 2],
     floor: f32,
 }
 
@@ -540,6 +542,7 @@ impl Preview {
             shine_posed: false,
             stepped: None,
             turn: [0.0; 2],
+            columns: [0.0, 1.0],
             floor: 0.0,
         })
     }
@@ -596,6 +599,12 @@ impl Preview {
     pub fn set_turn(&mut self, turn: [f32; 2], floor: f32) {
         self.turn = turn;
         self.floor = floor;
+    }
+
+    /// Keeps [`Self::draw_matrices`] to the columns from one to the other, `0..=1` of the
+    /// screen from the left.
+    pub fn set_columns(&mut self, columns: [f32; 2]) {
+        self.columns = columns;
     }
 
     /// Multiplies every vertex's colour (alpha untouched) by `tint` over the
@@ -904,7 +913,9 @@ impl Preview {
         }
         let (x, y, width, height) =
             pixel_rect(space, viewport, [0.0, 0.0, space.size.0, space.size.1]);
-        let Some(scissor) = clamped_scissor((x, y, width, height), target_size) else {
+        // Whole pixels, so that two strips side by side share their edge.
+        let [from, to] = self.columns.map(|column| (x + column * width).round());
+        let Some(scissor) = clamped_scissor((from, y, to - from, height), target_size) else {
             return false;
         };
 

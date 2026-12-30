@@ -65,28 +65,28 @@ impl FuryAssets {
     }
 }
 
-/// Reads the settings, twelve clouds and the tints, or says why not.
+/// The per-screen tints off the skin's `BackgroundAnimFury` widget, or `None` with a report
+/// line.
+pub(super) fn read_tints(skin_xml: Option<&str>, report: &mut Vec<String>) -> Option<Tints> {
+    let tints = skin_xml.and_then(|xml| Tints::read(&oag_tables::fexml::parse(xml)));
+    if tints.is_none() {
+        report.push("menu backdrop: the skin authors no BackgroundAnimFury widget".to_string());
+    }
+    tints
+}
+
+/// Reads the settings and twelve clouds, or says why not.
 ///
-/// `None` with a report line for every reason: the style is HD rather than
-/// Fury (the widget stays `startenabled="false"`), the skin authors no
-/// widget, the settings do not read, or no cloud does. A cloud that fails on
-/// its own is skipped and named; the rest still play, as `Load`'s own retry
-/// loop would.
-pub(super) fn load(
+/// `None` with a report line for every reason: the settings do not read, or
+/// no cloud does. A cloud that fails on its own is skipped and named; the
+/// rest still play, as `Load`'s own retry loop would.
+pub(super) fn read(
     archives: &mut oag_assets::Archives,
-    fury_style: bool,
-    skin_xml: Option<&str>,
+    tints: Tints,
     report: &mut Vec<String>,
 ) -> Option<Arc<FuryAssets>> {
     use oag_hd::frontend::names::{
         FURY_BLOOM_SETTINGS, FURY_CLOUDS, FURY_CLOUDS_LOADED, FURY_MODEL_LIGHT, FURY_SETTINGS,
-    };
-    if !fury_style {
-        return None;
-    }
-    let Some(tints) = skin_xml.and_then(|xml| Tints::read(&oag_tables::fexml::parse(xml))) else {
-        report.push("menu backdrop: the skin authors no BackgroundAnimFury widget".to_string());
-        return None;
     };
     let settings = FuryBackdrop::read(&read_settings(archives, FURY_SETTINGS, report)?);
     let bloom_table = read_settings(archives, FURY_BLOOM_SETTINGS, report)?;

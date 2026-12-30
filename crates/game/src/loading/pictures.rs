@@ -119,7 +119,7 @@ pub(super) fn colours(
             front_end.root,
             title.plugin_definition,
             front_end.boot,
-            &[],
+            Default::default(),
             "",
             &mut Vec::new(),
         )

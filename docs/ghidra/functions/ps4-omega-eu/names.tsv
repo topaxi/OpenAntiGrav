@@ -340,3 +340,7 @@
 0x01380fc0	function	AiTrack_ProjectPosition	92	grid-layout.md
 0x01304ab0	function	Ship_Update	82	putting-craft-back.md
 0x017b1850	function	NativeShip_Update	84	putting-craft-back.md
+0x0153fd10	function	CampaignSelection_SetCardTargets	82	campaign-selection.md
+0x0153f180	function	CampaignSelection_Update	85	campaign-selection.md
+0x01540850	function	CampaignSelection_ApproachCard	85	campaign-selection.md
+0x01540ae0	function	CampaignSelection_SetMedalText	80	campaign-selection.md

@@ -230,9 +230,10 @@ fn the_front_ends_own_music_resolves_and_is_not_a_soundtrack_track() {
 fn the_front_ends_music_loads_through_the_engines_own_path() {
     let Some(image) = image() else { return };
     let cache = oag_testdata::scratch::cache("hd-music-ground-truth");
-    let (name, sound) = library::load_front_end(&GameLibrary, &image.display().to_string(), &cache)
-        .expect("loading the front end's music")
-        .expect("HD names one");
+    let (name, sound) =
+        library::load_front_end(&GameLibrary, &image.display().to_string(), None, &cache)
+            .expect("loading the front end's music")
+            .expect("HD names one");
 
     assert_eq!(Some(name.as_str()), oag_hd::MUSIC.front_end);
     assert!(
@@ -242,13 +243,38 @@ fn the_front_ends_music_loads_through_the_engines_own_path() {
     );
 }
 
-/// All four front-end candidates are on the disc, and the two the base/Fury
-/// axis chooses between are **different pieces of music**.
-///
-/// The size gap is the evidence, and it is why picking one unconditionally is
-/// recorded as a limitation rather than passed over: stereo against surround is
-/// one recording in two channel counts, but base against Fury is not one
-/// recording at all. See `oag_hd::names::FRONT_END_MUSIC_VARIANTS`.
+/// Each style loops its own track, and a source without the Fury one plays the title's own.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn each_front_end_style_loops_its_own_track() {
+    let Some(image) = image() else { return };
+    let cache = oag_testdata::scratch::cache("hd-music-ground-truth");
+    for (style, seconds) in oag_hd::loading::FEATURES.iter().zip([170.7, 44.0]) {
+        let (name, sound) = library::load_front_end(
+            &GameLibrary,
+            &image.display().to_string(),
+            style.front_end_music,
+            &cache,
+        )
+        .expect("loading the style's music")
+        .expect("both are on the disc");
+        assert_eq!(
+            name,
+            style
+                .front_end_music
+                .unwrap_or(oag_hd::names::FRONT_END_MUSIC)
+        );
+        assert!(
+            (sound.seconds() - seconds).abs() < 1.0,
+            "{}: {} s",
+            style.name,
+            sound.seconds()
+        );
+    }
+}
+
+/// All four front-end candidates are on the disc, and the two the style chooses between are
+/// different pieces of music.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn all_four_front_end_variants_exist_and_the_fury_one_is_different_music() {

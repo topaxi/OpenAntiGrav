@@ -350,6 +350,7 @@ impl Session {
             prompt: None,
             frontend_glow: shell.title.campaign.frontend_glow.is_some(),
             styled,
+            restyle: None,
             backdrop: shape.map(|shape| Backdrop {
                 player: oag_ui::frontend::Player::carried_loop(carried, frames, shape.frame_rate),
                 rect: shape.rect,

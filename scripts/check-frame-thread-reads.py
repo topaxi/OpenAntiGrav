@@ -83,6 +83,12 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     # `load_shell`: hands on to `load_shell_in` and reads nothing itself. Every call of either
     # name is counted where it is made.
     "crates/game/src/boot.rs": ("load_shell",),
+    # `read`: only the `lent-backdrop` job of `Lent::start` calls it.
+    "crates/game/src/boot/lent.rs": ("read",),
+    # `front_end_lender`: `load_front_end` below is its one caller, through `Library::lender`.
+    "crates/game/src/sound.rs": ("front_end_lender",),
+    # `load_front_end`: only the `menu-music` job calls it.
+    "crates/sound/src/library.rs": ("load_front_end",),
     # `games_folder_holds_package`: from `verdict`, which only the `check-files` and `add-game`
     # jobs (`launcher_stage/adding.rs`) call.
     "crates/game/src/launcher/add.rs": ("games_folder_holds_package",),

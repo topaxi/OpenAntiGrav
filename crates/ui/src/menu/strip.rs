@@ -23,7 +23,7 @@
 //! captures at ruler accuracy and came out within a unit of these, which is
 //! what says both are right.
 //!
-//! Ours, and marked where made: [`suits`]'s rule about which pages get drawn
+//! Ours, and marked where made: [`Menu::is_strip_page`]'s rule about which pages get drawn
 //! this way, the label's vertical placement inside its tab
 //! ([`super::Skin::tab_pad`], a measured figure this build's font atlas still
 //! needs), and - on a title with no blocks - the measured tab.
@@ -47,42 +47,34 @@
 
 use crate::frontend::{Align, Draw};
 
-use super::{Entry, Menu, Page, Skin, reveal::Tab, skin::Strip};
+use super::{Entry, Menu, Skin, reveal::Tab, skin::Strip};
 
-/// Whether this page can be drawn as a strip.
-///
-/// **Ours.** The rule is that every entry is *navigation* - a submenu, an
-/// action, or the way back - because a strip has nowhere to put a right-hand
-/// column: [`super::rows`] anchors a value at [`super::Skin::value_right`], and
-/// entries running left to right have no such edge to share.
-///
-/// It is shaped by what HD does rather than stated by it. Its own `<HorizMenu>`
-/// screens - `Main Menu`, `Additional`, `Extras`, `Controls Menu` - are all
-/// pages that only choose where to go next, while `Settings` and the rest of the
-/// pages that carry values are `<Item>` lists. That is a consistent split and it
-/// is not a declaration, so the rule is written here as this build's, not filed
-/// as a recovered one.
-///
-/// **On `assets/ui/menu.toml` as it stands this fires on the root page alone.**
-/// `options` looks like `Additional` and would be a strip on HD's own reading,
-/// but this build hangs a `choice` off it, so it keeps its value column. Counted
-/// rather than assumed: of the seven pages, `main` is the only one with no
-/// `choice`, `toggle` or `binding` on it.
-///
-/// Matched on the variant rather than on [`Entry::value`], deliberately: a
-/// `choice` whose list the source turned out not to carry has no value to show
-/// and is still a choice, and a page of those must not silently become a strip.
-pub(super) fn suits(page: &Page) -> bool {
-    // The pause screen is a column on every title: HD authors it as a vertical stack of `Block`s
-    // and `List`s, not a `<HorizMenu>`.
-    page.id != super::definition::PAUSE_PAGE
-        && !page.entries.is_empty()
-        && page.entries.iter().all(|entry| {
-            matches!(
-                entry,
-                Entry::Submenu { .. } | Entry::Run { .. } | Entry::Back { .. }
-            )
-        })
+impl Menu {
+    /// Whether the page at index `page` is drawn as a strip on a title that has one: the root
+    /// page alone, so every page under it is a column of rows.
+    ///
+    /// **Ours.** HD draws some of its deeper navigation pages as a `<HorizMenu>` too
+    /// (`docs/formats/hd-frontend.md`, "Which pages this build draws as a strip").
+    ///
+    /// A root page with a value on it stays a column: [`super::rows`] anchors a value at
+    /// [`super::Skin::value_right`], and entries running left to right have no such edge to
+    /// share. Matched on the variant rather than on [`Entry::value`]: a `choice` whose list the
+    /// source does not carry has no value to show and is still a choice.
+    ///
+    /// The pause screen is a column on every title: HD authors it as a vertical stack of
+    /// `Block`s and `List`s.
+    pub(super) fn is_strip_page(&self, page: usize) -> bool {
+        let definition = &self.definition.pages[page];
+        page == self.definition.root
+            && definition.id != super::definition::PAUSE_PAGE
+            && !definition.entries.is_empty()
+            && definition.entries.iter().all(|entry| {
+                matches!(
+                    entry,
+                    Entry::Submenu { .. } | Entry::Run { .. } | Entry::Back { .. }
+                )
+            })
+    }
 }
 
 /// The entries of `menu`'s current page, left to right along the strip.

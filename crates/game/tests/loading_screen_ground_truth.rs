@@ -353,10 +353,9 @@ fn a_style_takes_the_ground_its_own_pictures_were_drawn_for() {
 /// An unpicked style is the style the menus are drawn in, and the whole screen follows it:
 /// the pictures, the mode icon's clip and the four globals.
 ///
-/// The menus never read `display.front_end_style`: they are in the style of the archive the
-/// source serves (`oag_game::boot`'s block art). The loading deck used to take HD's first
-/// entry instead, so a player who never touched OPTIONS saw HD's white art on Fury's black
-/// page. Taking the first entry again fails the first assertion.
+/// With nothing picked the menus are in the style of the archive the source serves
+/// (`oag_game::boot`'s block art), which on this disc is not HD's first entry: white art on
+/// Fury's black page fails the first assertion.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn an_unpicked_style_is_the_one_the_menus_are_drawn_in() {

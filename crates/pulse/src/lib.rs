@@ -319,7 +319,7 @@ pub const TITLE: &Title = &Title {
         grid_archive: None,
         fury_card_gain: None,
         grid_card_pose: None,
-        selection_card_scale: None,
+        selection_cards: None,
         medal_tier_rows: None,
         // `Cell_EvaluateMedal` (`0x088bf620`) compares these modes with `>=`: a kill count is a target to reach.
         counting_modes: &["Zone", "Elimination"],

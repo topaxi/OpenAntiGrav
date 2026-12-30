@@ -41,7 +41,7 @@ fn fury(image: &Path) -> std::sync::Arc<boot::fury::FuryAssets> {
         .expect("the Fury style authors the widget")
     {
         boot::backdrop::MenuBackdrop::Fury(assets) => std::sync::Arc::clone(assets),
-        boot::backdrop::MenuBackdrop::Scene(_) => panic!("the Fury style draws the Fury widget"),
+        _ => panic!("the Fury style draws its own disc's clouds"),
     }
 }
 

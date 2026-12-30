@@ -62,6 +62,10 @@ fn build_named(
     Ok(Some((model, built.describe(), textures)))
 }
 
+/// The pictures a set of cards binds twice over, by path: the elements atlas is one file for the
+/// whole campaign and the slowest part of a card to decode. `None` is a file that will not read.
+pub type Pictures = std::collections::BTreeMap<String, Option<std::sync::Arc<mesh::ModelTexture>>>;
+
 /// [`super::model_named`] for a flyer card: the PS4 scene when the `.rcsmodel`
 /// beside `entry` is one, else the PS3 path. Scoped to the flyer cards, like
 /// [`model`] to the selection screens: [`super::model_named`] stays as it was.
@@ -71,6 +75,8 @@ fn build_named(
 /// its alpha texture). It is on for the `Campaign Selection` cards alone, the ones an original
 /// frame has measured (`docs/ui/campaign-screens.md`, "Omega: `Campaign Selection`").
 ///
+/// `pictures` holds what [`coverage_from_the_atlas`] decoded for the cards before this one.
+///
 /// # Errors
 ///
 /// The entry is missing or will not decode.
@@ -78,6 +84,7 @@ pub fn model_named(
     archives: &mut oag_assets::Archives,
     entry: &str,
     keyed: bool,
+    pictures: &mut Pictures,
 ) -> Result<(Model, Vec<String>)> {
     if let Some(sibling) = mesh::rcs::sibling_name(entry)
         && let Ok(geometry) = archives.read_name(&sibling)
@@ -90,7 +97,7 @@ pub fn model_named(
             log::debug!("card model {entry}: {report}");
             model.keep_nearest();
             alpha_from_the_picture(&mut model);
-            coverage_from_the_atlas(archives, &geometry, &mut model);
+            coverage_from_the_atlas(archives, &geometry, &mut model, pictures);
             // The flyer cuts and mirrors these vertices, so the looks go in first.
             oag_mesh_render::mesh_render::encode::lower(&mut model);
             return Ok((model, textures));
@@ -134,6 +141,7 @@ fn coverage_from_the_atlas(
     archives: &mut oag_assets::Archives,
     geometry: &[u8],
     model: &mut Model,
+    pictures: &mut Pictures,
 ) {
     use mesh::slots;
     let Ok(decoded) = oag_rcs::rcsmodel::psp2::parse(geometry) else {
@@ -148,8 +156,16 @@ fn coverage_from_the_atlas(
         }
     }
     let mut read = |path: &str| -> Option<std::sync::Arc<mesh::ModelTexture>> {
-        let blob = archives.read_name(path).ok()?;
-        mesh::ModelTexture::from_gnf(path, &blob).map(std::sync::Arc::new)
+        if let Some(held) = pictures.get(path) {
+            return held.clone();
+        }
+        let picture = archives
+            .read_name(path)
+            .ok()
+            .and_then(|blob| mesh::ModelTexture::from_gnf(path, &blob))
+            .map(std::sync::Arc::new);
+        pictures.insert(path.to_string(), picture.clone());
+        picture
     };
     for (slot, &index) in materials.iter().enumerate() {
         let material = &decoded.materials[index];

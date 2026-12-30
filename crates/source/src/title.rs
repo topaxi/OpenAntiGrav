@@ -408,6 +408,14 @@ pub fn is_preferred_effect_lender(title: &Title) -> bool {
     title.slug() == oag_hd::TITLE.slug()
 }
 
+/// Whether `title`'s disc lends the flying ships behind the menus and the music under them to a
+/// front-end style another title ships without them (Omega's `FURY`): Wipeout HD/Fury. Here for the reason
+/// [`borrowed_zoom_ring`] is.
+#[must_use]
+pub fn lends_fury_front_end(title: &Title) -> bool {
+    title.slug() == oag_hd::TITLE.slug()
+}
+
 /// The title whose water law `graphics.water`'s `value` borrows, or `None` for `off`,
 /// `original` and `enhanced` (this project's own). Here for the reason [`borrowed_zoom_ring`] is: the one place a title package is
 /// named for another's data.

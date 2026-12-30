@@ -503,27 +503,26 @@ pub fn load_shell_in(
     // name `font` cannot spell is not offered; it still loads for a saved choice.
     let offered = oag_ui::language::load::pickable(&languages, &font, &mut report);
     steps.lap("font");
-    // **`TitleFrame` is appended here, not carried in `profile.fallback_images`
-    // itself.** Its own real `src` differs by pressing - `Screen_
-    // ConstructTitleScreen` bakes a different, region-suffixed literal into
-    // each disc's own executable (`docs/ghidra/functions/psp-pure-eu/
-    // title-screen.md`) - and `BootProfile.fallback_images` is one `&'static`
-    // table shared by every source a title opens, with no room for that axis.
-    // Every other title's own table is empty, so this is additive rather than
-    // a behaviour change for them; see `oag_pure::frontend::title_frame_src`'s
-    // own doc comment for why the fallback is EU rather than a guess when the
-    // serial cannot be read at all.
+    // `TitleFrame` is appended here because its real `src` differs by pressing (`docs/ghidra/
+    // functions/psp-pure-eu/title-screen.md`), an axis the one `&'static` table has no room for;
+    // `oag_pure::frontend::title_frame_src` says why an unread serial falls back to EU.
     let mut fallback_images = profile.fallback_images.to_vec();
     if let Some(pressings) = title.pressings {
         fallback_images.push(pressings.of(archives.layout.serial.as_deref()).title_frame);
     }
     let movie_region = resolve_movie_region(title, archives.layout.serial.as_deref());
+    let style_globals =
+        crate::front_end_style::menu_globals(&mut archives, title, style, &mut report);
+    let styled = crate::front_end_style::boot_profile(profile, style);
     let mut screens = load_screens(
         &mut archives,
         front_end.root,
         title.plugin_definition,
-        &crate::front_end_style::boot_profile(profile, style),
-        &fallback_images,
+        &styled,
+        oag_ui_screens::shell::screens::Own {
+            fallback_images: &fallback_images,
+            style_globals: &style_globals,
+        },
         movie_region,
         &mut report,
     )?;
@@ -870,7 +869,7 @@ pub fn load_shell_in(
         .and_then(|b| expand(&b).ok());
     let fury_backdrop = backdrop::load(
         &mut archives,
-        (sprites::fury_style(&screens), profile.menu_scene),
+        (sprites::fury_style(&screens), &styled),
         skin_xml.as_deref(),
         &mut report,
     );
@@ -1463,6 +1462,7 @@ pub mod demo_config;
 pub mod fonts;
 pub mod fury;
 mod includes;
+pub mod lent;
 pub mod map_seed;
 mod movies;
 mod options;

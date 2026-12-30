@@ -24,13 +24,11 @@ pub(crate) fn style_of(settings: &crate::settings::Settings) -> Option<&str> {
     (!name.is_empty()).then_some(name)
 }
 
-/// The styles `title` ships and its own program never picks. None in a build without the
-/// `dev-cli` feature, so a packaged game offers what the original offers.
+/// The styles `title` ships and its own program never picks.
 fn unused(title: &'static oag_title::Title) -> &'static [oag_title::boot::UnusedStyle] {
-    match title.front_end {
-        Some(front_end) if cfg!(feature = "dev-cli") => front_end.boot.unused_styles,
-        _ => &[],
-    }
+    title
+        .front_end
+        .map_or(&[], |front_end| front_end.boot.unused_styles)
 }
 
 /// The one of `styles` named `style`.
@@ -44,11 +42,28 @@ fn named(
         .find(|unused| unused.loading.name.eq_ignore_ascii_case(style))
 }
 
-/// Whether the menus of `title` are drawn in the saved style, so a change of it has to read
-/// them again. Elsewhere they are in the style of the archive the source serves.
+/// Whether `title` has more than one style, so a change of it has to read the menus again.
 #[must_use]
 pub(crate) fn restyles_menus(title: &'static oag_title::Title) -> bool {
-    !unused(title).is_empty()
+    choices(title).len() > 1
+}
+
+/// The colours the menus take over the served front end's own, for a saved `style` whose
+/// ground is another copy's. Empty for the served style, and for none saved.
+pub(crate) fn menu_globals(
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+    style: Option<&str>,
+    report: &mut Vec<String>,
+) -> Vec<(String, String)> {
+    if style.is_none() || !restyles_menus(title) {
+        return Vec::new();
+    }
+    let resolved = resolve(archives, title, style, "menus", report);
+    match (resolved.taken_from, resolved.root) {
+        (Some(_), Some(root)) => root.globals.into_iter().collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// `profile` with the colours of the saved `style`, where that is one of its unused ones.
@@ -57,16 +72,20 @@ pub(crate) fn boot_profile(
     profile: &'static oag_title::BootProfile,
     style: Option<&str>,
 ) -> oag_title::BootProfile {
-    let styles = if cfg!(feature = "dev-cli") {
-        profile.unused_styles
-    } else {
-        &[]
-    };
     let mut profile = *profile;
-    if let Some(unused) = named(styles, style) {
+    if let Some(unused) = named(profile.unused_styles, style) {
         profile.colour_template = Some(unused.colour_template);
     }
     profile
+}
+
+/// Whether `profile` ([`boot_profile`]'s) is in one of its title's unused styles.
+#[must_use]
+pub(crate) fn is_unused(profile: &oag_title::BootProfile) -> bool {
+    profile
+        .unused_styles
+        .iter()
+        .any(|unused| profile.colour_template == Some(unused.colour_template))
 }
 
 /// The styles a title's front end comes in, by the disc's own names: what the menu's
@@ -80,6 +99,24 @@ pub(crate) fn choices(title: &'static oag_title::Title) -> Vec<oag_ui::menu::Cho
         .chain(unused(title).iter().map(|unused| &unused.loading))
         .map(|style| oag_ui::menu::Choice::plain(style.name))
         .collect()
+}
+
+/// The track the menus play in the style they are in, where it has one of its own: the saved
+/// `style`, or with none saved the one whose ground is the served front end's (`dark`).
+#[must_use]
+pub(crate) fn menu_track(
+    title: &'static oag_title::Title,
+    style: Option<&str>,
+    dark: bool,
+) -> Option<&'static str> {
+    if let Some(unused) = named(unused(title), style) {
+        return unused.loading.front_end_music;
+    }
+    let styles = title.loading?.features;
+    style
+        .and_then(|name| (styles.iter()).find(|own| own.name.eq_ignore_ascii_case(name)))
+        .or_else(|| styles.iter().find(|own| own.dark_ground == dark))?
+        .front_end_music
 }
 
 /// What a saved style resolves to on one source.
@@ -250,23 +287,23 @@ mod tests {
         choices(title).into_iter().map(|c| c.value).collect()
     }
 
-    /// HD/Fury offers its two styles in every build. Omega offers the one it ships and never
-    /// picks in a build with the development flags only, so its row is hidden in a packaged one.
+    /// HD/Fury offers its two styles, and Omega the one it ships and never picks beside its own.
     #[test]
-    fn omegas_unused_style_is_offered_by_development_builds_alone() {
+    fn omega_offers_the_style_it_ships_and_never_shows() {
         assert_eq!(names(oag_hd::TITLE), ["HD", "FURY"]);
-        assert!(!restyles_menus(oag_hd::TITLE));
+        assert!(restyles_menus(oag_hd::TITLE));
+        assert!(!restyles_menus(oag_pulse::TITLE));
 
-        let dev = cfg!(feature = "dev-cli");
-        let expected: &[&str] = if dev { &["HD", "FURY"] } else { &["HD"] };
-        assert_eq!(names(oag_omega::TITLE), expected);
-        assert_eq!(restyles_menus(oag_omega::TITLE), dev);
+        assert_eq!(names(oag_omega::TITLE), ["HD", "FURY"]);
+        assert!(restyles_menus(oag_omega::TITLE));
 
         let profile = oag_omega::TITLE.front_end.expect("a front end").boot;
-        let template = |style| boot_profile(profile, style).colour_template;
-        assert_eq!(template(None), Some("WOHD_Colours"));
-        assert_eq!(template(Some("HD")), Some("WOHD_Colours"));
-        let fury = if dev { "Fury_Colours" } else { "WOHD_Colours" };
-        assert_eq!(template(Some("fury")), Some(fury));
+        let template = |style| {
+            let profile = boot_profile(profile, style);
+            (profile.colour_template, is_unused(&profile))
+        };
+        assert_eq!(template(None), (Some("WOHD_Colours"), false));
+        assert_eq!(template(Some("HD")), (Some("WOHD_Colours"), false));
+        assert_eq!(template(Some("fury")), (Some("Fury_Colours"), true));
     }
 }

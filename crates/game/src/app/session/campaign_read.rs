@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use log::warn;
 use oag_thread::prepared::Prepared;
 use oag_ui::language::StringTable;
+use oag_ui::menu;
 
 use super::Session;
 use crate::app::stage::Stage;
@@ -92,6 +93,13 @@ fn open(key: &Key) -> Option<oag_assets::Archives> {
 
 impl Inputs {
     fn read(self) -> Loaded {
+        let begun = web_time::Instant::now();
+        let loaded = self.read_screens();
+        log::debug!("the campaign's screens read in {:.0?}", begun.elapsed());
+        loaded
+    }
+
+    fn read_screens(self) -> Loaded {
         let Some(mut archives) = open(&self.key) else {
             return Loaded::Nothing;
         };
@@ -115,6 +123,8 @@ impl Inputs {
                 }
             };
         }
+        // The cards share most of their textures.
+        let mut archives = archives.memoising_reads();
         let mut strings = self.strings;
         // **HD/Fury only**: `Campaign Selection`'s own `ScreenTitle`/subtitle
         // idstrings (`FE_RC_SELECT`/`FE_CAMPSEL_MODES`) and its two entries'
@@ -340,6 +350,33 @@ impl Session {
             });
         }
         self.preps.campaign.as_mut()
+    }
+
+    /// Starts the read a press on RACE CAMPAIGN will take, while a page with that row is up.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn read_campaign_ahead(&mut self) {
+        let Stage::Menu(stage) = self.stack.top() else {
+            return;
+        };
+        let offered = stage.menu.page().entries.iter().any(|entry| {
+            matches!(
+                entry,
+                menu::Entry::Run {
+                    action: menu::Action::OpenCampaign,
+                    ..
+                }
+            )
+        });
+        // A front end being read again would make this read of the one it replaces.
+        if !offered || self.preps.rereading_menus() {
+            return;
+        }
+        if let Some(key) = self.campaign_key(false).map(|key| Key {
+            custom: None,
+            ..key
+        }) {
+            let _started = self.campaign_read(key);
+        }
     }
 
     /// Starts the read RETURN TO GRID will take, once the campaign race on screen has finished:

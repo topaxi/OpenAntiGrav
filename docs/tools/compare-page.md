@@ -733,7 +733,7 @@ as ours also uses the same in the end - both changes below follow that.
   (`check-compare-environment.py`, `check_hd_hull` and `check_hd_pilot_assist`). `rpcs3-hd-cold-pair.sh` writes the option off
   before `Restart Race` (`scripts/rpcs3-hd-pilot-assist.py --off`; the save is not written), and the bracket is gone from the frame.
 - **The original's Menu Style must be FURY for a menu or loading pair.** This profile boots the front end in the HD (white) style and ours' `--menu-page`
-  draws only the Fury one whatever `display.front_end_style` says (mean grey 115 to 240 against 4 to 10 on the first try), so the original is switched: `Main Menu` ->
+  profile pins `display.front_end_style` to `FURY` (mean grey 115 to 240 against 4 to 10 on the first try), so the original is switched: `Main Menu` ->
   `OPTIONS` -> `GAME`, down 8 rows to `MENU STYLE`, `right`, **`cross`** to confirm (`circle` cancels and the style reverts), back with `circle`.
   The choice then survives a reboot of the same private config. Presses on this emulator drop about one in three, so every step reads the screen
   (`rpcs3-drive.py status`) or the frame's brightness (below 0.3 on a Fury menu) before the next.

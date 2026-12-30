@@ -563,3 +563,42 @@ fn the_menu_blocks_art_is_the_discs_and_the_swatch_is_the_texel() {
         shell.report
     );
 }
+
+/// The menus boot in the style that is saved, whichever archive declares it: the page's
+/// colours, the cut corners of its blocks and the backdrop. Nothing saved, or a name the disc
+/// does not have, leaves the style of the archive the disc serves.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn the_menus_boot_in_the_saved_style() {
+    let Some(image) = image() else { return };
+    let options = oag_game::boot::Options {
+        source: image.display().to_string(),
+        language: None,
+        dlc: Vec::new(),
+        leg: oag_ui::frontend::Leg::LogoFmv,
+        movie: None,
+        audio_cache: oag_source::cache::default_audio_cache_dir(),
+        extent: oag_game::movie::Extent::Frames(1),
+        no_video: true,
+        find_texture_packs: None,
+    };
+    let look = |style| {
+        let shell = oag_game::boot::load_shell_in(&options, style)
+            .expect("the shell loads")
+            .0;
+        let ground =
+            (shell.screens.resolve("FEGlobals->HD_BG")).and_then(oag_ui::screen::parse_argb);
+        let clear = match shell.frame.clear {
+            Some(oag_ui::frontend::Draw::Fill { color, .. }) => color,
+            ref other => panic!("no ground: {other:?}"),
+        };
+        let blocks = shell.frame.blocks.as_ref().is_some_and(|art| art.fury);
+        (ground, clear, blocks)
+    };
+    let black = (Some(0xFF00_0000), [0.0, 0.0, 0.0, 1.0], true);
+    let white = (Some(0xFFFF_FFFF), [1.0; 4], false);
+    assert_eq!(look(Some(oag_hd::loading::STYLE_HD)), white);
+    assert_eq!(look(Some(oag_hd::loading::STYLE_FURY)), black);
+    assert_eq!(look(None), black, "DATA00 serves Fury");
+    assert_eq!(look(Some("NO SUCH STYLE")), black);
+}

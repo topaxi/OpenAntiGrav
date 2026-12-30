@@ -236,6 +236,22 @@ fn the_underline_slides_in_on_arrival_and_blinks() {
     );
 }
 
+/// A menu rebuilt while it is on screen, as when a scan of the music lands just after the
+/// start, goes on with the page's clock: the underline keeps blinking.
+#[test]
+fn a_menu_rebuilt_in_place_keeps_the_pages_clock() {
+    let mut before = Menu::new(built_in());
+    for _ in 0..100 {
+        before.tick_focus(1.0 / 6.0);
+    }
+    let mut after = Menu::new(built_in());
+    after.take_over(&before);
+    assert_eq!(after.ticks_since_arrival(), Some(100));
+    after.tick_focus(1.0 / 6.0);
+    assert_eq!(after.ticks_since_arrival(), Some(101));
+    assert_eq!(after.focus_of(after.selected()), 1.0);
+}
+
 /// A selected block's width eases toward its target by a sixth of the
 /// remaining distance a tick, and snaps when a page arrives.
 #[test]

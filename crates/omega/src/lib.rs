@@ -54,6 +54,7 @@ pub mod main_menu;
 pub mod pause_menu;
 pub mod prompts;
 pub mod race;
+mod selection_cards;
 mod shockwave;
 pub mod weapons;
 
@@ -506,7 +507,7 @@ pub const TITLE: &Title = &Title {
             yaw: -0.25,
             offset: [29.0, 13.3, -129.0],
         }),
-        selection_card_scale: Some(0.903),
+        selection_cards: Some(selection_cards::SELECTION_CARDS),
         // Bronze, silver, gold from the top of each block of the `.gnf`, read off its texels and
         // the shadPS4 `cell-select` frame (`docs/formats/omega-status.md`, "The medal atlas").
         medal_tier_rows: Some([2, 1, 0]),

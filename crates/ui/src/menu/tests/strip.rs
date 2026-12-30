@@ -426,7 +426,7 @@ fn with_no_frame_colours_nothing_but_the_text_draws() {
 /// `options` is the case worth pinning: HD's own `Additional` screen is a
 /// `<HorizMenu>` and this build hangs a `choice` off its counterpart, so the
 /// page that looks most like a strip is the one that cannot be one. See
-/// `strip::suits`.
+/// `Menu::is_strip_page`.
 #[test]
 fn a_page_with_a_value_column_stays_a_column() {
     let mut menu = Menu::new(built_in_hd());
@@ -483,6 +483,25 @@ fn a_title_that_authors_no_strip_draws_a_column() {
     }
 }
 
+/// Only the first page is drawn across. A page under it is a column that up and down step,
+/// also one that only leads on to other pages, as DISPLAY and GRAPHICS do.
+#[test]
+fn a_page_under_the_first_is_a_column_even_when_it_only_leads_on() {
+    let menu = Menu::new(built_in_hd());
+    let pages = &menu.definition.pages;
+    let strips: Vec<&str> = (0..pages.len())
+        .filter(|&page| menu.is_strip_page(page))
+        .map(|page| pages[page].id.as_str())
+        .collect();
+    assert_eq!(strips, [pages[menu.definition.root].id.as_str()]);
+    let leads_on = |id: &str| {
+        let page = pages.iter().find(|page| page.id == id).expect(id);
+        (page.entries.iter())
+            .all(|entry| matches!(entry, Entry::Submenu { .. } | Entry::Back { .. }))
+    };
+    assert!(leads_on("display") && leads_on("graphics"));
+}
+
 /// Right and left step a strip, because that is the axis it is drawn on.
 #[test]
 fn right_and_left_step_a_strip() {
@@ -511,7 +530,7 @@ fn right_and_left_do_not_step_a_column() {
     );
 
     // And on a strip title, a page that is not a strip behaves the same way:
-    // the flag says what the disc draws, `suits` says which pages. Five
+    // the flag says what the disc draws, `is_strip_page` says which. Five
     // downs past RACE CAMPAIGN, RACEBOX, REPLAYS, REMIX, SPLIT SCREEN - see
     // `a_page_with_a_value_column_stays_a_column`'s own comment.
     let mut menu = Menu::new(built_in_hd());

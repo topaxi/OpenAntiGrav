@@ -9,6 +9,14 @@
 
 use super::*;
 
+/// The track the front end's style plays instead of the title's own, and the one sounding.
+#[derive(Debug, Default)]
+pub(super) struct StyleTrack {
+    wanted: Option<&'static str>,
+    /// What the landed loop was read from ([`Loaded::what`]).
+    playing: Option<String>,
+}
+
 /// What the menu-music worker hands back.
 pub(super) struct MenuLanded {
     /// HD's authored mix, when the booted title has one.
@@ -16,6 +24,18 @@ pub(super) struct MenuLanded {
     loaded: Result<Option<Loaded>>,
     /// The front end's spectrum sidecar; `Ok(None)` for a title that ships none.
     spectrum: Result<Option<oag_music::spectrum::Spectrum>>,
+}
+
+#[cfg(test)]
+impl MenuLanded {
+    /// A read that found `loaded` and nothing else.
+    pub(super) fn of(loaded: Loaded) -> Self {
+        Self {
+            maps: None,
+            loaded: Ok(Some(loaded)),
+            spectrum: Ok(None),
+        }
+    }
 }
 
 /// The menu music being read, polled by [`Audio::tick`].
@@ -33,7 +53,14 @@ impl MenuJob {
     /// Reads the mix tables and the menu's music for `discs` in the background.
     ///
     /// Without `soundtrack` it reads the mix tables alone: no loop to decode and no spectrum.
-    fn spawn(discs: MusicDiscs, choice: MusicSource, cache_dir: PathBuf, soundtrack: bool) -> Self {
+    /// `styled` is the track of the menus' style, if it has one of its own.
+    fn spawn(
+        discs: MusicDiscs,
+        choice: MusicSource,
+        cache_dir: PathBuf,
+        soundtrack: bool,
+        styled: Option<&'static str>,
+    ) -> Self {
         Self(oag_thread::Task::spawn("menu-music", move || {
             discs.wait_surveyed();
             let maps = match discs.booted() {
@@ -50,7 +77,7 @@ impl MenuJob {
                 Some(Platform::Ps2) => {
                     race_music::fetch_track(&discs, choice, &cache_dir, MUSIC_TRACK)
                 }
-                _ => front_end_music(&discs, &cache_dir),
+                _ => front_end_music(&discs, styled, &cache_dir),
             };
             let spectrum = match discs.pick(MusicSource::Auto) {
                 _ if !soundtrack => Ok(None),
@@ -138,9 +165,32 @@ impl Audio {
             choice,
             cache_dir.to_path_buf(),
             self.soundtrack,
+            self.menu_style.wanted,
         ));
         self.poll_menu_job();
         self.settle_if_dumping();
+    }
+
+    /// Names the track of the style the menus are in, or `None` for the title's own loop.
+    ///
+    /// Before [`Self::start_music`] it only says what that will read. Afterwards a changed
+    /// track is read in the background and takes over from its start as it lands, the old one
+    /// playing until then; under a race it is kept for [`Self::pause_race_music`].
+    pub fn set_menu_track(
+        &mut self,
+        track: Option<&'static str>,
+        discs: &MusicDiscs,
+        choice: MusicSource,
+        cache_dir: &Path,
+    ) {
+        if self.menu_style.wanted == track {
+            return;
+        }
+        self.menu_style.wanted = track;
+        if self.music_attempted {
+            self.music_attempted = false;
+            self.start_music(discs, choice, cache_dir);
+        }
     }
 
     /// Applies [`Self::menu_job`] once it has landed; a no-op while in flight.
@@ -176,6 +226,11 @@ impl Audio {
         }
         match landed.loaded {
             Ok(Some(loaded)) => {
+                // A style whose own track no disc has plays on in the loop it had.
+                if self.menu_style.playing.as_ref() == Some(&loaded.what) {
+                    return;
+                }
+                self.menu_style.playing = Some(loaded.what.clone());
                 let seconds = loaded.sound.seconds();
                 // So `pause_race_music` can restart this decode without the disc or a decoder.
                 self.menu_sound = Some(Arc::clone(&loaded.sound));
@@ -186,10 +241,13 @@ impl Audio {
                 }
                 // A race that started while this was read owns the music bus;
                 // `pause_race_music` starts the loop from `menu_sound` later.
-                if self.race_context.is_some() || self.race_voice.is_some() || self.music.is_some()
-                {
+                if self.race_context.is_some() || self.race_voice.is_some() {
                     debug!("audio: music {} kept for after the race", loaded.what);
                     return;
+                }
+                // The loop of the style before this one.
+                if let Some(playing) = self.music.take() {
+                    self.output.with_mixer(|mixer| mixer.stop(playing));
                 }
                 self.music = self
                     .output

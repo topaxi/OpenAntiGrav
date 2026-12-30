@@ -34,8 +34,8 @@ impl Session {
         let Some((mut model, true)) = self.model_where_stood(&shell) else {
             return;
         };
-        model.settle();
         if let Some(stage) = self.stack.menus_mut() {
+            model.take_over(&stage.menu);
             stage.menu = model;
         }
     }

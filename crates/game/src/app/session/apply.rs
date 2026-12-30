@@ -12,6 +12,7 @@ use oag_present::drs;
 use oag_present::perf;
 use oag_ui::menu;
 
+use crate::app::menu_stage::restyle::{self, Restyle};
 use crate::app::stage::Stage;
 use crate::app::window::{centred_on, choose_monitor, fullscreen};
 
@@ -340,8 +341,15 @@ impl Session {
             // race.
             "display.front_end_style" => {
                 self.settings.display.front_end_style = text.to_string();
+                self.follow_menu_track();
                 let title = self.shell.as_ref().map(|shell| shell.title);
                 if title.is_some_and(crate::front_end_style::restyles_menus) {
+                    if let Some(stage) = self.stack.menus_mut() {
+                        stage.restyle = Some(Restyle::begin(
+                            stage.restyle.as_ref(),
+                            restyle::ground(&stage.frame),
+                        ));
+                    }
                     self.resupply_language();
                 } else {
                     self.reload_loading_assets();

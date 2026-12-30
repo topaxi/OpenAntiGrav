@@ -235,7 +235,7 @@ fn campaign_selections_cards_land_where_rpcs3_shows_them() {
         })
         .collect();
     let flyers = oag_game::flyer::Flyers::load(&mut archives, widgets, &cards)
-        .with_campaigns(campaigns, 1.0);
+        .with_campaigns(campaigns, None);
     assert!(flyers.report.is_empty(), "{:?}", flyers.report);
     let rects = |selected| {
         let shows = flyers.selection_shows(selected);
@@ -275,7 +275,7 @@ fn campaign_selections_unfocused_card_is_dimmed() {
     let screens = oag_ui::screen::Screens::from_xml(&xml);
     let widgets = flyer::read(&xml, &screens);
     let flyers = oag_game::flyer::Flyers::load(&mut archives, widgets, &[])
-        .with_campaigns(campaign_cards(&xml, &screens), 1.0);
+        .with_campaigns(campaign_cards(&xml, &screens), None);
     use oag_game::flyer::{FOCUSED_TINT, UNFOCUSED_TINT};
     use oag_ui_screens::campaign::selection::Campaign;
     for (selected, fury, hd) in [
@@ -498,6 +498,7 @@ fn the_fury_card_is_a_different_picture_at_two_clocks_of_its_loop() {
         &mut archives,
         &flyer::front_entry("09_blitzed"),
         false,
+        &mut Default::default(),
     )
     .expect("the card decodes");
     assert_eq!(model.anim_nodes.len(), 34, "the nodes the card animates");

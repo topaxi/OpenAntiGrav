@@ -63,7 +63,7 @@ fn the_front_ends_music_loads_through_the_engines_own_path() {
     let Some(source) = source() else { return };
     let cache = oag_testdata::scratch::cache("2048-music-ground-truth");
     let (name, sound) =
-        library::load_front_end(&GameLibrary, &source.display().to_string(), &cache)
+        library::load_front_end(&GameLibrary, &source.display().to_string(), None, &cache)
             .expect("loading the front end's music")
             .expect("2048 names one");
 

@@ -21,6 +21,7 @@ mod change;
 mod footer;
 mod hub;
 mod pause_card;
+pub(crate) mod restyle;
 mod scene_blur;
 /// What is drawn over the menus rather than as one of their pages: the pause tint
 /// and Wipeout Pure's SINGLE PLAYER screens.
@@ -167,6 +168,8 @@ pub(crate) struct MenuStage {
     /// [`Self::renderer`]. `None` on every other source, and then the rows sit
     /// on the movie or on the page's clear.
     pub(crate) styled: Option<crate::boot::backdrop::Live>,
+    /// The change of style on its way, if one is.
+    pub(crate) restyle: Option<restyle::Restyle>,
     /// Whether this title's front end blooms over the glow mask its widgets stamp
     /// ([`oag_title::Campaign::frontend_glow`]); the picker's stamps are dropped otherwise.
     pub(crate) frontend_glow: bool,
@@ -287,6 +290,7 @@ impl MenuStage {
         if let Some(styled) = self.styled.as_mut().filter(|_| backdrop_runs) {
             styled.tick(self.menu.depth() == 1, bands);
         }
+        self.restyle.take_if(|fade| !fade.tick());
         // The same fixed `dt` the backdrop is stepped with, and for the same
         // reason: nothing on this stage reads the wall clock, so two runs of
         // the same `--ticks` produce the same picture. See `oag_ui::anim`.
@@ -829,7 +833,7 @@ impl MenuStage {
                                     frozen_race,
                                     &|src| campaign.sprites.get(src),
                                     &footer_overlay,
-                                    !campaign.flyer_shows().is_empty(),
+                                    campaign.selection_cards(),
                                 )
                             }
                             None => oag_ui::menu::Layers::default(),
@@ -1240,6 +1244,7 @@ impl MenuStage {
         };
         // See [`footer::resolve_clip`] for the marquee/ticker trade-off.
         let clip = footer::resolve_clip(clip, ticker_clip, frozen_race);
+        let list = self.restyled(list, backdrop_draws, frozen_race, viewport);
 
         // `LoadOp::Load` over a parked race - `Session::draw` already
         // resolved its scene into `view` this frame, and clearing here would

@@ -594,6 +594,8 @@ pub struct Audio {
     /// The menu voice's decoded sound, so leaving a race resumes it without
     /// re-reading the disc or decoding it again. `None` with no decodable menu music.
     menu_sound: Option<Arc<Sound>>,
+    /// Which track the front end's style plays.
+    menu_style: menu_music::StyleTrack,
     /// The front end's spectrum sidecar, when the title ships one and it read.
     menu_spectrum: Option<oag_music::spectrum::Spectrum>,
     /// The race's held voices and generator. `None` outside a race and when the
@@ -763,6 +765,7 @@ impl Audio {
             race_tracks: 0,
             race_cache: None,
             menu_sound: None,
+            menu_style: Default::default(),
             menu_spectrum: None,
             race_context: None,
             race_prefetch: None,
@@ -1363,13 +1366,17 @@ fn load_track(
 /// The PSP's front-end music, for every source but PS2. Not routed through
 /// [`Audio::fetch`]: it is not a soundtrack track and has no counterpart, which
 /// the caller records by leaving [`Audio::music_from`] unset.
-fn front_end_music(discs: &MusicDiscs, cache_dir: &Path) -> Result<Option<Loaded>> {
+fn front_end_music(
+    discs: &MusicDiscs,
+    styled: Option<&str>,
+    cache_dir: &Path,
+) -> Result<Option<Loaded>> {
     let _work = probe::work("the front end's music read and decode");
     let Some((source, _)) = discs.pick(MusicSource::Auto) else {
         return Ok(None);
     };
     Ok(
-        load_front_end(discs.library, source, cache_dir)?.map(|(what, sound)| Loaded {
+        load_front_end(discs.library, source, styled, cache_dir)?.map(|(what, sound)| Loaded {
             // Unstamped: no counterpart on the other disc, so nothing may swap it.
             from: None,
             sound: Arc::new(sound),

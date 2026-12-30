@@ -115,6 +115,30 @@ pub struct CardPose {
     pub offset: [f32; 3],
 }
 
+/// `Campaign Selection`'s cards where the title's own code places them instead of leaving them
+/// at their widgets' numbers (Omega).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SelectionCards {
+    /// Where each card settles: a row per chosen campaign and in it a place per card, both in
+    /// `campaignList` order.
+    pub places: &'static [&'static [CardPlace]],
+    /// How much larger the cards' picture is than `oag_game::flyer`'s camera makes it, about the
+    /// middle of the screen, across and down.
+    pub zoom: [f32; 2],
+    /// How far each campaign's counter moves from where the screen authors it, on the screen's
+    /// grid, so that it sits inside the corner marks its card has printed on it.
+    pub counters: &'static [[f32; 2]],
+}
+
+/// One card's place on `Campaign Selection`, in its widget's units.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CardPlace {
+    /// `(x right, y up, z)`, `z` negative in front of the camera.
+    pub position: [f32; 3],
+    /// `RotY`, about the widget's own pivot.
+    pub yaw: f32,
+}
+
 /// Where a title's craft unlock rows are and how a row lands on a Select Team cell: 2048's
 /// `SP.xml` `WOShipModelData` rows (`m_pCampaignUnlock`, `m_rankUnlock`), law
 /// `ShipModelData_IsUnlocked` (`docs/ghidra/functions/vita-2048-eu-v104/campaign-unlocks.md`,
@@ -284,12 +308,9 @@ pub struct Campaign {
     /// measured off one shadPS4 frame and chosen, its own camera constants
     /// unread (`docs/ui/campaign-screens.md`).
     pub grid_card_pose: Option<CardPose>,
-    /// The factor `Campaign Selection`'s flyer widgets' placement (their `x y z`
-    /// after `orthoScale`) is multiplied by, where the cards stand nearer than
-    /// those numbers say. `None` is `1.0`. Omega: fitted off one shadPS4 frame
-    /// (the selected card 837 by 717 px where the numbers give 756 by 648), chosen,
-    /// not read.
-    pub selection_card_scale: Option<f32>,
+    /// Where `Campaign Selection`'s cards stand where the title's code places them; `None` leaves
+    /// each at its widget's numbers.
+    pub selection_cards: Option<SelectionCards>,
     /// Which stored row of `Hexmedal_HD`'s difficulty block (0..3, 61 px apiece) holds gold,
     /// silver and bronze, where it is not HD's `[0, 1, 2]` (gold on top). Omega's atlas keeps
     /// HD's blocks in HD's order but stores each block's tiers bronze, silver, gold from the
