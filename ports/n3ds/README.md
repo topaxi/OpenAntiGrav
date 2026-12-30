@@ -456,7 +456,7 @@ once per pass: one eye as raced, then both eyes with one change each. Each pass 
 | `now` | none |
 | `vertex` | a scissor of 8 by 8 pixels, so nearly only vertex work is left |
 | `low16` | 16-bit colour and depth targets; not flown, a real New 3DS stops at its first picture (an emulator does not) |
-| `early` | the early depth test on opaque draws; not flown, a real New 3DS draws white block-shaped holes in the scenery with it (an emulator does not). For the holes in a menu's ship, see "Holes in the right eye" |
+| `early` | the early depth test on opaque draws; not flown, a real New 3DS draws white block-shaped holes in the scenery with it (an emulator does not). For the holes in a menu's ship, see "Holes in a menu's model" |
 | `front` | solid draws nearest first |
 | `state` | solid draws by material and texture |
 
@@ -468,11 +468,12 @@ slider and with it the pass's eyes.
 Only a console can time the GPU; an emulator shows that the passes run and draw right. A
 `variant` file (a pass name) holds one change, for comparing stills.
 
-## Holes in the right eye
+## Holes in a menu's model
 
 On a real New 3DS with the 3D slider up, the turning ship on Pulse's Ship Select showed black
-holes with 8 by 8 pixel steps, in the right eye only, changing from picture to picture. The
-left eye was clean, and an emulator shows nothing. The cause is **not known**.
+holes with 8 by 8 pixel steps, in the right eye only, changing from picture to picture. With
+the slider down the one picture drawn has them too (2026-12-30). In 3D the left eye was clean,
+and an emulator shows nothing. The cause is **not known**.
 
 One start drew the page six ways, and three pictures of the right eye were taken of each. All
 held 60 pictures a second. GPU time is of the whole page, both eyes:
@@ -490,8 +491,12 @@ Two guesses at the cause are refuted by it: that the depth fill of the second ey
 because the queue waits for the first fill unit only (E), and that cached depth of the first
 eye survives the change of target (B and F).
 
-`Ship::draw` does C (`Gpu::clear_depth`) whenever both eyes are drawn, which covers every page
+`Ship::draw` does C (`Gpu::clear_depth`) in every eye, in 2D too, which covers every page
 with a turning model: Ship Select, the campaign's team page, Track Select's outline and the
 results' medal. With it in, the right eye was photographed on a real New 3DS (2026-12-30): Ship
 Select twice, the team page, the gold medal page and a race three times, all without holes. A
 race does not call it and never showed the fault in those pictures.
+
+In 3D the selected team's ship is drawn through each eye by the desktop's rule and the game's own
+pair (`docs/rendering/stereo.md`, "The ship-select craft"); the circuit's outline, the medal and
+the page's text stand at screen depth, as there.
