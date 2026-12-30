@@ -290,11 +290,14 @@ pub struct TagEntry {
     scrolls: [u32; 2],
 }
 
-/// Ticks Up or Down is held before the glyph scrolls again, **measured**
-/// (`docs/ghidra/functions/psp-pulse-usa/menu-sounds.md`, "`TagInput`").
-const SCROLL_FIRST: u32 = 10;
-/// Ticks between the scrolls that follow, **measured** with it.
-const SCROLL_EVERY: u32 = 2;
+/// Our ticks to one frame of the original's front end, which presents at 30 Hz
+/// (`docs/ui/menus-original.md`).
+const TICKS_PER_FRAME: u32 = 2;
+/// Ticks Up or Down is held before the glyph scrolls again: ten of the original's frames,
+/// **measured** (`docs/ghidra/functions/psp-pulse-usa/menu-sounds.md`, "`TagInput`").
+const SCROLL_FIRST: u32 = 10 * TICKS_PER_FRAME;
+/// Ticks between the scrolls that follow: two of its frames, **measured** with it.
+const SCROLL_EVERY: u32 = 2 * TICKS_PER_FRAME;
 
 impl TagEntry {
     /// The buttons this screen backs out on, from `oag_title::Title::menu_buttons`.

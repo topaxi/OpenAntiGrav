@@ -490,14 +490,14 @@ fn a_held_direction_scrolls_the_glyphs() {
     let mut input = Input::default();
     let mut nav = oag_core::repeat::MenuNav::default();
     let mut stepped = Vec::new();
-    for tick in 0..30 {
+    for tick in 0..60 {
         nav.feed(1.0 / 60.0, Button::Up.bit(), &mut input);
         let _ = entry.update(&mut input);
         if !entry.take_nav().is_empty() {
             stepped.push(tick);
         }
     }
-    let expected: Vec<i32> = [0].into_iter().chain((10..30).step_by(2)).collect();
+    let expected: Vec<i32> = [0].into_iter().chain((20..60).step_by(4)).collect();
     assert_eq!(stepped, expected);
     nav.feed(1.0 / 60.0, 0, &mut input);
     let _ = entry.update(&mut input);
