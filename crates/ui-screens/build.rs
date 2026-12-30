@@ -11,6 +11,9 @@ mod icons;
 mod lettering;
 #[path = "../hud/src/svg/raster.rs"]
 mod raster;
+#[path = "src/licences/records.rs"]
+#[allow(dead_code)]
+mod records;
 
 /// The disc's sheet key (`cards::DISC_KEY`).
 const DISC_KEY: &str = "card:disc";
@@ -24,6 +27,9 @@ fn main() {
         "../hud/src/svg/raster.rs",
         "../../assets/ui/launcher-disc.svg",
         "../../assets/ui/save/icon.svg",
+        "src/licences/records.rs",
+        "../../assets/ui/licences-psp.toml",
+        "../../assets/ui/licences-3ds.toml",
     ] {
         println!("cargo::rerun-if-changed={path}");
     }
@@ -53,6 +59,55 @@ fn main() {
     let out = std::path::Path::new(&out);
     std::fs::write(out.join("launcher_icons.rs"), table).expect("writes the table");
     std::fs::write(out.join("save_icon.rs"), save_icon()).expect("writes the icon");
+    for port in ["psp", "3ds"] {
+        let name = format!("licences-{port}");
+        let path = format!("../../assets/ui/{name}.toml");
+        let text = std::fs::read_to_string(&path).expect("the port's licence list");
+        std::fs::write(out.join(format!("{name}.bin")), licences(&text)).expect("writes the list");
+    }
+}
+
+/// One port's licence list as the records `oag_ui_screens::licences` reads: the targets, the
+/// project and the components as one list, and the texts by key.
+fn licences(text: &str) -> Vec<u8> {
+    let table: toml::Table = toml::from_str(text).expect("the licence list parses");
+    let strings = |value: Option<&toml::Value>| -> Vec<String> {
+        value.and_then(toml::Value::as_array).map_or_else(Vec::new, |values| {
+            (values.iter())
+                .map(|v| v.as_str().expect("a string").to_owned())
+                .collect()
+        })
+    };
+    let mut out = records::Write::default();
+    let targets = strings(table.get("targets"));
+    out.strings(targets.iter().map(String::as_str));
+    let project = table.get("project").expect("[project]");
+    let components = table["component"].as_array().expect("[[component]]");
+    out.count(1 + components.len());
+    for entry in std::iter::once(project).chain(components) {
+        let entry = entry.as_table().expect("a table");
+        let string = |key: &str| entry.get(key).and_then(toml::Value::as_str).unwrap_or("");
+        out.string(string("name"));
+        out.string(string("version"));
+        out.string(string("license"));
+        for key in ["copyright", "source", "texts", "targets"] {
+            if key == "source" {
+                out.string(string(key));
+            } else {
+                out.strings(strings(entry.get(key)).iter().map(String::as_str));
+            }
+        }
+        out.string(string("notice"));
+    }
+    let texts = table["text"].as_table().expect("[text]");
+    out.count(texts.len());
+    for (key, value) in texts {
+        out.string(key);
+        out.string(value.as_str().expect("a text"));
+    }
+    let mut packed = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+    std::io::Write::write_all(&mut packed, &out.0).expect("compresses");
+    packed.finish().expect("compresses")
 }
 
 /// The save notice's own drawing, at the size the originals' stick is.

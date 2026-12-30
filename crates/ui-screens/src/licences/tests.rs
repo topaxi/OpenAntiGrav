@@ -94,6 +94,32 @@ fn every_component_is_complete(document: &Document) {
     }
 }
 
+/// What a console program reads is what the file says: every field and every text.
+#[test]
+fn a_ports_baked_records_read_as_its_file_does() {
+    for (label, file, packed) in [
+        (
+            "psp",
+            include_str!("../../../../assets/ui/licences-psp.toml"),
+            &include_bytes!(concat!(env!("OUT_DIR"), "/licences-psp.bin"))[..],
+        ),
+        (
+            "3ds",
+            include_str!("../../../../assets/ui/licences-3ds.toml"),
+            &include_bytes!(concat!(env!("OUT_DIR"), "/licences-3ds.bin"))[..],
+        ),
+    ] {
+        let read = Document::parse(file).unwrap_or_else(|e| panic!("{label}: {e}"));
+        let baked = Document::unpack(packed).unwrap_or_else(|| panic!("{label}: records"));
+        assert_eq!(baked.targets, read.targets, "{label}");
+        assert_eq!(baked.project, read.project, "{label}");
+        assert_eq!(baked.components, read.components, "{label}");
+        assert_eq!(baked.text, read.text, "{label}");
+        assert!(baked.components.len() > 50, "{label}");
+        assert!(packed.len() * 3 < file.len(), "{label}: {} B", packed.len());
+    }
+}
+
 /// What each build carries follows its own features and `cfg`s, and the bundled art with it.
 #[test]
 fn each_build_lists_what_it_carries() {

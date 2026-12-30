@@ -1,8 +1,9 @@
 //! The LICENCES screen: what the build links or carries, and under which terms
 //! (`docs/tools/licences.md`).
 //!
-//! The data is `assets/ui/licences.toml`, written by `scripts/gen-licences.py`. Two things read
-//! it here: [`rows`] makes one menu row per component of this build for the LICENCES list
+//! The data is `assets/ui/licences.toml`, written by `scripts/gen-licences.py`; a console
+//! program carries its port's list as compressed records baked from that port's file by
+//! `build.rs`, so it links no TOML reader for it. Two things read it here: [`rows`] makes one menu row per component of this build for the LICENCES list
 //! page (`oag_ui::menu`'s `items.rs`), and [`Reader`] is the scrolling text a row opens, with
 //! the component's copyright lines and its whole licence text. The list page's own scrolling,
 //! pointer and back come from the menus; [`Reader`] scrolls with [`oag_ui::kinetic`], the way
@@ -21,6 +22,7 @@ use oag_ui::menu::nav::{Dir, Nav};
 use oag_ui::menu::{Choice, Definition, RowItem, Skin, ValueSource};
 use oag_ui::pointer::{Pointer, contains};
 use oag_ui::roles::Roles;
+#[cfg(not(any(target_os = "psp", target_os = "horizon")))]
 use serde::Deserialize;
 
 use crate::prompt::{NavLog, Outcome};
@@ -30,9 +32,12 @@ use crate::prompt::{NavLog, Outcome};
 #[cfg(not(any(target_os = "psp", target_os = "horizon")))]
 const DATA: &str = include_str!("../../../assets/ui/licences.toml");
 #[cfg(target_os = "psp")]
-const DATA: &str = include_str!("../../../assets/ui/licences-psp.toml");
+const DATA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/licences-psp.bin"));
 #[cfg(target_os = "horizon")]
-const DATA: &str = include_str!("../../../assets/ui/licences-3ds.toml");
+const DATA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/licences-3ds.bin"));
+
+#[cfg(any(test, target_os = "psp", target_os = "horizon"))]
+mod records;
 
 /// The id of the list page in `assets/ui/menu.toml`.
 pub const PAGE: &str = "licences";
@@ -46,44 +51,47 @@ const LICENSE_CHARS: usize = 15;
 const DETAIL_CHARS: usize = 60;
 
 /// One thing linked into or carried by a build.
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), derive(Deserialize))]
 pub struct Component {
     pub name: String,
     /// Empty for what is not a crate.
-    #[serde(default)]
+    #[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), serde(default))]
     pub version: String,
     /// The SPDX expression.
     pub license: String,
     /// The package's own copyright lines, its authors where it has none, its repository where
     /// it names neither.
-    #[serde(default)]
+    #[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), serde(default))]
     pub copyright: Vec<String>,
     /// Where its source is.
-    #[serde(default)]
+    #[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), serde(default))]
     pub source: String,
     /// Keys of the texts in [`Document::text`] to show: an SPDX id, or `<file>#<digest>` for
     /// a file of the component's own.
-    #[serde(default)]
+    #[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), serde(default))]
     pub texts: Vec<String>,
     /// The builds that carry it; empty for the project itself, which every build is.
-    #[serde(default)]
+    #[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), serde(default))]
     pub targets: Vec<String>,
     /// Text of its own, shown whole.
-    #[serde(default)]
+    #[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), serde(default))]
     pub notice: Option<String>,
 }
 
 /// The whole of `assets/ui/licences.toml`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone)]
+#[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), derive(Deserialize))]
 pub struct Document {
-    #[serde(rename = "toml-schema")]
-    header: oag_schema::Header,
+    #[cfg(not(any(target_os = "psp", target_os = "horizon")))]
+    #[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), serde(rename = "toml-schema"))]
+    header: Option<oag_schema::Header>,
     /// Every build label the file speaks of.
     pub targets: Vec<String>,
     /// This project itself.
     pub project: Component,
     /// Everything else.
-    #[serde(rename = "component")]
+    #[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), serde(rename = "component"))]
     pub components: Vec<Component>,
     /// Each licence text, by SPDX id or `<file>#<digest>`.
     pub text: BTreeMap<String, String>,
@@ -95,9 +103,10 @@ impl Document {
     /// # Errors
     ///
     /// A TOML error, or a `[toml-schema]` header that is not this kind's.
+    #[cfg(not(any(target_os = "psp", target_os = "horizon")))]
     pub fn parse(text: &str) -> Result<Self, String> {
         let document: Self = toml::from_str(text).map_err(|error| error.to_string())?;
-        oag_schema::check(Some(&document.header), "licences", 1).map_err(|e| e.to_string())?;
+        oag_schema::check(document.header.as_ref(), "licences", 1).map_err(|e| e.to_string())?;
         Ok(document)
     }
 
@@ -109,7 +118,46 @@ impl Document {
     /// As [`Self::embedded`].
     #[must_use]
     pub fn this_builds() -> Self {
-        Self::parse(DATA).unwrap_or_else(|e| panic!("licences.toml: {e}"))
+        #[cfg(not(any(target_os = "psp", target_os = "horizon")))]
+        let document = Self::parse(DATA).unwrap_or_else(|e| panic!("licences.toml: {e}"));
+        #[cfg(any(target_os = "psp", target_os = "horizon"))]
+        let document = Self::unpack(DATA).expect("the licence records `build.rs` baked");
+        document
+    }
+
+    /// The document `build.rs` baked from one port's file; `None` for data it did not write.
+    #[cfg(any(test, target_os = "psp", target_os = "horizon"))]
+    fn unpack(packed: &[u8]) -> Option<Self> {
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(&mut flate2::read::ZlibDecoder::new(packed), &mut bytes).ok()?;
+        let mut read = records::Read(&bytes);
+        let targets = read.strings()?;
+        let mut components = Vec::new();
+        for _ in 0..read.count()? {
+            components.push(Component {
+                name: read.string()?,
+                version: read.string()?,
+                license: read.string()?,
+                copyright: read.strings()?,
+                source: read.string()?,
+                texts: read.strings()?,
+                targets: read.strings()?,
+                notice: Some(read.string()?).filter(|notice| !notice.is_empty()),
+            });
+        }
+        let mut text = BTreeMap::new();
+        for _ in 0..read.count()? {
+            text.insert(read.string()?, read.string()?);
+        }
+        let project = components.first()?.clone();
+        Some(Self {
+            #[cfg(not(any(target_os = "psp", target_os = "horizon")))]
+            header: None,
+            targets,
+            project,
+            components: components.split_off(1),
+            text,
+        })
     }
 
     /// The embedded file.
