@@ -320,6 +320,22 @@ the GE's environment mapping under the fixed light pair (`oag_mesh::mesh::shine_
 race's colour, added (`race/src/disc/shine.rs`). Pure's hull batches weigh the pass by their own
 texture's alpha, which this does not do, so they are not drawn and the load says so.
 
+During a speed pad's boost and an absorbed pickup the race display glows: the mesh the 3DS draws
+(`n3ds_drive::glow`, the HUD sheet read in the GE's block order) added over the display, the GE
+having no bloom (`race/src/painter/glow.rs`). On a real PSP (2026-12-30, five craft in a pack,
+glow drawn against not drawn; state hashes right):
+
+| circuit | glow | pictures a second | frame mean, ms | work mean, ms | build, ms | lowest free, bytes |
+|---|---|---|---|---|---|---|
+| 16_Track | yes | 53.7 | 19.18 | 17.30 | 6.79 | 15,023,872 |
+| 16_Track | no | 54.2 | 18.97 | 17.05 | 6.69 | 15,207,424 |
+| 07_Track | yes | 50.0 | 20.89 | 19.52 | 7.54 | 15,581,952 |
+| 07_Track | no | 50.9 | 20.39 | 18.92 | 7.29 | 15,581,952 |
+
+That is 0.25 to 0.60 ms of processor time a picture, as measured: only part of it shows in
+`build`, and the rest is unexplained (it may be code placement). The GE's wait was 0.03 ms in all
+four.
+
 Measured on a real PSP on 2026-12-28, a whole race with sound off, without and with the
 lights: Pulse's 16_Track 52.8 and 52.6 to 51.7 pictures a second (work 16.7 to 17.2 ms a
 picture, build 5.26 to 5.64 ms, 28 KB less memory free), Pure's Modesto Heights 57.7 to 56.3
