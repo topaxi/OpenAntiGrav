@@ -492,4 +492,6 @@ eye survives the change of target (B and F).
 
 `Ship::draw` does C (`Gpu::clear_depth`) whenever both eyes are drawn, which covers every page
 with a turning model: Ship Select, the campaign's team page, Track Select's outline and the
-results' medal. Races have not been looked at for this fault.
+results' medal. With it in, the right eye was photographed on a real New 3DS (2026-12-30): Ship
+Select twice, the team page, the gold medal page and a race three times, all without holes. A
+race does not call it and never showed the fault in those pictures.
