@@ -76,6 +76,7 @@ wrangler.stdout.on("data", (chunk) => (wranglerSaid += chunk));
 wrangler.stderr.on("data", (chunk) => (wranglerSaid += chunk));
 const endWrangler = () => { try { process.kill(-wrangler.pid); } catch {} };
 process.on("exit", endWrangler);
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1));
 const origin = `http://127.0.0.1:${PORT}/`;
 for (let n = 0; ; n++) {
   if (wrangler.exitCode !== null || n > 300) throw new Error(`wrangler did not start: ${wranglerSaid}`);
@@ -96,6 +97,7 @@ const chromium = spawn(process.env.CHROMIUM ?? "chromium", [
   "--headless=new", "--disable-gpu", "--mute-audio", "--no-first-run",
   `--user-data-dir=${join(work, "profile")}`, "--remote-debugging-port=0", "about:blank",
 ], { env, stdio: ["ignore", "ignore", "pipe"] });
+process.on("exit", () => chromium.kill());
 const endpoint = await new Promise((done, fail) => {
   let seen = "";
   chromium.stderr.on("data", (chunk) => {
@@ -209,6 +211,19 @@ async function offer(disc = image, picked = choice) {
   await run(`window.oagOnly = ${JSON.stringify(picked)}`);
 }
 
+// A real click, which a browser wants before it asks "leave this page?".
+async function click(selector) {
+  const [x, y] = await run(`(() => {
+    const at = document.querySelector(${JSON.stringify(selector)});
+    at.scrollIntoView({ block: "center", behavior: "instant" });
+    const box = at.getBoundingClientRect();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await page("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  }
+}
+
 const target = (value) => run(`document.querySelector('input[name="target"][value="${value}"]').click()`);
 
 // The folder in the browser's file system, as `path -> sha256`.
@@ -299,6 +314,10 @@ try {
   await open();
   await shot("start");
   check(await run(`document.body.innerText.includes("Nothing is uploaded")`), "the page says nothing is uploaded");
+  await run(`document.querySelector("[data-nightly-choice]").click()`);
+  await until("the nightly note", `!document.querySelector("[data-nightly-about]").hidden`);
+  await shot("start-nightly");
+  await run(`document.querySelector("[data-nightly-choice]").click()`);
 
   const only = args.get("only");
   if (!only) {
@@ -307,11 +326,11 @@ try {
     await offer();
     await target("folder");
     await shot("choose");
-    await run(`document.querySelector("#start").click()`);
+    await click("#start");
     await until("a quarter done", `Number(document.querySelector("#bar").getAttribute("aria-valuenow")) >= 15`, 1800);
     await shot("middle");
     dialogs.length = 0;
-    await run(`document.querySelector('.nav a[href="/start/"]').click()`);
+    await click('.nav a[href="/start/"]');
     await sleep(1000);
     check(dialogs.length === 1 && (await run(`!document.querySelector("#run").hidden`)),
       "leaving mid run asks first, and staying keeps it running");
