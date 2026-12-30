@@ -63,16 +63,15 @@ target/release/convert <pure-psp image> <folder> "Vineta K,Modesto Heights" Feis
 ```
 
 Circuits, teams and classes are the disc's own ids; the first of each is what the menu opens
-on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds DISPLAY (REAR MARKERS, and on
-Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA, and on ADVANCED FIELD OF VIEW and BOOST
+on. AI DRIVER and AI DIFFICULTY are the desktop's rows. OPTIONS holds DISPLAY (REAR MARKERS, on Pulse DYNAMIC
+HUD, and on Pure HUD STYLE), GRAPHICS (CAMERA VIEW, CHASE CAMERA, and on ADVANCED FIELD OF VIEW and BOOST
 FOV KICK),
 AUDIO (MUSIC VOLUME, SFX VOLUME, ANNOUNCER VOLUME, MUSIC ORDER), CONTROLS (SIDESHIFT, on a New
 3DS TRIGGERS, PILOT ASSIST, MENU BACK), PLAYER NAME, PLAYER TAG (asked on the first launch a person drives,
 `docs/ui/player-name.md`) and LANGUAGE, and EXTRAS holds LICENCES. There is no MASTER VOLUME row: the console has its own volume control, so the master
 stays at full. SELECT in a race cycles the camera view
 (close, far, internal), as on the desktop; the view pressed is written when the race pauses or
-ends. Not drawn: the desktop bends the HUD in the internal view (`oag_hud::concave`, on by default
-there); this draws it flat.
+ends. DYNAMIC HUD bends the race display as the desktop's row does (`oag_hud::concave`).
 
 The menus name the 3DS's own buttons (`n3ds_drive::buttons`): A confirms; B leaves on Pulse and X on
 Pure, as the PSP's circle and triangle do (`docs/ui/back-and-help.md`). MENU BACK reads B and X, where

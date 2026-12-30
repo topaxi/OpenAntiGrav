@@ -79,15 +79,24 @@ pub fn tree(
 ) -> Result<Definition, String> {
     // `RACE CAMPAIGN` opens a grid-shaped or a list campaign; a title with neither does not
     // list it.
-    let support =
-        if title.campaign.definition_entry.is_none() && title.campaign.list_entry.is_none() {
-            parsed(&support.replace(
-                "serves action:open_campaign\n",
-                "lacks action:open_campaign no screens for this campaign yet\n",
-            ))?
-        } else {
-            parsed(support)?
-        };
+    let source = if title.campaign.definition_entry.is_none() && title.campaign.list_entry.is_none()
+    {
+        support.replace(
+            "serves action:open_campaign\n",
+            "lacks action:open_campaign no screens for this campaign yet\n",
+        )
+    } else {
+        support.to_owned()
+    };
+    // The console's DYNAMIC HUD is Pulse's own row: a title whose options list none has none.
+    let support = if title.hud_art.dynamic_hud.is_none() {
+        parsed(&source.replace(
+            "serves setting:display.dynamic_hud\n",
+            "lacks setting:display.dynamic_hud the title's options list none\n",
+        ))?
+    } else {
+        parsed(&source)?
+    };
     let target = For {
         title,
         platform: oag_assets::Platform::Psp,

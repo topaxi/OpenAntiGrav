@@ -25,6 +25,7 @@ serves setting:audio.sfx_volume
 serves setting:controls.pilot_assist
 serves setting:controls.menu_back
 serves setting:controls.scheme
+serves setting:display.dynamic_hud
 serves setting:display.hud_style
 serves setting:display.rear_markers
 serves setting:graphics.boost_fov_kick
@@ -102,7 +103,6 @@ lacks setting:display.aspect fixed hardware: no display or graphics settings
 lacks setting:display.auto_load_ghost no ghosts are recorded yet
 lacks setting:display.brightness not ported yet
 lacks setting:display.canvas_size fixed hardware: no display or graphics settings
-lacks setting:display.dynamic_hud not ported yet
 lacks setting:display.frame_limit fixed hardware: no display or graphics settings
 lacks setting:display.front_end_style not ported yet
 lacks setting:display.fullscreen_resolution fixed hardware: no display or graphics settings

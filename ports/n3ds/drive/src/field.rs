@@ -297,6 +297,8 @@ pub struct Field {
     warnings: oag_hud::incoming::Warnings,
     /// The lock brackets.
     reticle: crate::reticle::Reticle,
+    /// The DYNAMIC HUD row ([`Self::follow_display`]).
+    dynamic_hud: oag_display::display::DynamicHud,
     /// Set where something takes the race's cues after each tick (`sound.rs`); they are
     /// dropped here otherwise.
     pub heard: bool,
@@ -447,6 +449,7 @@ impl Field {
         Ok(Self {
             title: disc.title,
             reticle: crate::reticle::Reticle::new(&hud),
+            dynamic_hud: Default::default(),
             circuit_hull,
             panel,
             record,
@@ -525,6 +528,7 @@ impl Field {
     /// Takes the DISPLAY rows that apply to this race while it runs.
     pub fn follow_display(&mut self, display: &oag_raceplay::front::options::Display) {
         self.race.set_rear_markers(display.rear_markers);
+        self.dynamic_hud = display.dynamic_hud;
     }
 
     /// What the HUD draws this tick, or `None` where the disc authored none that loaded.
@@ -542,6 +546,8 @@ impl Field {
         if !self.race.hud_shown() {
             return None;
         }
+        let cockpit = self.race.camera_view() == oag_display::display::CameraView::Internal;
+        let (shown, bent) = oag_hud::concave::dynamic_hud(self.hud.art, self.dynamic_hud, cockpit);
         // Bare: the look back of a title that hides its HUD, which keeps the markers alone.
         let bare = self.race.hud_bare();
         let hud = &self.hud;
@@ -562,7 +568,7 @@ impl Field {
         };
         // HUD STYLE OFF keeps the start word, which the desktop draws with its countdown.
         let mut sight = Vec::new();
-        let mut frame = if hud.hidden {
+        let mut frame = if hud.hidden || !shown {
             oag_hud::Frame::default()
         } else {
             let readout = self.readout();
@@ -573,6 +579,11 @@ impl Field {
         };
         if !bare {
             self.append_start_word(&mut frame, &cx);
+        }
+        // The warp is the HUD's own: the look back's markers sit on craft and stay flat.
+        if bent && !bare && !hud.hidden {
+            let bend = oag_hud::concave::Bend::of(hud.art, hud.space.size);
+            oag_hud::concave::bend_frame(&mut frame, bend);
         }
         Some((frame, sight))
     }

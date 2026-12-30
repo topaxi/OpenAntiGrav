@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use oag_hud::concave::{Bend, bends};
 use oag_hud::{Assets, Frame};
 use oag_ui::font::Atlas;
 use oag_ui::frontend::Draw;
@@ -135,6 +136,8 @@ impl Colors {
 /// The triangles written so far.
 struct Sheet<'a> {
     fit: Fit,
+    /// The warp on the draws being written, `None` for a flat one.
+    bend: Option<Bend>,
     into: &'a mut [Vertex],
     used: usize,
     runs: &'a mut Vec<Run>,
@@ -314,6 +317,7 @@ impl Painter {
         self.runs.clear();
         let mut sheet = Sheet {
             fit,
+            bend: None,
             into,
             used: 0,
             runs: &mut self.runs,
@@ -331,13 +335,19 @@ impl Painter {
             rows,
             large,
         ];
-        for ((list, face), kept) in lists.into_iter().zip(FACES).zip(&mut self.kept) {
+        // The screens laid over the HUD stay flat.
+        let bent = [true, true, true, true, true, false, false];
+        for (((list, face), kept), bent) in
+            lists.into_iter().zip(FACES).zip(&mut self.kept).zip(bent)
+        {
+            let warp = frame.bend.filter(|_| bent);
             let mut used = 0;
             for draw in list {
                 if let Some(last) = kept[..used].last()
                     && !matches!(last.copies, Copies::Not)
                     && let Some(by) = moved(&last.draw, draw)
                 {
+                    sheet.bend = warp.filter(|_| bends(draw));
                     sheet.write(last, by);
                     continue;
                 }
@@ -358,6 +368,7 @@ impl Painter {
                         kept.push(new);
                     }
                 }
+                sheet.bend = warp.filter(|_| bends(draw));
                 sheet.write(&kept[used], [0.0; 2]);
                 used += 1;
             }
@@ -483,6 +494,7 @@ pub fn lay_screen(
     runs.clear();
     let mut sheet = Sheet {
         fit,
+        bend: None,
         into,
         used: 0,
         runs,
@@ -606,6 +618,8 @@ impl Sheet<'_> {
     /// Writes `kept` moved by `by`.
     fn write(&mut self, kept: &Kept, by: [f32; 2]) {
         let fit = self.fit;
+        let bend = self.bend;
+        let bent = |[x, y]: [f32; 2]| [x, y + bend.map_or(0.0, |bend| bend.dy(x, y))];
         let mut done = 0;
         for &(page, additive, count) in &kept.parts {
             let corners = &kept.corners[done..done + count];
@@ -613,13 +627,13 @@ impl Sheet<'_> {
             match &kept.copies {
                 Copies::Summed(sums) => {
                     for ((into, corner), sum) in into.zip(&sums[done..]) {
-                        *into = corner.vertex(fit, summed(sum, by));
+                        *into = corner.vertex(fit, bent(summed(sum, by)));
                     }
                 }
                 _ => {
                     for (into, corner) in into {
                         let at = [corner.at[0] + by[0], corner.at[1] + by[1]];
-                        *into = corner.vertex(fit, at);
+                        *into = corner.vertex(fit, bent(at));
                     }
                 }
             }

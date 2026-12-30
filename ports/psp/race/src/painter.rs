@@ -8,6 +8,7 @@ use n3ds_drive::field::Field;
 use n3ds_drive::painter::FACES;
 use n3ds_drive::screens::Overlay;
 use n3ds_drive::ui::Screen;
+use oag_hud::concave::{Bend, bends};
 use oag_ui::frontend::Draw;
 use oag_ui::quads::HudStretch;
 use oag_ui::quads::triangles::Texture;
@@ -184,7 +185,6 @@ pub(crate) fn packed(color: [f32; 4]) -> u32 {
     u32::from_le_bytes(color.map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8))
 }
 
-
 /// Triangles that one set of the GE's texture state draws.
 #[derive(Clone, Copy, PartialEq)]
 struct Part {
@@ -261,10 +261,14 @@ impl Painter {
     /// Returns the vertices handed to the GE.
     #[inline(never)]
     pub fn draw(&mut self, field: &Field, shown: bool, overlay: Option<Overlay>) -> u32 {
-        let hud = shown
-            .then(|| field.hud_frame())
+        let (mut hud, sight) = shown
+            .then(|| field.hud_frame_and_sight())
             .flatten()
             .unwrap_or_default();
+        // The lock brackets lie over the texts and are never bent.
+        let flat_from = hud.hud_text.len();
+        hud.hud_text.extend(sight);
+        let hud_bend = hud.bend;
         let over = overlay.map_or_else(Default::default, |over| [over.rows, over.large]);
         let [rows, large] = over;
         let lists = [
@@ -294,7 +298,8 @@ impl Painter {
                 .flatten();
             if let Some(block) = block {
                 let (mut into, mut drawn) = (block.cast::<Corner>(), block.cast::<Corner>());
-                for (list, &face) in self.kept.iter().zip(&FACES) {
+                let fit = Fit::of(field);
+                for (at, (list, &face)) in self.kept.iter().zip(&FACES).enumerate() {
                     let mut state: State = None;
                     let mut submit = |part, count| {
                         self.submit(face, part, &mut state, drawn, count);
@@ -302,9 +307,22 @@ impl Painter {
                     };
                     // Neighbours that share a part are one draw.
                     let mut open: Option<(Part, usize)> = None;
-                    for kept in list {
+                    for (index, kept) in list.iter().enumerate() {
                         let corners = &kept.corners;
-                        into.copy_from_nonoverlapping(corners.as_ptr(), corners.len());
+                        // The HUD's own lists bend; the screens laid over it stay flat.
+                        let bend = hud_bend.filter(|_| {
+                            at < 5 && !(at == 1 && index >= flat_from) && bends(&kept.draw)
+                        });
+                        match bend {
+                            Some(bend) => {
+                                for (to, corner) in corners.iter().enumerate() {
+                                    let mut corner = *corner;
+                                    corner.at[1] += fit.lift(bend, corner.at);
+                                    into.add(to).write(corner);
+                                }
+                            }
+                            None => into.copy_from_nonoverlapping(corners.as_ptr(), corners.len()),
+                        }
                         into = into.add(corners.len());
                         for &(part, more) in &kept.parts {
                             match &mut open {
@@ -337,13 +355,7 @@ impl Painter {
             &hud.default_font,
             &hud.skin_font,
         ][face];
-        // The layout's grid fitted into the screen, its shapes kept.
-        let (wide, high) = hud.space.size;
-        let scale = (gu::WIDTH as f32 / wide).min(gu::HEIGHT as f32 / high);
-        let offset = [
-            (gu::WIDTH as f32 - wide * scale) / 2.0,
-            (gu::HEIGHT as f32 - high * scale) / 2.0,
-        ];
+        let Fit { scale, offset } = Fit::of(field);
         let mut style = HudStretch::default();
         style.take_hud_text(hud.art);
         let kept = &mut self.kept[at];
@@ -561,5 +573,33 @@ fn place(draw: &Draw) -> Option<[f32; 2]> {
         | Draw::GradientSprite { rect, .. } => Some([rect[0], rect[1]]),
         Draw::Text { x, y, .. } => Some([*x, *y]),
         _ => None,
+    }
+}
+
+/// The layout's grid fitted into the screen, its shapes kept.
+#[derive(Clone, Copy)]
+struct Fit {
+    scale: f32,
+    offset: [f32; 2],
+}
+
+impl Fit {
+    fn of(field: &Field) -> Self {
+        let (wide, high) = field.hud.space.size;
+        let scale = (gu::WIDTH as f32 / wide).min(gu::HEIGHT as f32 / high);
+        Self {
+            scale,
+            offset: [
+                (gu::WIDTH as f32 - wide * scale) / 2.0,
+                (gu::HEIGHT as f32 - high * scale) / 2.0,
+            ],
+        }
+    }
+
+    /// How far down the screen `bend` moves a corner placed at `at`.
+    fn lift(&self, bend: Bend, at: [f32; 3]) -> f32 {
+        let x = (at[0] - self.offset[0]) / self.scale;
+        let y = (at[1] - self.offset[1]) / self.scale;
+        bend.dy(x, y) * self.scale
     }
 }

@@ -50,6 +50,7 @@ fn the_3ds_shows_these_rows() {
             "extras: BACK",
             "display: CAMERA",
             "display: BACK",
+            "hud: DYNAMIC HUD",
             "hud: REAR MARKERS",
             "hud: BACK",
             "audio: MUSIC VOLUME",
