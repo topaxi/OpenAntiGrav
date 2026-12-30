@@ -474,7 +474,7 @@ Six entry kinds: `submenu`, `action`, `choice`, `toggle`, `binding`, `back`.
 
 A `choice` row whose `values_from` supply holds fewer than two values is left
 out of the page (`oag_ui::menu::ValueSource::hidden_unless_chooseable`: MUSIC
-SOURCE and the RACE page's VARIANT row). `Menu::supply` re-decides it on every
+SOURCE, FRONT END STYLE and the RACE page's VARIANT row among them). `Menu::supply` re-decides it on every
 call, since VARIANT follows the TEAM row: the row moves out of `Page::entries`
 into `Page::parked` and returns to its old index when the supply grows, so row
 count, scroll window, pad movement and the pointer's regions agree it is gone.
@@ -2052,7 +2052,7 @@ their pages:
 | GRAPHICS, DETAIL | MODEL DETAIL, TEXTURE DETAIL, ANISOTROPIC FILTERING, SHADOWS, SHADOW RESOLUTION, CIRCUIT LIGHTING, WATER, REFLECTION RESOLUTION |
 | GRAPHICS, EFFECTS | MOTION BLUR, BLUR RESOLUTION, BLOOM, GLOW OFFSET, WEATHER, TRAIL LENGTH, TRAIL ORDER, WINGTIP CONTRAILS, OWN SHIELD, QUAKE LIFTS SHIPS, ADVERT BOARDS, MOD SHADERS |
 | GRAPHICS, SYSTEM | PERFORMANCE OVERLAY, RENDERER, CPU GOVERNOR, SCENE PRECISION, TEXTURE COMPRESSION, SCENERY SORT |
-| HUD | SCREEN SIZE, HUD WIDTH, HUD HEIGHT, HUD STYLE, DYNAMIC HUD, MULTIPLAYER TAGS, REAR MARKERS, FRONT END STYLE; the first four show [the race HUD under the page](../ui/hud.md#the-preview-under-the-hud-settings-page) as they are stepped |
+| HUD | SCREEN SIZE, HUD WIDTH, HUD HEIGHT, HUD STYLE, DYNAMIC HUD, MULTIPLAYER TAGS, REAR MARKERS, FRONT END STYLE (only where the disc has two styles: HD/Fury); the first four show [the race HUD under the page](../ui/hud.md#the-preview-under-the-hud-settings-page) as they are stepped |
 | AUDIO | the volumes, SPATIAL AUDIO, MUSIC ORDER, MUSIC SOURCE, and the MUSIC page |
 | CONTROLS | the BUTTONS and TOUCH CONTROLS pages, then the scheme, PILOT ASSIST, the triggers and RUMBLE |
 | GAME | PLAYER NAME, PLAYER TAG, the ghosts, OPPONENT PAINT, PAUSE ON FOCUS LOSS, and the AI PILOTS page |

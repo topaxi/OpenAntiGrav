@@ -1321,8 +1321,7 @@ values = ["on", "off"]
 # *disc's*, not this build's: Wipeout HD's `OPT_FE_STYLE` offers `HD` and
 # `FURY`, and that disc ships every loading-screen illustration twice -
 # white-and-blue for the base game, black-and-red for Fury. Every other title in
-# hand offers one, so the row shows a single value and states the fact rather
-# than offering a choice that does nothing.
+# hand offers fewer than two, so the row is left out of the page there.
 #
 # The end screens follow it too, from the next finish (`docs/ui/endrace-screens.md`, "HD's FE
 # style on the end screen"). Applies to the next loading screen, not to the one on screen - the

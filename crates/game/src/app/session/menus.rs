@@ -1380,9 +1380,8 @@ impl Session {
         };
         model.supply(menu::ValueSource::MusicSources, &music_sources);
         // The stylings this source ships art for, off its own title package.
-        // One row on every title but Wipeout HD, which ships two - and a row
-        // with one value draws the setting as the fact it is. Empty on a source
-        // whose title authors no loading screen at all, which greys it out.
+        // Only Wipeout HD ships two. With fewer there is nothing to choose, and
+        // the row is left out of the page.
         model.supply(menu::ValueSource::FrontEndStyles, &shell.front_end_styles);
         // Off, the built-ins, and the player's own files as of the last poll.
         model.supply(

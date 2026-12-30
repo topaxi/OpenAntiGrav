@@ -1,5 +1,6 @@
 //! The RACE page's own lists for a `--menu-page` capture: what a live session
 //! supplies in `Session::open_menus`, so a captured row draws its value.
+//! The HUD page's front-end styles are supplied here too.
 //!
 //! A row whose list is never supplied draws its label and nothing on the right,
 //! which reads as a blank value rather than as a missing list. SPEED CLASS did
@@ -24,6 +25,10 @@ pub(super) fn supply(
     let race = &settings.race;
     let (team, mode) = (race.team.as_str(), race.page_mode().unwrap_or_default());
     model.supply(oag_ui::menu::ValueSource::Tracks, tracks);
+    model.supply(
+        oag_ui::menu::ValueSource::FrontEndStyles,
+        &crate::front_end_style::choices(title.loading),
+    );
     model.supply(
         oag_ui::menu::ValueSource::Teams,
         &teams
