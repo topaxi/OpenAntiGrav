@@ -8,6 +8,9 @@ use oag_audio::Sound;
 use oag_formats::psadpcm::{BLOCK_SAMPLES, Encoder};
 use std::path::Path;
 
+use crate::Store;
+use crate::progress::{Meter, Stage};
+
 /// Input samples each output sample is made of, either side.
 const REACH: usize = 16;
 /// Positions between two input samples the filter is worked out for.
@@ -15,63 +18,77 @@ const PHASES: usize = 512;
 /// The highest `PI_Track` id a voice-over is looked for under.
 const CIRCUITS: u32 = 64;
 
-/// Writes `out/music/`: the menu's song and the first `songs` of the soundtrack, or all of
-/// them, and `out/voice/`: each circuit's voice-over of the flight over the grid. Returns the
-/// lines for the converter to print; a disc without music writes nothing.
-pub fn pack(out: &Path, image: &str, songs: Option<usize>) -> Result<Vec<String>> {
+/// Writes `music/`: the menu's song and the first `songs` of the soundtrack, or all of
+/// them, and `voice/`: each circuit's voice-over of the flight over the grid. A disc
+/// without music writes nothing.
+pub fn pack(
+    store: &dyn Store,
+    meter: &mut Meter<'_>,
+    image: &str,
+    songs: Option<usize>,
+) -> Result<()> {
     let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
-    let cache = out.join(".music-cache");
-    std::fs::create_dir_all(out.join("music"))?;
-    let mut lines = Vec::new();
-    match oag_music::load_front_end(disc.title, &mut disc.archives, &cache)? {
-        Some((name, sound)) => lines.push(write(out, music::MENU, &sound, &name)?),
-        None => lines.push("music: no front end song on this disc".to_owned()),
-    }
+    let cache = store.cache();
+    store.folder(Path::new("music"))?;
     let listing = oag_music::listing(disc.title, &mut disc.archives)?;
     let wanted = songs.unwrap_or(listing.len()).min(listing.len());
+    let clips = voice_entries(&disc);
+    meter.expect(Stage::Music, 1 + wanted + clips.len());
+    meter.step(Stage::Music, "the menu's song")?;
+    match oag_music::load_front_end(disc.title, &mut disc.archives, &cache)? {
+        Some((name, sound)) => meter.line(&write(store, music::MENU, &sound, &name)?.0),
+        None => meter.line("music: no front end song on this disc"),
+    }
     for (index, entry) in listing.iter().take(wanted).enumerate() {
+        meter.step(Stage::Music, &format!("song {} of {wanted}", index + 1))?;
         let sound = oag_music::load_entry(disc.title, &mut disc.archives, entry.at, &cache, None)
             .with_context(|| format!("song {}", index + 1))?;
-        lines.push(write(out, &music::track(index), &sound, "song")?);
+        meter.line(&write(store, &music::track(index), &sound, "song")?.0);
     }
-    lines.extend(voices(&mut disc, out, &cache)?);
+    voices(store, meter, &mut disc, &clips, &cache)?;
     let _ = std::fs::remove_dir_all(cache);
-    Ok(lines)
+    Ok(())
 }
 
-/// The voice-overs of the title's flights, those the disc holds: `voice/`, as
-/// [`music::voice`] names them.
-fn voices(disc: &mut oag_source::title::Opened, out: &Path, cache: &Path) -> Result<Vec<String>> {
+/// The voice-overs of the title's flights, those the disc holds.
+fn voice_entries(disc: &oag_source::title::Opened) -> Vec<(u32, String)> {
     let Some(rule) = disc.title.pre_race else {
-        return Ok(Vec::new());
+        return Vec::new();
     };
-    let (mut clips, mut bytes) = (0, 0);
-    for id in 1..=CIRCUITS {
-        let Some(entry) = rule.voice_over_entry(&id.to_string()) else {
-            break;
-        };
-        if disc.archives.locate(&entry).is_none() {
-            continue;
-        }
-        let sound = oag_music::load_named(&mut disc.archives, &entry, cache)
-            .with_context(|| format!("voice-over {id}"))?;
-        let to = music::voice(&entry);
-        std::fs::create_dir_all(out.join("voice"))?;
-        write(out, &to, &sound, "voice")?;
-        clips += 1;
-        bytes += std::fs::metadata(out.join(to))?.len();
-    }
-    if clips == 0 {
-        return Ok(Vec::new());
-    }
-    Ok(vec![format!(
-        "  voice/: {clips} voice-overs, {} KiB, {} KiB each on average",
-        bytes / 1024,
-        bytes / 1024 / clips
-    )])
+    (1..=CIRCUITS)
+        .map_while(|id| Some((id, rule.voice_over_entry(&id.to_string())?)))
+        .filter(|(_, entry)| disc.archives.locate(entry).is_some())
+        .collect()
 }
 
-fn write(out: &Path, to: &str, sound: &Sound, name: &str) -> Result<String> {
+/// `voice/`, as [`music::voice`] names them.
+fn voices(
+    store: &dyn Store,
+    meter: &mut Meter<'_>,
+    disc: &mut oag_source::title::Opened,
+    entries: &[(u32, String)],
+    cache: &Path,
+) -> Result<()> {
+    let (mut clips, mut bytes) = (0, 0);
+    for (id, entry) in entries {
+        meter.step(Stage::Music, &format!("voice-over {id}"))?;
+        let sound = oag_music::load_named(&mut disc.archives, entry, cache)
+            .with_context(|| format!("voice-over {id}"))?;
+        let to = music::voice(entry);
+        bytes += write(store, &to, &sound, "voice")?.1;
+        clips += 1;
+    }
+    if let Some(each) = (bytes / 1024).checked_div(clips) {
+        meter.line(&format!(
+            "  voice/: {clips} voice-overs, {} KiB, {each} KiB each on average",
+            bytes / 1024
+        ));
+    }
+    Ok(())
+}
+
+/// Encodes `sound` to `to`; the report's line and the bytes written.
+fn write(store: &dyn Store, to: &str, sound: &Sound, name: &str) -> Result<(String, usize)> {
     let channels = usize::from(sound.channels()).max(1);
     let from = sound.samples();
     let resampled: [Vec<i16>; 2] = core::array::from_fn(|channel| {
@@ -80,12 +97,13 @@ fn write(out: &Path, to: &str, sound: &Sound, name: &str) -> Result<String> {
         resample(&one, sound.sample_rate(), RATE)
     });
     let blocks = encode(&resampled);
-    std::fs::write(out.join(to), &blocks).with_context(|| format!("writing {to}"))?;
-    Ok(format!(
+    store.write(Path::new(to), &blocks)?;
+    let line = format!(
         "  {to}: {name}, {:.0} s, {} KiB",
         resampled[0].len() as f64 / f64::from(RATE),
         blocks.len() / 1024
-    ))
+    );
+    Ok((line, blocks.len()))
 }
 
 /// Pairs of blocks, left then right, the last filled out with silence.
