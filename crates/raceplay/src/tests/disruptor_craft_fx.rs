@@ -18,7 +18,7 @@ const LAW: oag_title::weapons::DisruptorCraftFx = oag_title::weapons::DisruptorC
 /// A grid whose slot 1 is disrupted for `seconds`, with Pure's law in the view.
 fn grid_with_a_disrupted_craft(law: Option<oag_title::weapons::DisruptorCraftFx>) -> Race {
     let mut race = race_with_a_grid();
-    race.view.disruptor_craft_law = law;
+    race.view.disruptor.craft_law = law;
     race.core.sim.world.ships[1].disruption = Disruption {
         kind: Some(DisruptorEffectKind::Stall),
         timer: 0.5,

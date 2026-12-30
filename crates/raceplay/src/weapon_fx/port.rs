@@ -15,6 +15,7 @@ use super::absorb::{AbsorbBursts, absorb_burst_for};
 use super::blast::{blast_for, craft_blast_velocity};
 use super::bomb::spawn_ship_shockwave;
 use super::bomb::{self, BOMB_BLAST_SLOTS, BombBlast};
+use super::disruptor::DisruptorFx;
 use super::flash::{blown_kind, flash_for};
 use super::leach::Leeches;
 use super::plasma::PlasmaBlasts;
@@ -57,6 +58,7 @@ pub(crate) struct PortWeaponFx {
     /// `oag_title::weapons::WeaponModels::bomb_blast_hd`: HD's blast is not the pool above.
     hd_bomb_blast: bool,
     pub(super) plasma: PlasmaBlasts,
+    pub(super) disruptor: DisruptorFx,
     absorb: AbsorbBursts,
     hit_sparks: Sparks,
     repulsors: Repulsors,
@@ -100,6 +102,7 @@ impl Default for PortWeaponFx {
             shockwave_fades: false,
             hd_bomb_blast: false,
             plasma: PlasmaBlasts::default(),
+            disruptor: DisruptorFx::default(),
             absorb: AbsorbBursts::default(),
             hit_sparks: Sparks::new(Vec::new()),
             repulsors: Repulsors::default(),
@@ -207,6 +210,9 @@ impl PortWeaponFx {
         if kind == Weapon::Plasma {
             self.plasma.spawn(core, at);
         }
+        if kind == Weapon::Disruptor {
+            self.disruptor.spawn_halo(at);
+        }
         if kind == Weapon::Bomb {
             if !self.hd_bomb_blast {
                 bomb::spawn(&mut self.bomb_blasts, at, orientation);
@@ -236,6 +242,7 @@ impl PortWeaponFx {
         }
         // HD's collapse effect is not played here: no port runs an HD title.
         self.plasma.advance(core.sim.dt);
+        self.disruptor.advance(core, core.sim.dt);
         for slot in before.flying.slots() {
             let projectile = &core.sim.world.projectiles.slots[slot];
             if bounced_this_tick(projectile.kind, before.bounces[slot], projectile.bounces) {
@@ -491,8 +498,9 @@ impl PortWeaponFx {
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
     #[inline(never)]
     pub(crate) fn schedule_absorb(&mut self, slot: usize) {
-        // Nothing is scheduled until a burst is set.
-        self.absorb.schedule(slot);
+        if self.armed {
+            self.absorb.schedule(slot);
+        }
     }
 
     // Out of line: `Race::tick_body` is close to what a MIPS branch reaches.
@@ -546,6 +554,8 @@ impl Race {
             ..PlasmaBlasts::default()
         };
         fx.handles = EffectHandles::resolve(title, library);
+        let models = &title.weapon_models;
+        fx.disruptor = DisruptorFx::new(models.disruptor_halo, models.disruptor_craft);
         fx.facts = WeaponFacts {
             plasma_head_unscaled: title.effects.plasma_head_unscaled.is_some(),
             bomb_effects: title.effects.bomb_effects,
@@ -560,26 +570,6 @@ impl Race {
             .bomb_blast_pulse
             .is_some_and(|blast| blast.shockwave_fades);
         fx.hd_bomb_blast = title.weapon_models.bomb_blast_hd.is_some();
-    }
-
-    /// Arms the absorb burst alone: every other effect's trigger stays unanswered.
-    // Out of line: the port's load functions are close to what a MIPS branch reaches.
-    #[inline(never)]
-    pub(crate) fn set_absorb_effect(
-        &mut self,
-        title: &oag_title::Title,
-        library: &psys::Library,
-        instances: usize,
-        anchors: Vec<Vec<SparkAnchor>>,
-    ) {
-        let fx = &mut self.fx.weapons;
-        fx.stage = psys::Stage::with_instances(instances);
-        fx.handles = EffectHandles::resolve(title, library);
-        fx.absorb.burst = absorb_burst_for(title);
-        fx.absorb.anchors = anchors
-            .iter()
-            .map(|slot| slot.iter().map(|anchor| anchor.position).collect())
-            .collect();
     }
 
     /// Arms the screen washes where `title`'s own source draws them: every kind on the PSP

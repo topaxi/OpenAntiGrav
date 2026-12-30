@@ -1264,10 +1264,10 @@ impl Race {
                 ammo_gauge_shown: std::sync::Mutex::new(None),
                 ammo_gauge_speed: std::sync::Mutex::new(None),
                 hull_charge_shown: std::sync::Mutex::new(None),
-                disruptor_halo_law,
-                disruptor_halos: [None; crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS],
-                disruptor_craft_law,
-                disruptor_craft: [None; MAX_SHIPS],
+                disruptor: crate::weapon_fx::disruptor::DisruptorFx::new(
+                    disruptor_halo_law,
+                    disruptor_craft_law,
+                ),
                 screen_flash: if screen_flash {
                     Some(oag_fx::flash::ScreenFlash::default())
                 } else {
