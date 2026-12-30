@@ -10,6 +10,8 @@ use super::*;
 use crate::spline_table::Positions;
 use oag_vex::track::SplinePoint;
 
+mod roads;
+
 /// The mask bit of an authored section, [`oag_vex::pvs::ALL_VISIBLE`] for one a mask cannot hold
 /// (an unnamed section included).
 pub(crate) fn section_bit(section: u8) -> u64 {
@@ -234,6 +236,8 @@ pub struct Spline {
     point_ai: Vec<PointAi>,
     /// The paths' control points, which [`Self::project`] blends a located record from.
     controls: Vec<oag_vex::track::Path>,
+    /// Where the road of each of [`Self::controls`] can be, for [`Self::on_road`].
+    roads: roads::Roads,
     /// The table index of each path's first sample.
     starts: Vec<usize>,
     /// Where paths meet, as the track file joins them.
@@ -296,6 +300,7 @@ impl Spline {
             samples,
             paths,
             point_ai,
+            roads: roads::Roads::of(&ai.paths),
             controls: ai.paths.clone(),
             starts,
             junctions: ai.junctions.clone(),
@@ -558,6 +563,14 @@ impl Spline {
         self.controls
             .get(usize::from(path))
             .map_or(0, |p| p.points.len())
+    }
+
+    /// Whether `position` stands on the road of `path`: across it, within its authored edges,
+    /// and near its height.
+    pub(crate) fn on_road(&self, path: u16, position: Vec3) -> bool {
+        self.controls
+            .get(usize::from(path))
+            .is_some_and(|road| self.roads.hold(path, &road.points, position))
     }
 
     /// Whether any junction splits into two routes.
