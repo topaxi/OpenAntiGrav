@@ -59,7 +59,7 @@ mod pure_menu;
 mod shadows;
 mod store;
 
-pub use convert::{Request, convert, official_mods, tuning_of};
+pub use convert::{EVERYTHING, Request, convert, everything, official_mods, tuning_of};
 pub use progress::{Listener, Stage, Step};
 pub use store::{Folder, Store};
 

@@ -102,6 +102,26 @@ fn lists(
     Ok(offer)
 }
 
+/// In place of a list of ids: everything the disc's RACE page lists, locked or not.
+pub const EVERYTHING: &str = "all";
+
+/// What converting [`EVERYTHING`] of the disc at `image` packs.
+///
+/// # Errors
+///
+/// The disc does not read.
+pub fn everything(image: &str) -> Result<Offer> {
+    let mut quiet = crate::progress::Quiet;
+    lists(
+        image,
+        EVERYTHING,
+        EVERYTHING,
+        EVERYTHING,
+        true,
+        &mut Meter::new(&mut quiet),
+    )
+}
+
 /// `picked` and the circuits of `disc` a profile with no records may race, in the disc's
 /// order.
 fn with_open_circuits(
@@ -145,6 +165,9 @@ fn with_open_circuits(
 
 /// The circuits the comma-separated `ids` name, on whichever of the two lists holds each.
 fn circuits_of(offered: &Circuits, ids: &str) -> Result<Circuits> {
+    if ids.eq_ignore_ascii_case(EVERYTHING) {
+        return Ok(offered.clone());
+    }
     let holds = |list: &[Item], id: &str| list.iter().any(|item| item.id.eq_ignore_ascii_case(id));
     let mut picked = Circuits::default();
     for id in ids.split(',') {
@@ -181,6 +204,9 @@ fn ids_of(items: &[Item]) -> Vec<&str> {
 
 /// The `items` whose ids the comma-separated `ids` name, in that order.
 fn named(items: &[Item], ids: &str, what: &str) -> Result<Vec<Item>> {
+    if ids.eq_ignore_ascii_case(EVERYTHING) {
+        return Ok(items.to_vec());
+    }
     ids.split(',')
         .map(|id| {
             items
@@ -190,6 +216,63 @@ fn named(items: &[Item], ids: &str, what: &str) -> Result<Vec<Item>> {
                 .with_context(|| format!("no {what} {id}; the disc has {:?}", ids_of(items)))
         })
         .collect()
+}
+
+/// One circuit of a mode, and how many of the teams and classes to load it with.
+struct Planned<'a> {
+    mode: oag_race::Mode,
+    circuit: &'a Item,
+    teams: usize,
+    classes: usize,
+}
+
+/// The races that between them read everything any race of `lists` reads.
+///
+/// A load's reads follow its choice along these axes, and no other pair of them:
+///
+/// - the circuit and mode: the track, its files and the mode's tables;
+/// - the class: the handling and speed tables, the same for every circuit and team;
+/// - the team: its handling, textures and sounds;
+/// - the team with the hull it flies: the mode's own craft (Zone, Detonator) or the
+///   hull the circuit's kind gives every craft (Pure's Classic league),
+///   `load::looks::entry`.
+///
+/// So every circuit of every mode is loaded once, every class once, and every team
+/// once for each kind of hull, on the first circuit that flies it. A load with
+/// another team or class on a circuit of a kind already covered reads nothing new.
+fn race_plan<'a>(
+    archives: &mut oag_assets::Archives,
+    title: &oag_title::Title,
+    lists: &'a Offer,
+) -> Vec<Planned<'a>> {
+    let documents = oag_raceplay::catalogue::documents(archives, &[title.plugin_definition]);
+    let tracks = oag_raceplay::catalogue::all_tracks_of_kinds(&documents, title.race.circuit_kinds);
+    let mut covered = Vec::new();
+    let mut plan = Vec::new();
+    for &mode in &lists.modes {
+        for circuit in lists.circuits.of(mode) {
+            let hull = (
+                mode == oag_race::Mode::Zone,
+                mode == oag_race::Mode::Detonator,
+                oag_raceplay::ship_select::livery_row::circuit_hull(title, &tracks, &circuit.entry),
+            );
+            let new_hull = !covered.contains(&hull);
+            if new_hull {
+                covered.push(hull);
+            }
+            plan.push(Planned {
+                mode,
+                circuit,
+                teams: if new_hull { lists.teams.len() } else { 1 },
+                classes: if plan.is_empty() {
+                    lists.classes.len()
+                } else {
+                    1
+                },
+            });
+        }
+    }
+    plan
 }
 
 /// `choices.txt` of `offer`.
@@ -382,22 +465,16 @@ pub fn convert(
     }
 
     // The counts that are known before anything is read, and estimates for the rest.
-    let circuit_count: usize = lists
-        .modes
-        .iter()
-        .map(|&mode| lists.circuits.of(mode).len())
-        .sum();
     let variants = title
         .race
         .hull_variants
         .map_or(0, |v| v.len().saturating_sub(1));
-    // One load for each mode and circuit, every team over the first mode's circuits, and
-    // every class over the first of them.
-    let first_mode = lists.modes.first().copied();
-    let first_mode_circuits = first_mode.map_or(0, |mode| lists.circuits.of(mode).len());
-    let loads = circuit_count
-        + first_mode_circuits * lists.teams.len().saturating_sub(1)
-        + lists.teams.len() * lists.classes.len().saturating_sub(1);
+    let races = race_plan(
+        &mut oag_source::title::open_source(image, Vec::new(), Vec::new())?.archives,
+        title,
+        &lists,
+    );
+    let loads: usize = races.iter().map(|race| race.teams * race.classes).sum();
     let plan_loads: usize = lists.circuits.race.len()
         * lists.classes.len()
         * lists.teams.len()
@@ -433,43 +510,37 @@ pub fn convert(
     // The hulls a circuit flies instead of a team's own, where the title has any.
     let mut circuit_hulls = BTreeSet::new();
     // Everything a race of any choice reads of the disc, recorded over the loads that add
-    // to it (`docs/tools/web-converter.md`, "The races it loads").
-    let mut every_class = true;
+    // to it (`race_plan`).
     oag_assets::record::start(Path::new(image));
     let mut sound = Sound::new(sound::RATE);
     // Every team some grid has flown.
     let mut dealt = BTreeSet::new();
     let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
-    for &mode in &lists.modes {
-        for Item { entry, label, .. } in lists.circuits.of(mode) {
-            // The flight over the grid: a console's race reads it, this program's does not.
-            oag_raceplay::load_flight(&mut disc.archives, title, entry, mode, &mut Vec::new());
-            let classes = if std::mem::take(&mut every_class) {
-                lists.classes.len()
-            } else {
-                1
-            };
-            let teams = if Some(mode) == first_mode {
-                lists.teams.len()
-            } else {
-                1
-            };
-            for Item { id: team, .. } in lists.teams.iter().take(teams) {
-                for (index, class) in lists.classes.iter().take(classes).enumerate() {
-                    meter.step(Stage::Read, label)?;
-                    let choice = choice(mode, entry, team, &class.id);
-                    let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
-                    circuit_hulls.extend(field.circuit_hull);
-                    dealt.extend(field.teams.iter().map(|team| team.to_lowercase()));
-                    field
-                        .load_effects(image, &choice)
+    for Planned {
+        mode,
+        circuit: Item { entry, label, .. },
+        teams,
+        classes,
+    } in &races
+    {
+        let mode = *mode;
+        // The flight over the grid: a console's race reads it, this program's does not.
+        oag_raceplay::load_flight(&mut disc.archives, title, entry, mode, &mut Vec::new());
+        for Item { id: team, .. } in lists.teams.iter().take(*teams) {
+            for (index, class) in lists.classes.iter().take(*classes).enumerate() {
+                meter.step(Stage::Read, label)?;
+                let choice = choice(mode, entry, team, &class.id);
+                let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
+                circuit_hulls.extend(field.circuit_hull);
+                dealt.extend(field.teams.iter().map(|team| team.to_lowercase()));
+                field
+                    .load_effects(image, &choice)
+                    .map_err(|e| anyhow!("{e}"))?;
+                // The banks do not follow the speed class.
+                if index == 0 {
+                    sound
+                        .load(image, &choice, &mut field)
                         .map_err(|e| anyhow!("{e}"))?;
-                    // The banks do not follow the speed class.
-                    if index == 0 {
-                        sound
-                            .load(image, &choice, &mut field)
-                            .map_err(|e| anyhow!("{e}"))?;
-                    }
                 }
             }
         }

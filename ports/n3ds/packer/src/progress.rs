@@ -67,6 +67,17 @@ pub trait Listener {
     fn line(&mut self, text: &str);
 }
 
+/// For work whose steps and lines nobody watches.
+pub(crate) struct Quiet;
+
+impl Listener for Quiet {
+    fn step(&mut self, _step: &Step<'_>) -> bool {
+        true
+    }
+
+    fn line(&mut self, _text: &str) {}
+}
+
 pub(crate) struct Meter<'a> {
     listener: &'a mut dyn Listener,
     total: [usize; Stage::ALL.len()],

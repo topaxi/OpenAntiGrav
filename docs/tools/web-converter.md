@@ -38,22 +38,25 @@ that was cancelled, or filled the card, is refused by the 3DS program.
 ## The races it loads
 
 The converter learns which parts of the disc a race reads by loading races and recording the
-reads (`oag_assets::record`); the recording becomes the folder's `disc/`. Loading every mode
-by circuit by team by class was 4,352 loads on a Pulse disc, and 45 of them read anything no
-earlier load had. On a Pure disc 22 of 3,200 did. A load that reads nothing new cannot change
-the recording, so it loads:
+reads (`oag_assets::record`); the recording becomes the folder's `disc/`. A load's reads follow
+its choice along these axes, and no other pair of them (`race_plan`, `ports/n3ds/packer`):
 
-- every mode and circuit, with the first team and class;
-- every team over the first mode's circuits (Pure's Zone and Medievil teams read more on a
-  second circuit, so one circuit is not enough);
-- every class on the first circuit.
+- the circuit and mode: the track, its files and the mode's tables;
+- the class: the handling and speed tables, the same for every circuit and team;
+- the team: its handling, textures and sounds;
+- the team with the hull it flies: the mode's own craft (Zone, Detonator), or the hull the
+  circuit's kind gives every craft (`oag_raceplay`'s `load::looks::entry`). On Pure the
+  Classic league gives every craft a VR hull, so a team that no grid flies there is read only
+  by its own load.
 
-That is 349 reads on a whole Pulse disc where the full product took 4,373.
+So it loads every mode and circuit once, every class on the first, and every team on the first
+circuit of each kind of hull. A rule of "every team on one circuit" was not enough: a Pure
+run stopped on the Zone and Medievil hulls of a Classic circuit.
 
-Both whole discs give the same files, byte for byte, as the full product did (command line,
-Pulse EU and Pure EU). Other pressings are not compared. The later planning step races from
-the recording and stops on a missing range ("holds no bytes at"), which caught a shorter rule
-on Pure, but it does not try every combination.
+Loading every mode by circuit by team by class was 4,352 loads on a Pulse disc, of which 45
+read anything no earlier load had (22 of 3,200 on Pure). The rule takes 195 loads on Pulse and
+147 on Pure, and gives the same files, byte for byte, as the full product did on Pulse EU and
+USA and both Pure pressings (command line, 2026-12-30).
 
 ## Time and memory
 
