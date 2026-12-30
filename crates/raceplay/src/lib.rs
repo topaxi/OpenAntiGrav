@@ -379,7 +379,7 @@ mod missile_blast;
 pub mod missile_smoke;
 #[cfg(feature = "view")]
 mod models;
-#[cfg(feature = "view")]
+#[cfg(all(feature = "hud", any(feature = "view", feature = "sound")))]
 pub mod now_playing;
 mod options;
 mod original_ai;
