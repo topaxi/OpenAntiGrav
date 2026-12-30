@@ -343,6 +343,12 @@ try {
     await shot("cancelled");
   }
 
+  const second = args.get("second") && resolve(args.get("second"));
+  const secondChoice = {
+    circuits: list("second-circuits", "Vineta K"),
+    teams: list("second-teams", "Assegai"),
+    classes: choice.classes,
+  };
   if (only !== "zip") {
     await clearCard();
     await open();
@@ -357,12 +363,6 @@ try {
     check(Object.keys(made).includes("version"), "the finished folder has its version file");
     if (args.has("expect")) compare(made, folderOnDisk(resolve(args.get("expect"))), "folder");
 
-    const second = args.get("second") && resolve(args.get("second"));
-    const secondChoice = {
-      circuits: list("second-circuits", "Vineta K"),
-      teams: list("second-teams", "Assegai"),
-      classes: choice.classes,
-    };
     if (second) {
       await open();
       await offer(second, secondChoice);
