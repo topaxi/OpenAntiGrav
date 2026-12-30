@@ -104,7 +104,7 @@ lacks setting:display.brightness the console has its own control
 lacks setting:display.canvas_size fixed hardware: no display or graphics settings
 lacks setting:display.dynamic_hud not ported yet
 lacks setting:display.frame_limit fixed hardware: no display or graphics settings
-lacks setting:display.front_end_style not ported yet
+lacks setting:display.front_end_style Pulse and Pure author no front end style
 lacks setting:display.fullscreen_resolution fixed hardware: no display or graphics settings
 lacks setting:display.gamma the drawing chip cannot apply it in a blend
 lacks setting:display.ghost_ship_visible no ghosts are recorded yet
@@ -117,7 +117,7 @@ lacks setting:display.window_size fixed hardware: no display or graphics setting
 lacks setting:graphics.advert_cards the effect is not ported yet
 lacks setting:graphics.anisotropy fixed hardware: no display or graphics settings
 lacks setting:graphics.bloom fixed hardware: no display or graphics settings
-lacks setting:graphics.boost_zoom not ported yet
+lacks setting:graphics.boost_zoom the effect is not ported yet
 lacks setting:graphics.circuit_lighting the effect is not ported yet
 lacks setting:graphics.cpu_governor fixed hardware: no display or graphics settings
 lacks setting:graphics.glow_offset fixed hardware: no display or graphics settings
