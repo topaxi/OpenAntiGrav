@@ -16,8 +16,8 @@
 //!   small one and `canopyShape`'s glass - six of the hull's fourteen.
 //! - **The coordinates** are generated, not authored: `TEXMAPMODE` 2 with
 //!   `LS0 = light 0`, `LS1 = light 1`, and the hull model's two light lists
-//!   (`model+0x48`) hold the fixed world-space pair [`crate::texgen::ENV_BASIS_0`]
-//!   and [`crate::texgen::ENV_BASIS_1`] - `model+0x1a8` was read as `1` on the
+//!   (`model+0x48`) hold the fixed world-space pair [`oag_mesh::mesh::shine_pass::ENV_BASIS_0`]
+//!   and [`oag_mesh::mesh::shine_pass::ENV_BASIS_1`] - `model+0x1a8` was read as `1` on the
 //!   live hull and its `+0x1ac..+0x1c0` held exactly those six floats. So the
 //!   coordinates follow the ship's rotation and never the camera.
 //! - **Lighting is off** and the vertices carry no colour, so the texture is
@@ -443,7 +443,7 @@ pub fn write(
     flaps: [f32; 2],
     colour: [f32; 3],
 ) {
-    let [light0, light1] = [texgen::ENV_BASIS_0, texgen::ENV_BASIS_1];
+    let [light0, light1] = [shine_pass::ENV_BASIS_0, shine_pass::ENV_BASIS_1];
     texgen::environment_map(&model.vertices, out, ship, light0, light1);
     let mut moved = Vec::new();
     let mut mapped = Vec::new();

@@ -6,7 +6,7 @@
 //! **The boost plume no longer uses this module, and the plume-specific
 //! rationale below is retained as history. A Pulse hull's extra pass does:
 //! see [`crate::shine`], which calls [`environment_map`] with
-//! [`ENV_BASIS_0`]/[`ENV_BASIS_1`] - the same fixed pair, because the hull
+//! [`ENV_BASIS_0`](oag_mesh::mesh::shine_pass::ENV_BASIS_0)/[`ENV_BASIS_1`](oag_mesh::mesh::shine_pass::ENV_BASIS_1) - the same fixed pair, because the hull
 //! model takes the same load-time branch the plume was first read on
 //! (`model+0x1a8 == 1`, read live on a hull 2026-09-30).** The plume's compiled display
 //! list was read to be replayed under `TEXMAPMODE` 0 - authored coordinates,
@@ -79,42 +79,6 @@ use oag_core::math::{Mat4, Vec3};
 
 use oag_mesh::mesh::GpuVertex;
 
-/// The light-0 direction of the fixed environment-map basis - the `u` axis.
-/// Named for the plume while it was the only known user; it is
-/// `g_envmap_light_basis` column 0, which every model whose `+0x1a8` is set
-/// reads, the hull included.
-///
-/// Recovered, not fitted: column 0 of `g_envmap_light_basis` (`0x08abf510`),
-/// which `Vex_LoadModel` builds once at `0x08913078`-`0x08913248` as
-/// `Rx(-1.0) * Ry(0.3)` from two read-only literals,
-/// `g_envmap_light_basis_angle_x` (`0x08abf500`, `-1.0`) and
-/// `g_envmap_light_basis_angle_y` (`0x08abf504`, `0.3`), both in radians.
-/// Confidence **85** on the numeric vector - the `vmmul` operand order is
-/// derived from PPSSPP's matrix-register semantics rather than measured - and
-/// **95** on the two angles and the two rotation builds.
-///
-/// **The plume takes the load-time, fixed-basis path, not the runtime one.**
-/// `Vex_LoadModel` and `Vex_UpdateLightLists_q` both write these lists and
-/// `model+0x1a8` picks between them; `ExhaustFlare_Init` (`0x08905444`) sets
-/// the boost model's parent link to the craft-class ancestor immediately
-/// before loading it, so the ancestor walk matches on its first step and the
-/// model takes the fixed basis. The runtime branch reads rows 0 and 1 of the
-/// live view matrix and **is** a matcap; this one is not, which is why
-/// [`environment_map`] leaves these vectors in world space instead of
-/// following the camera.
-///
-/// If the plume ever reads mirrored against a captured reference, the first
-/// thing to try is the transposed `vmmul` reading, which is distinguishable
-/// by eye: it gives `dir0.y == 0` exactly where this one gives
-/// `dir1.x == 0` exactly.
-///
-/// See `docs/ghidra/functions/psp-pulse-usa/mesh-draw.md`, "The two light
-/// vectors are a fixed world-space pair, built once at load".
-pub const ENV_BASIS_0: Vec3 = Vec3::new(0.955_336_5, -0.248_672_2, -0.159_670_4);
-
-/// The light-1 direction - the `v` axis. Column 1 of the same basis; see [`ENV_BASIS_0`].
-pub const ENV_BASIS_1: Vec3 = Vec3::new(0.0, 0.540_302_3, -0.841_471);
-
 /// Generates uvgen-2 texture coordinates for `base` into `out`.
 ///
 /// The formula is the GE's, as implemented by PPSSPP's software transform
@@ -133,7 +97,7 @@ pub const ENV_BASIS_1: Vec3 = Vec3::new(0.0, 0.540_302_3, -0.841_471);
 /// GE world really is model-to-world for a mesh batch, with no model-view
 /// folding: the mesh path sets GE matrix 2 while the view matrix is GE matrix
 /// 1, set separately. That fork is what decides whether this is a matcap, and
-/// for the boost plume it lands on "not a matcap" - see [`ENV_BASIS_0`].
+/// for the boost plume it lands on "not a matcap" - see [`ENV_BASIS_0`](oag_mesh::mesh::shine_pass::ENV_BASIS_0).
 ///
 /// `out` is resized to `base`'s length and every field but `texcoord` is
 /// copied through unchanged, so the caller can upload it whole.
