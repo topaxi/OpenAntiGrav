@@ -4,6 +4,7 @@
 use oag_console_pack as pack;
 use oag_core::math::Mat4;
 use oag_raceplay::Race;
+use n3ds_drive::fx::effect_entry;
 use oag_raceplay::port_arming::{EffectModel, shield_file};
 use oag_raceplay::weapon_fx::placed::models::{self, Standing, Which};
 
@@ -47,6 +48,7 @@ impl Blasts {
     /// the person's hull file. What the folder lacks is said in `notes`.
     pub fn load(
         weapons: bool,
+        title: &oag_title::Title,
         teams: &[String],
         own: Option<&str>,
         notes: &mut Vec<String>,
@@ -63,6 +65,10 @@ impl Blasts {
         }
         let mut missing = Vec::new();
         for (model, into) in EffectModel::ALL.into_iter().zip(&mut effects) {
+            // A model the title does not name is in no folder of its.
+            if effect_entry(model, title).is_none() {
+                continue;
+            }
             let file = format!("effect-{}", model.name());
             *into = load(&file)?;
             if into.is_none() {

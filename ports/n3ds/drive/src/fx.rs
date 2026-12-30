@@ -7,9 +7,8 @@ use std::sync::Arc;
 use oag_assets::Archives;
 use oag_fx::exhaust::FlareTexture;
 use oag_fx::psys;
-use oag_raceplay::Race;
-use oag_raceplay::craft_fx::{self, ConsoleEffects};
 use oag_raceplay::port_arming::{EffectModel, PortArming, PortWeaponArming};
+use oag_raceplay::{Race, craft_fx};
 
 /// The effects' sprite sheet as the 3DS's GPU takes it.
 pub struct Sheet {
@@ -103,15 +102,14 @@ impl Grid<'_> {
         archives: &mut Archives,
         title: &'static oag_title::Title,
         art: &craft_fx::SparkArt,
-        throws: ConsoleEffects,
+        weapons: bool,
     ) {
         let player = race.core.player_slot();
         let Some(hull) = self.hull(archives, title, player) else {
             return;
         };
         let locators = oag_mesh::locators::collision_fx_locators(&hull);
-        let weapons = (throws != ConsoleEffects::Sparks).then(|| PortWeaponArming {
-            throws,
+        let weapons = weapons.then(|| PortWeaponArming {
             library: &art.library,
             instances: INSTANCES,
             platform: archives.layout.platform,
@@ -125,7 +123,6 @@ impl Grid<'_> {
             wrecks: self
                 .teams
                 .iter()
-                .filter(|_| throws == ConsoleEffects::All)
                 .map(|team| {
                     archives
                         .read_name(&crate::field::wreck_entry(title, self.mode, team))
@@ -142,18 +139,6 @@ impl Grid<'_> {
     }
 }
 
-/// The weapon effects a port's race of `title` throws. Pulse's every one. Pure's the absorb
-/// burst alone: its whole set leaves its large circuits under the memory a race needs on a
-/// PSP (`ports/psp/README.md`, "Memory").
-#[must_use]
-pub fn throws_effects(title: &oag_title::Title, weapons: bool) -> ConsoleEffects {
-    match weapons {
-        false => ConsoleEffects::Sparks,
-        true if title.name == oag_pulse::TITLE.name => ConsoleEffects::All,
-        true => ConsoleEffects::Absorb,
-    }
-}
-
 /// Loads what the craft effects of a race of `grid` need and arms `race` with them. What
 /// does not load is absent, and `report` says so.
 pub fn load(
@@ -164,18 +149,16 @@ pub fn load(
     (track, weapons): (&str, bool),
     report: &mut Vec<String>,
 ) -> Effects {
-    let throws = throws_effects(title, weapons);
-    let weapons = throws == ConsoleEffects::All;
     grid.set_nozzles(race, archives, title);
     let art = craft_fx::console_art(
         archives,
         title,
         track,
-        (grid.mode, throws),
+        (grid.mode, weapons),
         SHEET_SIDE,
         report,
     );
-    grid.arm(race, archives, title, &art, throws);
+    grid.arm(race, archives, title, &art, weapons);
     let beam = weapons
         .then(|| craft_fx::leach_beam_art(archives, report))
         .flatten();

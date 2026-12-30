@@ -19,6 +19,7 @@ use crate::{Race, SimRace};
 pub mod absorb;
 pub(crate) mod blast;
 pub mod bomb;
+pub(crate) mod disruptor;
 mod flares;
 pub(crate) mod flash;
 mod glow;
