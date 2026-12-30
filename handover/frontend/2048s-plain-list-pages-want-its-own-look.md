@@ -21,7 +21,10 @@ the machine that drew them.
 2. BUTTONS, RACEBOX (the design folds VARIANT into the team tile), MULTIPLAYER, ONLINE, MODS, REPLAYS: designed, not built.
 3. RECORDS, the LAN rooms, LICENCES, BENCHMARK, TOUCH CONTROLS, REMIX and a mod's own page: no design yet.
 4. The word under PILOT ASSIST is shrunk to its tile in German and Brazilian Portuguese and is small.
-5. FRONT END STYLE on the HUD page has no value to show on 2048, in the list too. A row with no choice should hide.
+5. FRONT END STYLE on the HUD page has no value to show on 2048, in the list too. By the code the same holds on Pulse and
+   Pure (not seen on screen). A row with no choice should hide: `FrontEndStyles` is missing from
+   `ValueSource::hidden_unless_chooseable` (`crates/ui/src/menu/vocabulary.rs`), and the comment above the row in
+   `assets/ui/menu.toml` still says it shows a single value. Only HD/Fury offers two.
 6. The page was driven by pad, mouse and touch in tests; no real touch device was tried.
 7. The pad focus of the disc's own OPTIONS panels in `nav2048` is unreachable: only `--original-menu` draws them, and it
    has no pad focus.
