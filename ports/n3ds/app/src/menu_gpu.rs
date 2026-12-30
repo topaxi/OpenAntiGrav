@@ -221,12 +221,7 @@ impl Pages {
     /// Draws what [`Self::lay_slot`] last laid into `slot`.
     pub fn draw_slot(&mut self, slot: usize, screen: &mut gpu::Gpu) {
         screen.shift(0.0, 0.0);
-        screen.matrix([
-            [0.0, -1.0 / 120.0, 0.0, 1.0],
-            [-1.0 / 200.0, 0.0, 0.0, 1.0],
-            [0.0, 0.0, 0.0, -0.5],
-            [0.0, 0.0, 0.0, 1.0],
-        ]);
+        screen.matrix(gpu::FLAT);
         let (buffer, runs) = &self.slots[slot];
         for run in runs {
             if run.count == 0 {

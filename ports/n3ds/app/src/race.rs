@@ -63,6 +63,7 @@ mod finished;
 mod flame;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
+mod holes;
 mod home;
 mod hud;
 mod launcher;
@@ -1768,8 +1769,9 @@ fn run(
                 let figures = meter.take();
                 let draws = menu_pages.as_ref().map_or(0, menu_gpu::Pages::draws);
                 let what = format!(
-                    "menu eyes {} slider {slider:.2} draws {draws} v {VERSION}",
-                    if slider > 0.0 { 2 } else { 1 }
+                    "menu eyes {} slider {slider:.2} draws {draws} v {VERSION}{}",
+                    if slider > 0.0 { 2 } else { 1 },
+                    holes::name()
                 );
                 link.line(&format!("{what} {figures}"));
                 line.clone_from(&figures);
@@ -1779,6 +1781,10 @@ fn run(
             if pictures && down.contains(KeyPad::ZR) {
                 screen.settle();
                 link.shot();
+            }
+            // The figures are one way's alone.
+            if holes::frame(&mut screen, link, down.contains(KeyPad::ZL)) {
+                meter.take();
             }
             continue;
         };

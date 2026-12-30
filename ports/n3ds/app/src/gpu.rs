@@ -14,6 +14,14 @@ use crate::camera;
 mod overlap;
 use overlap::Overlap;
 
+/// The matrix of what is laid in the top screen's pixels, `x` right and `y` down.
+pub const FLAT: [[f32; 4]; 4] = [
+    [0.0, -1.0 / 120.0, 0.0, 1.0],
+    [-1.0 / 200.0, 0.0, 0.0, 1.0],
+    [0.0, 0.0, 0.0, -0.5],
+    [0.0, 0.0, 0.0, 1.0],
+];
+
 /// The top screen as the GPU sees it: turned a quarter.
 const WIDTH: i32 = 240;
 const HEIGHT: i32 = 400;
@@ -645,6 +653,37 @@ impl Gpu {
             ctru_sys::GPUCMD_AddSingleParam((0xf << 16) | ctru_sys::GPUREG_FRAMEBUFFER_FLUSH, 1);
             ctru_sys::GPUCMD_AddSingleParam((0xf << 16) | ctru_sys::GPUREG_EARLYDEPTH_CLEAR, 1);
         }
+    }
+
+    /// The three writes citro3d makes where it splits a frame: the framebuffer cache is
+    /// written back and dropped, and the early depth buffer cleared.
+    pub fn drop_framebuffer_cache(&mut self) {
+        // SAFETY: a frame is open, and the writes go after what is recorded of it.
+        unsafe {
+            for register in [
+                ctru_sys::GPUREG_FRAMEBUFFER_FLUSH,
+                ctru_sys::GPUREG_FRAMEBUFFER_INVALIDATE,
+                ctru_sys::GPUREG_EARLYDEPTH_CLEAR,
+            ] {
+                ctru_sys::GPUCMD_AddSingleParam((0xf << 16) | register, 1);
+            }
+        }
+    }
+
+    /// Writes the far depth over the whole of the eye and no colour. `square` covers the
+    /// screen in its pixels ([`FLAT`]), `indices` its two triangles.
+    pub fn clear_depth(&mut self, square: &Linear, indices: &Linear) {
+        self.over(false);
+        self.shift(0.0, 0.0);
+        self.matrix(FLAT);
+        self.texture(None);
+        // SAFETY: state calls inside a frame.
+        unsafe {
+            c3d::C3D_DepthTest(true, ctru_sys::GPU_ALWAYS, ctru_sys::GPU_WRITE_DEPTH);
+            c3d::C3D_DepthMap(true, 0.0, 0.0);
+        }
+        self.draw(square, 0, indices, 0, 6, None);
+        self.behind(false);
     }
 
     /// Scale, then offset, of the texture coordinates of the draws from here on.
