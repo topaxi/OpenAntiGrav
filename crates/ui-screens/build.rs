@@ -72,11 +72,13 @@ fn main() {
 fn licences(text: &str) -> Vec<u8> {
     let table: toml::Table = toml::from_str(text).expect("the licence list parses");
     let strings = |value: Option<&toml::Value>| -> Vec<String> {
-        value.and_then(toml::Value::as_array).map_or_else(Vec::new, |values| {
-            (values.iter())
-                .map(|v| v.as_str().expect("a string").to_owned())
-                .collect()
-        })
+        value
+            .and_then(toml::Value::as_array)
+            .map_or_else(Vec::new, |values| {
+                (values.iter())
+                    .map(|v| v.as_str().expect("a string").to_owned())
+                    .collect()
+            })
     };
     let mut out = records::Write::default();
     let targets = strings(table.get("targets"));

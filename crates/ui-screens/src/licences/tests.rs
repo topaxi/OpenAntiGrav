@@ -48,7 +48,13 @@ fn the_console_lists_are_complete_and_name_their_libraries() {
         (
             "psp",
             include_str!("../../../../assets/ui/licences-psp.toml"),
-            &["psp", "libunwind (LLVM)", "Unbounded"][..],
+            &[
+                "psp",
+                "libunwind (LLVM)",
+                "Unbounded",
+                "compiler_builtins",
+                "rustc-demangle",
+            ][..],
         ),
         (
             "3ds",
@@ -60,6 +66,8 @@ fn the_console_lists_are_complete_and_name_their_libraries() {
                 "newlib",
                 "devkitARM start-up code (crtls)",
                 "GCC runtime (libgcc and start files)",
+                "compiler_builtins",
+                "rustc-demangle",
             ][..],
         ),
     ] {

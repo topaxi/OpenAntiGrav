@@ -29,6 +29,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "assets/ui/licences.toml"
@@ -749,12 +750,51 @@ def counts(sets, packages, components):
           "repository)")
 
 
+def handout(label, data):
+    """The `LICENCES.txt` a release of the port `label` carries beside its program."""
+    out = [f"Licences of what the {label} build of OpenAntiGrav links or carries.", ""]
+    for component in [data["project"], *data["component"]]:
+        name = " ".join(filter(None, [component["name"], component.get("version")]))
+        out += ["=" * 72, name, f"Licence: {component['license']}"]
+        out += component.get("copyright", [])
+        out.append(f"Source: {component['source']}")
+        if component.get("texts"):
+            out.append(f"Licence texts (below): {', '.join(component['texts'])}")
+        if component.get("notice"):
+            out += ["", component["notice"].strip("\n")]
+        out.append("")
+    for key, text in data["text"].items():
+        out += ["=" * 72, f"Licence text: {key}", "", text.strip("\n"), ""]
+    return "\n".join(out)
+
+
+def write_handouts(directory):
+    for label, port in CONSOLES.items():
+        with port["output"].open("rb") as file:
+            data = tomllib.load(file)
+        path = directory / label / "LICENCES.txt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(handout(label, data), encoding="utf-8")
+        print(f"wrote {path}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--counts", action="store_true")
+    mode.add_argument(
+        "--files",
+        type=pathlib.Path,
+        nargs="?",
+        const=ROOT / "target/licences",
+        metavar="DIR",
+        help="write each console's LICENCES.txt for a release archive (default: target/licences)",
+    )
     args = parser.parse_args()
+    if args.files:
+        write_handouts(args.files)
+        return
     for label in [None, *CONSOLES]:
         output = OUTPUT if label is None else CONSOLES[label]["output"]
         name = output.relative_to(ROOT)

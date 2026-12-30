@@ -52,7 +52,10 @@ const DETAIL_CHARS: usize = 60;
 
 /// One thing linked into or carried by a build.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), derive(Deserialize))]
+#[cfg_attr(
+    not(any(target_os = "psp", target_os = "horizon")),
+    derive(Deserialize)
+)]
 pub struct Component {
     pub name: String,
     /// Empty for what is not a crate.
@@ -81,17 +84,26 @@ pub struct Component {
 
 /// The whole of `assets/ui/licences.toml`.
 #[derive(Debug, Clone)]
-#[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), derive(Deserialize))]
+#[cfg_attr(
+    not(any(target_os = "psp", target_os = "horizon")),
+    derive(Deserialize)
+)]
 pub struct Document {
     #[cfg(not(any(target_os = "psp", target_os = "horizon")))]
-    #[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), serde(rename = "toml-schema"))]
+    #[cfg_attr(
+        not(any(target_os = "psp", target_os = "horizon")),
+        serde(rename = "toml-schema")
+    )]
     header: Option<oag_schema::Header>,
     /// Every build label the file speaks of.
     pub targets: Vec<String>,
     /// This project itself.
     pub project: Component,
     /// Everything else.
-    #[cfg_attr(not(any(target_os = "psp", target_os = "horizon")), serde(rename = "component"))]
+    #[cfg_attr(
+        not(any(target_os = "psp", target_os = "horizon")),
+        serde(rename = "component")
+    )]
     pub components: Vec<Component>,
     /// Each licence text, by SPDX id or `<file>#<digest>`.
     pub text: BTreeMap<String, String>,
