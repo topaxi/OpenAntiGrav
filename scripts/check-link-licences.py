@@ -60,6 +60,11 @@ def ours():
     return names
 
 
+# A module no program may link: the `psp` crate's debug print carries a font whose origin
+# nothing states, which no list entry can cover (`docs/tools/licences.md`).
+REFUSED = {"3psp5debug": "psp::debug, and with it the MSX font"}
+
+
 def crates(symbols):
     """The crate roots and C++ namespaces named by a symbol table."""
     found = {}
@@ -107,6 +112,9 @@ def missing(listed, symbols, map_text):
             package = LIBRARIES.get(name, name)
             need(next((n for n in listed if n.replace("-", "_") == package), package), why)
 
+    for mangled, what in REFUSED.items():
+        if mangled in symbols:
+            out.append(f"{what}: linked, print with the port's own screen")
     for name, symbol in sorted(crates(symbols).items()):
         crate(name, f"symbol {symbol[:120]}")
     for file in sorted(linked_files(map_text)):

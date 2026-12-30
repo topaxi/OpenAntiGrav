@@ -108,6 +108,15 @@ The 3DS programs' `.smdh` icon is drawn by `ports/n3ds/app/build.rs` from
 `assets/icons/16x16.svg`, not taken from libctru's `default_icon.png`, whose licence
 nothing states for the picture itself.
 
+The PSP's program draws no words in the `psp` crate's debug font (`msxfont.bin`, "Raw MSX
+font"): the crate says MIT for itself and nothing states where the font came from.
+`ports/psp/race/src/screen.rs` prints for the panic hook, the loader's lines and the
+allocator's last message, and the figures take their glyphs from `oag_ui::font`. Lower case
+shows as capitals there, and a quote mark, backtick or brace shows blank; `panic.txt` has
+the whole text. One `psp::dprintln!` anywhere in the program brings the font back, so
+`llvm-nm` on the program must name no `psp::debug`. The repository's other PSP programs
+(`hello`, `circuit`, `physics`) are developers' and still use it.
+
 ### A file for a release
 
 `scripts/gen-licences.py --files [DIR]` writes `DIR/psp/LICENCES.txt` and
