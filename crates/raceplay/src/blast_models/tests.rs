@@ -5,6 +5,7 @@
 use super::*;
 use crate::tests::race_with_a_grid;
 use crate::weapon_fx::bomb::billboard_matrix;
+use crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS;
 use crate::weapon_fx::plasma::{PULSE_MODEL_UNIT, PlasmaBlastDraw, facing_away, plasma_tints};
 
 /// A blast spawns in the first free slot, ages every tick, and is gone
@@ -433,10 +434,8 @@ fn a_disruptor_halo_eases_fades_and_retires_at_one_second() {
     for _ in 0..30 {
         race.view.advance_plasma_blast_models(&race.core, DT);
     }
-    let (matrix, tint, age) = race
+    let (_, (matrix, tint, age)) = race
         .disruptor_halo_draws(Mat4::IDENTITY)
-        .into_iter()
-        .flatten()
         .next()
         .expect("alive at 0.5 s");
     let scale = 16.0 * (1.0 - 0.95_f32.powi(30));
@@ -447,11 +446,7 @@ fn a_disruptor_halo_eases_fades_and_retires_at_one_second() {
     for _ in 0..31 {
         race.view.advance_plasma_blast_models(&race.core, DT);
     }
-    assert!(
-        race.disruptor_halo_draws(Mat4::IDENTITY)
-            .iter()
-            .all(Option::is_none)
-    );
+    assert_eq!(race.disruptor_halo_draws(Mat4::IDENTITY).count(), 0);
 }
 
 /// 2048's own events raise the Plasma's expanding lightning and stand no shell in it: neither

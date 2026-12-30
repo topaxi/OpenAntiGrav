@@ -10,6 +10,8 @@ use super::*;
 use crate::spline_table::Positions;
 use oag_vex::track::SplinePoint;
 
+pub(crate) mod roads;
+
 /// The mask bit of an authored section, [`oag_vex::pvs::ALL_VISIBLE`] for one a mask cannot hold
 /// (an unnamed section included).
 pub(crate) fn section_bit(section: u8) -> u64 {
@@ -558,6 +560,19 @@ impl Spline {
         self.controls
             .get(usize::from(path))
             .map_or(0, |p| p.points.len())
+    }
+
+    /// Where the road of each path can be, for [`Self::on_road`].
+    pub(crate) fn roads(&self) -> roads::Roads {
+        roads::Roads::of(&self.controls)
+    }
+
+    /// Whether `position` stands on the road of `path`: across it, within its authored edges,
+    /// and near its height. `roads` are this spline's own ([`Self::roads`]).
+    pub(crate) fn on_road(&self, roads: &roads::Roads, path: u16, position: Vec3) -> bool {
+        self.controls
+            .get(usize::from(path))
+            .is_some_and(|road| roads.hold(path, &road.points, position))
     }
 
     /// Whether any junction splits into two routes.

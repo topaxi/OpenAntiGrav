@@ -4,7 +4,6 @@
 //! both shared with the ports; here are the models they are drawn with.
 
 use super::*;
-use crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS;
 
 /// The three `.vex` files the blast's own detonation loads, grouped into
 /// one field on [`options::Loaded`] and one parameter of [`Scene::new`]
@@ -109,11 +108,10 @@ impl Race {
     }
 
     /// The live Disruptor halos ([`crate::weapon_fx::disruptor::DisruptorFx::halo_draws`]).
-    #[must_use]
     pub(crate) fn disruptor_halo_draws(
         &self,
         camera: Mat4,
-    ) -> [Option<(Mat4, f32, f32)>; PLASMA_BLAST_SLOTS] {
+    ) -> impl Iterator<Item = (usize, (Mat4, f32, f32))> + '_ {
         self.view.disruptor.halo_draws(camera)
     }
 }

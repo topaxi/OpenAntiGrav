@@ -418,6 +418,8 @@ fn build(
         live_cap: e.live_cap,
         size,
         alpha,
+        size_repeat: super::template::Repeat::NONE,
+        alpha_repeat: super::template::Repeat::NONE,
         colour_divisor: ColourScale::Full.divisor(),
         palette: palette(&e.colour)?,
         colour_mode: ColourMode::OverLife,

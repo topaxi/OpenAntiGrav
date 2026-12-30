@@ -37,7 +37,9 @@
 //! `period` in ticks (the `glow`'s is ten, over a forty-tick life): the live
 //! particle's size peaked twice in sixteen frames, `v` at `fract(age / 10)`.
 //! [`unroll`] repeats the keys over the normalised life, which is the same
-//! curve without giving the pool a second notion of age.
+//! curve without giving the pool a second notion of age. A template that lives as long as its
+//! rocket authors a life of 65,535 ticks, so only the first [`WRITTEN_TICKS`] are written out
+//! and a later age is taken back into the last cycle of them ([`Repeat`]).
 
 use oag_core::math::Vec3;
 use oag_pob::{self as pob, Channel, ChannelMode};
@@ -89,8 +91,8 @@ impl Effect {
                 spec.colour_mode = super::ColourMode::OverLife;
                 spec.streak = spec.streak.for_template();
                 spec.rotation = Rotation::of_template(template);
-                spec.size = unroll(&spec.size, life);
-                spec.alpha = unroll(&spec.alpha, life);
+                (spec.size, spec.size_repeat) = unroll(&spec.size, life);
+                (spec.alpha, spec.alpha_repeat) = unroll(&spec.alpha, life);
                 spec.atlas = super::Atlas::SINGLE;
                 // `ParticleSystem_Update` hands the template list its own instance's
                 // rate-scaled `+0xc`: a template ages at its parent's rate, not its own.
@@ -175,23 +177,65 @@ pub(super) fn ride(spec: &EmitterSpec, particle: &mut Particle, anchor: Vec3) {
     }
 }
 
+/// How much of a looping channel [`unroll`] writes out, in ticks: longer than a rocket flies,
+/// short enough that a start reads the keys in a fraction of a millisecond on a console.
+const WRITTEN_TICKS: f32 = 600.0;
+
+/// Where in a channel's keys an age past the written ones is found.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Repeat {
+    /// The normalised age the written keys end at.
+    end: f32,
+    /// One cycle's length in normalised age.
+    cycle: f32,
+}
+
+impl Repeat {
+    /// A channel whose keys cover the whole life.
+    pub(super) const NONE: Self = Self {
+        end: f32::INFINITY,
+        cycle: 0.0,
+    };
+
+    /// `age`, or the same place in the last written cycle.
+    pub(super) fn fold(self, age: f32) -> f32 {
+        if age <= self.end {
+            return age;
+        }
+        age - ((age - self.end) / self.cycle).ceil() * self.cycle
+    }
+}
+
 /// `channel`, repeated over a particle life of `life_ticks`, when it authors a
-/// period; `channel` unchanged otherwise.
+/// period, and how an age past the written keys is read; `channel` unchanged otherwise.
 ///
 /// Equal-time keys survive when their values differ: that pair is a jump,
 /// which [`Channel::value_at`] plays as one (the left value up to the time,
 /// the right one after it).
-pub(super) fn unroll(channel: &Channel, life_ticks: f32) -> Channel {
+pub(super) fn unroll(channel: &Channel, life_ticks: f32) -> (Channel, Repeat) {
     let period = channel.period;
     if period <= 0.0 || channel.mode != ChannelMode::Keyframed || channel.keys.len() < 2 {
-        return channel.clone();
+        return (channel.clone(), Repeat::NONE);
     }
     let cycles = life_ticks / period;
+    let written = (WRITTEN_TICKS / period).ceil();
+    let repeat = if written < cycles {
+        Repeat {
+            end: written / cycles,
+            cycle: 1.0 / cycles,
+        }
+    } else {
+        Repeat::NONE
+    };
     let mut keys: Vec<(f32, f32)> = Vec::new();
     let mut cycle = 0.0_f32;
     'cycles: while cycle < cycles {
         for &(t, v) in &channel.keys {
             let at = (cycle + t) / cycles;
+            // The key past the end closes the last written cycle.
+            if keys.last().is_some_and(|&(last, _)| last >= repeat.end) {
+                break 'cycles;
+            }
             if at >= 1.0 {
                 let end = (cycles - cycle) / 1.0;
                 keys.push((1.0, channel.value_at(end.min(1.0))));
@@ -209,15 +253,17 @@ pub(super) fn unroll(channel: &Channel, life_ticks: f32) -> Channel {
         }
         cycle += 1.0;
     }
-    if keys.last().is_none_or(|&(t, _)| t < 1.0) {
+    if repeat == Repeat::NONE && keys.last().is_none_or(|&(t, _)| t < 1.0) {
         let last = keys.last().map_or(0.0, |&(_, v)| v);
         keys.push((1.0, last));
     }
-    Channel {
+    keys.shrink_to_fit();
+    let unrolled = Channel {
         period: 0.0,
         keys,
         ..channel.clone()
-    }
+    };
+    (unrolled, repeat)
 }
 
 #[cfg(test)]

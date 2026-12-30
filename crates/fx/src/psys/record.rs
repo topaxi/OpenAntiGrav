@@ -122,6 +122,8 @@ impl EmitterSpec {
             live_cap: record.live_cap.max(0) as usize,
             size: record.size.clone(),
             alpha: record.alpha.clone(),
+            size_repeat: super::template::Repeat::NONE,
+            alpha_repeat: super::template::Repeat::NONE,
             colour_divisor: divisor,
             palette,
             colour_mode: ColourMode::authored(record.colour_mode),

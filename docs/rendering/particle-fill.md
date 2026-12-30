@@ -546,6 +546,42 @@ was not placed is left out.
   ([particle-bars.md](../ghidra/functions/psp-pure-usa/particle-bars.md)); this is the desktop's
   look, not that.
 
+### What the effects cost a console's processor
+
+2026-12-30, Pure's weapons race on Sinucit on the PSP: seed 1, eight craft. With the glow in place
+the GE no longer waits, and what is left of the slow seconds is processor time. A picture's time is
+about `drawing / (1 - step / 16.7)`: with a race step near 14 ms, one millisecond more lengthens
+the picture by about six.
+
+Three causes, none of them the particles themselves:
+
+| Cause | Before | Now |
+| --- | --- | --- |
+| A Quake on a forked circuit asks for each craft and laid mine whether it is on a front's road, and walked every control point of the path | 2.84 ms a step | 0.23 ms: blocks of 16 points certain to be out of reach are passed over (`spline::roads`), the answer is the same |
+| The Disruptor's 128 halo slots were copied out for every picture, halo or none | 0.67 ms a picture | walked in place |
+| A template that lives as long as its rocket (65,535 ticks) had its looping size and alpha written out over that life: 295,441 keys (2.3 MB) in Pure, 77,123 in Pulse, and every start of `WO_ROCKET_FLARE` or `WO_PLASMA_HEAD` read all of its sizes | 10 to 19 ms at each start | about 0.3 ms: 600 ticks are written, a later age is read in the last cycle (`psys::template`) |
+
+The third keeps every bit of the first 600 ticks. After that the two can part only near the tick a
+loop starts again, where the exact curve jumps; the short form is on the exact curve slightly more
+often than the long one was.
+
+On the real PSP, the same race before and after the three, state hash at tick 1800 the same
+(`4ccea6d9ee198063`): 53.8 to 55.3 pictures a second, work 17.20 to 16.11 ms on average, the worst
+picture 64.4 to 49.9 ms, 3.0 MB more free at the lowest. The slow seconds, in milliseconds a picture:
+
+| Second | Without effects | Before | After |
+| --- | --- | --- | --- |
+| 48 | 26.8 | 51.3 | 33.1 |
+| 49 | 25.4 | 46.6 | 26.5 |
+| 50 | 22.7 | 32.4 | 22.7 |
+| 51 | 19.1 | 29.9 | 25.0 |
+| 52 | 16.7 | 26.2 | 24.4 |
+| 113 | 16.8 | 27.6 | 23.1 |
+| 128 | 20.0 | 30.6 | 24.0 |
+| 129 | 27.1 | 49.0 | 42.0 |
+
+Second 129 is the slowest left: about 500 quads a picture are laid out for the GE.
+
 ### Against the capture
 
 `--force-rocket-hit TICK:SLOT` puts a craft on a Rocket in flight, as `--force-missile-hit`

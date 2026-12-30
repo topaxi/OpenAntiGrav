@@ -156,3 +156,11 @@ fn the_race_hash_sees_a_pickup_being_spent() {
     race.tick(&PlayerInputs::single(buttons.tick(CROSS | SQUARE)));
     assert_ne!(held, race.core.sim.state_hash());
 }
+
+/// Two builds that hash one circuit differently refuse each other online, and the discs'
+/// own values stand in `oag_pure`'s table: what is only derived from the circuit stays out.
+#[test]
+fn the_circuit_hash_reads_the_circuit_and_nothing_derived_from_it() {
+    let race = race_with_a_grid();
+    assert_eq!(race.core.sim.circuit_hash(), 0x0259_ae86_8fb9_8026);
+}

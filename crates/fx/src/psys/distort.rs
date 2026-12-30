@@ -47,8 +47,11 @@ impl System {
             }
             let age = 1.0 - (particle.life / particle.max_life).clamp(0.0, 1.0);
             let half = spec.size_now(particle, age) * particle.scale * particle.ramp;
-            let alpha =
-                channel_sample(&spec.alpha, age, particle.alpha_sample) / spec.colour_divisor;
+            let alpha = channel_sample(
+                &spec.alpha,
+                spec.alpha_repeat.fold(age),
+                particle.alpha_sample,
+            ) / spec.colour_divisor;
             let Some((half, alpha)) = near::apply(effect, spec, particle, cull.near, half, alpha)
             else {
                 continue;

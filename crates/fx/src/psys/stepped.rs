@@ -136,7 +136,7 @@ impl EmitterSpec {
     pub(super) fn size_now(&self, particle: &Particle, age: f32) -> f32 {
         match &self.size_steps {
             Some(_) => particle.stepped_size,
-            None => channel_sample(&self.size, age, particle.size_sample),
+            None => channel_sample(&self.size, self.size_repeat.fold(age), particle.size_sample),
         }
     }
 }
