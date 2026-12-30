@@ -174,8 +174,7 @@ fn words(
         .ok()
         .and_then(|bytes| oag_ui::xml::expand(&bytes).ok());
     let legend = screens::read_nav_legend(root.as_deref(), &globals, &strings);
-    let mut definition = crate::menu::tree(support, &strings, title)?;
-    crate::licences::expand(&mut definition);
+    let definition = crate::menu::tree(support, &strings, title)?;
     let globals: Vec<(&str, &str)> = layout
         .globals
         .iter()
