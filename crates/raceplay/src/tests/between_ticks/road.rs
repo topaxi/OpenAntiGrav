@@ -4,8 +4,8 @@
 //! sweep something that is not motion.
 
 use super::*;
+use crate::quake_ripple::height;
 use oag_mesh_render::mesh_render::QuakeWave;
-use oag_render::ripple::height;
 use oag_weapons::projectile::quake::Wave as SimWave;
 
 const STEP: f32 = 4.5;
@@ -60,7 +60,7 @@ fn a_ripple_vertex_rises_smoothly_as_the_crest_comes_on() {
     let (before, after) = (wave(100.0, 1.0), wave(100.0 + STEP, 1.0 + 1.0 / 60.0));
     let mut race = ticked_with(Some(before), Some(after));
     let vertex = 100.0
-        + oag_render::ripple::Wave::at(0.0, 1.0, 1.0).half_width * 0.5
+        + crate::quake_ripple::Wave::at(0.0, 1.0, 1.0).half_width * 0.5
         + oag_weapons::projectile::quake::LAUNCH_LEAD;
 
     race.set_draw_alpha(0.0);
@@ -82,7 +82,11 @@ fn a_ripple_vertex_rises_smoothly_as_the_crest_comes_on() {
     race.set_draw_alpha(1.0);
     assert_eq!(
         race.view.ripple_wave(&race.core),
-        Some(oag_render::ripple::Wave::at(after.progress, 1.0, after.age))
+        Some(crate::quake_ripple::Wave::at(
+            after.progress,
+            1.0,
+            after.age
+        ))
     );
 }
 
@@ -92,7 +96,13 @@ fn the_ripple_snaps_on_a_waves_first_and_last_tick_and_on_a_replaced_wave() {
         race.set_draw_alpha(0.5);
         race.view.ripple_wave(&race.core)
     };
-    let at = |w: SimWave| Some(oag_render::ripple::Wave::at(w.progress, w.direction, w.age));
+    let at = |w: SimWave| {
+        Some(crate::quake_ripple::Wave::at(
+            w.progress,
+            w.direction,
+            w.age,
+        ))
+    };
 
     // The tick it was fired on: no wave a tick ago.
     let fired = wave(100.0, 0.0);

@@ -1287,7 +1287,7 @@ pub struct Loaded {
     /// banks and unlocks nothing, so this is never [`Self::campaign_2048_event`].
     pub watched_event: Option<Campaign2048Progress>,
     /// The road spans a Quake ripples, placed on the course - see
-    /// `oag_render::ripple`. Empty everywhere but Pulse off a PSP disc, the one
+    /// `crate::quake_ripple`. Empty everywhere but Pulse off a PSP disc, the one
     /// source the ripple was read from.
     pub ripples: super::Ripples,
     /// Lines worth printing once, describing what was found.

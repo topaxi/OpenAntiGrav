@@ -4,7 +4,7 @@
 //! A span knows where it lies as a fraction of its own AiTrack path
 //! (`oag_vex::quake::Span::t_start`); the wave knows where it is as a distance
 //! round [`Course`]. This is the one place that holds both, so the mapping is
-//! built here, once, and handed to `oag_render::ripple` as plain numbers.
+//! built here, once, and handed to `crate::quake_ripple` as plain numbers.
 //!
 //! # How a vertex is placed
 //!
@@ -34,9 +34,9 @@
 //! `quake_ripple_ground_truth.rs` holds the result against where each vertex
 //! actually is on the course, and against every seam in the table.
 
+use crate::quake_ripple::{Built, Ripple};
 use oag_mesh::mesh::{self, BatchPlacement, Model};
 use oag_race::course::Course;
-use oag_render::ripple::{Built, Ripple};
 use oag_vex::quake::{self, Span};
 use oag_vex::track::AiTrack;
 use oag_vex::vex;
@@ -251,6 +251,7 @@ impl SpanPlaces {
     }
 }
 
+#[cfg(feature = "view")]
 /// Builds the ripples for a Pulse PSP circuit, reporting what it placed.
 ///
 /// A circuit with no `Quake` node, no closed course or a table that will not
@@ -261,6 +262,31 @@ pub(super) fn build(
     ai: &AiTrack,
     course: Option<&Course>,
     models: [Option<&Model>; 3],
+    report: &mut Vec<String>,
+) -> Ripples {
+    let held = models.map(|model| model.map_or(Held::Nothing, Held::Model));
+    build_over(track_blob, ai, course, held, report)
+}
+
+/// What a caller draws of one of the three models a span can land in.
+#[derive(Debug, Clone, Copy)]
+pub enum Held<'a> {
+    /// Nothing, so nothing of it ripples.
+    Nothing,
+    /// The batches as the file holds them, which a port that draws them from the file
+    /// does not have to check.
+    File,
+    /// A decoded model, which must hold as many vertices as its batches walk to.
+    Model(&'a Model),
+}
+
+/// [`build`] for a caller that says what it holds of the road, the speed pads and the
+/// weapon pads, in that order.
+pub fn build_over(
+    track_blob: &[u8],
+    ai: &AiTrack,
+    course: Option<&Course>,
+    held: [Held<'_>; 3],
     report: &mut Vec<String>,
 ) -> Ripples {
     let spans = match read_spans(track_blob) {
@@ -279,10 +305,10 @@ pub(super) fn build(
         [|c| c.mesh, |c| c.speedup_pad, |c| c.weapon_pad];
     let mut built = [None, None, None];
     let mut totals = Built::default();
-    for ((slot, model), pick) in built.iter_mut().zip(models).zip(picks) {
-        let Some(model) = model else {
+    for ((slot, held), pick) in built.iter_mut().zip(held).zip(picks) {
+        if matches!(held, Held::Nothing) {
             continue;
-        };
+        }
         let placements: Vec<BatchPlacement> = match mesh::batch_placements(track_blob, pick) {
             Ok(p) => p,
             Err(why) => {
@@ -293,7 +319,9 @@ pub(super) fn build(
         // A model this walk does not describe - one rebuilt from elsewhere -
         // would ripple the wrong vertices, so it gets none.
         let walked = placements.last().map_or(0, |p| p.vertices.end as usize);
-        if walked != model.vertices.len() {
+        if let Held::Model(model) = held
+            && walked != model.vertices.len()
+        {
             report.push(format!(
                 "quake ripple: {} holds {} vertices where its batches walk to {walked}; not rippled",
                 model.label,
@@ -328,6 +356,7 @@ pub(super) fn build(
 /// of the circuit's own road spans in place of the title's road ripple, and
 /// the view flag for the cameras and hulls that ride it. A road that cannot be marked
 /// keeps its ripple.
+#[cfg(feature = "view")]
 pub(super) fn dress_quake_fx(loaded: &mut super::Loaded, track_blob: &[u8]) {
     loaded.view.scenery_fx.quake_fx = true;
     // A foreign track has no `.vex` to read a table from.
@@ -348,6 +377,7 @@ pub(super) fn dress_quake_fx(loaded: &mut super::Loaded, track_blob: &[u8]) {
     }
 }
 
+#[cfg(feature = "view")]
 /// QUAKE LIFTS SHIPS: marks the road vertices the circuit's own span table can move
 /// with [`oag_mesh::mesh::GpuVertex::quake`], so HD's lift program
 /// (`quake.wesl`) raises them, in the three models a span can land in. Pinned
@@ -421,6 +451,7 @@ fn mark_lifted(
     marked
 }
 
+#[cfg(feature = "view")]
 /// The circuit's lift batches, or why there are none.
 fn read_lift_batches(track_blob: &[u8]) -> Result<Vec<quake::LiftBatch>, String> {
     let classes = vex::classes_of(track_blob).map_err(|e| e.to_string())?;

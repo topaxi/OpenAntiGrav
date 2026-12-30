@@ -20,7 +20,7 @@
 //! the floor the hover probes cast against is a separate collision soup
 //! nothing here touches, and a stationary craft stayed put while the road
 //! under it rose 10.8 units (confidence 92, same page) - so this is drawing,
-//! and lives in the renderer.
+//! which the desktop and the console ports each do with their own vertices.
 //!
 //! # What this draws, and what is chosen
 //!
@@ -85,6 +85,18 @@ impl Wave {
             barred: None,
         }
     }
+}
+
+/// The bump of the wave in flight as the race stands now, `None` with none: [`Wave::at`] of
+/// the simulation's wave, with the route beside a lone front at a fork barred. A port draws
+/// at this; the desktop blends between two ticks of it.
+#[must_use]
+pub fn wave_now(core: &crate::SimRace) -> Option<Wave> {
+    let wave = core.sim.world.quake?;
+    Some(Wave {
+        barred: core.sim.quake_barred_route(&wave),
+        ..Wave::at(wave.progress, wave.direction, wave.age)
+    })
 }
 
 /// One vertex the ripple moves.
