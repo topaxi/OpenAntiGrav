@@ -34,23 +34,6 @@ fn placed_rect(rect: [f32; 4], slide: [f32; 2], scale: f32, size: (f32, f32)) ->
     ]
 }
 
-/// What `choice` does to a title's HUD in a camera view (`cockpit`: the internal one): whether
-/// the HUD is drawn, and whether bent (`oag_hud::concave`). `off` hides only where the title's
-/// options list it; `concave` bends on every title; `default` bends where the title's own default
-/// does in that view (Pulse's, in the cockpit:
-/// `docs/ghidra/functions/psp-pulse-usa/hud-game-options.md`).
-#[must_use]
-pub fn dynamic_hud(
-    art: &oag_title::HudArt,
-    choice: oag_display::display::DynamicHud,
-    cockpit: bool,
-) -> (bool, bool) {
-    let list = art.dynamic_hud.as_ref().map(|list| list.value);
-    let shown = list.is_none() || choice.shows_hud();
-    let default_bends = list.is_some_and(|list| list.default_bends_in_cockpit) && cockpit;
-    (shown, shown && choice.bends(default_bends))
-}
-
 /// One view of a split screen: the layout it draws from, the slot's readout and
 /// where the HUD goes.
 #[derive(Debug)]
@@ -454,7 +437,7 @@ impl Overlay {
     /// bends it where the title's own default does (Pulse: in the cockpit view). Idempotent, so
     /// the frame loop sets it every frame and both the menu row and a camera change apply live.
     pub fn set_dynamic_hud(&mut self, choice: oag_display::display::DynamicHud, cockpit: bool) {
-        let (shown, bent) = dynamic_hud(self.art, choice, cockpit);
+        let (shown, bent) = oag_hud::concave::dynamic_hud(self.art, choice, cockpit);
         self.hud_shown = shown && !self.style_off;
         self.bent = bent && !self.style_off;
     }
@@ -698,26 +681,15 @@ impl Overlay {
                 list.iter_mut().for_each(|draw| draw.fade(self.alpha));
             }
         }
-        let mut glow = frame.glow.clone();
-        if self.bent {
-            // The stamp chain reads the HUD's pixels inside a rectangle, so a bent bar's stamp
-            // follows it column by column.
-            let size = self.space.size;
-            let amplitude = self.warp_amplitude();
-            let [mx, my] = self.screen_margin();
-            let screen = (size.0 + 2.0 * mx, size.1 + 2.0 * my);
-            glow =
-                glow.iter()
-                    .flat_map(|stamp| {
-                        let [x, y, w, h] = stamp.rect;
-                        oag_hud::concave::bent_columns([x + mx, y + my, w, h], screen, amplitude)
-                            .map(|[x, y, w, h]| oag_hud::boost_smear::GlowStamp {
-                                rect: [x - mx, y - my, w, h],
-                                ..*stamp
-                            })
-                    })
-                    .collect();
-        }
+        let glow = if self.bent {
+            let bend = oag_hud::concave::Bend {
+                size: self.space.size,
+                amplitude: self.warp_amplitude(),
+            };
+            oag_hud::concave::bent_glow(&frame.glow, bend, self.screen_margin())
+        } else {
+            frame.glow.clone()
+        };
         oag_gpu::perfprobe::mark("hud-frame");
         // The warp is the HUD's own; the look-back frame sits over craft and stays flat.
         let bent = (self.bent && !readout.hud_bare).then_some(flat);
@@ -975,8 +947,8 @@ mod anchor_tests;
 
 #[cfg(test)]
 mod dynamic_hud_tests {
-    use super::dynamic_hud;
     use oag_display::display::DynamicHud;
+    use oag_hud::concave::dynamic_hud;
 
     /// Pulse: `FE_DEFAULT` bends in the cockpit view and nowhere else (seen live on PPSSPP),
     /// `FE_CONCAVE` everywhere, `FE_FLAT` nowhere, `FE_OFF` hides.
