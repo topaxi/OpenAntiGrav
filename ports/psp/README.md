@@ -442,10 +442,10 @@ wave and the bars move, so they are not drawn. `n3ds_drive::loading` decides wha
 consoles and `race/src/front/loading.rs` draws it, into both buffers, before the load begins. A
 restart or Race Again shows it only where the pictures load again.
 
-Between that painting and the first race picture the program issues no GE list: `gu::Gpu::new()`
-sets the GE up and draws nothing, textures are swizzled by the processor into main memory, and the
-load runs on the main thread. A picture that moves during a load is GE work the load does not do
-today.
+The load between that painting and the first race picture draws nothing: it runs on the main
+thread and copies no textures through the GE (the race's are copied into video memory by the
+processor once the load is done). The only list around it is the state-only one `gu::Gpu::new()`
+sends. A picture that moves during a load is GE work the load does not do today.
 
 Pulse's `RACE CAMPAIGN` opens Grid and Cell Selection off the disc
 (`n3ds_drive::campaign`, filled off `records.toml` as the desktop's are). A cell is raced with
