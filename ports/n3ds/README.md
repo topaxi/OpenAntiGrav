@@ -406,6 +406,8 @@ view. Every Pulse advert model moves, so a card in view is redrawn each frame. T
 the same kind of card on the race's countdown clock. At tick 339 of 16_Track the boards in view are
 13 draws and 214 triangles more, and 0.3 ms of processor time in the emulator; a console is not
 measured. Each card takes 64 KiB of video memory, computed: its picture and its depth.
+Every card drawn in a frame is cleared before that frame's command list runs: one left out keeps
+its old depth, which refuses the new picture, and shows what video memory held before.
 
 ## Zone, and a circuit with no gantry
 

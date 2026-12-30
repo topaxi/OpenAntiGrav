@@ -47,8 +47,8 @@ pub struct Overlap {
     lists: [*mut u32; 2],
     list: usize,
     clears: [Option<u32>; 2],
-    /// The card drawn into this frame, to clear before the list runs.
-    card: Option<*mut c3d::C3D_RenderTarget>,
+    /// The cards drawn into this frame, each to clear before the list runs.
+    cards: Vec<*mut c3d::C3D_RenderTarget>,
     /// Whether the frame the GPU has, or had last, shows both eyes.
     submitted: Option<bool>,
     running: bool,
@@ -100,7 +100,7 @@ impl Overlap {
             lists,
             list: 0,
             clears: [None; 2],
-            card: None,
+            cards: Vec::new(),
             submitted: None,
             running: false,
             submitted_at: 0,
@@ -114,7 +114,7 @@ impl Overlap {
     pub fn begin(&mut self) {
         self.recorded_from = now();
         self.clears = [None; 2];
-        self.card = None;
+        self.cards.clear();
         // SAFETY: the list is `WORDS` words and the GPU has the other one.
         unsafe { ctru_sys::GPUCMD_SetBuffer(self.lists[self.list], WORDS as u32, 0) };
     }
@@ -137,7 +137,9 @@ impl Overlap {
     /// The draws from here on go to `target`, 16 bits of colour and of depth, which is
     /// cleared first.
     pub fn card(&mut self, target: *mut c3d::C3D_RenderTarget) {
-        self.card = Some(target);
+        if !self.cards.contains(&target) {
+            self.cards.push(target);
+        }
         // SAFETY: the target lives as long as citro3d.
         unsafe {
             let frame = &mut (*target).frameBuf;
@@ -211,7 +213,7 @@ impl Overlap {
                 self.waited.1 = ms(now().wrapping_sub(from));
             }
             let control = (ctru_sys::GX_FILL_TRIGGER | ctru_sys::GX_FILL_32BIT_DEPTH) as u16;
-            if let Some(target) = self.card {
+            for &target in &self.cards {
                 let frame = &(*target).frameBuf;
                 let bytes = 2 * usize::from(frame.width) * usize::from(frame.height);
                 let colour = frame.colorBuf.cast::<u8>();
