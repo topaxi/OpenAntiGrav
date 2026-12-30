@@ -10,6 +10,8 @@ use crate::gpu;
 
 /// Vertices a frame's HUD may take.
 const MOST: usize = 6 * 2000;
+/// Vertices the lock brackets may take: nine pieces at most.
+const MOST_SIGHT: usize = 6 * 16;
 const _: () = assert!(size_of::<Vertex>() == pack::PICA_VERTEX);
 
 pub struct Hud {
@@ -25,6 +27,9 @@ pub struct Hud {
     glow: [gpu::Linear; 2],
     next: usize,
     painter: Painter,
+    /// The lock brackets, apart from the rest: drawn at the marked craft's depth.
+    sight: Painter,
+    sight_buffers: [gpu::Linear; 2],
 }
 
 /// `pixels` of `width` by `height`, `size` bytes each, padded to powers of two and laid in
@@ -79,6 +84,11 @@ impl Hud {
             ],
             next: 0,
             painter: Painter::default(),
+            sight: Painter::default(),
+            sight_buffers: [
+                gpu::Linear::copy_of(&empty[..MOST_SIGHT * pack::PICA_VERTEX])?,
+                gpu::Linear::copy_of(&empty[..MOST_SIGHT * pack::PICA_VERTEX])?,
+            ],
         })
     }
 
@@ -86,8 +96,8 @@ impl Hud {
     /// the overlay alone, as under the menu.
     pub fn lay(&mut self, field: &Field, overlay: Option<&Overlay>, bare: bool) {
         // The result table stands in for the HUD.
-        let frame = (!bare && field.race.core.results().is_none())
-            .then(|| field.hud_frame())
+        let (frame, sight) = (!bare && field.race.core.results().is_none())
+            .then(|| field.hud_frame_and_sight())
             .flatten()
             .unwrap_or_default();
         let fit = Fit::of(field.hud.space.size, (400.0, 240.0));
@@ -100,6 +110,39 @@ impl Hud {
             let glow = painter.runs().last().filter(|run| run.page == Page::Glow);
             glow.map_or(0, |run| run.count)
         });
+        let sight = oag_hud::Frame {
+            sprites: sight,
+            ..Default::default()
+        };
+        self.sight_buffers[self.next].fill(|into: &mut [Vertex]| {
+            self.sight.lay(&field.hud, &sight, None, fit, into, &mut [])
+        });
+    }
+
+    /// The lock brackets, `depth` in front of the camera: the eye's shift as it stands moves
+    /// them, so the same words draw both eyes. Call before anything sets the shift anew.
+    pub fn draw_sight(&mut self, screen: &mut gpu::Gpu, depth: f32) {
+        if self.sight.runs().is_empty() {
+            return;
+        }
+        // The screen's matrix, every row times the depth: the same place, and the eye's
+        // shift is per_w times it plus the rest.
+        screen.matrix([
+            [0.0, -depth / 120.0, 0.0, depth],
+            [-depth / 200.0, 0.0, 0.0, depth],
+            [0.0, 0.0, 0.0, -0.5 * depth],
+            [0.0, 0.0, 0.0, depth],
+        ]);
+        for run in self.sight.runs() {
+            if run.count == 0 || run.page != Page::Sheet {
+                continue;
+            }
+            screen.over(run.additive);
+            screen.texture(Some(&mut self.sheet));
+            let first = run.first * pack::PICA_VERTEX;
+            let vertices = &self.sight_buffers[self.next];
+            screen.draw(vertices, first, &self.indices, 0, run.count as u32, None);
+        }
     }
 
     /// Over everything an eye has drawn.

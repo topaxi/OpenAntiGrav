@@ -295,6 +295,8 @@ pub struct Field {
     flash: oag_hud::shield_flash::ShieldFlash,
     /// The HUD's incoming-weapon warnings, fed by the race's raises.
     warnings: oag_hud::incoming::Warnings,
+    /// The lock brackets.
+    reticle: crate::reticle::Reticle,
     /// Set where something takes the race's cues after each tick (`sound.rs`); they are
     /// dropped here otherwise.
     pub heard: bool,
@@ -444,6 +446,7 @@ impl Field {
         }
         Ok(Self {
             title: disc.title,
+            reticle: crate::reticle::Reticle::new(&hud),
             circuit_hull,
             panel,
             record,
@@ -497,6 +500,7 @@ impl Field {
         if self.looking_back {
             readout.rear_markers = self.rear_markers();
         }
+        readout.sight = Some(*self.reticle.sight());
         readout
     }
 
@@ -526,6 +530,15 @@ impl Field {
     /// What the HUD draws this tick, or `None` where the disc authored none that loaded.
     #[must_use]
     pub fn hud_frame(&self) -> Option<oag_hud::Frame> {
+        let (mut frame, sight) = self.hud_frame_and_sight()?;
+        frame.sprites.extend(sight);
+        Some(frame)
+    }
+
+    /// [`Self::hud_frame`] with the lock brackets' sprites apart, for a picture of two eyes
+    /// that stands them at the marked craft's depth ([`Self::sight_depth`]).
+    #[must_use]
+    pub fn hud_frame_and_sight(&self) -> Option<(oag_hud::Frame, Vec<oag_ui::frontend::Draw>)> {
         if !self.race.hud_shown() {
             return None;
         }
@@ -548,15 +561,26 @@ impl Field {
             tag_label: hud.tag_label.as_ref(),
         };
         // HUD STYLE OFF keeps the start word, which the desktop draws with its countdown.
+        let mut sight = Vec::new();
         let mut frame = if hud.hidden {
             oag_hud::Frame::default()
         } else {
-            oag_hud::draw_list(&cx, &self.readout())
+            let readout = self.readout();
+            if let Some(reticle) = readout.sight.as_ref().filter(|_| !bare) {
+                sight = oag_hud::sight_draws(&cx, reticle);
+            }
+            oag_hud::draw_list_without_sight(&cx, &readout)
         };
         if !bare {
             self.append_start_word(&mut frame, &cx);
         }
-        Some(frame)
+        Some((frame, sight))
+    }
+
+    /// The view depth of the craft the lock brackets stand on.
+    #[must_use]
+    pub fn sight_depth(&self) -> Option<f32> {
+        self.reticle.depth()
     }
 
     /// Puts the running race on the OPTIONS rows as the pause page leaves them
@@ -884,6 +908,7 @@ impl Field {
             }
         }
         self.race.tick(&inputs);
+        self.reticle.follow(&self.race, self.fov);
         self.score_leg();
         let ship = &self.race.core.sim.world.ships[slot];
         let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);
