@@ -2038,6 +2038,7 @@ dependencies = [
  "oag-core",
  "oag-display",
  "oag-formats",
+ "oag-fx",
  "oag-mesh",
  "oag-mesh-render",
  "oag-mod",
@@ -2075,6 +2076,19 @@ version = "0.0.0"
 dependencies = [
  "cc",
  "libc",
+]
+
+[[package]]
+name = "n3ds-web"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "n3ds-drive",
+ "n3ds-packer",
+ "oag-console-pack",
+ "oag-disc",
+ "oag-mod",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -2916,7 +2930,7 @@ dependencies = [
  "log",
  "rustix 1.1.7",
  "wasm-bindgen",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

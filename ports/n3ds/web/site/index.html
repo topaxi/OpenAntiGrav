@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convert your disc for the 3DS</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Convert your disc for the 3DS</h1>
+<p class="intro">Pick your own Wipeout Pulse or Wipeout Pure PSP disc image. This page makes the game data folder for the 3DS program.</p>
+<p class="intro">Everything happens in your browser. Nothing is uploaded.</p>
+<p class="intro"><strong>The 3DS program runs on the New 3DS family only</strong> (New 3DS, New 3DS XL, New 2DS XL). The older 3DS and 2DS are not supported.</p>
+
+<fieldset id="channel">
+  <legend>Which 3DS program do you have?</legend>
+  <label><input type="radio" name="channel" value="release" checked> <span>Release</span> <small id="release-note"></small></label>
+  <label><input type="radio" name="channel" value="nightly"> <span>Nightly (newest, less tested)</span> <small id="nightly-note"></small></label>
+  <p id="version-note"></p>
+  <p><a id="program" hidden>Get the matching 3DS program</a></p>
+  <p>The 3DS program file goes in the <code>3ds</code> folder on your SD card.</p>
+</fieldset>
+
+<section id="pick">
+  <h2>1. Your disc image</h2>
+  <label id="drop" tabindex="0">
+    <input type="file" id="disc" accept=".iso,.chd">
+    <span>Choose a file, or drop it here (.iso or .chd)</span>
+  </label>
+  <p id="pick-status" role="status"></p>
+</section>
+
+<section id="choose" hidden>
+  <h2>2. What to convert</h2>
+  <p>Everything on your disc is selected. Untick what you do not need. The circuits that are open at the start are always included.</p>
+  <div id="groups"></div>
+</section>
+
+<section id="save" hidden>
+  <h2>3. Where to save it</h2>
+  <div id="targets"></div>
+  <p id="save-hint"></p>
+  <p>Converting everything on a disc can take several hours in this first version. A few circuits and teams take a few minutes.</p>
+  <button id="start" type="button">Convert</button>
+</section>
+
+<section id="run" hidden>
+  <h2 id="run-title">Converting</h2>
+  <div id="bar" role="progressbar" aria-label="Conversion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
+  <p><strong id="percent">0 %</strong> <span id="left"></span></p>
+  <p id="now"></p>
+  <p id="elapsed"></p>
+  <ol id="stages"></ol>
+  <p class="hint">Keep this tab open until it has finished.</p>
+  <button id="cancel" type="button">Cancel</button>
+</section>
+
+<section id="result" hidden>
+  <h2 id="result-title"></h2>
+  <p id="result-text"></p>
+  <p><a id="download" hidden>Download the ZIP</a></p>
+  <button id="again" type="button">Start over</button>
+</section>
+<p id="live" class="sr-only" aria-live="polite"></p>
+</main>
+<script type="module" src="page.js"></script>
+</body>
+</html>

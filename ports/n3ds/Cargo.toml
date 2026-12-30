@@ -1,7 +1,7 @@
 # Its own workspace: nothing here is built by the main one (ADR-0123 section 3, prototype).
 [workspace]
 resolver = "3"
-members = ["scenario", "drive", "check", "pack", "packer", "host", "app", "n3ds-sys"]
+members = ["scenario", "drive", "check", "pack", "packer", "web", "host", "app", "n3ds-sys"]
 default-members = ["scenario", "drive", "pack", "packer", "host", "n3ds-sys"]
 
 [profile.release]
