@@ -82,8 +82,13 @@ nothing here depends on it.
   instruction pictures (`absorb`, `barrel_roll`, `flip`, `pilot_assist`, `side_shift_tap`). 27 of
   the icons also ship as `*_fury.2x.gnf`. HD/Fury's disc has `singlerace_fury` and `zone_fury` at the
   single size only (`DATA00`, `DATA02`, `DATA05` and `DATA06` searched; the other icons not compared).
-- `data/fe/fe.fury.EnvSettings`, `fe.fury.track.EnvSettings`, `fe.fury.medal.EnvSettings` and
-  `fury.EnvSettings`: menu scene lighting, separate from HD's `fe.EnvSettings`.
+- `data/fe/fe.fury.EnvSettings`, `fe.fury.track.EnvSettings` and `fe.fury.medal.EnvSettings`: menu
+  scene lighting, separate from HD's `fe.EnvSettings`.
+- `data/fe/fury.EnvSettings`: the camera paths and colours of HD/Fury's flying ship backdrop, **byte
+  for byte HD/Fury's file** (20,813 bytes, `DATA00`). `skin.xml` also keeps the widget and its tint
+  rows, `BackgroundAnimFury`, as HD/Fury's does. The nineteen `.points2` clouds it flies past are in
+  none of the nine archives, and `eboot.bin` (base and patch) has no string naming the widget, its
+  programs or a cloud.
 - `data/fe/ads/lsad_fury_{16x9,4x3}_0{1,2,3}.gnf` and a `TrackSelectEmblem_fury.gnf` for HD's circuits
   and the four Zone circuits. The 2048 circuits have none.
 
@@ -91,15 +96,22 @@ Six icon pairs were decoded and are finished pictures. In the patched program (v
 Ghidra project) the byte the selector writes is `0x01af1672`: two writers, both in `FUN_0156fff0`, and
 21 reads. The reading functions were not decompiled, so which of these files each one would pick is unread.
 
-**Ours.** A build with the `dev-cli` feature offers HD and FURY in the FRONT END STYLE row on Omega
-(`BootProfile::unused_styles`, `oag_game::front_end_style`); a packaged build does not, so it shows what
-the original shows. FURY takes the `Fury_Colours` block, the block corners HD/Fury draws on a dark
-ground, and a loading screen with the five `_fury` instruction pictures. Changing the row reads the
-menus again without a restart. Not wired: the `_fury` icons, badges, adverts, emblems and
-`EnvSettings`, as their readers are unread. There is no moving backdrop, because `skin.xml` starts
-`BackgroundAnimFury` disabled and none of the ship point clouds HD/Fury flies (`.points2`) are in
-Omega's archives. The setting is one for every title, so FURY saved on HD/Fury turns Omega's menus dark too
-in such a build.
+**Ours.** The FRONT END STYLE row offers HD and FURY on Omega (`BootProfile::unused_styles`,
+`oag_game::front_end_style`), where the original shows HD alone. FURY takes the `Fury_Colours` block, the
+block corners HD/Fury draws on a dark ground, and a loading screen with the five `_fury` instruction
+pictures. Changing the row reads the menus again without a restart, behind the same short fade as on
+HD/Fury. The setting is one for every title, so FURY saved on HD/Fury turns Omega's menus dark too.
+
+The flying ships behind the style are read off the player's own HD/Fury disc
+(`oag_game::boot::lent`), as Omega's archives have no `.points2` clouds: clouds, camera settings and bloom
+are that disc's, the per-page tints are Omega's `BackgroundAnimFury` rows. The disc is looked for among
+the images on the search path on a worker, so the menus open first and the ships come in when they are
+read. A Wipeout HD without the Fury content has no clouds and lends nothing; with no lending disc the
+page stays on its black ground. (`skin.xml` starting `BackgroundAnimFury` disabled says nothing: HD/Fury's
+does too, and its code enables it.)
+
+Not wired: the `_fury` icons, badges, adverts, emblems and Omega's own `EnvSettings`, as their readers are
+unread.
 
 ## Open
 
@@ -120,3 +132,7 @@ in such a build.
 - **2048** (`eboot.elf` v1.04): `HD_Colours` is the only such string, and
   `NEWGUI/Skin.xml` carries that one block inherited verbatim
   ([2048-frontend.md](../../../formats/2048-frontend.md)). Checked, differs.
+
+The menus' music in the style is that disc's Fury track, found the same way
+([sound.md](../ps3-hdfury-eu/sound.md#the-front-ends-music-follows-its-style)); without the disc Omega's
+own loop plays on.

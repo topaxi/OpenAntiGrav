@@ -169,6 +169,7 @@ pub const FEATURES: &[oag_title::loading::FeatureStyle] = &[
         dark_ground: false,
         mode_icons: MODE_ICONS_HD,
         mode_stills: oag_title::loading::ModeStills::NONE,
+        front_end_music: None,
         features: &[
             feature(
                 r"Data\FE\Images\Barrel_Roll.gtf",
@@ -207,6 +208,7 @@ pub const FEATURES: &[oag_title::loading::FeatureStyle] = &[
         dark_ground: true,
         mode_icons: MODE_ICONS_FURY,
         mode_stills: oag_title::loading::ModeStills::NONE,
+        front_end_music: Some(crate::names::FRONT_END_MUSIC_FURY),
         features: &[
             feature(
                 r"Data\FE\Images\Barrel_Roll_fury.gtf",

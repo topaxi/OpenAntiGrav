@@ -212,8 +212,8 @@ The craft preview binds the front end's rig and tone, on both paths a player's f
   unread, and its page is white** (`HD_BG` light), where the exposure bottoms out at the clamp for any luma above
   `3 / 35` = 0.086: so the HD style is taken at `maximum - clamp` = 1 (output scale 0.5), an inference from the law
   and a white page, confidence 55, not a read. The inherited 3.43 would have been about 3.4 times too bright there;
-- **the HD style is not seen on a real frame**: its frame needs the plain HD disc (the Fury disc's menus are the Fury
-  style; `display.front_end_style` moves only the loading screen). With the HD file's rig forced onto the Fury frame
+- **the HD style is not seen on a real frame**: its frame needs the plain HD disc (or the Fury disc with Menu Style
+  on HD; ours follows `display.front_end_style`). With the HD file's rig forced onto the Fury frame
   the hull draws plausibly (not clipped, a little dimmer than under the Fury rig; box 9.99 against the Fury
   original, which is not a comparison);
 - the file's fog is not applied: with it the box is 6.48 against 4.62, and nothing here shows the hull's programs

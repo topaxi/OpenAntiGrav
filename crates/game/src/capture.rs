@@ -22,6 +22,7 @@ mod endrace_touch_page;
 mod join_page;
 mod loading;
 mod menu_page;
+mod music;
 mod offscreen;
 mod presented;
 mod preview_pass;
@@ -337,11 +338,7 @@ pub fn run(
     // the music its cue the way the loop below does. A `--dump-audio` run of
     // either would otherwise be silence.
     if options.screen.is_some() || options.menu_page.is_some() {
-        audio.start_music(
-            &options.music_discs,
-            options.settings.music_source(Some(title)),
-            &oag_source::cache::default_audio_cache_dir(),
-        );
+        options.start_menu_music(audio, title, &menu_frame);
     }
 
     // `--screen` and `--menu-page` both draw one thing and nothing else, so the
@@ -416,11 +413,7 @@ pub fn run(
         // title's reel has played at all, and starting the loop there puts it
         // under the reel.
         if !frontend.is_playing_movie() && pending_sound.is_empty() {
-            audio.start_music(
-                &options.music_discs,
-                options.settings.music_source(Some(title)),
-                &oag_source::cache::default_audio_cache_dir(),
-            );
+            options.start_menu_music(audio, title, &menu_frame);
         }
         crate::report(&events, options.trace);
         oag_raceplay::loader_log::lines(frontend.take_notes());

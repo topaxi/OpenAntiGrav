@@ -70,7 +70,7 @@ stage, with the longest a press waits for it, half a 60 Hz frame (`PRESS_WAIT`, 
 | Replay folders, the WATCH row's file, a dropped screenshot, the screen filters | `session/preps.rs` |
 | A language or mod reload, and the loading screen's assets | `session/preps.rs` |
 | A title's catalogue and mode data, for the menus' list rows | `session/disc_data.rs` |
-| The campaign screens (Pure's chain too), and each circuit's `stats.xml` | `session/campaign_read.rs`, with the next read started ahead of a return |
+| The campaign screens (Pure's chain too), and each circuit's `stats.xml` | `session/campaign_read.rs`, with the next read started ahead: of the press, while a page with RACE CAMPAIGN is up, and of a return |
 | Pure's row art | `campaign/pure_art.rs` |
 | Pure's end-of-race pages | `session/endrace/prefetch.rs` |
 

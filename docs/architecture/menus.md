@@ -2052,7 +2052,7 @@ their pages:
 | GRAPHICS, DETAIL | MODEL DETAIL, TEXTURE DETAIL, ANISOTROPIC FILTERING, SHADOWS, SHADOW RESOLUTION, CIRCUIT LIGHTING, WATER, REFLECTION RESOLUTION |
 | GRAPHICS, EFFECTS | MOTION BLUR, BLUR RESOLUTION, BLOOM, GLOW OFFSET, WEATHER, TRAIL LENGTH, TRAIL ORDER, WINGTIP CONTRAILS, OWN SHIELD, QUAKE LIFTS SHIPS, ADVERT BOARDS, MOD SHADERS |
 | GRAPHICS, SYSTEM | PERFORMANCE OVERLAY, RENDERER, CPU GOVERNOR, SCENE PRECISION, TEXTURE COMPRESSION, SCENERY SORT |
-| HUD | SCREEN SIZE, HUD WIDTH, HUD HEIGHT, HUD STYLE, DYNAMIC HUD, MULTIPLAYER TAGS, REAR MARKERS, FRONT END STYLE (only where the disc has two styles: HD/Fury, and Omega in a `dev-cli` build); the first four show [the race HUD under the page](../ui/hud.md#the-preview-under-the-hud-settings-page) as they are stepped |
+| HUD | SCREEN SIZE, HUD WIDTH, HUD HEIGHT, HUD STYLE, DYNAMIC HUD, MULTIPLAYER TAGS, REAR MARKERS, FRONT END STYLE (only where the disc has two styles: HD/Fury and Omega); the first four show [the race HUD under the page](../ui/hud.md#the-preview-under-the-hud-settings-page) as they are stepped |
 | AUDIO | the volumes, SPATIAL AUDIO, MUSIC ORDER, MUSIC SOURCE, and the MUSIC page |
 | CONTROLS | the BUTTONS and TOUCH CONTROLS pages, then the scheme, PILOT ASSIST, the triggers and RUMBLE |
 | GAME | PLAYER NAME, PLAYER TAG, the ghosts, OPPONENT PAINT, PAUSE ON FOCUS LOSS, and the AI PILOTS page |

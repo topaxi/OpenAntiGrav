@@ -42,10 +42,18 @@ impl Menu {
     /// For a still. `--menu-page` runs no clock, so without this it would
     /// draw the tick a page arrives on - the underline off at the strip's
     /// far right, mid-slide - which is a true frame of the original and a
-    /// useless one to review a layout by. A live menu never calls it.
+    /// useless one to review a layout by. A live menu never calls it: a rebuilt one
+    /// goes on with [`Self::take_over`].
     pub fn settle(&mut self) {
         self.snap_focus();
         self.arrival = None;
+    }
+
+    /// Stands in for `before`, the menu it was rebuilt from while on screen: every block at
+    /// its target width, and the page's clock where it was, so the underline goes on blinking.
+    pub fn take_over(&mut self, before: &Self) {
+        self.snap_focus();
+        self.arrival = before.arrival;
     }
 
     /// How far `row`'s block has grown toward its selected width, `0.0` to

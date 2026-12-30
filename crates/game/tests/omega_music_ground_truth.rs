@@ -2,8 +2,28 @@
 //!
 //! **`#[ignore]`d and never run in CI**; needs `data/extracted/ps4`.
 
+use std::path::PathBuf;
+
 use oag_game::sound::GameLibrary;
-use oag_sound::library;
+use oag_sound::library::{self, Library, Opened};
+
+/// The game's library with one disc on its search path.
+#[derive(Debug)]
+struct Shelf(PathBuf);
+
+impl Library for Shelf {
+    fn open(&self, source: &str) -> Option<Opened> {
+        GameLibrary.open(source)
+    }
+
+    fn containers(&self) -> Vec<PathBuf> {
+        vec![self.0.clone()]
+    }
+
+    fn lender(&self, _title: &'static oag_title::Title, name: &str) -> Option<Opened> {
+        oag_game::sound::front_end_lender(&self.sources(), name)
+    }
+}
 
 fn source() -> Option<String> {
     let path = oag_testdata::exact("data/extracted/ps4")?;
@@ -48,6 +68,7 @@ fn the_front_ends_loop_is_walked_from_the_menus_state() {
     let (name, sound) = library::load_front_end(
         &GameLibrary,
         &source,
+        None,
         &oag_testdata::scratch::cache("omega-music"),
     )
     .expect("loads")
@@ -55,4 +76,34 @@ fn the_front_ends_loop_is_walked_from_the_menus_state() {
     let seconds = sound.frames() as f64 / f64::from(sound.sample_rate());
     println!("{name}: {seconds:.2} s, {} Hz", sound.sample_rate());
     assert!(seconds > 10.0);
+}
+
+/// The `FURY` style's track is on no Omega disc: it is lent by the HD/Fury one, and without a
+/// lender the menus keep their own loop.
+#[test]
+#[ignore = "needs data/extracted/ps4 and the HD/Fury disc in data/images/"]
+fn the_fury_styles_track_is_lent_by_the_hd_fury_disc() {
+    let Some(source) = source() else { return };
+    let cache = oag_testdata::scratch::cache("omega-music");
+    let styled = oag_omega::loading::FURY.front_end_music;
+    assert_eq!(styled, Some(oag_hd::names::FRONT_END_MUSIC_FURY));
+    let Some(disc) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let shelf = Shelf(disc);
+    let load = |styled| {
+        library::load_front_end(&shelf, &source, styled, &cache)
+            .expect("loads")
+            .expect("a loop either way")
+    };
+    let (own, _) = load(None);
+    let (unlent, _) = load(Some("a track no disc has"));
+    assert_eq!(unlent, own);
+    let (name, sound) = load(styled);
+    assert_eq!(Some(name.as_str()), styled);
+    assert!(
+        (sound.seconds() - 44.0).abs() < 1.0,
+        "{} s",
+        sound.seconds()
+    );
 }

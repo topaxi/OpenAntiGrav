@@ -849,6 +849,7 @@ impl Session {
                     // asked, not a transition - which `start_music` absorbs by
                     // being idempotent.
                     if !stage.frontend.is_playing_movie() && stage.pending.is_empty() {
+                        self.follow_menu_track();
                         self.audio.start_music(
                             &self.music_discs,
                             self.music_source(),

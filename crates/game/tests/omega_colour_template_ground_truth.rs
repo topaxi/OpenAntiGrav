@@ -130,13 +130,12 @@ fn the_boot_reads_wohd_and_the_ship_select_bar_has_two_colours() {
     );
 }
 
-/// A build with the development flags boots Omega's menus in the Fury colours it ships, when
+/// Omega's menus boot in the Fury colours it ships, when
 /// that style is saved; HD's name and an unknown one leave the program's own choice. The
 /// style's loading screen pictures are all in the archives.
-#[cfg(feature = "dev-cli")]
 #[test]
 #[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
-fn a_development_build_boots_the_unused_fury_style_when_it_is_saved() {
+fn the_unused_fury_style_boots_when_it_is_saved() {
     let Some(source) = omega() else { return };
     let options = options(&source);
     let ground = |style| {
@@ -148,11 +147,13 @@ fn a_development_build_boots_the_unused_fury_style_when_it_is_saved() {
             .screens
             .resolve("FEGlobals->HD_BG")
             .and_then(parse_argb);
-        (ground, blocks, shell.fury_backdrop.is_some())
+        let backdrop = shell.fury_backdrop.expect("both styles have a backdrop");
+        let lent = matches!(*backdrop, boot::backdrop::MenuBackdrop::Lent(_));
+        (ground, blocks, lent)
     };
-    // The ground's colour, Fury's cut block corners, and an animated backdrop.
-    assert_eq!(ground(Some("FURY")), (Some(0xFF00_0000), true, false));
-    let own = (Some(0xFFFF_FFFF), false, true);
+    // The ground's colour, Fury's cut block corners, and a backdrop another disc lends.
+    assert_eq!(ground(Some("FURY")), (Some(0xFF00_0000), true, true));
+    let own = (Some(0xFFFF_FFFF), false, false);
     assert_eq!(ground(None), own);
     assert_eq!(ground(Some("HD")), own);
     assert_eq!(ground(Some("NO SUCH STYLE")), own);
@@ -163,4 +164,34 @@ fn a_development_build_boots_the_unused_fury_style_when_it_is_saved() {
             .read_name(feature.image)
             .unwrap_or_else(|e| panic!("{}: {e:#}", feature.image));
     }
+}
+
+/// The ships behind the Fury style are HD/Fury's own, with this title's tints. An image of
+/// another title lends nothing, and neither does a machine with no image at all.
+#[test]
+#[ignore = "needs HD/Fury's and Pulse's disc images in data/images/"]
+fn the_fury_backdrop_is_lent_by_hd_furys_disc_alone() {
+    let Some(hd) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let Some(pulse) = oag_testdata::image("data/images/pulse-psp-eu.chd") else {
+        return;
+    };
+    let skin = r#"<Skin><BackgroundAnimFury name="bgAnimFury">
+        <ScreenSetting name="default" tint="0xFF202020" equaliser="0"/>
+        <ScreenSetting name="Main Menu" tint="0xFFFFFFFF" equaliser="0"/>
+    </BackgroundAnimFury></Skin>"#;
+    let tints = oag_ui::backdrop::Tints::read(&oag_tables::fexml::parse(skin)).expect("the widget");
+    let start = |images: &[&PathBuf]| {
+        let images = images.iter().map(|&image| image.clone()).collect();
+        boot::lent::Lent::start(images, tints.clone())
+    };
+    assert!(start(&[]).wait().is_none());
+    assert!(start(&[&pulse]).wait().is_none());
+    let lent = start(&[&pulse, &hd]);
+    let assets = lent.wait().expect("HD/Fury's disc has the clouds");
+    assert_eq!(assets.clouds.len(), 12);
+    assert!(assets.model_bloom.is_some());
+    assert_eq!(assets.tints.len(), tints.len());
+    assert!(lent.landed().is_some());
 }

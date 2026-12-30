@@ -4,7 +4,7 @@
 //!
 //! The widget is `BackgroundAnim_Item.cpp` in Wipeout HD's executable, read in
 //! `docs/ghidra/functions/ps3-hdfury-eu/menu-backdrop-scene.md`. Omega ships no
-//! Fury point clouds, so this is the only backdrop its menus can have.
+//! Fury point clouds, so this is the only backdrop of its own.
 //!
 //! Measured here off the disc, not assumed: the scene is
 //! `FrontEndScene_HD_ATG.vex` (9,184 triangles, 56 meshes), seven of its
@@ -45,7 +45,7 @@ fn assets(source: &std::path::Path) -> std::sync::Arc<MenuBackdrop> {
 fn scene(backdrop: &MenuBackdrop) -> &boot::scene::SceneAssets {
     match backdrop {
         MenuBackdrop::Scene(assets) => assets,
-        MenuBackdrop::Fury(_) => panic!("Omega has no Fury clouds, so its backdrop is the scene"),
+        _ => panic!("Omega's own style draws the scene"),
     }
 }
 

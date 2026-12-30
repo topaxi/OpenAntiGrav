@@ -59,6 +59,26 @@ impl Library for GameLibrary {
     fn sources(&self) -> Vec<PathBuf> {
         oag_source::source::candidates()
     }
+
+    fn lender(&self, title: &'static oag_title::Title, name: &str) -> Option<Opened> {
+        // A Wipeout HD without the Fury content plays its own loop, as it always has.
+        if oag_source::title::lends_fury_front_end(title) {
+            return None;
+        }
+        front_end_lender(&self.sources(), name)
+    }
+}
+
+/// The first of `sources` that is a disc lending its front end and has the track `name`.
+pub fn front_end_lender(sources: &[PathBuf], name: &str) -> Option<Opened> {
+    sources.iter().find_map(|path| {
+        let source = path.to_string_lossy();
+        oag_source::title::identify(&source)
+            .is_some_and(oag_source::title::lends_fury_front_end)
+            .then(|| GameLibrary.open(&source))
+            .flatten()
+            .filter(|opened| opened.archives.locate(name).is_some())
+    })
 }
 
 /// The front-end cue a menu's navigation sound is played as.
@@ -112,6 +132,26 @@ pub fn load_menu_sfx(
             .map_or(oag_title::SequenceTick::Unknown, |z| z.tick),
         fury,
     )
+}
+
+/// Gives `audio` the track of the style the menus are in: read with the front end's music at
+/// the start, and taking over from it when the style changes. `frame` is the menus' own, whose
+/// ground says which style that is with none saved.
+pub(crate) fn follow_menu_track(
+    audio: &mut Audio,
+    title: &'static oag_title::Title,
+    settings: &crate::settings::Settings,
+    frame: &oag_ui::menu::Frame,
+    discs: &oag_sound::MusicDiscs,
+) {
+    let dark = frame.blocks.as_ref().is_some_and(|blocks| blocks.fury);
+    let style = crate::front_end_style::style_of(settings);
+    audio.set_menu_track(
+        crate::front_end_style::menu_track(title, style, dark),
+        discs,
+        settings.music_source(Some(title)),
+        &oag_source::cache::default_audio_cache_dir(),
+    );
 }
 
 /// Starts the cue `nav` calls for on the front-end sound path, and says which

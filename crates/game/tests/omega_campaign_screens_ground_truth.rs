@@ -170,6 +170,7 @@ fn omegas_campaign_carries_fury_s_layout_and_every_card() {
         &mut archives,
         "Data/FE/Flyers/2048_campaign/flyer.vex",
         true,
+        &mut Default::default(),
     )
     .expect("the 2048 card builds");
     let opaque_share = |archives: &mut oag_assets::Archives, texture: &str| -> f32 {
@@ -313,8 +314,13 @@ fn omega_card_materials_read_their_coverage_channels() {
     let mut atlas_draws = 0;
     for flyer in flyers {
         let front = format!("Data/FE/Flyers/{flyer}/flyer.vex");
-        let (model, _) = oag_game::preview::psp2_scene::model_named(&mut archives, &front, false)
-            .unwrap_or_else(|e| panic!("{front}: {e:#}"));
+        let (model, _) = oag_game::preview::psp2_scene::model_named(
+            &mut archives,
+            &front,
+            false,
+            &mut Default::default(),
+        )
+        .unwrap_or_else(|e| panic!("{front}: {e:#}"));
         assert!(
             model
                 .vertices
@@ -323,8 +329,13 @@ fn omega_card_materials_read_their_coverage_channels() {
             "{front}: every vertex reads the picture's alpha or an atlas"
         );
         let back = format!("Data/FE/Flyers/{flyer}/flyer_Back.vex");
-        let (model, _) = oag_game::preview::psp2_scene::model_named(&mut archives, &back, false)
-            .unwrap_or_else(|e| panic!("{back}: {e:#}"));
+        let (model, _) = oag_game::preview::psp2_scene::model_named(
+            &mut archives,
+            &back,
+            false,
+            &mut Default::default(),
+        )
+        .unwrap_or_else(|e| panic!("{back}: {e:#}"));
         let atlas_slots: std::collections::BTreeSet<usize> = model
             .draws
             .iter()

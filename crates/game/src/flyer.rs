@@ -55,6 +55,7 @@ use oag_core::math::{Mat4, Vec3, camera};
 use oag_display::space::Space;
 use oag_mesh::mesh::Model;
 use oag_mesh_render::mesh_render::Anisotropy;
+use oag_title::campaign::CardPlace;
 use oag_ui::frontend::Draw;
 use oag_ui_screens::campaign::flyer::{self, FlyerWidget};
 
@@ -62,6 +63,7 @@ use crate::preview::{CardTint, Preview};
 use crate::render::{Renderer, SCENE_LAYER_FORMAT, SceneLayer};
 
 mod clip;
+mod order;
 mod shell;
 
 pub use shell::Shell;
@@ -324,36 +326,42 @@ impl Show {
 /// the header's bounds, not yet decoded).
 #[must_use]
 pub fn campaign_pose(widget: &FlyerWidget, selected: bool) -> Pose {
-    campaign_pose_at(
-        widget,
-        target_yaw(widget, selected),
-        widget.rotation_centre_offset_x,
-    )
+    campaign_pose_at(widget, widget_place(widget, selected))
 }
 
-/// The yaw a `Campaign Selection` card settles at: none when selected, the
-/// widget's `RotY` otherwise (the selected one is **chosen**, see
-/// [`campaign_pose`]).
-fn target_yaw(widget: &FlyerWidget, selected: bool) -> f32 {
-    if selected { 0.0 } else { widget.rotation[1] }
+/// Where a `Campaign Selection` card settles by its widget's own numbers: facing the camera when
+/// selected, turned by the widget's `RotY` otherwise. The screen's setup writes the same values
+/// on HD (`0x00213d88`).
+fn widget_place(widget: &FlyerWidget, selected: bool) -> CardPlace {
+    CardPlace {
+        position: widget.position,
+        yaw: if selected { 0.0 } else { widget.rotation[1] },
+    }
 }
 
-/// [`campaign_pose`] with the card turned by `yaw` rather than at rest: the
-/// pivot composition the widget's render does every frame, so the card swings
-/// about its pivot as `yaw` moves. `pivot_offset` is its `RotationCentreOffsetX`
-/// at that moment: it is one of the placement floats the screen's update moves.
+/// [`campaign_pose`] with the card at `place` rather than at rest: the pivot
+/// composition the widget's render does every frame, so the card swings about
+/// its own `RotationCentreOffsetX` as the yaw moves.
+///
+/// Lengths are the widget's, a card's height is [`CARD_HEIGHT`] scaled by its
+/// `orthoScaleY`: dividing by that puts both in the card's own units. (The
+/// `orthoScaleX` beside it only narrows the card, on Omega.)
 #[must_use]
-pub fn campaign_pose_at(widget: &FlyerWidget, yaw: f32, pivot_offset: f32) -> Pose {
-    let scale = widget.ortho_scale.unwrap_or([1.0; 3]);
-    let pivot = pivot_offset / scale[0];
+pub fn campaign_pose_at(widget: &FlyerWidget, place: CardPlace) -> Pose {
+    let scale = widget.ortho_scale.map_or(1.0, |scale| scale[1]);
+    let [x, y, z] = place.position.map(|length| length / scale);
+    let pivot = widget.rotation_centre_offset_x / scale;
     // The card's centre is `pivot` from the pivot; turning it about the
     // pivot moves it by `pivot - R(yaw) * pivot`.
     let offset = [
-        widget.position[0] / scale[0] + pivot - pivot * yaw.cos(),
-        widget.position[1] / scale[1] + CARD_HEIGHT / 2.0,
-        widget.position[2] / scale[2] + pivot * yaw.sin(),
+        x + pivot - pivot * place.yaw.cos(),
+        y + CARD_HEIGHT / 2.0,
+        z + pivot * place.yaw.sin(),
     ];
-    Pose { yaw, offset }
+    Pose {
+        yaw: place.yaw,
+        offset,
+    }
 }
 
 /// How fast a `Campaign Selection` card swings: each frame the screen's update
@@ -362,27 +370,27 @@ pub fn campaign_pose_at(widget: &FlyerWidget, yaw: f32, pivot_offset: f32) -> Po
 /// to `|current - target| * 5.0` (the literal at `0x008afdb4`), so a swing takes
 /// `1 / 5` s at a constant speed whatever its length, and a value within
 /// [`SWING_SNAP`] of its target is set to it (`DAT_008afd50`, `0.05`). Confidence
-/// 85. Only `RotY` differs between the two states on the authored widgets, so
-/// only the yaw is modelled.
+/// 85. The four that differ between the two states on either title are modelled: `x y z` and
+/// `RotY`. Omega's update (`0x0153f180`) is the same.
 pub const SWING_RATE: f32 = 5.0;
 
-/// How close to its target a swinging yaw is set to it.
+/// How close to their targets a swinging card's floats all are when it is set to them.
 pub const SWING_SNAP: f32 = 0.05;
 
-/// A `Campaign Selection` card's turn in flight: its yaw now, and the speed it
-/// is moving at toward the selection's target, one of each per campaign in
+/// The `Campaign Selection` cards in flight: where each is now, and the speed it
+/// is moving at toward the selection's place, one of each per campaign in
 /// `campaignList` order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CardSwing {
     selected: oag_ui_screens::campaign::selection::Campaign,
-    /// `[yaw, RotationCentreOffsetX]` of each card.
-    state: Vec<[f32; 2]>,
-    rate: Vec<[f32; 2]>,
+    /// `[x, y, z, RotY]` of each card.
+    state: Vec<[f32; 4]>,
+    rate: Vec<[f32; 4]>,
 }
 
 impl CardSwing {
     /// The swing as drawn `alpha` of the way from `before` (one 60 Hz step earlier) to now:
-    /// each card's yaw and pivot between the two, `self` itself at `1.0`.
+    /// each card's place between the two, `self` itself at `1.0`.
     #[must_use]
     pub fn between(&self, before: &Self, alpha: f32) -> Self {
         let mut drawn = self.clone();
@@ -568,13 +576,15 @@ pub struct Flyers {
     /// The cards `Campaign Selection` shows, one per campaign in its
     /// `campaignList` order; empty on a title with no such screen.
     campaigns: Vec<CampaignCard>,
-    /// [`oag_title::campaign::Campaign::selection_card_scale`], `1.0` unset.
-    campaign_scale: f32,
+    /// [`oag_title::campaign::Campaign::selection_cards`].
+    placement: Option<oag_title::campaign::SelectionCards>,
     /// Where `Grid Selection`'s card stands: [`GRID_POSE`] unless the title's
     /// own pose says otherwise.
     pub grid_pose: Pose,
     /// Set by whoever opens the campaign, from the session's own setting.
     pub anisotropy: Anisotropy,
+    /// The menu previews' shader and pipelines, which every card after the first is built from.
+    pub(crate) pipelines: crate::app::picker_stage::SharedPipelines,
     /// The moment of its own animation a card is built at, seconds: [`SETTLED_SECONDS`],
     /// or what a capture pins it to (`--menu-model-seconds`). Read when a card is first
     /// drawn, so it is set before the card is.
@@ -608,6 +618,7 @@ impl Flyers {
         cards: &[CardSpec],
     ) -> Self {
         let mut waiting = HashMap::new();
+        let mut pictures = crate::preview::psp2_scene::Pictures::new();
         let mut placed = HashMap::new();
         let mut report = Vec::new();
         // The card's own shape and reflection. Without them a card is a plain
@@ -644,7 +655,7 @@ impl Flyers {
                 report.push(format!("{entry}: no Camera node - no flyer is drawn"));
                 continue;
             };
-            match crate::preview::psp2_scene::model_named(archives, &entry, *keyed) {
+            match crate::preview::psp2_scene::model_named(archives, &entry, *keyed, &mut pictures) {
                 Ok((mut model, textures)) => {
                     hide_effects(&mut model, &textures);
                     // Fury's cards are lit by `simpletexture*` programs
@@ -701,9 +712,10 @@ impl Flyers {
             cards: RefCell::new(HashMap::new()),
             placed,
             campaigns: Vec::new(),
-            campaign_scale: 1.0,
+            placement: None,
             grid_pose: GRID_POSE,
             anisotropy: Anisotropy::default(),
+            pipelines: crate::app::picker_stage::SharedPipelines::default(),
             card_seconds: SETTLED_SECONDS,
             report,
             builds: std::cell::Cell::new(0),
@@ -711,11 +723,15 @@ impl Flyers {
     }
 
     /// Names the cards `Campaign Selection` shows, in `campaignList` order, and
-    /// how far their widgets' placement is scaled (`1.0` as authored).
+    /// where the title puts them (`None`: where their widgets do).
     #[must_use]
-    pub fn with_campaigns(mut self, campaigns: Vec<CampaignCard>, scale: f32) -> Self {
+    pub fn with_campaigns(
+        mut self,
+        campaigns: Vec<CampaignCard>,
+        placement: Option<oag_title::campaign::SelectionCards>,
+    ) -> Self {
         self.campaigns = campaigns;
-        self.campaign_scale = scale;
+        self.placement = placement;
         self
     }
 
@@ -756,34 +772,37 @@ impl Flyers {
         self.swing_shows(&self.swing_settled(selected))
     }
 
-    /// The `[yaw, RotationCentreOffsetX]` each campaign's card settles at with
-    /// `selected` chosen: the chosen one faces the camera on its own pivot, and
-    /// the others take the turn authored by the end card on their side of it -
-    /// an end card its own, and a middle card (Omega's `HD`, whose widget
-    /// authors `0` of both) that of whichever end it lies toward. **Chosen, not
-    /// measured**: the widgets author only the turned pose of the end cards,
-    /// and a frame with 2048 chosen shows `HD` turned the way Fury is and
-    /// standing where Fury's pivot puts it.
-    fn targets(&self, selected: oag_ui_screens::campaign::selection::Campaign) -> Vec<[f32; 2]> {
-        let widget_of = |index: usize| {
-            self.campaigns
-                .get(index)
-                .and_then(|card| self.widgets.get(&card.widget))
-        };
-        let turned = |index: usize| {
-            widget_of(index).map_or([0.0; 2], |w| [w.rotation[1], w.rotation_centre_offset_x])
-        };
-        let last = self.campaigns.len().saturating_sub(1);
-        (0..self.campaigns.len())
-            .map(|index| match index.cmp(&selected.index()) {
-                std::cmp::Ordering::Equal => [
-                    0.0,
-                    widget_of(index).map_or(0.0, |w| w.rotation_centre_offset_x),
-                ],
-                std::cmp::Ordering::Greater => turned(last),
-                std::cmp::Ordering::Less => turned(0),
+    /// The `[x, y, z, RotY]` each campaign's card settles at with `selected` chosen: the title's
+    /// own places where it has them, else each widget's.
+    fn targets(&self, selected: oag_ui_screens::campaign::selection::Campaign) -> Vec<[f32; 4]> {
+        let placed = self
+            .placement
+            .and_then(|cards| cards.places.get(selected.index()));
+        self.campaigns
+            .iter()
+            .enumerate()
+            .map(|(index, card)| {
+                let place = placed
+                    .and_then(|places| places.get(index).copied())
+                    .or_else(|| {
+                        let widget = self.widgets.get(&card.widget)?;
+                        Some(widget_place(widget, index == selected.index()))
+                    });
+                place.map_or(
+                    [0.0; 4],
+                    |CardPlace {
+                         position: [x, y, z],
+                         yaw,
+                     }| [x, y, z, yaw],
+                )
             })
             .collect()
+    }
+
+    /// Whether every card of `swing` stands where its selection puts it.
+    #[must_use]
+    pub fn at_rest(&self, swing: &CardSwing) -> bool {
+        swing.state == self.targets(swing.selected)
     }
 
     /// A swing at rest on `selected`: every card where it settles.
@@ -795,7 +814,7 @@ impl Flyers {
         CardSwing {
             selected,
             state: self.targets(selected),
-            rate: vec![[0.0; 2]; self.campaigns.len()],
+            rate: vec![[0.0; 4]; self.campaigns.len()],
         }
     }
 
@@ -818,14 +837,15 @@ impl Flyers {
                 }
                 let gap = target - *value;
                 *value += gap.signum() * (*rate * dt.max(0.0)).min(gap.abs());
-                if (*value - target).abs() < SWING_SNAP {
-                    *value = target;
-                }
+            }
+            if (state.iter().zip(target)).all(|(value, target)| (value - target).abs() < SWING_SNAP)
+            {
+                *state = target;
             }
         }
     }
 
-    /// The cards `Campaign Selection` shows with `swing`'s yaws: each through
+    /// The cards `Campaign Selection` shows with `swing`'s places: each through
     /// its own widget. The tint follows the selection at once, as the colour
     /// write does.
     #[must_use]
@@ -834,9 +854,12 @@ impl Flyers {
             .iter()
             .zip(&swing.state)
             .enumerate()
-            .filter_map(|(index, (card, &[yaw, pivot]))| {
-                let mut pose = campaign_pose_at(self.widgets.get(&card.widget)?, yaw, pivot);
-                pose.offset = pose.offset.map(|axis| axis * self.campaign_scale);
+            .filter_map(|(index, (card, &[x, y, z, yaw]))| {
+                let place = CardPlace {
+                    position: [x, y, z],
+                    yaw,
+                };
+                let pose = campaign_pose_at(self.widgets.get(&card.widget)?, place);
                 Some(Show {
                     flyer: card.flyer.clone(),
                     side: Side::Front,
@@ -856,8 +879,15 @@ impl Flyers {
     /// widget or its card is not loaded.
     fn matrices(&self, show: &Show, space: Space) -> Option<(Mat4, Mat4)> {
         let widget = self.widgets.get(&show.widget)?;
-        self.has(show)
-            .then(|| flyer_view_projection(widget, space, show.pose))
+        let zoom = self
+            .placement
+            .filter(|_| self.campaigns.iter().any(|card| card.widget == show.widget))
+            .map_or([1.0; 2], |cards| cards.zoom);
+        self.has(show).then(|| {
+            let (view_projection, model) = flyer_view_projection(widget, space, show.pose);
+            let zoom = Mat4::from_scale(Vec3::new(zoom[0], zoom[1], 1.0));
+            (zoom * view_projection, model)
+        })
     }
 
     /// The card's bounding rectangle on `space`'s grid, `[x, y, width,
@@ -916,7 +946,8 @@ impl Flyers {
     ) -> impl FnMut(SceneLayer<'_>) + 'a {
         move |layer: SceneLayer<'_>| {
             let (width, height) = layer.viewport;
-            for show in shows.iter().filter(|show| self.has(show)) {
+            let shown: Vec<&Show> = shows.iter().filter(|show| self.has(show)).collect();
+            for (show, columns) in self.far_to_near(&shown, space, inset) {
                 self.draw(
                     layer.device,
                     layer.queue,
@@ -927,14 +958,45 @@ impl Flyers {
                     layer.size,
                     space,
                     inset,
-                    show,
+                    (show, columns),
                     Layer::Scene,
                 );
             }
         }
     }
 
-    /// Draws `show`'s card into the screen, over whatever `view` holds.
+    /// `shows` in the order they are drawn in, each with the columns of the screen it is drawn
+    /// in, `0..=1` from the left ([`order`]).
+    fn far_to_near<'a>(
+        &self,
+        shows: &[&'a Show],
+        space: Space,
+        inset: f32,
+    ) -> Vec<(&'a Show, [f32; 2])> {
+        let spans: Option<Vec<order::Span>> = shows
+            .iter()
+            .map(|show| {
+                let [half, _] = self.placed.get(&show.key())?.half_size;
+                let (view_projection, model) = self.matrices(show, space)?;
+                let edge = |x: f32| {
+                    let clip =
+                        view_projection * model * oag_core::math::Vec4::new(x, 0.0, 0.0, 1.0);
+                    [clip.x / clip.w * inset * 0.5 + 0.5, clip.w]
+                };
+                Some(order::Span::new(edge(-half), edge(half)))
+            })
+            .collect();
+        let Some(spans) = spans else {
+            return shows.iter().map(|show| (*show, [0.0, 1.0])).collect();
+        };
+        order::strips(&spans)
+            .into_iter()
+            .flat_map(|strip| (strip.order.into_iter()).map(move |card| (card, strip.columns)))
+            .map(|(card, columns)| (shows[card], columns))
+            .collect()
+    }
+
+    /// Draws `show`'s card into the screen, over whatever `view` holds, in `columns` of it.
     ///
     /// The first call for a name and a target format builds its GPU state; a card
     /// whose pipelines will not build is logged, dropped, and draws nothing from
@@ -951,12 +1013,13 @@ impl Flyers {
         target_size: (u32, u32),
         space: Space,
         inset: f32,
-        show: &Show,
+        (show, columns): (&Show, [f32; 2]),
         layer: Layer,
     ) {
         let name = show.key();
         let key = (name.clone(), format);
         if !self.cards.borrow().contains_key(&key) {
+            let begun = web_time::Instant::now();
             // The decoded card, or a copy of the one another format's target was built from.
             let model = self
                 .waiting
@@ -971,9 +1034,15 @@ impl Flyers {
                         .map(|(_, card)| card.untinted_model())
                 });
             if let Some(model) = model {
-                match Preview::new(device, queue, format, self.anisotropy, model) {
+                let built = self
+                    .pipelines
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .build(|| Preview::new(device, queue, format, self.anisotropy, model));
+                match built {
                     Ok(card) => {
                         self.builds.set(self.builds.get() + 1);
+                        log::debug!("flyer {name}: on the GPU in {:.0?}", begun.elapsed());
                         self.cards.borrow_mut().insert(key.clone(), card);
                     }
                     Err(error) => log::warn!("flyer {}: {error:#} - it draws nothing", show.flyer),
@@ -1001,6 +1070,7 @@ impl Flyers {
                 mirror: show.tint.mirror.map(|channel| channel * gain),
             },
         );
+        card.set_columns(columns);
         card.draw_matrices(
             device,
             queue,
@@ -1080,7 +1150,12 @@ pub fn render_list(
         None,
     );
     renderer.renew_quad_buffer(device);
-    for show in shown.into_iter().filter(|_| !in_scene) {
+    let ordered = if in_scene {
+        Vec::new()
+    } else {
+        flyers.far_to_near(&shown, space, inset)
+    };
+    for (show, columns) in ordered {
         flyers.draw(
             device,
             queue,
@@ -1091,7 +1166,7 @@ pub fn render_list(
             target_size,
             space,
             inset,
-            show,
+            (show, columns),
             Layer::Page,
         );
     }
@@ -1238,9 +1313,10 @@ mod tests {
                     widget: "HDCampaignFlyerModel".to_string(),
                 },
             ],
-            campaign_scale: 1.0,
+            placement: None,
             grid_pose: GRID_POSE,
             anisotropy: Anisotropy::default(),
+            pipelines: crate::app::picker_stage::SharedPipelines::default(),
             card_seconds: SETTLED_SECONDS,
             report: Vec::new(),
             builds: std::cell::Cell::new(0),
@@ -1302,6 +1378,45 @@ mod tests {
         }
         assert!((10..=14).contains(&frames), "{frames} frames");
         assert_eq!(flyers.swing_shows(&swing), flyers.selection_shows(hd));
+    }
+
+    /// Where a title gives its cards a place per selection, a card moves as well as turns, and one
+    /// that has been passed over settles somewhere else than one still to come.
+    #[test]
+    fn a_titles_own_places_move_the_cards_and_settle_exactly() {
+        use oag_ui_screens::campaign::selection::Campaign;
+        const fn place(x: f32, z: f32, yaw: f32) -> CardPlace {
+            CardPlace {
+                position: [x, -33.3, z],
+                yaw,
+            }
+        }
+        let flyers = Flyers {
+            placement: Some(oag_title::campaign::SelectionCards {
+                places: const {
+                    &[
+                        &[place(0.0, -70.0, 0.0), place(20.0, -90.0, -1.3)],
+                        &[place(-30.0, -80.0, 1.3), place(5.0, -70.0, 0.0)],
+                    ]
+                },
+                zoom: [1.0; 2],
+                counters: &[],
+            }),
+            ..campaign_flyers()
+        };
+        let mut swing = flyers.swing_settled(Campaign::new(0));
+        assert_eq!(swing.state[1], [20.0, -33.3, -90.0, -1.3]);
+        assert!(flyers.at_rest(&swing));
+        let second = Campaign::new(1);
+        flyers.step_swing(&mut swing, second, 1.0 / 60.0);
+        assert!(!flyers.at_rest(&swing), "on its way");
+        assert!(swing.state[1][0] < 20.0 && swing.state[1][0] > 5.0);
+        for _ in 0..30 {
+            flyers.step_swing(&mut swing, second, 1.0 / 60.0);
+        }
+        assert!(flyers.at_rest(&swing));
+        assert_eq!(swing.state[0], [-30.0, -33.3, -80.0, 1.3]);
+        assert_eq!(swing.state[1], [5.0, -33.3, -70.0, 0.0]);
     }
 
     /// The card yaws a frame draws between two steps lie strictly between the two steps' yaws,

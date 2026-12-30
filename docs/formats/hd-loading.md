@@ -99,7 +99,7 @@ not the first entry: the menus follow the ground of the archive the source serve
 setting resolves to the style whose ground it is (`oag_game::loading::Assets::style` records the choice; the
 OPTIONS row reads the same). A saved name wins. The whole screen follows it: pictures, mode icon's clip and the
 four globals. A change made in OPTIONS reaches the next load without a restart (`apply_setting` re-reads the
-assets from the new setting). The first entry used to be taken, which put HD's white art on Fury's black
+assets from the new setting, and the menus with them: [hd-frontend.md](hd-frontend.md), "Ours follows the switch at once"). The first entry used to be taken, which put HD's white art on Fury's black
 page for every player who never opened OPTIONS. Asserted in
 `every_feature_illustration_is_on_the_disc_in_both_stylings`, which checks all
 ten resolve and that the Fury name is the base name plus a suffix, and

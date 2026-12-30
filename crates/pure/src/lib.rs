@@ -417,7 +417,7 @@ pub const TITLE: &Title = &Title {
         grid_archive: None,
         fury_card_gain: None,
         grid_card_pose: None,
-        selection_card_scale: None,
+        selection_cards: None,
         medal_tier_rows: None,
         // Pulse's law, inherited: Pure's Zone cells count up.
         counting_modes: &["Zone", "Elimination"],

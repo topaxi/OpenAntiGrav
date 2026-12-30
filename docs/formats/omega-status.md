@@ -356,7 +356,7 @@ with the same count.
 
 ## The menu backdrop (2026-09-30, `omega-menu-backdrop`)
 
-Omega's menus now sit on the HD-style `<BackgroundAnim>` scene, which is the only backdrop
+Omega's menus now sit on the HD-style `<BackgroundAnim>` scene, which is the only backdrop of its own
 Omega can have: no `.points2` clouds ship in any of the nine archives. The scene is
 `FrontEndScene_HD_ATG.vex` with its PS4 `.rcsmodel` (byte-identical in `data00` and `data08`);
 the `*_VR` scenes are not drawn. The `.vex` carries the motion and the camera (60 s loop, 2,274

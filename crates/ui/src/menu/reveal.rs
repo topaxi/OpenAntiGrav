@@ -51,12 +51,12 @@ impl Menu {
     }
 
     /// Whether this page is drawn as a strip that reveals attached rows: a title
-    /// that does, a navigation page, and at least one row attached to another. Any
+    /// that does, the root page, and at least one row attached to another. Any
     /// other strip page steps and draws as it always did.
     pub(super) fn reveals(&self) -> bool {
         let page = self.page();
         self.reveal
-            && super::strip::suits(page)
+            && self.is_strip_page(self.current())
             && page.meta.iter().any(|meta| meta.parent.is_some())
     }
 
@@ -107,7 +107,7 @@ impl Menu {
         let head = self.reveal
             && !definition.is_attached(row)
             && definition.family_of(selected) == row
-            && super::strip::suits(definition);
+            && self.is_strip_page(page);
         if row == selected || head { 1.0 } else { 0.0 }
     }
 

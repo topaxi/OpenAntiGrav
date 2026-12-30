@@ -1097,7 +1097,7 @@ impl Menu {
     /// [`Self::set_visible_rows`] is: whether a strip exists at all is the
     /// *title's* answer - [`oag_title::MenuStrip`] - and this type holds no
     /// skin. Which pages it then applies to is this type's own page list, so the
-    /// flag says only "this disc draws strips" and [`strip::suits`] decides the
+    /// flag says only "this disc draws strips" and [`Self::is_strip_page`] decides the
     /// rest.
     ///
     /// It reaches [`Self::update`] and nothing else. What is drawn is decided
@@ -1165,7 +1165,7 @@ impl Menu {
         // On a page drawn as a strip, left and right are what *step* it: the
         // entries run that way on screen, so a cursor that only answered up and
         // down would be moving across an axis the page does not have. There is
-        // nothing for them to adjust on such a page in any case - [`strip::suits`]
+        // nothing for them to adjust on such a page in any case - [`Self::is_strip_page`]
         // admits only navigation entries, and none of those carries a value - so
         // this is a choice between "step" and "do nothing", not between two
         // meanings.
@@ -1174,7 +1174,7 @@ impl Menu {
         // entries are one list however they are laid out, and a player whose
         // thumb goes down on a menu has not asked for nothing to happen. The
         // original is presumably left/right only; nothing here claims otherwise.
-        if self.strip_layout && strip::suits(self.page()) && rows > 0 {
+        if self.strip_layout && self.is_strip_page(self.current()) && rows > 0 {
             if right {
                 self.cursor[page] = (self.cursor[page] + 1) % rows;
             }
@@ -1381,7 +1381,7 @@ pub const WARNING: [f32; 4] = [1.0, 0.76, 0.25, 1.0];
 /// # Two idioms, and the disc picks
 ///
 /// A page is drawn as a column of rows ([`rows`]) unless the title authors a
-/// horizontal strip and the page has nothing to put in a value column, in which
+/// horizontal strip and the page is the root one, in which
 /// case it is drawn as one ([`strip`]). Wipeout HD is the title that does; both
 /// PSP titles measurably do not. See [`oag_title::MenuStrip`].
 #[must_use]
@@ -1405,10 +1405,9 @@ pub fn draw_list(
     layers.push_page_title(skin, frame, &page.id, page.title.clone());
 
     // Which idiom a page is drawn in is the *title's* answer first and this
-    // page's second: a strip needs a disc that authors one, and a page with
-    // nothing to put in a value column. Everything else is a row list, which is
-    // every page on both PSP titles and all but the root on Wipeout HD.
-    layers.body = match skin.strip().filter(|_| strip::suits(page)) {
+    // page's second: a strip needs a disc that authors one, and the root page.
+    // Everything else is a row list.
+    layers.body = match skin.strip().filter(|_| menu.is_strip_page(menu.current())) {
         Some(strip) => strip::draw(menu, skin, strip, measure, frame),
         None => rows::draw(menu, skin, bindings, measure, frame),
     };

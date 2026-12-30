@@ -37,7 +37,10 @@ fn shell() -> Option<Shell> {
         front_end.root,
         title.plugin_definition,
         front_end.boot,
-        front_end.boot.fallback_images,
+        screens::Own {
+            fallback_images: front_end.boot.fallback_images,
+            ..Default::default()
+        },
         "EU",
         &mut report,
     )

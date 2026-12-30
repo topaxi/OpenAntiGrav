@@ -53,6 +53,11 @@ impl Session {
 
 impl Preps {
     /// Whether anything is still being read.
+    /// Whether the front end is being read again.
+    pub(crate) fn rereading_menus(&self) -> bool {
+        self.shell.is_some()
+    }
+
     pub(crate) fn busy(&self) -> bool {
         let running = |ready: Option<bool>| ready == Some(false);
         running(self.shell.as_ref().map(Prepared::is_ready))
@@ -110,6 +115,21 @@ impl Session {
         self.poll_campaign_read();
         self.poll_shot();
         self.poll_screen_scan();
+        self.poll_lent_backdrop();
+    }
+
+    /// Puts a lent backdrop on a menu stage that opened before it was read.
+    fn poll_lent_backdrop(&mut self) {
+        let (Some(shell), Some(stage)) = (&self.shell, self.stack.menus_mut()) else {
+            return;
+        };
+        let Some(assets) = (shell.fury_backdrop.as_ref())
+            .filter(|assets| stage.styled.is_none() && assets.lent_landed())
+        else {
+            return;
+        };
+        assets.install(&mut stage.renderer, &self.gpu.device, &self.gpu.queue);
+        stage.styled = assets.live();
     }
 
     /// Re-reads the player's screen filters on a worker, unless a re-read is under way: a
@@ -144,8 +164,10 @@ impl Session {
         tree: Option<TreeInputs>,
     ) {
         self.preps.shell = Some(Prepared::spawn("shell-reload", move || {
+            let begun = web_time::Instant::now();
             let (shell, _archives, title) = crate::boot::load_shell_in(&options, style.as_deref())
                 .map_err(|e| format!("{e:#}"))?;
+            let shell_read = begun.elapsed();
             let loading = crate::loading::Assets::load_for(
                 &options.source,
                 &shell.strings,
@@ -153,6 +175,7 @@ impl Session {
                 style.as_deref(),
                 options.language.as_deref(),
             );
+            let loading_read = begun.elapsed();
             let rebuilt = tree.and_then(|tree| {
                 crate::menu_tree::rebuilt(
                     &oag_mod::mods_search_path(),
@@ -166,6 +189,13 @@ impl Session {
                 .map_err(|e| log::error!("could not rebuild the menus for the language: {e:#}"))
                 .ok()
             });
+            log::debug!(
+                "front end read again in {:.0?}: the front end {:.0?}, the loading screen {:.0?}, the menus {:.0?}",
+                begun.elapsed(),
+                shell_read,
+                loading_read - shell_read,
+                begun.elapsed() - loading_read,
+            );
             Ok(Reload {
                 shell,
                 title,
@@ -179,13 +209,27 @@ impl Session {
         if !self.preps.shell.as_ref().is_some_and(Prepared::is_ready) {
             return;
         }
+        // A new style waits until its fade hides the page.
+        if (self.stack.menus_mut())
+            .and_then(|stage| stage.restyle.as_ref())
+            .is_some_and(|fade| !fade.covered())
+        {
+            return;
+        }
         match self.preps.shell.take().and_then(|mut read| read.take()) {
             Some(Ok(reload)) => {
                 // Read from the shell this one replaces.
                 self.preps.campaign = None;
                 self.apply_shell_reload(reload);
             }
-            Some(Err(why)) => log::error!("could not reload the language: {why}"),
+            Some(Err(why)) => {
+                log::error!("could not reload the menus: {why}");
+                if let Some(stage) = self.stack.menus_mut()
+                    && let Some(fade) = &mut stage.restyle
+                {
+                    fade.landed(crate::app::menu_stage::restyle::ground(&stage.frame));
+                }
+            }
             None => {}
         }
     }

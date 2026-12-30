@@ -58,6 +58,15 @@ fn expand_front_end_xml(blob: &[u8]) -> Result<String> {
     }
 }
 
+/// What a caller of [`load_screens`] adds to the root as the disc has it.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Own<'a> {
+    /// Images the root names and the disc spells differently.
+    pub fallback_images: &'a [(&'a str, &'a str)],
+    /// The colours of a front-end style other than the root's own, over its declarations.
+    pub style_globals: &'a [(String, String)],
+}
+
 /// Reads the front-end root, with the activated style skins' globals seeded
 /// under the title's own measured stand-ins.
 ///
@@ -73,13 +82,13 @@ fn expand_front_end_xml(blob: &[u8]) -> Result<String> {
 ///
 /// `profile` supplies the title's own stand-in globals and its
 /// [`colour_template`](oag_title::BootProfile::colour_template), applied to the
-/// root's declarations before any widget is built.
+/// root's declarations before any widget is built. `own` is the caller's part.
 pub fn load_screens(
     archives: &mut oag_assets::Archives,
     root: &str,
     plugin_definition: &str,
     profile: &oag_title::BootProfile,
-    fallback_images: &[(&str, &str)],
+    own: Own<'_>,
     movie_region: &str,
     report: &mut Vec<String>,
 ) -> Result<Screens> {
@@ -109,11 +118,12 @@ pub fn load_screens(
     // to be handed to every source on the grounds that `or_insert` made it a
     // no-op on Pulse - true, and true only for as long as no two titles measure a
     // *different* value for one name. Pulse's own table is empty.
-    let screens = Screens::from_xml_with_fallbacks(
+    let screens = Screens::from_xml_in_style(
         &xml,
         fallback_globals,
-        fallback_images,
+        own.fallback_images,
         profile.colour_template,
+        own.style_globals,
     );
     report.push(format!(
         "{}: {} screens, {} globals, {} LoadXML includes",

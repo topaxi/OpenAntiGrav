@@ -594,7 +594,7 @@ here.
 
 ## `Music_BuildFeshipTrackPath`, the front end's second track
 
-2026-09-08. [`hd-status.md`](../../../formats/hd-status.md#two-front-end-axes-one-of-them-unread)
+2026-09-08. [`hd-status.md`](../../../formats/hd-status.md#two-front-end-axes-the-style-and-the-output)
 records `FEship.mp3` as a second front-end track with an unread trigger; this is
 that trigger's builder, not its caller. `0x0017acc0`, TOC `0x008ad4d8` (checked
 with `scripts/ps3-toc.py toc`, not trusted from `decompile_function` - see the
@@ -1236,3 +1236,32 @@ line for line ([sound.md](../psp-pulse-usa/sound.md#the-instance-limit)), the co
 copy's volume included: limit `+0x05`, volume `+0x86`, start stamp `+0x184`, stopping `+0x22 & 4`. The law
 and the differences between the builds are on
 [cue-instance-limit.md](../vita-2048-eu-v104/cue-instance-limit.md). Ported for the weapons bank.
+
+## The front end's music follows its style
+
+Read 2026-12-30, static (decompile through the Ghidra bridge).
+
+| Address | Name | Confidence | Evidence |
+| --- | --- | ---: | --- |
+| `0x002fb198` | `Music_PlayFrontEnd` | 88 | `(manager, fury)`: formats one of four templates with `%d` = 1 and starts it as the looping stream |
+| `0x0015e140` | `FrontEnd_ApplyStyle` | 82 | `(style, live)`: compares the name with `HD`, sets the byte `FrontEnd_IsFuryStyle` returns, swaps the style's widgets, changes the music |
+
+The template is picked on two axes. `fury == 1` takes `frontend%d_stereo_fury.mp3` (`0x007a3890`) or
+`frontend%d_surr_fury.mp3` (`0x007a38c0`), anything else `frontend%d_stereo.mp3` (`0x007a38f0`) or
+`frontend%d_surround.mp3` (`0x007a3920`); the surround one when `0x00304590` returns 1 or 2.
+
+The sound manager keeps the style its track belongs to at `+0x40`. `FrontEnd_ApplyStyle` with `live`
+set stops the track (`0x002fbea8`) and starts the other one in the same call when that byte is not the
+new style's, so the music changes with the setting, from its beginning. Coming back to the menus
+(`0x0022f320`, `0x00237358`, `0x0024fb78`) starts the track with `FrontEnd_IsFuryStyle`'s answer.
+
+The Fury track is 44.0 s and the `HD` one 170.7 s: two pieces of music, not two encodes of one.
+
+**Ours:** `FeatureStyle::front_end_music` names the style's track; `Audio::set_menu_track` reads it on a
+worker and the old one plays until it lands. Only the stereo ones are played. A Wipeout HD without the
+Fury content has no Fury track and keeps its own loop.
+
+**Omega: checked, differs.** Its one `Menus` loop is the only front-end music on the disc: `Music.txt`
+names nothing with `fury`, and the loop does not correlate with HD's Fury track (0.28 at best against
+1.0 for the same track). The `FURY` style there borrows the track from an HD/Fury disc where one is
+found (ours), else keeps Omega's loop. 2048 has no styles.

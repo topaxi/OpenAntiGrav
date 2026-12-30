@@ -56,7 +56,20 @@ impl Screens {
         fallback_images: &[(&str, &str)],
         colour_template: Option<&str>,
     ) -> Self {
-        Self::read(xml, fallback, fallback_images, colour_template, false)
+        Self::read(xml, fallback, fallback_images, colour_template, &[], false)
+    }
+
+    /// [`Self::from_xml_with_fallbacks`], with `over` standing over what the file itself
+    /// declares: the colours of a front-end style that is not the file's own.
+    #[must_use]
+    pub fn from_xml_in_style(
+        xml: &str,
+        fallback: &[(&str, &str)],
+        fallback_images: &[(&str, &str)],
+        colour_template: Option<&str>,
+        over: &[(String, String)],
+    ) -> Self {
+        Self::read(xml, fallback, fallback_images, colour_template, over, false)
     }
 
     /// [`Self::from_xml_with_fallback_globals`], with a colour-only `Image`'s
@@ -64,7 +77,7 @@ impl Screens {
     /// [`Self::fold_fill_offsets`]'s field doc for who needs which reading.
     #[must_use]
     pub fn from_xml_folding_fill_offsets(xml: &str, fallback: &[(&str, &str)]) -> Self {
-        Self::read(xml, fallback, &[], None, true)
+        Self::read(xml, fallback, &[], None, &[], true)
     }
 
     fn read(
@@ -72,6 +85,7 @@ impl Screens {
         fallback: &[(&str, &str)],
         fallback_images: &[(&str, &str)],
         colour_template: Option<&str>,
+        over: &[(String, String)],
         fold_fill_offsets: bool,
     ) -> Self {
         let root = parse(xml);
@@ -87,6 +101,7 @@ impl Screens {
                 out.apply_colour_template(node, template);
             }
         }
+        out.globals.extend(over.iter().cloned());
         for &(name, value) in fallback {
             out.globals
                 .entry(name.to_string())

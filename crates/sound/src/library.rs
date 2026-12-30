@@ -43,6 +43,12 @@ pub trait Library: std::fmt::Debug + Send + Sync {
     fn sources(&self) -> Vec<PathBuf> {
         self.containers()
     }
+
+    /// Another title's source that holds the front-end track `name` for `title`, whose own
+    /// has no such entry. Reads discs: called from the music's worker only.
+    fn lender(&self, _title: &'static Title, _name: &str) -> Option<Opened> {
+        None
+    }
 }
 
 /// A [`Library`] that knows no source: a [`crate::MusicDiscs`] built without a
@@ -127,7 +133,9 @@ pub(crate) fn load_entry_kept(
     oag_music::load_entry(title, &mut archives, at, cache_dir, prepared.as_deref())
 }
 
-/// Decodes the front end's own music loop, named alongside the sound.
+/// Decodes the front end's music loop, named alongside the sound: `styled`, the track of the
+/// style the menus are in, off this source or a lender's ([`Library::lender`]), else the
+/// title's own loop.
 ///
 /// # Errors
 ///
@@ -135,11 +143,24 @@ pub(crate) fn load_entry_kept(
 pub fn load_front_end(
     library: &dyn Library,
     source: &str,
+    styled: Option<&str>,
     cache_dir: &Path,
 ) -> Result<Option<(String, Sound)>> {
     let Some((title, mut archives)) = open_archived(library, source) else {
         return Ok(None);
     };
+    if let Some(name) = styled {
+        let sound = if archives.locate(name).is_some() {
+            Some(oag_music::load_named(&mut archives, name, cache_dir)?)
+        } else {
+            (library.lender(title, name))
+                .map(|mut lent| oag_music::load_named(&mut lent.archives, name, cache_dir))
+                .transpose()?
+        };
+        if let Some(sound) = sound {
+            return Ok(Some((name.to_string(), sound)));
+        }
+    }
     oag_music::load_front_end(title, &mut archives, cache_dir)
 }
 

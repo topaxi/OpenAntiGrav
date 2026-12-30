@@ -545,10 +545,12 @@ pub(super) fn campaign_page(
                     false,
                     &|src| sprites.get(src),
                     &footer_overlay,
-                    campaign
-                        .flyers
-                        .as_ref()
-                        .is_some_and(|flyers| !flyers.selection_shows(model.selected()).is_empty()),
+                    match &campaign.flyers {
+                        Some(flyers) if !flyers.selection_shows(model.selected()).is_empty() => {
+                            oag_ui_screens::campaign::selection::Cards::Settled(f32::INFINITY)
+                        }
+                        _ => oag_ui_screens::campaign::selection::Cards::Missing,
+                    },
                 )
             }
             CampaignKind::Grid { tier, .. } => {

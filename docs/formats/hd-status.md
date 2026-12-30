@@ -845,14 +845,14 @@ A soundtrack track is a `PI_Music` location joined with `music`, `_stereo` and
 same reader (`oag_raceplay::catalogue::music`) the PSP titles use, under a plugin
 named rather than numbered.
 
-### Two front-end axes, one of them unread
+### Two front-end axes: the style and the output
 
-Four front-end candidates exist and only the channel-count axis is understood.
-`frontend1_stereo.mp3` is 4,097,664 bytes and `frontend1_stereo_fury.mp3` is
-1,057,536 - a 4x gap, so base and Fury are **different pieces of music**, not
-two encodes of one. What the original selects on has not been read, so
-`oag_hd::names::FRONT_END_MUSIC` picks the base stereo cut and
-`FRONT_END_MUSIC_VARIANTS` records all four with the axis named. `FEship.mp3`
+Four front-end tracks exist. `Music_PlayFrontEnd` picks one on the front end's style (`HD` or `FURY`)
+and on stereo or surround output, and a change of style changes the track at once
+([sound.md](../ghidra/functions/ps3-hdfury-eu/sound.md#the-front-ends-music-follows-its-style),
+confidence 88). `frontend1_stereo.mp3` is 4,097,664 bytes and `frontend1_stereo_fury.mp3` is
+1,057,536, so base and Fury are **different pieces of music**. Each style loops its own stereo track
+(`oag_title::loading::FeatureStyle::front_end_music`). `FEship.mp3`
 is a second front-end track, a literal rather than a template, and is recorded
 and unwired. Its builder is now located -
 [`Music_BuildFeshipTrackPath`](../ghidra/functions/ps3-hdfury-eu/sound.md#music_buildfeshiptrackpath-the-front-ends-second-track),

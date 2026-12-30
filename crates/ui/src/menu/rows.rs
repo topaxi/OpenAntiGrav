@@ -8,7 +8,7 @@
 //!
 //! This is the idiom both PSP titles use everywhere, and the one Wipeout HD uses
 //! for every page that has a value column - so it is still what almost every
-//! page in `assets/ui/menu.toml` is drawn as. See [`super::strip::suits`].
+//! page in `assets/ui/menu.toml` is drawn as. See [`super::Menu::is_strip_page`].
 //!
 //! # Two idioms in one column
 //!

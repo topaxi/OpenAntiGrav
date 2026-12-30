@@ -61,6 +61,7 @@ pub const FEATURES: &[oag_title::loading::FeatureStyle] = &[oag_title::loading::
     dark_ground: false,
     mode_icons: &[],
     mode_stills: MODE_STILLS,
+    front_end_music: None,
     features: &[
         feature(
             r"Data\FE\Images\Barrel_Roll.gnf",
@@ -103,6 +104,9 @@ pub const FURY: oag_title::loading::FeatureStyle = oag_title::loading::FeatureSt
     dark_ground: true,
     mode_icons: &[],
     mode_stills: MODE_STILLS,
+    // HD/Fury's entry: this disc has no track for the style, so the loader looks for a disc
+    // that lends it.
+    front_end_music: Some(r"Data\Music\FEMusic\frontend1_stereo_fury.mp3"),
     features: &[
         feature(
             r"Data\FE\Images\Barrel_Roll_fury.gnf",

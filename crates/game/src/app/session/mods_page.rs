@@ -222,8 +222,8 @@ impl Session {
         if let Some(id) = select {
             mods::reseat(&mut model, id, &shell.mods, &shell.strings);
         }
-        model.settle();
         if let Some(stage) = self.stack.menus_mut() {
+            model.take_over(&stage.menu);
             stage.menu = model;
         }
         self.shell = Some(shell);

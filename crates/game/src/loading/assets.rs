@@ -292,8 +292,7 @@ impl Assets {
     ///
     /// `style` names which front-end styling to take the illustrations from -
     /// `HD` or `FURY` on Wipeout HD, which ships every one of them twice. An
-    /// unknown name takes the title's first, and an absent one the style of the front end the
-    /// source serves; see [`oag_title::loading::FeatureStyle`].
+    /// unknown or absent name takes the style of the front end the source serves; see [`oag_title::loading::FeatureStyle`].
     ///
     /// Nothing here is worth refusing to boot over: without the strip the wave
     /// has nothing to sample, without the tips there is no tip line, without a
@@ -753,9 +752,8 @@ impl Assets {
 ///
 /// No saved name takes the style matching the served front end's ground
 /// (`dark_ground`), so the loading screen is in the style the menus are; a title
-/// with none matching takes its first. An unknown style name falls back to the
-/// title's first and says so, the same way a saved language this source does not
-/// carry falls through.
+/// with none matching takes its first. So does a name this title does not ship, and says so:
+/// the setting is one for every title, so another title's style can be saved in it.
 pub(crate) fn pick_style<'a>(
     styles: &'a [oag_title::loading::FeatureStyle],
     style: Option<&str>,
@@ -763,23 +761,23 @@ pub(crate) fn pick_style<'a>(
     context: &str,
     notes: &mut Vec<String>,
 ) -> Option<&'a oag_title::loading::FeatureStyle> {
-    let chosen = match style {
-        Some(name) => styles
+    let named = style.and_then(|name| {
+        styles
             .iter()
             .find(|style| style.name.eq_ignore_ascii_case(name))
-            .or_else(|| {
-                let first = styles.first()?;
-                notes.push(format!(
-                    "front-end style {name:?} is not one this source ships; using {:?}",
-                    first.name
-                ));
-                Some(first)
-            }),
-        None => styles
+    });
+    let chosen = named.or_else(|| {
+        styles
             .iter()
             .find(|style| style.dark_ground == dark_ground)
-            .or_else(|| styles.first()),
-    }?;
+            .or_else(|| styles.first())
+    })?;
+    if let (Some(name), None) = (style, named) {
+        notes.push(format!(
+            "front-end style {name:?} is not one this source ships; using {:?}",
+            chosen.name
+        ));
+    }
     notes.push(format!(
         "{context}: {} style, {} feature(s)",
         chosen.name,

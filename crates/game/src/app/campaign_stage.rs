@@ -109,6 +109,8 @@ pub(crate) struct CampaignStage {
     /// faster than the 60 Hz step (`docs/rendering/between-ticks.md`, "The front end"): `1.0` is
     /// the last step exactly, which every capture draws.
     card_swing_before: Option<crate::flyer::CardSwing>,
+    /// How long the cards have stood where the selection puts them, seconds.
+    cards_stood: f32,
     draw_alpha: f32,
     /// The seconds of the last step, which a draw between steps blends over.
     step_dt: f32,
@@ -316,6 +318,7 @@ impl CampaignStage {
             selector_phases: oag_ui_screens::campaign::pulse::SelectorPhases::default(),
             card_swing: None,
             card_swing_before: None,
+            cards_stood: 0.0,
             draw_alpha: 1.0,
             step_dt: 0.0,
             strings,
@@ -419,12 +422,25 @@ impl CampaignStage {
             .collect()
     }
 
+    /// How `Campaign Selection`'s cards stand, for the widgets over them.
+    pub(crate) fn selection_cards(&self) -> oag_ui_screens::campaign::selection::Cards {
+        use oag_ui_screens::campaign::selection::Cards;
+        if self.flyer_shows().is_empty() {
+            return Cards::Missing;
+        }
+        match (&self.flyers, &self.card_swing) {
+            (Some(flyers), Some(swing)) if !flyers.at_rest(swing) => Cards::Turning,
+            _ => Cards::Settled(self.cards_stood),
+        }
+    }
+
     /// Turns `Campaign Selection`'s cards toward the selection, `dt` seconds
     /// further; called once a frame beside [`Self::tick_ticker`].
     pub(crate) fn tick_cards(&mut self, dt: f32) {
         let (Some(flyers), Screen::Selection(model)) = (&self.flyers, &self.screen) else {
             self.card_swing = None;
             self.card_swing_before = None;
+            self.cards_stood = 0.0;
             return;
         };
         let selected = model.selected();
@@ -434,6 +450,11 @@ impl CampaignStage {
             .clone()
             .unwrap_or_else(|| flyers.swing_settled(selected));
         flyers.step_swing(&mut swing, selected, dt);
+        self.cards_stood = if flyers.at_rest(&swing) {
+            self.cards_stood + dt.max(0.0)
+        } else {
+            0.0
+        };
         self.card_swing = Some(swing);
     }
 

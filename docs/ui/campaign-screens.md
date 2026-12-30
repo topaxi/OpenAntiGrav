@@ -2504,9 +2504,9 @@ the pose:
   left edge sits at authored column 1105 with Fury selected, where the
   authored numbers put it within 40.
 
-**Chosen, not measured**: that the selected card is the one with `RotY` `0` -
-the widget authors only the turned pose, and an RPCS3 frame with Fury selected
-shows Fury facing front and `HD` turned, the reverse with `HD` selected; that
+That the selected card is the one with `RotY` `0` is what the screen's setup writes
+([campaign-selection.md](../ghidra/functions/ps4-omega-eu/campaign-selection.md), "HD/Fury"; confidence 85),
+and two RPCS3 frames show it. **Chosen, not measured**: that
 the composition is a pivot turn with the model moved after it; and
 `CAMPAIGN_STRETCH`, `1.048`. The cards stand 800 by 710 authored pixels
 (aspect 1.13) where the camera says 1.083, and the wordmark on Fury's is 5
@@ -2545,6 +2545,11 @@ frame; `CampaignStage::tick_cards` steps it from `MenuStage::tick`, and `--menu-
 write (`0x001d33f0`, then `0x002c32c8` down the card's nodes) has no ramp in these functions, so the tint changes at once
 here; play shows the dimming animating on the original, which would sit in a callee of `0x002c32c8`
 (`0x00685f38`, unread). Not watched live: the unit test steps the swing at 60 Hz (12 frames), no windowed session was run.
+**Which card stands in front, 2026-12-30.** Each card is drawn with a depth buffer of its own and its see-through layers
+write none, so the order they are drawn in decides. It was the list's, which put Omega's Fury card over the nearer `HD` one
+and, during a swing, a card over the one it was passing behind. `oag_game::flyer::order` now sorts them by distance for each
+stretch of the screen between the upright lines where two cards pass through each other, so the picture is right at every
+moment of the swing. HD's two cards never overlap at rest and go through the same order.
 **Omega: checked, applies, not wired.** Omega's executable (`/omega/eboot-ps4-omega-eu.bin`) carries the same
 `HDCampaignFlyerModel`/`FuryCampaignFlyerModel` strings plus `2048CampaignFlyerModel`, and `mov esi, 0xff505050`
 five times in each of `FUN_0151fb60` and `FUN_01520a10` (not decompiled to say which is the screen's update, so
@@ -2562,6 +2567,18 @@ measured columns), and by `oag_ui_screens::campaign::selection`'s tests for the 
 and counters. Evidence: RPCS3 `campaign-settled-a`/`-b` and `campaign-right` in
 a scratch directory, not kept; ours and the comparisons
 `cmp-cs-sel0.png`, `cmp-cs-sel1.png`.
+
+#### The counters and the medal
+
+Read on both titles, 2026-12-30 ([campaign-selection.md](../ghidra/functions/ps4-omega-eu/campaign-selection.md)):
+the medal image beside a count is a `61` px square of its atlas, which the screen's code picks and the widget does not
+author, so the whole atlas would draw without it. `oag_game::campaign` crops the resting frame of the gold row, which is the
+first of its block on HD and the last on Omega (`oag_title`'s medal rows). A counter, with its medal and label, shows only for
+the chosen campaign and only once the cards have settled (`selection::Cards`). On Omega the shield behind the rank
+number is an image with no name, tied to the 2048 entry by its picture's name.
+The number in the shield is the screen's one `vertalign="middle"` text; how far its line is raised (`RANK_RAISE`) is
+**chosen, not measured**. The label over Fury's count is authored black on that card's dark red and is hard to read on the original too.
+**Open**: the medal's turn (sixteen frames in every forty-eight) and its step through the difficulties are not played.
 
 ### Verification
 
@@ -4769,19 +4786,17 @@ Two smaller mouse dead ends on the same screens, fixed together:
 | medal and rank labels | HD counter `(1075, 710)`, Fury `(1395, 710)`, `RankItem` block (`CO_RANK` at `(885, 710)`, shield `Rank_Icon_Endrace.gtf` at `(905, 725)`) | HD `(1395, 710)`, Fury `(755, 710)` | 90 |
 | `<Flyer>` widgets | `2048CampaignFlyerModel` `x -0.55`, `RotY 1.3`, pivot `-0.7`; `HD...` `x -0.2`, `RotY 0`, pivot `0`; `Fury...` `x 0.2`, `RotY -1.3`, pivot `0.7`; all `OriginX 960`, `z -2.0`, `orthoScaleX 0.01443748`, `Y`/`Z` `0.01968749` | `OriginX 640`/`1280`, `z -70`, `orthoScale 0.75` | 95 |
 
-The authored widgets stand for one state: Omega's `HD` card authors `RotY 0` and a pivot of `0`. **Chosen, not measured**: a card that is not
-selected takes the turn and the pivot of the end card on its side (so `HD` beside a selected 2048 turns as Fury does, and stands where Fury's pivot puts it,
-centre about 22 world units right of the axis; the frame's is further right, below), the selected one faces the camera on its own pivot, and the swing moves the pivot with the
-yaw at the same `|delta| * 5` rate. Both campaigns' cards on HD are unchanged by this rule (an end card's own turn). The pair frame is the only Omega frame of
-this screen (2048 selected): the other two states are not captured.
+**The cards stand where the screen's setup puts them, not where the widgets do** (2026-12-30): a place and a turn per card for each of
+the three selections, read off the executable ([campaign-selection.md](../ghidra/functions/ps4-omega-eu/campaign-selection.md); confidence 88) and held
+in `oag_omega::selection_cards`. A swing moves a card as well as turning it, at HD's `|delta| * 5` rate. HD's cards are unchanged: its setup writes the
+widgets' own numbers. `SelectionCards::zoom`, 1 over the 90 % safe area, is **chosen, not measured**: it puts the chosen card at the height of the frame's; ours is
+about 3 % narrower. The pair frame is the only original frame of this screen (2048 selected), so the other two states are the table's alone.
 
 What draws, and what is chosen or missing (`omega/menu-campaign-select` pair, below): the title, the `CAMPAIGN MODES` subtitle and the `RANK` label as
 the pickers' `MiniText` headings (a square bullet and small text; HD's `GOLD MEDALS` label draws the same way now), the rank block when 2048 is selected
 (`RANK`, the shield, the number `0` and an empty experience bar: the rank is the player's, authored `99` is a placeholder, and a fresh profile has none; **chosen**),
 only the selected campaign's counter, the three cards, and the footer. The three `Caption*` widgets author Chinese strings (`反重力赛车2048`) and the frame draws none, so a
-literal the face cannot spell is not drawn (**chosen**, read off that frame; a Chinese-language profile, whose face has the glyphs, would draw them). The cards stand where the widgets' numbers put them scaled by `0.903`
-(`oag_title::Campaign::selection_card_scale`, fitted so the selected 2048 card is 837 by 717 px in the frame: **chosen, not measured**; the frame's 2048 card
-centre is 26 px right of where this puts it).
+literal the face cannot spell is not drawn (**chosen**, read off that frame; a Chinese-language profile, whose face has the glyphs, would draw them).
 **Fixed 2026-11-12 (`omega-campaign-card-art`): the 2048 card's art.** The banner, the `2048` wordmark and the roundel drew as striped hexagons, bare lettering boxes and a plain disc because the card's
 textures were sampled at rest. Every texture resolved and decoded all along (the card's ten `.gnf` slots, `2048_backing_scroll`, `2048_circle_scroll`, `2048_agrc_logo_text`, `2048_agrc_ship`, `2048_game_lines` among them); what was missing was the
 **UV keys**, which Omega's exporter writes into each `Mesh` node of the card's `.vex`, not into a material curve (`docs/ghidra/functions/ps4-omega-eu/billboards.md`, "The UV keys"): the card went through
@@ -4791,12 +4806,11 @@ showed. The keys at the card's settled moment (`flyer::SETTLED_SECONDS`) put it 
 `15_Nuked` 6, `16_Aftermath` 13; `2048_campaign` 4, `hd_campaign` 3, `fury_campaign` 2), every back one or two. **The grid cards are left unkeyed, on purpose**: the one original frame of a grid card is `omega/menu-grid-select` (`09_Blitzed`), which keyed and unkeyed draw pixel for pixel alike; the others change (`16_Aftermath` gains white shards across its panel, `11_Voltage` a light strip, `10_Impact` a patch of its panel) with no original frame to say which is right, so they stay as built until one is captured (open: pair a later grid and flip `CardSpec::keyed` for the grid cards).
 Pinned by `omega_campaign_screens_ground_truth::omegas_campaign_carries_fury_s_layout_and_every_card` (the banner's UVs, through the keys at the settled moment, all land on opaque texels; unkeyed none do) and `the_campaign_select_frame_shows_the_2048_banner` (the frame's banner box is 78 per cent navy through the real binary; 0 with `keyed` off on the campaign cards). Mean grey against `omega/menu-campaign-select` (`theirs.png`, ours rendered at this tree's `quick` build with the pair's flags; whole frame RMSE 0.386 to 0.350, mean grey 56.3 to 46.2): 2048 card box (x 192-997, y 195-905) RMSE 0.413 to 0.275, mean grey 69.3 to 32.3; banner (x 195-1000, y 265-515) 0.546 to 0.286, 119.2 to 31.4; roundel (x 290-650, y 455-800) 0.561 to 0.437, 112.8 to 71.7 (what is left is the card standing about 26 px left of the frame's and the roundel's ring a little small); HD and Fury box (x 1000-1520, y 200-1080) 72.1 to 72.5, unchanged, because its error is the open pose below, though the cards now carry their logos.
 **HD** (checked, applies, unchanged): HD's own `campaign-select` goes through the PS3 `.rcsmodel` path (`psp2::is_psp2` is false), which `keyed` never reaches; rendered with `keyed` on and off, the frames are identical.
-**Open, named:** (1) ~~the `2048_campaign` card's art draws wrong~~ (done, above); (2) the unselected cards stand about 45 px (HD) and 190 px (Fury) left of the frame's; (3) **2048 does not open a grid**: `grid_16`..`grid_18` are three `PI_Grid` stubs
+**Open, named:** (1) ~~the `2048_campaign` card's art draws wrong~~ (done, above); (2) ~~the unselected cards stand left of the frame's~~ (done, the setup's table above); (3) **2048 does not open a grid**: `grid_16`..`grid_18` are three `PI_Grid` stubs
 (`Campaign="2048"`, `FlyerName="flyer2048"`, no `RequiredPoints`, no cells), the grid reader skips them (`omega_campaign_launch_ground_truth`: sixteen of nineteen parse), and
 `Grid Selection 2048` redirects to `Cell Selection 2048`, whose events are `Campaign2048_Definition.xml`'s `FE3DCanvas`/`CanvasLabel` map, unread. Confirming the 2048 entry
 leaves the chooser and shows `OAG_CAMPAIGN_NOT_PLAYABLE` above the footer (ours; English and two machine translations, French lags) instead of drawing HD's
 cell screen with nothing in it. HD and Fury each open their own grid (`grid0`, `grid8`), Back returns to the entry (`campaign_cursor_ground_truth::omegas_chooser_opens_hd_and_fury_and_keeps_2048_on_the_chooser`).
-The turned cards' edge heights in the frame fit a yaw of about 0.7-0.85 rad (the right edge nearer by 1.4x), where the authored `RotY` is `1.3`: `RotY` is not radians here, as on `Grid Selection` (confidence 55, two cards read off one frame); ours turns by the authored 1.3.
 Measured: `omega/menu-campaign-select` (the original frame kept as `gap-campaign-select`, ours at the same size), mean grey distance 52.7 over the whole frame, 78.4 over the chooser's bracket (x 160-1755, y 170-950), 61.6 over its left 880 px and 99.1 over the right 715 (where HD and Fury stand); both images read. Lineage: **checked, applies** to HD (the same reader serves its `DATA06` chooser; `hd_flyer_ground_truth`, the HD pair
 and the old tests hold); 2048 Vita has no `CellMode_Definition.xml` (**checked, differs**).
 

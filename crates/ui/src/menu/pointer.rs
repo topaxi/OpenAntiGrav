@@ -109,8 +109,7 @@ pub fn regions(
     frame: &Frame,
     measure: &dyn Fn(&str) -> f32,
 ) -> Vec<Region> {
-    let page = menu.page();
-    let mut out = match skin.strip().filter(|_| strip::suits(page)) {
+    let mut out = match skin.strip().filter(|_| menu.is_strip_page(menu.current())) {
         Some(strip) => strip::regions(menu, skin, strip, measure, frame),
         None => super::rows::regions(menu, skin, frame),
     };

@@ -563,7 +563,7 @@ fn an_unpicked_style_follows_the_served_ground() {
     );
     assert_eq!(
         pick(Some("nonsense"), true),
-        Some(STYLE_HD),
-        "unknown: the first"
+        Some(STYLE_FURY),
+        "unknown: the served ground's"
     );
 }

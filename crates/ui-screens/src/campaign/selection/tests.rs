@@ -313,7 +313,16 @@ fn strings() -> StringTable {
     )
 }
 
-fn list(xml: &str, selected: usize, cards: bool) -> Vec<Draw> {
+fn list(xml: &str, selected: usize, cards: Cards) -> Vec<Draw> {
+    list_with(xml, selected, cards, &|_| None)
+}
+
+fn list_with(
+    xml: &str,
+    selected: usize,
+    cards: Cards,
+    sprites: &dyn Fn(&str) -> Option<Placed>,
+) -> Vec<Draw> {
     let model = CampaignSelection::at(chooser(xml), Campaign::new(selected));
     let skin = Skin::new(
         oag_hd::frontend::FRONT_END.menu.unwrap(),
@@ -331,7 +340,7 @@ fn list(xml: &str, selected: usize, cards: bool) -> Vec<Draw> {
         7,
         None,
         false,
-        &|_| None,
+        sprites,
         &[],
         cards,
     )
@@ -363,7 +372,7 @@ fn texts(draws: &[Draw]) -> Vec<&str> {
 /// selected column, every campaign's name and every counter.
 #[test]
 fn without_cards_the_stand_ins_and_every_counter_draw() {
-    let draws = list(HD_XML, 0, false);
+    let draws = list(HD_XML, 0, Cards::Missing);
     let words = texts(&draws);
     for want in ["FURY CAMPAIGN", "HD CAMPAIGN", "0 / 80", "0 / 87"] {
         assert!(words.contains(&want), "{want} in {words:?}");
@@ -377,7 +386,7 @@ fn without_cards_the_stand_ins_and_every_counter_draw() {
 #[test]
 fn with_cards_only_the_selected_campaigns_counter_draws() {
     for (selected, shown, hidden) in [(0, "0 / 80", "0 / 87"), (1, "0 / 87", "0 / 80")] {
-        let draws = list(HD_XML, selected, true);
+        let draws = list(HD_XML, selected, Cards::Settled(f32::INFINITY));
         let words = texts(&draws);
         assert!(words.contains(&shown), "{shown} in {words:?}");
         assert!(!words.contains(&hidden), "{hidden} in {words:?}");
@@ -391,18 +400,95 @@ fn with_cards_only_the_selected_campaigns_counter_draws() {
     }
 }
 
+/// While the cards are on their way no campaign's counter shows; the screen's own subtitle stays.
+#[test]
+fn no_counter_draws_until_the_cards_have_settled() {
+    for (xml, selected) in [(HD_XML, 0), (HD_XML, 1), (OMEGA_XML, 0), (OMEGA_XML, 2)] {
+        let draws = list(xml, selected, Cards::Turning);
+        let words = texts(&draws);
+        assert!(words.contains(&"CAMPAIGN MODES"), "{words:?}");
+        for hidden in ["GOLD MEDALS", "RANK", "7"] {
+            assert!(!words.contains(&hidden), "{hidden} in {words:?}");
+        }
+        assert!(!words.iter().any(|word| word.contains(" / ")), "{words:?}");
+    }
+}
+
+/// The rank's shield has no name of its own on the disc, so its picture's name ties it to the
+/// 2048 entry.
+#[test]
+fn the_unnamed_shield_shows_with_the_2048_entry_alone() {
+    let xml = OMEGA_XML.replace(
+        r#"<Image name="RankItem">"#,
+        r#"<Image><Values x="905" y="725" src="Data\FE\Images\Rank_Icon_Endrace.gtf"></Values></Image><Image name="RankItem">"#,
+    );
+    let shield = |src: &str| {
+        src.contains("Rank_Icon").then_some(Placed {
+            x: 0,
+            y: 0,
+            width: 96,
+            height: 96,
+            quad_extent: None,
+            quad_centre: None,
+            blend: None,
+            scale: [1.0, 1.0],
+        })
+    };
+    let drawn = |selected| {
+        list_with(&xml, selected, Cards::Settled(f32::INFINITY), &shield)
+            .iter()
+            .filter(|draw| matches!(draw, Draw::Sprite { .. }))
+            .count()
+    };
+    assert_eq!([drawn(0), drawn(1), drawn(2)], [1, 0, 0]);
+}
+
+/// The bracket the cards stand in has a mark at each of its four corners.
+#[test]
+fn the_bracket_has_its_four_corner_marks() {
+    let xml = HD_XML.replace("<Bracket>", r#"<Bracket corner="true">"#);
+    let mask = |src: &str| {
+        (src == crate::campaign::hd::cell_brackets::SRC).then_some(Placed {
+            x: 0,
+            y: 0,
+            width: 16,
+            height: 16,
+            quad_extent: None,
+            quad_centre: None,
+            blend: None,
+            scale: [1.0, 1.0],
+        })
+    };
+    let corners: Vec<[f32; 2]> = list_with(&xml, 0, Cards::Settled(f32::INFINITY), &mask)
+        .iter()
+        .filter_map(|draw| match draw {
+            Draw::Sprite { rect, .. } => Some([rect[0], rect[1]]),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        corners,
+        [
+            [160.0, 170.0],
+            [1744.0, 170.0],
+            [160.0, 934.0],
+            [1744.0, 934.0]
+        ]
+    );
+}
+
 /// Where the second campaign is the player's rank rather than a medal count, the selected 2048
 /// card shows `RANK` and the number and neither medal counter, and the others show their counter
 /// and no rank.
 #[test]
 fn the_2048_entry_draws_a_rank_where_the_others_draw_medals() {
-    let draws = list(OMEGA_XML, 0, true);
+    let draws = list(OMEGA_XML, 0, Cards::Settled(f32::INFINITY));
     let words = texts(&draws);
     assert!(words.contains(&"RANK") && words.contains(&"7"), "{words:?}");
     assert!(!words.contains(&"GOLD MEDALS"), "{words:?}");
     assert!(!words.iter().any(|w| w.contains(" / ")), "{words:?}");
 
-    let draws = list(OMEGA_XML, 1, true);
+    let draws = list(OMEGA_XML, 1, Cards::Settled(f32::INFINITY));
     let words = texts(&draws);
     assert!(words.contains(&"0 / 87"), "{words:?}");
     assert!(words.contains(&"GOLD MEDALS"), "{words:?}");
@@ -450,4 +536,45 @@ fn the_pointer_follows_the_drawn_cards_and_the_selected_one_wins_an_overlap() {
         model.pointer(&click((1100.0, 500.0)), &cards),
         vec![Event::Confirmed]
     );
+}
+
+/// A counter's medal turns once in every forty-nine ticks and comes round with the next
+/// difficulty's; a still has it at rest.
+#[test]
+fn the_counters_medal_turns_and_takes_the_next_block() {
+    let at = |tick: u32| medal_frame((tick as f32 + 0.5) / 60.0);
+    assert_eq!(medal_frame(f32::INFINITY), (0, 2));
+    assert_eq!(
+        [at(0), at(11), at(12), at(15)],
+        [(0, 2), (11, 2), (12, 0), (15, 0)]
+    );
+    assert_eq!(
+        [at(16), at(48), at(49), at(61)],
+        [(0, 0), (0, 0), (0, 0), (12, 1)]
+    );
+    assert_eq!(at(49 * 3), (0, 2), "round again");
+}
+
+/// The chosen campaign's counter comes up over a moment, and the screen's own widgets stand
+/// throughout.
+#[test]
+fn the_counter_fades_in_and_the_screen_does_not() {
+    let alpha = |seconds, want: &str| {
+        list(HD_XML, 0, Cards::Settled(seconds))
+            .iter()
+            .find_map(|draw| match draw {
+                Draw::Text { text, color, .. } | Draw::FacedText { text, color, .. }
+                    if text == want =>
+                {
+                    Some(color[3])
+                }
+                _ => None,
+            })
+            .expect("drawn")
+    };
+    assert_eq!(alpha(0.0, "0 / 80"), 0.0);
+    let half = alpha(COUNTER_FADE_SECONDS / 2.0, "GOLD MEDALS");
+    assert!((half - 0.5).abs() < 0.01, "{half}");
+    assert_eq!(alpha(1.0, "0 / 80"), 1.0);
+    assert_eq!(alpha(0.0, "CAMPAIGN MODES"), 1.0);
 }

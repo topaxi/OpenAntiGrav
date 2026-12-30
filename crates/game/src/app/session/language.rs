@@ -136,7 +136,7 @@ impl Session {
         let queue = &self.gpu.queue;
         if let Some(stage) = self.stack.menus_mut() {
             if let Some(mut model) = reopened {
-                model.settle();
+                model.take_over(&stage.menu);
                 stage.menu = model;
             }
             stage.menu.supply(menu::ValueSource::Tracks, &tracks);
@@ -160,7 +160,12 @@ impl Session {
                 shell.title,
             );
             stage.ticker = shell.ticker.clone();
-            stage.frame = shell.frame.clone();
+            stage.frame = if stage.pause_view.is_some() || stage.pause_scrim.is_some() {
+                let space = stage.skin.space();
+                (shell.frame).over_parked_race(space, stage.pause_view.is_some())
+            } else {
+                shell.frame.clone()
+            };
             stage.default_atlas = shell.font.clone();
             stage.stats_atlas = shell
                 .buttons_font
@@ -201,11 +206,14 @@ impl Session {
             // sample the new one.
             stage.renderer.set_sprites(device, queue, &shell.sprites);
             // Only a changed style changes the backdrop: a language keeps the running one.
-            if crate::front_end_style::restyles_menus(shell.title) {
+            if stage.restyle.is_some() {
                 if let Some(assets) = &shell.fury_backdrop {
                     assets.install(&mut stage.renderer, device, queue);
                 }
                 stage.styled = (shell.fury_backdrop.as_ref()).and_then(|assets| assets.live());
+            }
+            if let Some(fade) = &mut stage.restyle {
+                fade.landed(crate::app::menu_stage::restyle::ground(&stage.frame));
             }
             self.stalled = true;
         }

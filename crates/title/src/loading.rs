@@ -509,6 +509,9 @@ pub struct FeatureStyle {
     /// The still the mode icon's panel shows, where the title draws a picture and not a clip.
     /// [`ModeStills::NONE`] on a title that plays clips or has no such panel.
     pub mode_stills: ModeStills,
+    /// The track the menus loop in this style, by entry name, or `None` for the title's own
+    /// ([`crate::Music::front_end`]). A source without the entry plays the title's own too.
+    pub front_end_music: Option<&'static str>,
 }
 
 /// The picture the mode icon's panel shows, by the race's mode id (the source

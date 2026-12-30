@@ -1081,20 +1081,12 @@ The menu **tree** is still this project's own - see
 [menus](../architecture/menus.md), which this changes nothing about. What follows
 the disc is where the entries go.
 
-`oag_game::menu::strip::suits` draws a page as a strip when every entry is
-navigation - a submenu, an action, or the way back - because a strip has nowhere
-to put the value column a row list anchors on the right. **That rule is ours.**
-It is *shaped* by HD, whose `<HorizMenu>` screens (`Main Menu`, `Additional`,
-`Extras`, `Controls Menu`) are all pages that only choose where to go next while
-`Settings` and its neighbours are `<Item>` lists with values - a consistent split
-and not a declaration.
-
-**On the shipped `assets/ui/menu.toml` it fires on the root page alone**, and
-that is worth stating plainly rather than implying the rule tracks HD's idiom
-generally: `options` is this build's counterpart to `Additional` and would be a
-strip on HD's own reading, but a `choice` hangs off it here, so it keeps its
-column. Of the seven pages, `main` is the only one with no `choice`, `toggle` or
-`binding`.
+`Menu::is_strip_page` (`crates/ui/src/menu/strip.rs`) draws the **root page alone** as a
+strip, on HD, Fury and Omega; every page under it is a column of rows, a page of nothing but
+links (`display`, `graphics`, `extras`) included. **That rule is ours** (2026-12-30): HD's own
+`<HorizMenu>` screens are `Main Menu`, `Additional`, `Extras` and `Controls Menu`, all pages
+that only choose where to go next. Following that split made a settings page change its axis
+whenever its last value moved to a page of its own.
 
 Two more things are ours and marked where they are made: the **gap** between two
 entries (`STRIP_GAP` in `crates/game/src/menu/skin.rs` - the widget states no
@@ -1204,8 +1196,8 @@ Three consequences, all of them live:
    this measured field asks. It answers it with a *global whose value is the
    style*, and a constant in `oag-hd` would hard-code one game's look into a
    table that cannot say which.
-3. **This build shows the Fury palette**, because `DATA00` serves the front-end
-   root: a black field, `0xff969696` rules, and the menu title in the same grey.
+3. **With no style saved this build shows the Fury palette**, because `DATA00` serves the front-end
+   root (a saved style: "Ours follows the switch at once" below): a black field, `0xff969696` rules, and the menu title in the same grey.
    That is coherent - it is one archive's own answer, not a mixture - and it is
    a *choice of archive* rather than a reading. Serving `DATA06`'s root instead
    would give the white style, and would change the boot chain and the logo reel
@@ -1243,6 +1235,17 @@ independently. Screenshots (gitignored, not committed - `data/reference/` on
 the machine that captured them):
 `hd-main-menu-screenshot/00.png` and `hd-menu-highlight-shift/00-campaign.png`
 are the same screen, Fury and HD side by side.
+
+**Ours follows the switch at once, since 2026-12-30.** The menus are the served root with the six
+colours of the saved style over it (`oag_game::front_end_style::menu_globals`: the copy of the root whose ground
+is the style's, as the loading screen already picked it), so the boot chain and the logo reel stay the
+served archive's. Changing the row reads the menus again on a worker and swaps them in place: block
+corners, sprites, faces, backdrop and the ships' light rig follow `HD_BG`. **The fade is ours**: the
+original repaints in one frame; here the page sinks into its ground over 9 ticks, the ground turns to
+the new colour over 9 and the page comes back over 9 (`menu_stage/restyle.rs`); over a paused race the
+page thins instead. No style saved keeps the served one. The white style has no moving backdrop
+([menu-backdrop-scene.md](../ghidra/functions/ps3-hdfury-eu/menu-backdrop-scene.md), "Not drawn").
+Pinned by `hd_menu_ground_truth::the_menus_boot_in_the_saved_style`.
 
 **What this also settles: `additional_definition.xml` is not served from
 `DATA00`, and not from `DATA02` either.** `DATA00` carries no copy of the file

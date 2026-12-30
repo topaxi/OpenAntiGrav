@@ -446,7 +446,7 @@ pub const TITLE: &Title = &Title {
         grid_archive: Some(campaign::GRID_ARCHIVE),
         fury_card_gain: None,
         grid_card_pose: None,
-        selection_card_scale: None,
+        selection_cards: None,
         medal_tier_rows: None,
         // `PI_Cell_EvaluateMedalForValue` (`0x001e1028`) flips modes 6 and 14 only; Elimination is a place.
         counting_modes: &["Zone", "Detonator"],
@@ -613,16 +613,12 @@ pub const HD_IMPULSE_LAW: oag_title::contact_cue::ImpulseLaw = oag_title::contac
 ///
 /// A soundtrack track is therefore the `PI_Music` location joined with `music`,
 /// `_stereo` and `.mp3` - and all **fifteen** the front-end plugin declares
-/// resolve to real entries. The front end has four candidates rather than one;
-/// see [`names::FRONT_END_MUSIC_VARIANTS`] for which axis is unread.
+/// resolve to real entries. The front end has one track per style
+/// ([`oag_title::loading::FeatureStyle::front_end_music`]).
 ///
 /// Confidence **88**: the templates and the declarations are each read off the
 /// disc and every expansion hits, but nothing has been watched running under an
-/// emulator - so which of the four the original picks has not been observed.
-/// The front end is wired now (see [`frontend::BOOT`] and ADR-0025), which
-/// changes what is *reachable* and not what has been *watched*: the boot walks
-/// an order read out of the disc's XML, so a run of this build picking a cut is
-/// this build's behaviour rather than evidence about a PS3's.
+/// emulator.
 pub const MUSIC: &oag_title::Music = &oag_title::Music {
     front_end: Some(names::FRONT_END_MUSIC),
     tracks: Some(oag_title::DeclaredTracks {
@@ -779,26 +775,19 @@ pub mod names {
     /// four, which are not all the same music. See [`crate::MUSIC`].
     pub const MUSIC_TRACK_FILE: &str = "music_stereo.mp3";
 
-    /// The music the front end loops under its menus.
-    ///
-    /// **One of four, and picking it unconditionally is a known limitation**
-    /// rather than a measurement - the same shape as
-    /// `oag_pure::names::INTRO_MOVIE_CUTS`. See
-    /// [`FRONT_END_MUSIC_VARIANTS`].
+    /// The music the front end loops under its menus in the `HD` style.
     pub const FRONT_END_MUSIC: &str = r"Data\Music\FEMusic\frontend1_stereo.mp3";
 
-    /// Every front-end music the disc carries, by the axis that selects it.
-    ///
-    /// **Two axes, and only one of them is understood.** Stereo against
-    /// surround is a channel count, and the mixer settles it. Base against Fury
-    /// is *not* a re-encode: `frontend1_stereo.mp3` is 4,097,664 bytes and
-    /// `frontend1_stereo_fury.mp3` is 1,057,536, so they are **different pieces
-    /// of music** and choosing between them is choosing what the player hears.
-    /// What the original selects on has not been read.
+    /// The music under the menus in the `FURY` style: another piece, not another encode.
+    pub const FRONT_END_MUSIC_FURY: &str = r"Data\Music\FEMusic\frontend1_stereo_fury.mp3";
+
+    /// Every front-end music the disc carries, by the axes `Music_PlayFrontEnd` picks on: the
+    /// front-end style, and stereo or surround output
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/sound.md`, "The front end's music follows its
+    /// style"). This engine mixes in stereo and never plays the surround ones.
     ///
     /// `%d` is 1 in all four: the executable's template takes a number and only
-    /// `frontend1` exists on the disc, so the numbering starts at one and stops
-    /// there - unlike Pulse, which ships eight.
+    /// `frontend1` exists on the disc.
     pub const FRONT_END_MUSIC_VARIANTS: &[(&str, &str)] = &[
         ("base stereo", r"Data\Music\FEMusic\frontend1_stereo.mp3"),
         (
