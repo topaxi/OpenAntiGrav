@@ -391,7 +391,13 @@ pub fn convert(
         .race
         .hull_variants
         .map_or(0, |v| v.len().saturating_sub(1));
-    let loads = circuit_count * lists.teams.len() * lists.classes.len();
+    // One load for each mode and circuit, every team over the first mode's circuits, and
+    // every class over the first of them.
+    let first_mode = lists.modes.first().copied();
+    let first_mode_circuits = first_mode.map_or(0, |mode| lists.circuits.of(mode).len());
+    let loads = circuit_count
+        + first_mode_circuits * lists.teams.len().saturating_sub(1)
+        + lists.teams.len() * lists.classes.len().saturating_sub(1);
     let plan_loads: usize = lists.circuits.race.len()
         * lists.classes.len()
         * lists.teams.len()
@@ -426,7 +432,9 @@ pub fn convert(
 
     // The hulls a circuit flies instead of a team's own, where the title has any.
     let mut circuit_hulls = BTreeSet::new();
-    // Everything a race of any choice reads of the disc, recorded over one load of each.
+    // Everything a race of any choice reads of the disc, recorded over the loads that add
+    // to it (`docs/tools/web-converter.md`, "The races it loads").
+    let mut every_class = true;
     oag_assets::record::start(Path::new(image));
     let mut sound = Sound::new(sound::RATE);
     // Every team some grid has flown.
@@ -436,8 +444,18 @@ pub fn convert(
         for Item { entry, label, .. } in lists.circuits.of(mode) {
             // The flight over the grid: a console's race reads it, this program's does not.
             oag_raceplay::load_flight(&mut disc.archives, title, entry, mode, &mut Vec::new());
-            for Item { id: team, .. } in &lists.teams {
-                for (index, class) in lists.classes.iter().enumerate() {
+            let classes = if std::mem::take(&mut every_class) {
+                lists.classes.len()
+            } else {
+                1
+            };
+            let teams = if Some(mode) == first_mode {
+                lists.teams.len()
+            } else {
+                1
+            };
+            for Item { id: team, .. } in lists.teams.iter().take(teams) {
+                for (index, class) in lists.classes.iter().take(classes).enumerate() {
                     meter.step(Stage::Read, label)?;
                     let choice = choice(mode, entry, team, &class.id);
                     let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
