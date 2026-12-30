@@ -228,6 +228,12 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
             "no wreck pack for {missing} craft, which keep their hulls: convert the disc again"
         ));
     }
+    let glossy = |hull: &Scene| (0..hull.draws.len()).any(|i| hull.is_environment(i));
+    if session.field.glossed && !hulls.iter().any(glossy) {
+        notes.push(
+            "no gloss in the hull packs, which fly without it: convert the disc again".into(),
+        );
+    }
     let mut road = Scene::load(&circuit)?;
     // Without one the circuit stands still.
     if let Ok(bytes) = std::fs::read(format!("{at}/circuit.move")) {
@@ -467,6 +473,9 @@ impl World {
                     let hull = &mut self.hulls[at];
                     craft::draw(screen, hull, &craft, &|model| rows(view * model));
                     // Over the hull, never over its wreck.
+                    if self.slots.get(slot) == Some(&at) {
+                        craft::shine(screen, hull, &craft, &|model| rows(view * model));
+                    }
                     let glow = self.glow_slots.get(slot).copied().flatten();
                     if let Some(glow) = glow.filter(|_| self.slots.get(slot) == Some(&at)) {
                         craft::glow(screen, &mut self.glows[glow], &craft, &|model| {

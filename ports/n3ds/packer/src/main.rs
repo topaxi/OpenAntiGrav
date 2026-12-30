@@ -344,7 +344,16 @@ fn main() -> Result<()> {
     let shine_from = model.transparent_draws.len();
     if std::env::args().any(|a| a == "--shine") {
         anyhow::ensure!(hull, "--shine needs the normals a hull or a weapon keeps");
-        let shine = std::mem::take(&mut model.shine_draws);
+        let mut shine = std::mem::take(&mut model.shine_draws);
+        // A hull's pass weighted by its own texture's alpha needs a second texture, which this
+        // pack has no place for; a cup's is drawn unweighted.
+        if !weapon {
+            let all = shine.len();
+            shine.retain(|draw| !mesh::shine_pass::is_masked(&model, draw));
+            if shine.len() < all {
+                println!("  {} weighted gloss draw(s) left out", all - shine.len());
+            }
+        }
         model.transparent_draws.extend(shine);
     }
 

@@ -290,15 +290,17 @@ Flares, smoke, blasts, the LeachBeam's beam and the shield's shell are drawn too
 (see above). In a disc race the hull glows after an absorb (Pulse and Pure) and during the own
 LeachBeam, and a boosting craft shows its plume (both Pulse's), by `oag_raceplay::craft_glow`, the
 desktop's rule. The overlays are projected by the GE's texture matrix and the plume scrolls by
-its texture offset. Not drawn: the hull's shine pass, the missile lock reticle and the Quake's road
-ripple. Both races draw the circuit's speed pads and weapon pads in
+its texture offset. Not drawn: the missile lock reticle and the Quake's road ripple. Both races draw the circuit's speed pads and weapon pads in
 the race's colours (`race/src/pads.rs`).
 
 Craft are lit by the circuit's own lights, the tunnel scale and its point and spot lamps
 (`oag_raceplay::craft_light`, the desktop's rule) on the GE's four hardware lights
 (`race/src/lighting.rs`). Only the race read from the disc is lit: the recorded race of a
-converted folder has no track file to read and stays unlit (a test path only). Not drawn, on
-either console: the desktop's extra shine pass and its glow on the hull.
+converted folder has no track file to read and stays unlit (a test path only). 
+The hull's extra pass (the gloss) is drawn as the desktop's: the batches' second texture read by
+the GE's environment mapping under the fixed light pair (`oag_mesh::mesh::shine_pass`), in the
+race's colour, added (`race/src/disc/shine.rs`). Pure's hull batches weigh the pass by their own
+texture's alpha, which this does not do, so they are not drawn and the load says so.
 
 Measured on a real PSP on 2026-12-28, a whole race with sound off, without and with the
 lights: Pulse's 16_Track 52.8 and 52.6 to 51.7 pictures a second (work 16.7 to 17.2 ms a

@@ -271,6 +271,8 @@ pub struct Field {
     shadow_axis: Vec3,
     /// The circuit's lights as a craft reads them; `None` where it authors none.
     pub lights: Option<HullRig>,
+    /// Whether this title's craft wear the gloss pass the converter packs.
+    pub glossed: bool,
     /// The disc's HUD for this race.
     pub hud: oag_hud::Assets,
     /// The track panel over the flight; `None` once it has faded, and where the title and
@@ -416,7 +418,19 @@ impl Field {
                 );
         race.set_hull_locators(disc.title, locators);
         let filing = crate::records::Filing::new(disc.title, choice, &circuit);
-        let lights = HullRig::from_vex(&loaded.track_blob);
+        let mut lights = HullRig::from_vex(&loaded.track_blob);
+        // The circuit's lights colour the hull's extra pass where the craft's title does so.
+        let glossed = disc
+            .title
+            .looks
+            .hull_shine_lit
+            .applies(disc.archives.layout.platform);
+        if let Some(rig) = lights.as_mut()
+            && glossed
+            && let Ok(nodes) = oag_vex::vex::nodes(&loaded.track_blob)
+        {
+            rig.light_shine(&loaded.track_blob, &nodes);
+        }
         report.push(match &lights {
             Some(rig) => format!(
                 "craft lights: {} directional(s), {} point and spot lights",
@@ -470,6 +484,7 @@ impl Field {
             shadow_axis,
             slot_hulls,
             lights,
+            glossed,
             race,
             teams,
             report,

@@ -339,7 +339,7 @@ race's clock and lit by the stand-in light the desktop lights a Pulse weapon wit
 packs them with `--weapon`: a hull whose moving parts go into a `.move` file. A Cannon round is
 its own model, its bolt streak and its muzzle flash (`oag_raceplay::cannon_quads`,
 `app/src/flame.rs`), and its wall sparks are a particle effect. Flares, smoke, blasts, the
-LeachBeam's beam and the shield's shell are drawn too. Not drawn: the hull's shine pass, the
+LeachBeam's beam and the shield's shell are drawn too. Not drawn: the
 missile lock reticle and the Quake's road ripple. A test folder's `fly` file is
 `<ticks> [hold] [back] [fire] [fire-held] [fire@<tick>] [absorb@<tick>] [wreck@<tick>]
 [give=<weapon>] [arm=<slot>:<weapon>]` (`app/src/race.rs`, `fly_test`). A Cannon fires only while
@@ -356,6 +356,15 @@ writes a `.glow` pack per hull (the covered meshes with the desktop's projection
 coordinates) and a `.plume` pack with its texture track in the `.move` file (`app/src/craft.rs`).
 A folder converted earlier draws neither and logs one line for each. A test build's `fly` file
 takes `force-absorb@<tick>:<slot>` and `force-leach@<tick>:<target>`.
+
+## Hull gloss
+
+The hull's extra pass is drawn as the desktop's: its environment map under the fixed light pair
+(`oag_mesh::mesh::shine_pass`), in the race's colour, added. `convert` packs the draws into the
+race hull and painted skins where the title wears them (`packer --shine`) and leaves out draws the
+texture's alpha weighs, which is every one of Pure's. A folder converted earlier draws none and
+logs one line. On 16_Track's grid the pass adds more light here than on the desktop (hull box
++12.6 grey against +6.9, lit hull within 10 grey of the desktop's).
 
 ## Craft lights
 

@@ -17,6 +17,7 @@ use oag_vex::vex;
 use psp::sys::{self, ClutPixelFormat, GuPrimitive, MipmapLevel, TexturePixelFormat, VertexType};
 
 mod overlay;
+mod shine;
 
 use crate::bands::Bands;
 use crate::scene::Weight;
@@ -164,6 +165,9 @@ struct Piece {
     texture: Option<usize>,
     /// The environment map its extra pass draws over it, for a batch that authors one.
     shine: Option<usize>,
+    /// The piece's own texture's alpha weighs that pass
+    /// (`oag_vex::vex::Batch::weights_extra_pass_by_alpha`).
+    weighted: bool,
     material: pack::Material,
     culled: bool,
     writes_depth: bool,
@@ -768,6 +772,7 @@ impl Circuit {
                         radius: (hi - lo).length() * 0.5 * grown,
                         texture,
                         shine,
+                        weighted: batch.weights_extra_pass_by_alpha(),
                         sections,
                         card: false,
                         overlaid,
@@ -1014,59 +1019,6 @@ impl Circuit {
             }
             self.vertices(piece);
         }
-    }
-
-    /// The extra pass of the pieces that author one, over what [`Self::draw_moving_at`] drew:
-    /// the second texture under environment mapping with the camera's X and Y axes as its two
-    /// lights, added, as the original draws it (`docs/formats/pure-campaign.md`, "The cup's
-    /// camera and size"). The view has to be the identity, so those are the world's axes.
-    #[inline(never)]
-    pub fn draw_shine_at(&self, screen: &mut gu::Gpu, place: Mat4) {
-        let additive = pack::Material {
-            surface: pack::Surface::Other,
-            blend: pack::Blend::Additive,
-            alpha_ref: 0.0,
-            glow: 0.0,
-        };
-        let axes = [(1.0, 0.0), (0.0, 1.0)];
-        // SAFETY: state calls inside a frame.
-        unsafe {
-            for (at, (x, y)) in axes.into_iter().enumerate() {
-                sys::sceGuLight(
-                    at as i32,
-                    sys::LightType::Directional,
-                    sys::LightComponent::DIFFUSE,
-                    &sys::ScePspFVector3 { x, y, z: 0.0 },
-                );
-            }
-            sys::sceGuTexMapMode(sys::TextureMapMode::EnvironmentMap, 0, 1);
-        }
-        let mut bound = None;
-        for piece in &self.pieces {
-            let Some(texture) = piece.shine else { continue };
-            screen.material(&additive, piece.culled, false);
-            self.bind(screen, Some(texture), &mut bound);
-            // SAFETY: state calls inside a frame.
-            unsafe {
-                // The material's additive blend weighs by the source's alpha; this one adds.
-                sys::sceGuBlendFunc(
-                    sys::BlendOp::Add,
-                    sys::BlendFactor::Fix,
-                    sys::BlendFactor::Fix,
-                    0xff_ffff,
-                    0xff_ffff,
-                );
-                sys::sceGuTexScale(1.0, 1.0);
-                sys::sceGuTexOffset(0.0, 0.0);
-                sys::sceGuSetMatrix(
-                    sys::MatrixMode::Model,
-                    &gu::matrix(place * self.placed(piece)),
-                );
-            }
-            self.vertices(piece);
-        }
-        // SAFETY: a state call inside a frame.
-        unsafe { sys::sceGuTexMapMode(sys::TextureMapMode::TextureCoords, 0, 0) };
     }
 
     /// What swings each flap when it stands at `levels` (`0..=100`, left then right) and

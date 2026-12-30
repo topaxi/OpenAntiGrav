@@ -982,7 +982,8 @@ impl Picture {
             let place = hull_place(&world.ships[slot]);
             if from_disc && let Some(hull) = self.disc_hulls.get(at) {
                 let wreck = self.wreck_of(slot);
-                let hull = match (session.field.race.craft_model(slot, wreck.is_some()), wreck) {
+                let model = session.field.race.craft_model(slot, wreck.is_some());
+                let hull = match (model, wreck) {
                     (CraftModel::Gone, _) => continue,
                     (CraftModel::Wreck, Some(wreck)) => wreck,
                     _ => hull,
@@ -1003,6 +1004,10 @@ impl Picture {
                     rig.craft_light(scale.unwrap_or([255; 4]), at.to_array(), clock)
                 });
                 hull.draw_at(screen, place, &swing, far, light.as_ref(), &mut weight);
+                if model == CraftModel::Hull {
+                    let colour = shine_colour(session, slot, place, clock);
+                    hull.draw_hull_shine_at(screen, place, &swing, far, colour);
+                }
             } else if let Some(hull) = self.hulls.get(at) {
                 craft += 1;
                 let far = self.far_hulls.get(at).and_then(Option::as_ref);
@@ -1134,6 +1139,19 @@ fn hull_place(ship: &oag_gameplay::Ship) -> oag_core::math::Mat4 {
 }
 
 /// Whether the picture has the hull of `slot`: the person's own only where the view shows it.
+/// What the craft of `slot`'s extra pass is drawn in, as the desktop's
+/// `Race::ship_shine_colour` has it.
+fn shine_colour(session: &Session, slot: usize, place: Mat4, clock: f32) -> [f32; 3] {
+    let Some(rig) = session.field.lights.as_ref() else {
+        return [1.0; 3];
+    };
+    let at = place.w_axis.truncate();
+    let core = &session.field.race.core;
+    let scale = craft_light::light_scale(core, slot, at, session.located[slot]);
+    rig.points
+        .shine_colour(at.to_array(), clock, scale.unwrap_or([255; 4]))
+}
+
 fn hull_in_sight(seen_from: (&Session, &Lens), slot: usize) -> bool {
     (slot != seen_from.0.slot || seen_from.0.field.race.draws_own_ship())
         && craft_in_sight(seen_from, slot, n3ds_drive::sight::CRAFT_RADIUS)
@@ -1887,6 +1905,9 @@ fn hulls_of(
                 ))
                 .map_err(|e| e.to_string())?;
             let mut hull = disc::Circuit::from_vex(&model, true)?;
+            if hull.shine_is_weighted() {
+                say(format!("{team}: the hull's gloss is weighted by its texture, not drawn"));
+            }
             if let Some(skin) = &worn.skin {
                 match disc
                     .archives

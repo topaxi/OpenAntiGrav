@@ -694,6 +694,12 @@ fn main() -> Result<()> {
                 .chain(circuits)
                 .map(|hull| (hull, true))
                 .chain(variants.map(|hull| (hull, false)));
+            // A craft's own hull is packed with its extra pass where the title draws one; its
+            // wreck never wears it.
+            let raced: &[&str] = match title.looks.hull_shine.applies(kept.layout.platform) {
+                true => &["--hull", "--shine"],
+                false => &["--hull"],
+            };
             for (hull, painted) in flown {
                 let worn = SlotWorn {
                     hull: hull.map(String::from),
@@ -701,7 +707,7 @@ fn main() -> Result<()> {
                 };
                 let to = PathBuf::from(format!("{}.pack", field::worn_file(mode, &team, &worn)));
                 let entry = oag_raceplay::hull_entry(title, mode, &team, hull);
-                pack(out, image, &entry, to, &["--hull"])?;
+                pack(out, image, &entry, to, raced)?;
                 // The boost plume that goes with this hull, the first of its names the disc ships.
                 let plume = oag_raceplay::boost_entries(title, mode, &team, worn.hull.as_deref())
                     .into_iter()
@@ -723,7 +729,7 @@ fn main() -> Result<()> {
                         hull: worn.hull.clone(),
                     };
                     let to = format!("{}.pack", field::worn_file(mode, &team, &worn));
-                    let more = ["--hull", "--paint", skin];
+                    let more = [raced, &["--paint", skin]].concat();
                     pack(out, image, &entry, PathBuf::from(to), &more)?;
                 }
             }
