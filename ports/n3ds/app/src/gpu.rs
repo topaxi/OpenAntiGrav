@@ -503,6 +503,18 @@ impl Gpu {
         }
     }
 
+    /// [`Overlap::trial`], where the frames are our own.
+    pub fn trial(&mut self, lone_fills: bool, split_eyes: bool) {
+        if let Some(overlap) = &mut self.overlap {
+            overlap.trial(lone_fills, split_eyes);
+        }
+    }
+
+    /// Whether the last picture handed over showed both eyes.
+    pub fn both(&self) -> bool {
+        self.overlap.as_ref().is_some_and(Overlap::both)
+    }
+
     /// Runs `load` with the GPU idle and its copies done as they are asked for, as filling
     /// video memory needs; a queue of our own would hold them.
     pub fn loading<T>(&mut self, load: impl FnOnce() -> T) -> T {

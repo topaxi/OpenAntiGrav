@@ -58,6 +58,11 @@ pub struct Overlap {
     drawing: f32,
     /// What the last frame's end waited for the GPU and for the screen, in ms.
     waited: (f32, f32),
+    /// A test build's ways, [`Self::trial`].
+    lone_fills: bool,
+    split_eyes: bool,
+    /// The first eye's list, where the second has one of its own.
+    first: Option<(*mut u32, u32)>,
 }
 
 impl Overlap {
@@ -108,6 +113,9 @@ impl Overlap {
             processing: 0.0,
             drawing: 0.0,
             waited: (0.0, 0.0),
+            lone_fills: false,
+            split_eyes: false,
+            first: None,
         })
     }
 
@@ -119,9 +127,32 @@ impl Overlap {
         unsafe { ctru_sys::GPUCMD_SetBuffer(self.lists[self.list], WORDS as u32, 0) };
     }
 
+    /// For one test build: `lone_fills` gives every memory fill its own entry in the queue,
+    /// `split_eyes` the next frame's second eye a command list of its own.
+    pub fn trial(&mut self, lone_fills: bool, split_eyes: bool) {
+        (self.lone_fills, self.split_eyes) = (lone_fills, split_eyes);
+    }
+
+    /// Whether the last frame handed over showed both eyes.
+    pub fn both(&self) -> bool {
+        self.submitted == Some(true)
+    }
+
     /// The draws from here on go to `target`, which is cleared to `rgba` first.
     pub fn eye(&mut self, eye: usize, target: *mut c3d::C3D_RenderTarget, rgba: u32) {
         self.clears[eye] = Some(rgba);
+        // `Gpu::again` copies from the list it is in, so no race may run split.
+        if eye == 1 && self.split_eyes {
+            let (mut list, mut words) = (std::ptr::null_mut(), 0);
+            // SAFETY: a list is open; what follows goes after the closed part.
+            unsafe {
+                write(ctru_sys::GPUREG_FRAMEBUFFER_FLUSH, 1);
+                write(ctru_sys::GPUREG_FRAMEBUFFER_INVALIDATE, 1);
+                write(ctru_sys::GPUREG_EARLYDEPTH_CLEAR, 1);
+                ctru_sys::GPUCMD_Split(&mut list, &mut words);
+            }
+            self.first = Some((list, words));
+        }
         // SAFETY: the target lives as long as citro3d.
         unsafe {
             c3d::C3D_SetFrameBuf(&mut (*target).frameBuf);
@@ -212,15 +243,10 @@ impl Overlap {
                 let colour = frame.colorBuf.cast::<u8>();
                 let depth = frame.depthBuf.cast::<u8>();
                 let sixteen = ctru_sys::GX_FILL_TRIGGER as u16;
-                let _ = ctru_sys::GX_MemoryFill(
-                    colour.cast(),
-                    0,
-                    colour.add(bytes).cast(),
-                    sixteen,
-                    depth.cast(),
-                    0,
-                    depth.add(bytes).cast(),
-                    sixteen,
+                fill(
+                    self.lone_fills,
+                    (colour.cast(), 0, colour.add(bytes).cast(), sixteen),
+                    (depth.cast(), 0, depth.add(bytes).cast(), sixteen),
                 );
             }
             for (&target, clear) in targets.iter().zip(self.clears) {
@@ -230,30 +256,28 @@ impl Overlap {
                     let colour = (*target).frameBuf.colorBuf.cast::<u8>();
                     let depth = (*target).frameBuf.depthBuf.cast::<u8>();
                     let sixteen = ctru_sys::GX_FILL_TRIGGER as u16;
-                    let _ = ctru_sys::GX_MemoryFill(
-                        colour.cast(),
-                        rgb565(rgba),
-                        colour.add(pixels).cast(),
-                        sixteen,
-                        depth.cast(),
-                        0,
-                        depth.add(pixels).cast(),
-                        sixteen,
+                    fill(
+                        self.lone_fills,
+                        (
+                            colour.cast(),
+                            rgb565(rgba),
+                            colour.add(pixels).cast(),
+                            sixteen,
+                        ),
+                        (depth.cast(), 0, depth.add(pixels).cast(), sixteen),
                     );
                     continue;
                 }
                 let colour = (*target).frameBuf.colorBuf.cast::<u32>();
                 let depth = (*target).frameBuf.depthBuf.cast::<u32>();
-                let _ = ctru_sys::GX_MemoryFill(
-                    colour,
-                    rgba,
-                    colour.add(240 * 400),
-                    control,
-                    depth,
-                    0,
-                    depth.add(240 * 400),
-                    control,
+                fill(
+                    self.lone_fills,
+                    (colour, rgba, colour.add(240 * 400), control),
+                    (depth, 0, depth.add(240 * 400), control),
                 );
+            }
+            if let Some((first, words)) = self.first.take() {
+                let _ = ctru_sys::GX_ProcessCommandList(first, words * 4, GX_CMDLIST_FLUSH);
             }
             let _ = ctru_sys::GX_ProcessCommandList(list, words * 4, GX_CMDLIST_FLUSH);
             // The input's format in bits 8 to 10, the screen's in 12 to 14.
@@ -290,9 +314,36 @@ impl Overlap {
             ctru_sys::gxCmdQueueRun(&mut *self.queue);
         }
         self.running = true;
+        self.split_eyes = false;
         self.submitted = Some(both);
         self.list ^= 1;
         (self.processing, self.drawing)
+    }
+}
+
+/// Where a memory fill starts, its value, where it ends and how it is done.
+type Fill = (*mut u32, u32, *mut u32, u16);
+
+/// Clears a colour and a depth buffer on the two fill units at once, or with `lone` one
+/// after the other on the first: the GX queue goes on when the first unit is done and does
+/// not look at the second.
+///
+/// # Safety
+///
+/// Both spans must be memory the GPU may fill, and a queue bound.
+unsafe fn fill(lone: bool, colour: Fill, depth: Fill) {
+    let none = std::ptr::null_mut();
+    // SAFETY: the caller's.
+    unsafe {
+        if lone {
+            for (from, value, to, control) in [colour, depth] {
+                let _ = ctru_sys::GX_MemoryFill(from, value, to, control, none, 0, none, 0);
+            }
+        } else {
+            let _ = ctru_sys::GX_MemoryFill(
+                colour.0, colour.1, colour.2, colour.3, depth.0, depth.1, depth.2, depth.3,
+            );
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 //! A test build's trials for the block-shaped holes in the turning ship, run only with the
 //! test file `holes`: the ways of drawing the ship over its page take turns, each named on the
-//! lower screen. ZL takes a burst of pictures of every way. The file's words `pin=<A..D>` hold
+//! lower screen. ZL takes a burst of pictures of every way, with the right eye's top
+//! screen where both are shown. The file's words `pin=<A..D>` hold
 //! one way and `pose=<seconds>` stops the turn, to compare pictures in an emulator.
 
 use std::cell::RefCell;
@@ -10,16 +11,18 @@ use n3ds_drive::words::ROMFS;
 use crate::gpu::{self, Linear, Vertex};
 use crate::link::Link;
 
-const NAMES: [&str; 4] = [
+const NAMES: [&str; 6] = [
     "A as now",
     "B framebuffer flush and invalidate",
     "C depth cleared by a draw",
     "D depth test off (to diagnose, not a cure)",
+    "E memory fills one at a time",
+    "F a command list for each eye",
 ];
 /// How long a way stays up before the next.
 const SECONDS: u64 = 6;
 /// Pictures of each way in a burst, and the frames from one to the next.
-const SHOTS: u32 = 10;
+const SHOTS: u32 = 3;
 const APART: u32 = 8;
 
 struct Trials {
@@ -33,7 +36,7 @@ struct Trials {
     /// Whether a ship was drawn since the last [`frame`].
     drawn: bool,
     /// Each way's GPU milliseconds, summed, and the frames summed.
-    gpu: [(f32, u32); 4],
+    gpu: [(f32, u32); NAMES.len()],
     /// Frames since the way changed or the lower screen was written.
     frames: u32,
     said: u32,
@@ -86,7 +89,7 @@ fn open() -> Option<Trials> {
         left: 0,
         wait: 0,
         drawn: false,
-        gpu: [(0.0, 0); 4],
+        gpu: [(0.0, 0); NAMES.len()],
         frames: 0,
         said: 0,
         square: Linear::copy_of(&square)?,
@@ -131,13 +134,22 @@ pub fn name() -> String {
 /// picture it finished, `left` says a page was taken or left, which starts the means over.
 /// True where the way changed.
 pub fn frame(screen: &mut gpu::Gpu, link: &mut Link, burst: bool, left: bool, gpu_ms: f32) -> bool {
+    let shown = with(|trials| trials.drawn) == Some(true);
+    let changed = step(screen, link, burst, left, gpu_ms);
+    // The next picture's way inside the GPU's queue, on the page with the ship only.
+    let way = with(|trials| trials.way).filter(|_| shown && !left);
+    screen.trial(way == Some(4), way == Some(5));
+    changed
+}
+
+fn step(screen: &mut gpu::Gpu, link: &mut Link, burst: bool, left: bool, gpu_ms: f32) -> bool {
     with(|trials| {
         if !std::mem::take(&mut trials.drawn) {
             trials.since = now();
             return false;
         }
         if left {
-            (trials.gpu, trials.frames) = ([(0.0, 0); 4], 0);
+            (trials.gpu, trials.frames) = ([(0.0, 0); NAMES.len()], 0);
             say(trials);
         }
         // The first figures after a change are the way before's.
@@ -164,7 +176,11 @@ pub fn frame(screen: &mut gpu::Gpu, link: &mut Link, burst: bool, left: bool, gp
             trials.left -= 1;
             screen.settle();
             link.line(&format!("holes: picture of {}", NAMES[trials.way]));
-            link.shot();
+            link.shot_of(if screen.both() {
+                ctru_sys::GFX_RIGHT
+            } else {
+                ctru_sys::GFX_LEFT
+            });
             if trials.left == 0 {
                 link.line("holes: burst done");
                 link.save();

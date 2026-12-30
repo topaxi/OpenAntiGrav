@@ -115,7 +115,12 @@ impl Link {
     /// Saves both screens as `shot-N.bmp` in our folder, and sends the same file as base64
     /// between `SHOT N` lines.
     pub fn shot(&mut self) {
-        let picture = bmp();
+        self.shot_of(ctru_sys::GFX_LEFT);
+    }
+
+    /// [`Self::shot`] with one eye's top screen.
+    pub fn shot_of(&mut self, side: ctru_sys::gfx3dSide_t) {
+        let picture = bmp(side);
         let number = (0..1000)
             .find(|n| std::fs::metadata(format!("{FOLDER}/shot-{n}.bmp")).is_err())
             .unwrap_or(999);
@@ -160,7 +165,7 @@ fn append(lines: &str) {
 }
 
 /// Both screens, the top one above the bottom one, as a 24 bit BMP of 400 by 480.
-fn bmp() -> Vec<u8> {
+fn bmp(side: ctru_sys::gfx3dSide_t) -> Vec<u8> {
     const WIDE: usize = 400;
     const HIGH: usize = 480;
     let size = 54 + WIDE * HIGH * 3;
@@ -190,7 +195,7 @@ fn bmp() -> Vec<u8> {
         let (mut height, mut width) = (0, 0);
         let top = ctru_sys::gfxGetFramebuffer(
             ctru_sys::GFX_TOP,
-            ctru_sys::GFX_LEFT,
+            side,
             &mut height,
             &mut width,
         );
