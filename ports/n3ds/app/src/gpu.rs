@@ -4,6 +4,7 @@
 
 use std::ffi::CString;
 use std::mem::MaybeUninit;
+use std::rc::Rc;
 
 use citro3d_sys as c3d;
 use oag_console_pack as pack;
@@ -352,6 +353,29 @@ pub struct Gpu {
     pub bench: Bench,
     /// [`Gpu::flat`].
     flat: bool,
+    /// [`cover`], for [`Gpu::clear_depth`].
+    cover: Rc<[Linear; 2]>,
+}
+
+/// A square over the top screen in its pixels, and its two triangles.
+fn cover() -> Option<[Linear; 2]> {
+    let square: Vec<u8> = [[0.0, 0.0], [400.0, 0.0], [0.0, 240.0], [400.0, 240.0]]
+        .into_iter()
+        .flat_map(|[x, y]: [f32; 2]| {
+            let vertex = Vertex {
+                at: [x, y, 0.0],
+                uv: [0.0; 2],
+                paint: [0; 4],
+            };
+            let words = vertex.at.into_iter().chain(vertex.uv);
+            words.flat_map(f32::to_le_bytes).chain(vertex.paint)
+        })
+        .collect();
+    let indices: Vec<u8> = [0_u16, 1, 2, 2, 1, 3]
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    Some([Linear::copy_of(&square)?, Linear::copy_of(&indices)?])
 }
 
 /// What a benchmark pass changes in every eye's drawing.
@@ -452,6 +476,7 @@ impl Gpu {
                 low: None,
                 bench: Bench::default(),
                 flat: false,
+                cover: Rc::new(cover()?),
             })
         }
     }
@@ -500,13 +525,6 @@ impl Gpu {
     pub fn settle(&mut self) {
         if let Some(overlap) = &mut self.overlap {
             overlap.finish();
-        }
-    }
-
-    /// [`Overlap::trial`], where the frames are our own.
-    pub fn trial(&mut self, lone_fills: bool, split_eyes: bool) {
-        if let Some(overlap) = &mut self.overlap {
-            overlap.trial(lone_fills, split_eyes);
         }
     }
 
@@ -667,24 +685,11 @@ impl Gpu {
         }
     }
 
-    /// The three writes citro3d makes where it splits a frame: the framebuffer cache is
-    /// written back and dropped, and the early depth buffer cleared.
-    pub fn drop_framebuffer_cache(&mut self) {
-        // SAFETY: a frame is open, and the writes go after what is recorded of it.
-        unsafe {
-            for register in [
-                ctru_sys::GPUREG_FRAMEBUFFER_FLUSH,
-                ctru_sys::GPUREG_FRAMEBUFFER_INVALIDATE,
-                ctru_sys::GPUREG_EARLYDEPTH_CLEAR,
-            ] {
-                ctru_sys::GPUCMD_AddSingleParam((0xf << 16) | register, 1);
-            }
-        }
-    }
-
-    /// Writes the far depth over the whole of the eye and no colour. `square` covers the
-    /// screen in its pixels ([`FLAT`]), `indices` its two triangles.
-    pub fn clear_depth(&mut self, square: &Linear, indices: &Linear) {
+    /// Writes the far depth over the whole of the eye and no colour. Without it a real New
+    /// 3DS cuts blocks out of a model drawn over a page, in the right eye
+    /// (`ports/n3ds/README.md`, "Holes in the right eye").
+    pub fn clear_depth(&mut self) {
+        let cover = Rc::clone(&self.cover);
         self.over(false);
         self.shift(0.0, 0.0);
         self.matrix(FLAT);
@@ -694,7 +699,7 @@ impl Gpu {
             c3d::C3D_DepthTest(true, ctru_sys::GPU_ALWAYS, ctru_sys::GPU_WRITE_DEPTH);
             c3d::C3D_DepthMap(true, 0.0, 0.0);
         }
-        self.draw(square, 0, indices, 0, 6, None);
+        self.draw(&cover[0], 0, &cover[1], 0, 6, None);
         self.behind(false);
     }
 

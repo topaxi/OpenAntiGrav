@@ -63,7 +63,6 @@ mod finished;
 mod flame;
 #[allow(dead_code)] // reading the picture back is the time trial's sweep
 mod gpu;
-mod holes;
 mod home;
 mod hud;
 mod launcher;
@@ -646,7 +645,8 @@ fn run(
     // A test build that carries its data: it opens on the data's first entries, whatever the
     // card kept.
     let testing = ROMFS.testing(root);
-    // ZR takes a picture, in a test build made for playing too when it carries a `shots` file.
+    // ZR takes a picture, in a test build made for playing too when it carries a `shots` file;
+    // with ZL held it takes the right eye.
     let pictures = testing || ROMFS.given("shots");
     let mut options = if testing {
         Options::default()
@@ -1769,9 +1769,8 @@ fn run(
                 let figures = meter.take();
                 let draws = menu_pages.as_ref().map_or(0, menu_gpu::Pages::draws);
                 let what = format!(
-                    "menu eyes {} slider {slider:.2} draws {draws} v {VERSION}{}",
-                    if slider > 0.0 { 2 } else { 1 },
-                    holes::name()
+                    "menu eyes {} slider {slider:.2} draws {draws} v {VERSION}",
+                    if slider > 0.0 { 2 } else { 1 }
                 );
                 link.line(&format!("{what} {figures}"));
                 line.clone_from(&figures);
@@ -1780,17 +1779,7 @@ fn run(
             }
             if pictures && down.contains(KeyPad::ZR) {
                 screen.settle();
-                link.shot();
-            }
-            // The figures are one way's alone.
-            if holes::frame(
-                &mut screen,
-                link,
-                down.contains(KeyPad::ZL),
-                down.intersects(KeyPad::A | KeyPad::B),
-                frame.gpu,
-            ) {
-                meter.take();
+                link.shot_for(hid.keys_held().contains(KeyPad::ZL), screen.both());
             }
             continue;
         };
@@ -2025,7 +2014,7 @@ fn run(
         }
         if pictures && down.contains(KeyPad::ZR) {
             screen.settle();
-            link.shot();
+            link.shot_for(hid.keys_held().contains(KeyPad::ZL), screen.both());
             if still {
                 // Both eyes as the GPU left them, for comparing two builds.
                 for eye in 0..2 {

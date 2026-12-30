@@ -118,6 +118,16 @@ impl Link {
         self.shot_of(ctru_sys::GFX_LEFT);
     }
 
+    /// A picture asked for with a button: the right eye's top screen where `right` asks for
+    /// it and both eyes are shown.
+    pub fn shot_for(&mut self, right: bool, both: bool) {
+        self.shot_of(if right && both {
+            ctru_sys::GFX_RIGHT
+        } else {
+            ctru_sys::GFX_LEFT
+        });
+    }
+
     /// [`Self::shot`] with one eye's top screen.
     pub fn shot_of(&mut self, side: ctru_sys::gfx3dSide_t) {
         let picture = bmp(side);

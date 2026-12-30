@@ -86,7 +86,8 @@ Help, and the footers and prompts follow.
 
 On a New 3DS, ZL and ZR do what the desktop's L2 and R2 do, by the TRIGGERS row (by default the
 left and right airbrakes). In a test build (the data built in, and no `play` file beside it) they
-are not the triggers: ZR saves the picture on screen, and ZL held as a race begins runs it silent.
+are not the triggers: ZR saves the picture on screen (with ZL held, the right eye's top screen
+while the 3D slider is up), and ZL held as a race begins runs it silent.
 A `play` build that also carries a file `shots` keeps both keys for that too.
 
 `RACE CAMPAIGN` opens Pulse's grids and cells, read off `disc/`, and a confirmed cell is raced
@@ -452,7 +453,7 @@ once per pass: one eye as raced, then both eyes with one change each. Each pass 
 | `now` | none |
 | `vertex` | a scissor of 8 by 8 pixels, so nearly only vertex work is left |
 | `low16` | 16-bit colour and depth targets; not flown, a real New 3DS stops at its first picture (an emulator does not) |
-| `early` | the early depth test on opaque draws; not flown, a real New 3DS draws white block-shaped holes in the scenery with it (an emulator does not) |
+| `early` | the early depth test on opaque draws; not flown, a real New 3DS draws white block-shaped holes in the scenery with it (an emulator does not). For the holes in a menu's ship, see "Holes in the right eye" |
 | `front` | solid draws nearest first |
 | `state` | solid draws by material and texture |
 
@@ -463,3 +464,29 @@ slider and with it the pass's eyes.
 
 Only a console can time the GPU; an emulator shows that the passes run and draw right. A
 `variant` file (a pass name) holds one change, for comparing stills.
+
+## Holes in the right eye
+
+On a real New 3DS with the 3D slider up, the turning ship on Pulse's Ship Select showed black
+holes with 8 by 8 pixel steps, in the right eye only, changing from picture to picture. The
+left eye was clean, and an emulator shows nothing. The cause is **not known**.
+
+One start drew the page six ways, and three pictures of the right eye were taken of each. All
+held 60 pictures a second. GPU time is of the whole page, both eyes:
+
+| Way | Change | Right eye | GPU ms |
+| --- | --- | --- | --- |
+| A | none | holes | 6.4 |
+| B | framebuffer flush, invalidate and early depth clear before the ship | holes | 6.4 |
+| C | the far depth written over the eye by a draw before the ship | clean, 3 of 3 | 7.4 |
+| D | the ship drawn without a depth test (diagnosis only) | no holes, rear parts show through | 6.4 |
+| E | each memory fill its own entry in the GPU's queue | holes | 6.5 |
+| F | the three writes and a command list of its own for the second eye | holes | 6.5 |
+
+Two guesses at the cause are refuted by it: that the depth fill of the second eye is lost
+because the queue waits for the first fill unit only (E), and that cached depth of the first
+eye survives the change of target (B and F).
+
+`Ship::draw` does C (`Gpu::clear_depth`) whenever both eyes are drawn, which covers every page
+with a turning model: Ship Select, the campaign's team page, Track Select's outline and the
+results' medal. Races have not been looked at for this fault.
