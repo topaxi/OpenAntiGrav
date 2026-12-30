@@ -584,7 +584,10 @@ fn placed(blob: &[u8], ground: &[[u8; 4]], name: &str) -> Option<(Sheet, edges::
     let gutter = (sheet.height as usize).saturating_sub(texels.height);
     let taken: usize = fades.iter().map(|fade| fade.height as usize + gutter).sum();
     if let Some(rows) = (3 * sheet.height as usize).checked_sub(taken + gutter) {
-        fades.push(image("loading tip padding", 1, rows, vec![0; rows * 4]));
+        for (at, rows) in padding(rows, gutter).into_iter().enumerate() {
+            let name = format!("loading tip padding {at}");
+            fades.push(image(&name, 1, rows, vec![0; rows * 4]));
+        }
     }
     let sheet = picture_sheet(blob, fades, &mut report);
     let whole = |name: &str| {
@@ -599,6 +602,27 @@ fn placed(blob: &[u8], ground: &[[u8; 4]], name: &str) -> Option<(Sheet, edges::
         left: whole(LEFT)?,
     };
     Some((sheet, placed))
+}
+
+/// The tallest piece of the padding: a console's sheet is cut into textures at most this high.
+const PADDING_PIECE: usize = 256;
+
+/// The heights of the pictures that fill `rows` rows as one of that height would, each at most
+/// [`PADDING_PIECE`] and `gutter` rows apart.
+fn padding(mut rows: usize, gutter: usize) -> Vec<usize> {
+    let mut pieces = Vec::new();
+    while rows > PADDING_PIECE {
+        // Never a remainder of the gutter alone, which no picture could fill.
+        let piece = if rows - PADDING_PIECE <= gutter {
+            PADDING_PIECE - 1
+        } else {
+            PADDING_PIECE
+        };
+        pieces.push(piece);
+        rows -= piece + gutter;
+    }
+    pieces.push(rows);
+    pieces
 }
 
 /// How a PSP-screen position scales onto `grid`.
@@ -636,6 +660,24 @@ fn wrap(face: &Atlas, text: &str, scale: f32, limit: f32) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn padding_pieces_fill_their_rows_and_fit_a_console_texture() {
+        for rows in 1..2000 {
+            let pieces = padding(rows, 1);
+            assert_eq!(
+                pieces.iter().sum::<usize>() + pieces.len() - 1,
+                rows,
+                "{rows}"
+            );
+            assert!(
+                pieces
+                    .iter()
+                    .all(|piece| (1..=PADDING_PIECE).contains(piece)),
+                "{rows}: {pieces:?}"
+            );
+        }
+    }
 
     /// The break counts the space after a word against the limit, so a line that would fit
     /// its last word without one is broken before it, and the final word is not.

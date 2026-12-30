@@ -1,7 +1,6 @@
 //! What a layout file's pictures are drawn as, and the screen as it stands once everything has
 //! faded in, for a program that draws it once and then loads.
 
-use oag_hud::loading_layout::{Draw as Kind, Element, Layout};
 use oag_ui::frontend::Draw;
 
 /// A picture in the sheet: where its texels are, and the size the disc's own picture has, which
@@ -14,18 +13,14 @@ pub struct Art {
     pub size: Option<[f32; 2]>,
 }
 
-/// The size in the layout's grid and the texels of an image `element` showing `art`: `None`
-/// where neither the element nor the art says a size.
+/// The size in the layout's grid and the texels of an image element of `size` and fractions `uv`
+/// showing `art`: `None` where neither the element nor the art says a size.
 #[must_use]
-pub fn placed(element: &Element, art: Art) -> Option<([f32; 2], [f32; 4])> {
+pub fn placed(size: [f32; 2], uv: Option<[f32; 4]>, art: Art) -> Option<([f32; 2], [f32; 4])> {
     // Without a size it is the disc's picture at its own, however large the one a texture pack
     // put in the sheet.
-    let size = if element.size == [0.0, 0.0] {
-        art.size?
-    } else {
-        element.size
-    };
-    Some((size, cut(art.uv, element.uv)))
+    let size = if size == [0.0, 0.0] { art.size? } else { size };
+    Some((size, cut(art.uv, uv)))
 }
 
 /// `[x, y, w, h]` of `uv` (a sheet rectangle in sheet pixels) cut to the element's
@@ -61,37 +56,50 @@ pub fn clamped(uv: [f32; 4], drawn: [f32; 2]) -> [f32; 4] {
     uv
 }
 
-/// The ground and the pictures of `layout` on its own grid, all faded in: no text, no bars and
-/// nothing that moves. `art` finds a picture by the element's `asset`, `colour` a role by name;
-/// an element whose picture is missing draws nothing.
+/// An image element of a layout file, as far as a still needs it.
+#[derive(Debug, Clone, Copy)]
+pub struct Image<'a> {
+    pub asset: &'a str,
+    pub at: [f32; 2],
+    pub size: [f32; 2],
+    pub uv: Option<[f32; 4]>,
+    pub colour: Option<&'a str>,
+}
+
+/// The ground and the image elements of one layout: what of it stands still once all has faded
+/// in.
+#[derive(Debug, Clone, Copy)]
+pub struct Frame<'a> {
+    pub grid: [f32; 2],
+    /// The role the frame is cleared to; `None` is `ground`.
+    pub ground: Option<&'a str>,
+    /// In draw order.
+    pub images: &'a [Image<'a>],
+}
+
+/// `frame` on its own grid: no text, no bars and nothing that moves. `art` finds a picture by
+/// an image's `asset`, `colour` a role by name; an image whose picture is missing draws nothing.
 #[must_use]
 pub fn still(
-    layout: &Layout,
+    frame: &Frame<'_>,
     art: impl Fn(&str) -> Option<Art>,
     colour: impl Fn(Option<&str>) -> [f32; 4],
 ) -> Vec<Draw> {
-    let [width, height] = layout.grid;
+    let [width, height] = frame.grid;
     let mut out = vec![Draw::Fill {
         rect: [0.0, 0.0, width, height],
-        color: colour(layout.ground.as_deref().or(Some("ground"))),
+        color: colour(frame.ground.or(Some("ground"))),
     }];
-    for element in &layout.elements {
-        if element.draw != Kind::Image {
-            continue;
-        }
-        let Some((size, uv)) = element
-            .asset
-            .as_deref()
-            .and_then(&art)
-            .and_then(|art| placed(element, art))
+    for image in frame.images {
+        let Some((size, uv)) = art(image.asset).and_then(|art| placed(image.size, image.uv, art))
         else {
             continue;
         };
-        let [x, y] = element.at;
+        let [x, y] = image.at;
         out.push(Draw::Sprite {
             rect: [x, y, size[0], size[1]],
             uv: clamped(uv, size),
-            color: colour(element.colour.as_deref()),
+            color: colour(image.colour),
         });
     }
     out

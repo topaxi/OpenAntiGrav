@@ -380,7 +380,7 @@ impl Screen {
                         uv,
                         size: own.map(|picture| picture.size),
                     };
-                    let Some((size, uv)) = placed(element, art) else {
+                    let Some((size, uv)) = placed(element.size, element.uv, art) else {
                         return;
                     };
                     (element.at, size, uv)
