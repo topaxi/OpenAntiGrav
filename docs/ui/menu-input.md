@@ -49,7 +49,7 @@ Pulse list, and HD's constants need the decompile of `FUN_006770c8`.
 - **The consoles** run the same rule: each port feeds its menus through `MenuNav::feed`, one tick a
   picture, so the 3DS and the PSP repeat as the desktop does.
 - **The name page** (`oag_ui_screens::tag_entry`) counts its own hold on Up and Down: the first
-  repeat after 10 ticks, then every 2, which is the original widget's
+  repeat after 20 ticks, then every 4, which is the original widget's
   ([menu-sounds.md](../ghidra/functions/psp-pulse-usa/menu-sounds.md), confidence 88). That goes for
   a keyboard too, and the rule above adds no step to it.
 - **Where it is off**: a running race (the stick steers, a direction is a held button), photo mode and
