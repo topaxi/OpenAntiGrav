@@ -186,6 +186,12 @@ relies on.
 - `race.3dsx` grew from 8,878,420 to 8,886,512 bytes (+8,092) with this change, and the other
   four programs by 6,216 to 8,284 bytes.
 
+## BRIGHTNESS and GAMMA
+
+Neither console offers the two rows: each has a brightness control of its own, and neither
+drawing chip can apply a gamma curve in a blend. The 3DS's LCD colour table could, but it is
+system state with no documented restore on exit, and the port writes none.
+
 ## Draw code per console
 
 The track panel over the flight and the cockpit static have one draw file per
