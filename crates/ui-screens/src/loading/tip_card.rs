@@ -7,6 +7,7 @@ use std::sync::{Arc, OnceLock};
 
 use oag_hud::sprite::Sheet;
 use oag_tables::fexml;
+use oag_title::Platform;
 use oag_title::loading::{OwnTip, TipCard, TipRule};
 use oag_ui::font::{self, Atlas};
 use oag_ui::frontend::{Align, Draw};
@@ -66,16 +67,14 @@ struct Read {
 
 impl Pictures {
     /// Puts the read bytes in; a second call changes nothing.
-    pub(super) fn fill(&self, blobs: Vec<Option<Vec<u8>>>) {
-        let rows: Vec<_> = blobs
-            .iter()
-            .flatten()
-            .filter_map(|blob| {
-                let sheet = picture_sheet(blob, Vec::new(), &mut Vec::new());
-                Some(edges::Texels::of(&sheet, PICTURE)?.last_row())
-            })
-            .collect();
-        let ground = edges::ground(&rows);
+    pub fn fill(&self, blobs: Vec<Option<Vec<u8>>>) {
+        let ground = ground_of(blobs.iter().flatten().map(Vec::as_slice));
+        self.give(blobs, ground);
+    }
+
+    /// [`Self::fill`] with the ground [`ground_of`] worked out before over every picture, for
+    /// a reader that holds only the one it shows.
+    pub fn give(&self, blobs: Vec<Option<Vec<u8>>>, ground: Vec<[u8; 4]>) {
         let _ = self.0.set(Read { blobs, ground });
     }
 
@@ -96,6 +95,20 @@ impl Pictures {
     fn pending(&self) -> bool {
         self.0.get().is_none()
     }
+}
+
+/// The ground the card dissolves into below, one colour a column: what the pictures share at
+/// their bottom edge. Empty where none decodes.
+#[must_use]
+pub fn ground_of<'a>(blobs: impl IntoIterator<Item = &'a [u8]>) -> Vec<[u8; 4]> {
+    let rows: Vec<_> = blobs
+        .into_iter()
+        .filter_map(|blob| {
+            let sheet = picture_sheet(blob, Vec::new(), &mut Vec::new());
+            Some(edges::Texels::of(&sheet, PICTURE)?.last_row())
+        })
+        .collect();
+    edges::ground(&rows)
 }
 
 /// Every tip a source ships, with the two words around them.
@@ -146,25 +159,12 @@ impl GameKind {
 }
 
 impl TipRace {
-    /// Whether `mode` lays weapon pads.
-    /// The tip rules' view of a race in `mode` at speed `class`: over a network on `venue`,
-    /// else a campaign event when `campaign`.
+    /// The tip rules' view of a race of `game` in `mode` at speed `class`.
     #[must_use]
-    pub fn of(
-        mode: oag_race::Mode,
-        venue: Option<oag_net::venue::Venue>,
-        campaign: bool,
-        class: &str,
-    ) -> Self {
-        use oag_net::venue::Venue;
+    pub fn of(mode: oag_race::Mode, game: GameKind, class: &str) -> Self {
         Self {
             weaponless: Self::weaponless_mode(mode),
-            game: match venue {
-                Some(Venue::Lan) => GameKind::Lan,
-                Some(Venue::Online) => GameKind::Online,
-                None if campaign => GameKind::Campaign,
-                None => GameKind::Racebox,
-            },
+            game,
             class: class.to_string(),
         }
     }
@@ -174,6 +174,54 @@ impl TipRace {
     pub fn weaponless_mode(mode: oag_race::Mode) -> bool {
         use oag_race::Mode;
         matches!(mode, Mode::TimeTrial | Mode::SpeedLap | Mode::Zone)
+    }
+}
+
+/// The tip file's text.
+///
+/// # Errors
+///
+/// A file the archives do not hold, or one that does not expand.
+pub fn read_xml(archives: &mut oag_assets::Archives, path: &str) -> Result<String, String> {
+    archives
+        .read_name(path)
+        .map_err(|e| e.to_string())
+        // `text` rather than `expand`: shortening is per file, and the PS2 leaves several of
+        // these plain.
+        .and_then(|blob| fexml::text(&blob).map_err(|e| e.to_string()))
+}
+
+/// The tips of the file `xml` under `card` for `platform`, their pictures unread.
+#[must_use]
+pub fn set(xml: &str, card: TipCard, platform: Platform, strings: &StringTable) -> TipSet {
+    let mut tips = parse(xml, strings);
+    reword(&mut tips, card.own, strings);
+    TipSet {
+        card,
+        grid: Space::of(platform),
+        help: strings
+            .get(card.help.0)
+            .filter(|_| card.help_on.contains(&platform))
+            .map(str::to_string),
+        loading: strings.get(card.loading.0).map(str::to_string),
+        tips,
+        pictures: Pictures::default(),
+    }
+}
+
+/// The picture of the tip `name`, `None` for one that does not open, which is logged.
+pub fn read_picture(
+    archives: &mut oag_assets::Archives,
+    name: &str,
+    entry: &str,
+) -> Option<Vec<u8>> {
+    // `read_texture`: the PS2 keeps a `.mip` name's picture under `.pct`.
+    match archives.read_texture(entry) {
+        Ok((_, blob)) => Some(blob),
+        Err(why) => {
+            log::warn!("loading tip {name}: {entry}: {why}; drawn without it");
+            None
+        }
     }
 }
 
@@ -622,7 +670,7 @@ mod tests {
             loading: None,
             pictures: Pictures::default(),
         };
-        let race = TipRace::of(oag_race::Mode::TimeTrial, None, false, "Venom");
+        let race = TipRace::of(oag_race::Mode::TimeTrial, GameKind::Racebox, "Venom");
         assert!((0..16).all(|draw| set.pick(&race, draw) == Some(1)));
     }
 }

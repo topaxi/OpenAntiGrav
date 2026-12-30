@@ -265,7 +265,11 @@ pub(crate) fn run_windowless(
                 renderer: settings.graphics.renderer.clone(),
                 aspect: settings.display.aspect,
                 tip: (phase == loading::Phase::Race).then(|| {
-                    loading::TipRace::of(race_options.mode, None, false, &race_options.class)
+                    oag_ui_screens::loading::tip_card::TipRace::of(
+                        race_options.mode,
+                        loading::game_kind(None, false),
+                        &race_options.class,
+                    )
                 }),
             },
         )?;

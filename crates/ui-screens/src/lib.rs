@@ -15,6 +15,7 @@ pub mod endrace;
 pub mod join;
 pub mod licences;
 pub mod list_window;
+pub mod loading;
 pub mod marquee;
 pub mod news;
 pub mod options_hub;

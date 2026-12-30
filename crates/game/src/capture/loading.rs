@@ -63,7 +63,7 @@ pub struct LoadingOptions {
     pub aspect: oag_display::display::Aspect,
     /// What the race being loaded is, for the title's tip rules. `None` on a phase that is not
     /// a race load.
-    pub tip: Option<crate::loading::TipRace>,
+    pub tip: Option<oag_ui_screens::loading::tip_card::TipRace>,
 }
 
 /// Draws the loading screen once and writes it, without a window or a worker.

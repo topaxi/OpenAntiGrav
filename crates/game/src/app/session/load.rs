@@ -785,10 +785,9 @@ impl Session {
                 .run
                 .as_ref()
                 .is_some_and(|run| run.campaign_cell.is_some());
-        let tip = crate::loading::TipRace::of(
+        let tip = oag_ui_screens::loading::tip_card::TipRace::of(
             options_mode,
-            self.net.as_ref().map(|net| net.venue()),
-            campaign,
+            crate::loading::game_kind(self.net.as_ref().map(|net| net.venue()), campaign),
             &options.class,
         );
         let read_ahead = self.read_ahead.take();

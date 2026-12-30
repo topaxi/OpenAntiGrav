@@ -571,7 +571,7 @@ fn pulse_still_gets_its_tips_and_its_own_strip() {
 /// The PS2 ships neither.
 fn own_words(
     name: &str,
-    set: &oag_game::loading::tip_card::TipSet,
+    set: &oag_ui_screens::loading::tip_card::TipSet,
     table: &oag_ui::language::StringTable,
     psp: bool,
 ) {
@@ -604,9 +604,9 @@ fn own_words(
 }
 
 fn every_tip_picture_draws(name: &str, count: usize, help: bool) {
-    use oag_game::loading::tip_card::ShownTip;
-    use oag_game::loading::{GameKind, Phase, Screen, TipRace};
+    use oag_game::loading::{Phase, Screen};
     use oag_ui::frontend::Draw;
+    use oag_ui_screens::loading::tip_card::{GameKind, ShownTip, TipRace};
 
     let Some(image) = image(name) else {
         return;
