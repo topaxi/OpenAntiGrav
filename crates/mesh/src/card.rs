@@ -59,7 +59,10 @@ mod tests {
         let ours = perspective(1.1, 480.0 / 272.0, 0.5, 500.0).to_cols_array();
         let theirs = oag_core::math::camera::perspective(1.1, 480.0 / 272.0, 0.5, 500.0);
         for (ours, theirs) in ours.iter().zip(theirs.to_cols_array()) {
-            assert!((ours - theirs).abs() <= 1e-6 * theirs.abs(), "{ours} {theirs}");
+            assert!(
+                (ours - theirs).abs() <= 1e-6 * theirs.abs(),
+                "{ours} {theirs}"
+            );
         }
     }
 }
