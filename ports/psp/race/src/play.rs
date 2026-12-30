@@ -263,11 +263,6 @@ fn show(
             screen.drain();
         }
     };
-    if picked.is_some() {
-        // The load takes seconds and draws nothing: the page stays up with this on it.
-        front.say_loading();
-        present(&mut screen, front, &mut film, report);
-    }
     if let Some(film) = film.take() {
         let line = film.stop(kept);
         crate::oag_trim_heap();
@@ -322,6 +317,8 @@ fn tapped() -> CtrlButtons {
     CtrlButtons::from_bits_truncate(latch.ui_make)
 }
 
+// Inlined into its one caller it puts a branch of the program out of a MIPS jump's reach.
+#[inline(never)]
 fn present(
     screen: &mut gu::Gpu,
     front: &mut front::Front,
@@ -403,9 +400,10 @@ fn one_race(
         choice.class
     ));
     report_race.save();
-    front.ready_pause(choice.mode.name());
     // The race's own low mark starts later; this one is the load before it.
     crate::mark_free();
+    show_loading(&mut report_race, front, choice, dealer);
+    front.ready_pause(choice.mode.name());
     let mut picture = Picture::from_disc(&mut report_race, source, choice)?;
     front.read_pages(&mut |line| report_race.say(line));
     report_race.say(format!(
@@ -449,6 +447,9 @@ fn one_race(
             report_race.say(format!("the pictures load again: {largest} B in one block"));
             drop(picture);
             crate::oag_trim_heap();
+            if let Some(front) = pausing.menu() {
+                show_loading(&mut report_race, front, &course.choice, dealer);
+            }
             picture = Picture::from_disc(&mut report_race, source, &course.choice)?;
         }
     }
@@ -468,6 +469,26 @@ fn one_race(
             dealer.start(&mut next, clock());
             next
         }))
+}
+
+/// The screen of the load that follows. A test run's tip is the desktop's draw 3, so the two
+/// pictures compare; a person's comes off the clock.
+#[inline(never)]
+fn show_loading(report: &mut Report, front: &mut front::Front, choice: &Choice, dealer: Dealer) {
+    let seed = if dealer.fixed { 3 } else { clock() };
+    let began = now();
+    let shown = front.show_loading(choice, seed);
+    match shown {
+        Ok(()) => report.say(format!(
+            "loading screen painted in {} ms",
+            now().wrapping_sub(began) / 1000
+        )),
+        Err(why) => {
+            report.say(format!("no loading screen: {why}"));
+            front.show_loading_word();
+        }
+    }
+    report.save();
 }
 
 /// The system timer: what a race's seed is drawn from.
