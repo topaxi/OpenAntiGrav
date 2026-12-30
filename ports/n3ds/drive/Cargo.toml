@@ -32,6 +32,11 @@ oag-mesh = { path = "../../../crates/mesh" }
 oag-audio = { path = "../../../crates/audio", default-features = false, optional = true }
 oag-sound = { path = "../../../crates/sound", default-features = false, optional = true }
 
+[build-dependencies]
+# Reads the loading layout files at build time, so the console programs link no TOML reader
+# for them.
+oag-hud = { path = "../../../crates/hud" }
+
 [features]
 # The test words of `src/words.rs`: off, a build nobody configured is a player's.
 test-words = []
