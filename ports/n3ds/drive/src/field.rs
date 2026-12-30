@@ -362,12 +362,14 @@ impl Field {
         );
         let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
             .map_err(|e| format!("{e:#}"))?;
-        // The road the Quake's wave lifts, placed before the race takes the course.
+        // The road the Quake's wave lifts, placed before the race takes the course; none
+        // where no weapon can be fired.
         let road = if disc
             .title
             .looks
             .road_ripple
             .applies(disc.archives.layout.platform)
+            && options.weapons_on()
         {
             crate::road::Road::new(oag_raceplay::build_ripples(
                 &loaded.track_blob,

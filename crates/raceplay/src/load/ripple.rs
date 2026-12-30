@@ -36,11 +36,11 @@
 
 use crate::quake_ripple::{Built, Ripple};
 use oag_mesh::mesh::{self, BatchPlacement, Model};
-use std::collections::BTreeMap;
 use oag_race::course::Course;
 use oag_vex::quake::{self, Span};
 use oag_vex::track::AiTrack;
 use oag_vex::vex;
+use std::collections::BTreeMap;
 
 /// One ripple per model the spans can land in. Every `None` is a model with no
 /// span in it, or a race with no ripple at all.
@@ -286,8 +286,7 @@ pub fn movable_vertices(track_blob: &[u8]) -> Result<[Vec<(u32, u32)>; 3], Strin
     let mut groups: BTreeMap<Vec<(usize, u32)>, u32> = BTreeMap::new();
     let mut out: [Vec<(u32, u32)>; 3] = Default::default();
     for (found, pick) in out.iter_mut().zip(PICKS) {
-        let placements =
-            mesh::batch_placements(track_blob, pick).map_err(|e| format!("{e:#}"))?;
+        let placements = mesh::batch_placements(track_blob, pick).map_err(|e| format!("{e:#}"))?;
         let mut moved: BTreeMap<u32, Vec<(usize, u32)>> = BTreeMap::new();
         for (i, span) in spans.iter().enumerate() {
             if let Some(batch) = placements.iter().find(|p| p.header == span.batch) {

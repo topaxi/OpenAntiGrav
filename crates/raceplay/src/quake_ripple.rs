@@ -121,8 +121,8 @@ struct Owner {
     origin: f32,
     /// The nearest and farthest movable vertex from `origin`.
     reach: (f32, f32),
-    /// Sorted by vertex index.
-    movable: Vec<Movable>,
+    /// Its vertices in [`Ripple::movable`], sorted by vertex index.
+    movable: Range<usize>,
 }
 
 /// One GE batch the ripple moves, and every span that moves it.
@@ -145,6 +145,9 @@ struct PlacedBatch {
 pub struct Ripple {
     /// Sorted by their vertex range, so a vertex finds its batch by search.
     batches: Vec<PlacedBatch>,
+    /// Every owner's vertices in one list: a list apiece costs a console's heap up to half
+    /// as much again, in rounding and holes.
+    movable: Vec<Movable>,
     /// The course's full length, for wrapping.
     ring: f32,
     /// Indices into `batches` last written displaced.
@@ -179,9 +182,14 @@ impl Ripple {
     ) -> (Self, Built) {
         let mut built = Built::default();
         let mut batches: Vec<PlacedBatch> = Vec::new();
-        // Filled per span and copied out at its length: a list grown by doubling would
-        // keep up to twice the room, which a console's heap feels.
-        let mut found: Vec<Movable> = Vec::new();
+        let room = spans
+            .iter()
+            .filter_map(|span| {
+                let batch = placements.iter().find(|p| p.header == span.batch)?;
+                Some(span_vertices(span, batch).count())
+            })
+            .sum();
+        let mut movable: Vec<Movable> = Vec::with_capacity(room);
         for (i, span) in spans.iter().enumerate() {
             let Some(batch) = placements.iter().find(|p| p.header == span.batch) else {
                 continue;
@@ -197,28 +205,28 @@ impl Ripple {
                     d - origin
                 }
             };
-            found.clear();
-            found.extend(span_vertices(span, batch).filter_map(|(index, p)| {
+            let first = movable.len();
+            movable.extend(span_vertices(span, batch).filter_map(|(index, p)| {
                 Some(Movable {
                     index,
                     along: wrap(place(i, p)?),
                     up: rotate(&batch.to_world, lerp_negated(span, p)),
                 })
             }));
+            let found = &movable[first..];
             if found.is_empty() {
                 continue;
             }
-            let movable = found.clone();
-            let reach = movable.iter().fold((f32::MAX, f32::MIN), |(lo, hi), m| {
+            let reach = found.iter().fold((f32::MAX, f32::MIN), |(lo, hi), m| {
                 (lo.min(m.along), hi.max(m.along))
             });
             built.placed += 1;
-            built.vertices += movable.len();
+            built.vertices += found.len();
             let owner = Owner {
                 path: span.path,
                 origin,
                 reach,
-                movable,
+                movable: first..movable.len(),
             };
             match batches.iter_mut().find(|b| b.vertices == batch.vertices) {
                 Some(shared) => shared.owners.push(owner),
@@ -231,6 +239,7 @@ impl Ripple {
         batches.sort_by_key(|b| b.vertices.start);
         let ripple = Self {
             batches,
+            movable,
             ring,
             shown: Vec::new(),
             wave: None,
@@ -309,8 +318,7 @@ impl Ripple {
             if let Some(w) = wave.as_ref().filter(|_| now.binary_search(&i).is_ok()) {
                 for owner in batch.owners.iter().filter(|o| self.overlaps(o, w)) {
                     lifts.extend(
-                        owner
-                            .movable
+                        self.movable[owner.movable.clone()]
                             .iter()
                             .map(|m| (m.index, self.lift(owner.origin, m, w))),
                     );
@@ -361,8 +369,9 @@ impl Ripple {
             return;
         };
         for owner in batch.owners.iter().filter(|o| self.overlaps(o, wave)) {
-            if let Ok(k) = owner.movable.binary_search_by_key(&index, |m| m.index) {
-                let lift = self.lift(owner.origin, &owner.movable[k], wave);
+            let movable = &self.movable[owner.movable.clone()];
+            if let Ok(k) = movable.binary_search_by_key(&index, |m| m.index) {
+                let lift = self.lift(owner.origin, &movable[k], wave);
                 for (axis, by) in vertex.position.iter_mut().zip(lift) {
                     *axis += by;
                 }
