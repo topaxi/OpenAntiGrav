@@ -179,6 +179,9 @@ impl Ripple {
     ) -> (Self, Built) {
         let mut built = Built::default();
         let mut batches: Vec<PlacedBatch> = Vec::new();
+        // Filled per span and copied out at its length: a list grown by doubling would
+        // keep up to twice the room, which a console's heap feels.
+        let mut found: Vec<Movable> = Vec::new();
         for (i, span) in spans.iter().enumerate() {
             let Some(batch) = placements.iter().find(|p| p.header == span.batch) else {
                 continue;
@@ -194,18 +197,18 @@ impl Ripple {
                     d - origin
                 }
             };
-            let movable: Vec<Movable> = span_vertices(span, batch)
-                .filter_map(|(index, p)| {
-                    Some(Movable {
-                        index,
-                        along: wrap(place(i, p)?),
-                        up: rotate(&batch.to_world, lerp_negated(span, p)),
-                    })
+            found.clear();
+            found.extend(span_vertices(span, batch).filter_map(|(index, p)| {
+                Some(Movable {
+                    index,
+                    along: wrap(place(i, p)?),
+                    up: rotate(&batch.to_world, lerp_negated(span, p)),
                 })
-                .collect();
-            if movable.is_empty() {
+            }));
+            if found.is_empty() {
                 continue;
             }
+            let movable = found.clone();
             let reach = movable.iter().fold((f32::MAX, f32::MIN), |(lo, hi), m| {
                 (lo.min(m.along), hi.max(m.along))
             });
