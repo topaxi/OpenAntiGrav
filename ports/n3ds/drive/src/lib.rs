@@ -17,6 +17,7 @@ pub mod fx;
 pub mod gantry;
 pub mod glow;
 pub mod licences;
+pub mod loading;
 pub mod locks;
 pub mod luck;
 pub mod menu;
