@@ -69,6 +69,11 @@ impl<'a> Pausing<'a> {
         }
     }
 
+    /// The menu, where the race was started from one.
+    pub fn menu(&mut self) -> Option<&mut Front> {
+        self.front.as_deref_mut()
+    }
+
     /// The view the race that is about to run starts on.
     pub fn race_view(&mut self, started_on: CameraView) {
         self.view = ViewPick::new(started_on);

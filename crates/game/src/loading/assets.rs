@@ -7,11 +7,10 @@
 //! resolves strings, and everything left in the parent draws. Nothing here
 //! knows a screen coordinate and nothing there opens a file.
 
-use oag_tables::fexml;
-
 use oag_ui::language::StringTable;
 
-use super::{pictures, tip_card};
+use oag_ui_screens::loading::pictures;
+use oag_ui_screens::loading::tip_card;
 
 /// Everything the screen needs off the disc.
 ///
@@ -364,19 +363,13 @@ impl Assets {
         };
 
         if let Some(wave) = loading.wave {
-            match archives
-                .read_name(wave.tips)
-                .map_err(|e| e.to_string())
-                // `text` rather than `expand`: shortening is per file, and
-                // the PS2 leaves several of these plain.
-                .and_then(|blob| fexml::text(&blob).map_err(|e| e.to_string()))
-            {
+            match tip_card::read_xml(&mut archives, wave.tips) {
                 Ok(xml) => {
                     tips = self::tips(&xml, strings);
                     tip_set = wave.card.map(|card| {
-                        let mut parsed = tip_card::parse(&xml, strings);
-                        tip_card::reword(&mut parsed, card.own, strings);
-                        read_tip_set(&archives, source, card, parsed, strings)
+                        let set = tip_card::set(&xml, card, archives.layout.platform, strings);
+                        read_pictures(source, &set);
+                        set
                     });
                 }
                 Err(e) => notes.push(format!("{}: {e}", wave.tips)),
@@ -800,24 +793,15 @@ pub fn tips(xml: &str, strings: &StringTable) -> Vec<String> {
         .collect()
 }
 
-/// The race load's tips, their pictures read on a thread of their own: the race that shows
-/// one is many screens away, and no frame waits for the reads.
-///
-/// A picture that does not open is logged, and its tip draws without one.
-fn read_tip_set(
-    archives: &oag_assets::Archives,
-    source: &str,
-    card: oag_title::loading::TipCard,
-    tips: Vec<tip_card::Tip>,
-    strings: &StringTable,
-) -> tip_card::TipSet {
-    let platform = archives.layout.platform;
-    let pictures = tip_card::Pictures::default();
-    let wanted: Vec<(String, Option<String>)> = tips
+/// The tips' pictures, read on a thread of their own: the race that shows one is many screens
+/// away, and no frame waits for the reads.
+fn read_pictures(source: &str, set: &tip_card::TipSet) {
+    let wanted: Vec<(String, Option<String>)> = set
+        .tips
         .iter()
         .map(|tip| (tip.name.clone(), tip.image.clone()))
         .collect();
-    let (source, filled) = (source.to_string(), pictures.clone());
+    let (source, filled) = (source.to_string(), set.pictures.clone());
     // Detached: the thread's result is what it puts into `pictures`.
     let _reader = oag_thread::Task::spawn("loading tip pictures", move || {
         let opened = oag_source::title::open_source(&source, Vec::new(), Vec::new());
@@ -831,31 +815,10 @@ fn read_tip_set(
         };
         let read = wanted
             .into_iter()
-            .map(|(name, entry)| {
-                let entry = entry?;
-                // `read_texture`: the PS2 keeps a `.mip` name's picture under `.pct`.
-                match archives.read_texture(&entry) {
-                    Ok((_, blob)) => Some(blob),
-                    Err(why) => {
-                        log::warn!("loading tip {name}: {entry}: {why}; drawn without it");
-                        None
-                    }
-                }
-            })
+            .map(|(name, entry)| tip_card::read_picture(&mut archives, &name, &entry?))
             .collect();
         filled.fill(read);
     });
-    tip_card::TipSet {
-        card,
-        grid: oag_display::space::Space::of(platform),
-        help: strings
-            .get(card.help.0)
-            .filter(|_| card.help_on.contains(&platform))
-            .map(str::to_string),
-        loading: strings.get(card.loading.0).map(str::to_string),
-        tips,
-        pictures,
-    }
 }
 
 /// The title's loading layout file, through the asset layers, and the strings its labels name.

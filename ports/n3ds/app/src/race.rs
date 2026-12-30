@@ -69,6 +69,7 @@ mod launcher;
 mod light;
 mod link;
 mod loaded;
+mod loading;
 mod lower;
 #[allow(dead_code)] // the figures `sim` prints and this program does not
 mod machine;
@@ -738,6 +739,13 @@ fn run(
     if keeps_race || scripted || mix.is_some() || reloads > 0 {
         let mut first = choice(&opening, &offer);
         dealer.start(&mut first, now());
+        // Flown straight from the program's start: a load the desktop shows its screen for.
+        if scripted && let Some(shell) = &disc {
+            let seed = if dealer.fixed { 3 } else { now() };
+            if let Err(why) = loading::show(&mut screen, shell, &first, seed, 0.0) {
+                report.push(format!("no loading screen: {why}"));
+            }
+        }
         let mut session = Session::of(&offer, &opening, first)?;
         keeper.chase(&mut session.field);
         report.push(format!(
@@ -1587,6 +1595,12 @@ fn run(
                     dealer.again(&mut choice, now());
                 } else {
                     dealer.start(&mut choice, now());
+                }
+                if let Some(shell) = &disc {
+                    let seed = if dealer.fixed { 3 } else { now() };
+                    if let Err(why) = loading::show(&mut screen, shell, &choice, seed, slider) {
+                        link.line(&format!("no loading screen: {why}"));
+                    }
                 }
                 let mut session = Session::of(&offer, &pick, choice)?;
                 keeper.chase(&mut session.field);

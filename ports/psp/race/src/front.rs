@@ -5,6 +5,7 @@
 
 mod chain;
 mod craft;
+mod loading;
 mod racebox;
 mod reveal;
 mod team;

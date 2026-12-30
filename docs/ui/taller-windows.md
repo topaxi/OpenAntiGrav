@@ -126,7 +126,7 @@ run past their footer, and a Pulse split rewards panel clips a five-digit loyalt
 ## Pulse's tip card
 
 The words sit on marks in the picture, so the card keeps its shape and carries its own edges
-(`crates/game/src/loading/tip_card/edges.rs`):
+(`crates/ui-screens/src/loading/tip_card/edges.rs`):
 
 - **Wider:** the picture's right column is stretched to the window's side (the ground and the
   band behind the help line), and its left column fades to black. Both are taken two texels in.

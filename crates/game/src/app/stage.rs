@@ -138,7 +138,7 @@ pub(crate) struct RaceLoadingArgs<'a> {
     /// The launched event's card or the attract demo's still, on a title that draws one.
     pub(crate) backdrop: loading::LoadBackdrop,
     /// What the race is, for the title's tip rules.
-    pub(crate) tip: Option<loading::TipRace>,
+    pub(crate) tip: Option<oag_ui_screens::loading::tip_card::TipRace>,
     /// [`LoadingStage::from_event`].
     pub(crate) from_event: bool,
 }

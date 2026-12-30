@@ -11,7 +11,7 @@ const FALLBACK_LANGUAGE: &str = "english";
 
 /// Each picture's `.mip` under the name the layout gives it. One that is not there is left
 /// out, with a note, and its elements draw nothing.
-pub(super) fn read(
+pub fn read(
     archives: &mut Archives,
     source: &str,
     pictures: &[Picture],
@@ -87,7 +87,7 @@ fn compiled_in(bytes: &[u8], header: [u8; 8]) -> Option<Vec<u8>> {
 
 /// The colour of every `@Name` role `layouts` names, as the front end's `FEGlobals` variable
 /// `Name` holds it. One the file does not declare draws nothing.
-pub(super) fn colours(
+pub fn colours(
     archives: &mut Archives,
     title: &'static oag_title::Title,
     layouts: &LoadingLayouts,
@@ -114,7 +114,7 @@ pub(super) fn colours(
     // Read as the front end reads it: the root and the globals of the style skins it
     // activates, which is where Pure declares these.
     let served = title.front_end.and_then(|front_end| {
-        oag_ui_screens::shell::screens::load_screens(
+        crate::shell::screens::load_screens(
             archives,
             front_end.root,
             title.plugin_definition,
@@ -143,7 +143,7 @@ pub(super) fn colours(
 }
 
 /// `0xAARRGGBB` as red, green, blue, alpha.
-pub(super) fn argb(raw: &str) -> Option<[f32; 4]> {
+pub fn argb(raw: &str) -> Option<[f32; 4]> {
     let hex = raw.trim().trim_start_matches("0x").trim_start_matches("0X");
     let argb = u32::from_str_radix(hex, 16).ok()?;
     let byte = |shift: u32| ((argb >> shift) & 0xff) as f32 / 255.0;

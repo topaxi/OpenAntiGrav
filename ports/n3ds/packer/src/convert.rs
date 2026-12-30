@@ -609,6 +609,8 @@ pub fn convert(
     // The front-end hulls `Team Selection` turns: each pack's entry and the race hull whose
     // hinges seat its flaps.
     let mut crafts = std::collections::BTreeMap::new();
+    // The colours a tip card carries down the console's screen.
+    let mut ground = None;
     for language in &languages {
         meter.step(Stage::Read, language)?;
         let worded = n3ds_drive::shell::load(
@@ -619,6 +621,23 @@ pub fn convert(
             &mut Vec::new(),
         )
         .map_err(|e| anyhow!("the disc's front end in {language}: {e}"))?;
+        // What a race load shows, in this language.
+        {
+            let mut archives = oag_assets::Archives::open(image, title)?;
+            let mut notes = Vec::new();
+            let carried = n3ds_drive::loading::read_every(
+                &mut archives,
+                title,
+                &worded.strings,
+                &worded.language,
+                &mut notes,
+            )
+            .map_err(|e| anyhow!("the disc's loading screen in {language}: {e}"))?;
+            ground = ground.or(carried);
+            for line in notes {
+                meter.line(&line);
+            }
+        }
         let hulls = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
         // Pulse's RACE CAMPAIGN screens read on the console what they read here.
         if title.name == oag_pulse::TITLE.name {
@@ -768,6 +787,19 @@ pub fn convert(
         meter.line(&unread);
     }
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
+    // Outside the recording: the program a picture stands in is not the folder's to copy.
+    let mut notes = Vec::new();
+    let pictures =
+        n3ds_drive::loading::program_files(&mut disc.archives, image, title, &mut notes);
+    for (path, bytes) in pictures {
+        store.write(Path::new(&path), &bytes)?;
+    }
+    if let Some(ground) = ground {
+        store.write(Path::new(n3ds_drive::loading::GROUND_FILE), &ground)?;
+    }
+    for line in notes {
+        meter.line(&line);
+    }
     meter.expect(
         Stage::Disc,
         recording.files.len() + recording.loose.len() + 2,

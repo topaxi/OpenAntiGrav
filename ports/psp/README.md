@@ -436,6 +436,17 @@ this one on the TRACK row. The pages are read off the disc as a Pure race loads 
 finish reads nothing. A Pure race has no trophy, unlock or Tournament page. Pure's ringed
 countdown also draws its Ready and Go words over the rings.
 
+A race load shows the desktop's loading screen as it stands once it has faded in: Pulse its tip
+card (picture, title, text, loading word), Pure its frame art, league mark and loading word. The
+wave and the bars move, so they are not drawn. `n3ds_drive::loading` decides what is shown on both
+consoles and `race/src/front/loading.rs` draws it, into both buffers, before the load begins. A
+restart or Race Again shows it only where the pictures load again.
+
+The load between that painting and the first race picture draws nothing: it runs on the main
+thread and copies no textures through the GE (the race's are copied into video memory by the
+processor once the load is done). The only list around it is the state-only one `gu::Gpu::new()`
+sends. A picture that moves during a load is GE work the load does not do today.
+
 Pulse's `RACE CAMPAIGN` opens Grid and Cell Selection off the disc
 (`n3ds_drive::campaign`, filled off `records.toml` as the desktop's are). A cell is raced with
 what the desktop's launch writes; its results are followed by `EndRace Rewards` (medal and

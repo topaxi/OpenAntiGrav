@@ -15,6 +15,7 @@
 
 use oag_hud::loading_layout::{Align as At, Draw as Kind, Edge, Element, Layout};
 use oag_ui::frontend::{Align, Draw};
+use oag_ui_screens::loading::layout::{Art, clamped, cut, placed};
 
 use super::wording::{counts, percentage, step_line};
 use super::{Phase, Progress, Screen, counted, elide, estimated_fraction, fraction};
@@ -132,20 +133,6 @@ impl Frame {
     }
 }
 
-/// `[x, y, w, h]` of `uv` (a sheet rectangle in sheet pixels) cut to the element's
-/// fractions `[u0, v0, u1, v1]`.
-fn cut(uv: [f32; 4], fractions: Option<[f32; 4]>) -> [f32; 4] {
-    match fractions {
-        None => uv,
-        Some([u0, v0, u1, v1]) => [
-            uv[0] + uv[2] * u0,
-            uv[1] + uv[3] * v0,
-            uv[2] * (u1 - u0),
-            uv[3] * (v1 - v0),
-        ],
-    }
-}
-
 /// `wrap`, with the width test the original's wrapped lines fit: a word stays on the line while
 /// the line **and the space after it** are inside the width.
 ///
@@ -160,23 +147,6 @@ fn wrap_spaced(atlas: &Atlas, text: &str, scale: f32, width: f32) -> Vec<String>
         scale,
         width - oag_ui::font::measure(atlas, " ") * scale,
     )
-}
-
-/// The sheet rectangle of a stretched sprite, drawn inside its texels: a texture drawn many
-/// times its size is clamped at its own edge by the original, where this sheet's neighbours
-/// (a gutter of transparent texels) would fade the end of a long rule. Half a texel in on an
-/// axis it is stretched along; a sprite drawn 1:1 is left alone.
-fn clamped(uv: [f32; 4], drawn: [f32; 2]) -> [f32; 4] {
-    let mut uv = uv;
-    if drawn[0] > uv[2] * 1.5 && uv[2] > 1.0 {
-        uv[0] += 0.5;
-        uv[2] -= 1.0;
-    }
-    if drawn[1] > uv[3] * 1.5 && uv[3] > 1.0 {
-        uv[1] += 0.5;
-        uv[3] -= 1.0;
-    }
-    uv
 }
 
 /// A text face: HD's `Title` role has its own atlas, every other role is the primary face.
@@ -405,18 +375,15 @@ impl Screen {
                     };
                     fitted
                 } else {
-                    // Without a size it is the disc's picture at its own, however large the
-                    // one a texture pack put in the sheet.
-                    let size = if element.size == [0.0, 0.0] {
-                        let own = element.asset.as_deref().and_then(|name| self.picture(name));
-                        let Some(picture) = own else {
-                            return;
-                        };
-                        picture.size
-                    } else {
-                        element.size
+                    let own = element.asset.as_deref().and_then(|name| self.picture(name));
+                    let art = Art {
+                        uv,
+                        size: own.map(|picture| picture.size),
                     };
-                    (element.at, size, cut(uv, element.uv))
+                    let Some((size, uv)) = placed(element.size, element.uv, art) else {
+                        return;
+                    };
+                    (element.at, size, uv)
                 };
                 out.push(Draw::Sprite {
                     rect: frame.rect(at[0], at[1], size[0], size[1]),
