@@ -5,7 +5,6 @@ updated: 2026-12-30
 summary: "On the PSP port Pure's Sinucit has a green and blue sky; the desktop and the 3DS draw it violet. Cause unread"
 size: S (35)
 difficulty: easy (40)
-kind: bug
 ---
 
 # The PSP port draws Sinucit's sky green and blue
