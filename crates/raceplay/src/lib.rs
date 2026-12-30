@@ -557,7 +557,8 @@ pub use load::prefetch::Prefetch;
 pub use load::prototype_roster;
 #[cfg(feature = "quake-road")]
 pub use load::ripple::{
-    Held, Ripples, SpanPlaces, build_over as build_ripples, movable_vertices as quake_movable,
+    Held, MovableBatch, Ripples, SpanPlaces, build_over as build_ripples,
+    movable_batches as quake_movable_batches, movable_vertices as quake_movable,
 };
 #[cfg(feature = "quake-road")]
 pub mod quake_ripple;

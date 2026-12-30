@@ -304,6 +304,64 @@ pub fn movable_vertices(track_blob: &[u8]) -> Result<[Vec<(u32, u32)>; 3], Strin
     Ok(out)
 }
 
+/// Where one batch a wave can lift stands in the track file, for a port that draws the
+/// file's own vertex blocks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MovableBatch {
+    /// The first of the batch's vertices, numbered as its class's batches walk to them.
+    pub first: u32,
+    pub count: u32,
+    /// Where vertex 0 starts in the file.
+    pub at: u32,
+    /// Bytes per vertex, and where in one its three `i16` position components are.
+    pub stride: u16,
+    pub position: u16,
+}
+
+/// The batches of each of the three classes that some span can move, sorted by their first
+/// vertex.
+///
+/// # Errors
+///
+/// Why the file's spans or batches do not read.
+pub fn movable_batches(track_blob: &[u8]) -> Result<[Vec<MovableBatch>; 3], String> {
+    let text = |e: vex::Error| e.to_string();
+    let spans = read_spans(track_blob)?;
+    let classes = vex::classes_of(track_blob).map_err(text)?;
+    let nodes = vex::nodes(track_blob).map_err(text)?;
+    let mut out: [Vec<MovableBatch>; 3] = Default::default();
+    for (found, pick) in out.iter_mut().zip(PICKS) {
+        let Some(class) = pick(classes) else {
+            continue;
+        };
+        let mut next = 0_u32;
+        for node in nodes.iter().filter(|n| n.class_id == class) {
+            let payload = &track_blob[node.payload()];
+            for list in [0_u8, 1] {
+                let headers = quake::batch_offsets(payload, list);
+                let drawn = vex::mesh_batch_spans(payload, list).map_err(text)?;
+                for (span, header) in drawn.iter().zip(headers) {
+                    let layout = vex::VertexLayout::from_vertex_type(span.batch.vertex_type)
+                        .map_err(text)?;
+                    let count = u32::try_from(span.vertex_count).map_err(|e| e.to_string())?;
+                    let header = node.payload().start + header;
+                    if spans.iter().any(|s| s.batch == header) {
+                        found.push(MovableBatch {
+                            first: next,
+                            count,
+                            at: (node.payload().start + span.vertex_bytes.start) as u32,
+                            stride: layout.stride as u16,
+                            position: layout.position as u16,
+                        });
+                    }
+                    next += count;
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// What a caller draws of one of the three models a span can land in.
 #[derive(Debug, Clone, Copy)]
 pub enum Held<'a> {

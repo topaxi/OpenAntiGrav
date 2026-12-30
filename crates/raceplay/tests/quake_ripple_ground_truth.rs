@@ -220,6 +220,48 @@ fn each_circuit_of(disc: &str, dirs: &[&str], mut check: impl FnMut(&str, &Circu
 /// The bound is against a bump 50 to 150 units wide. The median is the
 /// locator's own half-sample; the tail is path ends, where two paths' samples
 /// overlap on the ring.
+/// Every vertex the wave can move lies in one of the batches a port is handed, and the file
+/// read where that batch says holds the vertex the decoder gives that number.
+fn every_movable_vertex_is_found_in_the_file(name: &str, c: &Circuit) {
+    let movable = oag_raceplay::quake_movable(&c.blob).expect("movable vertices");
+    let batches = oag_raceplay::quake_movable_batches(&c.blob).expect("movable batches");
+    let classes = vex::classes_of(&c.blob).expect("classes");
+    let nodes = vex::nodes(&c.blob).expect("nodes");
+    let picks = [classes.mesh, classes.speedup_pad, classes.weapon_pad];
+    for ((movable, batches), class) in movable.iter().zip(&batches).zip(picks) {
+        let mut decoded = Vec::new();
+        for node in nodes.iter().filter(|n| Some(n.class_id) == class) {
+            for list in [0, 1] {
+                for batch in vex::mesh_batches(&c.blob[node.payload()], list).expect("batches") {
+                    decoded.extend(batch.vertices.iter().map(|v| (v.position, batch.scale)));
+                }
+            }
+        }
+        for &(index, _) in movable {
+            let at = batches.partition_point(|b| b.first <= index);
+            let run = batches[..at].last().expect("a batch before the vertex");
+            let local = index - run.first;
+            assert!(local < run.count, "{name}: vertex {index} is in no batch");
+            let start = (run.at + local * u32::from(run.stride) + u32::from(run.position)) as usize;
+            let (position, scale) = decoded[index as usize];
+            for (axis, expected) in position.iter().enumerate() {
+                let bytes = [c.blob[start + axis * 2], c.blob[start + axis * 2 + 1]];
+                let read = f32::from(i16::from_le_bytes(bytes)) / 32768.0 * scale;
+                assert!(
+                    (read - expected).abs() < 1e-3,
+                    "{name}: vertex {index} axis {axis} reads {read}, decodes {expected}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_port_finds_every_movable_vertex_in_the_file() {
+    each_circuit(every_movable_vertex_is_found_in_the_file);
+}
+
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn every_road_vertex_sits_where_its_span_places_it() {
