@@ -24,6 +24,14 @@ pub fn into_blocks<Sixteen: Copy>(texels: &mut [Sixteen], row: usize) {
     }
 }
 
+/// The RGBA8888 texel at `x`, `y` of pixels that [`into_blocks`] rearranged, `row` bytes a row.
+pub fn block_texel(rgba: &[u8], row: usize, x: usize, y: usize) -> [u8; 4] {
+    let sixteen = y / 8 * (row / 16) * 8 + x / 4 * 8 + y % 8;
+    let at = sixteen * 16 + x % 4 * 4;
+    let p = &rgba[at..at + 4];
+    [p[0], p[1], p[2], p[3]]
+}
+
 /// Whether [`into_blocks`] gives what the chip reads of `rows` rows of `row` sixteens. One block
 /// across has the same order both ways; past that the chip reads whole blocks alone.
 pub fn has_blocks(row: usize, rows: usize) -> bool {
@@ -68,6 +76,24 @@ mod tests {
         assert_eq!(texels[..9], [0, 10, 20, 30, 40, 50, 60, 70, 1]);
         assert_eq!(texels[16..18], [80, 90]);
         assert_eq!(texels[31], 151);
+    }
+
+    #[test]
+    fn a_texel_is_found_where_the_blocks_put_it() {
+        // Three sixteens across and two blocks high, each byte told apart by its place.
+        let (row, rows) = (48, 16);
+        let linear: Vec<u8> = (0..row * rows).map(|i| (i * 7 % 251) as u8).collect();
+        let mut sixteens: Vec<[u8; 16]> = linear
+            .chunks_exact(16)
+            .map(|s| s.try_into().unwrap())
+            .collect();
+        into_blocks(&mut sixteens, row / 16);
+        let blocks: Vec<u8> = sixteens.concat();
+        for y in 0..rows {
+            for x in 0..row / 4 {
+                assert_eq!(block_texel(&blocks, row, x, y), linear[y * row + x * 4..][..4]);
+            }
+        }
     }
 
     #[test]

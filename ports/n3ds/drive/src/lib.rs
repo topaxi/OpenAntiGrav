@@ -35,6 +35,7 @@ pub mod records;
 pub mod replay;
 pub mod report;
 pub mod results;
+pub mod road;
 pub mod reticle;
 pub mod saving;
 pub mod screens;

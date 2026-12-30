@@ -25,6 +25,8 @@ const FITTED_WITHIN: f32 = 35.0;
 
 pub(crate) struct World {
     pub(crate) circuit: Scene,
+    /// The circuit's vertices the Quake's wave lifts, where the title's road ripples.
+    pub(crate) road: Option<crate::road::Road>,
     pub(crate) sky: Option<Scene>,
     pub(crate) cards: cards::Cards,
     /// The HUD's own countdown, where the circuit stands no gantry.
@@ -228,6 +230,25 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
             "no wreck pack for {missing} craft, which keep their hulls: convert the disc again"
         ));
     }
+    let glossy = |hull: &Scene| (0..hull.draws.len()).any(|i| hull.is_environment(i));
+    if session.field.glossed && !hulls.iter().any(glossy) {
+        notes.push(
+            "no gloss in the hull packs, which fly without it: convert the disc again".into(),
+        );
+    }
+    let ripple = session
+        .field
+        .road
+        .ripples()
+        .then(|| std::fs::read(format!("{at}/circuit.ripple")).ok())
+        .flatten()
+        .and_then(|bytes| crate::road::Road::read(&bytes));
+    if session.field.road.ripples() && ripple.is_none() {
+        notes.push(
+            "no road map for the Quake, whose wave leaves the road flat: convert the disc again"
+                .into(),
+        );
+    }
     let mut road = Scene::load(&circuit)?;
     // Without one the circuit stands still.
     if let Ok(bytes) = std::fs::read(format!("{at}/circuit.move")) {
@@ -256,6 +277,7 @@ pub(crate) fn load_world(session: &Session) -> Result<World, String> {
     Ok(World {
         sight: Sight::new(&circuit.path),
         circuit: road,
+        road: ripple,
         cards,
         countdown,
         // Without one the clear colour stands where the sky would.
@@ -473,6 +495,9 @@ impl World {
                     let hull = &mut self.hulls[at];
                     craft::draw(screen, hull, &craft, &|model| rows(view * model));
                     // Over the hull, never over its wreck.
+                    if self.slots.get(slot) == Some(&at) {
+                        craft::shine(screen, hull, &craft, &|model| rows(view * model));
+                    }
                     let glow = self.glow_slots.get(slot).copied().flatten();
                     if let Some(glow) = glow.filter(|_| self.slots.get(slot) == Some(&at)) {
                         craft::glow(screen, &mut self.glows[glow], &craft, &|model| {

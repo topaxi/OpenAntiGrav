@@ -1819,7 +1819,7 @@ stationary craft sat on a vertex that rose 10.8 units without its body
 rising: **render-only, measured**, confidence 92.
 
 Built: `oag_vex::quake` (the table), `oag_mesh::mesh::batch_placements` (batch
-header to model vertices), `oag_render::ripple` (the bump, summing owners),
+header to model vertices), `oag_raceplay::quake_ripple` (the bump, summing owners),
 `oag_raceplay::SpanPlaces` (every vertex onto the course through its path's
 own `t`, now `SplinePoint::progress`), and a `Scene::write_road` step before
 the weapon pads' tint, which adds the displacement back. Ground truth:

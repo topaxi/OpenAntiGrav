@@ -339,7 +339,7 @@ impl Wave {
     /// The bump sits [`LAUNCH_LEAD`] ahead of [`Self::progress`], and both
     /// helpers are evaluated at the wave's age plus one `dt`, the lag
     /// `Quake_UpdateSpan` stores them at (and the renderer draws the road with,
-    /// `oag_render::ripple::Wave::at`). Read after [`Self::advance`]. The distance
+    /// `oag_raceplay::quake_ripple::Wave::at`). Read after [`Self::advance`]. The distance
     /// is the shortest way round the ring, which wraps across the start line.
     #[must_use]
     pub fn raw_lift(&self, progress: f32, length: f32, dt: f32) -> f32 {

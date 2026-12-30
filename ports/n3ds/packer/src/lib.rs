@@ -56,6 +56,7 @@ mod pads;
 mod progress;
 mod psp;
 mod pure_menu;
+mod ripple;
 mod shadows;
 mod store;
 
@@ -361,10 +362,15 @@ pub fn pack_model(args: &[String], store: &dyn Store) -> Result<()> {
         model.alpha_tested_draws.len(),
         model.transparent_draws.len(),
     ];
-    let weapon_pads = if circuit {
+    let (weapon_pads, bases) = if circuit {
         pads::append(&mut model, &name, &blob)?
     } else {
-        pads::WeaponPads::default()
+        Default::default()
+    };
+    let mut road = if circuit && has("--ripple") {
+        ripple::Road::of(&blob, bases)
+    } else {
+        ripple::Road::default()
     };
     // Each pack draw of a weapon pad, and which pad.
     let mut pad_draws: Vec<(u16, u16)> = Vec::new();
@@ -374,7 +380,16 @@ pub fn pack_model(args: &[String], store: &dyn Store) -> Result<()> {
     let shine_from = model.transparent_draws.len();
     if has("--shine") {
         anyhow::ensure!(hull, "--shine needs the normals a hull or a weapon keeps");
-        let shine = std::mem::take(&mut model.shine_draws);
+        let mut shine = std::mem::take(&mut model.shine_draws);
+        // A hull's pass weighted by its own texture's alpha needs a second texture, which this
+        // pack has no place for; a cup's is drawn unweighted.
+        if !weapon {
+            let all = shine.len();
+            shine.retain(|draw| !mesh::shine_pass::is_masked(&model, draw));
+            if shine.len() < all {
+                say!("  {} weighted gloss draw(s) left out", all - shine.len());
+            }
+        }
         model.transparent_draws.extend(shine);
     }
 
@@ -506,7 +521,7 @@ pub fn pack_model(args: &[String], store: &dyn Store) -> Result<()> {
             let mut vertices = Vec::new();
             let mut list_indices: Vec<u8> = Vec::new();
             // Vertices that pack to the same bytes (and the same normal) are one vertex.
-            let mut same: BTreeMap<[u8; pack::PICA_VERTEX + 4], u16> = BTreeMap::new();
+            let mut same: BTreeMap<([u8; pack::PICA_VERTEX + 4], u32), u16> = BTreeMap::new();
             let mut flush = |vertices: &mut Vec<u8>, list_indices: &mut Vec<u8>| {
                 if list_indices.is_empty() {
                     return;
@@ -554,6 +569,7 @@ pub fn pack_model(args: &[String], store: &dyn Store) -> Result<()> {
             for triangle in indices.as_chunks::<3>().0 {
                 if local.len() + 3 > usize::from(u16::MAX) {
                     counts.split += 1;
+                    road.draw_written(vertices.len() / pack::PICA_VERTEX);
                     flush(&mut vertices, &mut list_indices);
                     local.clear();
                     same.clear();
@@ -624,18 +640,25 @@ pub fn pack_model(args: &[String], store: &dyn Store) -> Result<()> {
                         );
                         key[..pack::PICA_VERTEX].copy_from_slice(&bytes);
                         key[pack::PICA_VERTEX..].copy_from_slice(&normal);
-                        *same.entry(key).or_insert_with(|| {
+                        let mut new = false;
+                        let packed = *same.entry((key, road.apart(index))).or_insert_with(|| {
+                            new = true;
                             let next = (vertices.len() / pack::PICA_VERTEX) as u16;
                             vertices.extend_from_slice(&bytes);
                             if hull {
                                 normals.extend(normal);
                             }
                             next
-                        })
+                        });
+                        if new {
+                            road.note(index, packed);
+                        }
+                        packed
                     });
                     list_indices.extend_from_slice(&at.to_le_bytes());
                 }
             }
+            road.draw_written(vertices.len() / pack::PICA_VERTEX);
             flush(&mut vertices, &mut list_indices);
         }
     }
@@ -675,6 +698,9 @@ pub fn pack_model(args: &[String], store: &dyn Store) -> Result<()> {
     let bytes = pack::write(&built);
     pack::read(&bytes).map_err(|e| anyhow::anyhow!("the pack does not read back: {e}"))?;
     store.write(std::path::Path::new(&out), &bytes)?;
+    if let Some(map) = road.sidecar() {
+        store.write(&std::path::Path::new(&out).with_extension("ripple"), &map)?;
+    }
     if hull {
         let out = std::path::Path::new(&out).with_extension("craft");
         let sidecar = craft::Craft {

@@ -23,6 +23,7 @@ use alloc::vec::Vec;
 
 pub mod craft;
 pub mod moving;
+pub mod ripple;
 
 pub const MAGIC: [u8; 4] = *b"OAGP";
 pub const VERSION: u32 = 1;

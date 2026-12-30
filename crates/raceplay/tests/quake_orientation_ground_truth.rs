@@ -640,7 +640,7 @@ fn quake_draws(model: &oag_mesh::mesh::Model) -> (usize, usize) {
 /// the materials themselves (`quake.wesl`, `docs/ghidra/functions/
 /// ps3-hdfury-eu/quake.md`). Dropping the flag from `skin::variants` marks none,
 /// and no other title marks any: Pulse's own track carries no `StaticQuake`
-/// program and moves through `oag_render::ripple` instead.
+/// program and moves through `oag_raceplay::quake_ripple` instead.
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_hd_road_marks_the_surfaces_a_staticquake_program_reaches() {

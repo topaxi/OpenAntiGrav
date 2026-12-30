@@ -137,7 +137,7 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
 - **The road** - `GpuVertex::quake`, `Scene::quake` and `crates/mesh-render/shaders/quake.wesl`: the
   program above, for the surfaces of materials that ship a `StaticQuake` row (2048 and Omega:
   the shapes the original flags as road, "Which chunks lift"), fed the two edge
-  points the particle wave already rides, the track's up there, `oag_render::ripple::amplitude(age)`
+  points the particle wave already rides, the track's up there, `oag_raceplay::quake_ripple::amplitude(age)`
   and `A.w = 60`. Ground truth: `crates/mesh-render/tests/hd_quake_lift.rs` (the GPU against the
   program's own arithmetic, one marked and one unmarked triangle, amplitude zero the identity) and
   `crates/raceplay/tests/quake_orientation_ground_truth.rs` (the flag on Talon's Junction's draws, and on
@@ -547,4 +547,4 @@ treatment: neither lists `WO_QUAKE` in `Effects::extents`.
   `quake_shockwaves_512x512_ALPHA*.gnf`. `oag-omega` and `oag-2048` list no `Effects::extents`:
   **checked, applies, not wired**.
 - **Pulse and Pure**: unchanged; Pulse moves its road on the CPU
-  (`oag_render::ripple`), Pure has no road lift.
+  (`oag_raceplay::quake_ripple`), Pure has no road lift.

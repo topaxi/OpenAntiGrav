@@ -13,8 +13,8 @@
 //! reader returns the tick's own value untouched.
 
 use super::*;
+use crate::quake_ripple::Wave;
 use oag_mesh_render::mesh_render::QuakeWave;
-use oag_render::ripple::Wave;
 use oag_weapons::projectile::quake::Wave as SimWave;
 
 /// What the road draws from, as the previous tick left it.
@@ -90,10 +90,7 @@ impl RaceView {
         let current = core.sim.world.quake?;
         let barred = core.sim.quake_barred_route(&current);
         let Some((previous, alpha)) = self.wave_between(core) else {
-            return Some(Wave {
-                barred,
-                ..Wave::at(current.progress, current.direction, current.age)
-            });
+            return crate::quake_ripple::wave_now(core);
         };
         let ring = core.sim.course.as_deref().map_or(0.0, |c| c.length());
         Some(Wave {

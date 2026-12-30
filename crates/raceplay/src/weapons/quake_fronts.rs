@@ -101,7 +101,7 @@ impl RaceSim {
     }
 
     /// The route the course bump must leave alone: the one beside a wave's only front.
-    #[cfg(feature = "view")]
+    #[cfg(feature = "quake-road")]
     pub(crate) fn quake_barred_route(&self, wave: &Wave) -> Option<u16> {
         let fronts = wave.fronts?;
         match fronts.second {

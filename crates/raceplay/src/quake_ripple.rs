@@ -20,7 +20,7 @@
 //! the floor the hover probes cast against is a separate collision soup
 //! nothing here touches, and a stationary craft stayed put while the road
 //! under it rose 10.8 units (confidence 92, same page) - so this is drawing,
-//! and lives in the renderer.
+//! which the desktop and the console ports each do with their own vertices.
 //!
 //! # What this draws, and what is chosen
 //!
@@ -87,6 +87,18 @@ impl Wave {
     }
 }
 
+/// The bump of the wave in flight as the race stands now, `None` with none: [`Wave::at`] of
+/// the simulation's wave, with the route beside a lone front at a fork barred. A port draws
+/// at this; the desktop blends between two ticks of it.
+#[must_use]
+pub fn wave_now(core: &crate::SimRace) -> Option<Wave> {
+    let wave = core.sim.world.quake?;
+    Some(Wave {
+        barred: core.sim.quake_barred_route(&wave),
+        ..Wave::at(wave.progress, wave.direction, wave.age)
+    })
+}
+
 /// One vertex the ripple moves.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Movable {
@@ -109,8 +121,8 @@ struct Owner {
     origin: f32,
     /// The nearest and farthest movable vertex from `origin`.
     reach: (f32, f32),
-    /// Sorted by vertex index.
-    movable: Vec<Movable>,
+    /// Its vertices in [`Ripple::movable`], sorted by vertex index.
+    movable: Range<usize>,
 }
 
 /// One GE batch the ripple moves, and every span that moves it.
@@ -133,6 +145,9 @@ struct PlacedBatch {
 pub struct Ripple {
     /// Sorted by their vertex range, so a vertex finds its batch by search.
     batches: Vec<PlacedBatch>,
+    /// Every owner's vertices in one list: a list apiece costs a console's heap up to half
+    /// as much again, in rounding and holes.
+    movable: Vec<Movable>,
     /// The course's full length, for wrapping.
     ring: f32,
     /// Indices into `batches` last written displaced.
@@ -167,6 +182,14 @@ impl Ripple {
     ) -> (Self, Built) {
         let mut built = Built::default();
         let mut batches: Vec<PlacedBatch> = Vec::new();
+        let room = spans
+            .iter()
+            .filter_map(|span| {
+                let batch = placements.iter().find(|p| p.header == span.batch)?;
+                Some(span_vertices(span, batch).count())
+            })
+            .sum();
+        let mut movable: Vec<Movable> = Vec::with_capacity(room);
         for (i, span) in spans.iter().enumerate() {
             let Some(batch) = placements.iter().find(|p| p.header == span.batch) else {
                 continue;
@@ -182,34 +205,28 @@ impl Ripple {
                     d - origin
                 }
             };
-            let movable: Vec<Movable> = span
-                .parameters
-                .iter()
-                .enumerate()
-                .filter_map(|(k, p)| {
-                    let p = (*p)?;
-                    let index = batch.vertices.start + u32::try_from(k).ok()?;
-                    (index < batch.vertices.end).then_some(())?;
-                    Some(Movable {
-                        index,
-                        along: wrap(place(i, p)?),
-                        up: rotate(&batch.to_world, lerp_negated(span, p)),
-                    })
+            let first = movable.len();
+            movable.extend(span_vertices(span, batch).filter_map(|(index, p)| {
+                Some(Movable {
+                    index,
+                    along: wrap(place(i, p)?),
+                    up: rotate(&batch.to_world, lerp_negated(span, p)),
                 })
-                .collect();
-            if movable.is_empty() {
+            }));
+            let found = &movable[first..];
+            if found.is_empty() {
                 continue;
             }
-            let reach = movable.iter().fold((f32::MAX, f32::MIN), |(lo, hi), m| {
+            let reach = found.iter().fold((f32::MAX, f32::MIN), |(lo, hi), m| {
                 (lo.min(m.along), hi.max(m.along))
             });
             built.placed += 1;
-            built.vertices += movable.len();
+            built.vertices += found.len();
             let owner = Owner {
                 path: span.path,
                 origin,
                 reach,
-                movable,
+                movable: first..movable.len(),
             };
             match batches.iter_mut().find(|b| b.vertices == batch.vertices) {
                 Some(shared) => shared.owners.push(owner),
@@ -222,6 +239,7 @@ impl Ripple {
         batches.sort_by_key(|b| b.vertices.start);
         let ripple = Self {
             batches,
+            movable,
             ring,
             shown: Vec::new(),
             wave: None,
@@ -271,21 +289,17 @@ impl Ripple {
         [movable.up[0] * h, movable.up[1] * h, movable.up[2] * h]
     }
 
-    /// Moves to `wave` - `None` once the Quake is gone - and hands every
-    /// vertex range whose picture changed to `upload`, rebuilt from `base`.
+    /// Moves to `wave` - `None` once the Quake is gone - and hands `rewrite` every vertex
+    /// range whose picture changed, with what to add to its authored positions: one entry
+    /// per vertex and owning span, to be added in turn, none for a range settling back.
     ///
-    /// A batch displaced last frame and clear of the bump now is rewritten
-    /// undisplaced, which is how the road settles back exactly: the original
-    /// cancels its own previous write bit for bit, so the authored position is
-    /// the only place a vertex ever returns to.
-    ///
-    /// `scratch` is refilled per range and owned by the caller.
-    pub fn update(
+    /// A batch displaced last frame and clear of the bump now is handed over empty, which is
+    /// how the road settles back exactly: the original cancels its own previous write bit for
+    /// bit, so the authored position is the only place a vertex ever returns to.
+    pub fn move_to(
         &mut self,
         wave: Option<Wave>,
-        base: &[GpuVertex],
-        scratch: &mut Vec<GpuVertex>,
-        mut upload: impl FnMut(u32, &[GpuVertex]),
+        mut rewrite: impl FnMut(Range<u32>, &[(u32, [f32; 3])]),
     ) {
         let now: Vec<usize> = match &wave {
             Some(w) => (0..self.batches.len())
@@ -297,28 +311,48 @@ impl Ripple {
         let mut dirty: Vec<usize> = self.shown.iter().chain(&now).copied().collect();
         dirty.sort_unstable();
         dirty.dedup();
+        let mut lifts = Vec::new();
         for i in dirty {
             let batch = &self.batches[i];
-            let range = batch.vertices.start as usize..batch.vertices.end as usize;
-            let Some(authored) = base.get(range) else {
-                continue;
+            lifts.clear();
+            if let Some(w) = wave.as_ref().filter(|_| now.binary_search(&i).is_ok()) {
+                for owner in batch.owners.iter().filter(|o| self.overlaps(o, w)) {
+                    lifts.extend(
+                        self.movable[owner.movable.clone()]
+                            .iter()
+                            .map(|m| (m.index, self.lift(owner.origin, m, w))),
+                    );
+                }
+            }
+            rewrite(batch.vertices.clone(), &lifts);
+        }
+        self.shown = now;
+    }
+
+    /// [`Self::move_to`] over a model's vertices: each changed range is rebuilt in `scratch`
+    /// from `base` and handed to `upload`. `scratch` is refilled per range and owned by the
+    /// caller.
+    pub fn update(
+        &mut self,
+        wave: Option<Wave>,
+        base: &[GpuVertex],
+        scratch: &mut Vec<GpuVertex>,
+        mut upload: impl FnMut(u32, &[GpuVertex]),
+    ) {
+        self.move_to(wave, |vertices, lifts| {
+            let Some(authored) = base.get(vertices.start as usize..vertices.end as usize) else {
+                return;
             };
             scratch.clear();
             scratch.extend_from_slice(authored);
-            if let Some(w) = wave.as_ref().filter(|_| now.binary_search(&i).is_ok()) {
-                for owner in batch.owners.iter().filter(|o| self.overlaps(o, w)) {
-                    for m in &owner.movable {
-                        let lift = self.lift(owner.origin, m, w);
-                        let v = &mut scratch[(m.index - batch.vertices.start) as usize];
-                        for (axis, by) in v.position.iter_mut().zip(lift) {
-                            *axis += by;
-                        }
-                    }
+            for &(index, lift) in lifts {
+                let v = &mut scratch[(index - vertices.start) as usize];
+                for (axis, by) in v.position.iter_mut().zip(lift) {
+                    *axis += by;
                 }
             }
-            upload(batch.vertices.start, scratch);
-        }
-        self.shown = now;
+            upload(vertices.start, scratch);
+        });
     }
 
     /// Adds this frame's displacement to `vertex`, the model's vertex `index`,
@@ -335,14 +369,26 @@ impl Ripple {
             return;
         };
         for owner in batch.owners.iter().filter(|o| self.overlaps(o, wave)) {
-            if let Ok(k) = owner.movable.binary_search_by_key(&index, |m| m.index) {
-                let lift = self.lift(owner.origin, &owner.movable[k], wave);
+            let movable = &self.movable[owner.movable.clone()];
+            if let Ok(k) = movable.binary_search_by_key(&index, |m| m.index) {
+                let lift = self.lift(owner.origin, &movable[k], wave);
                 for (axis, by) in vertex.position.iter_mut().zip(lift) {
                     *axis += by;
                 }
             }
         }
     }
+}
+
+/// The vertices of `batch` that `span` can move, each with its parameter along the span.
+pub(crate) fn span_vertices<'a>(
+    span: &'a Span,
+    batch: &'a BatchPlacement,
+) -> impl Iterator<Item = (u32, f32)> + 'a {
+    span.parameters.iter().enumerate().filter_map(|(k, p)| {
+        let index = batch.vertices.start + u32::try_from(k).ok()?;
+        (index < batch.vertices.end).then_some((index, (*p)?))
+    })
 }
 
 /// `-lerp(down_start, down_end, p)`: the span's up axis at parameter `p`, in

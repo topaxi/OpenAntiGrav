@@ -32,6 +32,8 @@ pub struct Scene {
     normals: Option<(gpu::Linear, Vec<usize>)>,
     /// Where an extra pass's model stands on screen, so its environment map follows it.
     pub environment: Mat4,
+    /// The extra pass's two lights in the world; `None` is the camera's X and Y, a cup's.
+    pub lights: Option<[Vec3; 2]>,
     flaps: [pack::craft::Flap; 2],
     /// Each draw's bounds as packed: a hung one's are in its node's space.
     packed: Vec<([f32; 3], f32)>,
@@ -40,6 +42,11 @@ pub struct Scene {
 impl Scene {
     pub fn load(circuit: &pack::Pack<'_>) -> Result<Self, &'static str> {
         Self::load_into(circuit, true)
+    }
+
+    /// The draws' vertices, one after another, for what moves them in place.
+    pub fn vertices(&mut self) -> &mut gpu::Linear {
+        &mut self.vertices
     }
 
     /// [`Scene::load`] with every texture in linear memory: filling video memory needs the
@@ -93,6 +100,7 @@ impl Scene {
             over: None,
             normals: None,
             environment: Mat4::IDENTITY,
+            lights: None,
             flaps: Default::default(),
             packed: circuit.draws.iter().map(|d| (d.centre, d.radius)).collect(),
         })
@@ -188,6 +196,12 @@ impl Scene {
         screen.behind(false);
     }
 
+    /// Whether `draw` is an extra pass's, which reads its texture by environment mapping.
+    pub fn is_environment(&self, draw: usize) -> bool {
+        let material = self.draws[draw].material;
+        self.materials[usize::from(material)].surface == pack::Surface::Environment
+    }
+
     /// Draws `which` through the matrix already set.
     pub fn draw(&mut self, screen: &mut gpu::Gpu, which: &[usize]) {
         self.submit(screen, which, None, &mut Textures::default());
@@ -241,9 +255,9 @@ impl Scene {
                     moving.worlds.get(at).copied()
                 });
                 let turn = Mat3::from_mat4(self.environment * node.unwrap_or(Mat4::IDENTITY));
-                // The camera's X and Y axes, turned back into the vertices' own space.
+                // The two lights, turned back into the vertices' own space.
                 let axis = |light: Vec3| (turn.transpose() * light).normalize_or_zero().to_array();
-                screen.environment(Some([axis(Vec3::X), axis(Vec3::Y)]));
+                screen.environment(Some(self.lights.unwrap_or([Vec3::X, Vec3::Y]).map(axis)));
                 environment = true;
             } else if environment {
                 screen.environment(None);

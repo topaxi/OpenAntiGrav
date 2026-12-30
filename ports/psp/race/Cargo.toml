@@ -33,7 +33,7 @@ oag-source = { path = "../../../crates/source" }
 oag-texture = { path = "../../../crates/texture" }
 oag-vex = { path = "../../../crates/vex" }
 oag-fx = { path = "../../../crates/fx" }
-oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["camera", "craft-light", "gantry-clock", "front"] }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["camera", "craft-light", "gantry-clock", "front", "quake-road"] }
 oag-gameplay = { path = "../../../crates/gameplay" }
 oag-physics = { path = "../../../crates/physics", features = ["psp-std", "tick-span"] }
 oag-pulse = { path = "../../../crates/pulse" }
