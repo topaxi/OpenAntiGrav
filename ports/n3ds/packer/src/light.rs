@@ -3,8 +3,8 @@
 //! desktop's shader lays them each frame.
 
 use oag_console_pack::moving::Rig;
-use oag_mesh::mesh::Model;
 use oag_mesh::hull_lights::{HullLights, mark_rig_vertices};
+use oag_mesh::mesh::Model;
 
 /// Textures the desktop keeps off the rig (`oag_raceplay`'s `RIG_HELD_BACK`, private).
 const HELD_BACK: &[&str] = &["camflash", "cameraflash"];
@@ -18,11 +18,11 @@ impl Lights {
         let nodes = oag_vex::vex::nodes(blob)?;
         // The bare colour bytes, as the desktop builds them.
         let Some(lights) = HullLights::from_track(blob, &nodes, 256) else {
-            println!("the circuit authors no lights");
+            say!("the circuit authors no lights");
             return Ok(None);
         };
         let marked = mark_rig_vertices(model, HELD_BACK);
-        println!("{marked} circuit vertices lit by its own lights");
+        say!("{marked} circuit vertices lit by its own lights");
         Ok(Some(Self(lights)))
     }
 

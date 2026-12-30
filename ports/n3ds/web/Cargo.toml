@@ -1,0 +1,17 @@
+[package]
+name = "n3ds-web"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow = "1"
+n3ds-packer = { path = "../packer" }
+n3ds-drive = { path = "../drive", features = ["sound"] }
+oag-console-pack = { path = "../pack" }
+oag-disc = { path = "../../../crates/disc" }
+oag-mod = { path = "../../../crates/mod" }
+wasm-bindgen = "=0.2.130"
