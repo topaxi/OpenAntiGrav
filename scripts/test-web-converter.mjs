@@ -15,7 +15,8 @@
 // must only rise and reach 100 % with the result. The whole disc is what the page converts; the
 // test keeps a small set through `window.oagOnly`. --shots writes screenshots at both widths.
 // --second converts another game's disc into the same card and checks the first stays
-// untouched, in the folder and the ZIP way. --only folder runs the folder conversion alone.
+// untouched, in the folder and the ZIP way. --only folder or --only zip runs that conversion alone (the whole disc with
+// --circuits all --teams all --classes all).
 // Each conversion leaves its steps with their times in DIR/timeline-NAME.json and prints the
 // browser's peak memory.
 
@@ -342,36 +343,38 @@ try {
     await shot("cancelled");
   }
 
-  await clearCard();
-  await open();
-  await offer();
-  await target("folder");
-  await convertAndWait("folder");
-  await shot("finished");
-  const card = await run(CARD);
-  const made = Object.fromEntries(Object.entries(card)
-    .filter(([n]) => n.startsWith("oag-n3ds/") && n.split("/").length > 2 && n !== "oag-n3ds/pulse/" && n !== "oag-n3ds/pure/")
-    .map(([n, v]) => [n.split("/").slice(2).join("/"), v]));
-  check(Object.keys(made).includes("version"), "the finished folder has its version file");
-  if (args.has("expect")) compare(made, folderOnDisk(resolve(args.get("expect"))), "folder");
-
-  const second = args.get("second") && resolve(args.get("second"));
-  const secondChoice = {
-    circuits: list("second-circuits", "Vineta K"),
-    teams: list("second-teams", "Assegai"),
-    classes: choice.classes,
-  };
-  if (second) {
+  if (only !== "zip") {
+    await clearCard();
     await open();
-    await offer(second, secondChoice);
+    await offer();
     await target("folder");
-    await convertAndWait("second");
-    const both = await run(CARD);
-    const kept = Object.entries(card).filter(([n]) => n.startsWith("oag-n3ds/pulse/"));
-    check(kept.length > 100 && kept.every(([n, sum]) => both[n] === sum), "a second game leaves the first one's files as they were");
-    check("oag-n3ds/pure/version" in both, "the second game is beside it");
+    await convertAndWait("folder");
+    await shot("finished");
+    const card = await run(CARD);
+    const made = Object.fromEntries(Object.entries(card)
+      .filter(([n]) => n.startsWith("oag-n3ds/") && n.split("/").length > 2 && n !== "oag-n3ds/pulse/" && n !== "oag-n3ds/pure/")
+      .map(([n, v]) => [n.split("/").slice(2).join("/"), v]));
+    check(Object.keys(made).includes("version"), "the finished folder has its version file");
+    if (args.has("expect")) compare(made, folderOnDisk(resolve(args.get("expect"))), "folder");
+
+    const second = args.get("second") && resolve(args.get("second"));
+    const secondChoice = {
+      circuits: list("second-circuits", "Vineta K"),
+      teams: list("second-teams", "Assegai"),
+      classes: choice.classes,
+    };
+    if (second) {
+      await open();
+      await offer(second, secondChoice);
+      await target("folder");
+      await convertAndWait("second");
+      const both = await run(CARD);
+      const kept = Object.entries(card).filter(([n]) => n.startsWith("oag-n3ds/pulse/"));
+      check(kept.length > 100 && kept.every(([n, sum]) => both[n] === sum), "a second game leaves the first one's files as they were");
+      check("oag-n3ds/pure/version" in both, "the second game is beside it");
+    }
   }
-  if (only) {
+  if (only === "folder") {
     check(!errors.length, `no uncaught errors (${errors.join("; ")})`);
     chromium.kill();
     endWrangler();
@@ -406,8 +409,15 @@ try {
     check(Object.entries(first).every(([n, sum]) => both[n] === sum), "unpacking a second game's ZIP over the first leaves it as it was");
     check("oag-n3ds/pure/version" in both, "the second ZIP holds the second game");
   }
-  const game = "pulse";
+  const game = readdirSync(join(work, "zip", "oag-n3ds"))[0];
   if (args.has("expect")) compare(folderOnDisk(join(work, "zip", "oag-n3ds", game)), folderOnDisk(resolve(args.get("expect"))), "zip");
+
+  if (only === "zip") {
+    check(!errors.length, `no uncaught errors (${errors.join("; ")})`);
+    chromium.kill();
+    endWrangler();
+    process.exit(0);
+  }
 
   await clearCard();
   await open();
