@@ -486,6 +486,14 @@ fn start_sound(
 
 /// The OPTIONS rows on the race about to start, and on the sound that plays it.
 #[inline(never)]
+/// The song line comes up for the soundtrack's song a race hears.
+#[inline(never)]
+fn name_song(field: &mut Field) {
+    if let Some((track, names)) = music::heard() {
+        field.note_song(track, names);
+    }
+}
+
 fn apply_options(session: &mut Session, picture: &mut Picture, options: &Options) {
     session.field.apply_options(options);
     if let Some(sound) = &mut picture.sound {
@@ -1450,6 +1458,7 @@ fn race(
                 music::voice(voice.entry).map(|range| music::Voice { range, wanted })
             }),
         });
+        name_song(&mut session.field);
         stopped |= press.stopped;
         confirmed |= press.confirmed;
         again |= press.again;

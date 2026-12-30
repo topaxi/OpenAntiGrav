@@ -337,13 +337,21 @@ impl Painter {
         ];
         // The screens laid over the HUD stay flat.
         let bent = [true, true, true, true, true, false, false];
-        for (((list, face), kept), bent) in
-            lists.into_iter().zip(FACES).zip(&mut self.kept).zip(bent)
+        for (number, (((list, face), kept), bent)) in lists
+            .into_iter()
+            .zip(FACES)
+            .zip(&mut self.kept)
+            .zip(bent)
+            .enumerate()
         {
             let warp = frame.bend.filter(|_| bent);
             let mut used = 0;
-            for draw in list {
+            for (at, draw) in list.iter().enumerate() {
+                // The song line's text is cut to its bar; a moved copy would keep the cut's
+                // edges, so it is laid out afresh.
+                let cut = bent.then(|| frame.cut_of(number, at)).flatten();
                 if let Some(last) = kept[..used].last()
+                    && cut.is_none()
                     && !matches!(last.copies, Copies::Not)
                     && let Some(by) = moved(&last.draw, draw)
                 {
@@ -355,7 +363,7 @@ impl Painter {
                     Some(kept) if kept.draw == *draw => {}
                     Some(kept) => {
                         kept.draw.clone_from(draw);
-                        kept.lay(&mut self.screen, hud, face, style);
+                        kept.lay(&mut self.screen, hud, face, style, cut);
                     }
                     None => {
                         let mut new = Kept {
@@ -364,7 +372,7 @@ impl Painter {
                             parts: Vec::new(),
                             copies: Copies::Not,
                         };
-                        new.lay(&mut self.screen, hud, face, style);
+                        new.lay(&mut self.screen, hud, face, style, cut);
                         kept.push(new);
                     }
                 }
@@ -643,10 +651,17 @@ impl Sheet<'_> {
 }
 
 impl Kept {
-    fn lay(&mut self, screen: &mut Screen, hud: &Assets, face: usize, style: HudStretch) {
+    fn lay(
+        &mut self,
+        screen: &mut Screen,
+        hud: &Assets,
+        face: usize,
+        style: HudStretch,
+        cut: Option<(f32, f32)>,
+    ) {
         let atlas = faces(hud)[face];
         screen.clear();
-        screen.list(core::slice::from_ref(&self.draw), atlas, face, style);
+        screen.list_within(core::slice::from_ref(&self.draw), atlas, face, style, cut);
         self.corners.clear();
         self.parts.clear();
         let (mut colors, mut borders) = (Colors::default(), Colors::default());

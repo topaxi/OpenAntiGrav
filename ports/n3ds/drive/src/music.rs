@@ -7,8 +7,8 @@
 
 use oag_audio::MusicStream;
 use oag_formats::psadpcm::{BLOCK_LEN, ENTRY_BLOCKS};
-use oag_sound::MusicOrder;
 use oag_sound::playlist::Playlist;
+use oag_sound::{MusicOrder, SongName};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::PathBuf;
@@ -29,6 +29,51 @@ pub fn voice(entry: &str) -> String {
     let name = entry.rsplit(['\\', '/']).next().unwrap_or(entry);
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     format!("voice/{stem}.adp")
+}
+
+/// The soundtrack's song names, under the converted folder, a line a song in [`track`]'s
+/// order: the artist, a tab, the title; an empty line where the disc names none.
+pub const NAMES: &str = "music/names.txt";
+
+/// [`NAMES`]'s text.
+#[must_use]
+pub fn names_text(names: &[Option<SongName>]) -> String {
+    names
+        .iter()
+        .map(|name| match name {
+            Some(name) => format!(
+                "{}\t{}\n",
+                name.artist.as_deref().unwrap_or_default(),
+                name.title
+            ),
+            None => "\n".to_owned(),
+        })
+        .collect()
+}
+
+/// The names [`names_text`] wrote.
+#[must_use]
+pub fn parse_names(text: &str) -> Vec<Option<SongName>> {
+    text.lines()
+        .map(|line| {
+            let (artist, title) = line.split_once('\t')?;
+            Some(SongName {
+                artist: (!artist.is_empty()).then(|| artist.to_owned()),
+                title: title.to_owned(),
+            })
+        })
+        .collect()
+}
+
+/// The names of the converted folder `folder`, or why there are none.
+///
+/// # Errors
+///
+/// The folder holds no [`NAMES`]: converted before the song line was.
+pub fn read_names(folder: &std::path::Path) -> Result<Vec<Option<SongName>>, String> {
+    std::fs::read_to_string(folder.join(NAMES))
+        .map(|text| parse_names(&text))
+        .map_err(|why| format!("song line: no {NAMES} ({why}); convert the disc again for it"))
 }
 
 /// Bytes of a place a file may be entered at.
@@ -133,6 +178,12 @@ impl Jukebox {
     #[must_use]
     pub fn track(&self) -> usize {
         self.track
+    }
+
+    /// The soundtrack's song in the stream: a race's, with no voice-over ahead of it.
+    #[must_use]
+    pub fn race_song(&self) -> Option<usize> {
+        (self.want == Want::Race && self.voice.is_none() && self.tracks > 0).then_some(self.track)
     }
 
     /// Has the voice-over `name` (see [`voice`]) come ahead of a race's song, from its
@@ -277,6 +328,22 @@ mod tests {
         let queued = jukebox.stream.queued();
         jukebox.stream.clear();
         queued
+    }
+
+    #[test]
+    fn the_names_file_reads_back_what_it_was_written_from() {
+        let names = vec![
+            Some(SongName {
+                artist: Some("Aphex Twin".to_owned()),
+                title: "Track".to_owned(),
+            }),
+            None,
+            Some(SongName {
+                artist: None,
+                title: "Alone".to_owned(),
+            }),
+        ];
+        assert_eq!(parse_names(&names_text(&names)), names);
     }
 
     #[test]

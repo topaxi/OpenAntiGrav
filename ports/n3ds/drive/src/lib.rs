@@ -41,6 +41,8 @@ pub mod screens;
 pub mod shell;
 pub mod sight;
 #[cfg(feature = "sound")]
+mod song_line;
+#[cfg(feature = "sound")]
 pub mod sound;
 #[cfg(feature = "sound")]
 pub mod soundtest;

@@ -198,6 +198,10 @@ MUSIC ORDER row picks (`oag_sound::playlist`; a change is heard from the next so
 be read is tried for five seconds and then left until another is wanted. A folder without
 `music/` races without it and says so. The music's figures follow the `sound:` line of the log.
 
+Each new song of a race brings up the desktop's song line (`oag_raceplay::now_playing`), with the
+artist and title the converter writes to `music/names.txt` from the disc. A folder converted
+without that file shows no line and says so once; convert the disc again for it.
+
 Measured on a New 3DS, 2026-12-26 (one craft, 2D, 16_Track): 0 frames starved, 0 read errors,
 0 underruns over 2,185 buffers; the mixer 709 us a tick with the music, the worst buffer 1,654 us
 of the 15,640 a buffer lasts, the race's thread 120 us a tick (worst 1,343); pictures 16.7 ms

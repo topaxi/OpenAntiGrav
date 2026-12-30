@@ -21,6 +21,8 @@ struct Shared {
     errors: AtomicU32,
     /// The soundtrack's song a race is on, counted from 1.
     track: AtomicU32,
+    /// The song in the stream, counted from 1; 0 where it holds no race's song.
+    race_song: AtomicU32,
     /// The voice-over wanted, and a count of the changes to it, from 1.
     voice: Mutex<(u32, Option<String>)>,
     /// The count of the voice-over the stream holds, 0 where it holds none.
@@ -124,6 +126,11 @@ impl Music {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The soundtrack's song in the stream ([`Jukebox::race_song`]).
+    pub fn race_song(&self) -> Option<usize> {
+        (self.shared.race_song.load(Ordering::Acquire) as usize).checked_sub(1)
+    }
+
     pub fn set_order(&self, order: MusicOrder) {
         self.shared
             .random
@@ -194,6 +201,9 @@ unsafe extern "C" fn run(reader: *mut core::ffi::c_void) {
         reader.shared.errors.store(errors, Ordering::Relaxed);
         let track = u32::try_from(reader.jukebox.track() + 1).unwrap_or(0);
         reader.shared.track.store(track, Ordering::Relaxed);
+        let song = reader.jukebox.race_song().map_or(0, |track| track + 1);
+        let song = u32::try_from(song).unwrap_or(0);
+        reader.shared.race_song.store(song, Ordering::Release);
         // SAFETY: sleeping is always allowed.
         unsafe { ctru_sys::svcSleepThread(WAIT_NS) };
     }

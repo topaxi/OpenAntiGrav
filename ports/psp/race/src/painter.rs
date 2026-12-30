@@ -269,6 +269,20 @@ impl Painter {
         let flat_from = hud.hud_text.len();
         hud.hud_text.extend(sight);
         let hud_bend = hud.bend;
+        // The song line's text is cut to its bar, in grid units; the brackets are not.
+        let cuts: [Vec<Option<(f32, f32)>>; 5] = core::array::from_fn(|list| {
+            let flat = if list == 1 { flat_from } else { usize::MAX };
+            let longest = [
+                hud.sprites.len(),
+                hud.hud_text.len(),
+                hud.small_text.len(),
+                hud.default_text.len(),
+                hud.skin_text.len(),
+            ];
+            (0..longest[list])
+                .map(|at| hud.cut_of(list, at).filter(|_| at < flat))
+                .collect()
+        });
         let over = overlay.map_or_else(Default::default, |over| [over.rows, over.large]);
         let [rows, large] = over;
         let lists = [
@@ -281,7 +295,12 @@ impl Painter {
             large,
         ];
         for (at, list) in lists.into_iter().enumerate() {
-            self.keep(field, at, &list);
+            self.keep(
+                field,
+                at,
+                &list,
+                cuts.get(at).map_or(&[][..], Vec::as_slice),
+            );
         }
         let count = self.kept.iter().flatten().map(|kept| kept.corners.len());
         let count: usize = count.sum();
@@ -346,7 +365,7 @@ impl Painter {
     }
 
     /// Lays out the draws of list `at` that are not what they were.
-    fn keep(&mut self, field: &Field, at: usize, list: &[Draw]) {
+    fn keep(&mut self, field: &Field, at: usize, list: &[Draw], cuts: &[Option<(f32, f32)>]) {
         let hud = &field.hud;
         let face = FACES[at];
         let atlas = [
@@ -366,8 +385,10 @@ impl Painter {
             }
             // A boost draws each widget several times over, each a step further on: the
             // one before, moved, is this one.
+            let cut = cuts.get(at).copied().flatten();
             let moved_by = at
                 .checked_sub(1)
+                .filter(|_| cut.is_none())
                 .and_then(|before| shifted(&kept[before].draw, draw));
             if at == kept.len() {
                 kept.push(Kept {
@@ -393,7 +414,7 @@ impl Painter {
             let kept = &mut kept[at];
             self.screen.clear();
             self.screen
-                .list(core::slice::from_ref(draw), atlas, face, style);
+                .list_within(core::slice::from_ref(draw), atlas, face, style, cut);
             kept.draw.clone_from(draw);
             kept.corners.clear();
             kept.parts.clear();

@@ -73,6 +73,7 @@ static mut TRACKS: [(u64, u32); MOST_TRACKS] = [(0, 0); MOST_TRACKS];
 static mut COUNT: usize = 0;
 /// Each voice-over the disc holds, by its entry, and its range. The main thread's alone.
 static mut VOICES: Vec<(String, (u64, u32))> = Vec::new();
+static mut NAMES: Vec<Option<oag_sound::SongName>> = Vec::new();
 /// The range the decoder thread plays, its own once it runs.
 static mut SONG: (u64, u32) = (0, 0);
 /// The sample the song starts at.
@@ -131,6 +132,15 @@ fn failed(code: i32) {
     FIGURES.last_error.store(code as u32, Ordering::Relaxed);
 }
 
+/// The soundtrack's song a race hears now, and the songs' names by it. `None` before the
+/// release, through a pause, under the voice-over and behind the menu.
+pub(crate) fn heard() -> Option<(usize, &'static [Option<oag_sound::SongName>])> {
+    // SAFETY: the main thread writes them in `open`, and alone reads them.
+    let (count, names) = unsafe { (COUNT, &*&raw const NAMES) };
+    let track = PLAYING.load(Ordering::Relaxed);
+    (track < count && !PAUSED.load(Ordering::Relaxed)).then_some((track, names.as_slice()))
+}
+
 /// Looks the songs up in the game at `source` and loads the decoder, once a program. The
 /// reason there is no music where there is none: none is played over USB.
 #[inline(never)]
@@ -154,7 +164,8 @@ pub(crate) fn open(source: &str) -> Result<String, String> {
     let mut count = 0;
     let soundtrack =
         oag_music::riff_listing(disc.title, &mut disc.archives).map_err(|e| format!("{e:#}"))?;
-    for track in soundtrack.into_iter().take(MOST_TRACKS) {
+    let listing: Vec<_> = soundtrack.into_iter().take(MOST_TRACKS).collect();
+    for track in &listing {
         let (offset, len) = oag_music::stored_in_image(disc.title, &mut disc.archives, track.at)
             .ok_or_else(|| format!("track {:08x} is not stored as it is", track.at))?;
         tracks[count] = (offset, u32::try_from(len).map_err(|e| format!("{e}"))?);
@@ -171,6 +182,8 @@ pub(crate) fn open(source: &str) -> Result<String, String> {
             }
         }
     }
+    let names = oag_music::song_names::names(disc.title, &mut disc.archives, &listing)
+        .map_err(|e| format!("{e:#}"))?;
     drop(disc);
     for module in [sys::Module::AvCodec, sys::Module::AvAtrac3Plus] {
         // SAFETY: loads a module of the firmware; one already loaded refuses, which is fine.
@@ -192,6 +205,7 @@ pub(crate) fn open(source: &str) -> Result<String, String> {
         TRACKS = tracks;
         COUNT = count;
         VOICES = voices;
+        NAMES = names;
     }
     CLOSE.store(crate::has_word("closefd"), Ordering::Relaxed);
     // `badfile`: the music's file cannot be opened, the game's still can.

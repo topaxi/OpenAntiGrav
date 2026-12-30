@@ -63,6 +63,8 @@ pub struct Audio {
     music: Option<Music>,
     /// What [`Music::start`] said.
     music_line: Option<String>,
+    /// The soundtrack\'s song names, by its track.
+    song_names: Vec<Option<oag_sound::SongName>>,
     /// Whether the mixer's stream is held.
     music_held: bool,
     voices: Voices,
@@ -88,6 +90,7 @@ impl Audio {
             stream: None,
             music: None,
             music_line: None,
+            song_names: Vec::new(),
             music_held: false,
             voices: Voices::Stopped,
             music_racing: false,
@@ -118,7 +121,12 @@ impl Audio {
                         sound
                             .mixer()
                             .with_mixer(|mixer| mixer.set_music_stream(Some(music.stream())));
-                        audio.music_line = Some(music.line().to_owned());
+                        let mut said = music.line().to_owned();
+                        match n3ds_drive::music::read_names(std::path::Path::new(root)) {
+                            Ok(names) => audio.song_names = names,
+                            Err(why) => said = format!("{said}; {why}"),
+                        }
+                        audio.music_line = Some(said);
                         audio.music = Some(music);
                     }
                     Err(why) => audio.music_line = Some(why),
@@ -238,6 +246,14 @@ impl Audio {
             self.ticks += 1;
             self.tick_total_us += u64::from(us);
             self.tick_worst_us = self.tick_worst_us.max(us);
+        }
+    }
+
+    /// Has `session` name the soundtrack's song once it is heard.
+    pub fn name_song(&self, session: &mut Session) {
+        let song = self.music.as_ref().and_then(Music::race_song);
+        if let Some(track) = song.filter(|_| self.music_racing && !self.music_held) {
+            session.field.note_song(track, &self.song_names);
         }
     }
 

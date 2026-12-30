@@ -199,6 +199,9 @@ card or Media Engine lock, which could still stall the music or the card, nor a 
 the decoder. The test words `filmhangload`, `filmhangdecode` and `filmslow` inject a load that
 never returns, a decode that never returns and 200 ms a picture.
 
+Each new song of a race brings up the desktop's song line (`oag_raceplay::now_playing`), with
+the names read off the disc with the soundtrack.
+
 ### `psp` in `std`'s own lists, from a clean toolchain
 
 Needs: `rustup toolchain install nightly-2026-10-08 -c rust-src`, `cargo-psp` as above, and

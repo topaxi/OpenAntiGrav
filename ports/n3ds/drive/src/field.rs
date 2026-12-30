@@ -297,6 +297,9 @@ pub struct Field {
     warnings: oag_hud::incoming::Warnings,
     /// The lock brackets.
     reticle: crate::reticle::Reticle,
+    /// The song-name marquee, where the title authors one and its layout loaded.
+    #[cfg(feature = "sound")]
+    pub(crate) song: crate::song_line::SongLine,
     /// The DYNAMIC HUD row ([`Self::follow_display`]).
     dynamic_hud: oag_display::display::DynamicHud,
     /// Set where something takes the race's cues after each tick (`sound.rs`); they are
@@ -443,6 +446,9 @@ impl Field {
             disc.title,
             &mut report,
         ));
+        #[cfg(feature = "sound")]
+        let song =
+            crate::song_line::SongLine::load(&mut disc.archives, disc.title, &hud, &mut report);
         if let Some(record) = &mut record {
             record.total_counts_up = hud.art.total_counts_up;
         }
@@ -450,6 +456,8 @@ impl Field {
             title: disc.title,
             reticle: crate::reticle::Reticle::new(&hud),
             dynamic_hud: Default::default(),
+            #[cfg(feature = "sound")]
+            song,
             circuit_hull,
             panel,
             record,
@@ -529,6 +537,8 @@ impl Field {
     pub fn follow_display(&mut self, display: &oag_raceplay::front::options::Display) {
         self.race.set_rear_markers(display.rear_markers);
         self.dynamic_hud = display.dynamic_hud;
+        #[cfg(feature = "sound")]
+        self.song.follow(display.dynamic_hud);
     }
 
     /// What the HUD draws this tick, or `None` where the disc authored none that loaded.
@@ -584,6 +594,10 @@ impl Field {
         if bent && !bare && !hud.hidden {
             let bend = oag_hud::concave::Bend::of(hud.art, hud.space.size);
             oag_hud::concave::bend_frame(&mut frame, bend);
+        }
+        #[cfg(feature = "sound")]
+        if shown && !bare && !hud.hidden {
+            crate::song_line::append(&mut frame, &self.song, layout.default_border(), &hud.sheet);
         }
         Some((frame, sight))
     }
@@ -920,6 +934,8 @@ impl Field {
         }
         self.race.tick(&inputs);
         self.reticle.follow(&self.race, self.fov);
+        #[cfg(feature = "sound")]
+        self.song.advance();
         self.score_leg();
         let ship = &self.race.core.sim.world.ships[slot];
         let (pool, max) = (ship.physics.shield, ship.handling.dimensions.shield);

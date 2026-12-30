@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [pure, pulse]
-updated: 2026-12-26
-summary: "Pure's music already plays on both console ports; open are a listen on real consoles and the song-title line the desktop shows"
+updated: 2026-12-30
+summary: "Pure's music already plays on both console ports; open is a listen on real consoles"
 ---
 
 # Pure's music on the consoles
@@ -18,12 +18,8 @@ the ISO and the 3DS converter writes them as `music/`, both through the title's 
 
 - **Not heard on a real console.** PPSSPP (19 songs) and Azahar (2 songs) only; Pure's song
   lengths differ from Pulse's, so the card figures of a real run are not known.
-- **The song title line.** The desktop shows the artist and the song over a race, for Pulse
-  and for Pure (`Title::now_playing`). Neither port draws it. Size: a small HUD addition in both
-  ports over `oag_hud::now_playing`, confidence 40 (nobody has read what the ports' HUD can take).
 
 ## Next Steps
 
 1. Play a Pure race on each real console and read the `music` line of the log (starved frames,
    underruns, errors).
-2. Decide whether the ports draw the song title line.
