@@ -167,7 +167,9 @@ impl Frame {
     #[must_use]
     pub fn placed(&self, p: &Placement) -> Frame {
         let place_all = |list: &[Draw]| list.iter().filter_map(|draw| place(draw, p)).collect();
+        // A split screen is never bent.
         Frame {
+            bend: None,
             columns: self.columns.iter().map(|rect| moved(*rect, p)).collect(),
             sprites: place_all(&self.sprites),
             hud_text: place_all(&self.hud_text),
@@ -216,6 +218,7 @@ impl Frame {
             .map(|rect| moved(rect, p))
             .collect();
         Frame {
+            bend: None,
             sprites: place_all(self.sprites),
             hud_text: place_all(self.hud_text),
             small_text: place_all(self.small_text),

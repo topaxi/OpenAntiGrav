@@ -1,7 +1,7 @@
 //! The OPTIONS rows a port's menu serves, kept in its `settings.toml` under the desktop's
 //! `[audio]` and `[controls]` keys, and applied to every race it starts.
 
-use oag_display::display::{BoostFovKick, CameraView, ChaseCamera, Fov};
+use oag_display::display::{BoostFovKick, CameraView, ChaseCamera, DynamicHud, Fov};
 use oag_gameplay::ControlScheme;
 use oag_gameplay::triggers::TriggerMode;
 use oag_physics::pilot_assist::Level;
@@ -41,6 +41,9 @@ pub struct Display {
     /// The REAR MARKERS row, on until it is changed.
     #[serde(default = "on")]
     pub rear_markers: bool,
+    /// The DYNAMIC HUD row.
+    #[serde(default)]
+    pub dynamic_hud: DynamicHud,
 }
 
 impl Default for Display {
@@ -48,6 +51,7 @@ impl Default for Display {
         Self {
             hud_style: None,
             rear_markers: on(),
+            dynamic_hud: DynamicHud::default(),
         }
     }
 }
@@ -191,6 +195,7 @@ impl Options {
                 }
                 .into(),
             ),
+            ("display.dynamic_hud", self.display.dynamic_hud.to_string()),
         ] {
             menu.seed(setting, &Value::Text(value));
         }
@@ -220,6 +225,11 @@ impl Options {
                 "off" => self.display.rear_markers = false,
                 _ => {}
             },
+            "display.dynamic_hud" => {
+                if let Ok(choice) = value.parse() {
+                    self.display.dynamic_hud = choice;
+                }
+            }
             "graphics.hud_safe_area" => {
                 if let Ok(percent) = value.parse() {
                     self.graphics.hud_safe_area = Some(percent);

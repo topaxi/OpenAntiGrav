@@ -18,6 +18,11 @@
 //! [`AMPLITUDE`] on Pulse's grids, [`amplitude_for`] scaling it to the share of the PSP's height on
 //! a title that never had the warp.
 
+use oag_ui::frontend::Draw;
+
+use crate::Frame;
+use crate::boost_smear::GlowStamp;
+
 /// How far the middle column's top and bottom edges move, in grid units, on both Pulse pressings.
 pub const AMPLITUDE: f32 = 35.0;
 /// The PSP's screen height, which the amplitude is a share of on a title without the warp.
@@ -102,6 +107,98 @@ pub fn bent_columns(rect: [f32; 4], size: (f32, f32), amplitude: f32) -> [[f32; 
         let bottom = column[1] + column[3] + bottom_left.max(bottom_right);
         [column[0], top, column[2], bottom - top]
     })
+}
+
+/// What `choice` does to a title's HUD in a camera view (`cockpit`: the internal one): whether
+/// the HUD is drawn, and whether bent. `off` hides only where the title's options list it;
+/// `concave` bends on every title; `default` bends where the title's own default does in that
+/// view (Pulse's, in the cockpit: `docs/ghidra/functions/psp-pulse-usa/hud-game-options.md`).
+#[must_use]
+pub fn dynamic_hud(
+    art: &oag_title::HudArt,
+    choice: oag_display::display::DynamicHud,
+    cockpit: bool,
+) -> (bool, bool) {
+    let list = art.dynamic_hud.as_ref().map(|list| list.value);
+    let shown = list.is_none() || choice.shows_hud();
+    let default_bends = list.is_some_and(|list| list.default_bends_in_cockpit) && cockpit;
+    (shown, shown && choice.bends(default_bends))
+}
+
+/// The warp on one HUD, for a renderer that moves its own vertices.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bend {
+    /// The grid the HUD is laid out in, whose edges the warp leaves in place.
+    pub size: (f32, f32),
+    /// [`amplitude_for`] the title and grid.
+    pub amplitude: f32,
+}
+
+impl Bend {
+    /// The warp of a title's HUD on a grid of `size`.
+    #[must_use]
+    pub fn of(art: &oag_title::HudArt, size: (f32, f32)) -> Self {
+        Self {
+            size,
+            amplitude: amplitude_for(art.dynamic_hud.is_some(), size.1),
+        }
+    }
+
+    /// [`dy`] at `(x, y)` in grid units.
+    #[must_use]
+    pub fn dy(&self, x: f32, y: f32) -> f32 {
+        dy(x, y, self.size, self.amplitude)
+    }
+}
+
+/// Whether the warp moves a draw's corners: a turned sprite's are not its rectangle's and a
+/// triangle carries its own, so both stay flat.
+#[must_use]
+pub fn bends(draw: &Draw) -> bool {
+    match draw {
+        Draw::RotatedSprite { rotation, .. } | Draw::BlendedSprite { rotation, .. } => {
+            *rotation == 0.0
+        }
+        Draw::Triangles(_) | Draw::SolidTriangles { .. } => false,
+        _ => true,
+    }
+}
+
+/// The boost glow's rectangles under a bent HUD: the stamp chain reads the HUD's pixels inside
+/// a rectangle, so a bent bar's stamp follows it column by column. `margin` is how far the
+/// warp's screen reaches beside and above the grid, `[across, down]`.
+#[must_use]
+pub fn bent_glow(glow: &[GlowStamp], bend: Bend, margin: [f32; 2]) -> Vec<GlowStamp> {
+    let [mx, my] = margin;
+    let screen = (bend.size.0 + 2.0 * mx, bend.size.1 + 2.0 * my);
+    glow.iter()
+        .flat_map(|stamp| {
+            let [x, y, w, h] = stamp.rect;
+            bent_columns([x + mx, y + my, w, h], screen, bend.amplitude).map(|[x, y, w, h]| {
+                GlowStamp {
+                    rect: [x - mx, y - my, w, h],
+                    ..*stamp
+                }
+            })
+        })
+        .collect()
+}
+
+/// Readies `frame` for a renderer that moves each vertex by `bend`: the [`COLUMNED`] bars are
+/// cut into their columns, the glow follows, and [`Frame::bend`] says to move the vertices.
+pub fn bend_frame(frame: &mut Frame, bend: Bend) {
+    let strips = &frame.columns;
+    frame.sprites = std::mem::take(&mut frame.sprites)
+        .into_iter()
+        .flat_map(|draw| match draw {
+            Draw::Sprite { rect, uv, color } if strips.contains(&rect) => columns(rect, uv)
+                .map(|(rect, uv)| Draw::Sprite { rect, uv, color })
+                .to_vec(),
+            other => vec![other],
+        })
+        .collect();
+    frame.glow = bent_glow(&frame.glow, bend, [0.0; 2]);
+    frame.bend = Some(bend);
 }
 
 #[cfg(test)]
@@ -199,5 +296,42 @@ mod tests {
             cut.iter()
                 .all(|(r, uv)| r[1] == 240.0 && r[3] == 8.0 && uv[3] == 4.0)
         );
+    }
+
+    /// A columned bar is cut so each column's corners can move; any other sprite stays whole.
+    #[test]
+    fn bending_a_frame_cuts_the_columned_bars_alone() {
+        let bar = [300.0, 240.0, 140.0, 8.0];
+        let other = [10.0, 10.0, 20.0, 20.0];
+        let sprite = |rect| Draw::Sprite {
+            rect,
+            uv: [0.0, 0.0, 16.0, 16.0],
+            color: [1.0; 4],
+        };
+        let mut frame = Frame {
+            sprites: vec![sprite(bar), sprite(other)],
+            columns: vec![bar],
+            ..Frame::default()
+        };
+        let bend = Bend {
+            size: PSP,
+            amplitude: A,
+        };
+        bend_frame(&mut frame, bend);
+        assert_eq!(frame.sprites.len(), COLUMNS + 1);
+        assert_eq!(frame.bend, Some(bend));
+    }
+
+    #[test]
+    fn a_turned_sprite_and_a_triangle_stay_flat() {
+        let turned = |rotation| Draw::RotatedSprite {
+            rect: [0.0; 4],
+            uv: [0.0; 4],
+            color: [1.0; 4],
+            rotation,
+        };
+        assert!(bends(&turned(0.0)));
+        assert!(!bends(&turned(1.0)));
+        assert!(!bends(&Draw::Triangles(Vec::new())));
     }
 }
