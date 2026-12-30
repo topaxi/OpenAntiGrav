@@ -65,7 +65,7 @@ BASELINE: dict[str, int] = {
     "ports/n3ds/drive/src/team_select.rs": 4,
     "ports/n3ds/drive/src/track_select.rs": 1,
     "ports/n3ds/drive/src/variants.rs": 3,
-    "ports/n3ds/packer/src/bin/convert.rs": 14,
+    "ports/n3ds/packer/src/convert.rs": 14,
     "ports/psp/race/src/iso.rs": 1,
     "ports/psp/race/src/main.rs": 1,
     "ports/psp/race/src/play.rs": 4,

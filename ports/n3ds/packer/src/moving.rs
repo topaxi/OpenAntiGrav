@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use oag_console_pack::moving as plain;
 use oag_mesh::mesh::{AnimTrack, Model, Motion};
 use oag_vex::vex;
@@ -41,6 +41,7 @@ pub fn write(
     card: Card,
     rig: Option<plain::Rig>,
     pack: &Path,
+    store: &dyn crate::Store,
 ) -> Result<()> {
     let nodes = model
         .anim_nodes
@@ -97,8 +98,8 @@ pub fn write(
         "the .move file does not read back"
     );
     let path = pack.with_extension("move");
-    std::fs::write(&path, &bytes).with_context(|| path.display().to_string())?;
-    println!(
+    store.write(&path, &bytes)?;
+    say!(
         "moving: {} nodes, {} texture transforms, {} of {} draws hang on one, {} bytes",
         moving.nodes.len(),
         moving.tracks.len(),

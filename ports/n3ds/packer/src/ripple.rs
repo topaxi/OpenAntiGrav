@@ -21,7 +21,7 @@ impl Road {
     /// it authors no spans.
     pub fn of(blob: &[u8], bases: Bases) -> Self {
         let movable = oag_raceplay::quake_movable(blob).unwrap_or_else(|why| {
-            println!("no road for the Quake to lift: {why}");
+            say!("no road for the Quake to lift: {why}");
             Default::default()
         });
         Self {
@@ -72,7 +72,7 @@ impl Road {
     /// The sidecar, where any vertex can be lifted.
     pub fn sidecar(&self) -> Option<Vec<u8>> {
         (!self.entries.is_empty()).then(|| {
-            println!("{} vertices the Quake's wave can lift", self.entries.len());
+            say!("{} vertices the Quake's wave can lift", self.entries.len());
             ripple::write(&self.entries)
         })
     }

@@ -6,6 +6,7 @@ use n3ds_drive::painter::Fit;
 use n3ds_drive::team_select::Craft;
 use oag_console_pack as pack;
 use oag_core::math::Mat4;
+use oag_mesh::stereo::{Eye, EyePair, Side, Strength, pair};
 
 use crate::gpu;
 use crate::moving::Moving;
@@ -21,12 +22,17 @@ pub struct Ship {
     /// Drawn over a finished race: the model's own depth, squashed to the nearest slice of the
     /// buffer, which the race's is behind.
     over: bool,
+    /// The eyes' offsets at the full slider, for a model with a depth of its own; the others
+    /// stand at screen depth, as on the desktop.
+    eyes: Option<EyePair>,
 }
 
 impl Ship {
     /// `craft`'s model out of the data folder, on a page of `grid`.
     pub fn load(craft: &Craft, grid: (f32, f32)) -> Result<Self, String> {
-        Self::read(&craft.pack, craft.view_projection, craft.place, grid)
+        let mut ship = Self::read(&craft.pack, craft.view_projection, craft.place, grid)?;
+        ship.eyes = craft.eyes.map(|base| pair(base, Strength::default()));
+        Ok(ship)
     }
 
     /// The converted model `pack` at `place` under `view_projection`, on a page of `grid`.
@@ -52,6 +58,7 @@ impl Ship {
             fit: (grid.0 * fit.scale / 400.0, grid.1 * fit.scale / 240.0),
             from: now(),
             over: false,
+            eyes: None,
         })
     }
 
@@ -79,12 +86,20 @@ impl Ship {
         self.from = now() - (f64::from(seconds) * f64::from(ctru_sys::SYSCLOCK_ARM11)) as u64;
     }
 
-    /// Over the page just drawn into an eye. `both` says both eyes are drawn.
-    pub fn draw(&mut self, screen: &mut gpu::Gpu, both: bool) {
+    /// Over the page just drawn into `eye`, 0 the left, with the 3D slider at `slider`.
+    pub fn draw(&mut self, screen: &mut gpu::Gpu, eye: usize, slider: f32) {
         let seconds = (now() - self.from) as f64 / f64::from(ctru_sys::SYSCLOCK_ARM11);
         self.scene.animate(seconds as f32);
         let (wide, tall) = self.fit;
-        let view = self.view_projection * self.place;
+        let seen = self.eyes.map_or(self.view_projection, |EyePair { a, b }| {
+            let pair = EyePair {
+                a: a * slider,
+                b: b * slider,
+            };
+            let side = Side::BOTH[eye];
+            Eye { side, pair }.through(self.view_projection)
+        });
+        let view = seen * self.place;
         let (scale, shift) = if self.over { (0.01, -0.99) } else { (1.0, 0.0) };
         // The camera's clip space (y up, depth 0 to 1) as the PICA200 takes it: the screen
         // turned a quarter, depth -1 near and 0 far.
@@ -98,9 +113,7 @@ impl Ship {
             ]
         };
         self.scene.environment = self.place;
-        if both {
-            screen.clear_depth();
-        }
+        screen.clear_depth();
         screen.unlit();
         screen.matrix(rows(Mat4::IDENTITY));
         for blended in [false, true] {

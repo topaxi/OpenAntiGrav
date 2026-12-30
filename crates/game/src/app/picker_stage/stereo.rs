@@ -28,11 +28,7 @@ impl PickerStage {
     }
 }
 
-/// `view_projection` of a camera standing at the origin and looking down `-Z`, as the craft's
-/// screens pose it, through `eye`: the offset goes in the view, which is the identity, and the
-/// shift after the projection.
+/// `view_projection` as `eye` sees it, or as it is for a mono picture.
 pub(super) fn through(eye: Option<Eye>, view_projection: Mat4) -> Mat4 {
-    eye.map_or(view_projection, |eye| {
-        eye.projection(view_projection) * eye.view(Mat4::IDENTITY)
-    })
+    eye.map_or(view_projection, |eye| eye.through(view_projection))
 }

@@ -125,6 +125,9 @@ pub struct RaceSim {
     /// What moves on the circuit, and when what is triggered started.
     pub(super) movers: crate::movers::Movers,
     pub(super) spline: Arc<Spline>,
+    /// Built from [`Self::spline`], and beside it because [`Self::circuit_hash`] reads the
+    /// spline's text: what is only derived may not move that hash.
+    pub(super) roads: Arc<crate::spline::roads::Roads>,
     /// The authored racing line, as the opponents' drivers want it.
     ///
     /// Built once from [`Self::spline`] and **index-parallel to [`Self::ai_order`]**,

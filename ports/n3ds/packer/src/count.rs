@@ -47,7 +47,7 @@ pub fn report(built: &pack::Pack<'_>) {
     for distance in [1617.0, 897.0, 1257.0] {
         let (eye, target, up) = path.pose(distance);
         let ahead = target - eye;
-        println!(
+        say!(
             "pose at {distance}: --camera-pose={},{},{},{},{},{},{},{},{} --camera-fov {}",
             eye.x,
             eye.y,
@@ -65,9 +65,11 @@ pub fn report(built: &pack::Pack<'_>) {
         // The viewer's frames at 3 units a frame.
         for frame in [60_u16, 120, 180, 240, 300, 360, 420] {
             let seen = view(built, &path, f32::from(frame - 1) * 3.0, sets);
-            println!(
+            say!(
                 "{name}, frame {frame}: draws {}, triangles {}, merged would be {}",
-                seen.draws, seen.triangles, seen.merged
+                seen.draws,
+                seen.triangles,
+                seen.merged
             );
         }
         let (mut most, mut sum, mut samples) = (View::default(), View::default(), 0_usize);
@@ -83,7 +85,7 @@ pub fn report(built: &pack::Pack<'_>) {
             samples += 1;
             distance += 3.0;
         }
-        println!(
+        say!(
             "{name}, round the circuit ({samples} views): maximum draws {}, triangles {}, merged {}; mean draws {}, triangles {}, merged {}",
             most.draws,
             most.triangles,

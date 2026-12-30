@@ -127,6 +127,8 @@ pub struct Craft {
     pub skin: Option<String>,
     pub view_projection: Mat4,
     pub place: Mat4,
+    /// The game's own eye offsets for it in 3D, `None` for a model at screen depth.
+    pub eyes: Option<oag_title::EyeBase>,
 }
 
 impl TeamSelect {
@@ -530,6 +532,7 @@ impl TeamSelect {
             skin,
             view_projection,
             place,
+            eyes: source.title.looks.stereo.and_then(|law| law.craft),
         }))
     }
 

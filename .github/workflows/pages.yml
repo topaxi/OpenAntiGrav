@@ -136,3 +136,46 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name oag-play --branch main
+
+  # The 3DS converter the website's page loads (docs/tools/web-converter.md, "Publishing"):
+  # built and put in the asset bucket under convert-3ds/<channel>/, a tag's as `release`, any
+  # other run's as `nightly`. Off unless the repository variable CONVERT_3DS is `true`, which
+  # waits for a release that carries the 3DS program. CONVERT_3DS_PROGRAM_URL is where the page
+  # offers that program; empty shows no link. Independent of the browser build above.
+  converter:
+    name: publish the 3DS converter
+    if: ${{ vars.CONVERT_3DS == 'true' && vars.CLOUDFLARE_ACCOUNT_ID != '' }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: cloudflare-pages
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: wasm32 target
+        run: rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ports/n3ds
+      - name: wasm-bindgen and wasm-opt
+        run: |
+          bin="$HOME/.local/bin"
+          mkdir -p "$bin"
+          want=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/"/, "", $3); print $3; exit }' ports/n3ds/Cargo.lock)
+          curl -sSfL "https://github.com/rustwasm/wasm-bindgen/releases/download/${want}/wasm-bindgen-${want}-x86_64-unknown-linux-musl.tar.gz" \
+            | tar -xz --strip-components=1 -C "$bin" "wasm-bindgen-${want}-x86_64-unknown-linux-musl/wasm-bindgen"
+          curl -sSfL "https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz" \
+            | tar -xz --strip-components=2 -C "$bin" binaryen-version_134.a/bin/wasm-opt
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: build and upload
+        env:
+          CHANNEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || 'nightly' }}
+          OAG_PROGRAM_URL: ${{ vars.CONVERT_3DS_PROGRAM_URL }}
+          # A tag names itself; the checkout has no history for `git describe` otherwise.
+          OAG_BUILD_LABEL: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          OAG_WRANGLER: npx --yes wrangler@4
+        run: |
+          scripts/build-web-converter.sh "$CHANNEL" target/convert-3ds
+          scripts/upload-web-converter.sh target/convert-3ds "$CHANNEL" "$ASSET_BUCKET"

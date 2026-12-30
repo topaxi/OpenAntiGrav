@@ -209,7 +209,7 @@ impl Effects {
             spark: art.spark.clone(),
             beam: None,
             psp_strips: art.psp_strips,
-            quads: Quads::with_room(PointCorner, LIST_QUADS),
+            quads: Quads::with_room(PointCorner, art.library.profile_cell(), LIST_QUADS),
             cannon: [None, None],
             rounds: [Vec::new(), Vec::new()],
         })

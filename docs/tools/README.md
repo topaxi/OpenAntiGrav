@@ -41,6 +41,9 @@ slice at a time, the race load on a Web Worker over shared memory, the
 workflow that deploys it to Cloudflare Pages, and what is not there yet (sound,
 movies).
 
+[The console converter in a browser](web-converter.md) covers the page that turns a
+player's disc into the 3DS program's data folder.
+
 [Running under Wine / Proton](wine.md) covers `just wine-run` and `just wine-check`; [Testing on a Windows VM](windows-vm.md) drives a real Windows guest over SSH.
 
 [Releases and CI](releases.md) covers the two GitHub workflows: what `ci.yml` gates, and

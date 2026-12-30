@@ -130,22 +130,23 @@ impl DisruptorFx {
         self.craft[slot].map(|live| live.cur.clamp(0.0, 1.0))
     }
 
-    /// Each live halo's matrix (the camera-facing frame the Plasma halo takes, at the bolt's end,
-    /// scaled by the ease), grey tint `1 - age / life` and the age its textures play at, in slot
-    /// order.
+    /// Each live halo's slot, matrix (the camera-facing frame the Plasma halo takes, at the
+    /// bolt's end, scaled by the ease), grey tint `1 - age / life` and the age its textures play
+    /// at, in slot order.
     pub(crate) fn halo_draws(
         &self,
         camera: Mat4,
-    ) -> [Option<(Mat4, f32, f32)>; PLASMA_BLAST_SLOTS] {
-        std::array::from_fn(|slot| {
-            let (halo, law) = (self.halos[slot]?, self.halo_law?);
-            let matrix =
-                pulse_halo_frame(halo.position, camera) * Mat4::from_scale(Vec3::splat(halo.ease));
-            Some((
-                matrix,
-                (1.0 - halo.age / law.life).clamp(0.0, 1.0),
-                halo.age,
-            ))
-        })
+    ) -> impl Iterator<Item = (usize, (Mat4, f32, f32))> + '_ {
+        let law = self.halo_law;
+        self.halos
+            .iter()
+            .enumerate()
+            .filter_map(move |(slot, halo)| {
+                let (halo, law) = (halo.as_ref()?, law.as_ref()?);
+                let matrix = pulse_halo_frame(halo.position, camera)
+                    * Mat4::from_scale(Vec3::splat(halo.ease));
+                let tint = (1.0 - halo.age / law.life).clamp(0.0, 1.0);
+                Some((slot, (matrix, tint, halo.age)))
+            })
     }
 }

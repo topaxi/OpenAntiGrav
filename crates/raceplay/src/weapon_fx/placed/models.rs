@@ -105,9 +105,7 @@ fn disruptor(race: &Race, camera: Mat4) -> impl Iterator<Item = Standing> + '_ {
         .weapons
         .disruptor
         .halo_draws(camera)
-        .into_iter()
-        .flatten()
-        .map(move |(place, grey, age)| standing(EffectModel::DisruptorHalo, place, age, grey));
+        .map(move |(_, (place, grey, age))| standing(EffectModel::DisruptorHalo, place, age, grey));
     let craft = (0..usize::from(world.ship_count)).filter_map(move |slot| {
         let grey = race.fx.weapons.disruptor.craft_grey(slot)?;
         if slot == race.core.player_slot() && race.fx.weapons.own_hull_hidden {

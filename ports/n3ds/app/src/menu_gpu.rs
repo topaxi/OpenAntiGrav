@@ -290,7 +290,7 @@ pub fn draw_alone(
             pages.draw(screen);
         }
         if let Some(ship) = &mut ship {
-            ship.draw(screen, slider > 0.0);
+            ship.draw(screen, eye, slider);
         }
         crate::saver::draw(screen);
     }

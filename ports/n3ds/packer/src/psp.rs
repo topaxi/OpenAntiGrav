@@ -188,7 +188,7 @@ pub fn clipping(built: &pack::Pack<'_>, near_plane: f32) {
     }
     let crossing = hit.iter().filter(|h| h.0).count();
     let dropped = hit.iter().filter(|h| h.1).count();
-    println!(
+    say!(
         "PSP clipping over {views} views: triangles across the near plane ({near_plane}) mean {} max {near_most}, \
          past the guard band mean {} max {guard_most}; draws that ever cross {crossing}, ever pass the band {dropped}, of {}",
         near_sum / views,

@@ -68,7 +68,7 @@ pub fn adverts(spec: &str, name: &str, blob: &[u8]) -> Result<Vec<Card>> {
     let seed = oag_raceplay::adverts::pool_seed(&oag_raceplay::Options::default(), name);
     let cards =
         oag_raceplay::adverts::load(&mut archives, &manifest, &road, adverts, seed, &mut report);
-    report.iter().for_each(|line| println!("{line}"));
+    report.iter().for_each(|line| say!("{line}"));
     Ok(cards)
 }
 
@@ -104,7 +104,7 @@ pub fn load(spec: &str, blob: &[u8], track: &str, board: &str) -> Result<Gantry>
         ClockRule::Measured,
         &mut report,
     );
-    report.iter().for_each(|line| println!("{line}"));
+    report.iter().for_each(|line| say!("{line}"));
     let card = card.context("no gantry")?;
     Ok(Gantry {
         view_projection: card.view_projection.to_cols_array(),

@@ -296,6 +296,10 @@ pub struct EmitterSpec {
     /// Alpha over the particle's life, in the source's own byte scale -
     /// divide by [`EmitterSpec::colour_divisor`] rather than by 255.
     pub alpha: Channel,
+    /// Where [`Self::size`] is read past its keys, for a template's looping channel.
+    pub size_repeat: template::Repeat,
+    /// [`Self::size_repeat`], for [`Self::alpha`].
+    pub alpha_repeat: template::Repeat,
     /// What [`EmitterSpec::alpha`] treats as fully opaque, from the source's
     /// [`ColourScale`]. The palette is already normalised at parse; this is
     /// the alpha channel's share of the same conversion.
@@ -1429,6 +1433,7 @@ mod riding;
 mod tint;
 use particle::Particle;
 pub use tint::Tint;
+pub mod profile;
 mod quad;
 mod sink;
 use quad::{billboard, quad};

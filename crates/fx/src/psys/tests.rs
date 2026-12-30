@@ -41,6 +41,8 @@ pub(super) fn effect(name: &str, looping: bool, duration_ticks: f32) -> std::syn
             live_cap: 100,
             size: constant(1.0),
             alpha: constant(255.0),
+            size_repeat: template::Repeat::NONE,
+            alpha_repeat: template::Repeat::NONE,
             colour_divisor: ColourScale::Full.divisor(),
             palette: Box::new([[1.0; 4]; 256]),
             colour_mode: ColourMode::RandomEntry,

@@ -18,6 +18,8 @@ pub struct Sheet {
     pub side: u32,
     /// The rows of `texels`, a power of two.
     pub height: u32,
+    /// Where the glow of the particles without a sprite is.
+    pub profile: Option<[f32; 4]>,
 }
 
 pub struct Effects {
@@ -53,6 +55,7 @@ fn sheet(art: &craft_fx::SparkArt) -> Option<Sheet> {
         texels,
         side,
         height,
+        profile: art.library.profile_cell(),
     })
 }
 

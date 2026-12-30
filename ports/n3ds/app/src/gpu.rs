@@ -707,8 +707,8 @@ impl Gpu {
     }
 
     /// Writes the far depth over the whole of the eye and no colour. Without it a real New
-    /// 3DS cuts blocks out of a model drawn over a page, in the right eye
-    /// (`ports/n3ds/README.md`, "Holes in the right eye").
+    /// 3DS cuts blocks out of a model drawn over a page
+    /// (`ports/n3ds/README.md`, "Holes in a menu's model").
     pub fn clear_depth(&mut self) {
         let cover = Rc::clone(&self.cover);
         self.over(false);

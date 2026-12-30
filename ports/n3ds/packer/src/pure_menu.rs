@@ -3,11 +3,14 @@
 
 use anyhow::{Result, anyhow};
 
+use crate::progress::Meter;
+
 /// Walks every screen of the chain in one language, with nothing locked.
 pub fn record(
     image: &str,
     title: &'static oag_title::Title,
     worded: &n3ds_drive::shell::Shell,
+    meter: &mut Meter<'_>,
 ) -> Result<()> {
     oag_raceplay::campaign::unlock::set_unlock_all(true);
     let walked = n3ds_drive::pure_campaign::Campaign::open(
@@ -24,8 +27,8 @@ pub fn record(
     oag_raceplay::campaign::unlock::set_unlock_all(false);
     let (rows, report) = walked.map_err(|e| anyhow!(e))?;
     for line in report {
-        println!("{line}");
+        meter.line(&line);
     }
-    println!("  Pure's chain: {rows} rows with art");
+    meter.line(&format!("  Pure's chain: {rows} rows with art"));
     Ok(())
 }

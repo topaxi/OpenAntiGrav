@@ -18,7 +18,7 @@ pub fn apply(model: &mut Model, spec: &str, blob: &[u8]) -> Result<()> {
         return Ok(());
     };
     let done = mesh::track_shadow::darken(model, &shadow);
-    println!(
+    say!(
         "circuit shadows: {} hull(s) darkened {} triangle(s), cut into {}",
         shadow.hulls.len(),
         done.shadowed,

@@ -32,7 +32,7 @@ impl Glow {
         let mut report = Vec::new();
         let art = oag_raceplay::craft_fx::hull_overlay_art(&mut archives, title, &mut report);
         let worn = oag_raceplay::craft_glow::overlays_worn(title);
-        report.iter().for_each(|line| println!("{line}"));
+        report.iter().for_each(|line| say!("{line}"));
         // The absorb one is first, so a title without the second keeps its place.
         let textures = art
             .into_iter()

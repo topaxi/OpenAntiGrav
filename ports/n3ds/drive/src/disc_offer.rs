@@ -28,6 +28,15 @@ pub fn choices(image: &str, language: Option<&str>) -> Result<String, String> {
     choices_from(&mut archives, title, &strings)
 }
 
+/// Every circuit the disc's `documents` define, of the kinds the title races on.
+#[must_use]
+pub fn tracks(
+    title: &oag_title::Title,
+    documents: &[String],
+) -> Vec<oag_raceplay::catalogue::Track> {
+    oag_raceplay::catalogue::all_tracks_of_kinds(documents, title.race.circuit_kinds)
+}
+
 /// [`choices`] of a source already open, worded from a string table already read: what a port
 /// whose menu has just loaded holds ([`crate::shell::Shell`]).
 ///
@@ -41,7 +50,7 @@ pub fn choices_from(
 ) -> Result<String, String> {
     let front_end = title.front_end.ok_or("the title has no front end")?;
     let documents = oag_raceplay::catalogue::documents(archives, &[title.plugin_definition]);
-    let tracks = oag_raceplay::catalogue::all_tracks_of_kinds(&documents, title.race.circuit_kinds);
+    let tracks = tracks(title, &documents);
     let teams: Vec<_> = documents
         .iter()
         .flat_map(|document| oag_raceplay::catalogue::teams(document))

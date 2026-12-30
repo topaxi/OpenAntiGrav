@@ -433,7 +433,7 @@ impl World {
                 if let Some(pages) = &mut pages {
                     pages.draw(screen);
                 }
-                ship.draw(screen, slider > 0.0);
+                ship.draw(screen, eye, slider);
                 crate::saver::draw(screen);
             }
             return;
@@ -570,7 +570,7 @@ impl World {
                     pages.draw(screen);
                 }
                 if let Some(cup) = &mut cup {
-                    cup.draw(screen, slider > 0.0);
+                    cup.draw(screen, eye, slider);
                 }
                 crate::saver::draw(screen);
             });

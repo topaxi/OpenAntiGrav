@@ -74,7 +74,11 @@ impl System {
 
     /// A particle's alpha and palette colour at `age`.
     fn paint(&self, spec: &EmitterSpec, particle: &Particle, age: f32) -> (f32, [f32; 4]) {
-        let alpha = channel_sample(&spec.alpha, age, particle.alpha_sample) / spec.colour_divisor;
+        let alpha = channel_sample(
+            &spec.alpha,
+            spec.alpha_repeat.fold(age),
+            particle.alpha_sample,
+        ) / spec.colour_divisor;
         let colour = spec
             .colour_mode
             .colour(&spec.palette, age, particle.colour_index, self.light);
