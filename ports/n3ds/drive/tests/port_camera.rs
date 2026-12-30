@@ -1,10 +1,11 @@
 //! The camera and the air brake flaps as a console's race has them, on the disc's own data.
 
 use n3ds_drive::TICK_SECONDS;
-use n3ds_drive::field::Field;
+use n3ds_drive::field::{Choice, Field, options};
 use n3ds_drive::forced::Forced;
 use oag_display::display::CameraView;
 use oag_gameplay::InputSnapshot;
+use oag_raceplay::{Race, ViewSetup};
 use oag_raceplay::race_camera::Picture;
 
 const ASPECT: f32 = 400.0 / 240.0;
@@ -364,4 +365,62 @@ fn a_consoles_flight_shows_the_track_panel_and_lets_it_go() {
         field.tick(InputSnapshot::EMPTY);
     }
     assert!(field.panel.is_none(), "the panel's pictures were kept");
+}
+
+/// Red if a port's Pure Zone race frames from the player team's file instead of `Zone_01`'s, or
+/// frames it differently from the desktop's race
+/// (`docs/gameplay/race-modes.md`, "Pure's Zone cameras are `Zone_01`'s own").
+#[test]
+#[ignore = "needs the Pure PSP disc image"]
+fn a_consoles_pure_zone_race_frames_from_zone_01_as_the_desktop_does() {
+    let Some(image) = oag_testdata::image("pure-psp-eu.chd") else {
+        return;
+    };
+    let source = image.to_str().expect("a path");
+    let choice = Choice {
+        mode: oag_race::Mode::Zone,
+        track: r"Data\Zone\01_Zone\track.vex".to_string(),
+        ..Choice::default()
+    };
+    let loaded = oag_raceplay::load_sim(&options(source, &choice)).expect("the race loads");
+    let mut disc =
+        oag_source::title::open_server_source(source, Vec::new(), Vec::new()).expect("opens");
+    let zone = disc
+        .archives
+        .read_name(r"Data\Ships\Zone_01\handlingstats.xml")
+        .expect("Zone_01's file");
+    let zone = oag_tables::handling::from_blob(&zone).expect("it parses");
+    assert_eq!(loaded.stats.external_camera_close, zone.external_camera_close);
+    assert_eq!(loaded.stats.external_camera_far, zone.external_camera_far);
+
+    let view = ViewSetup::headless_on(&options(source, &choice), &loaded.circuit);
+    let mut desktop = Race::start(loaded.setup, view, loaded.modules);
+    let mut port = Field::load(source, &choice).expect("the port loads");
+    let team = Choice {
+        mode: oag_race::Mode::TimeTrial,
+        track: r"Data\Environments\01_Vineta_K\track.vex".to_string(),
+        ..choice.clone()
+    };
+    let mut team = Field::load(source, &team).expect("the port loads");
+    let fov = port.fov;
+    for camera in [CameraView::Close, CameraView::Far] {
+        port.race.set_camera_view(camera);
+        desktop.set_camera_view(camera);
+        team.race.set_camera_view(camera);
+        let (ported, wanted) = (
+            port.race.camera_picture(fov, ASPECT),
+            desktop.camera_picture(fov, ASPECT),
+        );
+        assert_eq!(
+            (ported.fov, ported.eye),
+            (wanted.fov, wanted.eye),
+            "{camera:?}"
+        );
+        let theirs = team.race.camera_picture(fov, ASPECT).fov;
+        assert!(
+            (ported.fov - theirs).abs() > 0.05,
+            "{camera:?}: {} is the team's {theirs}",
+            ported.fov
+        );
+    }
 }
