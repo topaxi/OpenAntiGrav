@@ -296,6 +296,27 @@ CONSOLE_BUNDLED = {
         },
     ],
 }
+# What a console port's own build of `std` links that `cargo tree` does not name, from the
+# toolchain's `rust-src`. Both ports link `core`.
+for port, carrier in (("psp", "psp"), ("3ds", "ctru-sys")):
+    CONSOLE_BUNDLED[port] += [
+        {
+            "name": "compiler_builtins",
+            "license": "MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)",
+            "copyright": ["The compiler-builtins contributors, https://github.com/rust-lang/compiler-builtins"],
+            "notice": "licences/compiler-builtins-LICENSE.txt",
+            "texts": [],
+            "with": carrier,
+        },
+        {
+            "name": "rustc-demangle",
+            "license": "MIT OR Apache-2.0",
+            "copyright": ["Copyright (c) 2014 Alex Crichton"],
+            "notice": "licences/rustc-demangle-MIT.txt",
+            "texts": ["Apache-2.0"],
+            "with": carrier,
+        },
+    ]
 # The desktop `BUNDLED` entries a console port carries too, where the named crate is linked.
 CONSOLE_SHARES = ["PromptFont", "Rust std library"]
 # Unbounded is the launcher's lettering, so a port carries it where its program draws one.

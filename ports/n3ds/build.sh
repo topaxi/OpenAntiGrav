@@ -19,6 +19,10 @@ mkdir -p "$OAG_N3DS_MAPS"
 cargo "+$toolchain" build -j6 --release -p n3ds-app --target armv6k-nintendo-3ds \
     -Z build-std=std,panic_abort -Z build-std-features=panic-unwind "$@"
 ./check-link.sh "$out"
+# Nothing is linked that the LICENCES page does not name (`docs/tools/licences.md`).
+for elf in "$out"/*.elf; do
+    python3 -I ../../scripts/check-link-licences.py 3ds "$elf" "${elf%.elf}.map"
+done
 for elf in "$out"/*.elf; do
     extra=()
     name=$(basename "$elf")

@@ -49,6 +49,8 @@ build() {
         --config "patch.crates-io.psp.path='$psp'" "$@"
 }
 out=target/mipsel-sony-psp/release
+mkdir -p "$out"
+export OAG_PSP_MAP="$PWD/$out/psp-race.map"
 build "$@"
 # Again with the hot functions placed in the instruction cache, which takes their sizes.
 mkdir -p target/order
@@ -64,5 +66,7 @@ python3 -I fix-prx.py "$out/psp-race.prx"
 "$tools/pack-pbp" "$out/psp-race.EBOOT.PBP" "$out/psp-race.PARAM.SFO" NULL NULL NULL NULL NULL "$out/psp-race.prx" NULL
 # The program may not grow past its row (`README.md`, "The memory ratchet").
 python3 -I check-memory.py --program "$out/psp-race.EBOOT.PBP"
+# Nothing is linked that the LICENCES page does not name (`docs/tools/licences.md`).
+python3 -I ../../scripts/check-link-licences.py psp "$out/psp-race" "$out/psp-race.map"
 # The program is whole by now: the search that repairs this needs it.
 python3 -I order.py --check "$out/psp-race" race/places.txt
