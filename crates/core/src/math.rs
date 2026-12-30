@@ -95,6 +95,12 @@ pub fn sin(x: f32) -> f32 {
     libm::sinf(x)
 }
 
+/// `tan`, from our own libm rather than the platform's. See [`acos`].
+#[must_use]
+pub fn tan(x: f32) -> f32 {
+    libm::tanf(x)
+}
+
 /// `atan2(y, x)`, from our own libm rather than the platform's. See [`acos`].
 #[must_use]
 pub fn atan2(y: f32, x: f32) -> f32 {
