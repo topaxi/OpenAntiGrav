@@ -211,19 +211,6 @@ check-web:
 check-consoles:
     ./scripts/check-consoles.sh
 
-# Sends the last 3DS build (`ports/n3ds/build.sh`) to a 3DS on this network. First on the
-# console: the Homebrew Launcher, then Y. Without an address the console is found by itself;
-# `just send-3ds ADDRESS` where a router keeps broadcasts back. `3dslink` comes from the PATH
-# or from DEVKITPRO's tools.
-send-3ds address="" file="ports/n3ds/target/armv6k-nintendo-3ds/release/race.3dsx":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    export PATH="$PATH:${DEVKITPRO:-/opt/devkitpro}/tools/bin"
-    command -v 3dslink >/dev/null || { echo "3dslink not found: set DEVKITPRO to a devkitPro folder" >&2; exit 1; }
-    [ -f "$2" ] || { echo "no build at $2: run ports/n3ds/build.sh first" >&2; exit 1; }
-    echo "build of $(date -r "$2" '+%Y-%m-%d %H:%M'), $(du -h --apparent-size "$2" | cut -f1)"
-    exec 3dslink ${1:+-a "$1"} -r 10 "$2"
-
 # `--tests` builds what has tests to run - libraries, binaries, integration tests.
 #
 # `--cargo-profile quick` builds the workspace at opt-level 0 (Cargo.toml's
@@ -953,14 +940,16 @@ appimage-deck *ARGS:
 install-desktop-file *ARGS:
     ./scripts/install-desktop-file.sh "$@"
 
-# Build and put the game on a device: `just deploy android|deck [REV | FILE] [args]`.
+# Build and put the game on a device: `just deploy android|deck|n3ds [REV | FILE] [args]`.
 # Android gets an app of its own, "OpenAntiGrav (dev)", beside the release and the nightly.
 # No REV builds this checkout; a git rev builds in a temporary worktree (removed after, artifact kept in data/deploy-builds);
 # an .apk / .AppImage is deployed as is. Android installs with `adb install -r -d`
 # (a downgrade keeps the app's data); deck copies the portable AppImage over ssh
 # (`user@host` as an argument; `--fast` for a quick thin-LTO + mold dev build, never a release).
-# No game data - that is `just push-data`. See
-# scripts/deploy.sh, docs/tools/android.md and docs/tools/packaging.md#steam-deck
+# No game data - that is `just push-data`. n3ds builds the 3DS game and sends it to a console
+# waiting in the Homebrew Launcher (Y), found by itself or by its address as an argument;
+# `--skip-build` sends the last build; no REV. See
+# scripts/deploy.sh, docs/tools/android.md and docs/tools/packaging.md#steam-deck, ports/n3ds/README.md
 deploy TARGET *ARGS:
     ./scripts/deploy.sh {{TARGET}} {{ARGS}}
 

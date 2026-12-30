@@ -31,8 +31,10 @@ itself, and the code behind them are compiled in only with the feature `test-wor
 DEVKITPRO=... ./build.sh --features test-words
 ```
 
-`just send-3ds [ADDRESS]` sends the built `race.3dsx` to a console whose Homebrew Launcher waits
-for it (Y); without an address it looks for the console on the network.
+`just deploy n3ds [ADDRESS]` builds a player's `race.3dsx` and sends it to a console whose Homebrew
+Launcher waits for it (Y); without an address it looks for the console on the network. `--skip-build`
+sends the last build. Converted game data in `data/n3ds` goes inside, a devkitPro folder in
+`data/tools/devkitpro` is found without DEVKITPRO (`scripts/deploy-to-n3ds.sh`).
 
 Such a build says `test words: taken` as it starts. Data in the RomFS or the card is read either
 way: a player's build with data built in is a player's build. It writes `records.toml`,
