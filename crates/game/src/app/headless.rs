@@ -42,7 +42,7 @@ pub(crate) fn run_windowless(
     mut audio: oag_sound::Audio,
     music_discs: oag_sound::MusicDiscs,
 ) -> Result<()> {
-    let mut loaded = boot::load(options)?;
+    let mut loaded = boot::load_in(options, crate::front_end_style::style_of(settings))?;
     log::info!("{}: {}", loaded.title.name, options.source);
     // Nobody answers a capture, so the save notice is left out unless asked for.
     if !cli.diagnostics.boot_notice {

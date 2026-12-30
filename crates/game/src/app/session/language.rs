@@ -200,6 +200,13 @@ impl Session {
             // The art a texture pack draws is in the sheet: the frame and rows just rebuilt
             // sample the new one.
             stage.renderer.set_sprites(device, queue, &shell.sprites);
+            // Only a changed style changes the backdrop: a language keeps the running one.
+            if crate::front_end_style::restyles_menus(shell.title) {
+                if let Some(assets) = &shell.fury_backdrop {
+                    assets.install(&mut stage.renderer, device, queue);
+                }
+                stage.styled = (shell.fury_backdrop.as_ref()).and_then(|assets| assets.live());
+            }
             self.stalled = true;
         }
         self.shell = Some(shell);

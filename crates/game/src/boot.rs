@@ -153,12 +153,15 @@ pub use options::Options;
 /// Loads everything and builds the sequence.
 ///
 /// **The blocking whole**, for callers with nothing to draw while they wait: a
-/// headless capture, the ground-truth tests. A window uses the three phases
-/// this is made of - [`load_shell`], [`load_media`] and [`assemble`] - so that
-/// it can put the loading screen up between them. See [`Shell`] for why the
-/// line falls where it does.
+/// headless capture, the ground-truth tests. A window uses its three phases
+/// ([`load_shell`], [`load_media`], [`assemble`]) with the loading screen between them.
 pub fn load(options: &Options) -> Result<Boot> {
-    let (mut shell, archives, _title) = load_shell(options)?;
+    load_in(options, None)
+}
+
+/// [`load`] in the saved front-end `style` ([`load_shell_in`]).
+pub fn load_in(options: &Options, style: Option<&str>) -> Result<Boot> {
+    let (mut shell, archives, _title) = load_shell_in(options, style)?;
     // A throwaway tally: this caller is the one that blocks, so there is nothing
     // on screen to read it.
     let media = load_media(
@@ -397,6 +400,14 @@ pub struct Media {
 pub fn load_shell(
     options: &Options,
 ) -> Result<(Shell, oag_assets::Archives, &'static oag_title::Title)> {
+    load_shell_in(options, None)
+}
+
+/// [`load_shell`] in the saved front-end `style` (`crate::front_end_style::boot_profile`).
+pub fn load_shell_in(
+    options: &Options,
+    style: Option<&str>,
+) -> Result<(Shell, oag_assets::Archives, &'static oag_title::Title)> {
     let mut report = Vec::new();
     let mut steps = Steps::new();
     let oag_source::dlc::Scan {
@@ -415,10 +426,8 @@ pub fn load_shell(
         .with_context(|| format!("opening the archives in {}", options.source))?;
     // Which title this is was settled by the serial, here, and everything below
     // asks `profile` rather than asking the XML again. See ADR-0023.
-    // **A title with no recovered front end is still refused by name**, and no
-    // title is in that state today. What used to be refused here as well was a
-    // front end whose *chain* was only declared - Wipeout HD's - and that is now
-    // expressed rather than withheld: see `oag_title::Provenance` and ADR-0025.
+    // **A title with no recovered front end is refused by name**; one whose chain is only
+    // declared is not (`oag_title::Provenance`, ADR-0025).
     let front_end = title.front_end.ok_or_else(|| {
         anyhow::anyhow!(
             "{}'s front end is not recovered, so there is no sequence to walk: \
@@ -426,20 +435,11 @@ pub fn load_shell(
             title.name
         )
     })?;
-    // **A front end with no `MenuSkin`-shaped menu is not refused.** Wipeout
-    // 2048 is the one title in this state (ADR-0054): its boot chain walks
-    // and its screens are touch-icon grids drawn off `front_end.touch`, so
-    // the skin below is only what this build's *own* menus would draw in if
-    // they were ever opened on it - `oag_ui::placeholder`'s numbers, which
-    // belong to no disc and are never mistaken for a measurement.
+    // **A front end with no `MenuSkin`-shaped menu is not refused** (2048, ADR-0054): our own
+    // menus draw in `oag_ui::placeholder`'s numbers there, which belong to no disc.
     //
-    // **A PS2 source prefers `front_end.menu_ps2` over `front_end.menu`.**
-    // Only Wipeout Pulse fills the former today - see its own doc for why a
-    // title's PSP-authored `MenuSkin` scaled by grid ratio alone is an
-    // approximation `oag_ui::menu::Skin::new` already documents as one - and
-    // every other title's `None` falls straight through to `front_end.menu`
-    // exactly as before this axis existed, so this changes no title but
-    // Pulse's PS2 pressing.
+    // **A PS2 source prefers `front_end.menu_ps2` over `front_end.menu`** (its own doc says
+    // why); a title without one falls through to `front_end.menu`.
     let menu_skin = match archives.layout.platform {
         oag_title::Platform::Ps2 => front_end.menu_ps2.or(front_end.menu),
         _ => front_end.menu,
@@ -522,7 +522,7 @@ pub fn load_shell(
         &mut archives,
         front_end.root,
         title.plugin_definition,
-        profile,
+        &crate::front_end_style::boot_profile(profile, style),
         &fallback_images,
         movie_region,
         &mut report,

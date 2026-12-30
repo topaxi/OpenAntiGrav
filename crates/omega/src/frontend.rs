@@ -175,6 +175,10 @@ pub const BOOT: &oag_title::BootProfile = &oag_title::BootProfile {
     // takes the first, on the patch's `eboot.bin` as well as the base's - see
     // `docs/formats/omega-frontend.md`, "The colour-skin switch".
     colour_template: Some("WOHD_Colours"),
+    unused_styles: &[oag_title::boot::UnusedStyle {
+        colour_template: "Fury_Colours",
+        loading: crate::loading::FURY,
+    }],
     fallback_images: &[],
 };
 
