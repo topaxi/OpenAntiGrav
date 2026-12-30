@@ -201,6 +201,22 @@ pub fn bend_frame(frame: &mut Frame, bend: Bend) {
     frame.bend = Some(bend);
 }
 
+impl Frame {
+    /// The left and right edge a span cuts draw `index` of list `list` to (the lists in
+    /// [`Span::start`]'s order), for a renderer that lays text out itself rather than
+    /// scissoring. `None` where the span covers everything or the frame has none.
+    #[must_use]
+    pub fn cut_of(&self, list: usize, index: usize) -> Option<(f32, f32)> {
+        let span = self
+            .spans
+            .iter()
+            .rev()
+            .find(|span| span.start.get(list).is_some_and(|&from| index >= from))?;
+        let [x, _, width, _] = span.clip;
+        (x > -1.0e8).then_some((x, x + width))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
