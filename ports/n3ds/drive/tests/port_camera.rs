@@ -424,3 +424,57 @@ fn a_consoles_pure_zone_race_frames_from_zone_01_as_the_desktop_does() {
         );
     }
 }
+
+/// Red if a port's results table leaves the spectator camera alone under the d-pad, lets the
+/// press carry to the next page, or takes the end menu's up and down.
+#[test]
+#[ignore = "needs the Pulse PSP disc image"]
+fn a_consoles_results_table_cuts_the_spectator_with_the_d_pad() {
+    let Some(mut field) = raced_field() else {
+        return;
+    };
+    let slot = field.race.core.player_slot();
+    let tick = field.race.core.sim.world.tick;
+    field.race.core.sim.world.ships[slot].standing.finish_tick = Some(tick);
+    field.race.core.sim.world.race[slot].finished = true;
+    for _ in 0..seconds(3.0) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    let mut board = n3ds_drive::results::Board::of(&field);
+    let mut press = |field: &mut Field, board: &mut n3ds_drive::results::Board, button| {
+        let mut input = InputSnapshot::EMPTY;
+        input.buttons.inject_press(button);
+        board.spectate(&mut field.race, &mut input.buttons);
+        input.buttons
+    };
+    let mode = field.race.spectator_mode();
+    let mut left = press(&mut field, &mut board, n3ds_drive::Button::Up);
+    assert_ne!(field.race.spectator_mode(), mode, "the table left the camera");
+    assert!(
+        !left.take(n3ds_drive::Button::Up),
+        "the press carried over"
+    );
+    let watched = field.race.spectated();
+    press(&mut field, &mut board, n3ds_drive::Button::Right);
+    for _ in 0..seconds(0.1) {
+        field.tick(InputSnapshot::EMPTY);
+    }
+    assert_ne!(field.race.spectated(), watched, "right left the craft");
+
+    let mut confirm = InputSnapshot::EMPTY;
+    confirm.buttons.inject_press(n3ds_drive::Button::Cross);
+    board.press(&mut confirm.buttons, false);
+    let mode = field.race.spectator_mode();
+    let mut left = press(&mut field, &mut board, n3ds_drive::Button::Up);
+    assert_eq!(field.race.spectator_mode(), mode, "the menu's up cut the camera");
+    assert!(left.take(n3ds_drive::Button::Up), "the menu lost its up");
+}
+
+/// Red if a port stops calling [`n3ds_drive::results::Board::spectate`] on its finished race.
+#[test]
+fn both_consoles_send_the_d_pad_to_the_table() {
+    let n3ds = include_str!("../../app/src/race.rs");
+    assert!(n3ds.contains("shown.spectate(&mut session.field, &mut menu_input);"));
+    let psp = include_str!("../../../psp/race/src/main.rs");
+    assert!(psp.contains("pausing.spectate(&mut session.field);"));
+}

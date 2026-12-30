@@ -127,8 +127,12 @@ While the camera stands away from the craft (the last three) a port masks its dr
 camera's own section (`Race::off_craft_section`), not by the craft's. Each console draws the
 static's two strips itself; the node, its offsets and its noise are the camera's.
 
-Not shared with the consoles: the flights a transit seat or the demo camera flies, the lift a
-Quake wave gives the camera and the d-pad on the race-end photo screen.
+Behind the finished race, the d-pad cuts the spectator while the results table is up
+(`Race::spectator_buttons`, `n3ds_drive::results::Board::spectate`): a console has no
+`Race End Photo` of its own, where the desktop takes it, and the table takes no d-pad.
+
+Not shared with the consoles: the flights a transit seat or the demo camera flies and the lift a
+Quake wave gives the camera.
 
 The PSP draws the flaps of the ISO's hulls only. The converted-folder race behind the `quick.txt`
 measuring words, which a player's card has no files for, keeps them shut.
