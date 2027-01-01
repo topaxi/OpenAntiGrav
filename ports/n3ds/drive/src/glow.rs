@@ -3,22 +3,43 @@
 //!
 //! The original's bloom over flat rectangles can be worked out on the processor: a bright pass
 //! of the bar's colour times the stamp's mask at 240 by 136, the 11 tap blur each way with
-//! each tap cut to a byte, and the composite's strength (`oag_post::bloom`, whose constants
-//! these are; that crate links the GPU library and cannot be used here). The result is laid
+//! each tap cut to a byte, and the composite's strength (`oag_display::bloom`, which `oag_post`
+//! shares; that crate links the GPU library and cannot be used here). The result is laid
 //! out as a mesh with a vertex on each texel centre, to be added over the picture. The scene
 //! showing through the bar is left out: the bar's own colour at its alpha is what glows.
 
+use oag_display::bloom::{
+    BLOOM_HEIGHT, BLOOM_WIDTH, BLUR_RADIUS, BLUR_WEIGHTS, COMPOSITE_STRENGTH,
+};
 use oag_hud::Frame;
 use oag_hud::sprite::Sheet;
 use oag_ui::frontend::Draw;
 
-const BUFFER: (f32, f32) = (240.0, 136.0);
-/// The blur's distinct weights, and which of them each of its 11 taps has: 20, 30, 40, 50,
-/// 64, 64, 64, 50, 40, 30, 20.
-const LEVELS: [u32; 5] = [20, 30, 40, 50, 64];
-const TAPS: [usize; 11] = [0, 1, 2, 3, 4, 4, 4, 3, 2, 1, 0];
-const REACH: i32 = 5;
-const STRENGTH: u32 = 0xaf;
+const BUFFER: (f32, f32) = (BLOOM_WIDTH as f32, BLOOM_HEIGHT as f32);
+/// The blur's distinct weights, and which of them each of its 11 taps has.
+const LEVELS: [u32; 5] = [
+    BLUR_WEIGHTS[0] as u32,
+    BLUR_WEIGHTS[1] as u32,
+    BLUR_WEIGHTS[2] as u32,
+    BLUR_WEIGHTS[3] as u32,
+    BLUR_WEIGHTS[4] as u32,
+];
+const TAPS: [usize; BLUR_WEIGHTS.len()] = {
+    let mut taps = [0; BLUR_WEIGHTS.len()];
+    let mut i = 0;
+    while i < BLUR_WEIGHTS.len() {
+        let weight = BLUR_WEIGHTS[i] as u32;
+        let mut level = 0;
+        while LEVELS[level] != weight {
+            level += 1;
+        }
+        taps[i] = level;
+        i += 1;
+    }
+    taps
+};
+const REACH: i32 = BLUR_RADIUS;
+const STRENGTH: u32 = COMPOSITE_STRENGTH as u32;
 
 /// A node that adds nothing.
 pub const BLACK: [u8; 4] = [0, 0, 0, 0xff];

@@ -322,6 +322,7 @@ impl Front {
             .notices
             .dismissed
             .contains(&storage_warning::dismiss_key(title.name));
+        let reveal = reveal::Reveal::new(records.clone());
         let mut front = Self {
             footer: Vec::new(),
             _chip: gu::Waits,
@@ -381,7 +382,7 @@ impl Front {
             cup: None,
             opening: false,
             resume_campaign: None,
-            reveal: Default::default(),
+            reveal,
             choosing: None,
             racebox: None,
             entering: None,
@@ -427,7 +428,7 @@ impl Front {
         // The race just run may have opened something.
         let before = core::mem::replace(&mut self.records, card_records(&mut self.lines));
         if before.campaign_rows() != self.records.campaign_rows() {
-            self.reveal.unread = Some((before, class.into()));
+            self.reveal.unread = Some(class.into());
             self.say_loading();
         }
         self.shown = self
@@ -1258,23 +1259,22 @@ impl Front {
         };
         self.screen.clear();
         self.screen.set(list, &faces, 0);
-        let sheet = match &self.racebox {
-            _ if self.reveal.pages.is_some() => self
-                .reveal
-                .pages
-                .as_ref()
-                .map_or(&self.sheet, |(_, sheet)| sheet),
-            Some(racebox::RaceBox::Track(track)) => &track.sheet,
-            Some(racebox::RaceBox::Team(team)) => &team.sheet,
-            None => match &self.chain {
-                Some(chain) => chain.sheet(),
-                None => self.campaign.as_ref().map_or(&self.sheet, |campaign| {
-                    campaign
-                        .team
-                        .as_ref()
-                        .map_or(&campaign.sheet, |team| &team.sheet)
-                }),
-            },
+        let sheet = if let Some(bands) = self.reveal.bands() {
+            bands
+        } else {
+            match &self.racebox {
+                Some(racebox::RaceBox::Track(track)) => &track.sheet,
+                Some(racebox::RaceBox::Team(team)) => &team.sheet,
+                None => match &self.chain {
+                    Some(chain) => chain.sheet(),
+                    None => self.campaign.as_ref().map_or(&self.sheet, |campaign| {
+                        campaign
+                            .team
+                            .as_ref()
+                            .map_or(&campaign.sheet, |team| &team.sheet)
+                    }),
+                },
+            }
         };
         pages::submit(
             &self.screen,
