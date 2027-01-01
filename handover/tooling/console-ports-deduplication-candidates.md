@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [pulse, pure]
 updated: 2027-01-01
-summary: "PSP still duplicates shared n3ds-drive flows; both ports duplicate racebox/pause/finished/weapons glue, #[path] includes, and CI helpers"
+summary: "PSP reveal/painter, shared bloom constants, and CI wasm-tools landed; campaign/Shell/racebox/pause/finished/weapons and #[path] cleanup remain"
 categories: [tooling, frontend, rendering]
 size: L (50)
 difficulty: medium (60)
@@ -30,17 +30,14 @@ intact.
    - Switching PSP to `campaign_screens::Campaign` removes `front/chain.rs` and the dual-path
      plumbing in `front.rs`.
 
-2. **Pure unlock reveal state machine (`n3ds_drive::pure_reveal::Between`).**
-   - Shared: `ports/n3ds/drive/src/pure_reveal.rs` (`Between`, `Reveals`, 181L), used by
-     `ports/n3ds/app/src/reveal.rs` (`Reveal`, 102L).
-   - Duplicated on PSP: `ports/psp/race/src/front/reveal.rs` (`Reveal`, 90L) reimplements the
-     `unread` / `pages` / `press` state machine directly over `Reveals`.
+2. ~~**Pure unlock reveal state machine (`n3ds_drive::pure_reveal::Between`).**~~ **Landed** on
+   `consoles-dedup` (`ports/psp/race/src/front/reveal.rs` and `ports/psp/race/src/front.rs` now
+   delegate to `Between`; unbuilt without `cargo-psp`).
 
-3. **HUD `Fit` and boost-smear shift caching (`painter.rs`).**
-   - Shared/3DS: `ports/n3ds/drive/src/painter.rs` (767L: `Fit`, `moved`, `Kept`/`Copies`).
-   - Duplicated on PSP: `ports/psp/race/src/painter.rs` (658L: `Fit`, `shifted`/`place`, `Kept`).
-   - Export and reuse `Fit` directly from `n3ds_drive::painter`, and extract the translation-only
-     boost-smear shift cache helper.
+3. ~~**HUD `Fit` and boost-smear shift caching (`painter.rs`).**~~ **Landed** on `consoles-dedup`
+   (`n3ds_drive::painter::Fit::place` and `shifted` are public and reused by
+   `ports/psp/race/src/painter.rs`; a thin local `Fit { scale, offset }` wrapper remains because
+   `ports/psp/race/src/painter/glow.rs` accesses `super::Fit` and `fit.offset`).
 
 4. **`Shell` field mirroring in PSP `Front`.**
    - `ports/psp/race/src/front.rs` (1,290L) loads `n3ds_drive::shell::Shell` (639L) and unpacks
@@ -102,11 +99,11 @@ intact.
       `no_wgpu` features).
 
 12. **Copied rendering constants from `wgpu`-coupled crates.**
-    - Bloom constants (`BUFFER`, `LEVELS`, `TAPS`, `REACH`, `STRENGTH`) in
-      `ports/n3ds/drive/src/glow.rs` copy `oag_post::bloom`; move pure constants to `oag-hud` or
-      `oag-display`.
-    - Weapon stand-in lighting (`AMBIENT`, `TOWARDS`) in `ports/n3ds/app/src/weapons.rs` copies
-      `oag-mesh-render`'s `shade.wesl`; move pure constants to `oag-mesh`.
+    - ~~Bloom constants (`BUFFER`, `LEVELS`, `TAPS`, `REACH`, `STRENGTH`)~~ **Landed** on
+      `consoles-dedup`: shared in `oag_display::bloom` (`crates/display/src/bloom.rs`), re-exported
+      from `crates/post/src/bloom.rs`, and derived in `ports/n3ds/drive/src/glow.rs`.
+    - Weapon stand-in lighting (`AMBIENT`, `TOWARDS`) in `ports/n3ds/app/src/weapons.rs` still
+      mirrors hardcoded WGSL literals in `crates/mesh-render/shaders/shade.wesl`.
 
 13. **`n3ds-drive` naming and boundary.**
     - Because both consoles depend on `n3ds-drive`, split out 3DS-only modules (`minimap.rs` +
@@ -129,11 +126,10 @@ intact.
       `ports/psp/physics/build.rs` and `ports/psp/race/build.rs`.
 
 16. **Web converter CI and upload scripts.**
-    - `.github/workflows/pages.yml` duplicates the `wasm-bindgen` + `binaryen` (`wasm-opt`)
-      download step between the `build` and `converter` jobs; extract a shared helper script so
-      version bumps live in one place.
-    - `scripts/upload-web-converter.sh` and `scripts/upload-web-modules.sh` repeat the `wrangler r2
-      object put` wrapper (~15L each).
+    - ~~`.github/workflows/pages.yml` `wasm-bindgen` + `binaryen` (`wasm-opt`) download step~~
+      **Landed** on `consoles-dedup`: extracted to `scripts/install-wasm-tools.sh <lockfile>`.
+    - `scripts/upload-web-converter.sh` and `scripts/upload-web-modules.sh` still repeat the
+      `wrangler r2 object put` wrapper (~15L each).
 
 17. **`vex::classes_of` -> `quake::batch_offsets` walk.**
     - `crates/raceplay/src/load/ripple.rs` (`movable_batches`, ~35L) and

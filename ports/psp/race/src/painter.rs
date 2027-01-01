@@ -6,7 +6,7 @@ use core::ffi::c_void;
 
 use n3ds_drive::field::Field;
 use n3ds_drive::glow as hud_glow;
-use n3ds_drive::painter::FACES;
+use n3ds_drive::painter::{FACES, shifted};
 use n3ds_drive::screens::Overlay;
 use n3ds_drive::ui::Screen;
 use oag_hud::concave::{Bend, bends};
@@ -406,7 +406,11 @@ impl Painter {
             &hud.default_font,
             &hud.skin_font,
         ][face];
-        let Fit { scale, offset } = Fit::of(field);
+        let fit = n3ds_drive::painter::Fit::of(
+            field.hud.space.size,
+            (gu::WIDTH as f32, gu::HEIGHT as f32),
+        );
+        let scale = fit.scale;
         let mut style = HudStretch::default();
         style.take_hud_text(hud.art);
         let kept = &mut self.kept[at];
@@ -482,11 +486,7 @@ impl Painter {
                             } else {
                                 [v.border[0], v.border[1], v.border[2], v.color[3]]
                             }),
-                            at: [
-                                offset[0] + v.at[0] * scale,
-                                offset[1] + v.at[1] * scale,
-                                0.0,
-                            ],
+                            at: fit.place(v.at),
                         });
                     }
                 }
@@ -604,31 +604,6 @@ pub(crate) unsafe fn submit(
     }
 }
 
-/// How far `draw` stands from `from`, where that is all that differs.
-fn shifted(from: &Draw, draw: &Draw) -> Option<[f32; 2]> {
-    let (a, b) = (place(from)?, place(draw)?);
-    let mut there = from.clone();
-    match &mut there {
-        Draw::Sprite { rect, .. }
-        | Draw::RotatedSprite { rect, .. }
-        | Draw::GradientSprite { rect, .. } => [rect[0], rect[1]] = b,
-        Draw::Text { x, y, .. } => [*x, *y] = b,
-        _ => return None,
-    }
-    (there == *draw).then_some([b[0] - a[0], b[1] - a[1]])
-}
-
-/// Where a sprite or a text stands.
-fn place(draw: &Draw) -> Option<[f32; 2]> {
-    match draw {
-        Draw::Sprite { rect, .. }
-        | Draw::RotatedSprite { rect, .. }
-        | Draw::GradientSprite { rect, .. } => Some([rect[0], rect[1]]),
-        Draw::Text { x, y, .. } => Some([*x, *y]),
-        _ => None,
-    }
-}
-
 /// The layout's grid fitted into the screen, its shapes kept.
 #[derive(Clone, Copy)]
 struct Fit {
@@ -638,14 +613,13 @@ struct Fit {
 
 impl Fit {
     fn of(field: &Field) -> Self {
-        let (wide, high) = field.hud.space.size;
-        let scale = (gu::WIDTH as f32 / wide).min(gu::HEIGHT as f32 / high);
+        let fit = n3ds_drive::painter::Fit::of(
+            field.hud.space.size,
+            (gu::WIDTH as f32, gu::HEIGHT as f32),
+        );
         Self {
-            scale,
-            offset: [
-                (gu::WIDTH as f32 - wide * scale) / 2.0,
-                (gu::HEIGHT as f32 - high * scale) / 2.0,
-            ],
+            scale: fit.scale,
+            offset: [fit.left, fit.top],
         }
     }
 

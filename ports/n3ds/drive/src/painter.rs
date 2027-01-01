@@ -43,7 +43,8 @@ impl Fit {
         }
     }
 
-    fn place(&self, at: [f32; 2]) -> [f32; 3] {
+    #[must_use]
+    pub fn place(&self, at: [f32; 2]) -> [f32; 3] {
         [
             self.left + at[0] * self.scale,
             self.top + at[1] * self.scale,
@@ -246,9 +247,20 @@ fn whole(value: f32) -> bool {
     value as i32 as f32 == value
 }
 
-/// How far `to` is moved from `from`, where that is all that differs: a boost draws each
+fn place(draw: &Draw) -> Option<[f32; 2]> {
+    match draw {
+        Draw::Sprite { rect, .. }
+        | Draw::RotatedSprite { rect, .. }
+        | Draw::GradientSprite { rect, .. } => Some([rect[0], rect[1]]),
+        Draw::Text { x, y, .. } => Some([*x, *y]),
+        _ => None,
+    }
+}
+
+/// How far `to` stands from `from`, where only its position differs: a boost draws each
 /// widget up to ten times over (`oag_hud::boost_smear`).
-fn moved(from: &Draw, to: &Draw) -> Option<[f32; 2]> {
+#[must_use]
+pub fn shifted(from: &Draw, to: &Draw) -> Option<[f32; 2]> {
     let ([x, y], [to_x, to_y]) = match (from, to) {
         (
             Draw::Sprite { rect, uv, color },
@@ -258,6 +270,42 @@ fn moved(from: &Draw, to: &Draw) -> Option<[f32; 2]> {
                 color: to_color,
             },
         ) if rect[2..] == to[2..] && uv == to_uv && color == to_color => {
+            ([rect[0], rect[1]], [to[0], to[1]])
+        }
+        (
+            Draw::RotatedSprite {
+                rect,
+                uv,
+                color,
+                rotation,
+            },
+            Draw::RotatedSprite {
+                rect: to,
+                uv: to_uv,
+                color: to_color,
+                rotation: to_rotation,
+            },
+        ) if rect[2..] == to[2..]
+            && uv == to_uv
+            && color == to_color
+            && rotation == to_rotation =>
+        {
+            ([rect[0], rect[1]], [to[0], to[1]])
+        }
+        (
+            Draw::GradientSprite {
+                rect,
+                uv,
+                left,
+                right,
+            },
+            Draw::GradientSprite {
+                rect: to,
+                uv: to_uv,
+                left: to_left,
+                right: to_right,
+            },
+        ) if rect[2..] == to[2..] && uv == to_uv && left == to_left && right == to_right => {
             ([rect[0], rect[1]], [to[0], to[1]])
         }
         (
@@ -289,7 +337,16 @@ fn moved(from: &Draw, to: &Draw) -> Option<[f32; 2]> {
         }
         _ => return None,
     };
-    let by = [to_x - x, to_y - y];
+    Some([to_x - x, to_y - y])
+}
+
+/// How far `to` is moved from `from` in whole units, where that is all that differs.
+fn moved(from: &Draw, to: &Draw) -> Option<[f32; 2]> {
+    if !matches!(from, Draw::Sprite { .. } | Draw::Text { .. }) {
+        return None;
+    }
+    let [x, y] = place(from)?;
+    let by = shifted(from, to)?;
     [x, y, by[0], by[1]].into_iter().all(whole).then_some(by)
 }
 

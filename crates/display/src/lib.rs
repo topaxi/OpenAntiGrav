@@ -26,6 +26,7 @@
 //! and decode curves the shaders share, which `oag-mesh`'s decoders bake texels with and
 //! `oag-gpu` names a target format by.
 
+pub mod bloom;
 pub mod display;
 pub mod scene_store;
 pub mod space;

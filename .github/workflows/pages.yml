@@ -73,17 +73,7 @@ jobs:
       # wasm-bindgen's CLI has to match the crate version in Cargo.lock
       # exactly; build-web.sh checks and says which one it wants.
       - name: wasm-bindgen and wasm-opt
-        run: |
-          bin="$HOME/.local/bin"
-          mkdir -p "$bin"
-          want=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/"/, "", $3); print $3; exit }' Cargo.lock)
-          curl -sSfL "https://github.com/rustwasm/wasm-bindgen/releases/download/${want}/wasm-bindgen-${want}-x86_64-unknown-linux-musl.tar.gz" \
-            | tar -xz --strip-components=1 -C "$bin" "wasm-bindgen-${want}-x86_64-unknown-linux-musl/wasm-bindgen"
-          curl -sSfL "https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz" \
-            | tar -xz --strip-components=2 -C "$bin" binaryen-version_134.a/bin/wasm-opt
-          echo "$bin" >> "$GITHUB_PATH"
-          "$bin/wasm-bindgen" --version
-          "$bin/wasm-opt" --version
+        run: ./scripts/install-wasm-tools.sh Cargo.lock
       - run: scripts/build-web.sh
         env:
           OAG_WEB_ASSET_ORIGIN: ${{ env.ASSET_ORIGIN }}
@@ -158,15 +148,7 @@ jobs:
         with:
           workspaces: ports/n3ds
       - name: wasm-bindgen and wasm-opt
-        run: |
-          bin="$HOME/.local/bin"
-          mkdir -p "$bin"
-          want=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/"/, "", $3); print $3; exit }' ports/n3ds/Cargo.lock)
-          curl -sSfL "https://github.com/rustwasm/wasm-bindgen/releases/download/${want}/wasm-bindgen-${want}-x86_64-unknown-linux-musl.tar.gz" \
-            | tar -xz --strip-components=1 -C "$bin" "wasm-bindgen-${want}-x86_64-unknown-linux-musl/wasm-bindgen"
-          curl -sSfL "https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz" \
-            | tar -xz --strip-components=2 -C "$bin" binaryen-version_134.a/bin/wasm-opt
-          echo "$bin" >> "$GITHUB_PATH"
+        run: ./scripts/install-wasm-tools.sh ports/n3ds/Cargo.lock
       - name: build and upload
         env:
           CHANNEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || 'nightly' }}
