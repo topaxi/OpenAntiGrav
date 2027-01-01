@@ -27,6 +27,7 @@ pub mod export;
 pub mod ios;
 pub mod packaged;
 pub mod refresh;
+pub mod second_screen;
 pub mod shared;
 
 /// Whether this build targets a phone or tablet: the touch overlay is on by
@@ -70,5 +71,13 @@ mod tests {
         assert!(activity.contains(r#"{".nightly", ".dev"}"#));
         let deploy = include_str!("../../../scripts/deploy-to-android.sh");
         assert!(deploy.contains("build-apk.sh\" --dev"));
+    }
+
+    #[test]
+    fn android_activity_supports_secondary_presentation_screen() {
+        let activity = include_str!("../java/org/openantigrav/game/OagActivity.java");
+        assert!(activity.contains("DISPLAY_CATEGORY_PRESENTATION"));
+        assert!(activity.contains("FLAG_NOT_FOCUSABLE"));
+        assert!(activity.contains("showSecondScreenRgb565"));
     }
 }

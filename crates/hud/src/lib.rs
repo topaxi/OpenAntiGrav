@@ -71,6 +71,7 @@ pub mod kill_tags;
 mod lap_splits;
 pub mod loading_layout;
 pub mod messages;
+pub mod minimap;
 pub mod now_playing;
 mod pickup;
 pub mod pickup_fade;

@@ -1,24 +1,23 @@
-//! The picture of the lower screen in the memory order of that screen, and what draws on it.
+//! The picture of the secondary screen in column-major bottom-up RGB565 order, and what draws on it.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use oag_ui::font::Atlas;
-use oag_ui_screens::shell::launcher::theme::Rgba;
 
-use super::{HEIGHT, WIDTH};
+use super::{HEIGHT, Rgba, WIDTH};
 
 /// A cut out of a disc's sheet of pictures: RGBA, row by row.
-#[derive(Clone)]
-pub(super) struct Art {
+#[derive(Debug, Clone)]
+pub struct Art {
     pub width: usize,
     pub height: usize,
     pub rgba: Vec<u8>,
 }
 
 /// A face and the size it is written in; without a face the engine's own small letters.
-#[derive(Clone)]
-pub(super) struct Type {
-    pub face: Option<Rc<Atlas>>,
+#[derive(Debug, Clone)]
+pub struct Type {
+    pub face: Option<Arc<Atlas>>,
     pub scale: f32,
     /// Where a capital begins and ends in a line of `face`, in its pixels.
     pub capital: [f32; 2],
@@ -26,6 +25,7 @@ pub(super) struct Type {
 
 impl Type {
     /// This, made smaller where `text` would be wider than `room`.
+    #[must_use]
     pub fn within(&self, room: f32, text: &str) -> Self {
         let scale = self.scale * (room / self.width(text).max(1.0)).min(1.0);
         Self {
@@ -35,6 +35,7 @@ impl Type {
     }
 
     /// The engine's own small letters, `scale` pixels a dot.
+    #[must_use]
     pub fn built_in(scale: f32) -> Self {
         Self {
             face: None,
@@ -43,6 +44,7 @@ impl Type {
         }
     }
 
+    #[must_use]
     pub fn of(face: Atlas, scale: f32) -> Option<Self> {
         let cell = face.cell('H')?;
         let inked = |row: &u32| {
@@ -54,7 +56,7 @@ impl Type {
         let last = (top..cell.height).rfind(inked)?;
         Some(Self {
             capital: [top as f32, (last + 1) as f32],
-            face: Some(Rc::new(face)),
+            face: Some(Arc::new(face)),
             scale,
         })
     }
@@ -64,11 +66,13 @@ impl Type {
     }
 
     /// How high a capital is.
+    #[must_use]
     pub fn height(&self) -> f32 {
         (self.capital[1] - self.capital[0]) * self.pixels()
     }
 
     /// How wide `text` is.
+    #[must_use]
     pub fn width(&self, text: &str) -> f32 {
         let Some(face) = &self.face else {
             return text.chars().count() as f32 * 6.0 * self.scale;
@@ -79,8 +83,8 @@ impl Type {
     }
 }
 
-/// A picture in the order the screen's own memory has it: columns, each from the bottom up.
-#[derive(Clone)]
+/// A picture in column-major bottom-up RGB565 order.
+#[derive(Debug, Clone)]
 pub(super) struct Sheet(pub Vec<u16>);
 
 pub(super) fn at(x: usize, y: usize) -> usize {

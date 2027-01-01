@@ -872,6 +872,7 @@ impl Stage {
             benchmark: None,
             kept: Some(kept),
             rewatched: false,
+            second_screen: Default::default(),
         }))
     }
 }

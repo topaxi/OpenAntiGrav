@@ -286,6 +286,7 @@ impl RaceStage {
             benchmark: None,
             kept,
             rewatched: !again,
+            second_screen: Default::default(),
         }))
     }
 
