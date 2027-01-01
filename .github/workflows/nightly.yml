@@ -105,7 +105,7 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-          pattern: "{linux,linux-arm64,steamdeck,windows,android,macos}"
+          pattern: "{linux,linux-arm64,steamdeck,windows,android,macos,n3ds}"
       - name: Checksums
         working-directory: artifacts
         run: sha256sum OpenAntiGrav-* > SHA256SUMS
@@ -131,6 +131,7 @@ jobs:
           linux-arm64-tar linux-arm64.tar.gz
           steamdeck steamdeck-x86_64.AppImage
           android android-arm64.apk
+          3ds 3ds.zip
           LIST
           jq -n --arg commit "${GITHUB_SHA::7}" --arg date "$(date -u +%Y-%m-%d)" --argjson files "$files" \
             '{channel: "nightly", date: $date, commit: $commit, files: $files}' | tee downloads.json

@@ -9,7 +9,7 @@ name: Release
 # `release` job at the bottom runs for a tag only.
 #
 # nightly.yml calls this workflow with `nightly: true`: the same Linux, Deck and
-# Windows jobs plus the Android APK and the macOS app, a `nightly-<date>-<sha7>` version, and
+# Windows jobs plus the Android APK, the macOS app and the 3DS archive, a `nightly-<date>-<sha7>` version, and
 # `-nightly` in `oag-game --version`.
 
 on:
@@ -442,6 +442,51 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # The New 3DS program, by scripts/package-n3ds.sh. devkitPro serves no toolchain
+  # archive, only its container image, pinned here by digest (20260610, amd64); its tools
+  # run on this runner. On a nightly, a failure leaves the file out and holds nothing else
+  # back; a tagged release waits for it.
+  n3ds:
+    name: new 3ds
+    needs: version
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ inputs.nightly == true }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      DEVKITARM_IMAGE: devkitpro/devkitarm@sha256:15b79ce75822c289538d8153da5fa7aafe5e6adc32ad8a575a197beca0f0761b
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      # The nightly ports/n3ds/build.sh names: std is built from source for this target.
+      - name: Rust nightly with rust-src
+        run: |
+          toolchain=$(sed -nE 's/^toolchain=.*:-(nightly-[0-9-]+)\}$/\1/p' ports/n3ds/build.sh)
+          rustup toolchain install "${toolchain:?ports/n3ds/build.sh names no nightly}" --profile minimal --component rust-src
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ports/n3ds
+      - name: libclang for bindgen
+        run: sudo apt-get update && sudo apt-get install -y libclang-dev
+      - name: devkitARM
+        run: |
+          container=$(docker create "$DEVKITARM_IMAGE")
+          docker cp "$container:/opt/devkitpro" "$RUNNER_TEMP/devkitpro"
+          docker rm "$container"
+          echo "DEVKITPRO=$RUNNER_TEMP/devkitpro" >> "$GITHUB_ENV"
+      - name: Build the 3DS archive
+        run: scripts/package-n3ds.sh "$VERSION" dist
+      - name: No game content in the artifact
+        run: |
+          mkdir unpacked
+          unzip -q dist/*.zip -d unpacked
+          python3 scripts/check-leakage.py --dir unpacked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: n3ds
+          path: dist/*
+          if-no-files-found: error
+
   # The self-hosters' archive, by scripts/package-server.sh: a static musl
   # `oag-server`, the official mods and the licences. Its build string equals the
   # game's from the same run. Not on a nightly: a server runs released versions.
@@ -503,7 +548,7 @@ jobs:
   release:
     name: draft GitHub Release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [version, linux, windows, android, macos, server]
+    needs: [version, linux, windows, android, macos, n3ds, server]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -513,7 +558,7 @@ jobs:
           path: artifacts
           merge-multiple: true
           # Not `ios`: experimental, nothing publishes it yet.
-          pattern: "{linux,linux-arm64,steamdeck,windows,android,macos,server}"
+          pattern: "{linux,linux-arm64,steamdeck,windows,android,macos,n3ds,server}"
       - name: Checksums
         working-directory: artifacts
         run: |

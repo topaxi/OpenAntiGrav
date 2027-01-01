@@ -2814,7 +2814,6 @@ dependencies = [
  "oag-shader-check",
  "oag-texture",
  "oag-vex",
- "oag-weapons",
  "pollster",
  "wgpu",
 ]

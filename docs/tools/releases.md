@@ -167,6 +167,7 @@ spells the architecture as `appimagetool` does; in 0.5.0 the names were `linux-x
 | `OpenAntiGrav-<v>-android-arm64.apk` | `oag-game` as a NativeActivity cdylib, stripped, debug-signed, no game content; both licences and `licences/` in `assets/` | arm64 phones, Android 8+ with a Vulkan driver ([android.md](android.md)) |
 | `OpenAntiGrav-<v>-macos-arm64.zip` | `OpenAntiGrav.app` (ad-hoc signed, not notarized), both licences, `licences/` | Apple Silicon Macs, macOS 11+ ([macos.md](macos.md)); never run on a Mac |
 | `OpenAntiGrav-<v>-ios-arm64.ipa` | `OpenAntiGrav.app` for iPhone and iPad, ad-hoc signed only, no game content | **not published**: the `ios` job's artifact only; the player re-signs it ([ios.md](ios.md)); never run on a device |
+| `OpenAntiGrav-<v>-3ds.zip` | `3ds/OpenAntiGrav/` with `OpenAntiGrav.3dsx`, both licences and `LICENCES.txt`; no game content | New 3DS family with the Homebrew Launcher ([below](#the-3ds-archive)) |
 | `oag-server-<v>-linux-x86_64.tar.gz` | static (musl) `oag-server`, the official mods, both licences, `licences/`, a README | self-hosters ([self-hosting.md](../networking/self-hosting.md)); not a game download |
 | `SHA256SUMS` | checksums of every file of the release | verification, AUR `sha256sums` |
 
@@ -250,6 +251,21 @@ To build it locally (Rust target `x86_64-unknown-linux-musl`, zig on `PATH`):
 
 A tagged release writes no `downloads.json`: only nightly's publish job does,
 and it lists game downloads alone.
+
+### The 3DS archive
+
+The `n3ds` job runs `scripts/package-n3ds.sh <version> dist`: `ports/n3ds/build.sh --bin race`
+without the `test-words` feature, so a player's build, with build paths trimmed
+(`-Z trim-paths`, still unstable on that nightly) and wrapped with a title and icon for the
+Homebrew Launcher. The zip unpacks onto the top folder of the memory card. The game data is not
+in it: the player converts their own disc ([web-converter.md](web-converter.md)).
+
+devkitARM comes out of the `devkitpro/devkitarm` container image, pinned by digest in the job.
+Its programs need glibc 2.36 at most, so they run on the runner itself. The Rust nightly is the
+one `ports/n3ds/build.sh` names. On a nightly the job is `continue-on-error`; a tagged release
+needs it.
+
+To build it locally: `DEVKITPRO=... scripts/package-n3ds.sh dev target/dist-3ds`.
 
 ### Build paths in the binaries
 

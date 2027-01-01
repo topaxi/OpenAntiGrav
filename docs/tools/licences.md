@@ -121,7 +121,8 @@ the whole text. One `psp::dprintln!` anywhere in the program brings the font bac
 
 `scripts/gen-licences.py --files [DIR]` writes `DIR/psp/LICENCES.txt` and
 `DIR/3ds/LICENCES.txt` (`target/licences` by default) from the committed lists, for a
-release archive to carry beside the program. Nothing publishes it yet.
+release archive to carry beside the program. `scripts/package-n3ds.sh` puts the 3DS one in
+its zip; nothing publishes the PSP one yet.
 
 - The crates come from `cargo tree` in the port's workspace, for its triple. A port whose
   dependencies are not fetched is reported as `skipped:` by `just check-licences`, and a
