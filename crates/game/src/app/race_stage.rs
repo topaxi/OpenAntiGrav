@@ -217,6 +217,8 @@ pub(crate) struct RaceStage {
     /// Whether this stage is a watch built by [`Self::over_drawn_half`], whose scene and overlays
     /// go back to the race under it when it is popped ([`Self::take_back`]).
     pub(crate) rewatched: bool,
+    /// Optional secondary-display race map and standings (`oag_mobile::second_screen`).
+    pub(crate) second_screen: crate::second_screen::SecondScreen,
 }
 
 impl Drop for RaceStage {
@@ -1001,6 +1003,9 @@ impl RaceStage {
                     );
                     self.count_shown = Some("art".to_string());
                 }
+            }
+            if window == 0 {
+                self.second_screen.update(&self.race, &self.circuit);
             }
         }
     }

@@ -1,21 +1,33 @@
 package org.openantigrav.game;
 
 import android.app.NativeActivity;
+import android.app.Presentation;
 import android.content.ClipData;
 import android.content.ContentProviderClient;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.hardware.display.DisplayManager;
 import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
+import android.view.Display;
+import android.view.Window;
 import android.view.WindowManager;
+import android.widget.ImageView;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -37,6 +49,198 @@ public class OagActivity extends NativeActivity {
     private final Object lock = new Object();
     private String[] picked;
     private final Map<Integer, InputStream> open = new HashMap<>();
+
+    private DisplayManager displayManager;
+    private final Object displayLock = new Object();
+    private Display secondaryDisplay;
+    private boolean resumed;
+    private SecondScreenPresentation presentation;
+    private Bitmap secondScreenBitmap;
+
+    private final DisplayManager.DisplayListener displayListener =
+            new DisplayManager.DisplayListener() {
+                @Override
+                public void onDisplayAdded(int displayId) {
+                    refreshSecondaryDisplay();
+                }
+
+                @Override
+                public void onDisplayRemoved(int displayId) {
+                    refreshSecondaryDisplay();
+                }
+
+                @Override
+                public void onDisplayChanged(int displayId) {
+                    refreshSecondaryDisplay();
+                }
+            };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        displayManager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+        if (displayManager != null) {
+            displayManager.registerDisplayListener(
+                    displayListener, new Handler(Looper.getMainLooper()));
+        }
+        refreshSecondaryDisplay();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        refreshSecondaryDisplay();
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        dismissPresentation();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        dismissPresentation();
+        if (displayManager != null) {
+            displayManager.unregisterDisplayListener(displayListener);
+        }
+        if (secondScreenBitmap != null) {
+            secondScreenBitmap.recycle();
+            secondScreenBitmap = null;
+        }
+        super.onDestroy();
+    }
+
+    private Display findSecondaryDisplay() {
+        if (displayManager == null) {
+            return null;
+        }
+        Display[] presentationDisplays =
+                displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+        if (presentationDisplays.length > 0) {
+            return presentationDisplays[0];
+        }
+        int primaryId = Display.DEFAULT_DISPLAY;
+        for (Display display : displayManager.getDisplays()) {
+            if (display.getDisplayId() != primaryId
+                    && (display.getFlags() & Display.FLAG_PRIVATE) == 0) {
+                return display;
+            }
+        }
+        return null;
+    }
+
+    private void refreshSecondaryDisplay() {
+        Display found = findSecondaryDisplay();
+        Display previous;
+        synchronized (displayLock) {
+            previous = secondaryDisplay;
+            secondaryDisplay = found;
+        }
+        boolean changed = (previous == null) != (found == null)
+                || (previous != null && found != null
+                        && previous.getDisplayId() != found.getDisplayId());
+        if (changed) {
+            dismissPresentation();
+        }
+    }
+
+    private void dismissPresentation() {
+        if (presentation != null) {
+            try {
+                presentation.dismiss();
+            } catch (RuntimeException e) {
+                // Display may already be detached.
+            }
+            presentation = null;
+        }
+    }
+
+    /** Returns true when a non-primary public display is currently attached. */
+    public boolean hasSecondScreen() {
+        synchronized (displayLock) {
+            return secondaryDisplay != null;
+        }
+    }
+
+    /**
+     * Copies a row-major top-down RGB565 frame into the secondary display's {@link Presentation},
+     * creating and showing it on the UI thread when needed.
+     */
+    public void showSecondScreenRgb565(int width, int height, byte[] rgb565) {
+        if (width <= 0 || height <= 0 || rgb565 == null || rgb565.length < width * height * 2) {
+            return;
+        }
+        runOnUiThread(() -> {
+            if (!resumed) {
+                return;
+            }
+            Display target;
+            synchronized (displayLock) {
+                target = secondaryDisplay;
+            }
+            if (target == null) {
+                dismissPresentation();
+                return;
+            }
+            if (presentation == null
+                    || presentation.getDisplay().getDisplayId() != target.getDisplayId()) {
+                dismissPresentation();
+                try {
+                    presentation = new SecondScreenPresentation(this, target);
+                    presentation.show();
+                } catch (RuntimeException e) {
+                    presentation = null;
+                    return;
+                }
+            }
+            if (secondScreenBitmap == null
+                    || secondScreenBitmap.getWidth() != width
+                    || secondScreenBitmap.getHeight() != height) {
+                if (secondScreenBitmap != null) {
+                    secondScreenBitmap.recycle();
+                }
+                secondScreenBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565);
+            }
+            secondScreenBitmap.copyPixelsFromBuffer(ByteBuffer.wrap(rgb565));
+            presentation.setFrame(secondScreenBitmap);
+        });
+    }
+
+    /** Dismisses the secondary display's {@link Presentation}, if shown. */
+    public void clearSecondScreen() {
+        runOnUiThread(this::dismissPresentation);
+    }
+
+    private static final class SecondScreenPresentation extends Presentation {
+        private ImageView imageView;
+
+        SecondScreenPresentation(Context context, Display display) {
+            super(context, display);
+        }
+
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            Window window = getWindow();
+            if (window != null) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            }
+            imageView = new ImageView(getContext());
+            imageView.setBackgroundColor(Color.BLACK);
+            imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            setContentView(imageView);
+        }
+
+        void setFrame(Bitmap bitmap) {
+            if (imageView != null) {
+                imageView.setImageBitmap(bitmap);
+                imageView.invalidate();
+            }
+        }
+    }
 
     /** Opens the system's document picker for several files. The answer comes from takePicked. */
     public void pickDocuments() {

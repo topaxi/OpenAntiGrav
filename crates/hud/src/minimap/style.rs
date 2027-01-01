@@ -1,16 +1,7 @@
-//! How the lower screen looks in each game: Pulse's as its menu, Pure's as the pages that end
-//! its race. The pictures, faces and colours are the disc's own; where they stand on this
-//! screen, which neither game had, is chosen.
-
-use oag_ui::frontend::Draw;
-use oag_ui::screen::argb_to_rgba;
-use oag_ui_screens::endrace::pure::Page;
-use oag_ui_screens::shell::launcher::theme::{LIGHT, Rgba};
+//! Visual style and drawing primitives for the secondary-screen race map and standings.
 
 use super::sheet::{Art, Sheet, Type};
-use super::{HEIGHT, MAP, ROW, ROWS_LEFT, ROWS_TOP, Row, WIDTH};
-use crate::pure_results::Loaded;
-use crate::shell::{BODY, ROWS, Shell};
+use super::{HEIGHT, MAP, ROW, ROWS_LEFT, ROWS_TOP, Rgba, Row, WIDTH};
 
 /// Where the laps' part of the screen begins.
 pub(super) const LAPS_TOP: usize = 204;
@@ -24,10 +15,19 @@ const MOST_LAPS: u32 = 20;
 
 const WHITE: Rgba = [1.0; 4];
 
+const fn rgb(hex: u32) -> Rgba {
+    [
+        ((hex >> 16) & 0xff) as f32 / 255.0,
+        ((hex >> 8) & 0xff) as f32 / 255.0,
+        (hex & 0xff) as f32 / 255.0,
+        1.0,
+    ]
+}
+
 /// What stands around the map.
-#[derive(Clone)]
-pub(super) enum Dressing {
-    /// The launcher's: the look of a build without a disc's menu.
+#[derive(Debug, Clone)]
+pub enum Dressing {
+    /// Plain look without a disc's menu.
     Stops,
     /// The menu's plate behind the name, and its footer bar for the laps.
     Bar(Box<Bar>),
@@ -35,118 +35,49 @@ pub(super) enum Dressing {
     Rules { rule: Rgba, edge: Rgba },
 }
 
-#[derive(Clone)]
-pub(super) struct Bar {
-    backdrop: Option<Art>,
-    plate: Art,
-    tag: Art,
-    bar: Art,
-    ink: Rgba,
+#[derive(Debug, Clone)]
+pub struct Bar {
+    pub backdrop: Option<Art>,
+    pub plate: Art,
+    pub tag: Art,
+    pub bar: Art,
+    pub ink: Rgba,
 }
 
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct Style {
-    pub(super) ground: Rgba,
-    pub(super) paper: Rgba,
-    pub(super) track: Rgba,
-    pub(super) own: Rgba,
-    ahead: Rgba,
-    behind: Rgba,
-    quiet: Rgba,
-    title: Type,
-    team: Type,
-    note: Type,
-    dressing: Dressing,
+    pub ground: Rgba,
+    pub paper: Rgba,
+    pub track: Rgba,
+    pub own: Rgba,
+    pub ahead: Rgba,
+    pub behind: Rgba,
+    pub quiet: Rgba,
+    pub title: Type,
+    pub team: Type,
+    pub note: Type,
+    pub dressing: Dressing,
 }
 
 impl Style {
-    /// The look of the game `shell` is the front end of; `pages` are its last pages where it
-    /// ends a race with some.
+    /// Plain built-in look using the light launcher palette (`0x14161c` ground, `0xe8e5e6` paper,
+    /// `0x8a2be8` track/own, `0xf6b31b` ahead, `0x79cbec` behind, `0x6b636b` quiet).
     #[must_use]
-    pub fn of(shell: Option<&Shell>, pages: Option<&Loaded>) -> Self {
-        shell
-            .and_then(|shell| match pages {
-                Some(pages) => Self::last_pages(shell, pages),
-                None => Self::menu(shell),
-            })
-            .unwrap_or_else(Self::plain)
-    }
-
-    fn plain() -> Self {
+    pub fn plain() -> Self {
         let letters = Type::built_in;
         Self {
-            ground: LIGHT.text,
-            paper: LIGHT.background,
-            track: LIGHT.line,
-            own: LIGHT.line,
-            ahead: LIGHT.tints[0],
-            behind: LIGHT.tints[1],
-            quiet: LIGHT.disabled,
+            ground: rgb(0x14161c),
+            paper: rgb(0xe8e5e6),
+            track: rgb(0x8a2be8),
+            own: rgb(0x8a2be8),
+            ahead: rgb(0xf6b31b),
+            behind: rgb(0x79cbec),
+            quiet: rgb(0x6b636b),
             title: letters(2.0),
             team: letters(1.0),
             note: letters(1.0),
             dressing: Dressing::Stops,
         }
-    }
-
-    fn menu(shell: &Shell) -> Option<Self> {
-        let cut = |[x, y, w, h]: [f32; 4]| cut(shell, [x, y, w, h].map(|side| side as usize));
-        let sprites = || {
-            shell.frame.marks.iter().filter_map(|mark| match mark {
-                Draw::Sprite { rect, uv, .. } => Some((*rect, *uv)),
-                _ => None,
-            })
-        };
-        let whole = shell.skin.space().size;
-        let backdrop = sprites().find(|(rect, _)| rect[2] >= whole.0 && rect[3] >= whole.1);
-        let plate = sprites().find(|(rect, _)| rect[1] == 0.0 && rect[2] < whole.0)?;
-        // Its reflection stands right below it.
-        let footer = sprites().find(|(rect, _)| rect[1] > whole.1 * 0.5)?;
-        let (tag, bar) = parted(&cut(footer.1)?)?;
-        let ink = colour(shell, "TextColor")?;
-        Some(Self {
-            ground: [0.0, 0.0, 0.0, 1.0],
-            paper: WHITE,
-            track: colour(shell, "TrackColor")?,
-            own: ink,
-            ahead: colour(shell, "TextInfoBoxColor")?,
-            behind: colour(shell, "MenuHighLightArrowColor")?,
-            quiet: colour(shell, "ShipColor")?,
-            title: face(shell, BODY, 1.0)?,
-            team: face(shell, BODY, 1.0)?,
-            note: face(shell, BODY, 1.0)?,
-            dressing: Dressing::Bar(Box::new(Bar {
-                backdrop: backdrop.and_then(|(_, uv)| cut(uv)),
-                plate: cut(plate.1)?,
-                tag,
-                bar,
-                ink: colour(shell, "TitleColor")?,
-            })),
-        })
-    }
-
-    fn last_pages(shell: &Shell, pages: &Loaded) -> Option<Self> {
-        let [panel, edge, ..] = pages.box_area().screen.fills.as_slice() else {
-            return None;
-        };
-        let rule = argb_to_rgba(pages.layout(Page::Results).screen.fills.first()?.color);
-        let [red, green, blue, _] = argb_to_rgba(panel.color);
-        Some(Self {
-            ground: [red, green, blue, 1.0],
-            paper: WHITE,
-            track: colour(shell, "TrackColor")?,
-            own: rule,
-            ahead: colour(shell, "TextInfoBoxColor")?,
-            behind: colour(shell, "MenuHighLightArrowColor")?,
-            quiet: rule,
-            title: face(shell, ROWS, 1.0)?,
-            team: face(shell, ROWS, 0.75)?,
-            note: face(shell, ROWS, 0.75)?,
-            dressing: Dressing::Rules {
-                rule,
-                edge: argb_to_rgba(edge.color),
-            },
-        })
     }
 
     /// The colour of a craft before or behind the own one.
@@ -311,55 +242,6 @@ impl Style {
             sheet.dot(line(number), 3.5, middle);
         }
     }
-}
-
-fn face(shell: &Shell, slot: usize, scale: f32) -> Option<Type> {
-    Type::of(shell.atlases[slot].clone()?, scale)
-}
-
-/// The front end's own colour `name`.
-fn colour(shell: &Shell, name: &str) -> Option<Rgba> {
-    let globals = &shell.layout.globals;
-    let (_, value) = globals.iter().find(|(key, _)| key == name)?;
-    let argb = u32::from_str_radix(value.strip_prefix("0x")?, 16).ok()?;
-    Some(argb_to_rgba(argb))
-}
-
-/// The part of the front end's sheet at `x`, `y`.
-fn cut(shell: &Shell, [x, y, width, height]: [usize; 4]) -> Option<Art> {
-    let sheet = &shell.sheet;
-    let wide = sheet.width as usize;
-    if width == 0 || height == 0 || x + width > wide || y + height > sheet.height as usize {
-        return None;
-    }
-    let rgba = (y..y + height)
-        .flat_map(|row| &sheet.rgba[(row * wide + x) * 4..][..width * 4])
-        .copied()
-        .collect();
-    Some(Art {
-        width,
-        height,
-        rgba,
-    })
-}
-
-/// The footer's tag and its bar, which one picture holds with a gap between them.
-fn parted(footer: &Art) -> Option<(Art, Art)> {
-    let middle = footer.height / 2 * footer.width;
-    let clear = |x: &usize| footer.rgba[(middle + x) * 4 + 3] < 128;
-    let ink = |x: &usize| !clear(x);
-    let start = (0..footer.width).find(ink)?;
-    let gap = (start..footer.width).find(clear)?;
-    let next = (gap..footer.width).find(ink)?;
-    let part = |from: usize, to: usize| Art {
-        width: to - from,
-        height: footer.height,
-        rgba: (0..footer.height)
-            .flat_map(|row| &footer.rgba[(row * footer.width + from) * 4..][..(to - from) * 4])
-            .copied()
-            .collect(),
-    };
-    Some((part(start, gap), part(next, footer.width)))
 }
 
 /// `backdrop` over the whole screen, darkened, its shape kept and its left side cut off.
