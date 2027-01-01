@@ -267,6 +267,7 @@ struct Second {
 }
 
 impl Second {
+    #[inline(never)]
     fn line(&self, at: usize) -> String {
         let ms = |us: u32| f64::from(us) / 1000.0;
         format!(
@@ -453,6 +454,7 @@ impl Session {
 /// Has `picture` hold a sound player with this race's banks, or none where `silent` or where
 /// the race is not from the ISO, which holds the banks.
 #[inline(never)]
+#[inline(never)]
 fn start_sound(
     report: &mut Report,
     picture: &mut Picture,
@@ -491,12 +493,14 @@ fn start_sound(
 #[inline(never)]
 /// The song line comes up for the soundtrack's song a race hears.
 #[inline(never)]
+#[inline(never)]
 fn name_song(field: &mut Field) {
     if let Some((track, names)) = music::heard() {
         field.note_song(track, names);
     }
 }
 
+#[inline(never)]
 fn apply_options(session: &mut Session, picture: &mut Picture, options: &Options) {
     session.field.apply_options(options);
     if let Some(sound) = &mut picture.sound {
@@ -643,6 +647,7 @@ impl Picture {
     }
 
     #[inline(never)]
+    #[inline(never)]
     fn load(report: &mut Report, teams: &[String]) -> Self {
         let mut video_at = gu::TEXTURES_AT;
         report.say("converting the circuit...".into());
@@ -785,6 +790,7 @@ impl Picture {
     /// Copies the textures of a race from the ISO into video memory, the most drawn first: the
     /// exhausts' and effects', the hulls', then the circuit's as far as it holds them. The GE
     /// has to be idle.
+    #[inline(never)]
     fn into_video(&mut self, flame: &mut flame::Flame) -> String {
         // `video=none`, `video=effects` or `video=hulls` in `quick.txt` stops there, to compare.
         let most = words::quick().value("video=").unwrap_or_default();
@@ -806,6 +812,7 @@ impl Picture {
 
     /// Lets the card's pictures go: the race from the ISO draws none of them, and the
     /// console has no room for both. The GE has to be idle.
+    #[inline(never)]
     fn release_card(&mut self) {
         self.circuit = None;
         self.gantry = None;
@@ -1221,6 +1228,7 @@ impl Shaded {
         self.pictures += 1;
     }
 
+    #[inline(never)]
     fn say(&self, report: &mut Report) {
         if self.most > 0 {
             report.say(format!(
@@ -1233,6 +1241,7 @@ impl Shaded {
 }
 
 /// What a picture and a tick of lap 1 cost.
+#[inline(never)]
 #[inline(never)]
 fn say_lap_one(report: &mut Report, spent: &Spent, pictures: u32, tick: [u64; 4]) {
     let each: Vec<String> = PARTS
@@ -1248,6 +1257,7 @@ fn say_lap_one(report: &mut Report, spent: &Spent, pictures: u32, tick: [u64; 4]
 }
 
 /// The race's frame times, over all its seconds.
+#[inline(never)]
 #[inline(never)]
 fn say_whole(report: &mut Report, seconds: &[Second]) {
     let n = seconds.len().max(1) as u64;
