@@ -876,6 +876,20 @@ impl Session {
                     return;
                 }
             },
+            "display.second_screen" => match text.as_str() {
+                "on" => {
+                    self.settings.display.second_screen = true;
+                    crate::second_screen::set_enabled(true);
+                }
+                "off" => {
+                    self.settings.display.second_screen = false;
+                    crate::second_screen::set_enabled(false);
+                }
+                _ => {
+                    warn!("ignoring {setting} = {text:?}: expected on or off");
+                    return;
+                }
+            },
             "graphics.perf_overlay" => match text.parse::<perf::Overlay>() {
                 // Applied by the next frame, which draws it or does not.
                 Ok(mode) => self.settings.graphics.perf_overlay = mode,

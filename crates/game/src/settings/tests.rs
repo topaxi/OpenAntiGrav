@@ -798,6 +798,15 @@ fn pausing_on_focus_loss_is_on_by_default_and_round_trips_off() {
 }
 
 #[test]
+fn second_screen_is_on_by_default_and_round_trips_off() {
+    assert!(Settings::default().display.second_screen);
+    let off: Settings = toml::from_str("[display]\nsecond_screen = false\n").unwrap();
+    assert!(!off.display.second_screen);
+    let missing: Settings = toml::from_str("[display]\nvsync = \"off\"\n").unwrap();
+    assert!(missing.display.second_screen);
+}
+
+#[test]
 fn the_touch_opacity_defaults_to_the_design_and_round_trips() {
     assert_eq!(Settings::default().controls.touch_opacity, 100);
     let low: Settings = toml::from_str("[controls]\ntouch_opacity = 60\n").unwrap();

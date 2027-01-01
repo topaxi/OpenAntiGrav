@@ -260,6 +260,7 @@ OAG_OPTIONS_EFFECTS = { text = "EFFEKTE", human = false }
 OAG_OPTIONS_SYSTEM = { text = "SYSTEM", human = false }
 OAG_OPTIONS_BUTTONS = { text = "TASTEN", human = false }
 OAG_DISPLAY_MONITOR = { text = "MONITOR", human = false }
+OAG_DISPLAY_SECOND_SCREEN = { text = "ZWEITER BILDSCHIRM", human = false }
 OAG_DISPLAY_MONITOR_GAMESCOPE = { text = "GAMESCOPE ZEIGT NUR EINE ANZEIGE", human = false }
 OAG_DISPLAY_WINDOW_MODE = { text = "FENSTERMODUS", human = false }
 OAG_DISPLAY_WINDOW_SIZE = { text = "FENSTERGRÖSSE", human = false }

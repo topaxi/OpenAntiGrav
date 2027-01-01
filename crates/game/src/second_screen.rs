@@ -1,8 +1,26 @@
 //! Secondary-screen race map and standings (`oag_hud::minimap`), driven when the platform
 //! exposes a second display (`oag_mobile::second_screen`).
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use oag_hud::minimap::{HEIGHT, Minimap, Ship, Snapshot, Style, WIDTH};
 use oag_raceplay as race;
+
+static ENABLED: AtomicBool = AtomicBool::new(true);
+
+/// Enables or disables secondary-screen output globally. Turning it off clears any active
+/// secondary-screen presentation immediately.
+pub(crate) fn set_enabled(on: bool) {
+    ENABLED.store(on, Ordering::Relaxed);
+    if !on {
+        oag_mobile::second_screen::clear();
+    }
+}
+
+/// Whether secondary-screen output is currently enabled in settings.
+pub(crate) fn is_enabled() -> bool {
+    ENABLED.load(Ordering::Relaxed)
+}
 
 /// Per-race minimap state and row-major RGB565 output buffer for a secondary display.
 #[derive(Default)]
@@ -16,6 +34,12 @@ pub(crate) struct SecondScreen {
 impl SecondScreen {
     /// Updates the secondary display with the current race state when one is attached.
     pub(crate) fn update(&mut self, race: &race::Race, circuit_name: &str) {
+        if !is_enabled() {
+            if self.map.take().is_some() {
+                oag_mobile::second_screen::clear();
+            }
+            return;
+        }
         if !oag_mobile::second_screen::available() {
             return;
         }

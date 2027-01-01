@@ -540,6 +540,7 @@ impl App {
         #[cfg(not(target_arch = "wasm32"))]
         let pipelines_ahead =
             crate::app::pipelines_ahead::PipelinesAhead::new(gpu.output.offscreen().is_none());
+        crate::second_screen::set_enabled(self.settings.display.second_screen);
         let mut session = Box::new(Session {
             idle: Default::default(),
             gpu,

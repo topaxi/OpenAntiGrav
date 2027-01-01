@@ -323,6 +323,7 @@ OAG_OPTIONS_BUTTONS = { text = "BUTTONS", human = false }
 
 # DISPLAY's own rows - its title is `OAG_OPTIONS_DISPLAY` above.
 OAG_DISPLAY_MONITOR = { text = "MONITOR", human = false }
+OAG_DISPLAY_SECOND_SCREEN = { text = "SECOND SCREEN", human = false }
 OAG_DISPLAY_MONITOR_GAMESCOPE = { text = "GAMESCOPE SHOWS ONE DISPLAY", human = false }
 OAG_DISPLAY_WINDOW_MODE = { text = "WINDOW MODE", human = false }
 OAG_DISPLAY_WINDOW_SIZE = { text = "WINDOW SIZE", human = false }

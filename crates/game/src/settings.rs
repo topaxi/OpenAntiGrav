@@ -434,6 +434,10 @@ pub struct Display {
     /// Offered where the title's look back takes the HUD off. Applies live.
     #[serde(default = "default_true")]
     pub rear_markers: bool,
+    /// Whether Android shows the CPU-rendered race map and standings on a secondary display.
+    /// Ignored off Android, where the row is hidden. Applies live.
+    #[serde(default = "default_second_screen")]
+    pub second_screen: bool,
 }
 
 fn default_true() -> bool {
@@ -445,6 +449,10 @@ fn default_canvas_size() -> String {
 }
 
 fn default_pause_on_focus_loss() -> bool {
+    true
+}
+
+fn default_second_screen() -> bool {
     true
 }
 
@@ -479,6 +487,7 @@ impl Default for Display {
             auto_load_ghost: true,
             multiplayer_tags: true,
             rear_markers: true,
+            second_screen: default_second_screen(),
         }
     }
 }
@@ -1147,6 +1156,14 @@ pub fn menu_seeds(
         (
             "display.pause_on_focus_loss",
             text(if settings.display.pause_on_focus_loss {
+                "on"
+            } else {
+                "off"
+            }),
+        ),
+        (
+            "display.second_screen",
+            text(if settings.display.second_screen {
                 "on"
             } else {
                 "off"

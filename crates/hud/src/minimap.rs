@@ -141,7 +141,7 @@ impl Minimap {
     /// The map of `course` for `ship_count` craft, or `None` where `course` has no closed line.
     #[must_use]
     pub fn new(course: &Course, ship_count: usize, name: &str, style: Style) -> Option<Self> {
-        if course.len() == 0 {
+        if course.is_empty() {
             return None;
         }
         let mut empty = Sheet(vec![packed(style.ground); WIDTH * HEIGHT]);
@@ -334,8 +334,8 @@ fn drawn_map(course: &Course, style: &Style, sheet: &mut Sheet) -> Fit {
         }
     }
     // The ways' ends lie on each other, where an edge had no neighbour to bring back.
-    for way in 0..ways.len() {
-        for end in [0, ways[way].len() - 1] {
+    for (way, points) in ways.iter().enumerate() {
+        for end in [0, points.len() - 1] {
             sheet.dot(spot(way, end), LINE * 0.5, style.track);
         }
     }
