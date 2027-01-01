@@ -3796,7 +3796,6 @@ dependencies = [
  "oag-testdata",
  "oag-texture",
  "oag-vex",
- "oag-weapons",
  "pollster",
  "wgpu",
 ]
@@ -4050,6 +4049,7 @@ name = "oag-ui-screens"
 version = "0.6.0"
 dependencies = [
  "anyhow",
+ "flate2",
  "log",
  "oag-2048",
  "oag-assets",

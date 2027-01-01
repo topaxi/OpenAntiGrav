@@ -25,10 +25,11 @@
 //! out of `Data\Plugins\loading\Definition.xml` and resolved through the chosen
 //! language's string table.
 //!
-//! A race load on a title that draws tip cards ([`tip_card`]) shows the original's
+//! A race load on a title that draws tip cards ([`oag_ui_screens::loading::tip_card`]) shows the original's
 //! own screen: the picked tip's picture, the wave, then its title, body and word.
 //! The centred layout below is this build's own, for the waits no release has.
 
+use oag_net::venue::Venue;
 use oag_render::loading::{Quad, Wave};
 
 use crate::prefetch::Progress;
@@ -36,6 +37,7 @@ use oag_display::space::SCREEN;
 use oag_ui::font::{self, Atlas};
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::language::StringTable;
+use oag_ui_screens::loading::tip_card::{self, GameKind, TipRace};
 
 /// Pulse's own two entries, re-exported for the tests and reports that name
 /// them.
@@ -845,6 +847,18 @@ const COUNTS: [f32; 4] = [0.85, 0.9, 0.95, 1.0];
 const CURRENT_SCALE: f32 = 0.8;
 const CURRENT: [f32; 4] = [0.5, 0.58, 0.66, 1.0];
 
+/// The kind of game a race is, for the tip rules: over a network on `venue`, else a campaign
+/// event when `campaign`.
+#[must_use]
+pub fn game_kind(venue: Option<Venue>, campaign: bool) -> GameKind {
+    match venue {
+        Some(Venue::Lan) => GameKind::Lan,
+        Some(Venue::Online) => GameKind::Online,
+        None if campaign => GameKind::Campaign,
+        None => GameKind::Racebox,
+    }
+}
+
 /// How far apart the counted rows sit on the centred layout.
 ///
 /// The gap `CURRENT_Y` was defined at, kept as the pitch now that both
@@ -856,15 +870,12 @@ mod bars;
 mod feature;
 pub mod icon;
 mod layout;
-mod pictures;
 mod stereo;
-pub mod tip_card;
 pub mod track;
 mod wording;
 pub(crate) use assets::pick_style;
 pub use assets::{Art, Assets, Feature, Labels, ModeIcon, PlacedPicture, tips};
 pub use feature::executable_mode;
-pub use tip_card::{GameKind, TipRace};
 pub use track::TrackLoading;
 use wording::{counted, counts, estimated_fraction, fraction, heading, percentage, step_line};
 

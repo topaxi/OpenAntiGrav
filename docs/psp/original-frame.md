@@ -11,7 +11,7 @@ unless a disassembled branch or an earlier independent reading settles it.
 ## The original, ours, what to take over
 
 Ranked by the frame time it probably saves a PSP build. The savings are estimates. "Ours
-today" is the PSP prototype (branch `psp-poc`, not merged); its figures there are a circuit lap
+today" is the PSP prototype of 2026-12-24, since grown into `ports/psp`; its figures there are a circuit lap
 on a PSP-3000 and a race in PPSSPP, and its full-race CPU figure (19 to 22 ms) is an estimate.
 
 | # | The original | Ours today (PSP prototype) | Take over | Likely saving | Conf |
@@ -291,7 +291,7 @@ Ours may also draw less (not compared effect by effect).
 ### After the savings
 
 Counted 2026-12-26 in the port's own processor model
-(`ports/psp/tools`), not in PPSSPP: lap 1, eight craft, weapons
+([`ports/psp/tools`](../../ports/psp/tools/README.md)), not in PPSSPP: lap 1, eight craft, weapons
 on, one tick and one picture, the sound thread with it. The two counters are near each other on the
 same program: the build before the savings is 1,513 here on 03 where the table above has 1,523, and
 1,641 on 07 for 1,616.

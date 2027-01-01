@@ -150,15 +150,9 @@ pub struct RaceView {
     pub(super) hd_trail_red: [f32; MAX_SHIPS],
     /// The PSP-preset ribbon draws by the PS2's law; see [`crate::RaceView::trail_law`].
     pub(super) ps2_trail: bool,
-    /// See `options::ViewSetup::disruptor_halo_law`.
-    pub(super) disruptor_halo_law: Option<oag_title::weapons::DisruptorHalo>,
-    /// Live Disruptor explosion halos, one per [`crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS`].
-    pub(super) disruptor_halos:
-        [Option<blast_models::DisruptorHaloBlast>; crate::weapon_fx::plasma::PLASMA_BLAST_SLOTS],
-    /// See `options::ViewSetup::disruptor_craft_law`.
-    pub(super) disruptor_craft_law: Option<oag_title::weapons::DisruptorCraftFx>,
-    /// Each craft's live on-craft Disruptor effect, by slot.
-    pub(super) disruptor_craft: [Option<blast_models::DisruptorCraftBlast>; MAX_SHIPS],
+    /// The Disruptor's halos and craft effects; their laws are
+    /// `options::ViewSetup::disruptor_halo_law` and `disruptor_craft_law`.
+    pub(super) disruptor: crate::weapon_fx::disruptor::DisruptorFx,
     /// The weapon detonations' full-screen wash; `Some` on Pulse's PSP
     /// source alone - see `options::ViewSetup::screen_flash`.
     pub(super) screen_flash: Option<oag_fx::flash::ScreenFlash>,

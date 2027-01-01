@@ -5,7 +5,7 @@
 
 use super::super::super::*;
 use super::super::Scene;
-use oag_render::ripple::Ripple;
+use crate::quake_ripple::Ripple;
 
 impl Scene {
     /// Hands each model the road spans a Quake ripples through it - see

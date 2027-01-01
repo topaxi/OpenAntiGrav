@@ -58,7 +58,7 @@ pub(crate) mod prefetch;
 #[cfg(feature = "view")]
 mod pulse_ps2;
 mod pulse_psp;
-#[cfg(feature = "view")]
+#[cfg(feature = "quake-road")]
 pub(super) mod ripple;
 pub(crate) mod roster;
 mod seams;

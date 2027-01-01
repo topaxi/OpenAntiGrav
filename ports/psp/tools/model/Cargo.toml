@@ -1,0 +1,14 @@
+# Runs on the desktop, so it is no member of the console's workspace.
+[workspace]
+
+[package]
+name = "psp-model"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rustc-demangle = "0.1"
+
+[profile.release]
+debug = "line-tables-only"

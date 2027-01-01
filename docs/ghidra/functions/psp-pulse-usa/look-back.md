@@ -310,6 +310,11 @@ when `+0x30 & 0x1000` is set, the shape of Pulse's hull-node refresh, but what r
   `weapon_icon_grid` as a white mask of its alpha (`reverse_view::white_mask`, its own colour is dark and
   translucent). Box size, placement, opacity and the choice of picture are ours. Tests:
   `rear_marker_tests`, `rear_markers_ground_truth`.
+- **The PSP and 3DS ports draw the same markers**, from the same list and law
+  (`Race::rear_markers_over`, `oag_hud::reverse_view`) and the same `REAR MARKERS` row. They project
+  through the port's own look-back camera onto the HUD's grid (`n3ds_drive::field`). The 3DS draws them
+  in the screen plane with the rest of the HUD, so in 3D they do not sit at their craft's depth. Ports
+  load Pulse and Pure alone, so 2048 and Omega are not concerned. Tests: `n3ds-drive`'s `rear_markers`.
 - **Each seat of a split screen looks back on its own view** (`Race::set_seat_look_back`,
   `RaceView::seat_looking_back`), as the HD family selects each seat's
   `local player%d backward tripod`: its own camera, its own hull, its own HUD, its own cuts.

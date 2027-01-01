@@ -1,0 +1,32 @@
+diff -ru -x '.cargo*' a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs	2006-07-24 03:21:28.000000000 +0200
++++ b/src/lib.rs	2026-12-23 21:36:58.640073348 +0100
+@@ -1,5 +1,6 @@
+ //! libm in pure Rust
+ #![no_std]
++#![cfg_attr(target_os = "psp", feature(asm_experimental_arch))]
+ #![cfg_attr(intrinsics_enabled, allow(internal_features))]
+ #![cfg_attr(intrinsics_enabled, feature(core_intrinsics))]
+ #![cfg_attr(
+diff -ru -x '.cargo*' a/src/math/sqrt.rs b/src/math/sqrt.rs
+--- a/src/math/sqrt.rs	2006-07-24 03:21:28.000000000 +0200
++++ b/src/math/sqrt.rs	2026-12-23 21:36:58.640254997 +0100
+@@ -14,6 +14,18 @@
+ /// The square root of `x` (f32).
+ #[cfg_attr(assert_no_panic, no_panic::no_panic)]
+ pub fn sqrtf(x: f32) -> f32 {
++    // The Allegrex's own square root; IEEE 754 rounds it as it rounds this function's.
++    #[cfg(target_os = "psp")]
++    {
++        let root: f32;
++        // SAFETY: one FPU instruction on a register.
++        unsafe {
++            core::arch::asm!("sqrt.s {0}, {1}", out(freg) root, in(freg) x, options(pure, nomem, nostack));
++        }
++        return root;
++    }
++
++    #[allow(unreachable_code)]
+     select_implementation! {
+         name: sqrtf,
+         use_arch: any(

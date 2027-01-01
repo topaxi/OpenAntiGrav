@@ -19,7 +19,7 @@ pub(crate) const SURFACE_RADIUS: f32 = 60.0;
 /// track's up there, and `age` the wave's.
 ///
 /// The amplitude is the Pulse ripple's own - `+0x380`, read live every 10 ms
-/// off a fired HD Quake, is `oag_render::ripple::amplitude` of the wave's age
+/// off a fired HD Quake, is `crate::quake_ripple::amplitude` of the wave's age
 /// to within 0.005 (12 units at 0.3 s, none at 5 s).
 fn surface_wave(
     left: Vec3,

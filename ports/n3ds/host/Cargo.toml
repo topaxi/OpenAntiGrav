@@ -1,0 +1,8 @@
+[package]
+name = "n3ds-host"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+n3ds-scenario = { path = "../scenario" }

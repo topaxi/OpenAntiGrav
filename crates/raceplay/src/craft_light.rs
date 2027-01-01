@@ -70,6 +70,12 @@ impl HullRig {
         Self::from_track(data, &vex::nodes(data).ok()?)
     }
 
+    /// Colours the hull's extra pass with the circuit's own light, where the craft's title does
+    /// (`oag_title::Looks::hull_shine_lit`); without this call it is drawn white.
+    pub fn light_shine(&mut self, data: &[u8], nodes: &[vex::Node]) {
+        self.points.pass = oag_mesh::hull_lights::HullPassColour::from_track(data, nodes);
+    }
+
     /// How many of the circuit's directional lights are on.
     #[must_use]
     pub fn directionals(&self) -> usize {

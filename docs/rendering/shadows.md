@@ -127,6 +127,44 @@ Three things differ from the original:
 
 Pulse authors such hulls on four circuit files. That rule is unread there: checked, applies, not wired.
 
+Both console ports show these, by the same cut:
+
+- **3DS**: the converter darkens the circuit's vertex colours as the loader does (`ports/n3ds/packer/src/shadows.rs`).
+- **PSP**: the race draws the disc's own vertices, so `ports/psp/race/src/bands.rs` cuts at load and keeps only the
+  dark pieces (`track_shadow::pieces`, the triangles of the finest tier that `darken` darkens), and draws them as
+  black blended triangles over the solid road, before the pads and the blended scenery. Positions are 16-bit per
+  batch, within 0.006 units on the worst circuit. The view is pulled towards the eye by a share of the distance
+  (`craft_shadow::pulled_view`). The PSP port draws no fog, on the road or on these. `nobands` in `quick.txt`
+  leaves them out. A black triangle has no texture to keep a fence's holes open, so cutout batches stay unshaded on
+  the PSP: 49 of Chenghou's 9,798 dark triangles, none on the other five circuits.
+
+| Circuit | dark triangles | bytes on the PSP |
+|---|---|---|
+| Sol 2 | 10,486 | 198,892 |
+| Chenghou Project | 9,749 | 195,194 |
+| Citta Nuova V | 8,321 | 160,974 |
+| Sebenco Climb | 4,621 | 87,440 |
+| Vineta K | 662 | 13,836 |
+| Modesto Heights | 355 | 7,020 |
+
+Drawn a picture over a whole race in PPSSPP, after the section and view culling: Chenghou mean 1,419, worst 3,000;
+Sol 2 mean 1,651, worst 4,091 (Chenghou's taken with its 49 cutout triangles still in).
+
+On a PSP-3000, whole races of eight craft on autopilot, without against with the circuit shadows:
+
+| Circuit | pictures a second | frame mean ms | build ms | lowest free B |
+|---|---|---|---|---|
+| Sol 2 | 54.2, 54.1 to 54.0, 53.9 | 18.76, 18.78 to 18.88, 18.90 | 4.47 to 4.52 | 29,670,144 to 29,218,560 |
+| Chenghou Project (one run each) | 54.1 to 53.8 | 19.04 to 19.19 | 5.29 to 5.38 | 26,158,848 to 25,961,984 |
+
+The dark triangles a picture there were mean 1,610, worst 4,091 on Sol 2 and mean 1,398, worst 3,000 on Chenghou. The
+cut takes up to 0.98 s of the load (0.51 s on Chenghou). State hashes are equal with and without. Not measured on a
+real 3DS.
+
+On the 3DS the cut adds triangles to the converted circuit: Chenghou 11,994 (pack +340,552 bytes), Sol 2 8,814
+(+219,708), Citta Nuova V 7,950 (+198,952), Sebenco Climb 6,035 (+155,876), Vineta K 1,053 (+30,196), Modesto
+Heights 478 (+12,036).
+
 ### Pure's craft
 
 Every Pure craft authors two hulls, near and far (`shadowShape`, `shadow_lodShape`), and the original draws the
@@ -140,6 +178,16 @@ the 72-place Pure tour. An earlier search concluded that Pure authors no shadow;
   (`RaceSim::hull_placements_of`). The fade of the `blob` tier is this project's own. For a craft in the air the
   height the original adds is taken as the ride height: chosen, not measured.
 - Every craft of a field casts. That is read (`ShadowOccluder_Submit` queues each hull), not photographed.
+
+Both console ports cast by the same law (`RaceSim::hull_placements_of` and `craft_shadow::take_locator`) since
+2026-12-28. Their renderers cannot move a depth in a fragment pass as `shadow.wesl` does, so the pull towards
+the eye ([below](#the-drawn-road-stands-above-the-collision-floor)) is applied per vertex: the 3DS in its vertex
+shader (one `pulled` switch, both eyes), the PSP on the processor (`craft_shadow::Pull`). The 3DS lays near
+hulls on the road and the PSP leaves all of them on their plane.
+
+So the consoles can show a shadow the desktop does not: on Pure's Vineta K at tick 380 one rival's shadow is
+drawn flat (PSP, 3DS, and the desktop with the laying switched off) and is missing from the desktop's laid
+one. Whether the laying buries those points under the drawn road or drops them is not determined.
 
 Pulse uses the same path, so both titles changed on 2026-12-27. Mean grey difference to the originals, both sides
 drawn with SHADOWS: ORIGINAL (on Pure that used to be the coverage map; its default was `off`):
@@ -1714,7 +1762,7 @@ the maintainer's profile of 4x MSAA and high motion blur):
 
 **The fix, two parts, both in the render side** (no simulation change):
 
-- `oag_render::shadow::conform_to_floor` splits each hull triangle once at its
+- `oag_mesh::craft_shadow::HullShape::lay_on` splits each hull triangle once at its
   edge midpoints and moves every vertex to `LIFT` above the circuit's floor
   under it (`RaceSim::floor_above`: a unit above, two below, nearest hoverable
   hit). A flat triangle over a concave road is buried between its own vertices
@@ -1737,9 +1785,9 @@ frames are in the lane's scratch report. `RaceSim::floor_above` runs about 240
 casts per craft per frame at `original`, and is **the whole cost of the hull
 gather**: on Pulse's eight-craft Single Race grid (release build, 300 ticks)
 the placement rays took 10 us a tick, `hull_triangles` 20 us and
-`conform_to_floor` 1,722 us. The gather is taken once per tick and lerped between
+the laying on the road (`HullShape::lay_on`) 1,722 us. The gather is taken once per tick and lerped between
 ticks now - see [split-screen.md](split-screen.md#cost), "The shadow gather per
-tick" - and `conform_to_floor` asks the road once per distinct point rather than once
+tick" - and `HullShape::lay_on` asks the road once per distinct point rather than once
 per output vertex (a triangle's twelve places are six points, and the ear-clipped fan
 shares more): the same vertices bit for bit, 1,196 us a tick before and 417 after on
 the same grid ("The floor rays ask the road once per point").

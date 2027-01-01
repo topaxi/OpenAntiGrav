@@ -84,8 +84,37 @@ pub fn standing(race: &Race, camera: Mat4) -> impl Iterator<Item = Standing> + '
     repulsor
         .chain(plasma)
         .chain(bomb)
+        .chain(disruptor(race, camera))
         .chain(shells(race))
         .filter(|standing| stretch(standing.place) > 0.0)
+}
+
+/// The Disruptor's halos, and its effect on every craft that wears it. The person's own craft
+/// wears none while its camera is inside the hull.
+fn disruptor(race: &Race, camera: Mat4) -> impl Iterator<Item = Standing> + '_ {
+    let world = &race.core.sim.world;
+    let seconds = world.tick as f32 * TickRate::DEFAULT.dt();
+    let standing = |model, place, clock, grey| Standing {
+        which: Which::Effect(model),
+        place,
+        clock,
+        colour: Some([grey, grey, grey, 1.0]),
+    };
+    let halos = race
+        .fx
+        .weapons
+        .disruptor
+        .halo_draws(camera)
+        .map(move |(_, (place, grey, age))| standing(EffectModel::DisruptorHalo, place, age, grey));
+    let craft = (0..usize::from(world.ship_count)).filter_map(move |slot| {
+        let grey = race.fx.weapons.disruptor.craft_grey(slot)?;
+        if slot == race.core.player_slot() && race.fx.weapons.own_hull_hidden {
+            return None;
+        }
+        let place = crate::hull_pose::model_matrix_of(&world.ships[slot]);
+        Some(standing(EffectModel::DisruptorCraft, place, seconds, grey))
+    });
+    halos.chain(craft)
 }
 
 /// The shell of every craft that wears one (`Race::shield_worn`).

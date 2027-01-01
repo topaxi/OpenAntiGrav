@@ -525,6 +525,63 @@ no miss, 25 of 26 (`Zone_3` did not load at the time of the count);
 [particle_sheet_ground_truth.rs](../../crates/raceplay/tests/particle_sheet_ground_truth.rs) holds
 the default and one 2048-era circuit.
 
+### A console's sheet has the glow of a particle without a sprite
+
+2026-12-30. The PSP and the 3DS have no fragment program, so `psys.wesl`'s procedural profile has
+to reach them as pixels. Until then a quad with no sprite went out with its coordinates 0 to 1, and
+the whole 512x512 sheet was stretched over it: Pure's Quake was a wall of rings, lightning and
+debris. `psys::profile` holds the profile as a function, `Library::place_profile` puts a 31x31
+sprite of it on the sheet after every sprite of the disc's, and `Quad::lay` lays it: one quad for a
+round glow, three for a bar whose ends are shorter than half of it. A quad that needs it where it
+was not placed is left out.
+
+- The function is held against the shader on a device (`oag-fx-render`, `profile_sprite.rs`), the
+  laid pieces against the function (`oag-fx`, `psys/profile/tests.rs`).
+- **Which particles**: ten emitters of eight of Pure's weapon and wreck effects, `WO_QUAKE`'s and
+  `WO_QUAKE_VR`'s two each among them; none of Pulse's, whose streaks keep their sprites, and none
+  in a race without weapons. No sprite is placed where nothing needs it.
+- **Room**: free space inside the 460 rows both titles use, so the GPU's 512 rows do not grow
+  (`a_consoles_sheet_has_the_glow_of_its_bare_particles`, `crates/raceplay/tests/fx/main.rs`).
+- The original draws the Quake's bars with their own sprites
+  ([particle-bars.md](../ghidra/functions/psp-pure-usa/particle-bars.md)); this is the desktop's
+  look, not that.
+
+### What the effects cost a console's processor
+
+2026-12-30, Pure's weapons race on Sinucit on the PSP: seed 1, eight craft. With the glow in place
+the GE no longer waits, and what is left of the slow seconds is processor time. A picture's time is
+about `drawing / (1 - step / 16.7)`: with a race step near 14 ms, one millisecond more lengthens
+the picture by about six.
+
+Three causes, none of them the particles themselves:
+
+| Cause | Before | Now |
+| --- | --- | --- |
+| A Quake on a forked circuit asks for each craft and laid mine whether it is on a front's road, and walked every control point of the path | 2.84 ms a step | 0.23 ms: blocks of 16 points certain to be out of reach are passed over (`spline::roads`), the answer is the same |
+| The Disruptor's 128 halo slots were copied out for every picture, halo or none | 0.67 ms a picture | walked in place |
+| A template that lives as long as its rocket (65,535 ticks) had its looping size and alpha written out over that life: 295,441 keys (2.3 MB) in Pure, 77,123 in Pulse, and every start of `WO_ROCKET_FLARE` or `WO_PLASMA_HEAD` read all of its sizes | 10 to 19 ms at each start | about 0.3 ms: 600 ticks are written, a later age is read in the last cycle (`psys::template`) |
+
+The third keeps every bit of the first 600 ticks. After that the two can part only near the tick a
+loop starts again, where the exact curve jumps; the short form is on the exact curve slightly more
+often than the long one was.
+
+On the real PSP, the same race before and after the three, state hash at tick 1800 the same
+(`4ccea6d9ee198063`): 53.8 to 55.3 pictures a second, work 17.20 to 16.11 ms on average, the worst
+picture 64.4 to 49.9 ms, 3.0 MB more free at the lowest. The slow seconds, in milliseconds a picture:
+
+| Second | Without effects | Before | After |
+| --- | --- | --- | --- |
+| 48 | 26.8 | 51.3 | 33.1 |
+| 49 | 25.4 | 46.6 | 26.5 |
+| 50 | 22.7 | 32.4 | 22.7 |
+| 51 | 19.1 | 29.9 | 25.0 |
+| 52 | 16.7 | 26.2 | 24.4 |
+| 113 | 16.8 | 27.6 | 23.1 |
+| 128 | 20.0 | 30.6 | 24.0 |
+| 129 | 27.1 | 49.0 | 42.0 |
+
+Second 129 is the slowest left: about 500 quads a picture are laid out for the GE.
+
 ### Against the capture
 
 `--force-rocket-hit TICK:SLOT` puts a craft on a Rocket in flight, as `--force-missile-hit`

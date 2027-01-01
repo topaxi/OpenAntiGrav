@@ -555,8 +555,13 @@ pub use load::load_view;
 #[cfg(feature = "view")]
 pub use load::prefetch::Prefetch;
 pub use load::prototype_roster;
-#[cfg(feature = "view")]
-pub use load::ripple::{Ripples, SpanPlaces};
+#[cfg(feature = "quake-road")]
+pub use load::ripple::{
+    Held, MovableBatch, Ripples, SpanPlaces, build_over as build_ripples,
+    movable_batches as quake_movable_batches, movable_vertices as quake_movable,
+};
+#[cfg(feature = "quake-road")]
+pub mod quake_ripple;
 pub use load::{ModsDiffer, PadsArmed, SimLoad, export_track, load, load_sim};
 pub use load::{authored_length, circuit_stats, stats_entry};
 #[cfg(feature = "view")]

@@ -72,29 +72,19 @@ pub fn spark_art(
     art_of(archives, title, library)
 }
 
-/// Which effects of the craft a console loads and arms, beside the wall sparks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConsoleEffects {
-    /// None: a race without weapons.
-    Sparks,
-    /// The burst of an absorbed pickup.
-    Absorb,
-    /// Every effect the craft can throw.
-    All,
-}
-
-/// What a console loads of a race's particles: the collision spark and `throws`, no scenery
-/// and no weather. The sprites are placed on a sheet `side` texels square and then let go.
+/// What a console loads of a race's particles: the collision spark, and with `weapons` every
+/// effect the craft can throw, no scenery and no weather. The sprites are placed on a sheet
+/// `side` texels square and then let go.
 pub fn console_art(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
     track: &str,
-    (mode, throws): (Mode, ConsoleEffects),
+    (mode, weapons): (Mode, bool),
     side: u32,
     report: &mut Vec<String>,
 ) -> SparkArt {
     let mut library = psys::Library::with_sheet_side(side);
-    if throws == ConsoleEffects::All {
+    if weapons {
         crate::load::effect_library::load(
             crate::load::effect_library::Sources {
                 archives,
@@ -110,17 +100,21 @@ pub fn console_art(
             report,
         );
     } else {
-        let absorb = (throws == ConsoleEffects::Absorb).then_some(Trigger::ShieldAbsorb);
-        crate::load::effect_library::load_triggers(
+        crate::load::effect_library::load_collision_spark(
             archives,
             title,
             track,
-            &[Some(Trigger::CollisionSpark), absorb],
             &mut library,
             report,
         );
     }
     library.repack_if_unplaced();
+    if !library.place_profile() {
+        report.push(
+            "the effects' sheet has no room for the glow: a particle without a sprite is not drawn"
+                .to_string(),
+        );
+    }
     library.release_sprites();
     art_of(archives, title, library)
 }
@@ -154,14 +148,7 @@ pub fn collision_spark_art(
     if title.looks.every_texture_lod_levels() != 0.0 {
         library.chain_every_sprite();
     }
-    crate::load::effect_library::load_triggers(
-        archives,
-        title,
-        track,
-        &[Some(Trigger::CollisionSpark)],
-        &mut library,
-        report,
-    );
+    crate::load::effect_library::load_collision_spark(archives, title, track, &mut library, report);
     art_of(archives, title, library)
 }
 

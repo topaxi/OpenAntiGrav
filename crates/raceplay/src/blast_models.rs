@@ -1,10 +1,9 @@
 //! The desktop's meshes for the Plasma's detonation and Pure's Disruptor effects. The
 //! Plasma's blasts themselves (when, where, how big, what tint) are
-//! [`crate::weapon_fx::plasma`], shared with the ports; here are the models they are drawn
-//! with and the two Disruptor effects, which only the desktop draws.
+//! [`crate::weapon_fx::plasma`] and the two Disruptor effects [`crate::weapon_fx::disruptor`],
+//! both shared with the ports; here are the models they are drawn with.
 
 use super::*;
-use crate::weapon_fx::plasma::{PLASMA_BLAST_SLOTS, pulse_halo_frame};
 
 /// The three `.vex` files the blast's own detonation loads, grouped into
 /// one field on [`options::Loaded`] and one parameter of [`Scene::new`]
@@ -91,27 +90,6 @@ impl PlasmaBlastDrawables {
     }
 }
 
-/// One live Disruptor explosion halo: where the bolt ended, how long ago, and
-/// the eased scale so far (`DisruptorExplo_Update`, `0x0885a5bc`).
-///
-/// **View state, not `World` state**, like `PlasmaBlast`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct DisruptorHaloBlast {
-    pub(super) position: Vec3,
-    pub(super) age: f32,
-    pub(super) ease: f32,
-}
-
-/// One craft's live on-craft Disruptor effect: the eased value `DisruptorFx`'s update keeps at
-/// `+0x1a4` and the target it eases towards (`+0x1a0`).
-///
-/// **View state, not `World` state**, like `PlasmaBlast`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct DisruptorCraftBlast {
-    pub(super) cur: f32,
-    pub(super) target: f32,
-}
-
 impl Race {
     /// Each live on-craft Disruptor effect's matrix (the craft's own drawn matrix) and the grey
     /// tint the eased value gives, by ship slot.
@@ -121,59 +99,25 @@ impl Race {
     #[must_use]
     pub(crate) fn disruptor_craft_draws(&self) -> [Option<(Mat4, f32)>; MAX_SHIPS] {
         std::array::from_fn(|slot| {
-            let live = self.view.disruptor_craft[slot]?;
+            let grey = self.view.disruptor.craft_grey(slot)?;
             if self.view.hides_hull_of(&self.core, slot) {
                 return None;
             }
-            Some((
-                self.view.ship_model_matrix_of(&self.core, slot),
-                live.cur.clamp(0.0, 1.0),
-            ))
+            Some((self.view.ship_model_matrix_of(&self.core, slot), grey))
         })
     }
 
-    /// Each live Disruptor halo's matrix (the camera-facing frame the Plasma
-    /// halo takes, at the bolt's end, scaled by the ease) and grey tint
-    /// `1 - age / life`, and the age its textures play at, in slot order.
-    #[must_use]
+    /// The live Disruptor halos ([`crate::weapon_fx::disruptor::DisruptorFx::halo_draws`]).
     pub(crate) fn disruptor_halo_draws(
         &self,
         camera: Mat4,
-    ) -> [Option<(Mat4, f32, f32)>; PLASMA_BLAST_SLOTS] {
-        let law = self.view.disruptor_halo_law;
-        std::array::from_fn(|slot| {
-            let (halo, law) = (self.view.disruptor_halos[slot]?, law?);
-            let matrix =
-                pulse_halo_frame(halo.position, camera) * Mat4::from_scale(Vec3::splat(halo.ease));
-            Some((
-                matrix,
-                (1.0 - halo.age / law.life).clamp(0.0, 1.0),
-                halo.age,
-            ))
-        })
+    ) -> impl Iterator<Item = (usize, (Mat4, f32, f32))> + '_ {
+        self.view.disruptor.halo_draws(camera)
     }
 }
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(feature = "view")]
-impl RaceView {
-    /// Starts a Disruptor explosion halo at `position`, in the first free slot,
-    /// when the title authors one; dropped when the pool is full.
-    pub(crate) fn spawn_disruptor_halo(&mut self, position: Vec3) {
-        if self.disruptor_halo_law.is_none() {
-            return;
-        }
-        if let Some(slot) = self.disruptor_halos.iter().position(Option::is_none) {
-            self.disruptor_halos[slot] = Some(DisruptorHaloBlast {
-                position,
-                age: 0.0,
-                ease: 0.0,
-            });
-        }
-    }
-}
 
 #[cfg(feature = "view")]
 impl RaceView {
@@ -185,51 +129,6 @@ impl RaceView {
         self.plasma.ends_in_lightning()
     }
 
-    /// Ages every live Disruptor halo one tick, steps its scale ease and
-    /// retires it at its law's life.
-    fn advance_disruptor_halos(&mut self, dt: f32) {
-        let Some(law) = self.disruptor_halo_law else {
-            return;
-        };
-        for slot in &mut self.disruptor_halos {
-            let Some(halo) = slot else { continue };
-            halo.age += dt;
-            halo.ease += (law.target - halo.ease) * law.rate;
-            if halo.age >= law.life {
-                *slot = None;
-            }
-        }
-    }
-
-    /// Runs the on-craft Disruptor effect's lifecycle one tick: built (`cur` `0`, target `target`)
-    /// when a craft becomes disrupted, eased towards its target every tick, its target dropped
-    /// to `0` when the disruption ends and freed once `cur` is under the law's floor
-    /// (`Disruptor_ApplyEffect` builds it, `Ship_UpdateWeapons` ends it, `0x0885a010` eases
-    /// it; `docs/ghidra/functions/psp-pure-usa/weapon-effects.md`, "Disruptor").
-    pub(crate) fn advance_disruptor_craft_fx(&mut self, core: &SimRace) {
-        let Some(law) = self.disruptor_craft_law else {
-            return;
-        };
-        for slot in 0..MAX_SHIPS {
-            let disrupted = core.sim.world.ships[slot].disruption.active();
-            let fx = &mut self.disruptor_craft[slot];
-            if disrupted && fx.is_none() {
-                *fx = Some(DisruptorCraftBlast {
-                    cur: 0.0,
-                    target: law.target,
-                });
-            }
-            let Some(live) = fx else { continue };
-            if !disrupted {
-                live.target = 0.0;
-            }
-            live.cur += (live.target - live.cur) * law.rate;
-            if !disrupted && live.cur < law.retire_below {
-                *fx = None;
-            }
-        }
-    }
-
     /// Ages every live blast one tick (the Disruptor's effects with it) and, on HD, plays
     /// `WO_PLASMA_LIGHTNING_COLLAPSE` where a blast collapsed
     /// (`WeaponExplosions_Collapse`'s own trigger).
@@ -239,8 +138,7 @@ impl RaceView {
     /// its first advance, the order [`crate::RaceView::advance_projectile_flares`] runs a
     /// freshly-placed flare in.
     pub(crate) fn advance_plasma_blast_models(&mut self, core: &SimRace, dt: f32) {
-        self.advance_disruptor_halos(dt);
-        self.advance_disruptor_craft_fx(core);
+        self.disruptor.advance(core, dt);
         let collapse_effect = self
             .plasma
             .hd

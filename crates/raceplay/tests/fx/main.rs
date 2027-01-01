@@ -1031,7 +1031,7 @@ fn a_pulse_consoles_art_places_every_sprite_on_512_and_plays_as_the_full_load() 
         &mut disc.archives,
         disc.title,
         &track,
-        (options.mode, craft_fx::ConsoleEffects::All),
+        (options.mode, true),
         512,
         &mut Vec::new(),
     );
@@ -1404,4 +1404,59 @@ fn a_pulse_cannons_rounds_are_the_same_quads_with_and_without_the_view() {
         "state hash {:?}, vertices {seen:?}",
         race.core.sim.state_hash()
     );
+}
+
+/// A console's sheet holds the glow of every particle without a sprite wherever one is loaded,
+/// in room no sprite of the disc's takes and without another row for the GPU to hold.
+#[cfg(not(feature = "view"))]
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd and pulse-psp-eu.chd"]
+fn a_consoles_sheet_has_the_glow_of_its_bare_particles() {
+    for (image, track, streaks) in [
+        (
+            "data/images/pure-psp-eu.chd",
+            "08_Sinucit",
+            &["WO_QUAKE", "WO_MISSILE_EXPLO", "WO_TRACK_ROCK_DEBRIS"][..],
+        ),
+        ("data/images/pulse-psp-eu.chd", "07_Track", &[]),
+    ] {
+        let Some(image) = oag_testdata::image(image) else {
+            return;
+        };
+        let source = image.display().to_string();
+        let mut disc =
+            oag_source::title::open_source(&source, Vec::new(), Vec::new()).expect("opening");
+        let track = format!(r"Data\Environments\{track}\track.vex");
+        for weapons in [true, false] {
+            let mut report = Vec::new();
+            let what = (oag_race::Mode::SingleRace, weapons);
+            let art = craft_fx::console_art(
+                &mut disc.archives,
+                disc.title,
+                &track,
+                what,
+                512,
+                &mut report,
+            );
+            let sheet = art.library.sheet();
+            let bare: BTreeSet<_> = (art.library.bare_emitters())
+                .map(|(name, spec)| format!("{name} {}", spec.name))
+                .collect();
+            assert!(report.iter().all(|line| !line.contains("no room")));
+            assert_eq!(art.library.profile_cell().is_some(), !bare.is_empty());
+            if weapons {
+                for name in streaks {
+                    assert!(bare.iter().any(|b| b.starts_with(name)), "{name}: {bare:?}");
+                }
+            }
+            let placed = (art.library.names())
+                .flat_map(|name| &art.library.get(name).expect("named").emitters)
+                .filter_map(|spec| spec.sheet_rect)
+                .fold(0.0_f32, |rows, rect| rows.max(rect[3] * 512.0));
+            assert_eq!(
+                sheet.rows().next_power_of_two(),
+                (placed as u32).next_power_of_two()
+            );
+        }
+    }
 }

@@ -1,0 +1,39 @@
+# Its own workspace: nothing here is built by the main one (ADR-0123 section 3, prototype).
+[workspace]
+resolver = "3"
+members = ["hello", "circuit", "physics", "race"]
+
+[profile.release]
+# No unwind tables or landing pads; `report_panics` ends the program before the abort.
+panic = "abort"
+opt-level = 3
+lto = true
+codegen-units = 1
+debug = false
+
+# oag_hud::draw_list is one function too long for a MIPS branch when optimised for speed.
+[profile.release.package.oag-hud]
+opt-level = "s"
+
+# Program size comes out of a race's free memory. These only run while something loads, or
+# a handful of times a run (the records file).
+[profile.release.package.oag-records]
+opt-level = "z"
+
+[profile.release.package.oag-tables]
+opt-level = "z"
+
+[profile.release.package.oag-mod]
+opt-level = "z"
+
+[profile.release.package.toml]
+opt-level = "z"
+
+[profile.release.package.toml_edit]
+opt-level = "z"
+
+[profile.release.package.toml_parser]
+opt-level = "z"
+
+[profile.release.package.png]
+opt-level = "z"

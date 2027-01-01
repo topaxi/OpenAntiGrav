@@ -62,8 +62,8 @@ fn hull() -> Model {
 #[test]
 fn a_normal_along_each_basis_vector_reaches_the_far_end_of_its_axis() {
     let mut model = build(&hull()).unwrap();
-    model.vertices[0].normal = texgen::ENV_BASIS_0.to_array();
-    model.vertices[1].normal = texgen::ENV_BASIS_1.to_array();
+    model.vertices[0].normal = oag_mesh::mesh::shine_pass::ENV_BASIS_0.to_array();
+    model.vertices[1].normal = oag_mesh::mesh::shine_pass::ENV_BASIS_1.to_array();
     let mut out = Vec::new();
     write(&model, &mut out, Mat4::IDENTITY, [0.0; 2], [1.0; 3]);
     assert!((out[0].texcoord[0] - 1.0).abs() < 1.0e-5, "{:?}", out[0]);

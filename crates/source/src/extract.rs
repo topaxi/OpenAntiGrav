@@ -150,6 +150,20 @@ pub fn title_named(source: &str) -> Option<String> {
 ///
 /// A source that will not open, a recorded path the source lacks, or `out` not writable.
 pub fn write_files(source: &Path, recording: &Recording, out: &Path) -> Result<Vec<Row>> {
+    write_files_into(source, recording, &mut |path, bytes| put(out, path, bytes))
+}
+
+/// [`write_files`] handing each file to `sink` under its path in the source, for a caller
+/// with no folder to write into.
+///
+/// # Errors
+///
+/// As [`write_files`]; a failing `sink` ends it.
+pub fn write_files_into(
+    source: &Path,
+    recording: &Recording,
+    sink: &mut dyn FnMut(&str, &[u8]) -> Result<()>,
+) -> Result<Vec<Row>> {
     let mut rows = Vec::new();
     let mut disc = if source.is_dir() {
         None
@@ -178,7 +192,7 @@ pub fn write_files(source: &Path, recording: &Recording, out: &Path) -> Result<V
         };
         let bytes = oag_assets::sparse::write(file.len, &file.ranges, &mut read)
             .with_context(|| format!("extracting {}", file.path))?;
-        put(out, &file.path, &bytes)?;
+        sink(&file.path, &bytes)?;
         rows.push(Row {
             kind: "sparse".into(),
             path: file.path.clone(),
@@ -202,7 +216,7 @@ pub fn write_files(source: &Path, recording: &Recording, out: &Path) -> Result<V
             }
             None => std::fs::read(source.join(&path))?,
         };
-        put(out, &path, &bytes)?;
+        sink(&path, &bytes)?;
         rows.push(Row {
             kind: "whole".into(),
             path,

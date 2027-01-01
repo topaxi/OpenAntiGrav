@@ -1,0 +1,60 @@
+diff -ru a/src/math/cosf.rs b/src/math/cosf.rs
+--- a/src/math/cosf.rs	2006-07-24 03:21:28.000000000 +0200
++++ b/src/math/cosf.rs	2026-12-24 06:28:19.663357651 +0100
+@@ -29,6 +29,12 @@
+ /// `x` is specified in radians.
+ #[cfg_attr(assert_no_panic, no_panic::no_panic)]
+ pub fn cosf(x: f32) -> f32 {
++    // The same bits without a double, which the PSP has to emulate.
++    #[cfg(target_os = "psp")]
++    if let Some(both) = super::sincosf_fixed::sincosf(x) {
++        return both.1;
++    }
++
+     let x64 = x as f64;
+ 
+     let x1p120 = f32::from_bits(0x7b800000); // 0x1p120f === 2 ^ 120
+diff -ru a/src/math/mod.rs b/src/math/mod.rs
+--- a/src/math/mod.rs	2006-07-24 03:21:28.000000000 +0200
++++ b/src/math/mod.rs	2026-12-24 06:28:19.640896081 +0100
+@@ -207,6 +207,8 @@
+ mod sin;
+ mod sincos;
+ mod sincosf;
++#[cfg(any(test, target_os = "psp"))]
++mod sincosf_fixed;
+ mod sinf;
+ mod sinh;
+ mod sinhf;
+diff -ru a/src/math/sincosf.rs b/src/math/sincosf.rs
+--- a/src/math/sincosf.rs	2006-07-24 03:21:28.000000000 +0200
++++ b/src/math/sincosf.rs	2026-12-24 06:28:19.662528286 +0100
+@@ -28,6 +28,12 @@
+ /// `x` is specified in radians and the return value is (sin(x), cos(x)).
+ #[cfg_attr(assert_no_panic, no_panic::no_panic)]
+ pub fn sincosf(x: f32) -> (f32, f32) {
++    // The same bits without a double, which the PSP has to emulate.
++    #[cfg(target_os = "psp")]
++    if let Some(both) = super::sincosf_fixed::sincosf(x) {
++        return both;
++    }
++
+     let s: f32;
+     let c: f32;
+     let mut ix: u32;
+diff -ru a/src/math/sinf.rs b/src/math/sinf.rs
+--- a/src/math/sinf.rs	2006-07-24 03:21:28.000000000 +0200
++++ b/src/math/sinf.rs	2026-12-24 06:28:19.663066408 +0100
+@@ -29,6 +29,12 @@
+ /// `x` is specified in radians.
+ #[cfg_attr(assert_no_panic, no_panic::no_panic)]
+ pub fn sinf(x: f32) -> f32 {
++    // The same bits without a double, which the PSP has to emulate.
++    #[cfg(target_os = "psp")]
++    if let Some(both) = super::sincosf_fixed::sincosf(x) {
++        return both.0;
++    }
++
+     let x64 = x as f64;
+ 
+     let x1p120 = f32::from_bits(0x7b800000); // 0x1p120f === 2 ^ 120

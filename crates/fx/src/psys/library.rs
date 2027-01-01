@@ -28,6 +28,8 @@ pub struct Library {
     effects: Vec<(String, std::sync::Arc<Effect>)>,
     /// Every loaded billboard's sprite, packed - see [`sprite`].
     sheet: Sheet,
+    /// [`Self::place_profile`]'s.
+    profile_cell: Option<[f32; 4]>,
 }
 
 impl Library {
@@ -117,6 +119,36 @@ impl Library {
     /// effect's own rectangle moves.
     pub fn place_sprite(&mut self, sprite: &super::Sprite) -> Option<[f32; 4]> {
         self.sheet.place(sprite)
+    }
+
+    /// Places the glow of [`profile`](super::profile) on the sheet, for a renderer with no
+    /// fragment program, where a loaded emitter draws without a sprite. `false` when one does
+    /// and the sheet has no room left. Call it after every effect's sprite is placed, so that
+    /// none of them moves.
+    pub fn place_profile(&mut self) -> bool {
+        if self.bare_emitters().next().is_none() {
+            return true;
+        }
+        self.profile_cell = self
+            .sheet
+            .place(&super::profile::sprite())
+            .map(|rect| super::profile::texel_middles(rect, self.sheet.side()));
+        self.profile_cell.is_some()
+    }
+
+    /// Where [`Self::place_profile`] put it, for [`Quad::lay`](super::Quad::lay).
+    #[must_use]
+    pub fn profile_cell(&self) -> Option<[f32; 4]> {
+        self.profile_cell
+    }
+
+    /// The emitters whose quads sample no sprite, each with its effect's name.
+    pub fn bare_emitters(&self) -> impl Iterator<Item = (&str, &EmitterSpec)> {
+        self.effects.iter().flat_map(|(name, effect)| {
+            (effect.emitters.iter())
+                .filter(|spec| spec.sheet_rect.is_none() || !spec.samples_sprite())
+                .map(move |spec| (name.as_str(), spec))
+        })
     }
 
     /// The effect loaded under `name`, if it loaded at all.

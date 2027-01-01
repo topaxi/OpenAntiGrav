@@ -26,7 +26,7 @@ fn glow_size() -> Channel {
 /// the normalised life must reproduce that.
 #[test]
 fn a_looping_channel_repeats_over_the_particles_life() {
-    let unrolled = unroll(&glow_size(), 40.0);
+    let unrolled = unroll(&glow_size(), 40.0).0;
     assert_eq!(unrolled.period, 0.0);
     let v = |tick: f32| unrolled.value_at(tick / 40.0);
     let live = [
@@ -60,17 +60,17 @@ fn a_looping_channel_repeats_over_the_particles_life() {
 fn a_channel_without_a_period_is_left_alone() {
     let mut still = glow_size();
     still.period = 0.0;
-    assert_eq!(unroll(&still, 40.0), still);
+    assert_eq!(unroll(&still, 40.0).0, still);
     let mut constant = glow_size();
     constant.mode = ChannelMode::Constant;
-    assert_eq!(unroll(&constant, 40.0), constant);
+    assert_eq!(unroll(&constant, 40.0).0, constant);
 }
 
 /// A life shorter than one period is a stretch of the first cycle, not a
 /// whole one squeezed in.
 #[test]
 fn a_life_shorter_than_the_period_takes_part_of_the_first_cycle() {
-    let unrolled = unroll(&glow_size(), 5.0);
+    let unrolled = unroll(&glow_size(), 5.0).0;
     // Half of the authored cycle: the normalised end is the authored 0.5.
     let end = glow_size().value_at(0.5);
     assert!((unrolled.value_at(1.0) - end).abs() < 1.0e-4);
@@ -106,7 +106,7 @@ fn welder_glow_size() -> Channel {
 #[test]
 fn a_jump_inside_a_cycle_survives_the_unrolling() {
     let life = 200.0;
-    let unrolled = unroll(&welder_glow_size(), life);
+    let unrolled = unroll(&welder_glow_size(), life).0;
     let v = |tick: f32| unrolled.value_at(tick / life);
     // Just after each authored jump, in the first cycle and in the sixth.
     for cycle in [0.0, 5.0] {
@@ -123,6 +123,40 @@ fn a_jump_inside_a_cycle_survives_the_unrolling() {
         // And the cycle's own start, which follows the previous cycle's end.
         let start = cycle * 20.0 + 0.01;
         assert!(v(start) > 0.95, "cycle {cycle} start: {}", v(start));
+    }
+}
+
+/// A template as long-lived as its rocket writes out ten seconds of its loop, not eighteen
+/// minutes, and plays the same curve at every age.
+#[test]
+fn an_endless_life_writes_out_only_the_first_cycles() {
+    let life = 65_535.0;
+    // Neither has a key at the end of its cycle, so the next cycle's first one closes it.
+    let mut open_ended = glow_size();
+    open_ended.keys.pop();
+    open_ended.keys[0].0 = 0.05;
+    for authored in [glow_size(), welder_glow_size(), open_ended] {
+        let (unrolled, repeat) = unroll(&authored, life);
+        assert!(unrolled.keys.len() < 400, "{} keys", unrolled.keys.len());
+        // Three cycles need no fold: what they play is the curve.
+        let few = unroll(&authored, authored.period * 3.0).0;
+        for tick in 0..60_000_u16 {
+            let tick = f32::from(tick) + 0.4;
+            let into = (tick / authored.period).fract();
+            let near_a_jump = authored
+                .keys
+                .windows(2)
+                .any(|pair| pair[0].0 == pair[1].0 && (pair[0].0 - into).abs() < 0.002);
+            if near_a_jump {
+                continue;
+            }
+            let plays = unrolled.value_at(repeat.fold(tick / life));
+            let curve = few.value_at((1.0 + into) / 3.0);
+            assert!(
+                (plays - curve).abs() < 0.02,
+                "tick {tick}: {plays}, {curve}"
+            );
+        }
     }
 }
 

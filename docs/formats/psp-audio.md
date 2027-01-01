@@ -1913,7 +1913,7 @@ at most one step of 16 bit, voices end on the same ticks, and the PSP's output i
 a desktop's with the feature. Confidence 90 for the equalities (both recordings, three rates),
 40 for the times as a PSP's.
 
-**Sample memory is open.** The mixer plays decoded PCM16: the sounds these two races played
+**Sample memory, for a port that mixes in software.** The mixer plays decoded PCM16: the sounds these two races played
 are 2.3 MB and 3.3 MB. Keeping PS-ADPCM and decoding while mixing is not written. The decode
 alone ran at 92 ns a sample; audible voices consume 2,660 (race) to 3,200 samples a tick on
 average and 8,100 at most, so about 0.3 ms a tick, 0.75 ms at worst.
@@ -1922,8 +1922,8 @@ average and 8,100 at most, so about 0.3 ms a tick, 0.75 ms at worst.
 
 Pulse mixes through `sceSas` (its imports name the whole `__sceSas` family,
 `docs/ghidra/captures/psp-pulse-usa/ppsspp-detected.tsv`), and the banks are the PS-ADPCM it
-plays as it is. Which of the two a PSP port uses is open until the real console's figures are
-in. Either way the shared code decides, per 60 Hz tick and per voice:
+plays as it is. **The PSP port uses `sceSas`** (decided 2026-12-25 on the cost test below).
+The shared code decides, per 60 Hz tick and per voice:
 
 | decided by the engine | our mixer | `sceSas` (public homebrew API) |
 | --- | --- | --- |
@@ -1933,20 +1933,153 @@ in. Either way the shared code decides, per 60 Hz tick and per voice:
 | left and right level | gain and pan | `SetVolume`, `0..=0x1000` each |
 | stop | `stop` | `SetKeyOff` |
 
-What our mixer does that `sceSas` has no counterpart for, and what a `sceSas` port would do
-(proposals, none built):
+### The PSP's sound chip
 
-| ours | proposal |
+`ports/psp/race/src/sound.rs`. The engine's mixer is never rendered: `Mixer::skip_tick` moves
+each voice's delay, release, loop and end on in one step a voice, reading no sample, and `ports/n3ds/drive/src/voices.rs` turns
+the changes after each tick into commands to the chip: start, retune, stop. The voice of the
+chip is the mixer's pool slot (both are 32). A thread ahead of the race keys them, mixes
+768 samples at a time (17.4 ms) and hands them to `sceAudio`; it allocates nothing.
+
+What our mixer does that `sceSas` has no counterpart for:
+
+| ours | on `sceSas` |
 | --- | --- |
-| master and group look-ahead limiters | drop them, lower the voice levels by a fixed headroom; `sceSas` clips |
-| 256-frame release and closing fades | the voice's ADSR release for the first; nothing for the second |
-| loop points | the ADPCM block flags, which the banks already carry |
-| more than 32 voices | the engine ranks and drops the quietest before the port sees them |
-| stereo sources | none in the Pulse banks; music goes another way (`sceAtrac`) |
-| rear low-pass, HRTF | not used by Pulse; drop |
-| levels above unity | clamp |
+| master and group look-ahead limiters | none, and no headroom taken off (chosen, not measured): the chip saturates |
+| 256-frame release and closing fades | the simple ADSR's release on a key-off (`0x000f`, `0x1fc0`, the test's words); no closing fade |
+| loop points | the ADPCM block flags the banks carry |
+| a start inside a tick, a delayed start | the next grain boundary |
+| rear low-pass, HRTF | not used by Pulse; dropped |
+| levels above unity | clamped |
+| the Zone announcer's stitched lines (Pulse) | one delayed voice a grain, the grains and delays the desktop lays into one sound; each starts on a grain boundary, up to one grain (17.4 ms) early |
 
-A cost test for the real console mixes 8, 16 and 24 looping voices of the Pulse banks both
-ways at 333 and 222 MHz (our side decoding the ADPCM it consumes, then mixing PCM; `sceSas`
-keyed with the same waveforms). PPSSPP's `sceSas` timing is emulation, not a cost.
+The banks stay PS-ADPCM (`oag_sound::sfx::pcm_memo::Form::Adpcm`): 1.0 to 1.3 MB for a
+race (1,070,528 B on 03_Track, 1,286,688 B for Zone there), against 2.3 MB and more decoded.
 
+Proven on PPSSPP, muted, on 03_Track with the autopilot: every cue and every voice start
+(tick, voice, waveform, pitch word, left and right level, delay) equals that of a PC running
+the same port code (`ports/n3ds/check/src/bin/keys.rs`), whose cues equal a desktop race built
+without `view` (`cue_dump autopilot`, `crates/raceplay/examples`), and the state hash at tick
+1800 is the desktop's. Single Race with weapons 398 cues and 263 starts (hash the same with
+the sound off), Time Trial 38 and 136, Zone 23 and 80. Confidence 90.
+
+A race built without `view` raises the same effect cues as a desktop race with it, the
+contact sparks' `Collision` included (`scripts/check-cue-parity.sh`), once the hulls' collision
+locators are handed to it (`Race::set_hull_locators`). How it sounds, and what it costs on a PSP, are not measured: PPSSPP emulates the chip.
+
+#### The cost test on a PSP (2026-12-25)
+
+24 looping voices of the Pulse banks (mean 25,707 Hz, 378 KiB of ADPCM), a PSP at 333 and
+222 MHz, microseconds a 60 Hz tick as mean/worst. "free" is what `sceSas` leaves another
+thread of that time (it works while the caller waits); ours is this mixer decoding what it
+consumes and mixing, quiet and loud voices.
+
+| MHz | voices | `sceSas` | of which free | ours quiet | ours loud |
+| --- | --- | --- | --- | --- | --- |
+| 333 | 8 | 2325/2348 | 2175 | 2904/4055 | 3513/4626 |
+| 333 | 16 | 4296/4356 | 4103 | 4911/5982 | 5602/6752 |
+| 333 | 24 | 6347/6397 | 6111 | 7208/8683 | 7917/9388 |
+| 222 | 8 | 3497/3573 | 2164 | 4380/6090 | 5297/6674 |
+| 222 | 16 | 6452/6532 | 4091 | 7389/8976 | 8421/10030 |
+| 222 | 24 | 9529/9620 | 6095 | 10845/13000 | 11908/14065 |
+
+At 222 MHz a full 24 voices of `sceSas` therefore take about 3.4 ms of a tick from the race;
+ours takes all of its own time from it.
+
+## Music on the PSP
+
+The port plays the disc's ATRAC3+ song with the firmware's decoder (`sceAtrac3plus`, modules
+`AvCodec` and `AvAtrac3Plus`), read from the player's own ISO while it plays
+(`ports/psp/race/src/music.rs`). The song's byte range in the image is found on the main thread
+(`Archives::stored_in_image`: the entry is stored uncompressed, checked against the decoded
+entry by `stored_extent_ground_truth`). One thread reads and decodes into a ring of sixteen
+1024-sample blocks (370 ms), another hands the ring to its own `sceAudio` channel; neither
+allocates. Reads are asynchronous, so a slow card costs nothing until the 64 KiB stream buffer
+runs out. The song loops from the decoder's first sample: the firmware plays the `fact` range,
+where the desktop's mix loops the whole decode, 3,536 samples of encoder delay and 368 of
+padding included (88 ms a loop). The `smpl` loop of the stream is not used on either.
+
+A race is silent until GO where the title's original waits for it (Pulse), then plays the
+soundtrack's songs in the order the MUSIC ORDER row picks (`oag_sound::playlist`, in order by
+default from the first; a change is heard from the next song) at the MUSIC VOLUME row's level; a pause holds the song, and the
+next race goes on where the last left it. The songs are the desktop's own list
+(`oag_music::riff_listing`, a population search of `Data.wad` for Pulse, which declares none;
+equal to `listing` on Pulse and Pure, `stored_tracks_ground_truth`), each
+found in the image by `oag_music::stored_in_image` (checked by `stored_tracks_ground_truth`).
+The race song reuses the menu song's buffers and threads, so it adds nothing to what is resident.
+
+**The decoder thread runs ahead of the race thread.** `sceAtracDecodeData` and `__sceSasCore` both
+run on the Media Engine, and the firmware's round trip to it holds one lock from the command to the
+answer. A decoder below the race thread gets its answer and then cannot run to let the lock go, so
+the effects thread waits behind it for as long as the race keeps the processor. Measured on a
+PSP-3000 at 333 MHz with the decoder below the race (2026-12-29, an eight-craft race with music,
+heard as stutter and crackling once effects play): a mix took 17.4 ms on average and 1,047,830 us at
+worst, the longest decode 1,049,021 us, 462 of 2,217 grains were late and the music ran dry 249
+times. The same mix without music takes 2.8 ms, 5.5 at worst (2026-12-26). Confidence 95 on the
+cause: four eight-craft races on 03_Track in one start of the same console, the decoder's priority
+the only change (2026-12-29). Ahead of the race a mix took 3.1 ms on average and no grain was late;
+below it a mix took 12.0 ms, 777 of 5,443 grains were late and the music ran dry 255 times. A
+semaphore of our own around both calls changed nothing further.
+
+**A port steps the flyby's effects fade itself.** The flight over the grid takes the effects to
+silence and starts a fade back (`IntroCue`). The desktop's `Audio::tick` steps that fade; a console
+renders on its own chip or thread and never calls it, so `n3ds_drive::sound::Sound::tick` calls
+`Audio::tick_sfx_fade` once a race tick. Without it every race that opens with the flight stayed
+without effects, while a restart, which has no flight, was heard (real PSP, 2026-12-29). The PSP's
+report prints the loudest sample handed out every 256 grains, which tells an empty mix from a lost
+output.
+
+After a sleep the card read fails for good on the old descriptor: the file is opened again, and a
+failed open, read or decode is retried every 100 ms for up to 5 s. A thread that gives up stays
+given up until the race next loads (a restart, Race Again, the race's end) or the menu is entered,
+so nothing restarts it in a loop, and the race thread
+writes nothing to the card for it. `closefd` in `quick.txt` closes the file under the thread once
+(one error, no gap); `badfile` makes the file unopenable: the race goes on, silent, after 50 tries,
+with 2 songs started (menu and race) and 1 write (the menu song's stop) by tick 1500, and a third
+start after a restart (`again=1`).
+
+The song is held silent through every countdown, a restarted race's included, and ahead of every
+reload (restart, Race Again, next circuit). With the decoder below the race thread and the song
+audible during a restart's load PPSSPP showed 3 underruns and a 405 ms decode call.
+
+Eight-craft Single Races in PPSSPP at a console's memory (music 50, random order), lowest free in
+the race, each finished at place 1 of 8 with 0 underruns and 0 read errors:
+
+| Circuit | `listing` | `riff_listing` |
+|---|---|---|
+| Pulse `16_Track` | 5,173,504 B | 6,233,600 B |
+| Pulse `07_Track` | 5,758,976 B | 6,819,072 B |
+| Pulse `03_Track` | 6,201,344 B | 7,261,440 B |
+
+`listing` names every title's container reader (symphonia's MP4, Ogg, FLAC, MP3 and AAC, and
+Omega's Wwise walk), and a program that calls it links them all: 1.06 MB that a PSP never runs.
+`riff_listing` names ATRAC3+'s alone. What the music then costs is 213 KB of program, 150 KB of
+it the static buffers, and 33 KB while it runs. Pure's `08_Sinucit` stands at 4,178,432 B with
+music and 4,424,704 B without.
+
+A race started after RACE CAMPAIGN was opened and left has less: `16_Track` 6,022,400 B (the same
+build with `consoles` merged, where the direct start gives 6,186,752 B). All of these hold the 5 MB
+of `quick.txt`'s `console` word: PPSSPP then has 33,247,744 B free at the program's start against
+33,241,344 B on a PSP-3000, on builds both labelled test 23.
+
+Low point of the ring after the start: 11 of 16 blocks, at the
+forced file close. Logged at each change: the first GO (tick 271) starts the song at sample 0, a restart holds it at
+97,280 and the next GO releases it at 99,328, one decode call on. A disk-audio capture then
+follows the song's own decode under the race's effects (correlation up to 0.77).
+
+The decoder on a PSP at 333 MHz (2026-12-26, `musicprobe`, the menu's song): 217 calls for
+10.0 s, 1,870 us a call of 2,048 samples on average (1,519 to 1,988), about 4 percent of the
+processor. `AvAtrac3Plus` takes 32,768 B, and both modules load from the firmware.
+
+Measured in PPSSPP (its card and audio timing say nothing of a console's): 100 s of the menu's
+song with three loops, 0 underruns, 0 decoder errors, and the captured output correlates with a
+desktop decode of the same entry in windows of 4096 samples (median 0.93, gain 0.41 against the
+0.44 master trim).
+
+**Pure plays without any code of its own** (2026-12-26): the PSP port's `open` and the 3DS
+packer both take the menu's song and the soundtrack from the title's own declaration
+(`oag_title::Title::music`, `oag_music::listing`). In PPSSPP the menu loaded
+`Data\Music\frontend.at3` and 19 songs, and a race with RANDOM set played song 13 with 0
+underruns and 0 decoder errors. In Azahar a folder converted from Pure (two songs,
+`OAG_MUSIC_SONGS=2`) raced with 0 frames starved and 0 read errors. Neither has been heard on
+a real console.

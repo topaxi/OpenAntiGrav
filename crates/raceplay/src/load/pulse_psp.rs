@@ -104,7 +104,10 @@ fn light_hulls(
     shine_lit: bool,
 ) {
     match crate::craft_light::HullRig::from_track(track_blob, nodes) {
-        Some(rig) => {
+        Some(mut rig) => {
+            if shine_lit {
+                rig.light_shine(track_blob, nodes);
+            }
             loaded.report.push(format!(
                 "hull lights: the circuit's own, ambient {:?}, diffuse {:?}",
                 rig.lights.ambient, rig.lights.diffuse
@@ -123,8 +126,6 @@ fn light_hulls(
                 "track rig: {marked} colourless vertices with normals lit by the circuit's own light list, as the original's lit batches are"
             ));
             if shine_lit {
-                loaded.view.hull_points.pass =
-                    oag_mesh::hull_lights::HullPassColour::from_track(track_blob, nodes);
                 loaded.report.push(
                     "hull shine: drawn in the circuit's accumulated light colour, per craft".into(),
                 );

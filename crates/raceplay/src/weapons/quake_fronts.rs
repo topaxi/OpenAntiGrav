@@ -74,22 +74,7 @@ impl RaceSim {
     /// (`Quake_SpanIntensityAt` compares it with the front's); where two routes share road the
     /// nearest sample of the whole track picks either, so this asks the front's own road.
     pub(crate) fn on_road(&self, path: u16, position: Vec3) -> bool {
-        const EDGE: f32 = 2.0;
-        const HEIGHT: f32 = 20.0;
-        const ALONG: f32 = 8.0;
-        (0..self.spline.control_count(path))
-            .filter_map(|node| self.spline.control(path, node))
-            .any(|point| {
-                let away = position - lifted(point);
-                let lateral = Vec3::from_array(point.lateral).normalize_or_zero();
-                let tangent = Vec3::from_array(point.tangent).normalize_or_zero();
-                let across = away.dot(lateral);
-                let along = away.dot(tangent);
-                along.abs() <= ALONG
-                    && across >= -(point.half_width_left + EDGE)
-                    && across <= point.half_width_right + EDGE
-                    && (away - lateral * across - tangent * along).length() <= HEIGHT
-            })
+        self.spline.on_road(&self.roads, path, position)
     }
 
     /// Which of `wave`'s fronts reach `position`: both on a wave that has none.
@@ -116,7 +101,7 @@ impl RaceSim {
     }
 
     /// The route the course bump must leave alone: the one beside a wave's only front.
-    #[cfg(feature = "view")]
+    #[cfg(feature = "quake-road")]
     pub(crate) fn quake_barred_route(&self, wave: &Wave) -> Option<u16> {
         let fronts = wave.fronts?;
         match fronts.second {

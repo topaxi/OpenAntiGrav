@@ -1,0 +1,49 @@
+[package]
+name = "n3ds-drive"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# What both console ports keep around `oag_raceplay`'s race: its load, menu, HUD, results and
+# sounds. `check/` compares it with the desktop's race.
+[dependencies]
+oag-ai = { path = "../../../crates/ai" }
+oag-console-pack = { path = "../pack" }
+oag-texture = { path = "../../../crates/texture" }
+oag-core = { path = "../../../crates/core" }
+oag-display = { path = "../../../crates/display" }
+oag-hud = { path = "../../../crates/hud" }
+oag-ui = { path = "../../../crates/ui" }
+oag-ui-screens = { path = "../../../crates/ui-screens" }
+oag-gameplay = { path = "../../../crates/gameplay" }
+oag-physics = { path = "../../../crates/physics" }
+oag-pulse = { path = "../../../crates/pulse" }
+oag-race = { path = "../../../crates/race" }
+oag-tables = { path = "../../../crates/tables" }
+oag-title = { path = "../../../crates/title" }
+oag-vex = { path = "../../../crates/vex" }
+oag-records = { path = "../../../crates/records" }
+oag-raceplay = { path = "../../../crates/raceplay", default-features = false, features = ["camera", "craft-light", "craft-shadow", "baked-plans", "endrace-pages", "fx", "front", "gantry-clock", "hud", "quake-road", "ship-select"] }
+oag-assets = { path = "../../../crates/assets" }
+oag-fx = { path = "../../../crates/fx" }
+oag-formats = { path = "../../../crates/formats", optional = true }
+oag-source = { path = "../../../crates/source" }
+oag-mesh = { path = "../../../crates/mesh" }
+oag-audio = { path = "../../../crates/audio", default-features = false, optional = true }
+oag-sound = { path = "../../../crates/sound", default-features = false, optional = true }
+
+[build-dependencies]
+# Reads the loading layout files at build time, so the console programs link no TOML reader
+# for them.
+oag-hud = { path = "../../../crates/hud" }
+
+[features]
+# The test words of `src/words.rs`: off, a build nobody configured is a player's.
+test-words = []
+# The race's effect sounds (`src/sound.rs`): the 3DS renders the engine's fixed-point mixer,
+# the PSP hands its voices to the console's sound chip (`src/voices.rs`).
+sound = ["oag-raceplay/sound", "dep:oag-audio", "dep:oag-formats", "dep:oag-sound", "oag-audio/integer-playhead"]
+
+[dev-dependencies]
+oag-testdata = { path = "../../../crates/testdata" }
+oag-pure = { path = "../../../crates/pure" }
