@@ -341,7 +341,7 @@ impl Saver {
 
 /// Background worker for card writes. Must not touch `std::sync` primitives or `thread_local!`:
 /// `real-std.py` builds them with `no_threads`, whereas the global allocator in `alloc_impl.rs`
-/// is interrupt-guarded.
+/// is locked.
 unsafe extern "C" fn write_thread(_: usize, args: *mut c_void) -> i32 {
     // SAFETY: the pointer `pump` copied here, live until this thread has ended.
     unsafe { (**args.cast::<*mut Job>()).run() };

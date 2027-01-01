@@ -27,12 +27,16 @@ start it from the Game menu.
 `physics/` runs the three committed physics rows on the PSP, one craft, and times them;
 `build-hw-sqrt.sh` builds it with the Allegrex's `sqrt.s` in a patched copy of `libm`.
 
-Two things any PSP program here has to keep to:
+Three things any PSP program here has to keep to:
 
 - The `psp` crate's allocator asks the kernel for a block per allocation, and thousands of
   small ones fail. Put many small buffers into one.
 - `psp::dprintln!` after `sceGuDisplay` leaves the screen in 32-bit mode; only a display change
   at the next blank brings the 16-bit picture back.
+- Nothing from `Kernel_Library` (`sceKernelCpuSuspendIntr` and its like). The kernel links it by
+  writing one jump over a stub instead of a system call's two instructions, and the `psp` crate's
+  stub keeps an address in the second word, the jump's delay slot. A PSP-3000 stops there with a
+  bus error and, without PSPLINK, turns off (2027-01-01); PPSSPP does not show it.
 
 `build.sh` (`circuit/`, `hello/`) does not build today, and neither takes
 `psp-maths.py`: their `f32::trunc` is the crate's broken one.

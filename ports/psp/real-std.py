@@ -37,7 +37,7 @@ edit("src/sys/io/error/mod.rs", 'any(target_os = "vexos", target_family',
      'any(target_os = "psp", target_os = "vexos", target_family')
 # Invariant: background threads (such as `saver::write_thread` and `report::write_thread`) must
 # not touch `std::sync` primitives or `thread_local!` while `std` compiles them as `no_threads`
-# (the global allocator itself is interrupt-guarded in `alloc_impl.rs`).
+# (the global allocator itself is locked in `alloc_impl.rs`).
 for name in ["mutex/no_threads.rs", "condvar/no_threads.rs", "once/no_threads.rs", "rwlock/no_threads.rs"]:
     edit("src/sys/sync/" + name, "#[cfg(target_has_threads)]", '#[cfg(all(target_has_threads, not(target_os = "psp")))]')
 edit("src/sys/thread_local/mod.rs", 'target_os = "uefi",\n        target_os = "zkvm",',
