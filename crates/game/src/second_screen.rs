@@ -102,3 +102,17 @@ impl Drop for SecondScreen {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::settings::Settings;
+
+    #[test]
+    fn second_screen_is_on_by_default_and_round_trips_off() {
+        assert!(Settings::default().display.second_screen);
+        let off: Settings = toml::from_str("[display]\nsecond_screen = false\n").unwrap();
+        assert!(!off.display.second_screen);
+        let missing: Settings = toml::from_str("[display]\nvsync = \"off\"\n").unwrap();
+        assert!(missing.display.second_screen);
+    }
+}

@@ -411,7 +411,7 @@ pub struct Display {
     /// costs one press to resume. A player with a second monitor who wants it
     /// live turns it off. Minimising the window and Android's `Suspended`
     /// always pause, whatever this says.
-    #[serde(default = "default_pause_on_focus_loss")]
+    #[serde(default = "default_true")]
     pub pause_on_focus_loss: bool,
     /// Whether a race draws the ghost ship (Pulse's `Ghost Ship Visible`). **Read only by a title
     /// whose own options list it** (`oag_title::race::GameOptions::ship_visible`); the row is
@@ -436,7 +436,7 @@ pub struct Display {
     pub rear_markers: bool,
     /// Whether Android shows the CPU-rendered race map and standings on a secondary display.
     /// Ignored off Android, where the row is hidden. Applies live.
-    #[serde(default = "default_second_screen")]
+    #[serde(default = "default_true")]
     pub second_screen: bool,
 }
 
@@ -446,14 +446,6 @@ fn default_true() -> bool {
 
 fn default_canvas_size() -> String {
     "fit".to_string()
-}
-
-fn default_pause_on_focus_loss() -> bool {
-    true
-}
-
-fn default_second_screen() -> bool {
-    true
 }
 
 impl Display {
@@ -482,12 +474,12 @@ impl Default for Display {
             frame_limit: Default::default(),
             brightness: Default::default(),
             gamma: Default::default(),
-            pause_on_focus_loss: default_pause_on_focus_loss(),
+            pause_on_focus_loss: true,
             ghost_ship_visible: true,
             auto_load_ghost: true,
             multiplayer_tags: true,
             rear_markers: true,
-            second_screen: default_second_screen(),
+            second_screen: true,
         }
     }
 }
