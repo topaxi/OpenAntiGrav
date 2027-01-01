@@ -33,16 +33,16 @@ impl Stage {
     /// The seconds one unit takes, as a weight against the other stages'.
     const fn weight(self) -> f32 {
         match self {
-            Self::Read => 1.0,
-            Self::Plans => 0.6,
-            Self::Disc => 0.02,
-            Self::Circuits => 2.0,
-            Self::Ships => 0.08,
-            Self::Models => 0.03,
-            Self::Menu => 0.3,
+            Self::Read => 0.06,
+            Self::Plans => 0.02,
+            Self::Disc => 0.05,
+            Self::Circuits => 0.15,
+            Self::Ships => 0.002,
+            Self::Models => 0.001,
+            Self::Menu => 0.007,
             // A song, and one of the far shorter voice-overs.
-            Self::Music => 7.0,
-            Self::Voices => 0.4,
+            Self::Music => 1.3,
+            Self::Voices => 0.1,
         }
     }
 }

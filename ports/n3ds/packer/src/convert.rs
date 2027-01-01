@@ -327,6 +327,8 @@ fn relabelled(offer: &Offer, worded: &Offer) -> Offer {
 fn pack(
     store: &dyn Store,
     meter: &mut Meter<'_>,
+    source: &mut crate::PackSource<'_>,
+    circuit: Option<&crate::CircuitCache>,
     image: &str,
     entry: &str,
     to: &Path,
@@ -339,7 +341,7 @@ fn pack(
     ];
     args.extend(more.iter().map(|arg| (*arg).to_string()));
     let was = crate::QUIET.replace(true);
-    let done = crate::pack_model(&args, store);
+    let done = crate::pack_model_with(&args, store, Some(source), circuit);
     crate::QUIET.set(was);
     done.with_context(|| format!("packing {entry}"))?;
     meter.line(&format!("  {}", to.display()));
@@ -368,6 +370,7 @@ impl Job {
 fn run(
     store: &dyn Store,
     meter: &mut Meter<'_>,
+    source: &mut crate::PackSource<'_>,
     image: &str,
     stage: Stage,
     jobs: &[Job],
@@ -376,7 +379,9 @@ fn run(
     for job in jobs {
         meter.step(stage, &job.name)?;
         let more: Vec<&str> = job.more.iter().map(String::as_str).collect();
-        pack(store, meter, image, &job.entry, &job.to, &more)?;
+        pack(
+            store, meter, source, None, image, &job.entry, &job.to, &more,
+        )?;
     }
     Ok(())
 }
@@ -400,6 +405,8 @@ fn declared_skins(
 fn pack_adverts(
     store: &dyn Store,
     meter: &mut Meter<'_>,
+    source: &mut crate::PackSource<'_>,
+    circuit: &crate::CircuitCache,
     image: &str,
     entry: &str,
     at: &Path,
@@ -411,6 +418,8 @@ fn pack_adverts(
         pack(
             store,
             meter,
+            source,
+            Some(circuit),
             image,
             entry,
             &at.join(format!("advert{slot}.pack")),
@@ -470,27 +479,23 @@ pub fn convert(
         .race
         .hull_variants
         .map_or(0, |v| v.len().saturating_sub(1));
-    let races = race_plan(
-        &mut oag_source::title::open_source(image, Vec::new(), Vec::new())?.archives,
-        title,
-        &lists,
-    );
+    let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
+    let races = race_plan(&mut disc.archives, title, &lists);
     let loads: usize = races.iter().map(|race| race.teams * race.classes).sum();
-    let plan_loads: usize = lists.circuits.race.len()
-        * lists.classes.len()
-        * lists.teams.len()
-        * lists
-            .modes
-            .iter()
-            .filter(|mode| mode.has_opponents())
-            .map(|mode| {
-                if mode.weapons_choosable() {
-                    lists.weapons.len().max(1)
-                } else {
-                    1
-                }
-            })
-            .sum::<usize>();
+    let per_team_modes: usize = lists
+        .modes
+        .iter()
+        .filter(|mode| mode.has_opponents())
+        .map(|mode| {
+            if mode.weapons_choosable() {
+                lists.weapons.len().max(1)
+            } else {
+                1
+            }
+        })
+        .sum();
+    // On titles with original AI tables, `bake_plans_for` checks once per `(circuit, class)`.
+    let mut plan_loads: usize = lists.circuits.race.len() * lists.classes.len();
     // Zone flies an environment of its own, which stands no gantry. A circuit that is its
     // own Zone environment is packed as one.
     let zoned = lists
@@ -518,70 +523,74 @@ pub fn convert(
     let mut sound = Sound::new(sound::RATE);
     // Every team some grid has flown.
     let mut dealt = BTreeSet::new();
-    let mut disc = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
-    for Planned {
-        mode,
-        circuit: Item { entry, label, .. },
-        teams,
-        classes,
-    } in &races
-    {
-        let mode = *mode;
-        // The flight over the grid: a console's race reads it, this program's does not.
-        oag_raceplay::load_flight(&mut disc.archives, title, entry, mode, &mut Vec::new());
-        for Item { id: team, .. } in lists.teams.iter().take(*teams) {
-            for (index, class) in lists.classes.iter().take(*classes).enumerate() {
-                meter.step(Stage::Read, label)?;
-                let choice = choice(mode, entry, team, &class.id);
-                let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
-                circuit_hulls.extend(field.circuit_hull);
-                dealt.extend(field.teams.iter().map(|team| team.to_lowercase()));
-                field
-                    .load_effects(image, &choice)
-                    .map_err(|e| anyhow!("{e}"))?;
-                // The banks do not follow the speed class.
-                if index == 0 {
-                    sound
-                        .load(image, &choice, &mut field)
-                        .map_err(|e| anyhow!("{e}"))?;
+    let mut record_cache = field::RecordCache::default();
+    n3ds_drive::sound::memoise_waveforms(|| -> Result<()> {
+        for Planned {
+            mode,
+            circuit: Item { entry, label, .. },
+            teams,
+            classes,
+        } in &races
+        {
+            let mode = *mode;
+            // The flight over the grid: a console's race reads it, this program's does not.
+            oag_raceplay::load_flight(&mut disc.archives, title, entry, mode, &mut Vec::new());
+            for Item { id: team, .. } in lists.teams.iter().take(*teams) {
+                for (index, class) in lists.classes.iter().take(*classes).enumerate() {
+                    meter.step(Stage::Read, label)?;
+                    let choice = choice(mode, entry, team, &class.id);
+                    let (recorded, mut archives, title) =
+                        Field::record_read(image, &choice, &mut record_cache)
+                            .map_err(|e| anyhow!("{e}"))?;
+                    circuit_hulls.extend(recorded.circuit_hull);
+                    dealt.extend(recorded.teams.iter().map(|team| team.to_lowercase()));
+                    // The banks do not follow the speed class.
+                    if index == 0 {
+                        let from = n3ds_drive::sound::LoadFrom {
+                            archives: &mut archives,
+                            title,
+                            source: image,
+                            choice: &choice,
+                            teams: &recorded.teams,
+                            emitters: &recorded.emitters,
+                        };
+                        sound.load_from(from, None).map_err(|e| anyhow!("{e}"))?;
+                    }
                 }
             }
         }
-    }
-    // A race in each of the VARIANT row's other hulls, whose files the folder's `disc/` keeps.
-    for variant in title.race.hull_variants.into_iter().flatten().skip(1) {
-        let mut choice = choice(
-            oag_race::Mode::SingleRace,
-            &lists.circuits.race[0].entry,
-            &lists.teams[0].id,
-            &lists.classes[0].id,
-        );
-        meter.step(Stage::Read, variant.stem)?;
-        choice.hull = variant.stem.to_string();
-        let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
-        field
-            .load_effects(image, &choice)
-            .map_err(|e| anyhow!("{e}"))?;
-    }
-    // A player's race deals its grid afresh, out of a roster that may be larger than one.
-    for team in title.teams {
-        meter.step(Stage::Read, team.id)?;
-        let entry = oag_raceplay::hull_entry(title, oag_race::Mode::SingleRace, team.id, None);
-        if disc.archives.locate(&entry).is_some() && !dealt.contains(&team.id.to_lowercase()) {
-            let choice = choice(
+        // A race in each of the VARIANT row's other hulls, whose files the folder's `disc/` keeps.
+        for variant in title.race.hull_variants.into_iter().flatten().skip(1) {
+            let mut choice = choice(
                 oag_race::Mode::SingleRace,
                 &lists.circuits.race[0].entry,
-                team.id,
+                &lists.teams[0].id,
                 &lists.classes[0].id,
             );
-            let mut field = Field::load(image, &choice).map_err(|e| anyhow!("{e}"))?;
-            field
-                .load_effects(image, &choice)
+            meter.step(Stage::Read, variant.stem)?;
+            choice.hull = variant.stem.to_string();
+            let _ = Field::record_read(image, &choice, &mut record_cache)
                 .map_err(|e| anyhow!("{e}"))?;
-            dealt.extend(field.teams.iter().map(|team| team.to_lowercase()));
-            dealt.insert(team.id.to_lowercase());
         }
-    }
+        // A player's race deals its grid afresh, out of a roster that may be larger than one.
+        for team in title.teams {
+            meter.step(Stage::Read, team.id)?;
+            let entry = oag_raceplay::hull_entry(title, oag_race::Mode::SingleRace, team.id, None);
+            if disc.archives.locate(&entry).is_some() && !dealt.contains(&team.id.to_lowercase()) {
+                let choice = choice(
+                    oag_race::Mode::SingleRace,
+                    &lists.circuits.race[0].entry,
+                    team.id,
+                    &lists.classes[0].id,
+                );
+                let (recorded, ..) = Field::record_read(image, &choice, &mut record_cache)
+                    .map_err(|e| anyhow!("{e}"))?;
+                dealt.extend(recorded.teams.iter().map(|team| team.to_lowercase()));
+                dealt.insert(team.id.to_lowercase());
+            }
+        }
+        Ok(())
+    })?;
     // Read for the recorder: a team no field was dealt still needs its numbers in `disc/`.
     for Item { id: team, .. } in &lists.teams {
         let dir = title.race.handling_dir_for(team);
@@ -609,6 +618,108 @@ pub fn convert(
     // The front-end hulls `Team Selection` turns: each pack's entry and the race hull whose
     // hinges seat its flaps.
     let mut crafts = std::collections::BTreeMap::new();
+    // Language-independent front-end screens read once against the default shell.
+    let hulls = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
+    // Pulse's RACE CAMPAIGN screens read on the console what they read here.
+    if title.name == oag_pulse::TITLE.name {
+        n3ds_drive::campaign::Campaign::open(
+            image,
+            title,
+            &shell.layout,
+            &shell.strings,
+            Default::default(),
+        )
+        .map_err(|e| anyhow!("the disc's campaign: {e}"))?;
+    }
+    if title.name == oag_pulse::TITLE.name || title.campaign.list_entry.is_some() {
+        // And the Team Selection a cell or an event opens, with each team's screen and hull.
+        // What `Team Selection` may show: each team's ordinary hull, the row's other
+        // hulls and its paints.
+        let skins = declared_skins(&mut disc.archives, title);
+        let stems: Vec<&str> = std::iter::once("")
+            .chain(
+                title
+                    .race
+                    .hull_variants
+                    .into_iter()
+                    .flatten()
+                    .skip(1)
+                    .map(|variant| variant.stem),
+            )
+            .collect();
+        for mode in hulls.into_iter().filter(|mode| lists.modes.contains(mode)) {
+            let (mut page, _) =
+                n3ds_drive::team_select::TeamSelect::open(&n3ds_drive::team_select::Opening {
+                    livery: "",
+                    hulls_of: &|_| Vec::new(),
+                    skins_of: &|_| Vec::new(),
+                    source: image,
+                    title,
+                    layout: &shell.layout,
+                    strings: &shell.strings,
+                    records: &Default::default(),
+                    teams: &lists.teams,
+                    mode,
+                    selected: &lists.teams[0].id,
+                })
+                .map_err(|e| anyhow!("the disc's Team Selection: {e}"))?;
+            // A team's still and stat bars, where its screen authors them.
+            for line in page.load_every(&mut disc.archives, &shell.strings) {
+                meter.line(&line);
+            }
+            for team in &lists.teams {
+                let paints = skins
+                    .iter()
+                    .filter(|(id, _)| id.eq_ignore_ascii_case(&team.id))
+                    .map(|(_, skin)| skin.name.as_str());
+                for livery in stems.iter().copied().chain(paints) {
+                    let craft = page
+                        .craft_of(
+                            &team.id,
+                            livery,
+                            &mut disc.archives,
+                            &shell.strings,
+                            oag_display::space::Space::PSP,
+                        )
+                        .map_err(|e| anyhow!("{}'s ship: {e}", team.id))?;
+                    if let Some(craft) = craft {
+                        crafts.insert(craft.pack, (craft.entry, craft.race_entry, craft.skin));
+                    }
+                }
+            }
+        }
+    }
+    if title.name == oag_pulse::TITLE.name {
+        // And `Track Creation`, with every circuit's stills, outline and length.
+        let (locks, _) = n3ds_drive::locks::Locks::read(image, title);
+        oag_raceplay::campaign::unlock::set_unlock_all(true);
+        let classes = lists.classes.first().map_or("", |item| item.id.as_str());
+        for mode in hulls.into_iter().filter(|mode| lists.modes.contains(mode)) {
+            let circuits = lists.circuits.of(mode);
+            let (mut page, _) =
+                n3ds_drive::track_select::TrackSelect::open(&n3ds_drive::track_select::Opening {
+                    source: image,
+                    title,
+                    layout: &shell.layout,
+                    strings: &shell.strings,
+                    records: &Default::default(),
+                    locks: &locks,
+                    circuits,
+                    mode,
+                    class: classes,
+                    selected: &circuits[0].id,
+                })
+                .map_err(|e| anyhow!("the disc's Track Select: {e}"))?;
+            let (outlines, lines) = page.load_every(&mut disc.archives, image);
+            for line in lines {
+                meter.line(&line);
+            }
+            for (name, entry) in outlines {
+                crafts.insert(name, (entry, None, None));
+            }
+        }
+        oag_raceplay::campaign::unlock::set_unlock_all(false);
+    }
     // The colours a tip card carries down the console's screen.
     let mut ground = None;
     for language in &languages {
@@ -623,10 +734,9 @@ pub fn convert(
         .map_err(|e| anyhow!("the disc's front end in {language}: {e}"))?;
         // What a race load shows, in this language.
         {
-            let mut archives = oag_assets::Archives::open(image, title)?;
             let mut notes = Vec::new();
             let carried = n3ds_drive::loading::read_every(
-                &mut archives,
+                &mut disc.archives,
                 title,
                 &worded.strings,
                 &worded.language,
@@ -638,120 +748,10 @@ pub fn convert(
                 meter.line(&line);
             }
         }
-        let hulls = [oag_race::Mode::SingleRace, oag_race::Mode::Zone];
-        // Pulse's RACE CAMPAIGN screens read on the console what they read here.
-        if title.name == oag_pulse::TITLE.name {
-            n3ds_drive::campaign::Campaign::open(
-                image,
-                title,
-                &worded.layout,
-                &worded.strings,
-                Default::default(),
-            )
-            .map_err(|e| anyhow!("the disc's campaign in {language}: {e}"))?;
-        }
         // Pure's SINGLE PLAYER chain, every screen's art.
         if title.campaign.list_entry.is_some() {
             pure_menu::record(image, title, &worded, meter)
                 .with_context(|| format!("the disc's campaign in {language}"))?;
-        }
-        if title.name == oag_pulse::TITLE.name || title.campaign.list_entry.is_some() {
-            // And the Team Selection a cell or an event opens, with each team's screen and hull.
-            // What `Team Selection` may show: each team's ordinary hull, the row's other
-            // hulls and its paints.
-            let mut archives = oag_assets::Archives::open(image, title)?;
-            let skins = declared_skins(&mut archives, title);
-            let stems: Vec<&str> = std::iter::once("")
-                .chain(
-                    title
-                        .race
-                        .hull_variants
-                        .into_iter()
-                        .flatten()
-                        .skip(1)
-                        .map(|variant| variant.stem),
-                )
-                .collect();
-            for mode in hulls.into_iter().filter(|mode| lists.modes.contains(mode)) {
-                {
-                    let (mut page, _) = n3ds_drive::team_select::TeamSelect::open(
-                        &n3ds_drive::team_select::Opening {
-                            livery: "",
-                            hulls_of: &|_| Vec::new(),
-                            skins_of: &|_| Vec::new(),
-                            source: image,
-                            title,
-                            layout: &worded.layout,
-                            strings: &worded.strings,
-                            records: &Default::default(),
-                            teams: &lists.teams,
-                            mode,
-                            selected: &lists.teams[0].id,
-                        },
-                    )
-                    .map_err(|e| anyhow!("the disc's Team Selection in {language}: {e}"))?;
-                    // A team's still and stat bars, where its screen authors them.
-                    for line in page.load_every(&mut archives, &worded.strings) {
-                        meter.line(&line);
-                    }
-                    for team in &lists.teams {
-                        let paints = skins
-                            .iter()
-                            .filter(|(id, _)| id.eq_ignore_ascii_case(&team.id))
-                            .map(|(_, skin)| skin.name.as_str());
-                        for livery in stems.iter().copied().chain(paints) {
-                            let craft = page
-                                .craft_of(
-                                    &team.id,
-                                    livery,
-                                    &mut archives,
-                                    &worded.strings,
-                                    oag_display::space::Space::PSP,
-                                )
-                                .map_err(|e| anyhow!("{}'s ship: {e}", team.id))?;
-                            if let Some(craft) = craft {
-                                crafts.insert(
-                                    craft.pack,
-                                    (craft.entry, craft.race_entry, craft.skin),
-                                );
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if title.name == oag_pulse::TITLE.name {
-            let mut archives = oag_assets::Archives::open(image, title)?;
-            // And `Track Creation`, with every circuit's stills, outline and length.
-            let (locks, _) = n3ds_drive::locks::Locks::read(image, title);
-            oag_raceplay::campaign::unlock::set_unlock_all(true);
-            let classes = lists.classes.first().map_or("", |item| item.id.as_str());
-            for mode in hulls.into_iter().filter(|mode| lists.modes.contains(mode)) {
-                let circuits = lists.circuits.of(mode);
-                let (mut page, _) = n3ds_drive::track_select::TrackSelect::open(
-                    &n3ds_drive::track_select::Opening {
-                        source: image,
-                        title,
-                        layout: &worded.layout,
-                        strings: &worded.strings,
-                        records: &Default::default(),
-                        locks: &locks,
-                        circuits,
-                        mode,
-                        class: classes,
-                        selected: &circuits[0].id,
-                    },
-                )
-                .map_err(|e| anyhow!("the disc's Track Select in {language}: {e}"))?;
-                let (outlines, lines) = page.load_every(&mut archives, image);
-                for line in lines {
-                    meter.line(&line);
-                }
-                for (name, entry) in outlines {
-                    crafts.insert(name, (entry, None, None));
-                }
-            }
-            oag_raceplay::campaign::unlock::set_unlock_all(false);
         }
         // A campaign race of Pulse's shows its medal on the results.
         if let Some(screens) = &worded.end_race {
@@ -789,8 +789,7 @@ pub fn convert(
     let recording = oag_assets::record::stop().context("the recorder stopped early")?;
     // Outside the recording: the program a picture stands in is not the folder's to copy.
     let mut notes = Vec::new();
-    let pictures =
-        n3ds_drive::loading::program_files(&mut disc.archives, image, title, &mut notes);
+    let pictures = n3ds_drive::loading::program_files(&mut disc.archives, image, title, &mut notes);
     for (path, bytes) in pictures {
         store.write(Path::new(&path), &bytes)?;
     }
@@ -824,8 +823,8 @@ pub fn convert(
 
     // Speed plans, learned here as the console would learn them. The original's driver reads
     // none on a closed lap; a forked circuit's routes still need theirs.
-    let disc = store.readback(image);
-    let disc = disc.as_str();
+    let disc_path = store.readback(image);
+    let disc_path = disc_path.as_str();
     let first = lists.first();
     // The WEAPONS row's values, or the word a pick holds where the title has no such row.
     let weapons: Vec<String> = if lists.weapons.is_empty() {
@@ -836,7 +835,8 @@ pub fn convert(
     meter.expect(Stage::Plans, plan_loads);
     for Item { id, entry, label } in &lists.circuits.race {
         for Item { id: class, .. } in &lists.classes {
-            for Item { id: team, .. } in &lists.teams {
+            let mut fell_back = false;
+            'combos: for Item { id: team, .. } in &lists.teams {
                 // Plans are learned for one race: each mode with opponents, and with weapons
                 // and without where the mode lets the player pick.
                 for &mode in lists.modes.iter().filter(|mode| mode.has_opponents()) {
@@ -851,12 +851,20 @@ pub fn convert(
                         race.weapons = value != "Off";
                         let parts = plans::parts(id, class, team, mode, value);
                         let file = Path::new("plans").join(format!("{}.bin", parts.join("-")));
-                        let mut field = Field::load(disc, &race)
-                            .map_err(|e| anyhow!("from the extraction: {e}"))?;
-                        let learned = field.bake_plans().map_err(|e| anyhow!("{e}"))?;
+                        let (learned, original_ai) =
+                            Field::bake_plans_for(disc_path, &race).map_err(|e| anyhow!("{e}"))?;
                         // With nothing to learn the file is its header alone.
                         if learned.len() > EMPTY_PLANS {
                             store.write(&file, &learned)?;
+                        }
+                        // Whether the original AI is active depends only on `(title, class, circuit)`.
+                        if original_ai {
+                            break 'combos;
+                        }
+                        if !fell_back {
+                            fell_back = true;
+                            plan_loads += (lists.teams.len() * per_team_modes).saturating_sub(1);
+                            meter.expect(Stage::Plans, plan_loads);
                         }
                     }
                 }
@@ -866,8 +874,12 @@ pub fn convert(
     }
 
     // Which files of the disc the folder keeps.
-    let kept = oag_source::title::open_source(disc, Vec::new(), Vec::new())?.archives;
+    let kept = oag_source::title::open_source(disc_path, Vec::new(), Vec::new())?.archives;
     let platform = kept.layout.platform;
+    let mut pack_source = crate::PackSource {
+        archives: &mut disc.archives,
+        title,
+    };
     // Which vertices the Quake's wave lifts, where the title ripples its road.
     let ripple = circuit_args(title, platform);
     let cards = title.adverts.filter(|adverts| adverts.gantry_card);
@@ -876,12 +888,33 @@ pub fn convert(
         meter.step(Stage::Circuits, label)?;
         let at = PathBuf::from("circuits").join(id);
         store.folder(&at)?;
-        pack(store, meter, image, entry, &at.join("circuit.pack"), ripple)?;
-        pack(store, meter, image, entry, &at.join("sky.pack"), &["--sky"])?;
+        let cache = crate::CircuitCache::load(&mut pack_source, entry)?;
+        pack(
+            store,
+            meter,
+            &mut pack_source,
+            Some(&cache),
+            image,
+            entry,
+            &at.join("circuit.pack"),
+            ripple,
+        )?;
+        pack(
+            store,
+            meter,
+            &mut pack_source,
+            Some(&cache),
+            image,
+            entry,
+            &at.join("sky.pack"),
+            &["--sky"],
+        )?;
         if cards.is_some() {
             pack(
                 store,
                 meter,
+                &mut pack_source,
+                Some(&cache),
                 image,
                 entry,
                 &at.join("gantry.pack"),
@@ -889,7 +922,7 @@ pub fn convert(
             )?;
         }
         if title.adverts.is_some() {
-            pack_adverts(store, meter, image, entry, &at)?;
+            pack_adverts(store, meter, &mut pack_source, &cache, image, entry, &at)?;
         }
     }
     for Item { id, entry, label } in zoned.into_iter().flatten() {
@@ -899,21 +932,39 @@ pub fn convert(
             .join(id)
             .join(oag_console_pack::ZONE_FOLDER);
         store.folder(&at)?;
-        pack(store, meter, image, &zone, &at.join("circuit.pack"), ripple)?;
-        pack(store, meter, image, &zone, &at.join("sky.pack"), &["--sky"])?;
+        let cache = crate::CircuitCache::load(&mut pack_source, &zone)?;
+        pack(
+            store,
+            meter,
+            &mut pack_source,
+            Some(&cache),
+            image,
+            &zone,
+            &at.join("circuit.pack"),
+            ripple,
+        )?;
+        pack(
+            store,
+            meter,
+            &mut pack_source,
+            Some(&cache),
+            image,
+            &zone,
+            &at.join("sky.pack"),
+            &["--sky"],
+        )?;
         if title.adverts.is_some() {
-            pack_adverts(store, meter, image, &zone, &at)?;
+            pack_adverts(store, meter, &mut pack_source, &cache, image, &zone, &at)?;
         }
     }
     // Every paint a hull may wear: the row's, and what a mode forces over it.
     let paints = {
-        let mut archives = oag_assets::Archives::open(image, title)?;
-        let mut paints: Vec<(String, String)> = declared_skins(&mut archives, title)
+        let mut paints: Vec<(String, String)> = declared_skins(pack_source.archives, title)
             .into_iter()
             .map(|(id, skin)| (id, skin.location))
             .collect();
         paints.extend(oag_raceplay::offered_skins(
-            &mut archives,
+            pack_source.archives,
             title,
             &lists.modes,
             &mut Vec::new(),
@@ -1008,7 +1059,7 @@ pub fn convert(
         }
     }
 
-    run(store, meter, image, Stage::Ships, &ships)?;
+    run(store, meter, &mut pack_source, image, Stage::Ships, &ships)?;
 
     let mut models = Vec::new();
     for (name, (entry, race, skin)) in &crafts {
@@ -1028,7 +1079,7 @@ pub fn convert(
 
     // The start countdown of a circuit with no gantry.
     let hud = Field::load(
-        disc,
+        disc_path,
         &choice(
             oag_race::Mode::TimeTrial,
             &lists.circuits.race[0].entry,
@@ -1106,7 +1157,14 @@ pub fn convert(
         models.push(Job::new(entry, format!("{file}.pack"), &["--weapon"], team));
     }
 
-    run(store, meter, image, Stage::Models, &models)?;
+    run(
+        store,
+        meter,
+        &mut pack_source,
+        image,
+        Stage::Models,
+        &models,
+    )?;
 
     store.write(
         Path::new("choices.txt"),

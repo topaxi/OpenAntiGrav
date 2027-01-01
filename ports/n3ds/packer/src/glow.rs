@@ -20,17 +20,18 @@ pub struct Glow {
 }
 
 impl Glow {
-    /// The overlay of `model`, built from the file `blob`; its textures, in `Overlay::ALL`
-    /// order, come with it. `spec` is `<image>:<archive>`.
-    pub fn load(spec: &str, blob: &[u8], model: &Model) -> Result<(Self, Vec<Texture>)> {
+    /// Loads the overlay reusing an already-opened archive set.
+    pub fn load_with(
+        archives: &mut oag_assets::Archives,
+        title: &'static oag_title::Title,
+        blob: &[u8],
+        model: &Model,
+    ) -> Result<(Self, Vec<Texture>)> {
         let covered = hull_overlay::overlaid_meshes(model, blob)
             .context("the hull's meshes do not match its file")?;
         let scale = hull_overlay::projection_scale(blob).context("the hull has no one scale")?;
-        let image = spec.rsplit_once(':').map_or(spec, |(image, _)| image);
-        let title = oag_source::title::open_source(image, Vec::new(), Vec::new())?.title;
-        let mut archives = oag_assets::Archives::open(image, title)?;
         let mut report = Vec::new();
-        let art = oag_raceplay::craft_fx::hull_overlay_art(&mut archives, title, &mut report);
+        let art = oag_raceplay::craft_fx::hull_overlay_art(archives, title, &mut report);
         let worn = oag_raceplay::craft_glow::overlays_worn(title);
         report.iter().for_each(|line| say!("{line}"));
         // The absorb one is first, so a title without the second keeps its place.
@@ -58,6 +59,14 @@ impl Glow {
             })
             .collect::<Result<Vec<_>>>()?;
         Ok((Self { covered, scale }, textures))
+    }
+
+    /// The overlay of `model`, built from the file `blob`; its textures, in `Overlay::ALL`
+    /// order, come with it. `spec` is `<image>:<archive>`.
+    pub fn load(spec: &str, blob: &[u8], model: &Model) -> Result<(Self, Vec<Texture>)> {
+        let image = spec.rsplit_once(':').map_or(spec, |(image, _)| image);
+        let mut opened = oag_source::title::open_source(image, Vec::new(), Vec::new())?;
+        Self::load_with(&mut opened.archives, opened.title, blob, model)
     }
 
     /// Whether the overlay covers the draw whose first vertex is `index`.

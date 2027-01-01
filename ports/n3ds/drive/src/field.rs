@@ -342,6 +342,25 @@ pub struct FlightVoice<'a> {
     pub wanted: bool,
 }
 
+/// Cached keys for [`Field::record_read`] so repeated race loads skip re-decoding assets that
+/// depend only on mode, lineage, track, language, or weapons.
+#[derive(Default)]
+pub struct RecordCache {
+    hud: std::collections::HashSet<(oag_race::Mode, Option<&'static str>)>,
+    panel: std::collections::HashSet<(String, Option<String>)>,
+    fx: std::collections::HashSet<(oag_race::Mode, &'static str, bool)>,
+    cockpit_and_exhaust: bool,
+    weapon_fx: bool,
+}
+
+/// Minimal metadata returned by [`Field::record_read`] for sound bank loading and coverage tracking.
+pub struct RecordedRace {
+    pub circuit_hull: Option<&'static str>,
+    pub teams: Vec<String>,
+    #[cfg(feature = "sound")]
+    pub emitters: oag_sound::sfx::TrackEmitters,
+}
+
 impl Field {
     /// # Errors
     ///
@@ -360,27 +379,22 @@ impl Field {
             None,
             None,
         );
-        let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
-            .map_err(|e| format!("{e:#}"))?;
+        let title = loaded.title;
+        let mut archives = loaded.archives;
         // The road the Quake's wave lifts, placed before the race takes the course; none
         // where no weapon can be fired.
-        let road = if disc
-            .title
-            .looks
-            .road_ripple
-            .applies(disc.archives.layout.platform)
-            && options.weapons_on()
-        {
-            crate::road::Road::new(oag_raceplay::build_ripples(
-                &loaded.track_blob,
-                &loaded.setup.ai,
-                loaded.setup.course.as_ref(),
-                [oag_raceplay::Held::File; 3],
-                &mut loaded.report,
-            ))
-        } else {
-            Default::default()
-        };
+        let road =
+            if title.looks.road_ripple.applies(archives.layout.platform) && options.weapons_on() {
+                crate::road::Road::new(oag_raceplay::build_ripples(
+                    &loaded.track_blob,
+                    &loaded.setup.ai,
+                    loaded.setup.course.as_ref(),
+                    [oag_raceplay::Held::File; 3],
+                    &mut loaded.report,
+                ))
+            } else {
+                Default::default()
+            };
         let circuit = loaded.circuit;
         #[cfg(feature = "sound")]
         let emitters = oag_sound::sfx::TrackEmitters::parse(&circuit, &loaded.track_blob);
@@ -422,9 +436,8 @@ impl Field {
             .zip(&slot_hulls)
             .map(|(team, worn)| {
                 let hull = worn.hull.as_deref();
-                let model = disc
-                    .archives
-                    .read_name(&hull_entry(disc.title, choice.mode, team, hull))
+                let model = archives
+                    .read_name(&hull_entry(title, choice.mode, team, hull))
                     .map_err(|e| e.to_string())?;
                 locators.push(Race::hull_locators(&model));
                 Ok(Occluder::of_model(&model).map(|found| found.0))
@@ -437,15 +450,11 @@ impl Field {
                     Vec3::from_array(oag_pulse::shadow::WORLD_AXIS),
                     Vec3::from_array,
                 );
-        race.set_hull_locators(disc.title, locators);
-        let filing = crate::records::Filing::new(disc.title, choice, &circuit);
+        race.set_hull_locators(title, locators);
+        let filing = crate::records::Filing::new(title, choice, &circuit);
         let mut lights = HullRig::from_vex(&loaded.track_blob);
         // The circuit's lights colour the hull's extra pass where the craft's title does so.
-        let glossed = disc
-            .title
-            .looks
-            .hull_shine_lit
-            .applies(disc.archives.layout.platform);
+        let glossed = title.looks.hull_shine_lit.applies(archives.layout.platform);
         if let Some(rig) = lights.as_mut()
             && glossed
             && let Ok(nodes) = oag_vex::vex::nodes(&loaded.track_blob)
@@ -460,35 +469,34 @@ impl Field {
             ),
             None => "craft lights: the circuit authors none".into(),
         });
-        let hud = oag_raceplay::race_hud(&mut disc.archives, disc.title, &options, &mut report);
+        let hud = oag_raceplay::race_hud(&mut archives, title, &options, &mut report);
         race.set_destroy_camera(
-            disc.title,
-            disc.archives.layout.platform,
+            title,
+            archives.layout.platform,
             &loaded.track_blob,
             &choice.class,
             &mut report,
         );
         let panel = oag_raceplay::load_track_panel(
-            &mut disc.archives,
-            disc.title,
+            &mut archives,
+            title,
             &choice.track,
             choice.language.as_deref(),
             &mut report,
         )
         .map(Box::new);
         race.set_cockpit_hit(oag_raceplay::load_cockpit_hit_noise(
-            &mut disc.archives,
-            disc.title,
+            &mut archives,
+            title,
             &mut report,
         ));
         #[cfg(feature = "sound")]
-        let song =
-            crate::song_line::SongLine::load(&mut disc.archives, disc.title, &hud, &mut report);
+        let song = crate::song_line::SongLine::load(&mut archives, title, &hud, &mut report);
         if let Some(record) = &mut record {
             record.total_counts_up = hud.art.total_counts_up;
         }
         Ok(Self {
-            title: disc.title,
+            title,
             road,
             reticle: crate::reticle::Reticle::new(&hud),
             dynamic_hud: Default::default(),
@@ -746,6 +754,126 @@ impl Field {
     /// same plans either way: no craft has moved.
     pub fn learn(&mut self) {
         self.race.core.ensure_speed_plans();
+    }
+
+    /// Performs every disc read that [`Self::load`] and [`Self::load_effects`] make, skipping
+    /// non-reading CPU work and assets already read under `cache`, and returns the open
+    /// archives for sound bank loading.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::load`].
+    pub fn record_read(
+        source: &str,
+        choice: &Choice,
+        cache: &mut RecordCache,
+    ) -> Result<
+        (
+            RecordedRace,
+            oag_assets::Archives,
+            &'static oag_title::Title,
+        ),
+        String,
+    > {
+        let options = options(source, choice);
+        let loaded = oag_raceplay::load_sim(&options).map_err(|e| format!("{e:#}"))?;
+        let title = loaded.title;
+        let mut archives = loaded.archives;
+        let circuit_hull = loaded.circuit_hull;
+        let teams = loaded.setup.slot_teams;
+        let slot_hulls = loaded.slot_hulls;
+        #[cfg(feature = "sound")]
+        let emitters = oag_sound::sfx::TrackEmitters::parse(&loaded.circuit, &loaded.track_blob);
+        let mut report = loaded.report;
+        for (team, worn) in teams.iter().zip(&slot_hulls) {
+            let hull = worn.hull.as_deref();
+            archives
+                .read_name(&hull_entry(title, choice.mode, team, hull))
+                .map_err(|e| e.to_string())?;
+        }
+        if choice.weapons {
+            for team in &teams {
+                let _ = archives.read_name(&wreck_entry(title, choice.mode, team));
+            }
+        }
+        if cache.hud.insert((
+            choice.mode,
+            oag_raceplay::hud_lineage_key(title, &choice.track),
+        )) {
+            let hud = oag_raceplay::race_hud(&mut archives, title, &options, &mut report);
+            #[cfg(feature = "sound")]
+            let _ = crate::song_line::SongLine::load(&mut archives, title, &hud, &mut report);
+            #[cfg(not(feature = "sound"))]
+            let _ = hud;
+        }
+        if cache
+            .panel
+            .insert((choice.track.clone(), choice.language.clone()))
+        {
+            let _ = oag_raceplay::load_track_panel(
+                &mut archives,
+                title,
+                &choice.track,
+                choice.language.as_deref(),
+                &mut report,
+            );
+        }
+        if cache.fx.insert((
+            choice.mode,
+            oag_raceplay::effect_dir_key(title, &choice.track),
+            choice.weapons,
+        )) {
+            let _ = oag_raceplay::craft_fx::console_art(
+                &mut archives,
+                title,
+                &choice.track,
+                (choice.mode, choice.weapons),
+                crate::fx::SHEET_SIDE,
+                &mut report,
+            );
+        }
+        if !cache.cockpit_and_exhaust {
+            cache.cockpit_and_exhaust = true;
+            let _ = oag_raceplay::load_cockpit_hit_noise(&mut archives, title, &mut report);
+            let _ = oag_raceplay::craft_fx::exhaust_art(&mut archives, title, &mut report);
+        }
+        if choice.weapons && !cache.weapon_fx {
+            cache.weapon_fx = true;
+            let _ = oag_raceplay::craft_fx::leach_beam_art(&mut archives, &mut report);
+            let _ = oag_raceplay::craft_fx::cannon_art(&mut archives, &mut report);
+        }
+        Ok((
+            RecordedRace {
+                circuit_hull,
+                teams,
+                #[cfg(feature = "sound")]
+                emitters,
+            },
+            archives,
+            title,
+        ))
+    }
+
+    /// Loads only the simulation and exports its speed plans, skipping HUD, ship occluders,
+    /// ripples, lights, panels, and the second disc open. Also returns whether the original AI
+    /// is active (when true, no speed plans are needed for this race).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::load`] and `export_speed_plans`.
+    pub fn bake_plans_for(source: &str, choice: &Choice) -> Result<(Vec<u8>, bool), String> {
+        let options = options(source, choice);
+        let loaded = oag_raceplay::load_sim(&options).map_err(|e| format!("{e:#}"))?;
+        let view = ViewSetup::headless_on(&options, &loaded.circuit);
+        let mut race = Race::start(loaded.setup, view, loaded.modules);
+        if !choice.ai_ours {
+            race.core
+                .sim
+                .use_original_ai(None, options.difficulty.level());
+        }
+        let original_ai = race.core.sim.original_ai_active();
+        let bytes = race.core.export_speed_plans()?;
+        Ok((bytes, original_ai))
     }
 
     /// [`Self::learn`], written out for a machine that cannot afford it.

@@ -337,8 +337,10 @@ mod hit_shake;
 mod hit_sparks;
 #[cfg(feature = "hud")]
 mod hud;
+#[cfg(feature = "fx")]
+pub use craft_fx::effect_dir_key;
 #[cfg(feature = "hud")]
-pub use hud::race_hud;
+pub use hud::{hud_lineage_key, race_hud};
 #[cfg(feature = "view")]
 mod hull_charge;
 #[cfg(feature = "view")]

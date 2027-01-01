@@ -6,10 +6,14 @@ use n3ds_drive::music;
 use n3ds_drive::sound::RATE;
 use oag_audio::Sound;
 use oag_formats::psadpcm::{BLOCK_SAMPLES, Encoder};
+use std::collections::HashMap;
 use std::path::Path;
 
 use crate::Store;
 use crate::progress::{Meter, Stage};
+
+type FilterTable = Vec<[f32; 2 * REACH]>;
+type FilterCache = HashMap<(u32, u32), FilterTable>;
 
 /// Input samples each output sample is made of, either side.
 const REACH: usize = 16;
@@ -33,18 +37,21 @@ pub fn pack(
     let listing = oag_music::listing(disc.title, &mut disc.archives)?;
     let wanted = songs.unwrap_or(listing.len()).min(listing.len());
     let clips = voice_entries(&disc);
+    let mut filters = FilterCache::new();
     meter.expect(Stage::Music, 1 + wanted);
     meter.expect(Stage::Voices, clips.len());
     meter.step(Stage::Music, "the menu's song")?;
     match oag_music::load_front_end(disc.title, &mut disc.archives, &cache)? {
-        Some((name, sound)) => meter.line(&write(store, music::MENU, &sound, &name)?.0),
+        Some((name, sound)) => {
+            meter.line(&write(store, music::MENU, &sound, &name, &mut filters)?.0)
+        }
         None => meter.line("music: no front end song on this disc"),
     }
     for (index, entry) in listing.iter().take(wanted).enumerate() {
         meter.step(Stage::Music, &format!("song {} of {wanted}", index + 1))?;
         let sound = oag_music::load_entry(disc.title, &mut disc.archives, entry.at, &cache, None)
             .with_context(|| format!("song {}", index + 1))?;
-        meter.line(&write(store, &music::track(index), &sound, "song")?.0);
+        meter.line(&write(store, &music::track(index), &sound, "song", &mut filters)?.0);
     }
     let names = oag_music::song_names::names(disc.title, &mut disc.archives, &listing[..wanted])?;
     let named = names.iter().flatten().count();
@@ -56,7 +63,7 @@ pub fn pack(
         "  {}: {named} of {wanted} songs named",
         music::NAMES
     ));
-    voices(store, meter, &mut disc, &clips, &cache)?;
+    voices(store, meter, &mut disc, &clips, &cache, &mut filters)?;
     let _ = std::fs::remove_dir_all(cache);
     Ok(())
 }
@@ -79,6 +86,7 @@ fn voices(
     disc: &mut oag_source::title::Opened,
     entries: &[(u32, String)],
     cache: &Path,
+    filters: &mut FilterCache,
 ) -> Result<()> {
     let (mut clips, mut bytes) = (0, 0);
     for (id, entry) in entries {
@@ -86,7 +94,7 @@ fn voices(
         let sound = oag_music::load_named(&mut disc.archives, entry, cache)
             .with_context(|| format!("voice-over {id}"))?;
         let to = music::voice(entry);
-        bytes += write(store, &to, &sound, "voice")?.1;
+        bytes += write(store, &to, &sound, "voice", filters)?.1;
         clips += 1;
     }
     if let Some(each) = (bytes / 1024).checked_div(clips) {
@@ -99,13 +107,28 @@ fn voices(
 }
 
 /// Encodes `sound` to `to`; the report's line and the bytes written.
-fn write(store: &dyn Store, to: &str, sound: &Sound, name: &str) -> Result<(String, usize)> {
+fn write(
+    store: &dyn Store,
+    to: &str,
+    sound: &Sound,
+    name: &str,
+    filters: &mut FilterCache,
+) -> Result<(String, usize)> {
     let channels = usize::from(sound.channels()).max(1);
     let from = sound.samples();
+    let rate = sound.sample_rate();
+    let table = (rate != RATE).then(|| {
+        filters
+            .entry((rate, RATE))
+            .or_insert_with(|| build_filters(rate, RATE))
+    });
     let resampled: [Vec<i16>; 2] = core::array::from_fn(|channel| {
         let pick = channel.min(channels - 1);
         let one: Vec<i16> = from.iter().skip(pick).step_by(channels).copied().collect();
-        resample(&one, sound.sample_rate(), RATE)
+        match table.as_deref() {
+            Some(taps) => resample_with(&one, rate, RATE, taps),
+            None => one,
+        }
     });
     let blocks = encode(&resampled);
     store.write(Path::new(to), &blocks)?;
@@ -132,14 +155,9 @@ fn encode(channels: &[Vec<i16>; 2]) -> Vec<u8> {
     out
 }
 
-/// `from`, at `rate`, as samples at `wanted`: a windowed sinc that cuts above what the lower
-/// of the two rates can hold.
-fn resample(from: &[i16], rate: u32, wanted: u32) -> Vec<i16> {
-    if rate == wanted {
-        return from.to_vec();
-    }
+fn build_filters(rate: u32, wanted: u32) -> FilterTable {
     let cut = 0.95 * (wanted as f32 / rate as f32).min(1.0);
-    let filters: Vec<[f32; 2 * REACH]> = (0..PHASES)
+    (0..PHASES)
         .map(|phase| {
             let between = phase as f32 / PHASES as f32;
             let mut taps: [f32; 2 * REACH] = core::array::from_fn(|i| {
@@ -159,23 +177,46 @@ fn resample(from: &[i16], rate: u32, wanted: u32) -> Vec<i16> {
             taps.iter_mut().for_each(|tap| *tap /= sum);
             taps
         })
-        .collect();
+        .collect()
+}
+
+/// `from`, at `rate`, as samples at `wanted`: a windowed sinc that cuts above what the lower
+/// of the two rates can hold.
+#[cfg(test)]
+fn resample(from: &[i16], rate: u32, wanted: u32) -> Vec<i16> {
+    if rate == wanted {
+        return from.to_vec();
+    }
+    let filters = build_filters(rate, wanted);
+    resample_with(from, rate, wanted, &filters)
+}
+
+fn resample_with(from: &[i16], rate: u32, wanted: u32, filters: &FilterTable) -> Vec<i16> {
     let frames = (from.len() as u64 * u64::from(wanted) / u64::from(rate)) as usize;
+    let tap_count = 2 * REACH;
     (0..frames)
         .map(|frame| {
             let at = frame as u64 * u64::from(rate);
             let (whole, rest) = (at / u64::from(wanted), at % u64::from(wanted));
             let phase = (rest * PHASES as u64 / u64::from(wanted)) as usize;
             let first = whole as i64 - (REACH - 1) as i64;
-            let value: f32 = filters[phase]
-                .iter()
-                .enumerate()
-                .map(|(i, &tap)| {
-                    let index = usize::try_from(first + i as i64).ok();
-                    let sample = index.and_then(|index| from.get(index));
-                    tap * f32::from(sample.copied().unwrap_or(0))
-                })
-                .sum();
+            let taps = &filters[phase];
+            let value: f32 = if first >= 0 && first as usize + tap_count <= from.len() {
+                let window = &from[first as usize..first as usize + tap_count];
+                taps.iter()
+                    .zip(window)
+                    .map(|(&tap, &sample)| tap * f32::from(sample))
+                    .sum()
+            } else {
+                taps.iter()
+                    .enumerate()
+                    .map(|(i, &tap)| {
+                        let index = usize::try_from(first + i as i64).ok();
+                        let sample = index.and_then(|index| from.get(index));
+                        tap * f32::from(sample.copied().unwrap_or(0))
+                    })
+                    .sum()
+            };
             value.round().clamp(-32768.0, 32767.0) as i16
         })
         .collect()

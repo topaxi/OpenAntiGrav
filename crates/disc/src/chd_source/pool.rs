@@ -19,7 +19,7 @@ use crate::mount::ImageFile;
 
 /// Which file a handle was opened on.
 #[cfg(unix)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) struct Identity {
     device: u64,
     inode: u64,
@@ -60,10 +60,27 @@ impl Identity {
     }
 }
 
+/// Which file a handle was opened on: a registered browser source is identified by its
+/// registration serial alone.
+#[cfg(target_arch = "wasm32")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) struct Identity {
+    registered: u64,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Identity {
+    pub(super) fn of(file: &ImageFile, _path: &Path) -> Option<Self> {
+        Some(Self {
+            registered: file.registration(),
+        })
+    }
+}
+
 /// Which file a handle was opened on: where there is no inode to read, the resolved path and
 /// what the open file says of its size and modification time.
-#[cfg(not(unix))]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg(not(any(unix, target_arch = "wasm32")))]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) struct Identity {
     path: std::path::PathBuf,
     len: u64,
@@ -72,7 +89,7 @@ pub(super) struct Identity {
     registered: u64,
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, target_arch = "wasm32")))]
 impl Identity {
     /// `None` when the file cannot be resolved or stat-ed; such a file is never pooled.
     pub(super) fn of(file: &ImageFile, path: &Path) -> Option<Self> {
@@ -141,8 +158,7 @@ impl<I: PartialEq, T> Shelf<I, T> {
 static IDLE: Mutex<Shelf<Identity, Idle>> = Mutex::new(Shelf::new());
 
 fn shelf() -> std::sync::MutexGuard<'static, Shelf<Identity, Idle>> {
-    IDLE.lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    oag_thread::lock(&IDLE).unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// An idle source opened on the file of this identity, now for `path`.

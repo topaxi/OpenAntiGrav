@@ -49,7 +49,7 @@ pub mod texture_name;
 pub use archive::Archive;
 pub use container::Container;
 pub use entry_ref::EntryRef;
-pub use source::{Archives, Layout, Platform, UpdateFolder, read_loose_file};
+pub use source::{Archives, Layout, Platform, Survey, UpdateFolder, read_loose_file};
 
 /// Something that went wrong reaching an asset.
 #[derive(Debug, thiserror::Error)]

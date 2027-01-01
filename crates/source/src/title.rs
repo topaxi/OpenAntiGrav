@@ -149,6 +149,8 @@ fn open_unlayered(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>) -> Resu
         };
     }
 
+    let survey = oag_assets::Survey::of(source)?;
+
     // **Tried before HD, on the same rule and for the same reason.** Wipeout
     // 2048 shares no archive name with any of the other three - its bulk is
     // `PSP2/data.psarc` and nothing else in the lineage ships that - so the
@@ -157,7 +159,9 @@ fn open_unlayered(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>) -> Resu
     // HD's candidates are `PS3_GAME/USRDIR/DATA0*.PSARC`, so neither can match
     // the other's source and the order between them is free; putting the
     // cheapest-to-refuse first is the only thing that decides it.
-    if let Ok(archives) = oag_2048::open(source) {
+    if let Ok(archives) =
+        oag_assets::Archives::open_surveyed(source, oag_2048::TITLE, &survey, Vec::new(), &[])
+    {
         return Ok(Opened {
             archives,
             title: oag_2048::TITLE,
@@ -175,7 +179,7 @@ fn open_unlayered(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>) -> Resu
     } else {
         crate::source::ps3_updates(source)
     };
-    let hd_encrypted = match oag_hd::open_updated(source, &updates) {
+    let hd_encrypted = match oag_hd::open_surveyed(source, &survey, &updates) {
         Ok(archives) => {
             let title = oag_hd::title_of(&archives);
             return Ok(Opened { archives, title });
@@ -195,7 +199,9 @@ fn open_unlayered(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>) -> Resu
     // arguing it. Ordered after 2048 and HD only because there is nothing to
     // order by - all three directory-sourced titles are equally cheap to
     // refuse, so this just keeps the newest addition last.
-    if let Ok(archives) = oag_omega::open(source) {
+    if let Ok(archives) =
+        oag_assets::Archives::open_surveyed(source, oag_omega::TITLE, &survey, Vec::new(), &[])
+    {
         return Ok(Opened {
             archives,
             title: oag_omega::TITLE,
@@ -206,16 +212,19 @@ fn open_unlayered(source: &str, packs: Vec<Pack>, pure_packs: Vec<Pack>) -> Resu
         return Err(error);
     }
 
-    match oag_pulse::open_with_packs(source, packs) {
+    match oag_assets::Archives::open_surveyed(source, oag_pulse::TITLE, &survey, packs, &[]) {
         Ok(archives) => Ok(Opened {
             archives,
             title: oag_pulse::TITLE,
         }),
         Err(error) => match deny_list_opener(&error) {
-            Some(opener) => (opener.open)(source, pure_packs).map(|archives| Opened {
-                archives,
-                title: opener.target,
-            }),
+            Some(opener) => {
+                oag_assets::Archives::open_surveyed(source, opener.target, &survey, pure_packs, &[])
+                    .map(|archives| Opened {
+                        archives,
+                        title: opener.target,
+                    })
+            }
             None => Err(error),
         },
     }

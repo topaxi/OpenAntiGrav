@@ -41,6 +41,16 @@ struct Held {
     teams: Vec<String>,
 }
 
+/// Inputs to [`Sound::load_from`] when the caller already holds an open archive set.
+pub struct LoadFrom<'a> {
+    pub archives: &'a mut oag_assets::Archives,
+    pub title: &'static oag_title::Title,
+    pub source: &'a str,
+    pub choice: &'a Choice,
+    pub teams: &'a [String],
+    pub emitters: &'a oag_sound::sfx::TrackEmitters,
+}
+
 impl Sound {
     /// A player mixing at `rate` with the settings a new desktop profile has.
     #[must_use]
@@ -145,38 +155,70 @@ impl Sound {
         choice: &Choice,
         field: &mut Field,
     ) -> Result<Option<Vec<String>>, String> {
+        let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
+            .map_err(|e| format!("{e:#}"))?;
+        let from = LoadFrom {
+            archives: &mut disc.archives,
+            title: disc.title,
+            source,
+            choice,
+            teams: &field.teams,
+            emitters: &field.emitters,
+        };
+        let result = self.load_from(from, None);
+        if result.is_ok()
+            && let Some(sounds) = &self.race
+        {
+            field.race.hear(sounds);
+            field.heard = true;
+        }
+        result
+    }
+
+    /// As [`Self::load`], reusing an already-open archive set and optionally wiring `field`.
+    /// Passing `field: None` loads and caches the banks (recording their disc reads) without
+    /// needing a constructed [`Field`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error only if called via [`Self::load`] and the source fails to open.
+    pub fn load_from(
+        &mut self,
+        from: LoadFrom<'_>,
+        field: Option<&mut Field>,
+    ) -> Result<Option<Vec<String>>, String> {
         self.audio.stop_race_sfx();
         let wanted = Held {
-            source: source.to_owned(),
-            track: choice.track.clone(),
-            mode: choice.mode,
-            teams: field.teams.clone(),
+            source: from.source.to_owned(),
+            track: from.choice.track.clone(),
+            mode: from.choice.mode,
+            teams: from.teams.to_vec(),
         };
         if let Some(sounds) = self
             .race
             .as_ref()
             .filter(|_| self.held.as_ref() == Some(&wanted))
         {
-            field.race.hear(sounds);
-            field.heard = true;
+            if let Some(field) = field {
+                field.race.hear(sounds);
+                field.heard = true;
+            }
             return Ok(None);
         }
         // Before the next are read, so two sets are never held.
         self.race = None;
         self.held = None;
-        let mut disc = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
-            .map_err(|e| format!("{e:#}"))?;
         let mut report = Vec::new();
         let request = SoundRequest {
-            title: disc.title,
-            mode: choice.mode,
-            track: &choice.track,
-            emitters: field.emitters.clone(),
-            slot_teams: &field.teams,
+            title: from.title,
+            mode: from.choice.mode,
+            track: &from.choice.track,
+            emitters: from.emitters.clone(),
+            slot_teams: from.teams,
             language: None,
         };
         let before = oag_audio::Adpcm::live_bytes();
-        let mut read = || sound::load_race_sounds(&mut disc.archives, &request, &mut report);
+        let mut read = || sound::load_race_sounds(from.archives, &request, &mut report);
         let sounds = if self.compressed {
             let sounds = pcm_memo::scoped_as(pcm_memo::Form::Adpcm, read);
             self.footprint = oag_audio::Adpcm::live_bytes().saturating_sub(before);
@@ -184,10 +226,12 @@ impl Sound {
         } else {
             read()
         };
-        self.audio.set_title_mix(disc.title);
-        self.audio.arm_rear_low_pass(disc.title, &sounds.emitters);
-        field.race.hear(&sounds);
-        field.heard = true;
+        self.audio.set_title_mix(from.title);
+        self.audio.arm_rear_low_pass(from.title, &sounds.emitters);
+        if let Some(field) = field {
+            field.race.hear(&sounds);
+            field.heard = true;
+        }
         self.race = Some(sounds);
         self.held = Some(wanted);
         Ok(Some(report))
@@ -277,6 +321,11 @@ impl Tape {
     pub fn wav(&self, rate: u32) -> Vec<u8> {
         oag_audio::wav::from_samples(&self.samples, rate)
     }
+}
+
+/// Runs `f` with decoded PS-ADPCM waveforms memoised across every bank load on this thread.
+pub fn memoise_waveforms<R>(f: impl FnOnce() -> R) -> R {
+    pcm_memo::scoped(f)
 }
 
 /// One sample as the output takes it, as [`oag_audio::wav::from_samples`] writes it.

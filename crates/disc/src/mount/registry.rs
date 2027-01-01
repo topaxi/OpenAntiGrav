@@ -170,14 +170,12 @@ pub(super) fn cursor(path: &Path) -> Option<BlobCursor> {
 /// A cursor over a registered source.
 pub struct BlobCursor {
     blob: Arc<dyn Blob>,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     serial: u64,
     pos: u64,
 }
 
 impl BlobCursor {
     /// Which registration this reads: a path registered again is another one.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn registration(&self) -> u64 {
         self.serial
     }

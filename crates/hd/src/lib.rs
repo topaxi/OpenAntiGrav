@@ -994,6 +994,19 @@ pub fn open_updated(source: &str, updates: &[oag_assets::UpdateFolder]) -> Resul
     Archives::open_updated(source, TITLE, updates).map(psn::settle)
 }
 
+/// As [`open_updated`], reusing an already-completed [`oag_assets::Survey`].
+///
+/// # Errors
+///
+/// As [`open`].
+pub fn open_surveyed(
+    source: &str,
+    survey: &oag_assets::Survey,
+    updates: &[oag_assets::UpdateFolder],
+) -> Result<Archives> {
+    Archives::open_surveyed(source, TITLE, survey, Vec::new(), updates).map(psn::settle)
+}
+
 /// Which HD [`Title`] `archives` is: [`TITLE`] when the bulk archive is
 /// `DATA00`; otherwise the PSN download, [`psn::PSN_UPDATED`] when it holds both
 /// selection screen files and [`psn::PSN`] when not.

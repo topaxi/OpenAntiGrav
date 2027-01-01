@@ -38,7 +38,7 @@ pub struct Effects {
 }
 
 /// The sides of the sheet the 3DS's effects are placed on.
-const SHEET_SIDE: u32 = 512;
+pub(crate) const SHEET_SIDE: u32 = 512;
 
 fn sheet(art: &craft_fx::SparkArt) -> Option<Sheet> {
     let pixels = art.library.sheet().pixels()?;

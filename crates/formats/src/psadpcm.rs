@@ -74,48 +74,86 @@ impl Encoder {
             FILTERS.len()
         };
         self.blocks += 1;
-        let mut best = (u64::MAX, [0; BLOCK_LEN], self.history);
-        for filter in 0..filters {
-            for shift in 0..=12_u32 {
-                let (error, block, history) = self.trial(samples, shift, filter, best.0);
-                if error < best.0 {
-                    best = (error, block, history);
+        let mut best = (
+            usize::MAX,
+            u32::MAX,
+            u64::MAX,
+            [0_u8; BLOCK_SAMPLES],
+            self.history,
+        );
+        for (filter, &(f0, f1)) in FILTERS.iter().enumerate().take(filters) {
+            // Estimate the smallest shift whose signed 4-bit range covers the open-loop peak,
+            // so the tightest bound is usually established on the first trial.
+            let mut max_err = 0_u32;
+            let (mut p0, mut p1) = (self.history.0, self.history.1);
+            for &sample in samples {
+                let s = i32::from(sample);
+                let pred = (p0 * f0 + p1 * f1) >> 6;
+                max_err = max_err.max((s - pred).unsigned_abs());
+                p1 = p0;
+                p0 = s;
+            }
+            let mut s0 = 12_u32;
+            while s0 > 0 && max_err > (7_u32 << (12 - s0)) {
+                s0 -= 1;
+            }
+            for shift in core::iter::once(s0).chain((0..=12_u32).filter(|&s| s != s0)) {
+                // Preserve exact tie-breaking with ascending `(filter, shift)` search order.
+                let earlier = (filter, shift) < (best.0, best.1);
+                let limit = if earlier {
+                    best.2.saturating_add(1)
+                } else {
+                    best.2
+                };
+                let (error, nibbles, history) = self.trial(samples, shift, filter, limit);
+                if error < best.2 || (error == best.2 && earlier) {
+                    best = (filter, shift, error, nibbles, history);
                 }
             }
         }
-        self.history = best.2;
-        best.1
+        self.history = best.4;
+        let mut block = [0_u8; BLOCK_LEN];
+        block[0] = u8::try_from((best.0 << 4) as u32 | best.1).unwrap_or(0);
+        for (i, &nibble) in best.3.iter().enumerate() {
+            block[2 + i / 2] |= nibble << (4 * (i % 2));
+        }
+        block
     }
 
-    /// `samples` encoded one way: the squared error, the block and the history it leaves. Gives
-    /// up once the error passes `limit`.
+    /// `samples` encoded one way: the squared error, the 28 four-bit nibbles and the history it
+    /// leaves. Gives up once the error reaches `limit`.
     fn trial(
         &self,
         samples: &[i16; BLOCK_SAMPLES],
         shift: u32,
         filter: usize,
         limit: u64,
-    ) -> (u64, [u8; BLOCK_LEN], History) {
+    ) -> (u64, [u8; BLOCK_SAMPLES], History) {
         let (f0, f1) = FILTERS[filter];
-        let unit = 1_i32 << (12 - shift);
+        let k = 12 - shift;
+        let half = (1_i32 << k) >> 1;
         let mut history = self.history;
-        let mut block = [0; BLOCK_LEN];
-        block[0] = u8::try_from((filter << 4) as u32 | shift).unwrap_or(0);
+        let mut nibbles = [0_u8; BLOCK_SAMPLES];
         let mut error = 0_u64;
         for (i, &sample) in samples.iter().enumerate() {
+            let s = i32::from(sample);
             let predicted = (history.0 * f0 + history.1 * f1) >> 6;
-            let wanted = i32::from(sample) - predicted;
-            let residual = (wanted + unit / 2).div_euclid(unit).clamp(-8, 7);
+            let wanted = s - predicted;
+            // `unit = 1 << k` is a positive power of two, so arithmetic shift equals `div_euclid`.
+            let residual = ((wanted + half) >> k).clamp(-8, 7);
             #[expect(clippy::cast_sign_loss, reason = "the low four bits are wanted")]
-            let nibble = (residual & 0x0f) as u8;
-            block[2 + i / 2] |= nibble << (4 * (i % 2));
-            let heard = history.step(nibble, shift, filter);
-            error += u64::from((i32::from(sample) - i32::from(heard)).unsigned_abs()).pow(2);
+            {
+                nibbles[i] = (residual & 0x0f) as u8;
+            }
+            let heard = ((residual << k) + predicted).clamp(-32768, 32767);
+            history = History(heard, history.0);
+            let diff = (s - heard).unsigned_abs();
+            error += u64::from(diff * diff);
             if error >= limit {
                 break;
             }
         }
-        (error, block, history)
+        (error, nibbles, history)
     }
 }
 
@@ -174,5 +212,84 @@ mod tests {
             .flat_map(|block| decode_block(block, &mut fresh))
             .collect();
         assert_eq!(from_start[ENTRY_BLOCKS * BLOCK_SAMPLES..], from_entry[..]);
+    }
+
+    /// Reference brute-force encoder matching the original implementation bit-for-bit.
+    fn brute_encode(samples: &[i16]) -> Vec<[u8; BLOCK_LEN]> {
+        let mut history = History::default();
+        samples
+            .as_chunks::<BLOCK_SAMPLES>()
+            .0
+            .iter()
+            .enumerate()
+            .map(|(idx, chunk)| {
+                let filters = if idx.is_multiple_of(ENTRY_BLOCKS) {
+                    1
+                } else {
+                    FILTERS.len()
+                };
+                let mut best = (u64::MAX, [0; BLOCK_LEN], history);
+                for (filter, &(f0, f1)) in FILTERS.iter().enumerate().take(filters) {
+                    for shift in 0..=12_u32 {
+                        let unit = 1_i32 << (12 - shift);
+                        let mut h = history;
+                        let mut block = [0; BLOCK_LEN];
+                        block[0] = u8::try_from((filter << 4) as u32 | shift).unwrap_or(0);
+                        let mut error = 0_u64;
+                        for (i, &sample) in chunk.iter().enumerate() {
+                            let predicted = (h.0 * f0 + h.1 * f1) >> 6;
+                            let wanted = i32::from(sample) - predicted;
+                            let residual = (wanted + unit / 2).div_euclid(unit).clamp(-8, 7);
+                            #[expect(
+                                clippy::cast_sign_loss,
+                                reason = "the low four bits are wanted"
+                            )]
+                            let nibble = (residual & 0x0f) as u8;
+                            block[2 + i / 2] |= nibble << (4 * (i % 2));
+                            let heard = h.step(nibble, shift, filter);
+                            error +=
+                                u64::from((i32::from(sample) - i32::from(heard)).unsigned_abs())
+                                    .pow(2);
+                            if error >= best.0 {
+                                break;
+                            }
+                        }
+                        if error < best.0 {
+                            best = (error, block, h);
+                        }
+                    }
+                }
+                history = best.2;
+                best.1
+            })
+            .collect()
+    }
+
+    #[test]
+    fn fast_encoder_matches_brute_force_bit_for_bit() {
+        let mut samples = wave();
+        // Silence (exercises ties across shifts and filters).
+        samples.extend(core::iter::repeat_n(0_i16, BLOCK_SAMPLES * 40));
+        // Extreme values.
+        for i in 0..(BLOCK_SAMPLES * 40) {
+            samples.push(if i % 2 == 0 { i16::MIN } else { i16::MAX });
+        }
+        // Pseudo-random samples crossing multiple ENTRY_BLOCKS boundaries.
+        let mut rng = 0x9e37_79b9_7f4a_7c15_u64;
+        for _ in 0..(BLOCK_SAMPLES * 150) {
+            rng ^= rng << 13;
+            rng ^= rng >> 7;
+            rng ^= rng << 17;
+            samples.push((rng & 0xffff) as i16);
+        }
+        let expected = brute_encode(&samples);
+        let mut encoder = Encoder::default();
+        let actual: Vec<_> = samples
+            .as_chunks::<BLOCK_SAMPLES>()
+            .0
+            .iter()
+            .map(|chunk| encoder.block(chunk))
+            .collect();
+        assert_eq!(actual, expected);
     }
 }

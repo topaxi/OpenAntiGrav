@@ -32,7 +32,7 @@ const reader = new FileReaderSync();
 // The conversion never yields, so what a slice of the file costs is not handed back before
 // it ends. Pieces are read once and kept while they stay in use, newest last.
 const PIECE = 1 << 20;
-const KEPT = 192;
+const KEPT = 224;
 const pieces = new Map();
 
 function piece(index) {

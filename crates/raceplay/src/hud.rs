@@ -210,6 +210,12 @@ impl SplitViews {
     }
 }
 
+/// The circuit lineage prefix that selects `track`'s HUD assets, for callers caching HUD loads.
+#[must_use]
+pub fn hud_lineage_key(title: &oag_title::Title, track: &str) -> Option<&'static str> {
+    title.race.circuit_lineage(track).map(|l| l.prefix)
+}
+
 /// The HUD a race of `options` draws on `title`, off `archives`: what the desktop's load reads,
 /// for a port that paints the draw list itself. No mod icons.
 pub fn race_hud(

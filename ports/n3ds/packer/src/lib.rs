@@ -179,7 +179,60 @@ fn texture(model: &Model, slot: usize, counts: &mut Counts) -> Option<Texture> {
     })
 }
 
+/// An open archive set reused across multiple [`pack_model_with`] calls.
+pub(crate) struct PackSource<'a> {
+    pub(crate) archives: &'a mut oag_assets::Archives,
+    pub(crate) title: &'static oag_title::Title,
+}
+
+/// Pre-read circuit blob, unstripped road model, and loaded adverts shared across
+/// `circuit.pack`, `sky.pack`, `gantry.pack`, and `advert*.pack`.
+pub(crate) struct CircuitCache {
+    pub(crate) blob: Vec<u8>,
+    pub(crate) road: Model,
+    pub(crate) adverts: Vec<oag_raceplay::adverts::Card>,
+}
+
+impl CircuitCache {
+    pub(crate) fn load(source: &mut PackSource<'_>, entry: &str) -> Result<Self> {
+        let blob = source.archives.read_name(entry)?;
+        let road = mesh::build_with_textures(entry, &blob, None)?;
+        let was = QUIET.replace(true);
+        let adverts = if source.title.adverts.is_some() {
+            gantry::adverts_on(source.archives, source.title, entry, &road)
+        } else {
+            Ok(Vec::new())
+        };
+        QUIET.set(was);
+        Ok(Self {
+            blob,
+            road,
+            adverts: adverts?,
+        })
+    }
+}
+
 pub fn pack_model(args: &[String], store: &dyn Store) -> Result<()> {
+    let spec = args.first().map(String::as_str).unwrap_or_default();
+    if let Some((image, _)) = spec.rsplit_once(':')
+        && image.len() >= 2
+        && let Ok(mut opened) = oag_source::title::open_source(image, Vec::new(), Vec::new())
+    {
+        let mut source = PackSource {
+            archives: &mut opened.archives,
+            title: opened.title,
+        };
+        return pack_model_with(args, store, Some(&mut source), None);
+    }
+    pack_model_with(args, store, None, None)
+}
+
+pub(crate) fn pack_model_with(
+    args: &[String],
+    store: &dyn Store,
+    mut source: Option<&mut PackSource<'_>>,
+    circuit_cache: Option<&CircuitCache>,
+) -> Result<()> {
     let has = |flag: &str| args.iter().any(|a| a == flag);
     let after = |flag: &str| args.iter().skip_while(|a| *a != flag).nth(1).cloned();
     let usage = "usage: n3ds-packer <image>:<archive> <track.vex> <out.pack> [--psp] [--hull]";
@@ -199,58 +252,129 @@ pub fn pack_model(args: &[String], store: &dyn Store) -> Result<()> {
     let hull = weapon || glowing || plume || has("--hull");
     let sky = has("--sky");
     let board = after("--gantry");
-    let blob = mesh::read_blob(&spec, &name)?;
+    let read_entry = |source: &mut Option<&mut PackSource<'_>>, entry: &str| -> Result<Vec<u8>> {
+        if let Some(src) = source.as_deref_mut() {
+            Ok(src.archives.read_name(entry)?)
+        } else {
+            mesh::read_blob(&spec, entry)
+        }
+    };
+    let owned_blob;
+    let blob: &[u8] = if let Some(cache) = circuit_cache {
+        &cache.blob
+    } else {
+        owned_blob = read_entry(&mut source, &name)?;
+        &owned_blob
+    };
     // `--advert <slot>`: that slot's advert model, packed as the gantry's is.
     let advert = after("--advert");
     let gantry = match (&board, &advert) {
-        (Some(board), _) => Some(gantry::load(&spec, &blob, &name, board)?),
+        (Some(board), _) => Some(match (source.as_deref_mut(), circuit_cache) {
+            (Some(src), Some(cache)) => {
+                gantry::load_on(src.archives, src.title, &cache.road, board)?
+            }
+            (Some(src), None) => {
+                let road = mesh::build_with_textures(&name, blob, None)?;
+                gantry::load_on(src.archives, src.title, &road, board)?
+            }
+            (None, _) => gantry::load(&spec, blob, &name, board)?,
+        }),
         (None, Some(slot)) => {
             let slot: u32 = slot.parse().context("--advert takes a billboard slot")?;
-            let card = gantry::adverts(&spec, &name, &blob)?
-                .into_iter()
-                .find(|card| card.slot == slot)
-                .with_context(|| format!("billboard slot {slot} has no advert"))?;
-            Some(gantry::Gantry::advert(card))
+            let card_gantry = if let Some(cache) = circuit_cache {
+                let card = cache
+                    .adverts
+                    .iter()
+                    .find(|card| card.slot == slot)
+                    .with_context(|| format!("billboard slot {slot} has no advert"))?;
+                gantry::Gantry::advert_ref(card)
+            } else {
+                let cards = match source.as_deref_mut() {
+                    Some(src) => {
+                        let road = mesh::build_with_textures(&name, blob, None)?;
+                        gantry::adverts_on(src.archives, src.title, &name, &road)?
+                    }
+                    None => gantry::adverts(&spec, &name, blob)?,
+                };
+                let card = cards
+                    .into_iter()
+                    .find(|card| card.slot == slot)
+                    .with_context(|| format!("billboard slot {slot} has no advert"))?;
+                gantry::Gantry::advert(card)
+            };
+            Some(card_gantry)
         }
         (None, None) => None,
     };
-    let adverts = if hull || sky || gantry.is_some() {
-        Vec::new()
+    // Build the road once when there is no cache so adverts_on and model construction share it.
+    let need_circuit_model = !hull && !sky && gantry.is_none();
+    let built_road = if need_circuit_model && circuit_cache.is_none() {
+        Some(mesh::build_with_textures(&name, blob, None)?)
     } else {
-        gantry::adverts(&spec, &name, &blob)?
+        None
+    };
+    let owned_adverts = if need_circuit_model && circuit_cache.is_none() {
+        match source.as_deref_mut() {
+            Some(src) => gantry::adverts_on(
+                src.archives,
+                src.title,
+                &name,
+                built_road.as_ref().expect("just built"),
+            )?,
+            None => gantry::adverts(&spec, &name, blob)?,
+        }
+    } else {
+        Vec::new()
+    };
+    let adverts: &[oag_raceplay::adverts::Card] = match (need_circuit_model, circuit_cache) {
+        (true, Some(cache)) => &cache.adverts,
+        (true, None) => &owned_adverts,
+        (false, _) => &[],
     };
     // The slots whose quads a card is drawn for: the gantry's, and each advert that loaded.
     let served: Vec<u32> = adverts.iter().map(|card| card.slot).chain([8]).collect();
     let mut model = if let Some(gantry) = &gantry {
         gantry.model.clone()
     } else if sky {
-        let mut model = mesh::build_sky(&name, &blob, None)?;
+        let mut model = mesh::build_sky(&name, blob, None)?;
         let mut report = Vec::new();
         mesh::unlit_sky(&mut model, &mut report);
         report.iter().for_each(|line| say!("{line}"));
         model
     } else {
-        let mut model = mesh::build_with_textures(&name, &blob, None)?;
+        let mut model = match (built_road, circuit_cache) {
+            (Some(road), _) => road,
+            (None, Some(cache)) if !hull => cache.road.clone(),
+            _ => mesh::build_with_textures(&name, blob, None)?,
+        };
         // A billboard slot's placeholder art is never shown by any version. A served slot's
         // quads sample its card, top row first as the original samples it.
         let stripped = oag_mesh::gantry::strip_unserved_slot_placeholders(&mut model, &served);
         let flipped = oag_mesh::gantry::flip_served_placeholder_v(&mut model, &served);
         say!("{stripped} advert draw(s) left out, {flipped} card vertices flipped");
         if !hull {
-            shadows::apply(&mut model, &spec, &blob)?;
+            match source.as_deref_mut() {
+                Some(src) => {
+                    shadows::apply_with(&mut model, src.title, src.archives.layout.platform, blob)?
+                }
+                None => shadows::apply(&mut model, &spec, blob)?,
+            }
         }
         model
     };
     let (overlay, overlay_textures) = match glowing {
         true => {
-            let (overlay, textures) = glow::Glow::load(&spec, &blob, &model)?;
+            let (overlay, textures) = match source.as_deref_mut() {
+                Some(src) => glow::Glow::load_with(src.archives, src.title, blob, &model)?,
+                None => glow::Glow::load(&spec, blob, &model)?,
+            };
             (Some(overlay), textures)
         }
         false => (None, Vec::new()),
     };
     // `--paint <entry>`: the skin a mode forces over a craft, on its hull's texture slots.
     if let Some(skin) = after("--paint") {
-        let data = mesh::read_blob(&spec, &skin)?;
+        let data = read_entry(&mut source, &skin)?;
         let painted =
             n3ds_drive::field::paint_hull(&mut model, &data, &skin).map_err(anyhow::Error::msg)?;
         anyhow::ensure!(painted > 0, "{skin} names no texture slot of {name}");
@@ -258,7 +382,7 @@ pub fn pack_model(args: &[String], store: &dyn Store) -> Result<()> {
     }
     // `--seat <race hull>`: a front-end hull's flaps, carried through the race hull's hinges.
     if let Some(race) = after("--seat") {
-        let race_model = mesh::build(&race, &mesh::read_blob(&spec, &race)?)?;
+        let race_model = mesh::build(&race, &read_entry(&mut source, &race)?)?;
         let sides = model.seat_flaps_on(&race_model);
         say!("{sides} airbrake flap(s) seated");
     }
@@ -324,7 +448,7 @@ pub fn pack_model(args: &[String], store: &dyn Store) -> Result<()> {
     let cards: BTreeMap<usize, u16> = oag_mesh::gantry::placeholder_texture_slots(&model)
         .into_iter()
         .filter(|&(_, number)| served.contains(&number) && gantry.is_none() && !hull && !sky)
-        .map(|(texture, number)| (texture, gantry::shared_slot(&adverts, number) as u16))
+        .map(|(texture, number)| (texture, gantry::shared_slot(adverts, number) as u16))
         .collect();
     let mut on_card: Vec<(u16, u16)> = Vec::new();
     // Each pack draw's name in a board's hidden sets.
@@ -726,7 +850,7 @@ pub fn pack_model(args: &[String], store: &dyn Store) -> Result<()> {
         let rig = lights.as_ref().map(light::Lights::rig);
         moving::write(&model, draws, hidden, card, rig, out, store)?;
     }
-    if !hull && !sky && gantry.is_none() {
+    if !quiet() && !hull && !sky && gantry.is_none() {
         count::report(&built);
     }
     if for_psp && !hull && !sky {

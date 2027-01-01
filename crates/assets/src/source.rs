@@ -132,7 +132,7 @@ impl Layout {
 
     /// As [`Layout::resolve`], also handing back the disc image it walked so
     /// the caller's archives can be mounted on it rather than on images of
-    /// their own. `None` for a directory source. See [`survey`].
+    /// their own. `None` for a directory source. See [`Survey`].
     ///
     /// # Errors
     ///
@@ -142,9 +142,32 @@ impl Layout {
         title: &Title,
         updates: &[UpdateFolder],
     ) -> Result<(Self, Option<Arc<Mutex<DiscImage>>>)> {
-        let (mut platform, files, disc, serial) = survey(source, title)?;
+        let survey = Survey::of(source)?;
+        Self::resolve_surveyed(source, title, &survey, updates)
+    }
 
-        let data = pick(source, &files, title.archives.data).ok_or_else(|| Error::NoArchive {
+    /// Resolves `title`'s archive layout against an already-completed [`Survey`],
+    /// rejecting a foreign disc serial before matching archive names.
+    ///
+    /// # Errors
+    ///
+    /// As [`Layout::resolve`], plus [`Error::WrongTitle`] when the surveyed serial
+    /// belongs to another title.
+    pub(crate) fn resolve_surveyed(
+        source: &str,
+        title: &Title,
+        survey: &Survey,
+        updates: &[UpdateFolder],
+    ) -> Result<(Self, Option<Arc<Mutex<DiscImage>>>)> {
+        if let Some(serial) = &survey.serial {
+            reject_foreign_title(source, serial, title)?;
+        }
+        let mut platform = survey.platform;
+        let files = &survey.files;
+        let disc = survey.disc.clone();
+        let serial = survey.serial.clone();
+
+        let data = pick(source, files, title.archives.data).ok_or_else(|| Error::NoArchive {
             looked_in: source.to_string(),
             platform: platform.to_string(),
             looked_for: title.archive_names(),
@@ -153,9 +176,9 @@ impl Layout {
             .iter()
             .find(|update| serial.as_deref() == Some(update.serial.as_str()))
             .map(|update| update.root.clone());
-        let patch = pick_patch(source, &files, update.as_deref(), title.archives.patch);
-        let fe = pick(source, &files, title.archives.fe);
-        let mut extra = pick_all(source, &files, title.archives.extra);
+        let patch = pick_patch(source, files, update.as_deref(), title.archives.patch);
+        let fe = pick(source, files, title.archives.fe);
+        let mut extra = pick_all(source, files, title.archives.extra);
         // A candidate list may name one archive in two roles (HD's `DATA03` is a
         // PSN install's bulk archive and a disc's extra); it mounts once, in the
         // role that came first.
@@ -393,14 +416,42 @@ impl Archives {
         Self::open_on_layout(source, title, packs, &[])
     }
 
+    /// Opens `title`'s archives against an already-completed [`Survey`], so probing
+    /// several candidate titles surveys the source once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Archives::open_with_packs`].
+    pub fn open_surveyed(
+        source: &str,
+        title: &Title,
+        survey: &Survey,
+        packs: Vec<crate::dlc::Pack>,
+        updates: &[UpdateFolder],
+    ) -> Result<Self> {
+        let (layout, disc) = Layout::resolve_surveyed(source, title, survey, updates)?;
+        Self::open_resolved(source, title, layout, disc, packs)
+    }
+
     fn open_on_layout(
         source: &str,
         title: &Title,
         packs: Vec<crate::dlc::Pack>,
         updates: &[UpdateFolder],
     ) -> Result<Self> {
-        let (layout, disc) = Layout::resolve_on(source, title, updates)?;
-        // On a disc source every archive is mounted on the one image `survey`
+        let survey = Survey::of(source)?;
+        Self::open_surveyed(source, title, &survey, packs, updates)
+    }
+
+    fn open_resolved(
+        source: &str,
+        title: &Title,
+        layout: Layout,
+        disc: Option<Arc<Mutex<DiscImage>>>,
+        packs: Vec<crate::dlc::Pack>,
+    ) -> Result<Self> {
+        let update = layout.update.as_deref();
+        // On a disc source every archive is mounted on the one image `Survey`
         // already opened and walked; a directory source has no image and each
         // archive is a file of its own, as an update folder's are beside a disc.
         let mount = |spec: &str| match &disc {
@@ -434,7 +485,6 @@ impl Archives {
             }
             Ok(data) => data,
         };
-        let update = layout.update.as_deref();
         let patch = layout
             .patch
             .iter()
@@ -1219,56 +1269,8 @@ pub fn read_loose_file(source: &str, candidates: &[&str]) -> Result<Option<(Stri
     Ok(Some((entry.path, data)))
 }
 
-/// Every file in `source`, and what `source` says it is.
-///
-/// A disc is asked directly, and rejected with [`Error::WrongTitle`] if its
-/// serial positively identifies it as a title other than Pulse. A directory
-/// is walked and identified from the files it turned out to hold - it carries
-/// no disc serial to check, which is intentional: ADR-0004's "load from your
-/// own already-unpacked originals" workflow stays permitted unconditionally.
-fn survey(source: &str, title: &Title) -> Result<Surveyed> {
-    let path = std::path::Path::new(source);
-    if path.is_dir() {
-        let mut files = Vec::new();
-        collect(path, "", &mut files);
-        // Sorted so that two candidates matching the same role resolve the same
-        // way on every filesystem, rather than in readdir order.
-        files.sort();
-        let platform = platform_of(&files);
-        let serial = package_title_id(path, &files);
-        return Ok((platform, files, None, serial));
-    }
-
-    let disc = Arc::new(Mutex::new(DiscImage::open(source)?));
-    let info = disc.lock().expect(POISONED).identify()?;
-    if let Some(serial) = &info.serial {
-        reject_foreign_title(source, serial, title)?;
-    }
-    let files = disc
-        .lock()
-        .expect(POISONED)
-        .entries()?
-        .iter()
-        .filter(|entry| !entry.is_directory)
-        .map(|entry| entry.path.clone())
-        .collect();
-    // **Handed back rather than dropped here.** This walk is the expensive part
-    // of opening a source, and dropping the image threw away both the entry
-    // list it just built and the CHD hunk it warmed - so every archive mounted
-    // behind it paid for the walk again. `Archives::open_with_packs` mounts two
-    // on a Pulse disc and eight on a Wipeout HD one.
-    Ok((info.platform, files, Some(disc), info.serial))
-}
-
-/// What [`survey`] found: the platform, the files, the disc image it walked
-/// them out of - `None` for a directory source, which has no image to share -
-/// and the disc's own serial, `None` for the same reason. See [`Layout::serial`].
-type Surveyed = (
-    Platform,
-    Vec<String>,
-    Option<Arc<Mutex<DiscImage>>>,
-    Option<String>,
-);
+mod survey;
+pub use survey::Survey;
 
 /// Every file under `dir`, as paths relative to the walk's root.
 ///

@@ -72,6 +72,12 @@ pub fn spark_art(
     art_of(archives, title, library)
 }
 
+/// The archive directory that supplies particle effects for `track`, for callers caching effect loads.
+#[must_use]
+pub fn effect_dir_key(title: &oag_title::Title, track: &str) -> &'static str {
+    title.race.effect_dir_for(track)
+}
+
 /// What a console loads of a race's particles: the collision spark, and with `weapons` every
 /// effect the craft can throw, no scenery and no weather. The sprites are placed on a sheet
 /// `side` texels square and then let go.
