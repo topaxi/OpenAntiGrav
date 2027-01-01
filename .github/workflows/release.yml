@@ -471,7 +471,9 @@ jobs:
       - name: devkitARM
         run: |
           container=$(docker create "$DEVKITARM_IMAGE")
-          docker cp "$container:/opt/devkitpro" "$RUNNER_TEMP/devkitpro"
+          # Through tar: `docker cp` into a folder refuses the package manager's symlink, which
+          # points outside the tree, and the build needs none of it.
+          docker cp "$container:/opt/devkitpro" - | tar -x -C "$RUNNER_TEMP" --exclude=devkitpro/pacman
           docker rm "$container"
           echo "DEVKITPRO=$RUNNER_TEMP/devkitpro" >> "$GITHUB_ENV"
       - name: Build the 3DS archive
