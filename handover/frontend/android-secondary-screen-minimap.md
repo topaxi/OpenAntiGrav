@@ -15,7 +15,7 @@ difficulty: medium (50)
 The CPU-rendered 320x240 race map and standings screen (`oag_hud::minimap`, lifted from the 3DS
 port) and an Android `DisplayManager` + `Presentation` bridge (`crates/mobile`, wired from
 `oag_game::app::race_stage::RaceStage`) are in place, reusing the exact same renderer on both the
-3DS lower screen and secondary Android displays. Controlled by `DISPLAY -> SECOND SCREEN`
+3DS lower screen and secondary Android displays. Controlled by `DISPLAY -> WINDOW -> SECOND SCREEN`
 (`display.second_screen`, default `on`, hidden off Android).
 
 What remains unverified on real dual-screen Android hardware (AYN Thor, Retroid Dual Screen add-on,

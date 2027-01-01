@@ -897,13 +897,6 @@ string_id = "OAG_OPTIONS_3D"
 target = "stereo"
 
 [[page.entry]]
-kind = "choice"
-label = "SECOND SCREEN"
-string_id = "OAG_DISPLAY_SECOND_SCREEN"
-setting = "display.second_screen"
-values = ["on", "off"]
-
-[[page.entry]]
 kind = "back"
 label = "BACK"
 string_id = "OAG_MENU_BACK"
@@ -1024,6 +1017,13 @@ values = [
     "1000",
     "refresh_rate",
 ]
+
+[[page.entry]]
+kind = "choice"
+label = "SECOND SCREEN"
+string_id = "OAG_DISPLAY_SECOND_SCREEN"
+setting = "display.second_screen"
+values = ["on", "off"]
 
 [[page.entry]]
 kind = "back"
