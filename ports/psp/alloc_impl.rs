@@ -38,7 +38,8 @@ struct State {
     end: *mut u8,
 }
 
-/// One thread allocates: the prototype starts no other.
+/// Interrupt-guarded global heap: `State` is accessed only while CPU interrupts are suspended,
+/// keeping kernel memory syscalls outside the critical section.
 struct Heap(UnsafeCell<State>);
 
 unsafe impl Sync for Heap {}
@@ -48,44 +49,65 @@ unsafe fn chunk_of(at: *mut u8) -> *mut Chunk {
     *at.sub(HEADER).cast::<u32>().add(1) as *mut Chunk
 }
 
-/// Gives back every chunk with nothing live in it. It walks every free list, so it belongs
-/// between races, on the thread that allocates.
+/// Gives back every chunk with nothing live in it. Free-list and chunk unlinking run with
+/// interrupts suspended, and kernel frees run afterwards; it walks every free list, so it
+/// belongs between races.
 #[no_mangle]
 pub unsafe fn oag_trim_heap() {
-    let state = &mut *ALLOC.0.get();
-    for list in &mut state.free {
-        let mut link: *mut *mut u8 = list;
-        while !(*link).is_null() {
-            let at = *link;
-            if (*chunk_of(at)).live == 0 {
-                *link = *at.cast::<*mut u8>();
-            } else {
-                link = at.cast();
+    let mut dead: *mut Chunk = ptr::null_mut();
+    let intr = sys::sceKernelCpuSuspendIntr();
+    {
+        let state = &mut *ALLOC.0.get();
+        for list in &mut state.free {
+            let mut link: *mut *mut u8 = list;
+            while !(*link).is_null() {
+                let at = *link;
+                if (*chunk_of(at)).live == 0 {
+                    *link = *at.cast::<*mut u8>();
+                } else {
+                    link = at.cast();
+                }
             }
         }
+        let mut link: *mut *mut Chunk = &mut state.chunks;
+        while !(*link).is_null() {
+            let chunk = *link;
+            if (*chunk).live > 0 {
+                link = &mut (*chunk).next;
+                continue;
+            }
+            *link = (*chunk).next;
+            // The chunk being cut from goes with its uncut end.
+            if state.end > chunk.cast()
+                && state.end <= chunk.cast::<u8>().add(HEADER + CHUNK + HEADER)
+            {
+                state.next = ptr::null_mut();
+                state.end = ptr::null_mut();
+            }
+            (*chunk).next = dead;
+            dead = chunk;
+        }
     }
-    let mut link: *mut *mut Chunk = &mut state.chunks;
-    while !(*link).is_null() {
-        let chunk = *link;
-        if (*chunk).live > 0 {
-            link = &mut (*chunk).next;
-            continue;
-        }
-        *link = (*chunk).next;
-        // The chunk being cut from goes with its uncut end.
-        if state.end > chunk.cast() && state.end <= chunk.cast::<u8>().add(HEADER + CHUNK + HEADER) {
-            state.next = ptr::null_mut();
-            state.end = ptr::null_mut();
-        }
-        sys::sceKernelFreePartitionMemory((*chunk).id);
+    sys::sceKernelCpuResumeIntr(intr);
+    while !dead.is_null() {
+        let chunk = dead;
+        let next = (*chunk).next;
+        let id = (*chunk).id;
+        sys::sceKernelFreePartitionMemory(id);
+        dead = next;
     }
 }
 
 /// What the newest chunk still has to cut: free to the program, taken to the kernel.
 #[no_mangle]
 pub unsafe fn oag_uncut() -> usize {
-    let state = &*ALLOC.0.get();
-    state.end as usize - state.next as usize
+    let intr = sys::sceKernelCpuSuspendIntr();
+    let uncut = {
+        let state = &*ALLOC.0.get();
+        state.end as usize - state.next as usize
+    };
+    sys::sceKernelCpuResumeIntr(intr);
+    uncut
 }
 
 /// The least the kernel has had free since the program last wrote its own figure here.
@@ -169,8 +191,7 @@ unsafe impl GlobalAlloc for Heap {
     #[inline(never)]
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let align = layout.align().max(HEADER);
-        let slot = (layout.size() + HEADER).next_power_of_two().max(2 * HEADER);
-        if align > HEADER || slot > LARGEST {
+        if align > HEADER || layout.size() > LARGEST - HEADER {
             let (id, head) = block(layout.size() + HEADER + align, SceSysMemBlockTypes::Low);
             if head.is_null() {
                 say_failed(layout.size());
@@ -180,34 +201,51 @@ unsafe impl GlobalAlloc for Heap {
             put(at, LARGE, id, 0);
             return at;
         }
-        let state = &mut *self.0.get();
+        let slot = (layout.size() + HEADER).next_power_of_two().max(2 * HEADER);
         let list = slot.trailing_zeros() as usize;
-        let free = state.free[list];
-        if !free.is_null() {
-            state.free[list] = *free.cast::<*mut u8>();
-            (*chunk_of(free)).live += 1;
-            return free;
-        }
-        if state.end as usize - (state.next as usize) < slot {
-            let (id, head) = block(CHUNK + 2 * HEADER, SceSysMemBlockTypes::High);
-            if head.is_null() {
-                say_failed(CHUNK);
+        let intr = sys::sceKernelCpuSuspendIntr();
+        {
+            let state = &mut *self.0.get();
+            let free = state.free[list];
+            if !free.is_null() {
+                state.free[list] = *free.cast::<*mut u8>();
+                (*chunk_of(free)).live += 1;
+                sys::sceKernelCpuResumeIntr(intr);
+                return free;
             }
-            let chunk = head.add(head.align_offset(HEADER)).cast::<Chunk>();
-            chunk.write(Chunk {
-                next: state.chunks,
-                id,
-                live: 0,
-            });
-            state.chunks = chunk;
-            state.next = chunk.cast::<u8>().add(HEADER);
-            state.end = state.next.add(CHUNK);
+            if state.end as usize - state.next as usize >= slot {
+                let at = state.next.add(HEADER);
+                state.next = state.next.add(slot);
+                // The newest chunk is the one being cut from.
+                (*state.chunks).live += 1;
+                put(at, list as u32, SceUid(state.chunks as i32), 0);
+                sys::sceKernelCpuResumeIntr(intr);
+                return at;
+            }
         }
+        sys::sceKernelCpuResumeIntr(intr);
+
+        let (id, head) = block(CHUNK + 2 * HEADER, SceSysMemBlockTypes::High);
+        if head.is_null() {
+            say_failed(CHUNK);
+        }
+        let chunk = head.add(head.align_offset(HEADER)).cast::<Chunk>();
+
+        let intr = sys::sceKernelCpuSuspendIntr();
+        let state = &mut *self.0.get();
+        chunk.write(Chunk {
+            next: state.chunks,
+            id,
+            live: 0,
+        });
+        state.chunks = chunk;
+        state.next = chunk.cast::<u8>().add(HEADER);
+        state.end = state.next.add(CHUNK);
         let at = state.next.add(HEADER);
         state.next = state.next.add(slot);
-        // The newest chunk is the one being cut from.
-        (*state.chunks).live += 1;
-        put(at, list as u32, SceUid(state.chunks as i32), 0);
+        (*chunk).live += 1;
+        put(at, list as u32, SceUid(chunk as i32), 0);
+        sys::sceKernelCpuResumeIntr(intr);
         at
     }
 
@@ -219,10 +257,12 @@ unsafe impl GlobalAlloc for Heap {
             sys::sceKernelFreePartitionMemory(SceUid(*words.add(1) as i32));
             return;
         }
+        let intr = sys::sceKernelCpuSuspendIntr();
         let state = &mut *self.0.get();
         (*chunk_of(at)).live -= 1;
         *at.cast::<*mut u8>() = state.free[list as usize];
         state.free[list as usize] = at;
+        sys::sceKernelCpuResumeIntr(intr);
     }
 }
 

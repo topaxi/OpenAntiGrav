@@ -54,8 +54,8 @@ pub struct Report {
     appends: bool,
     /// The lines already in the file, for an appended one.
     saved: usize,
-    /// The thread writing the file, while it does, and where its lines begin.
-    writing: Option<(SceUid, usize)>,
+    /// The thread writing the file, while it does, where its lines begin, and the job it writes.
+    writing: Option<(SceUid, usize, *mut Write)>,
 }
 
 /// A write handed to the other thread.
@@ -104,8 +104,10 @@ impl Report {
 
     /// Waits for a write that is still going.
     fn settle(&mut self) {
-        if let Some((thread, from)) = self.writing.take() {
+        if let Some((thread, from, job)) = self.writing.take() {
             platform::join(thread);
+            // SAFETY: `write_thread` has joined and only borrowed `job`; ownership returns here.
+            unsafe { drop(Box::from_raw(job)) };
             // What did not reach the card goes with the next save.
             if FAILED.swap(false, Ordering::Relaxed) {
                 self.saved = from;
@@ -156,8 +158,8 @@ impl Report {
         let asked = now();
         let from = self.saved;
         let job = Box::into_raw(Box::new(self.pending(folder)));
-        // SAFETY: the kernel copies the pointer onto the new thread's stack, and the thread
-        // owns what it points at from then on.
+        // SAFETY: the kernel copies the pointer onto the new thread's stack; `write_thread` only
+        // borrows it until `settle` joins and drops it.
         unsafe {
             let thread = sys::sceKernelCreateThread(
                 c"report".as_ptr().cast(),
@@ -175,7 +177,7 @@ impl Report {
                     (&raw const job).cast_mut().cast(),
                 ) >= 0;
             if started {
-                self.writing = Some((thread, from));
+                self.writing = Some((thread, from, job));
             } else {
                 if thread.0 >= 0 {
                     sys::sceKernelDeleteThread(thread);
@@ -232,10 +234,10 @@ fn write(job: &Write) -> bool {
 
 unsafe extern "C" fn write_thread(_: usize, args: *mut c_void) -> i32 {
     let started = now();
-    // SAFETY: the pointer `save_aside` copied here, which this thread now owns.
-    let job = unsafe { Box::from_raw(*args.cast::<*mut Write>()) };
-    FAILED.store(!write(&job), Ordering::Relaxed);
-    drop(job);
+    // SAFETY: the pointer `save_aside` copied here stays live until `settle` joins this thread;
+    // borrowing avoids any allocation or deallocation off the main thread.
+    let job = unsafe { &*(*args.cast::<*mut Write>()) };
+    FAILED.store(!write(job), Ordering::Relaxed);
     LAST_WRITE.store(now().wrapping_sub(started).max(1), Ordering::Relaxed);
     0
 }
