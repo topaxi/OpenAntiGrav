@@ -6,8 +6,8 @@
 #   scripts/build-web-converter.sh [release|nightly] [outdir]   # default: release, target/convert-3ds
 #
 # Needs what scripts/build-web.sh needs. OAG_BUILD_LABEL names the build on the page
-# (default: `git describe`). OAG_PROGRAM_URL is where the matching 3DS program is offered; the
-# page shows no link while it is empty. The page itself is in the website repository;
+# (default: `git describe`). OAG_PROGRAM_URL goes into info.json as the address of the
+# matching 3DS program. The page itself is in the website repository;
 # ports/n3ds/web/site/index.html is a bare page for trying the worker.
 set -euo pipefail
 cd "$(dirname "$0")/.."

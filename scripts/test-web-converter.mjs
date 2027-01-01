@@ -201,9 +201,12 @@ async function pick(file) {
   await page("DOM.setFileInputFiles", { files: [file], nodeId });
 }
 
+// A file can be picked once the page has found a converter it can run.
+const READY = `document.querySelector("#disc")?.disabled === false`;
+
 async function open() {
   await page("Page.navigate", { url: `${origin}convert/3ds/` });
-  await until("the converter", `document.querySelector("#channel-note")?.textContent.includes("data format")`);
+  await until("the converter", READY);
 }
 
 async function offer(disc = image, picked = choice) {
@@ -435,23 +438,24 @@ try {
   writeFileSync(junk, Buffer.alloc(1 << 20, 7));
   await pick(junk);
   await until("the refusal", `document.querySelector("#pick-status").classList.contains("failed")`);
-  check(await run(`document.querySelector("#pick-status").textContent.includes("not a disc image")`), "a file that is no disc is refused in words");
+  check(await run(`document.querySelector("#pick-status").textContent.includes("This is not Wipeout Pulse")`), "a file that is no disc is refused in words");
   await shot("wrong-image");
 
   const channelNote = async () => {
     await page("Page.navigate", { url: `${origin}convert/3ds/` });
-    await until("the channel note", `!!document.querySelector("#channel-note") && !document.querySelector("#channel-note").textContent.startsWith("Looking")`);
+    await until("the channel note", `document.querySelector("#channel-note")?.classList.contains("failed")`);
     return run(`document.querySelector("#channel-note").textContent`);
   };
   const info = JSON.parse(readFileSync(join(payload, "release", "info.json")));
   faults.set("release/info.json", JSON.stringify({ ...info, protocol: 2 }));
-  check((await channelNote()).includes("cannot run"), "an unknown protocol is refused in words");
+  check((await channelNote()).includes("out of date"), "an unknown protocol is refused in words");
   check(await run(`document.querySelector("#disc").disabled`), "no file can be picked then");
   faults.set("release/info.json", null);
   faults.set("nightly/info.json", null);
-  check((await channelNote()).includes("No converter is available"), "a missing converter is said in words");
+  check((await channelNote()).includes("not available right now"), "a missing converter is said in words");
   faults.set("nightly/info.json", JSON.stringify({ ...info, channel: "nightly" }));
-  check((await channelNote()).includes("turn on Nightly build"), "the other channel is offered");
+  await open();
+  check(await run(`document.querySelector("#channel").hidden`), "the only converter there is used without asking");
   await shot("no-release");
   faults.clear();
   check(!errors.length, `no uncaught errors (${errors.join("; ")})`);

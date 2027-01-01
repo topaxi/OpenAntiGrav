@@ -22,7 +22,8 @@ Each channel is a folder: `info.json` and a folder named after its content holdi
 `/convert-3ds/<channel>/`, from the asset bucket through its middleware, so that they come
 from the page's own origin (a browser starts no worker from another one). `info.json` is
 `{protocol, channel, build, dataVersion, program, worker}`; `program` is where the matching
-3DS program is offered and may be empty. It needs what `scripts/build-web.sh` needs, and the
+3DS program is offered and may be empty; the page shows no link to it, since the website's Get
+Started page has the download. It needs what `scripts/build-web.sh` needs, and the
 `assets/mods/official` submodule (the converter applies the official mods' weapon numbers,
 built into the module).
 
@@ -32,9 +33,10 @@ built into the module).
 
 The `converter` job of `.github/workflows/pages.yml` builds a channel and uploads it
 (`scripts/upload-web-converter.sh`): a tag's run as `release`, any other as `nightly`,
-`info.json` last. The job is off unless the repository variable `CONVERT_3DS` is `true`, so
-nothing is published before a release carries the 3DS program; `CONVERT_3DS_PROGRAM_URL` fills
-the page's link to it. The website needs its page and middleware deployed as well.
+`info.json` last. The job runs while the repository variable `CONVERT_3DS` is `true` (since
+2027-01-01); `CONVERT_3DS_PROGRAM_URL` fills `program`. While only one channel is published the
+page uses it and hides its Nightly build switch. The website needs its page and middleware
+deployed as well.
 
 ## The page and the worker
 
